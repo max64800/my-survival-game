@@ -5,6 +5,8 @@ extends Node
 ## to face you, walks up if you are far, and does his attacks in turn, each one's name on a sign over his head:
 ## Shield Bash, Hammer Slam, Shield Charge, then the greataxe: Greataxe Chop, Greataxe Spin. He does no harm yet
 ## (the fight brain comes after the owner's OK). `ironshots=<folder>`: robots save a picture at each blow, then quit.
+## `ironmovie`: a side camera, you hidden, one round of attacks, then quit (with --write-movie: the owner's slow-mo
+## page; prints IRON_MOVIE <attack> <frame> so the page can jump to each attack).
 
 const ORIGIN := Vector3(0.0, 400.0, 0.0)
 const ORDER := ["bash", "slam", "charge", "chop", "spin"]
@@ -17,6 +19,8 @@ var _sign: Label3D
 var _next := 0
 var _wait := 2.0
 var _shots := ""
+var _movie := false
+var _export := ""  ## `ironexport=<folder>`: save him as a 3D file (iron_king.gltf) for the owner's 3D page, then quit
 var _back := 0.0  ## s left of stepping back
 const RUN_UP := 9.0  ## m from you he starts the Shield Charge
 
@@ -26,6 +30,10 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("ironshots="):
 			_shots = a.trim_prefix("ironshots=")
+		if a.begins_with("ironexport="):
+			_export = a.trim_prefix("ironexport=")
+		if a == "ironmovie":
+			_movie = true
 	_run.call_deferred()
 
 
@@ -41,8 +49,16 @@ func _run() -> void:
 	dwarf._yaw = 0.0
 	dwarf._pitch = 0.0
 	dwarf.model.rotation.y = 0.0
-	if _shots != "":  # (robots: the pictures are of him, not of you)
+	if _shots != "" or _movie:  # (robots: the pictures are of him, not of you)
 		dwarf.model.visible = false
+	if _movie:  # (from the side, a little in front, so you see the swings from the wind-up to the blow)
+		var cam := Camera3D.new()
+		add_child(cam)
+		cam.fov = 55.0
+		cam.global_position = ORIGIN + Vector3(7.5, 2.4, 6.5)
+		cam.look_at(ORIGIN + Vector3(0.0, 1.4, 3.2))
+		cam.make_current()
+		_main.hud.visible = false
 	var ps = _main.authority.get_player(_main.authority.local_peer_id())
 	if ps:
 		ps.bed_pos = dwarf.global_position
@@ -61,6 +77,40 @@ func _run() -> void:
 	add_child(_sign)
 	_main.hud.show_toast("The Iron King's moves (no harm yet). He takes turns: bash, slam, charge, chop, spin.", 8.0)
 	print("IRON_KING_SHOW ready")
+	if _export != "":
+		_save_3d.call_deferred()
+
+
+## The 3D page: only what you can see (hidden stand-ins and the dwarf's own beard are left out), standing still.
+func _save_3d() -> void:
+	set_process(false)
+	await get_tree().create_timer(1.5).timeout
+	# frozen in his standing pose: every visible mesh baked (skin applied) and moved under one plain root
+	var root := Node3D.new()
+	root.name = "IronKing"
+	add_child(root)
+	var inv := _king.global_transform.affine_inverse()
+	for n in _king.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if not mi.is_visible_in_tree() or mi.mesh == null:
+			continue
+		var out := MeshInstance3D.new()
+		out.name = mi.name
+		out.mesh = mi.bake_mesh_from_current_skeleton_pose() if mi.skin != null else mi.mesh
+		for i in mi.get_surface_override_material_count():
+			var m := mi.get_active_material(i)
+			if m:
+				out.set_surface_override_material(i, m)
+		root.add_child(out)
+		out.transform = inv * mi.global_transform
+	DirAccess.make_dir_recursive_absolute(_export)
+	var doc := GLTFDocument.new()
+	var st := GLTFState.new()
+	var err := doc.append_from_scene(root, st)
+	if err == OK:
+		err = doc.write_to_filesystem(st, _export.path_join("iron_king.gltf"))
+	print("IRON_EXPORT ", err)
+	get_tree().quit()
 
 
 func _process(delta: float) -> void:
@@ -100,6 +150,12 @@ func _process(delta: float) -> void:
 	_wait = REST
 	if _shots != "":
 		_snap(what, float(IronKing.ATTACKS[what][1]))
+	if _movie:
+		print("IRON_MOVIE %s %d" % [what, Engine.get_frames_drawn()])
+		if _next >= ORDER.size():
+			await get_tree().create_timer(float(IronKing.ATTACKS[what][1]) + 1.0).timeout
+			print("IRON_MOVIE end %d" % Engine.get_frames_drawn())
+			get_tree().quit()
 
 
 func _face(dir: Vector3, delta: float) -> void:

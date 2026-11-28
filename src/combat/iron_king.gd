@@ -10,12 +10,15 @@ extends Node3D
 ## the game uses (DwarfRig.ANIMS). Only looks: the fight brain (host picks, everyone sees) comes after the owner's OK.
 
 const SIZE := 2.0  ## x the dwarf (1.3 m with a helmet) = about 2.6 m (owner's pick)
-const WEAR := ["armor_head_bronze", "armor_chest_bronze", "armor_legs_bronze", "armor_feet_bronze"]
+const WEAR := ["armor_head_ironking", "armor_chest_ironking", "armor_legs_ironking", "armor_feet_ironking"]
 const IRON := Color(0.42, 0.43, 0.46)  ## multiplies the bronze pictures: dark, cold iron
 const GLOW := Color(0.55, 1.0, 0.72)  ## his ghost light
-const HAMMER := "mace_bronze"  ## (stand-in: the warhammer is made with his armour)
+const HAMMER := "mace_bronze"  ## (gives the moves their hand pose; his own models are swapped in: _iron_weapons)
 const SHIELD := "shield_bronze"
 const AXE := "axe_2h_bronze"
+const OWN_HAMMER := "ironking_warhammer"  ## his own (assets/models/items/), swapped in over the stand-ins' models
+const OWN_SHIELD := "ironking_shield"
+const OWN_AXE := "ironking_greataxe"
 ## Each attack: [weapon set, how long the whole swing takes (s), the move, its name on the sign]. The blow lands at
 ## 0.40 of the swing (DwarfOneSwing.HIT_AT / DwarfGreatSwing), so the wind-up (the green glow) is 0.40 x the time.
 const ATTACKS := {
@@ -54,23 +57,24 @@ func _dress() -> void:
 	for mi: MeshInstance3D in dm.find_children("*", "MeshInstance3D", true, false):
 		before[mi] = true
 	dm.dwarf_rig.set_wear(WEAR)
-	# Everything that isn't armour (face, beard, hands) is the ghost inside: dark, with a pale green glow.
-	var ghost := StandardMaterial3D.new()
-	ghost.albedo_color = Color(0.05, 0.08, 0.07)
-	ghost.emission_enabled = true
-	ghost.emission = GLOW
-	ghost.emission_energy_multiplier = 0.2
-	ghost.rim_enabled = true
-	ghost.rim = 1.0
-	ghost.rim_tint = 0.0
-	ghost.roughness = 1.0
+	var ghost := _ghost_mat(0.2)
 	for mi: MeshInstance3D in dm.find_children("*", "MeshInstance3D", true, false):
 		if dm.dwarf_rig.grip.is_ancestor_of(mi) or dm.dwarf_rig.shield_grip.is_ancestor_of(mi) or not mi.visible:
 			continue
-		if not before.has(mi) and not String(mi.name).begins_with("armor_head_hair"):
-			_paint_iron(mi)
-		else:
+		var nm := String(mi.name)
+		if before.has(mi):
+			# his own dwarf body under the armour: only seen in the gaps (joints), as the dark glowing ghost.
+			# His beard, hair and beard rings are the dwarf's: the mist beard replaces them.
+			if nm.contains("beard") or nm.contains("ring") or nm.contains("hair") or nm.contains("brow"):
+				mi.visible = false
+			else:
+				mi.material_override = ghost
+		elif nm.begins_with("armor_head_hair"):
 			mi.material_override = ghost
+		elif nm.begins_with("armor_head_beard") and not nm.contains("ring"):
+			mi.material_override = _ghost_mat(0.45, 0.42)  # (the mist beard: pale green, see-through; round 2: 1.1 unshaded looked like paint)
+		elif nm.begins_with("armor_legs") or nm.begins_with("armor_feet"):
+			_paint_iron(mi)  # (legs + boots are still the bronze set's, painted iron)
 	_glow = OmniLight3D.new()
 	_glow.light_color = GLOW
 	_glow.omni_range = 1.6
@@ -78,6 +82,22 @@ func _dress() -> void:
 	dm.dwarf_rig.grip.add_child(_glow)
 	_glow.position = Vector3(0, 0.6, 0)
 	arm("shield")
+
+
+## The ghost inside the armour: dark with a pale green glow and a bright rim; alpha < 1 = see-through mist.
+static func _ghost_mat(energy: float, alpha := 1.0) -> StandardMaterial3D:
+	var g := StandardMaterial3D.new()
+	g.albedo_color = Color(0.05, 0.08, 0.07, alpha) if alpha >= 1.0 else Color(0.45, 0.85, 0.62, alpha)
+	g.emission_enabled = true
+	g.emission = GLOW
+	g.emission_energy_multiplier = energy
+	g.rim_enabled = true
+	g.rim = 1.0
+	g.rim_tint = 0.0
+	g.roughness = 1.0
+	if alpha < 1.0:
+		g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	return g
 
 
 ## The bronze plate pictures, darkened and cooled to old iron (a copy of each paint, so the player's armour stays bronze).
@@ -116,9 +136,32 @@ func arm(which: String) -> void:
 
 
 func _iron_weapons() -> void:
-	for g: Node in [dm.dwarf_rig.grip, dm.dwarf_rig.shield_grip]:
-		for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
-			_paint_iron(mi)
+	# The stand-in items give the moves their hand poses (mace, shield, great axe); his own hand-built weapons
+	# (tools/asset_forge/builds/iron_king_weapons.py, same layout) are swapped in where their models sit.
+	_swap_model(dm.dwarf_rig.grip, OWN_AXE if weapons == "axe" else OWN_HAMMER)
+	_swap_model(dm.dwarf_rig.shield_grip, OWN_SHIELD)
+
+
+func _swap_model(g: Node3D, id: String) -> void:
+	for old: Node in g.find_children("*", "Node3D", true, false):
+		if not old.scene_file_path.ends_with(".glb") or old.has_meta("king_own") or not (old as Node3D).visible:
+			continue  # (the stand-in's model is the loaded .glb scene inside ToolModels' holder)
+		var own := Look.forged("items", id)
+		if own == null:
+			break
+		own.transform = (old as Node3D).transform
+		own.set_meta("king_own", true)
+		old.get_parent().add_child(own)
+		for mi: MeshInstance3D in own.find_children("*", "MeshInstance3D", true, false):
+			mi.layers = DwarfModel.VISUAL_LAYER
+		(old as Node3D).visible = false  # (hidden, not freed: freeing it mid-frame left the renderer null materials)
+		return
+	_paint_iron_all(g)  # (no model file: at least paint the stand-in iron)
+
+
+func _paint_iron_all(g: Node3D) -> void:
+	for mi: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
+		_paint_iron(mi)
 
 
 ## Plays one attack (ATTACKS): the green warning glow on the weapon during the wind-up, then the blow at 0.40.

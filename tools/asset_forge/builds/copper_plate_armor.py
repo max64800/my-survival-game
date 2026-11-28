@@ -51,7 +51,11 @@ OPT = dict(a.split("=", 1) for a in ARGS[1:] if "=" in a)
 ANGLE = float(OPT.get("angle", 55))
 METAL = OPT.get("metal", "copper")
 BRONZE = METAL == "bronze"
-ENGRAVE = BRONZE  # (engraved bands: bronze only; copper stays exactly as OK'd)
+IRON = METAL == "iron"  # (F981, Nov 28: the Iron King's own set: battle-worn iron (tools/art/make_iron_plate.py),
+# tarnished bronze trim + engraving, a CLOSED helmet with glowing eye slits, and his king's parts from
+# iron_king_parts.py: spiky crown, mist beard with iron rings, layered shoulders, tattered cloak. Out:
+# armor_ironking_plate.glb. Every IRON line is gated, so copper and bronze build exactly as before.)
+ENGRAVE = BRONZE or IRON  # (engraved bands: bronze (and the king's tarnished bronze); copper stays exactly as OK'd)
 ENG_W, ENG_GAP = 0.026, 0.004  # carved band width, gap inside the raised edge (metres; round 3: 2.2 -> 2.6 cm, bolder)
 ENG_BAND_MAX = 0.034  # (the tallest engraved strip on a band: collar, brow band, forearm bands)
 BODY = ROOT / "assets" / "characters" / "dwarf" / "dwarf_body.glb"
@@ -167,14 +171,14 @@ def image(name, path, colour=True):
 
 HAM_COL = image(f"{METAL}_hammered_col", TEXD / f"{METAL}_hammered_col.png")  # (bronze round 3, owner: "way too
 # smooth": copper's deep dents in bronze colours, tools/art/make_bronze_plate.py)
-DARK = 0.8 if not BRONZE else 1.0  # (round 12, owner: "make the entire texture a little bit darker")
+DARK = 0.8 if not (BRONZE or IRON) else 1.0  # (round 12, owner: "make the entire texture a little bit darker")
 _px = np.empty(len(HAM_COL.pixels), np.float32)
 HAM_COL.pixels.foreach_get(_px)
 _px = _px.reshape(-1, 4)
 _px[:, :3] *= DARK
 # (round 14, owner picked: a few green patina specks in the deepest dents, like the picture)
 _lum = _px[:, :3].mean(1)
-_pat = (_lum < np.percentile(_lum, 5)) & (np.random.default_rng(14).random(len(_lum)) < (0.3 if BRONZE else 0.55))
+_pat = (_lum < np.percentile(_lum, 5)) & (np.random.default_rng(14).random(len(_lum)) < (0.3 if BRONZE else 0.0 if IRON else 0.55))
 _px[_pat, :3] = _px[_pat, :3] * 0.45 + np.array([0.09, 0.2, 0.14]) * 0.55
 HAM_COL.pixels.foreach_set(_px.ravel())
 HAM_COL.filepath_raw = str(Path(tempfile.gettempdir()) / f"{METAL}_hammered_col.png")
@@ -206,20 +210,24 @@ def material(name, rgb, metal, rough, col_img=None, nrm_img=None, nrm=1.0):
 	return m
 
 
-M_HAM = (material("bronze_hammered", (0.86, 0.62, 0.32), 0.72, 0.24, HAM_COL, HAM_NRM, 0.55) if BRONZE else  # (bronze
+M_HAM = (material("iron_hammered", (0.3, 0.3, 0.3), 0.6, 0.42, HAM_COL, HAM_NRM, 0.9) if IRON else  # (F981: deep
+	# battle dents, less shine than bronze)
+	material("bronze_hammered", (0.86, 0.62, 0.32), 0.72, 0.24, HAM_COL, HAM_NRM, 0.55) if BRONZE else  # (bronze
 	# round 3: hammered like the copper; round 2's smooth 0.45 was "way too smooth")
 	material("copper_hammered", (0.75, 0.38, 0.2), 0.72, 0.24, HAM_COL, HAM_NRM, 0.55))  # (round 14, owner: the picture
 # "definitely has a shine": smoother (rough 0.36 -> 0.24), shallower dents (normal 0.9 -> 0.55); metal 0.72 keeps the
 # copper colour: at 0.85 + rough 0.2 it mirrored the dark room and turned grey)
 TRIM, TRIM_MET, TRIM_ROUGH = {"black": ((0.035, 0.022, 0.015), 0.35, 0.8),
 	"gold": ((0.5, 0.33, 0.06), 0.6, 0.5),
-	"patina": ((0.012, 0.034, 0.022), 0.2, 0.85)}[OPT.get("trim", "patina" if BRONZE else "black")]  # (bronze, Nov 27,
+	"patina": ((0.012, 0.034, 0.022), 0.2, 0.85),
+	"tarnished": ((0.075, 0.048, 0.02), 0.55, 0.62)}[OPT.get("trim", "patina" if BRONZE else "tarnished" if IRON else "black")]  # (bronze, Nov 27,
 # owner picked "dark green patina" for the edges, bands and rivets)  # (round 17: trim=black|gold for the page;
 # owner picked black. Gold round 2: (0.17, 0.085, 0.016) fully matte was "too brown", so yellower with a soft sheen)
 M_POL = material(f"{METAL}_trim_dark", TRIM, TRIM_MET, TRIM_ROUGH)  # (the raised borders, edges and bands; round 16,
 # owner: "make them darker, not as shiny, matte, maybe even black": near-black matte; was rubbed-bright copper)
 # (round 6 had (0.86, 0.47, 0.27), metal 0.9: in the game it mirrored the grey room and showed silver; the picture's are copper)
-M_RIV = (material("bronze_rivet", (0.02, 0.055, 0.036), 0.3, 0.7) if BRONZE else  # (patina, a little lighter + shinier
+M_RIV = (material("iron_rivet", (0.13, 0.085, 0.035), 0.6, 0.5) if IRON else  # (F981: tarnished bronze domes)
+	material("bronze_rivet", (0.02, 0.055, 0.036), 0.3, 0.7) if BRONZE else  # (patina, a little lighter + shinier
 	# than the edges so the domes still catch the light)
 	material("copper_rivet", (0.7, 0.3, 0.13), 0.72, 0.2))
 # the carved bands (bronze round 3, owner: "it needs engravings like dwarven ruins", like the Nov 26 picture): REAL
@@ -232,6 +240,16 @@ M_ENG = (material("bronze_knot", (0.86, 0.62, 0.32), 0.7, 0.3, image("bronze_kno
 	image("bronze_knot_nrm", TEXD / "bronze_knot_nrm.png", False), 1.0) if ENGRAVE else None)
 M_MED = (material("bronze_medal", (0.86, 0.62, 0.32), 0.7, 0.3, image("bronze_medal_col", TEXD / "bronze_medal_col.png"),
 	image("bronze_medal_nrm", TEXD / "bronze_medal_nrm.png", False), 1.0) if ENGRAVE else None)
+if IRON:  # (F981: the king's bronze carving is old and tarnished: the bronze pictures darkened, browner)
+	for _m in (M_ENG, M_MED):
+		_nt = _m.node_tree
+		_t = next(n for n in _nt.nodes if n.type == "TEX_IMAGE" and n.image.colorspace_settings.name != "Non-Color")
+		_mx = _nt.nodes.new("ShaderNodeMix")
+		_mx.data_type, _mx.blend_type = "RGBA", "MULTIPLY"
+		_mx.inputs["Factor"].default_value = 1.0
+		_mx.inputs[7].default_value = (0.42, 0.36, 0.28, 1)
+		_nt.links.new(_t.outputs["Color"], _mx.inputs[6])
+		_nt.links.new(_mx.outputs[2], _nt.nodes["Principled BSDF"].inputs["Base Color"])
 
 
 def height_map(name):
@@ -817,7 +835,7 @@ for side in (1, -1):
 	CAP = plate("chest_plate", cap_ray, 0.125, 0.1, target=ARMS, off=0.016, pexp=4, dome=0.018, rigid=True,  # (round 14: rounder;
 		# a bigger cap (0.14 x 0.115) stood 9 cm off like a wing)
 		rivets=(25, 155, 205, 335, 90), nopress=True)
-	if ENGRAVE:  # (bronze round 5, owner: "add similar spikes on the shoulders, a little bit thicker": a horn from the
+	if ENGRAVE and not IRON:  # (F981: no shoulder spikes on the king, his layered shoulders instead) (bronze round 5, owner: "add similar spikes on the shoulders, a little bit thicker": a horn from the
 		# cap's crown, out and curving up, ~7 cm wide at the foot (the helmet's are 1.9))
 		o_, d_ = cap_ray(np.zeros((1, 1)), np.full((1, 1), SPIKE_V))
 		n = d_[0, 0] / np.linalg.norm(d_[0, 0])
@@ -1193,6 +1211,8 @@ H = dict(top=1.275, eq=1.125, bot=0.965, back_bot=0.9, flare=0.034, waist=0.012,
 # the eyes (frame_phi) so the temples step back, and the nasal narrows to a point (NASAL_PT below))  # (round 14, owner picked "solid helmet face": the face plate reaches 3.5 cm further down
 # (face_top 1.035 -> 1.0) so it is one plate with two eye holes, not bars; it stands 1.4 cm out instead of 3 so the
 # brow band hugs the helmet instead of sticking out like a hat brim; bigger eye holes, a longer nasal)  # (round 10: cheek guards, shorter edge; round 13, owner: eye holes "too deep", was 1.2 cm; round 14: flat dark slits 3 mm into the guard)
+if IRON:  # (F981: a closed helm, eye SLITS (the ghost glows through them), no face opening)
+	H.update(eye=(1.07, 1.085), eye_phi=(0.1, 0.6), eye_deep=0.006)
 RX, RY = 0.172, 0.17  # (round 11, owner: "the helmet is way too big"; was 0.2)
 
 
@@ -1257,7 +1277,7 @@ for i in range(n_z - 1):
 		pc = ((phis[j] + phis[(j + 1) % n_p] + (2 * np.pi if j == n_p - 1 else 0)) / 2)
 		pf = abs(((pc - math.pi + np.pi) % (2 * np.pi)) - np.pi)  # (angle from his front)
 		zc = (zs[i] + zs[i + 1]) / 2
-		if pf < fp and zc < H["face_top"] and not (pf < H["nasal"] / 2 and zc > H["nasal_low"]):
+		if not IRON and pf < fp and zc < H["face_top"] and not (pf < H["nasal"] / 2 and zc > H["nasal_low"]):
 			continue  # the face opening (the nasal bar stays)
 		eye = H["eye_phi"][0] < pf < H["eye_phi"][1] and H["eye"][0] < zc < H["eye"][1]
 		FIDX[(i, j)] = len(F)
@@ -1287,6 +1307,11 @@ if ENGRAVE:
 add("helm", PTS, F, UVH, MI, HFUV)
 orient_sheets("helm", lambda c: np.array([0, SC[1], min(c[2], SC[2])]))
 M_SLIT = material("helm_slit_dark", (0.012, 0.008, 0.006), 0.0, 0.9)
+if IRON:  # (F981: the ghost's light in the eye slits; the game finds it by name, "ghost_glow")
+	M_SLIT = material("ghost_glow", (0.3, 0.75, 0.5), 0.0, 1.0)
+	_b = M_SLIT.node_tree.nodes["Principled BSDF"]
+	_b.inputs["Emission Color"].default_value = (0.55, 1.0, 0.72, 1)
+	_b.inputs["Emission Strength"].default_value = 3.0
 # (round 17, owner: the face frame and cheek guards get the edges' matte colour too; round 16 kept them bright copper)
 HELM_OUT = lambda c: c - np.array([0, SC[1], min(c[2], SC[2])])  # noqa: E731
 HM = make("armor_head_plate", "helm", mats(M_HAM, M_POL, M_SLIT), thick=0.005, bevel=0.0013, outward=HELM_OUT)
@@ -1379,7 +1404,7 @@ def horn(side):
 
 
 HN = None
-if ENGRAVE:
+if ENGRAVE and not IRON:  # (the king wears his crown instead)
 	horn(1)
 	horn(-1)
 	_hcl = np.vstack(HORN_CL)
@@ -1445,7 +1470,7 @@ hb = bot_at(hphi)
 zg = np.where(hz >= H["eq"], hz, H["eq"] - (H["eq"] - hz) * (H["eq"] - H["bot"]) / (H["eq"] - hb))
 hpf = np.abs(((hphi - math.pi + np.pi) % (2 * np.pi)) - np.pi)
 r_in = helm_r(hphi, zg) - 0.005 - 0.012
-under = (hz > hb) & (hz < H["top"]) & ~((hpf < fp + 0.06) & (hz < H["face_top"] + 0.01)) & (hr > r_in)
+under = (hz > hb) & (hz < H["top"]) & (IRON | ~((hpf < fp + 0.06) & (hz < H["face_top"] + 0.01))) & (hr > r_in)
 k = np.where(under, r_in / np.maximum(hr, 1e-6), 1.0)
 hc[:, 0], hc[:, 1] = dx * k, SC[1] + dy * k
 HAIR.data.vertices.foreach_set("co", hc.ravel())
@@ -1541,7 +1566,8 @@ _pf = np.abs(((_ph - math.pi + np.pi) % (2 * np.pi)) - np.pi)
 bm_ = bmesh.new()
 bm_.from_mesh(HAIR.data)
 bm_.verts.ensure_lookup_table()
-cut = [bm_.verts[i] for i in np.nonzero((_hc[:, 2] < bot_at(_ph) + 0.01) & (_pf > 2.0))[0]]
+cut = [bm_.verts[i] for i in np.nonzero((_hc[:, 2] < bot_at(_ph) + 0.01) & ((_pf > 2.0) | IRON))[0]]  # (F981: the
+# king's own beard is the ghost mist (iron_king_parts.py): all his hair below the helmet goes)
 bmesh.ops.delete(bm_, geom=cut, context="VERTS")
 bm_.to_mesh(HAIR.data)
 bm_.free()
@@ -1764,6 +1790,10 @@ GG = join(gl, "armor_chest_gauntlet_glove")
 log("gauntlets", [(o.name, len(o.data.polygons)) for o in (GP, GR, GG)])
 
 ALL = [o_ for o_ in (CP, CS, CB, CR, LE, HM, HBD, HR, HN, HNS, HAIR, GP, GR, GG) if o_ is not None]
+if IRON:  # (F981: the king's crown, mist beard, shoulders and cloak, built on what is made above)
+	KING = []
+	exec(compile((HERE.parent / "iron_king_parts.py").read_text(encoding="utf-8"), "iron_king_parts.py", "exec"))
+	ALL += KING
 for o in ALL:
 	o.parent = ARM
 	o.parent_type = "OBJECT"
