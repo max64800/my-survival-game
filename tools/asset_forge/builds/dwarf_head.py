@@ -496,13 +496,14 @@ def build_ear(s):
 	O = Hd(s * 0.13, -0.036, -0.034)
 	n = Dv(s * 0.82, 0.0, 0.57).normalized()               # the ear faces out and a little forward
 	if FACE.get("ear_full"):  # (face 3, round 2: lying closer to the head, so from behind it isn't a flat disc standing off)
-		n = Dv(s * 0.97, 0.0, 0.25).normalized()  # (round 4: flatter still, so from behind it sticks out less)
+		n = Dv(s * 0.99, 0.0, 0.12).normalized()  # (round 4: flatter still, so from behind it sticks out less)
+		O = Hd(s * 0.118, -0.036, -0.03)  # (round 5, owner: "still too far from the head": moved in against the skull)
 	up = Dv(0, 1, -0.18)
 	up = (up - n * up.dot(n)).normalized()
 	f = FWD - n * FWD.dot(n) - up * FWD.dot(up)
 	f.normalize()                                          # toward the face, in the ear's plane
 	a, b = 0.026, 0.041
-	es = 0.66 if FACE.get("ear_full") else 1.0  # (round 3, owner: "from behind they still look weird, maybe smaller"; round 4: "too wide": 0.78 -> 0.66)
+	es = 0.55 if FACE.get("ear_full") else 1.0  # (round 3, owner: "from behind they still look weird, maybe smaller"; round 4: "too wide": 0.78 -> 0.66)
 	a, b = a * es, b * es
 
 	def pt(th, k=1.0, out=0.0):
@@ -867,7 +868,7 @@ def build_moustache():
 			ws = [wface(s * u, v, 0.003) for u, v in uv]
 			ws[0] -= 0.01  # (round 4: each lock's blunt start showed beside the nose as a fan of thin slits: sunk into the skin)
 			lock([Hd(s * u, v, w) for (u, v), w in zip(uv, ws)], 0.03, 0.013, FWD, n=16, grooves=0, rd=0.3)
-			up = 0.008 if s == 1 else 0.0
+			up = 0.0  # (round 5: his lifted left side left a deep dark slit beside the nose; the smirk is in the mouth)
 			for uv, wid, th, lift in (
 				([(0.008, -0.08), (0.036, -0.087), (0.06, -0.098), (0.074, -0.118), (0.082, -0.14), (0.094, -0.155)], 0.028, 0.018, 0.008),
 				([(0.016, -0.078), (0.044, -0.084), (0.066, -0.097), (0.08, -0.116), (0.09, -0.134)], 0.022, 0.014, 0.015)):
@@ -1671,7 +1672,11 @@ def build(body_objs, fast=False, log=print):
 		onb = np.clip((0.07 - np.abs(bu)) / 0.015, 0, 1) * np.maximum(
 			np.clip((-0.15 - bv) / 0.02, 0, 1) * np.clip((bw - 0.03) / 0.02, 0, 1),  # (the beard braid)
 			np.clip((-0.05 - bw) / 0.02, 0, 1) * np.clip((-0.02 - bv) / 0.03, 0, 1))  # (the back braid)
-		cols = cols * (1.0 - onb * (0.6 * soft * deep ** 0.8 + 0.5 * ink))[:, None]
+		# (round 5, owner: "more texture" on the top, the sideburns and the beard too: every lock gets lines, the braids
+		# the strongest, the moustache the lightest)
+		mst = np.clip((-0.07 - bv) / 0.01, 0, 1) * np.clip((bv + 0.16) / 0.01, 0, 1) * np.clip((0.1 - np.abs(bu)) / 0.015, 0, 1) * np.clip((bw - 0.04) / 0.02, 0, 1) * (1 - onb)
+		amt = 0.45 + 0.55 * onb - 0.25 * mst
+		cols = cols * (1.0 - amt * (0.6 * soft * deep ** 0.8 + 0.5 * ink))[:, None]
 	for pts in SCARS3D:  # (F737) the scars: pale pink in the middle, a darker red edge
 		d = line_dist(co_, pts)
 		mid = np.exp(-(d / 0.0036) ** 2) * (1 - soft)  # (round 5: wider, to show on the shut lid's shadow)
@@ -1707,7 +1712,7 @@ def build(body_objs, fast=False, log=print):
 		# the shaved scalp, round the ears and down the sideburns to the beard
 		hr_ = np.array(cs.lin(HAIR_RGB)) / 0.74
 		scalp = np.clip((hv + 0.07) / 0.03, 0, 1) * np.clip((0.06 - hw) / 0.03, 0, 1) * np.clip((np.abs(hu) - 0.03) / 0.02, 0, 1) * np.clip(1 - soft * 4, 0, 1)  # (round 3: not on the hair's edge)
-		scalp = scalp * np.clip((np.sqrt((np.abs(hu) - 0.13) ** 2 + (hv + 0.036) ** 2 + (hw + 0.034) ** 2) - 0.03) / 0.008, 0, 1)  # (round 4: not on the ears)
+		scalp = scalp * np.clip((np.sqrt((np.abs(hu) - 0.12) ** 2 + (hv + 0.036) ** 2 + (hw + 0.03) ** 2) - 0.028) / 0.006, 0, 1)  # (round 4: not on the ears)
 		cols = cols * (1 - 0.12 * scalp[:, None])  # (a faint grey shadow where the hair was shaved)
 		dot = np.array(cs.lin((0.17, 0.15, 0.14))) / 0.74  # (round 3, owner: "the dots are white, barely visible, make them black")
 		cols = cols * (1 - 0.8 * STUBBLE[:, None] * scalp[:, None]) + dot[None, :] * (0.8 * STUBBLE * scalp)[:, None]

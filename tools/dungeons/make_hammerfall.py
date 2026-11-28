@@ -1,0 +1,624 @@
+# The Hammerfall Works (dungeon map 11): every brick piece, stair, trap, chest, skeleton and ghost, laid out on the
+# dungeon's rooms (read from src/world/dungeon_map.gd's HAMMERFALL, so the rock and the pieces always match).
+#   python tools/dungeons/make_hammerfall.py   -> blueprints/dungeons/the_hammerfall_works.json (the game builds from it)
+# Positions are the dungeon's own metres (x right, z toward the cave, y up), like DungeonMap. The plan:
+# docs/design/zone1-dungeons/2026-11-28-hammerfall-decisions.md (owner, Nov 28, F984: a giant works of Hearthbrick, grand
+# but wrecked; skeletons + smith ghosts; the Gearmaster, the Smeltwarden, the Master of the Works). Three levels: the
+# works at 0, the gear galleries at GEARS = +10 (up the Gear Stair), the undercroft at UNDER = -10 (down the Undercroft
+# Stair, and down the Ore Stair to the Master's halls). The two keys open the two-lock gate; the treasury's portcullis
+# lifts when the Master falls; the chain hoist rises 10 m to the room behind the barred gate in the Works Gate.
+# Step 1 of the decisions file: rooms, stairs, hoist, monsters, the old traps. (The new traps and looks: steps 2-6.)
+import json, random, re, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = (ROOT / "src/world/dungeon_map.gd").read_text(encoding="utf-8").split("const HAMMERFALL")[1].split("\n}\n")[0]
+U, UP = -10.0, 10.0  # DungeonMap.UNDER, DungeonMap.GEARS
+SPACES = []
+for m in re.findall(r'\["(\w+)",([^\]]*)\]', SRC):
+	if '"' in m[1]:
+		continue  # (a list of names, not a space)
+	SPACES.append([m[0]] + [float(eval(v.split("#")[0], {"UNDER": U, "GEARS": UP})) for v in m[1].split(",")])
+SP = {s[0]: s for s in SPACES}
+MOUTH_X, MOUTH_Z = 60.0, 104.0
+CAVE_Z = MOUTH_Z + 4.0  # the round door at the end of the way in (DungeonMap.FACE)
+GAP = 0.5               # DungeonMap.GAP: the rock stands this far behind the wall lines
+rng = random.Random(11021)
+
+NOT_ROOMS = {"molten_channel"}   # a space that is no floor cells of its own (you fall into it)
+GROUP = {}
+for n in ("gear_door", "gear_a", "gear_b", "gear_c", "gear_d", "gear_e"):
+	GROUP[n] = "gear_stair"
+for n in ("under_a", "under_b", "under_c", "under_d", "under_e", "under_foot"):
+	GROUP[n] = "under_stair"
+for n in ("ore_a", "ore_b", "ore_c", "ore_d", "ore_e", "ore_foot"):
+	GROUP[n] = "ore_stair"
+NATURAL = {"gear_stair", "under_stair", "ore_stair"}   # rock overhead (no brick ceiling): the stairs
+# The stairs: cell (x, z, level) -> (its bottom, rot). A straight stair piece climbs 2 m over its 2 m cell, from its
+# front (+z at rot 0) to its back; rot 1 turns the front to +x.
+STAIRS = {}
+for z in (44, 46):
+	for i, x in enumerate((44, 42, 40, 38, 36)):   # the Gear Stair: up west from the Gear Door (x 46) to the landing (x 36)
+		STAIRS[(x, z, 1)] = (2.0 * i, 1)
+	for i, x in enumerate((74, 76, 78, 80, 82)):   # the Undercroft Stair: down east from its door (x 74) to its foot (x 84)
+		STAIRS[(x, z, 2)] = (-2.0 - 2.0 * i, 1)
+for x in (16, 18):   # the Ore Stair: down south from the bridge's end (z 28) to its foot (z 38)
+	for i, z in enumerate((28, 30, 32, 34, 36)):
+		STAIRS[(x, z, 2)] = (-2.0 - 2.0 * i, 0)
+# Junctions between rooms of different levels (the stairs' tops): open like any other doorway.
+CROSS = {("gear_stair", "gear_landing"), ("under_stair", "under_door"), ("ore_stair", "bridge_end")}
+NO_PIECES = {(72, 16, 2), (72, 18, 2), (74, 16, 2), (74, 18, 2)}   # the Slag Nook: bare rock behind the hidden boulder
+DARK = {"entry", "hoist_top", "yard_door", "clerk_door", "tool_door", "smithy_nook", "gear_stair", "oil_door", "oil_vault",
+	"loft_door", "under_door", "under_stair", "rest_door", "channel_door", "slag_door", "slag_cellar", "slag_nook",
+	"smelt_door", "lock_gate", "press_alcove", "prove_door", "pattern_door", "ore_stair", "quiet_door", "master_door",
+	"treasury_gate", "hoist_door", "hoist_walk", "hoist_shaft", "chain_chasm", "gear_trough"}
+DOOR_SCALE = 1.5   # the round doorway at 1.5x: a hole about 2 m wide and 2.6 m high
+# Grand but wrecked (owner): more fallen than Emberdeep, worn brick about 1 in 4. (The collapsed tops and fallen
+# ceiling blocks are step 6.)
+WORN = 0.25
+
+# The Chain Chasm (x 22-32, z 20-28): its own cells on a 4th level (the chasm's walls, from its bottom up to the bridge's
+# ceiling). The Bridge of Chains (z 22-26) runs over its middle: no side walls there; under the bridge's ends only walls
+# up to 0.
+PIT = SP["chain_chasm"]
+BRIDGE_Z = (22.0, 26.0)
+# The chain hoist: the shaft (level 2) is open up into the hoist room (level 1) behind the barred gate: no ceiling over
+# the shaft, no floor in the hoist room (the platform is the floor), and the shaft's walls stop at 0 (the room's go on up).
+LIFT_SHAFT_H = 10
+
+
+def level(name):
+	g = GROUP.get(name, name)
+	if g == "gear_stair":
+		return 1   # (its top reaches the level above)
+	if g in ("under_stair", "ore_stair"):
+		return 2   # (their tops reach the level above)
+	if name == "chain_chasm":
+		return 4   # (the chasm's own cells: it hangs under the level-1 bridge)
+	return cell_floor_level(SP[name][5])
+
+
+def cell_floor_level(fy):
+	return 3 if fy > 5.0 else 1 if fy > -5.0 else 2
+
+
+def space_of(x, z, lvl):
+	for s in SPACES:
+		if s[0] not in NOT_ROOMS and level(s[0]) == lvl and s[1] <= x < s[3] and s[2] <= z < s[4]:
+			return s
+	return None
+
+
+def height(g):
+	"""How high the room's brick goes (its ceiling): 3 m, or its height down to whole 2 m (4, 6, 8, 12 m)."""
+	if g == "hoist_shaft":
+		return LIFT_SHAFT_H
+	h = SP[g][6] if g in SP else 3.5
+	return 3 if h < 4 else int(h) // 2 * 2
+
+
+pieces, props, creatures, chests, lights = [], [], [], [], []
+
+
+def r3(v):
+	return [round(float(c), 3) for c in v]
+
+
+def piece(pid, x, y, z, rot, scale=1.0, mat="clay_brick"):
+	pieces.append({"id": pid, "mat": mat, "pos": r3((x, y, z)), "rot": rot, **({"scale": scale} if scale != 1.0 else {})})
+
+
+def prop(model, x, y, z, yaw=0.0, scale=1.0, role="decor", label="", tilt=0.0, **extra):
+	props.append({"model": model, "pos": r3((x, y, z)), "yaw": round(yaw, 1), "scale": scale, "role": role, "label": label,
+		**({"tilt": tilt} if tilt else {}), **extra})
+
+
+# (The bosses wear stand-in bodies for now: the Gearmaster the Rune Elder's, the Smeltwarden and the Master the Forge
+# Foreman's. Their own looks: steps 4 and 5.)
+CREATURE_MODEL = {"lost_miner": "creatures/lost_miner_frost.glb", "tunnel_rat": "creatures/tunnel_rat_soot.glb",
+	"slag_thrower": "creatures/lost_miner_rime.glb", "forge_guard": "creatures/foreman.glb",
+	"rune_caller": "creatures/lost_miner_ghost.glb", "ghost_a": "creatures/ghost_a.glb", "ghost_b": "creatures/ghost_b.glb",
+	"ghost_c": "creatures/ghost_c.glb", "gearmaster": "creatures/prop_warden.glb", "smeltwarden": "creatures/foreman.glb",
+	"master_of_works": "creatures/foreman.glb"}
+
+
+def creature(kind, x, z, yaw=0.0, floor=0.0, wake=None, up=0.25):
+	creatures.append({"kind": kind, "model": CREATURE_MODEL[kind], "pos": r3((x, floor + up, z)), "yaw": yaw, "scale": 1.0,
+		"floor": floor, **({"wake": wake} if wake else {})})
+
+
+def chest(kind, x, z, yaw, label, sure=False, loot="random", y=0.25):
+	"""A chest (the game makes it a real chest with loot: DungeonBuild.LOOT[loot]). Not `sure`: there in about 2 of 3 worlds."""
+	chests.append({"kind": kind, "pos": r3((x, y, z)), "yaw": yaw, "label": label, "always": sure, "loot": loot})
+
+
+# --- 1. The cells (x, z, level): brick floors, brick ceilings, the stairs. ---
+cells, cell_floor = {}, {}
+for s in SPACES:
+	if s[0] in NOT_ROOMS:
+		continue
+	for x in range(int(s[1]), int(s[3]), 2):
+		for z in range(int(s[2]), int(s[4]), 2):
+			key = (x, z, level(s[0]))
+			if key not in cells:
+				cells[key] = GROUP.get(s[0], s[0])
+				cell_floor[key] = s[5]
+for z in range(int(MOUTH_Z), int(CAVE_Z), 2):  # the way in runs on through the rock to the round door
+	for x in (MOUTH_X - 2, MOUTH_X):
+		cells[(int(x), z, 1)] = "entry"
+		cell_floor[(int(x), z, 1)] = 0.0
+
+
+def top_at(key):
+	"""A cell's floor height where you step off it (a stair's: its top)."""
+	return cell_floor[key] + (2.0 if key in STAIRS else 0.0)
+
+
+# The Clerk's Office's loose stone hides a buried chest.
+SPECIAL_FLOOR = {(44, 76, 1): "floor_loose_flagstone"}
+# The Molten Hall's channel (z 24-28) runs across the whole hall: open, except the plank bridge (x 94-96) and a
+# narrow beam (x 89). The hoist room: open (the platform). The chasm: open.
+QUENCH = SP["molten_channel"]
+PLANKS = {(94, 24, 2), (94, 26, 2)}
+OPEN = {(x, z, 2) for z in (24, 26) for x in range(int(QUENCH[1]), int(QUENCH[3]), 2)} - PLANKS
+OPEN |= {(48, 84, 1), (50, 84, 1), (48, 86, 1), (50, 86, 1)}
+OPEN |= {k for k, g in cells.items() if g == "chain_chasm"}
+NO_CEILING_CELLS = {k for k, g in cells.items() if g == "hoist_shaft"} | \
+	{k for k, g in cells.items() if g == "chain_chasm" and BRIDGE_Z[0] <= k[1] < BRIDGE_Z[1]}
+for key, g in cells.items():
+	if key in NO_PIECES:
+		continue
+	x, z, lvl = key
+	cx, cz, fy = x + 1.0, z + 1.0, cell_floor[key]
+	if key in STAIRS:
+		bottom, rot = STAIRS[key]
+		piece("stairs", cx, bottom, cz, rot)
+	elif key in OPEN:
+		pass
+	elif key in PLANKS:
+		piece("floor", cx, fy, cz, 0, mat="plank_root")
+	elif key in SPECIAL_FLOOR:
+		prop("dungeon/%s.glb" % SPECIAL_FLOOR[key], cx, fy, cz, 0.0, role="secret", label="Loose stone")
+	else:
+		piece("floor", cx, fy, cz, 0)
+	if g in NATURAL or g == "entry" or key in NO_CEILING_CELLS:
+		continue
+	piece("floor", cx, fy + float(height(g)), cz, 0)
+for z in (24.0, 26.0):   # the narrow beam over the channel
+	piece("beam", 89.0, U, z + 1.0, 1, mat="plank_root")
+
+# --- 2. Walls round every room (rock behind them) and doorways where two spaces meet. ---
+DIRS = [((-2, 0), "w"), ((2, 0), "e"), ((0, -2), "n"), ((0, 2), "s")]
+INWARD_YAW = {"w": 90.0, "e": 270.0, "n": 0.0, "s": 180.0}  # a wall model's front (+z) turned to face into the room
+junctions = {}
+rock_edges = []
+for (x, z, lvl), g in cells.items():
+	if (x, z, lvl) in NO_PIECES:
+		continue
+	for (dx, dz), side in DIRS:
+		if g == "bridge_of_chains" and PIT[1] <= x < PIT[3] and side in "ns":
+			continue   # (the bridge over the pit: open both sides)
+		nkey = (x + dx, z + dz, lvl)
+		other = cells.get(nkey)
+		if other is None:   # a stair's top meets a room of another level
+			for l2 in (1, 2, 3):
+				k2 = (x + dx, z + dz, l2)
+				if l2 != lvl and k2 in cells and ((g, cells[k2]) in CROSS or (cells[k2], g) in CROSS):
+					nkey, other = k2, cells[k2]
+		if side in "we":
+			line, along, rot = (x if side == "w" else x + 2), z + 1.0, 1
+		else:
+			line, along, rot = (z if side == "n" else z + 2), x + 1.0, 0
+		if other == g:
+			continue
+		if other is None:
+			if g == "entry" and side == "s":
+				continue  # the cave
+			rock_edges.append((g, side, line, along, rot, (x, z, lvl)))
+		elif nkey not in NO_PIECES:
+			key = (min(g, other), max(g, other), side in "we", line, min(lvl, nkey[2]))
+			j = junctions.setdefault(key, {"spots": set(), "y": -99.0, "low": 99.0, "top": -99.0})
+			j["spots"].add(along)
+			j["y"] = max(j["y"], top_at((x, z, lvl)), top_at(nkey))
+			j["low"] = min(j["low"], cell_floor[(x, z, lvl)], cell_floor[nkey])
+			j["top"] = max(j["top"], cell_floor[(x, z, lvl)] + height(g), cell_floor[nkey] + height(other))
+
+
+def wall_pos(rot, line, along):
+	return (line, along) if rot == 1 else (along, line)
+
+
+def wall_piece(x, y, z, rot):
+	"""One 2 m wall piece: sooty brick, now and then cracked and worn."""
+	piece("ruin_wall_worn" if rng.random() < WORN else "wall", x, y, z, rot)
+
+
+# The dart wall: the Slag Cellar's north wall at x 80-82 (a tripwire runs south across the cellar from its hole).
+DART = {("slag_cellar", "n", 14, 81.0)}
+torch_every = {}
+for g, side, line, along, rot, key in rock_edges:
+	x, z = wall_pos(rot, line, along)
+	yaw = INWARD_YAW[side]
+	fy = cell_floor[key]
+	h = height(g)
+	if key in STAIRS:
+		h = min(6, int(SP[space_of(key[0], key[1], key[2])[0]][6] // 2 * 2))
+	if g == "chain_chasm" and side in "we" and BRIDGE_Z[0] <= along < BRIDGE_Z[1]:
+		h = int(-fy)   # (under the bridge's ends: the pit's wall stops at the bridge's floor)
+	rows = h // 2
+	for r in range(rows):
+		y = fy + 2.0 * r
+		if r == 0 and (g, side, line, along) in DART:
+			prop("dungeon/trap_tripwire_wall.glb", x, y, z, yaw, role="trap", label="Dart hole (green stain under it)")
+		else:
+			wall_piece(x, y, z, rot)
+	if h % 2:
+		piece("half_wall", x, fy + 2.0 * rows, z, rot)
+	# A lamp on about every eighth wall of a lit room (the dark places get none: your lantern).
+	n = torch_every.get(g, 0)
+	torch_every[g] = n + 1
+	if g not in DARK and key not in STAIRS and (g, side, line, along) not in DART and n % 8 == 2:
+		ox, oz = {"w": (0.2, 0), "e": (-0.2, 0), "n": (0, 0.2), "s": (0, -0.2)}[side]
+		prop("decor/furn_wall_torch_iron.glb", x + ox, fy + 1.2, z + oz, yaw, role="light")
+		lights.append([round(x + ox * 3, 2), fy + 2.0, round(z + oz * 3, 2)])
+
+# The molten channel's own walls: 2 m deep under the hall's floor, all round.
+for z in range(int(QUENCH[2]), int(QUENCH[4]), 2):
+	for x in (QUENCH[1], QUENCH[3]):
+		piece("wall", x, QUENCH[5], z + 1.0, 1)
+for x in range(int(QUENCH[1]), int(QUENCH[3]), 2):
+	for z in (QUENCH[2], QUENCH[4]):
+		piece("wall", x + 1.0, QUENCH[5], z, 0)
+
+# Junctions: the round doorway (1.5x) in the middle of a 4 m opening, 1 m narrow walls beside it, two high, walls over
+# it up to the taller room's ceiling, and (a stair's top, the chute's mouth) walls under it down to the lower floor.
+# Special ones: the cracked wall to the Hidden Smithy, the Heart's and the Study's round doors, the locked Forge door, the
+# barred way-out gate, and the Slag Trough's long open side (a 1 m step down off the Bellows Walk, no doorway).
+# Hammerfall: the cracked wall to the Oil Vault, the boss rooms' round doors, the two-lock gate, the Smelter's Hall
+# ambush portcullis, the treasury's portcullis (down until the Master falls), the barred way-out gate, the gear trough's
+# long open side, and three wide openings between rooms of the same height (no doorway: one big room).
+SPECIAL_J = {("oil_store", "oil_vault"): "cracked", ("gearmasters_loft", "loft_door"): "hand_door",
+	("master_door", "masterwork_hall"): "hand_door", ("great_anvil_hall", "lock_gate"): "locked",
+	("smelt_door", "smelters_hall"): "portcullis", ("masterwork_treasury", "treasury_gate"): "treasury",
+	("hoist_top", "works_gate"): "gate", ("gear_trough", "gear_walk"): "trough",
+	("furnace_undercroft", "under_stair"): "open", ("gear_landing", "gearworks"): "open", ("antechamber", "ore_stair"): "open"}
+GATE_LEVER = None
+for (a, b, along_z, line, lvl), j in junctions.items():
+	spots = sorted(j["spots"])
+	y = j["y"]
+	lo, hi = spots[0] - 1.0, spots[-1] + 1.0
+	mid = (lo + hi) / 2.0
+	rot = 1 if along_z else 0
+	kind = SPECIAL_J.get((a, b), "")
+
+	def p(al):
+		return wall_pos(rot, line, al)
+	if kind == "open":
+		continue
+	if kind == "trough":   # (a 1 m brick lip under the walk's edge; over the trough, a half wall up to the walk's ceiling)
+		for al in spots:
+			x, z = p(al)
+			piece("half_wall", x, j["low"], z, rot)
+			piece("half_wall", x, j["low"] + height(b), z, rot)
+		continue
+	if kind == "cracked":
+		x, z = p(mid)
+		prop("dungeon/wall_cracked.glb", x, y, z, 90.0 if along_z else 0.0, role="secret", label="Cracked wall (hollow sound)",
+			floor=y)
+		for al in spots:
+			x, z = p(al)
+			piece("wall", x, y + 2.0, z, rot)
+			if abs(al - mid) >= 3.0:
+				piece("wall", x, y, z, rot)
+		for edge in [e for e in (mid - 1.5, mid + 1.5) if lo < e < hi]:
+			x, z = p(edge)
+			piece("wall_narrow", x, y, z, rot)
+		continue
+	if hi - lo != 4.0:
+		sys.exit("junction %s/%s is %.0f m wide (doorways need 4 m)" % (a, b, hi - lo))
+	x, z = p(mid)
+	if kind == "portcullis":   # (the Smeltwarden's ambush: it drops behind you, lifts when the room is won)
+		prop("dungeon/portcullis.glb", x, y, z, 90.0 if along_z else 0.0, DOOR_SCALE, role="door", label="Portcullis",
+			room="smelters_hall")
+	elif kind == "treasury":   # (down from the start; it lifts when the Master of the Works falls)
+		prop("dungeon/portcullis.glb", x, y, z, 90.0 if along_z else 0.0, DOOR_SCALE, role="door",
+			label="Treasury portcullis (it lifts when the Master falls)", room="masterwork_hall", starts_shut=True)
+	else:
+		piece("doorway", x, y, z, rot, DOOR_SCALE)
+	if kind == "hand_door":
+		prop("dungeon/door_loot.glb", x, y, z, 90.0 if along_z else 0.0, DOOR_SCALE, role="door", label="Round door: E to open", opens="hand")
+	if kind == "locked":   # (DungeonKeys: two locks; the Gearmaster holds the Gear Key, the Smeltwarden the Hammer Key)
+		prop("dungeon/door_loot.glb", x, y, z, 90.0 if along_z else 0.0, DOOR_SCALE, role="door",
+			label="Two-lock gate (locked: the Gear Key and the Hammer Key)")
+	if kind == "gate":
+		prop("dungeon/gate_iron.glb", x, y, z, 90.0 if along_z else 0.0, DOOR_SCALE, role="door", label="Barred gate: the way out")
+		# The lever: on the hoist room's north wall, 1.2 m in from the gate (west of it), its back on the wall's face.
+		GATE_LEVER = (line - 1.2, y, SP["hoist_top"][2] + 0.15)
+		prop("dungeon/lever_iron.glb", GATE_LEVER[0], y, GATE_LEVER[2], 0.0, role="door", label="Lever: E to open the gate")
+	for edge in (lo + 0.5, hi - 0.5):
+		x, z = p(edge)
+		piece("wall_narrow", x, y, z, rot)
+		piece("wall_narrow", x, y + 2.0, z, rot)
+	top = j["top"]   # the taller room's ceiling
+	if top - y > 3.0:
+		x, z = p(mid)
+		piece("half_wall", x, y + 3.0, z, rot)
+	for wy in range(int(y + 4.0), int(top), 2):   # (a tall room: whole walls on up)
+		for al in (mid - 1.0, mid + 1.0):
+			x, z = p(al)
+			piece("wall", x, float(wy), z, rot)
+	for wy in range(int(j["low"]), int(y), 2):    # (a stair's top, the chute's mouth: walls under the doorway down to the low floor)
+		for al in (mid - 1.0, mid + 1.0):
+			x, z = p(al)
+			piece("wall", x, float(wy), z, rot)
+if GATE_LEVER is None:
+	sys.exit("the barred gate is missing")
+
+# --- 3. The way in: the round stone door where the tunnel meets the cave. ---
+prop("dungeon/entrance_stone.glb", MOUTH_X, 0.0, CAVE_Z, 0.0, role="door", label="The way in: round stone door")
+for x in (MOUTH_X - 1.5, MOUTH_X + 1.5):
+	piece("wall_narrow", x, 0.0, CAVE_Z, 0, mat="cut_stone")
+for x in (MOUTH_X - 1.0, MOUTH_X + 1.0):
+	piece("half_wall", x, 2.0, CAVE_Z, 0, mat="cut_stone")
+
+
+# --- 4. The rooms, one by one. F / G / H = the floor tops of the works, the gear galleries, the undercroft. ---
+F = 0.25
+G = UP + 0.25
+H = U + 0.25
+COLUMNS = []   # (x, z, level): pillars, kept clear by the decor and the junk (none yet: the works' look is step 6)
+
+# The Works (level 1). 2 Yard: Bone Rots among the old carts; bear jaws in the dust.
+for x, z, yaw in [(55.0, 73.0, 30.0), (65.0, 72.4, 200.0), (55.6, 80.0, 150.0), (66.0, 79.0, 250.0)]:
+	creature("tunnel_rat", x, z, yaw)
+prop("dungeon/trap_bear_jaws.glb", 57.4, F - 0.01, 76.2, 40.0, role="trap", label="Bear jaws (a rusty glint in the dust)")
+prop("dungeon/trap_bear_jaws.glb", 62.8, F - 0.01, 73.6, 160.0, role="trap")
+
+# 3 Clerk's Office: a chest; the loose stone (44-46, 76-78) hides a buried chest.
+chest("chest_small", 43.0, 73.0, 90.0, "Clerk's chest")
+chest("chest_small", 45.0, 77.0, 270.0, "Buried chest (under the loose stone)", True, "buried")
+
+# 4 Toolroom: Hollow Miners among the racks; a chest. 30 Smithy Nook: a tiny forge, a chest.
+for x, z, yaw in [(72.4, 73.6, 120.0), (76.4, 78.4, 250.0), (75.6, 74.0, 200.0)]:
+	creature("lost_miner", x, z, yaw)
+chest("chest_small", 71.0, 79.0, 90.0, "Toolroom chest")
+chest("chest_small", 81.0, 76.0, 270.0, "Smithy nook chest")
+
+# 6 Great Anvil Hall: Hollow Miners and Slag Throwers round the broken giant anvil (the anvil itself: step 6).
+for x, z, yaw in [(54.0, 40.0, 30.0), (66.0, 40.0, 210.0), (60.0, 51.0, 180.0)]:
+	creature("lost_miner", x, z, yaw)
+for x, z, yaw in [(56.0, 46.0, 120.0), (64.0, 46.0, 240.0)]:
+	creature("slag_thrower", x, z, yaw)
+
+# 20 Press Hall: the great press across the middle (step 3); the crusher stands in for it. 23 its alcove: a chest.
+for i, x in enumerate((58.0, 60.0, 62.0)):
+	prop("dungeon/trap_crusher.glb", x, 1.25, 26.0, 0.0, role="trap", floor=0.0,
+		label="The great press (watch its rhythm)" if i == 0 else "")
+chest("chest_small", 71.0, 24.0, 270.0, "Alcove chest")
+
+# 21 Proving Ground: the big fight (a Forge Guard, Hollow Miners, Bone Rots, Slag Throwers).
+creature("forge_guard", 42.0, 24.0, 270.0)
+for x, z, yaw in [(38.0, 19.0, 60.0), (46.0, 29.0, 240.0), (37.0, 29.0, 120.0)]:
+	creature("lost_miner", x, z, yaw)
+for x, z, yaw in [(45.0, 18.0, 300.0), (41.0, 30.0, 0.0), (47.5, 20.4, 270.0)]:
+	creature("tunnel_rat", x, z, yaw)
+for x, z, yaw in [(44.0, 21.6, 210.0), (39.0, 26.6, 90.0)]:
+	creature("slag_thrower", x, z, yaw)
+
+# 24 The Chain Chasm under the bridge: 10 m down (falling in kills). (The pendulum blades are step 2: spikes at the bottom.)
+for x in range(int(PIT[1]), int(PIT[3]), 2):
+	for z in range(int(PIT[2]), int(PIT[4]), 2):
+		prop("dungeon/trap_spikes.glb", x + 1.0, PIT[5], z + 1.0, rng.choice([0, 90, 180, 270]), role="trap",
+			label="The chain chasm (falling in kills)" if (x, z) == (26, 20) else "")
+
+# 25 Pattern Room: Rune Callers among the casting patterns; a chest.
+for x, z, yaw in [(15.0, 9.0, 60.0), (21.0, 10.0, 240.0), (18.0, 14.4, 0.0)]:
+	creature("rune_caller", x, z, yaw)
+chest("chest_small", 13.0, 7.0, 90.0, "Pattern room chest")
+
+# The gear galleries (level 3). 8 Gearworks: Bone Rots and Rune Callers among the broken gears.
+for x, z, yaw in [(22.0, 42.4, 60.0), (29.0, 50.0, 230.0), (24.0, 49.0, 150.0)]:
+	creature("tunnel_rat", x, z, yaw, floor=UP)
+for x, z, yaw in [(27.0, 43.0, 200.0), (30.0, 46.4, 270.0)]:
+	creature("rune_caller", x, z, yaw, floor=UP)
+
+# 11 Oil Store: Bone Rots among the oil jars; 12 the Oil Vault behind its cracked west wall.
+for x, z, yaw in [(12.0, 44.0, 40.0), (16.0, 48.4, 220.0)]:
+	creature("tunnel_rat", x, z, yaw, floor=UP)
+chest("chest_small", 7.0, 46.0, 90.0, "The oil vault's chest (always)", True, "vault", y=G)
+
+# 10 Gearmaster's Loft: the Gearmaster (the Gear Key on him).
+creature("gearmaster", 39.0, 16.0, 270.0, floor=UP)
+
+# The undercroft (level 2). 14 Furnace Undercroft: Drifting Shades among the cold furnaces.
+for x, z, yaw in [(92.0, 40.0, 30.0), (97.0, 44.0, 210.0), (93.0, 49.0, 150.0)]:
+	creature("ghost_a", x, z, yaw, floor=U)
+
+# 18 Rest Shrine: the healing basin on the south wall.
+prop("decor/healing_fountain.glb", 94.0, H + 0.01, 60.4, 180.0, role="heal", label="Healing basin")
+lights.append([94.0, U + 1.6, 60.4])
+
+# 15 Molten Hall: the channel across the middle (falling in kills); Wrathful Shades on the far (north) side.
+for x, z, yaw in [(90.0, 20.0, 180.0), (99.0, 21.0, 180.0)]:
+	creature("ghost_b", x, z, yaw, floor=U)
+
+# 17 Slag Cellar: Bone Rots; the tripwire runs south across the cellar from the dart hole in the north wall.
+for x, z, yaw in [(78.0, 22.0, 60.0), (78.6, 15.4, 120.0)]:
+	creature("tunnel_rat", x, z, yaw, floor=U)
+prop("dungeon/tripwire_iron.glb", 81.12, U + 0.24, 19.0, 90.0, role="trap", label="Tripwire (step over it, or cut it)",
+	stretch=round(10.0 - 0.3, 2))
+# The hidden boulder fills the gap to the Slag Nook (west wall, z 16-20); the chest on the spike holes waits behind it
+# (the clue: holes in the floor; shoot it first).
+prop("cave/boulder_round.glb", 76.4, U, 18.0, 30.0, scale=2.4, role="secret", label="Hidden boulder (hit it)")
+prop("dungeon/trap_chest_spikes.glb", 73.4, U, 18.0, 90.0, role="trap", label="Spike holes round the chest")
+chest("chest_small", 73.0, 18.0, 90.0, "The slag-men's chest (always): shoot it first", True, "buried", y=U + 0.24)
+
+# 16 Smelter's Hall: the Smeltwarden (the Hammer Key on him) and two Bearded Shades; the portcullis drops behind you.
+creature("smeltwarden", 114.0, 20.0, 270.0, floor=U)
+for x, z, yaw in [(110.0, 15.0, 240.0), (117.0, 25.0, 300.0)]:
+	creature("ghost_c", x, z, yaw, floor=U)
+
+# 22 Ore Stair: loose bricks over the steps (cracks and dust): shoot them down, or run under them.
+for x, z, m, fl in [(17.0, 31.0, "trap_drip_fat", -3.0), (18.8, 33.4, "trap_drip_cluster", -5.0), (17.4, 35.2, "trap_drip_thin", -7.0)]:
+	top = SP[space_of(int(x) // 2 * 2, int(z) // 2 * 2, 2)[0]]
+	prop("dungeon/%s.glb" % m, x, top[5] + top[6] + GAP + 0.1, z, rng.choice([0, 120, 240]), role="trap", tilt=180.0, floor=fl,
+		warn=0.35, fall=0.45, label="Loose bricks overhead (cracks and dust)" if m == "trap_drip_fat" else "")
+
+# 26 Antechamber: Bone Rots in rows, two Drifting Shades.
+for x, z, yaw in [(13.0, 45.0, 90.0), (23.0, 45.0, 270.0), (13.0, 51.0, 90.0), (23.0, 51.0, 270.0)]:
+	creature("tunnel_rat", x, z, yaw, floor=U)
+for x, z, yaw in [(18.0, 47.0, 0.0), (18.0, 51.4, 180.0)]:
+	creature("ghost_a", x, z, yaw, floor=U)
+
+# 27 Quiet Forge: the healing basin before the last fight (west wall).
+prop("decor/healing_fountain.glb", 1.6, H + 0.01, 48.0, 90.0, role="heal", label="Healing basin")
+lights.append([1.6, U + 1.6, 48.0])
+
+# 28 Masterwork Hall: the Master of the Works (the middle kept clear).
+creature("master_of_works", 18.0, 68.0, 0.0, floor=U)
+
+# 31 Masterwork Treasury (behind the portcullis that lifts when the Master falls): the recipe stand on the north wall,
+# the big chest by the east wall.
+RECIPE_STAND = {"pos": [37.0, H, 68.6], "yaw": 180.0, "page": "scroll_hammerfall", "kind": "recipe_stand"}
+prop("dungeon/recipe_stand.glb", 37.0, H, 68.6, 180.0, role="loot", label="Recipe stand (same recipe every time)")
+prop("dungeon/recipe_scroll.glb", 37.0, H + 0.90, 68.6 - 0.007, 180.0, role="loot", tilt=20.0)
+chest("chest_copper", 41.0, 74.0, 270.0, "The Master's chest (always)", True, "big", y=H)
+
+# 29 The chain hoist: a 4 x 4 platform in the shaft; it waits at the bottom and rises 10 m when a dwarf stands on it
+# (DungeonBuild: the lift). At the top the barred gate's lever (above) lets you out. (Its chains and hammer
+# counterweight: step 6.)
+LS = SP["hoist_shaft"]
+LIFT = {"pos": [(LS[1] + LS[3]) / 2.0, LS[5], (LS[2] + LS[4]) / 2.0], "rise": float(LIFT_SHAFT_H), "size": LS[3] - LS[1]}
+
+# --- 4b. Decor from the catalogue: none yet (the works' look is step 6). The checks still run on what is there. ---
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import decor  # noqa: E402
+import junk  # noqa: E402
+
+LEVELS = (1, 2, 3)
+
+
+def _d(n):
+	return "decor/%s.glb" % n
+
+
+DECOR = []
+
+
+def _plvl(p):
+	return cell_floor_level(p["pos"][1] + 0.5)
+
+
+_flatj = {"dungeon/wall_cracked.glb", "dungeon/floor_loose_flagstone.glb"}
+_dxz = lambda p: (p["pos"][0], p["pos"][2])
+_cells_l = {l: {(k[0], k[1]): v for k, v in cells.items() if k[2] == l and k not in NO_PIECES} for l in LEVELS}
+_spaces_l = {l: [s for s in SPACES if s[0] not in NOT_ROOMS and level(s[0]) == l] for l in LEVELS}
+_group = lambda n: GROUP.get(n, n)
+_items = {l: [] for l in LEVELS}
+for n, room, at, *up in DECOR:
+	_items[level(room)].append((_d(n), at[0], at[1], at[2], room) + tuple(up))
+
+
+def _doorways(l):
+	dw = [_dxz(p) for p in pieces if p["id"] == "doorway" and _plvl(p) == l]
+	return dw + [_dxz(p) for p in props if p["model"] in ("dungeon/entrance_stone.glb", "dungeon/wall_cracked.glb")
+		and _plvl(p) == l]
+
+
+def _things(l):
+	t = [_dxz(c) for c in chests if _plvl(c) == l] + [_dxz(p) for p in props if "lever" in p["model"] and _plvl(p) == l]
+	return t + ([(RECIPE_STAND["pos"][0], RECIPE_STAND["pos"][2])] if l == 2 else [])
+
+
+def _traps(l):
+	return [_dxz(p) for p in props if p["role"] in ("trap", "secret") and p["model"] not in _flatj and _plvl(p) == l]
+
+
+def _doors(l):
+	return _doorways(l) + [_dxz(p) for p in props if p["role"] == "door" and "lever" not in p["model"] and _plvl(p) == l]
+
+
+_problems = []
+for l in LEVELS:
+	_obst = [(p["pos"][0], p["pos"][2], max(junk.size(p["model"])[:2]) / 2, 0.0, decor.height(p["model"])) for p in props
+		if p["role"] in ("decor", "heal") and p["model"] not in _flatj and _plvl(p) == l]
+	_obst += [(p["pos"][0], p["pos"][2], 0.4, 1.0, 2.4) for p in props if p["role"] == "light" and _plvl(p) == l]
+	_obst += [(c["pos"][0], c["pos"][2], 0.5, 0.0, 1.5) for c in creatures if _plvl(c) == l]
+	_pr, _ = decor.check(_items[l], _cells_l[l], junk.walk_lines(_spaces_l[l], _group, _cells_l[l], _doorways(l)),
+		doors=_doors(l), things=_things(l), traps=_traps(l), obstacles=_obst)
+	_problems += _pr
+if _problems:
+	sys.exit("decor breaks the placement rules:\n  " + "\n  ".join(_problems))
+for l in LEVELS:
+	props += decor.props(_items[l], lambda g: SP[g][5])
+
+# --- 4c. Junk: a giant works long left: slag, broken tools, bones, dropped torches, crates, fallen brick
+# (tools/dungeons/junk.py; tests/test_dungeon_junk.gd). (The full grand-but-wrecked look is step 6.)
+WORKS = ["bones", "tools", "slag", "rubble_brick", "rubble_brick", "torch_dropped", "furn_bucket_metal"]
+JUNK_THEMES = {
+	"works_gate": ["bones", "rubble_brick", "torch_dropped", "lantern"],
+	"yard": WORKS + ["furn_crate_iron"],
+	"clerks_office": ["candles", "furn_bookcase", "bones", "rags"],
+	"toolroom": WORKS + ["furn_crate_iron", "furn_whetstone"],
+	"smithy_nook": ["tools", "slag", "furn_anvil_log"],
+	"gatehouse_tunnel": ["rubble_brick", "bones", "torch_dropped"],
+	"great_anvil_hall": WORKS + ["furn_anvil_log"],
+	"gearworks": WORKS,
+	"gear_walk": ["rubble_brick", "bones"],
+	"belt_walk": ["tools", "rubble_brick", "bones"],
+	"gearmasters_loft": ["tools", "candles", "bones"],
+	"oil_store": ["furn_bucket_wood", "rubble_brick", "bones", "urns"],
+	"oil_vault": ["urns", "candles"],
+	"furnace_undercroft": WORKS,
+	"rest_shrine": ["bedroll_rotten", "candles", "meal", "rags"],
+	"molten_hall": ["slag", "bones", "furn_bucket_wood", "torch_dropped"],
+	"slag_cellar": ["slag", "slag", "bones", "rubble_brick"],
+	"smelters_hall": ["slag", "bones", "tools", "torch_dropped"],
+	"press_hall": ["rubble_brick", "bones", "tools"],
+	"proving_ground": WORKS + ["furn_weapon_stand"],
+	"bridge_end": ["bones", "rubble_brick"],
+	"pattern_room": ["candles", "tools", "furn_crate_iron", "bones"],
+	"antechamber": ["bones", "rubble_brick", "torch_dropped"],
+	"quiet_forge": ["candles", "candles", "urns"],
+	"masterwork_hall": ["slag", "bones", "tools", "torch_dropped"],
+	"masterwork_treasury": ["candles", "furn_crate_iron"],
+}
+_jcounts = {}
+for g in JUNK_THEMES:
+	_floor = [c for c, v in cells.items() if v == g]
+	_lv = level(g)
+	_there = sum(1 for p in props if p["role"] in ("decor", "light", "heal") and p["model"] not in _flatj
+		and SP[g][5] - 0.5 < p["pos"][1] < SP[g][5] + 1.0 and cells.get((*junk.cell_of(p["pos"][0], p["pos"][2]), _lv)) == g)
+	_there += sum(1 for c in chests if cells.get((*junk.cell_of(c["pos"][0], c["pos"][2]), _lv)) == g)
+	_jcounts[g] = max(2, round(1.8 * len(_floor) * 4 / 10) - _there)
+for l in LEVELS:
+	_new = junk.place_junk(
+		_spaces_l[l], _group, _cells_l[l], lambda g, l=l: SP[g][5] if g in SP else {1: 0.0, 2: U, 3: UP}[l],
+		{r for r in JUNK_THEMES if level(r) == l}, JUNK_THEMES,
+		doors=_doors(l), path_doors=_doorways(l), things=_things(l), traps=_traps(l),
+		furniture=[(p["pos"][0], p["pos"][2], max(junk.size(p["model"])[:2]) / 2) for p in props
+			if p["role"] in ("decor", "light", "heal") and p["model"] not in _flatj and _plvl(p) == l],
+		seed=11013, skip={"entry"}, counts={r: n for r, n in _jcounts.items() if level(r) == l},
+	)
+
+	def _ok(j):   # (no junk on a stair or its foot, an open cell, the lift, or near the channel)
+		x, z = j["pos"][0], j["pos"][2]
+		k = (*junk.cell_of(x, z), l)
+		if k not in cells or cells[k] in NATURAL or k in OPEN or k in PLANKS:
+			return False
+		return not any(SP[n][1] - 0.8 < x < SP[n][3] + 0.8 and SP[n][2] - 0.8 < z < SP[n][4] + 0.8 and level(n) == l
+			for n in NOT_ROOMS)
+	props += [j for j in _new if _ok(j)]
+
+# --- Write it out. ---
+missing = sorted({p["model"] for p in props if not (ROOT / "assets/models" / p["model"]).exists()} |
+	{c["model"] for c in creatures if not (ROOT / "assets/models" / c["model"]).exists()} |
+	{"build/%s__%s.glb" % (p["id"], p["mat"]) for p in pieces if not (ROOT / ("assets/models/build/%s__%s.glb" % (p["id"], p["mat"]))).exists()})
+if missing:
+	sys.exit("missing models: %s" % missing)
+plan = {"name": "The Hammerfall Works", "map": "hammerfall", "pieces": pieces, "props": props, "creatures": creatures,
+	"chests": chests, "lights": lights, "recipe_stand": RECIPE_STAND, "lift": LIFT}
+out = ROOT / "blueprints/dungeons/the_hammerfall_works.json"
+out.write_bytes(json.dumps(plan, indent=0, separators=(",", ":")).encode("utf-8"))
+print("WROTE %s: %d pieces, %d props, %d creatures, %d chests, %d junctions, %d lights" % (out.name,
+	len(pieces), len(props), len(creatures), len(chests), len(junctions), len(lights)))

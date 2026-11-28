@@ -312,6 +312,36 @@ static var LIST := {
 				follow = {tell = 0.9, damage = 20, knockdown = true, knock = 3.5}}}},
 			{name = "Hammer Chop", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 20, type = "blunt", reach = 2.7, parry = "any", knock = 2.5, rest = 5.0}],
 		drops = []},
+	# The Hammerfall Works (owner, Nov 28, F984). The Gearmaster: the gear galleries' mini boss, a big Rune Caller who
+	# throws spinning gear bolts. Step 1: the Rune Elder's moves (his gear bolts and own look are step 4). He holds the
+	# Gear Key (DungeonKeys.KEYS.key_gear), one of the two locks on the hub gate. Not a boss (the way-out lever waits
+	# only for the Master of the Works).
+	"gearmaster": {name = "The Gearmaster", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 3,
+		no_push = true, key = "key_gear", size = 1.2, height = 2.1, hp = 300, armor = 30, stun = 160, slash = 1.0, blunt = 1.25, pierce = 0.75,
+		fire = 0.0, frost = 0.5, poison = 1.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 60,
+		color = Color(0.66, 0.6, 0.5), shape = "foreman", recover = 1.4,
+		attacks = [{name = "Gear Staff Crack", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 18, type = "blunt", reach = 2.3, parry = "any", knock = 2.5, rest = 4.0}],
+		drops = []},
+	# The Smeltwarden (owner, F984): the undercroft's mini boss, a big skeleton smith with a long ladle. Step 1: a big
+	# Forge Guard (his ladle splash and own look are step 4). He holds the Hammer Key (key_hammer). Not a boss.
+	"smeltwarden": {name = "The Smeltwarden", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 3,
+		no_push = true, key = "key_hammer", size = 1.25, height = 2.25, hp = 320, armor = 40, stun = 180, slash = 1.0, blunt = 1.25, pierce = 0.75,
+		fire = -0.5, frost = 0.5, poison = 1.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 60,
+		color = Color(0.6, 0.46, 0.36), shape = "foreman", recover = 1.4,
+		attacks = [{name = "Ladle Crack", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 18, type = "blunt", reach = 2.6, parry = "any", knock = 2.5, rest = 4.0}],
+		drops = []},
+	# The Master of the Works (owner, F984): the Hammerfall Works' boss, a huge armoured skeleton smith with a giant
+	# hammer, bigger than the Forge Foreman. Step 1: the Forge Foreman's moves (Hammerfall, his leap and slam with the
+	# shock ring and the falling stones, and his own look are step 5). No key: the treasury portcullis lifts when he falls.
+	"master_of_works": {name = "The Master of the Works", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 5, boss = true,
+		no_push = true, size = 1.4, height = 2.6, hp = 540, armor = 60, stun = 420, slash = 1.0, blunt = 1.25, pierce = 0.75,
+		fire = -0.25, frost = 0.5, poison = 1.0, walk = 1.3, run = 3.4, pack = [1, 1], xp = 130,
+		color = Color(0.55, 0.5, 0.44), shape = "foreman", recover = 1.6,
+		attacks = [{name = "Hammer Sweep", anim = "2H_Melee_Attack_Spin", warn_sound = "beetle_rumble", tell = 0.97, damage = 13, type = "blunt", reach = 2.4, rest = 9.0, parry = "shield", knockdown = false, knock = 2.0,
+			follow = {tell = 0.9, damage = 13, whirl_speed = 1.5, warn_sound = null, knock = 2.5, follow = {tell = 0.9, damage = 13, knock = 2.5,
+				follow = {tell = 0.9, damage = 22, knockdown = true, knock = 3.5}}}},
+			{name = "Hammer Chop", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 22, type = "blunt", reach = 2.8, parry = "any", knock = 2.5, rest = 5.0}],
+		drops = []},
 }
 
 

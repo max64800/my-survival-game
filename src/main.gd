@@ -197,6 +197,8 @@ func _ready() -> void:
 			dungeon_test_layout = CaveMaker.DUNGEON_ONLY_9
 		elif arg == "dungeon10":  # with dungeontest: the menu's "Dungeon 10" (Emberdeep Forge's test world)
 			dungeon_test_layout = CaveMaker.DUNGEON_ONLY_10
+		elif arg == "dungeon11":  # with dungeontest: the menu's "Dungeon 11" (the Hammerfall Works' test world)
+			dungeon_test_layout = CaveMaker.DUNGEON_ONLY_11
 		elif arg == "minercheck":  # photos of the skeleton miners lying, rising, running, swinging, turning to stone
 			debug_script = "res://src/debug/minercheck.gd"
 			dungeon_test = true
@@ -467,6 +469,13 @@ func _show_menu() -> void:
 			dungeon_test = true
 			_new_world(seed, "Dungeon 10 Test")
 			add_child(load("res://src/debug/dungeon_test_start.gd").new()), seed, CaveMaker.DUNGEON_ONLY_10))
+	_menu.connect("test_dungeon11", func():  # (owner, Nov 28: Dungeon 11 = the Hammerfall Works, F984)
+		_close_menu()
+		dungeon_test_layout = CaveMaker.DUNGEON_ONLY_11
+		_with_loading(func():
+			dungeon_test = true
+			_new_world(seed, "Dungeon 11 Test")
+			add_child(load("res://src/debug/dungeon_test_start.gd").new()), seed, CaveMaker.DUNGEON_ONLY_11))
 	_menu.connect("test_ruin", func(key: String, wood: bool):  # (owner, Nov 21: a column of ruins beside the dungeons)
 		_close_menu()
 		_start_ruin_test(key)

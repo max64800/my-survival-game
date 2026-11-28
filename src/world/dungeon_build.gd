@@ -17,7 +17,8 @@ const PLANS := {"mossgate": "res://blueprints/dungeons/mossgate_hold.json", "lam
 	"pell": "res://blueprints/dungeons/old_pells_diggings.json", "mossprop": "res://blueprints/dungeons/mossprop_workings.json",
 	"hald": "res://blueprints/dungeons/tomb_of_hald_ironbrow.json", "barrows": "res://blueprints/dungeons/the_quiet_barrows.json",
 	"brassgate": "res://blueprints/dungeons/brassgate_vault.json", "shieldbearers": "res://blueprints/dungeons/hall_of_the_shieldbearers.json",
-	"orrin": "res://blueprints/dungeons/vigil_of_orrin_stonejaw.json", "emberdeep": "res://blueprints/dungeons/emberdeep_forge.json"}
+	"orrin": "res://blueprints/dungeons/vigil_of_orrin_stonejaw.json", "emberdeep": "res://blueprints/dungeons/emberdeep_forge.json",
+	"hammerfall": "res://blueprints/dungeons/the_hammerfall_works.json"}
 ## What you bump into, in each model's own metres: [centre, size] boxes. Models not listed and not in NO_BODY get
 ## the box round the whole model.
 const BOXES := {
@@ -190,7 +191,7 @@ const HEAL_RATE := 8.0        ## health a second
 const HEAL_POOL := 30.0       ## owner, Nov 20: it heals 30 health in all, then it is dry until the dungeon refills
 ## The loot door opens when the Pack Hall's pack is dead (owner, Nov 20). It is a lock of DungeonKeys (the same saved,
 ## sent-to-everyone door state as the bigger dungeons' key doors); it shuts again when the pack moves back in.
-const LIST_ID := {"mossgate": "mossgate_hold", "lampwick": "lampwick_drift", "pell": "old_pells_diggings", "mossprop": "mossprop_workings", "hald": "tomb_of_hald_ironbrow", "barrows": "the_quiet_barrows", "brassgate": "brassgate_vault", "shieldbearers": "hall_of_the_shieldbearers", "orrin": "vigil_of_orrin_stonejaw", "emberdeep": "emberdeep_forge"}  ## the dungeon's id in DungeonList / DungeonKeys
+const LIST_ID := {"mossgate": "mossgate_hold", "lampwick": "lampwick_drift", "pell": "old_pells_diggings", "mossprop": "mossprop_workings", "hald": "tomb_of_hald_ironbrow", "barrows": "the_quiet_barrows", "brassgate": "brassgate_vault", "shieldbearers": "hall_of_the_shieldbearers", "orrin": "vigil_of_orrin_stonejaw", "emberdeep": "emberdeep_forge", "hammerfall": "the_hammerfall_works"}  ## the dungeon's id in DungeonList / DungeonKeys
 const PACK_LOCK := "pack"
 const PACK_ROOM := "pack_hall"
 const KILL := 1000000.0       ## instant death (more than any health and armour)
@@ -1434,6 +1435,8 @@ func is_door_open(d: Dictionary) -> bool:
 func _on_dungeon_room(dungeon_id: String, room: String, cleared: bool) -> void:
 	_room_alive[dungeon_id + "/" + room] = not cleared  # (a portcullis room: the gate lifts once it is won)
 	var auth := GameAuthority.instance
+	if cleared and auth != null and auth.is_host():
+		_lift_won_gates(auth, dungeon_id, room)
 	if auth == null or not auth.is_host() or auth.keys == null or room != PACK_ROOM:
 		return
 	for d in maker.dungeons:
@@ -1587,7 +1590,23 @@ const PORTCULLIS_IN := 2.5     ## how far into its room a dwarf walks before it 
 
 func is_portcullis_shut(id: int) -> bool:
 	var auth := GameAuthority.instance
+	if _starts_shut(id):  # (down until its room is won: then it stays up)
+		return auth == null or not bool(auth.world_state.get("dungeon_lifted", {}).get(str(id), false))
 	return auth != null and bool(auth.world_state.get("dungeon_shut", {}).get(str(id), false))
+
+
+## A portcullis that starts down and lifts for good when its room's creatures are all dead (F984: the Hammerfall
+## treasury, so its loot can't be grabbed by running past the Master of the Works).
+func _starts_shut(id: int) -> bool:
+	return things.has(id) and bool((things[id] as Dictionary).prop.get("starts_shut", false))
+
+
+## Host: room `room` of dungeon `dungeon_id` was won: its starts-shut portcullises lift.
+func _lift_won_gates(auth: GameAuthority, dungeon_id: String, room: String) -> void:
+	for id in things:
+		var th: Dictionary = things[id]
+		if th.kind == "portcullis" and _starts_shut(id) and String(th.d.id) == dungeon_id 				and String(th.prop.get("room", "")) == room and is_portcullis_shut(id):
+			_set_portcullis(auth, id, false)
 
 
 ## Host: a portcullis drops while a living dwarf stands PORTCULLIS_IN into its room and the room's creatures live; it
@@ -1595,7 +1614,7 @@ func is_portcullis_shut(id: int) -> bool:
 func _check_portcullises(auth: GameAuthority) -> void:
 	for id in things:
 		var th: Dictionary = things[id]
-		if th.kind != "portcullis":
+		if th.kind != "portcullis" or _starts_shut(id):
 			continue
 		var room := String(th.prop.get("room", ""))
 		var alive := bool(_room_alive.get(String(th.d.id) + "/" + room, false))
@@ -1630,25 +1649,27 @@ static func in_room(d: Dictionary, room: String, p: Vector3, margin: float) -> b
 
 
 func _set_portcullis(auth: GameAuthority, id: int, shut: bool) -> void:
-	var all: Dictionary = auth.world_state.get("dungeon_shut", {}).duplicate()
-	if shut:
+	_store_portcullis(auth, id, shut)
+	_ev_portcullis.rpc(id, shut)
+
+
+## Remember a portcullis's state in the world (saved): `dungeon_shut` for the ambush ones, `dungeon_lifted` for the
+## starts-shut ones.
+func _store_portcullis(auth: GameAuthority, id: int, shut: bool) -> void:
+	var key := "dungeon_lifted" if _starts_shut(id) else "dungeon_shut"
+	var all: Dictionary = auth.world_state.get(key, {}).duplicate()
+	if shut != _starts_shut(id):
 		all[str(id)] = true
 	else:
 		all.erase(str(id))
-	auth.world_state["dungeon_shut"] = all
-	_ev_portcullis.rpc(id, shut)
+	auth.world_state[key] = all
 
 
 @rpc("authority", "call_local", "reliable")
 func _ev_portcullis(id: int, shut: bool) -> void:
 	var auth := GameAuthority.instance
 	if auth and not auth.is_host():
-		var all: Dictionary = auth.world_state.get("dungeon_shut", {}).duplicate()
-		if shut:
-			all[str(id)] = true
-		else:
-			all.erase(str(id))
-		auth.world_state["dungeon_shut"] = all
+		_store_portcullis(auth, id, shut)
 	if things.has(id):
 		_move_portcullis(id, not shut, true)
 

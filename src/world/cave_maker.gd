@@ -70,8 +70,10 @@ const DUNGEON_ONLY_8 := 1021
 const DUNGEON_ONLY_9 := 1022
 ## The Dungeon 10 test world: the same small cave with Emberdeep Forge behind it.
 const DUNGEON_ONLY_10 := 1023
+## The Dungeon 11 test world: the same small cave with the Hammerfall Works behind it.
+const DUNGEON_ONLY_11 := 1024
 ## Test world layout -> which DungeonMap.MAPS it holds.
-const DUNGEON_TESTS := {DUNGEON_ONLY: 0, DUNGEON_ONLY_2: 1, DUNGEON_ONLY_3: 2, DUNGEON_ONLY_4: 3, DUNGEON_ONLY_5: 4, DUNGEON_ONLY_6: 5, DUNGEON_ONLY_7: 6, DUNGEON_ONLY_8: 7, DUNGEON_ONLY_9: 8, DUNGEON_ONLY_10: 9}
+const DUNGEON_TESTS := {DUNGEON_ONLY: 0, DUNGEON_ONLY_2: 1, DUNGEON_ONLY_3: 2, DUNGEON_ONLY_4: 3, DUNGEON_ONLY_5: 4, DUNGEON_ONLY_6: 5, DUNGEON_ONLY_7: 6, DUNGEON_ONLY_8: 7, DUNGEON_ONLY_9: 8, DUNGEON_ONLY_10: 9, DUNGEON_ONLY_11: 10}
 static var layout := LAYOUT_DEFAULT
 
 

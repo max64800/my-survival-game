@@ -623,7 +623,105 @@ const EMBERDEEP := {
 	],
 }
 
-const MAPS := [MOSSGATE, LAMPWICK, PELL, MOSSPROP, HALD, BARROWS, BRASSGATE, SHIELDBEARERS, ORRIN, EMBERDEEP]
+## The Hammerfall Works (owner, Nov 28, F984): a giant old dwarf works of Hearthbrick, grand but wrecked, on three levels:
+## the works at 0, the gear galleries at GEARS = +10, the undercroft and the Master's halls at UNDER = -10. Skeletons and
+## smith ghosts. The Gearmaster (up the Gear Stair) holds the Gear Key, the Smeltwarden (down the Undercroft Stair) the
+## Hammer Key; both keys open the two-lock gate north of the Great Anvil Hall, on to the Press Hall, the Bridge of Chains,
+## the Ore Stair down and the Master of the Works. The treasury's portcullis lifts when he falls; the chain hoist rises
+## 10 m to the barred gate in the Works Gate (the lever opens it). Built by tools/dungeons/make_hammerfall.py
+## (docs/design/zone1-dungeons/2026-11-28-hammerfall-decisions.md). `since = 99`: only its test world has it for now.
+const GEARS := 10.0
+const UNDER := -10.0
+const HAMMERFALL := {
+	id = "hammerfall",
+	name = "The Hammerfall Works",
+	mouth = Vector2(60, 104),
+	since = 99,
+	mood = "tomb",
+	torch_energy = 0.9,
+	torch_range = 6.5,
+	best = 140.0,
+	chase_out = true,
+	crushers_always = true,
+	deadly = ["chain_chasm", "molten_channel"],
+	no_raising = true,
+	spaces = [
+		["entry", 58, 96, 62, 104, 0, 3.5],                # the way in
+		["works_gate", 52, 84, 68, 96, 0, 7],              # 1 round brick gate, a hammer carved over it; the barred gate in the west wall
+		["hoist_top", 48, 84, 52, 88, 0, 3.5],             # 29 the hoist comes up here, behind the barred gate (lever)
+		["yard_door", 58, 82, 62, 84, 0, 3.5],
+		["yard", 52, 70, 68, 82, 0, 7],                    # 2 old carts and crates; Bone Rots; bear jaws
+		["clerk_door", 50, 74, 52, 78, 0, 3.5],
+		["clerks_office", 42, 72, 50, 80, 0, 4.5],         # 3 ledgers, a chest; the loose stone (buried chest)
+		["tool_door", 68, 74, 70, 78, 0, 3.5],
+		["toolroom", 70, 72, 78, 80, 0, 4.5],              # 4 tool racks; Hollow Miners; a chest
+		["smithy_nook", 78, 74, 82, 78, 0, 3],             # 30 a tiny forge, a chest
+		["gatehouse_tunnel", 58, 56, 62, 70, 0, 4.5],      # 5 the swinging anvil
+		["great_anvil_hall", 48, 34, 72, 56, 0, 12],       # 6 the broken giant anvil in the middle; Hollow Miners, Slag Throwers on the anvil
+		["gear_door", 46, 44, 48, 48, 0, 3.5],
+		["gear_a", 44, 44, 46, 48, 0, 6],               # 7 the Gear Stair: 10 m up west in five steps
+		["gear_b", 42, 44, 44, 48, 2, 6],
+		["gear_c", 40, 44, 42, 48, 4, 6],
+		["gear_d", 38, 44, 40, 48, 6, 6],
+		["gear_e", 36, 44, 38, 48, 8, 6],
+		["gear_landing", 32, 40, 36, 52, GEARS, 6],
+		["gearworks", 20, 40, 32, 52, GEARS, 7],           # 8 broken giant gears; Bone Rots + Rune Callers
+		["gear_walk", 22, 26, 26, 40, GEARS, 4.5],         #   the push wall (west wall) shoves you east into the trough
+		["gear_trough", 26, 28, 28, 38, GEARS - 1, 5.5],   #   1 m deep, teeth of broken gears: hurts, never kills
+		["belt_walk", 18, 14, 30, 26, GEARS, 6],           # 9 the spiked flail round a post in the middle
+		["loft_door", 30, 16, 32, 20, GEARS, 3.5],         #   a round door (boss room rule)
+		["gearmasters_loft", 32, 10, 44, 22, GEARS, 7],    # 10 the Gearmaster: Gear Key
+		["oil_door", 18, 44, 20, 48, GEARS, 3.5],
+		["oil_store", 10, 42, 18, 50, GEARS, 4.5],         # 11 oil jars; Bone Rots; the cracked west wall
+		["oil_vault", 6, 44, 10, 48, GEARS, 3],            # 12 the vault chest
+		["under_door", 72, 44, 74, 48, 0, 3.5],
+		["under_a", 74, 44, 76, 48, -2, 6],             # 13 the Undercroft Stair: 10 m down east
+		["under_b", 76, 44, 78, 48, -4, 6],
+		["under_c", 78, 44, 80, 48, -6, 6],
+		["under_d", 80, 44, 82, 48, -8, 6],
+		["under_e", 82, 44, 84, 48, UNDER, 6],
+		["under_foot", 84, 40, 88, 52, UNDER, 6],
+		["furnace_undercroft", 88, 36, 100, 52, UNDER, 7], # 14 cold furnaces; Drifting Shades; tipping braziers
+		["rest_door", 92, 52, 96, 54, UNDER, 3.5],
+		["rest_shrine", 90, 54, 98, 62, UNDER, 4.5],       # 18 the healing shrine
+		["channel_door", 92, 34, 96, 36, UNDER, 3.5],
+		["molten_hall", 86, 18, 102, 34, UNDER, 6],        # 15 the channel across the middle (beams + the plank bridge); Wrathful Shades on the far side
+		["molten_channel", 86, 24, 102, 28, UNDER - 2.0, 2],  # falling in kills
+		["slag_door", 84, 18, 86, 22, UNDER, 3.5],
+		["slag_cellar", 76, 14, 84, 24, UNDER, 4.5],       # 17 the tripwire crossbow; Bone Rots
+		["slag_nook", 72, 16, 76, 20, UNDER, 3],           #   behind the hidden boulder: the chest on the spike holes
+		["smelt_door", 102, 18, 104, 22, UNDER, 3.5],      #   a round door + the portcullis that drops behind you
+		["smelters_hall", 104, 12, 120, 28, UNDER, 7],     # 16 the Smeltwarden + 2 Bearded Shades: Hammer Key
+		["lock_gate", 58, 32, 62, 34, 0, 3.5],             #   the round gate with two locks (Gear Key + Hammer Key)
+		["press_hall", 52, 18, 68, 32, 0, 8],              # 20 the great press across the middle (deadly when it comes down)
+		["press_alcove", 68, 22, 72, 26, 0, 3],            # 23 the deep alcove: a chest at the back
+		["prove_door", 50, 22, 52, 26, 0, 3.5],
+		["proving_ground", 34, 16, 50, 32, 0, 7],          # 21 the big fight: a Forge Guard, Hollow Miners, Bone Rots, Slag Throwers
+		["bridge_of_chains", 20, 22, 34, 26, 0, 6],        # 24 the bridge, pendulum blades
+		["chain_chasm", 22, 20, 32, 28, UNDER, 16],        #   10 m down, open up to the bridge's ceiling (falling in kills); 10 m wide = no jumping it
+		["bridge_end", 16, 20, 20, 28, 0, 5],
+		["pattern_door", 16, 18, 20, 20, 0, 3.5],
+		["pattern_room", 12, 6, 24, 18, 0, 5],             # 25 casting patterns; Rune Callers; a chest
+		["ore_a", 16, 28, 20, 30, -2, 6],               # 22 the Ore Stair: 10 m down south (old rails, ceiling stones)
+		["ore_b", 16, 30, 20, 32, -4, 6],
+		["ore_c", 16, 32, 20, 34, -6, 6],
+		["ore_d", 16, 34, 20, 36, -8, 6],
+		["ore_e", 16, 36, 20, 38, UNDER, 6],
+		["ore_foot", 14, 38, 22, 42, UNDER, 6],
+		["antechamber", 10, 42, 26, 54, UNDER, 6],         # 26 Bone Rots in rows, 2 Drifting Shades
+		["quiet_door", 8, 46, 10, 50, UNDER, 3.5],
+		["quiet_forge", 0, 44, 8, 52, UNDER, 4.5],         # 27 the healing shrine before the last fight
+		["master_door", 16, 54, 20, 56, UNDER, 3.5],       #   a round door (boss room rule)
+		["masterwork_hall", 6, 56, 30, 78, UNDER, 10],     # 28 the Master of the Works; keep the middle clear
+		["treasury_gate", 30, 70, 32, 74, UNDER, 3.5],     #   the portcullis: lifts when the Master falls
+		["masterwork_treasury", 32, 68, 42, 78, UNDER, 4.5],  # 31 the recipe stand, the big chest
+		["hoist_door", 36, 78, 40, 84, UNDER, 3.5],
+		["hoist_walk", 36, 84, 48, 88, UNDER, 3.5],
+		["hoist_shaft", 48, 84, 52, 88, UNDER, 13.5],      # 29 the hoist platform rises 10 m to hoist_top
+	],
+}
+
+const MAPS := [MOSSGATE, LAMPWICK, PELL, MOSSPROP, HALD, BARROWS, BRASSGATE, SHIELDBEARERS, ORRIN, EMBERDEEP, HAMMERFALL]
 
 
 ## One placed dungeon: where its mouth is in the world, which way it faces, and its boxes in world terms.
