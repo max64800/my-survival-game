@@ -609,6 +609,52 @@ func _fight(dwarf: Dwarf, kind: String) -> void:
 		costs.append("physics %.2f ms per step" % (r2.phys))
 		_line("fight %2d s (%d monsters, %d bodies, %d pairs)" % [(i + 1) * 2, mgr.monsters.size(), bodies, pairs], r, {})
 		print("      ms per physics step: ", ", ".join(costs))
+		if i == 5 and OS.get_cmdline_user_args().has("looks"):
+			await _looks_cost(mgr, dwarf)
+
+
+## F750: what the creatures' looks (Monster._process: walk, flap, glow, sway) cost per frame, timed directly,
+## then the whole frame with every creature's looks off, and with their skeleton players off, each in turn twice
+## (another program's load shows up as a mismatch between the two rounds).
+func _looks_cost(mgr: MonsterManager, dwarf: Dwarf) -> void:
+	var by_kind := {}
+	for m: Monster in mgr.monsters.values():
+		var t0 := Time.get_ticks_usec()
+		for r in 50:
+			m._process(1.0 / 60.0)
+		var us := (Time.get_ticks_usec() - t0) / 50.0
+		var e: Array = by_kind.get(m.kind, [0, 0.0])
+		by_kind[m.kind] = [e[0] + 1, e[1] + us]
+	var tot := 0.0
+	for k in by_kind:
+		tot += by_kind[k][1]
+		print("      looks: %s x%d, %.0f us each per frame" % [k, by_kind[k][0], by_kind[k][1] / by_kind[k][0]])
+	print("      looks: all %d creatures %.2f ms per frame (script part, timed directly)" % [mgr.monsters.size(), tot / 1000.0])
+	var aps := []
+	for m: Monster in mgr.monsters.values():
+		aps.append_array(m.find_children("*", "AnimationMixer", true, false))
+	for round in 2:
+		for mode in ["all on", "looks off", "skeleton players off (%d)" % aps.size(), "both off"]:
+			for m: Monster in mgr.monsters.values():
+				m.set_process(not mode.begins_with("looks") and mode != "both off")
+			for ap: AnimationMixer in aps:
+				ap.active = not mode.begins_with("skeleton") and mode != "both off"
+			var r := await _measure(2.0)
+			print("        %-28s %.2f ms  median %.2f  game code %.2f  gpu %.2f" % [mode, r.ms, r.median, r.proc, r.gpu])
+	for m: Monster in mgr.monsters.values():
+		m.set_process(true)
+	for ap: AnimationMixer in aps:
+		ap.active = true
+	for round in 2:  # F750: slowed when unseen (as in the game) vs every creature every frame, in turn twice
+		for always in [false, true]:
+			Monster.looks_always = always
+			await _wait(0.3)
+			var slow := 0
+			for m: Monster in mgr.monsters.values():
+				slow += int(m._looks_every > 1)
+			var r := await _measure(3.0)
+			print("        %-28s %.2f ms  median %.2f  game code %.2f  gpu %.2f  (%d slowed)" % ["every frame" if always else "slowed when unseen", r.ms, r.median, r.proc, r.gpu, slow])
+	Monster.looks_always = false
 
 
 ## Walk and dig for a while with no frame cap, and list the slowest frames (hitches).

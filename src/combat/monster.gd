@@ -250,6 +250,7 @@ func hit_flash() -> void:
 func die_visual(statue := -1) -> void:
 	set_physics_process(false)
 	set_process(false)
+	_set_looks_every(1)  # (F750: its bones play the fall by themselves again, now that _process is off)
 	if _stars:  # (owner, Nov 20: the daze stars stayed on the stone corpse)
 		_stars.queue_free()
 		_stars = null
@@ -1610,7 +1611,63 @@ func _hang_body(hang: bool) -> void:
 		global_position += Vector3.DOWN * h  # (the host moves it; everyone else gets its new place)
 
 
+## F750 (speed): a creature nobody sees works out its looks less often. Near you, or in plain sight: every frame.
+## In sight but far: every 2nd frame. Off-screen, or behind rock: every 6th frame. The skipped time is saved up and
+## used all at once, so it never falls behind (its moves, sounds and timers come out the same, only in fewer steps).
+const LOOKS_NEAR := 10.0     ## m: always every frame this close (you turn fast; its shadow in your lantern light)
+const LOOKS_FAR := 35.0      ## m: in sight but this far: every 2nd frame
+const LOOKS_HIDDEN := 6      ## off-screen or behind rock: every 6th frame
+const SIGHT_CHECK := 0.25    ## s between "is there rock between the camera and it?" checks
+var _looks_every := 1
+var _looks_n := 0
+var _looks_dt := 0.0
+var _sight_t := 0.0
+var _behind_rock := false
+static var looks_always := false  ## (speed check only: every creature every frame, to compare)
+
+
+## F750: how often (every Nth frame) its looks are worked out now, from where the camera is.
+func _looks_rate(delta: float) -> int:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or looks_always:
+		return 1
+	var chest := global_position + Vector3.UP * _body_height() * 0.5
+	var d := cam.global_position.distance_to(chest)
+	if d < LOOKS_NEAR:
+		return 1
+	if not cam.is_position_in_frustum(chest):
+		return LOOKS_HIDDEN
+	_sight_t -= delta
+	if _sight_t <= 0.0:
+		_sight_t = SIGHT_CHECK * randf_range(0.8, 1.2)  # (spread out, so they don't all ask in the same frame)
+		var q := PhysicsRayQueryParameters3D.create(cam.global_position, chest, World.TERRAIN_LAYER)
+		_behind_rock = not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	if _behind_rock:
+		return LOOKS_HIDDEN
+	return 2 if d > LOOKS_FAR else 1
+
+
+## F750: a skeleton creature's bone player moves only when we step it (slowed down), or by itself (every frame).
+func _set_looks_every(n: int) -> void:
+	if n == _looks_every:
+		return
+	_looks_every = n
+	if rig and rig.ap:
+		rig.ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if n > 1 			else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+
+
 func _process(delta: float) -> void:
+	# (Not only looks: a waking bat drops its body out of the ceiling. Every frame, so bolts always find it.)
+	model.set_meta("roosting", data.get("roosts", false) and state == State.SLEEP)
+	_hang_body(model.get_meta("roosting"))
+	# F750: seen less, worked out less often (with the time saved up)
+	_looks_dt += delta
+	_looks_n += 1
+	_set_looks_every(_looks_rate(delta))
+	if (_looks_n + uid) % _looks_every != 0 and _clock != 0.0:
+		return
+	delta = _looks_dt
+	_looks_dt = 0.0
 	# Coming alive (only looks): walk, waddle, flap, breathe, at the speed we really move.
 	if _clock == 0.0:
 		_last_pos = global_position  # first frame: we didn't really "move" from the origin
@@ -1623,11 +1680,11 @@ func _process(delta: float) -> void:
 	_last_pos = global_position
 	_speed = lerpf(_speed, moved / maxf(delta, 0.001), minf(1.0, delta * 8.0))
 	_clock += delta
-	model.set_meta("roosting", data.get("roosts", false) and state == State.SLEEP)
-	_hang_body(model.get_meta("roosting"))
 	if rig:
 		rig.step(delta, _speed, float(data.run), _awake_looks(), _stop > 0.0)
 		_stop = maxf(0.0, _stop - delta)
+		if rig.ap and _looks_every > 1:
+			rig.ap.advance(delta)  # (slowed down: its bones move only now, by all the saved-up time)
 	elif _stop > 0.0:
 		_stop -= delta
 		_clock -= delta  # (frozen: its moves wait)
