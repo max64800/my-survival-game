@@ -16140,3 +16140,92 @@ spot on the back braid, show the knots on the beard braid ("I can barely see the
   I stopped at the review limit and showed the owner.
 - In my round-3 commit I added 7 journal-inbox notes from other chats by mistake. I removed them in the next commit
   (`git rm --cached`) and told the Emberdeep / Hammerfall chat.
+
+
+## 2026-11-28: Emberdeep Forge (dungeon 10), step 1 built (F982)
+
+**What we did**
+- Built the tenth dungeon, Emberdeep Forge, from the owner's plan: 70 rooms on three levels that go DOWN
+  (forge halls at 0, cooling halls at -10 m, deep furnace at -20 m). Orrin's levels went up; this one goes down.
+- New map in `dungeon_map.gd` (COOL, FURNACE, EMBERDEEP), new builder `tools/dungeons/make_emberdeep.py` (copied
+  from Orrin's), new tests `tests/test_emberdeep.gd`, a "Dungeon 10, Emberdeep Forge" button in the dev menu.
+- New monsters: Slag Thrower (fights up close for now), Forge Guard, the Forge Foreman (boss, uses the Pit Boss
+  moves for now, drops the Forge Key). Recipe: the Bronze Mace scroll on the treasury stand.
+- The Coal Chute: a 10 m shaft from the Coal Store onto a coal heap (no fall damage, like Orrin's rags).
+- New thing: the **Ember Lift**, a moving wooden platform. Stand on it for a second at the bottom and it rises
+  20 m to the room behind the barred gate. Empty at the top for 5 s, it sinks back for friends. Co-op ready:
+  the host decides, everyone works out where it is from the same clock (like the crushers).
+- Reused traps: bear jaws, the dart wall and plate, the loose flagstone, the cracked wall, the hidden boulder,
+  the spike-hole chest.
+
+**Mistakes and hurdles (and fixes)**
+- A shell "heredoc" (a way to paste a script into the terminal) broke twice on quote marks inside the script.
+  Fix: write the script to a file first, then run it.
+- The map needed several height fixes: the coal chute, the crucible pit and the quench channel were the wrong
+  heights for the walls the builder makes.
+- Stairs: the bottom of each flight must touch a room in the same group, so the landings and stair feet were
+  grouped with their stairs.
+- Special cases the old builder didn't have: a long open side on the slag trough (new "trough" joint: half walls,
+  no doorway), an 8 m cracked wall (the cracked-wall code now works for any width), the crucible pit needing its
+  own level, the lift shaft's walls stopping at 0 so they don't fight (shimmer) with the lift room's walls.
+- **Skeletons couldn't follow you down the stairs.** A probe showed the brick round doorway was one solid block:
+  the game only had "real hole" collision boxes for the wood and stone doorways, never the brick one (dungeon 9
+  only used stone doorways). Fix: brick doorway boxes, same hole as the stone one.
+- The lift test said the lift stayed at the bottom. It was the test: a moving platform only moves on the
+  physics engine's next tick. Fix: wait one tick in the test.
+- Missing mechanic: there is no "secret lever opens a door" yet, so the Master's Study has a normal hand door
+  for now. That waits for step 2 with the forge traps.
+
+**Next:** step 2: the new forge traps, the Slag Thrower's throw, the Foreman's Molten Pour, the secret lever.
+
+
+## Nov 28 — Dungeon 11, The Hammerfall Works: step 1 built (F984)
+
+**What we did**
+- Built the eleventh dungeon's step 1 from the decisions file: 72 rooms and passages on three levels (the works at 0,
+  the gear galleries 10 m up, the undercroft 10 m down), joined by three 5-step brick stairs (Gear Stair up,
+  Undercroft Stair and Ore Stair down).
+- The way out is a chain hoist (the same lift Emberdeep uses): stand on it, it rises 10 m to a room behind a barred gate
+  with a lever.
+- Creatures: skeletons (Bone Rots, Hollow Miners, Slag Throwers, Rune Callers, a Forge Guard) up top and in the gear
+  galleries, smith ghosts in the undercroft. Three new bosses with borrowed bodies for now: the Gearmaster (carries the
+  Gear Key, Rune Elder body), the Smeltwarden (carries the Hammer Key, big Forge Guard body) and the Master of the Works
+  (the final boss, Forge Foreman body).
+- Old traps reused: bear jaws, the loose stone over a buried chest, a cracked wall to the Oil Vault, a tripwire + rolling
+  boulder + spike-hole chest in the Slag Cellar, the Smelter's Hall ambush portcullis, loose bricks over the Ore Stair,
+  three crushers standing in for the great press, spikes at the bottom of the Chain Chasm.
+- The two-lock gate: each key opens only its own lock; the gate opens when both are open.
+- New: a **treasury portcullis that starts shut** and lifts for good when the Master of the Works dies (remembered in the
+  save as `dungeon_lifted`). Before this, every portcullis started open and only dropped as an ambush.
+- Recipe stand with the Hammerfall scroll (teaches the two-handed Bronze Mace), dev menu button "Dungeon 11".
+- New files: `tools/dungeons/make_hammerfall.py`, `blueprints/dungeons/the_hammerfall_works.json`,
+  `tests/test_hammerfall.gd` (14 checks, all passed on the first run).
+
+**Mistakes and hurdles**
+- My first script to paste the map into `dungeon_map.gd` broke: I wrote it through a shell "heredoc" and the shell
+  mangled the `\n` (new line) inside the text that splits the decisions file at its ``` code fence. Fix: build the
+  split string from character codes (`chr(96)*3 + chr(10)`) so nothing needs escaping.
+- Another shell heredoc full of quote marks stopped with "unexpected EOF". Fix: write the Python helper scripts as files
+  in the scratchpad and run them, instead of typing them into the shell.
+- The plan's stair floors were the step *tops*; the map needs step *bottoms*, so the gear stair became 0-8 instead of 2-10.
+- The Chain Chasm first touched the Pattern Room and didn't reach the bridge's ceiling; moved it to z 20-28 and 16 m tall.
+- The molten channel needed a floor 2 m under the undercroft so falling in reads as "deadly", not "a step down".
+- Junctions wider than 4 m between rooms at the same height can't take a doorway; they became "open" joins.
+
+
+# Dwarf face 3 (old sly one), round 5 started (F737)
+
+**What the owner asked:**
+- Ears still too far from the head, and too big.
+- The black spot on the back braid where it leaves the head is still there.
+- More texture on the beard, the top crest and the sideburns.
+- Fix the moustache slit.
+
+**What I changed in the code** (`dwarf_head.py`, not built yet):
+- Ears: 55% of their first size, centre moved in against the skull (`Hd(s*0.118, -0.036, -0.03)`), turned flatter.
+- The moustache's lifted left side is lowered to match the right. Only the lifted side had the slit.
+- All hair gets the braid-style dark lines: 45% strength on normal locks, 100% on the braids, 20% on the moustache.
+
+**Hurdle:** Blender crashed twice with `EXCEPTION_ACCESS_VIOLATION`. The PC was out of memory because other chats had 5
+test runs going at once. The game's model file was not touched; it is still round 4. I handed off to a new chat. The back
+braid spot couldn't be seen from my review camera, and it still needs a straight-behind close-up.
