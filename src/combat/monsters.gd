@@ -284,6 +284,34 @@ static var LIST := {
 				follow = {tell = 0.9, damage = 20, knockdown = true, knock = 3.5}}}},
 			{name = "Hammer Crack", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 20, type = "blunt", reach = 2.6, parry = "any", knock = 2.5, rest = 5.0}],
 		drops = []},
+	# Emberdeep Forge (owner, Nov 28, F982). The Slag Thrower: a skeleton smith that lobs glowing lumps of hot slag from
+	# far away. Step 1: it fights up close like the Rune Caller in Orrin's step 1 (its slag throw and own look are step 3).
+	"slag_thrower": {name = "Slag Thrower", dungeon_only = true, rises = true, rise_near = 11.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 2,
+		size = 1.0, height = 1.45, hp = 90, armor = 0, stun = 50, slash = 1.0, blunt = 1.25, pierce = 0.75,
+		fire = -0.5, frost = 0.75, poison = 1.0, walk = 1.0, run = 2.6, pack = [1, 2], xp = 16,
+		no_push = true, color = Color(0.8, 0.55, 0.4), shape = "lost_miner", recover = 1.2,
+		attacks = [{name = "Tongs Swipe", anim = "1H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 12, type = "blunt", reach = 3.0, parry = "any", lunge = true, small_lunge = true, lunge_speed = 2.6, rest = 4.0, quiet_after = 3.5}],
+		drops = []},
+	# The Forge Guard (owner, F982): leads the pack in the Foreman's Office, a big Hollow Miner like the Vault Guard (not a boss).
+	"forge_guard": {name = "Forge Guard", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false,
+		no_push = true, size = 1.1, height = 1.9, hp = 220, armor = 30, stun = 120, slash = 1.0, blunt = 1.25, pierce = 0.75,
+		fire = -0.25, frost = 0.5, poison = 1.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 35,
+		color = Color(0.62, 0.5, 0.42), shape = "foreman", recover = 1.4,
+		attacks = [{name = "Hammer Crack", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 16, type = "blunt", reach = 2.2, parry = "any", knock = 2.5, rest = 4.0}],
+		drops = []},
+	# The Forge Foreman (owner, Nov 28, F982): Emberdeep's boss, a huge skeleton smith with a smith's hammer, a bit bigger
+	# than the Bell-Ringer. Step 1: the Pit Boss's moves (his Molten Pour, the chain pull that floods the Heart's floor
+	# grooves while you stand on the raised anvil blocks, and his own look are step 3). He holds the Forge Key
+	# (DungeonKeys.KEYS.key_forge) to the Forge Treasury.
+	"forge_foreman": {name = "The Forge Foreman", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 5, boss = true,
+		no_push = true, key = "key_forge", size = 1.3, height = 2.45, hp = 480, armor = 50, stun = 380, slash = 1.0, blunt = 1.25, pierce = 0.75,
+		fire = -0.25, frost = 0.5, poison = 1.0, walk = 1.3, run = 3.4, pack = [1, 1], xp = 110,
+		color = Color(0.58, 0.46, 0.36), shape = "foreman", recover = 1.6,
+		attacks = [{name = "Hammer Sweep", anim = "2H_Melee_Attack_Spin", warn_sound = "beetle_rumble", tell = 0.97, damage = 12, type = "blunt", reach = 2.3, rest = 9.0, parry = "shield", knockdown = false, knock = 2.0,
+			follow = {tell = 0.9, damage = 12, whirl_speed = 1.5, warn_sound = null, knock = 2.5, follow = {tell = 0.9, damage = 12, knock = 2.5,
+				follow = {tell = 0.9, damage = 20, knockdown = true, knock = 3.5}}}},
+			{name = "Hammer Chop", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 20, type = "blunt", reach = 2.7, parry = "any", knock = 2.5, rest = 5.0}],
+		drops = []},
 }
 
 

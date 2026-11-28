@@ -527,7 +527,103 @@ const ORRIN := {
 	],
 }
 
-const MAPS := [MOSSGATE, LAMPWICK, PELL, MOSSPROP, HALD, BARROWS, BRASSGATE, SHIELDBEARERS, ORRIN]
+## Emberdeep Forge (owner, Nov 28, F982): a big old dwarf forge of sooty but solid Hearthbrick, three levels going DOWN:
+## the halls at 0, the cooling halls at COOL = -10, the deep furnace at FURNACE = -20 (still glowing). Skeletons and Slag
+## Throwers; the Forge Foreman (a huge skeleton smith) holds the Forge Key to the Forge Treasury. Two stairs: the Deep Stair
+## down east past the Crucible Bridge (two flights, a landing at -10), the Back Stair up north from the cooling halls into
+## the Great Door. The Coal Chute drops 10 m from the Coal Store onto the coal heap in the Coal Cellar (one way). The way
+## out: the Ember Lift rises 20 m from beside the Forge Treasury to a room behind the barred gate in the Ember Gate (the
+## lever opens it). Built by tools/dungeons/make_emberdeep.py
+## (docs/design/zone1-dungeons/2026-11-28-emberdeep-decisions.md). `since = 99`: only its test world has it for now.
+const COOL := -10.0
+const FURNACE := -20.0
+const EMBERDEEP := {
+	id = "emberdeep",
+	name = "Emberdeep Forge",
+	mouth = Vector2(38, 90),
+	since = 99,
+	mood = "tomb",
+	torch_energy = 0.9,
+	torch_range = 6.5,
+	best = 140.0,
+	chase_out = true,
+	deadly = ["crucible_pit", "quench_channel"],
+	no_raising = true,
+	spaces = [
+		["entry", 36, 82, 40, 90, 0, 3.5],                 # the way in
+		["ember_gate", 34, 74, 42, 82, 0, 6],              # 1 the round brick door; the barred gate in the east wall
+		["lift_top", 42, 74, 46, 78, 0, 3.5],              # 30 the lift comes up here, behind the barred gate (lever)
+		["ash_door", 36, 72, 40, 74, 0, 3.5],
+		["ash_hall", 30, 60, 46, 72, 0, 6],                # 2 grey ash; Bone Rots; a chest
+		["coal_door", 46, 64, 48, 68, 0, 3.5],
+		["coal_store", 48, 60, 56, 68, 0, 4.5],            # 9 coal heaps, bear jaws in the dust
+		["coal_nook", 56, 62, 58, 66, 0, 3],               #   behind the hidden boulder: a chest
+		["coal_chute", 52, 56, 56, 60, COOL, 14.5],        # 10 the shaft: drop 10 m onto the coal heap (open to the store and the cellar)
+		["soot_corridor", 16, 64, 30, 68, 0, 4.5],         # 3 tipping braziers (step 2)
+		["tool_hall", 0, 60, 16, 72, 0, 6],                # 4 tool racks; Hollow Miners; a chest
+		["dorm_door", 2, 72, 6, 74, 0, 3.5],
+		["dorm", 0, 74, 8, 82, 0, 4],                      # 7 Bone Rots in the bunks; the loose stone (buried chest)
+		["hidden_smithy", 8, 74, 16, 82, 0, 4],            # 8 behind the dorm's cracked east wall: a little forge, the vault chest
+		["bellows_walk", 0, 46, 4, 60, 0, 4.5],            # 5 the push wall (step 2) shoves you east into the trough
+		["slag_trough", 4, 48, 6, 58, -1, 5.5],            #   1 m deep: hurts, never kills; steps out at either end
+		["great_door", 0, 38, 12, 46, 0, 6],               # 6 the huge broken round door; the Back Stair comes up here
+		["anvils_door", 4, 36, 8, 38, 0, 3.5],
+		["hall_of_anvils", 0, 24, 16, 36, 0, 7],           # 20 rows of anvils: Hollow Miners + Bone Rots (the big fight)
+		["ingot_ramp", 16, 26, 30, 30, 0, 4.5],            # 21 the rolling anvil (step 2)
+		["ramp_alcove", 20, 30, 24, 34, 0, 3],             #   the safe side alcove
+		["deep_alcove", 24, 18, 28, 26, 0, 3],             # 22 the alcove that goes deeper: a chest at the back
+		["crucible_bridge", 30, 26, 44, 30, 0, 6],         # 23 the bridge over the pit (the swinging crucible: step 2)
+		["crucible_pit", 32, 22, 42, 34, COOL, 16],        #   10 m down into glowing metal (falling in kills); open up to the bridge's ceiling
+		["bridge_end", 44, 24, 48, 32, 0, 5],
+		["deep_a", 48, 26, 50, 30, -2, 6],                 # 24 the Deep Stair: first flight, 10 m down east
+		["deep_b", 50, 26, 52, 30, -4, 6],
+		["deep_c", 52, 26, 54, 30, -6, 6],
+		["deep_d", 54, 26, 56, 30, -8, 6],
+		["deep_e", 56, 26, 58, 30, COOL, 6],
+		["deep_landing", 58, 24, 62, 32, COOL, 6],
+		["deep_f", 62, 26, 64, 30, COOL - 2.0, 6],         #    second flight, 10 m on down east
+		["deep_g", 64, 26, 66, 30, COOL - 4.0, 6],
+		["deep_h", 66, 26, 68, 30, COOL - 6.0, 6],
+		["deep_i", 68, 26, 70, 30, COOL - 8.0, 6],
+		["deep_j", 70, 26, 72, 30, FURNACE, 6],
+		["deep_foot", 72, 24, 76, 32, FURNACE, 6],
+		["coal_cellar", 52, 48, 60, 56, COOL, 5],          # 11 Bone Rots in the dark; the coal heap under the chute
+		["cool_door", 50, 50, 52, 54, COOL, 3.5],
+		["cooling_room", 42, 48, 50, 56, COOL, 7],         # 12 racks of blades; Slag Throwers on a ledge along the west wall
+		["sort_door", 44, 46, 48, 48, COOL, 3.5],
+		["ore_sorting", 42, 38, 50, 46, COOL, 4.5],        # 18 sorting tables, a chest, Bone Rots
+		["collapsed_tunnel", 50, 40, 64, 44, COOL, 3.5],   # 19 the dart wall; blocked by rubble at the far end, a chest there
+		["hammer_row", 30, 50, 42, 54, COOL, 5],           # 13 swinging anvils (step 2)
+		["quench_hall", 14, 44, 30, 56, COOL, 6],          # 14 the molten channel across the middle (beams + the plank bridge)
+		["quench_channel", 20, 44, 24, 56, COOL - 2.0, 2], #    falling in kills
+		["office_door", 16, 56, 20, 58, COOL, 3.5],
+		["foremans_office", 14, 58, 22, 66, COOL, 5],      # 15 the Forge Guard and his pack
+		["rest_door", 12, 62, 14, 66, COOL, 3.5],
+		["smelters_rest", 4, 60, 12, 68, COOL, 4.5],       # 16 the healing shrine
+		["back_foot", 8, 56, 12, 60, COOL, 6],             # 17 the Back Stair: 10 m up north in five steps into the Great Door
+		["back_a", 8, 54, 12, 56, COOL, 6],
+		["back_b", 8, 52, 12, 54, -8, 6],
+		["back_c", 8, 50, 12, 52, -6, 6],
+		["back_d", 8, 48, 12, 50, -4, 6],
+		["back_e", 8, 46, 12, 48, -2, 6],
+		["gallery_door", 72, 32, 76, 34, FURNACE, 3.5],
+		["furnace_gallery", 66, 34, 82, 46, FURNACE, 7],   # 25 cold furnaces, tipping braziers (step 2), Slag Throwers
+		["slag_door", 72, 46, 76, 48, FURNACE, 3.5],
+		["slag_pits", 66, 48, 82, 60, FURNACE, 6],         # 26 shallow pits of cold slag (not deadly); Bone Rots
+		["study_door", 82, 52, 84, 56, FURNACE, 3.5],      #   opens with the secret lever
+		["masters_study", 84, 50, 92, 58, FURNACE, 4.5],   # 27 the chest on the spike holes
+		["shrine_door", 64, 52, 66, 56, FURNACE, 3.5],
+		["anvil_shrine", 56, 50, 64, 58, FURNACE, 4.5],    # 28 the healing shrine before the last fight
+		["heart_door", 68, 60, 72, 62, FURNACE, 3.5],      #   a round door (boss room rule)
+		["heart_of_emberdeep", 60, 62, 76, 78, FURNACE, 9], # 29 the great furnace (south wall), 4 raised anvil blocks; the Foreman
+		["forge_lock", 58, 72, 60, 76, FURNACE, 3.5],      #   the treasury's round door: locked (the Forge Key)
+		["forge_treasury", 50, 70, 58, 78, FURNACE, 4.5],  # 31 the recipe stand, the big chest
+		["lift_walk", 46, 74, 50, 78, FURNACE, 3.5],       # 30 to the Ember Lift
+		["lift_shaft", 42, 74, 46, 78, FURNACE, 23.5],     #    the lift platform rises 20 m to lift_top
+	],
+}
+
+const MAPS := [MOSSGATE, LAMPWICK, PELL, MOSSPROP, HALD, BARROWS, BRASSGATE, SHIELDBEARERS, ORRIN, EMBERDEEP]
 
 
 ## One placed dungeon: where its mouth is in the world, which way it faces, and its boxes in world terms.

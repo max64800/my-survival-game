@@ -1,0 +1,597 @@
+# Emberdeep Forge (dungeon map 10): every brick piece, stair, trap, chest and skeleton, laid out on the dungeon's rooms
+# (read from src/world/dungeon_map.gd's EMBERDEEP, so the rock and the pieces always match).
+#   python tools/dungeons/make_emberdeep.py   -> blueprints/dungeons/emberdeep_forge.json (the game builds from it)
+# Positions are the dungeon's own metres (x right, z toward the cave, y up), like DungeonMap. The plan:
+# docs/design/zone1-dungeons/10-emberdeep-forge.md + 2026-11-28-emberdeep-decisions.md (owner, Nov 28, F982: sooty but
+# solid Hearthbrick; skeletons, Slag Throwers, Forge Guards; the Forge Foreman boss). Three levels going DOWN: the forge
+# halls at 0, the cooling halls at COOL = -10, the deep furnace at FURNACE = -20. The way down: the Coal Chute (a 10 m drop
+# onto coal) or the Deep Stair (two flights of five 2 m steps); the Back Stair climbs from the cooling halls to the Great
+# Door. The way out: the Ember Lift, a platform that rises 20 m from the lift shaft to the room behind the barred gate.
+# Step 1 of the decisions file: rooms, stairs, chute, lift, monsters, the old traps. (The forge traps: step 2.)
+import json, random, re, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = (ROOT / "src/world/dungeon_map.gd").read_text(encoding="utf-8").split("const EMBERDEEP")[1].split("\n}\n")[0]
+C, D = -10.0, -20.0  # DungeonMap.COOL, DungeonMap.FURNACE
+SPACES = []
+for m in re.findall(r'\["(\w+)",([^\]]*)\]', SRC):
+	if '"' in m[1]:
+		continue  # (a list of names, not a space)
+	SPACES.append([m[0]] + [float(eval(v.split("#")[0], {"COOL": C, "FURNACE": D})) for v in m[1].split(",")])
+SP = {s[0]: s for s in SPACES}
+MOUTH_X, MOUTH_Z = 38.0, 90.0
+CAVE_Z = MOUTH_Z + 4.0  # the round door at the end of the way in (DungeonMap.FACE)
+GAP = 0.5               # DungeonMap.GAP: the rock stands this far behind the wall lines
+rng = random.Random(10021)
+
+NOT_ROOMS = {"quench_channel"}   # a space that is no floor cells of its own (you fall into it)
+GROUP = {}
+for n in ("back_foot", "back_a", "back_b", "back_c", "back_d", "back_e"):
+	GROUP[n] = "back_stair"
+for n in ("deep_a", "deep_b", "deep_c", "deep_d", "deep_e", "deep_landing"):
+	GROUP[n] = "deep_stair"
+for n in ("deep_f", "deep_g", "deep_h", "deep_i", "deep_j", "deep_foot"):
+	GROUP[n] = "deep_stair2"
+NATURAL = {"back_stair", "deep_stair", "deep_stair2"}   # rock overhead (no brick ceiling): the stairs
+# The stairs: cell (x, z, level) -> (its bottom, rot). A straight stair piece climbs 2 m over its 2 m cell, from its
+# front (+z at rot 0) to its back; rot 1 turns the front to +x.
+STAIRS = {}
+for x in (8, 10):    # the Back Stair: up north from its foot (z 56) to the Great Door (z 46)
+	for i, z in enumerate((54, 52, 50, 48, 46)):
+		STAIRS[(x, z, 2)] = (C + 2.0 * i, 0)
+for z in (26, 28):   # the Deep Stair: down east from the bridge's end (x 48) to the landing (x 58), on down to its foot (x 72)
+	for i, x in enumerate((48, 50, 52, 54, 56)):
+		STAIRS[(x, z, 2)] = (-2.0 - 2.0 * i, 1)
+	for i, x in enumerate((62, 64, 66, 68, 70)):
+		STAIRS[(x, z, 3)] = (C - 2.0 - 2.0 * i, 1)
+# Junctions between rooms of different levels (the stairs' tops, the chute's mouth): open like any other doorway.
+CROSS = {("back_stair", "great_door"), ("deep_stair", "bridge_end"), ("deep_stair", "deep_stair2"),
+	("coal_chute", "coal_store")}
+NO_PIECES = {(56, 62, 1), (56, 64, 1)}   # the Coal Store's nook: bare rock behind the hidden boulder
+DARK = {"entry", "ash_door", "coal_door", "coal_nook", "coal_chute", "dorm_door", "anvils_door", "ramp_alcove", "deep_alcove",
+	"coal_cellar", "cool_door", "sort_door", "collapsed_tunnel", "office_door", "rest_door", "gallery_door", "slag_door",
+	"study_door", "shrine_door", "heart_door", "forge_lock", "lift_walk", "lift_shaft", "lift_top", "back_stair",
+	"deep_stair", "deep_stair2", "crucible_pit"}
+DOOR_SCALE = 1.5   # the round doorway at 1.5x: a hole about 2 m wide and 2.6 m high
+# Sooty but solid (owner): the brick mostly whole, cracked here and there (worn about 1 in 5), no fallen tops or ceilings.
+WORN = 0.2
+
+# The Crucible Pit (x 32-42, z 22-34): its own cells on a 4th level (the pit's walls, from its bottom up to the bridge's
+# ceiling). The bridge (z 26-30) runs over its middle: no side walls there; under the bridge's ends only walls up to 0.
+PIT = SP["crucible_pit"]
+BRIDGE_Z = (26.0, 30.0)
+# The Ember Lift: the shaft (level 3) is open up into the lift room (level 1) behind the barred gate: no ceiling over the
+# shaft, no floor in the lift room (the platform is the floor), and the shaft's walls stop at 0 (the room's go on up).
+LIFT_SHAFT_H = 20
+
+
+def level(name):
+	g = GROUP.get(name, name)
+	if g in ("back_stair", "deep_stair") or name == "coal_chute":
+		return 2   # (the stairs' and the chute's tops reach the level above)
+	if g == "deep_stair2":
+		return 3
+	if name == "crucible_pit":
+		return 4   # (the pit's own cells: it hangs under the level-1 bridge)
+	f = SP[name][5]
+	return 1 if f > -5.0 else 2 if f > -15.0 else 3
+
+
+def space_of(x, z, lvl):
+	for s in SPACES:
+		if s[0] not in NOT_ROOMS and level(s[0]) == lvl and s[1] <= x < s[3] and s[2] <= z < s[4]:
+			return s
+	return None
+
+
+def height(g):
+	"""How high the room's brick goes (its ceiling): 3 m, or its height down to whole 2 m (4, 6, 8, 12 m)."""
+	if g == "lift_shaft":
+		return LIFT_SHAFT_H
+	h = SP[g][6] if g in SP else 3.5
+	return 3 if h < 4 else int(h) // 2 * 2
+
+
+pieces, props, creatures, chests, lights = [], [], [], [], []
+
+
+def r3(v):
+	return [round(float(c), 3) for c in v]
+
+
+def piece(pid, x, y, z, rot, scale=1.0, mat="clay_brick"):
+	pieces.append({"id": pid, "mat": mat, "pos": r3((x, y, z)), "rot": rot, **({"scale": scale} if scale != 1.0 else {})})
+
+
+def prop(model, x, y, z, yaw=0.0, scale=1.0, role="decor", label="", tilt=0.0, **extra):
+	props.append({"model": model, "pos": r3((x, y, z)), "yaw": round(yaw, 1), "scale": scale, "role": role, "label": label,
+		**({"tilt": tilt} if tilt else {}), **extra})
+
+
+# (The Slag Throwers, the Forge Guards and the Foreman wear the miners' bodies for now: their looks are step 3.)
+CREATURE_MODEL = {"lost_miner": "creatures/lost_miner_frost.glb", "tunnel_rat": "creatures/tunnel_rat_soot.glb",
+	"slag_thrower": "creatures/lost_miner_rime.glb", "forge_guard": "creatures/foreman.glb",
+	"forge_foreman": "creatures/foreman.glb"}
+
+
+def creature(kind, x, z, yaw=0.0, floor=0.0, wake=None, up=0.25):
+	creatures.append({"kind": kind, "model": CREATURE_MODEL[kind], "pos": r3((x, floor + up, z)), "yaw": yaw, "scale": 1.0,
+		"floor": floor, **({"wake": wake} if wake else {})})
+
+
+def chest(kind, x, z, yaw, label, sure=False, loot="random", y=0.25):
+	"""A chest (the game makes it a real chest with loot: DungeonBuild.LOOT[loot]). Not `sure`: there in about 2 of 3 worlds."""
+	chests.append({"kind": kind, "pos": r3((x, y, z)), "yaw": yaw, "label": label, "always": sure, "loot": loot})
+
+
+# --- 1. The cells (x, z, level): brick floors, brick ceilings, the stairs. ---
+cells, cell_floor = {}, {}
+for s in SPACES:
+	if s[0] in NOT_ROOMS:
+		continue
+	for x in range(int(s[1]), int(s[3]), 2):
+		for z in range(int(s[2]), int(s[4]), 2):
+			key = (x, z, level(s[0]))
+			if key not in cells:
+				cells[key] = GROUP.get(s[0], s[0])
+				cell_floor[key] = s[5]
+for z in range(int(MOUTH_Z), int(CAVE_Z), 2):  # the way in runs on through the rock to the round door
+	for x in (MOUTH_X - 2, MOUTH_X):
+		cells[(int(x), z, 1)] = "entry"
+		cell_floor[(int(x), z, 1)] = 0.0
+
+
+def top_at(key):
+	"""A cell's floor height where you step off it (a stair's: its top)."""
+	return cell_floor[key] + (2.0 if key in STAIRS else 0.0)
+
+
+# The Dorm's loose stone hides a buried chest.
+SPECIAL_FLOOR = {(4, 78, 1): "floor_loose_flagstone"}
+# The Quench Hall's molten channel (x 20-24) runs across the whole hall: open, except the plank bridge (z 48-50) and a
+# narrow beam (z 53). The lift room: open (the platform). The pit: open.
+QUENCH = SP["quench_channel"]
+PLANKS = {(20, 48, 2), (22, 48, 2)}
+OPEN = {(x, z, 2) for x in (20, 22) for z in range(int(QUENCH[2]), int(QUENCH[4]), 2)} - PLANKS
+OPEN |= {(42, 74, 1), (44, 74, 1), (42, 76, 1), (44, 76, 1)}
+OPEN |= {k for k, g in cells.items() if g == "crucible_pit"}
+NO_CEILING_CELLS = {k for k, g in cells.items() if g == "lift_shaft"} | \
+	{k for k, g in cells.items() if g == "crucible_pit" and BRIDGE_Z[0] <= k[1] < BRIDGE_Z[1]}
+for key, g in cells.items():
+	if key in NO_PIECES:
+		continue
+	x, z, lvl = key
+	cx, cz, fy = x + 1.0, z + 1.0, cell_floor[key]
+	if key in STAIRS:
+		bottom, rot = STAIRS[key]
+		piece("stairs", cx, bottom, cz, rot)
+	elif key in OPEN:
+		pass
+	elif key in PLANKS:
+		piece("floor", cx, fy, cz, 0, mat="plank_root")
+	elif key in SPECIAL_FLOOR:
+		prop("dungeon/%s.glb" % SPECIAL_FLOOR[key], cx, fy, cz, 0.0, role="secret", label="Loose stone")
+	else:
+		piece("floor", cx, fy, cz, 0)
+	if g in NATURAL or g == "entry" or key in NO_CEILING_CELLS:
+		continue
+	piece("floor", cx, fy + float(height(g)), cz, 0)
+for x in (20.0, 22.0):   # the narrow beam over the channel (1 m in from the bridge)
+	piece("beam", x + 1.0, C, 53.0, 0, mat="plank_root")
+
+# --- 2. Walls round every room (rock behind them) and doorways where two spaces meet. ---
+DIRS = [((-2, 0), "w"), ((2, 0), "e"), ((0, -2), "n"), ((0, 2), "s")]
+INWARD_YAW = {"w": 90.0, "e": 270.0, "n": 0.0, "s": 180.0}  # a wall model's front (+z) turned to face into the room
+junctions = {}
+rock_edges = []
+for (x, z, lvl), g in cells.items():
+	if (x, z, lvl) in NO_PIECES:
+		continue
+	for (dx, dz), side in DIRS:
+		if g == "crucible_bridge" and PIT[1] <= x < PIT[3] and side in "ns":
+			continue   # (the bridge over the pit: open both sides)
+		nkey = (x + dx, z + dz, lvl)
+		other = cells.get(nkey)
+		if other is None:   # a stair's top meets a room of another level
+			for l2 in (1, 2, 3):
+				k2 = (x + dx, z + dz, l2)
+				if l2 != lvl and k2 in cells and ((g, cells[k2]) in CROSS or (cells[k2], g) in CROSS):
+					nkey, other = k2, cells[k2]
+		if side in "we":
+			line, along, rot = (x if side == "w" else x + 2), z + 1.0, 1
+		else:
+			line, along, rot = (z if side == "n" else z + 2), x + 1.0, 0
+		if other == g:
+			continue
+		if other is None:
+			if g == "entry" and side == "s":
+				continue  # the cave
+			rock_edges.append((g, side, line, along, rot, (x, z, lvl)))
+		elif nkey not in NO_PIECES:
+			key = (min(g, other), max(g, other), side in "we", line, min(lvl, nkey[2]))
+			j = junctions.setdefault(key, {"spots": set(), "y": -99.0, "low": 99.0, "top": -99.0})
+			j["spots"].add(along)
+			j["y"] = max(j["y"], top_at((x, z, lvl)), top_at(nkey))
+			j["low"] = min(j["low"], cell_floor[(x, z, lvl)], cell_floor[nkey])
+			j["top"] = max(j["top"], cell_floor[(x, z, lvl)] + height(g), cell_floor[nkey] + height(other))
+
+
+def wall_pos(rot, line, along):
+	return (line, along) if rot == 1 else (along, line)
+
+
+def wall_piece(x, y, z, rot):
+	"""One 2 m wall piece: sooty brick, now and then cracked and worn."""
+	piece("ruin_wall_worn" if rng.random() < WORN else "wall", x, y, z, rot)
+
+
+# The dart wall: the Collapsed Tunnel's north wall at x 54-56 (a cracked plate 2.5 m out in front of it).
+DART = {("collapsed_tunnel", "n", 40, 55.0)}
+torch_every = {}
+for g, side, line, along, rot, key in rock_edges:
+	x, z = wall_pos(rot, line, along)
+	yaw = INWARD_YAW[side]
+	fy = cell_floor[key]
+	h = height(g)
+	if key in STAIRS:
+		h = min(6, int(SP[space_of(key[0], key[1], key[2])[0]][6] // 2 * 2))
+	if g == "crucible_pit" and side in "we" and BRIDGE_Z[0] <= along < BRIDGE_Z[1]:
+		h = int(-fy)   # (under the bridge's ends: the pit's wall stops at the bridge's floor)
+	rows = h // 2
+	for r in range(rows):
+		y = fy + 2.0 * r
+		if r == 0 and (g, side, line, along) in DART:
+			prop("dungeon/trap_tripwire_wall.glb", x, y, z, yaw, role="trap", label="Dart hole (green stain under it)")
+		else:
+			wall_piece(x, y, z, rot)
+	if h % 2:
+		piece("half_wall", x, fy + 2.0 * rows, z, rot)
+	# A lamp on about every eighth wall of a lit room (the dark places get none: your lantern).
+	n = torch_every.get(g, 0)
+	torch_every[g] = n + 1
+	if g not in DARK and key not in STAIRS and (g, side, line, along) not in DART and n % 8 == 2:
+		ox, oz = {"w": (0.2, 0), "e": (-0.2, 0), "n": (0, 0.2), "s": (0, -0.2)}[side]
+		prop("decor/furn_wall_torch_iron.glb", x + ox, fy + 1.2, z + oz, yaw, role="light")
+		lights.append([round(x + ox * 3, 2), fy + 2.0, round(z + oz * 3, 2)])
+
+# The Quench channel's own walls: 2 m deep under the hall's floor, all round.
+for z in range(int(QUENCH[2]), int(QUENCH[4]), 2):
+	for x in (QUENCH[1], QUENCH[3]):
+		piece("wall", x, QUENCH[5], z + 1.0, 1)
+for x in range(int(QUENCH[1]), int(QUENCH[3]), 2):
+	for z in (QUENCH[2], QUENCH[4]):
+		piece("wall", x + 1.0, QUENCH[5], z, 0)
+
+# Junctions: the round doorway (1.5x) in the middle of a 4 m opening, 1 m narrow walls beside it, two high, walls over
+# it up to the taller room's ceiling, and (a stair's top, the chute's mouth) walls under it down to the lower floor.
+# Special ones: the cracked wall to the Hidden Smithy, the Heart's and the Study's round doors, the locked Forge door, the
+# barred way-out gate, and the Slag Trough's long open side (a 1 m step down off the Bellows Walk, no doorway).
+SPECIAL_J = {("dorm", "hidden_smithy"): "cracked", ("heart_door", "heart_of_emberdeep"): "hand_door",
+	("masters_study", "study_door"): "hand_door", ("forge_lock", "heart_of_emberdeep"): "locked",
+	("ember_gate", "lift_top"): "gate", ("bellows_walk", "slag_trough"): "trough"}
+GATE_LEVER = None
+for (a, b, along_z, line, lvl), j in junctions.items():
+	spots = sorted(j["spots"])
+	y = j["y"]
+	lo, hi = spots[0] - 1.0, spots[-1] + 1.0
+	mid = (lo + hi) / 2.0
+	rot = 1 if along_z else 0
+	kind = SPECIAL_J.get((a, b), "")
+
+	def p(al):
+		return wall_pos(rot, line, al)
+	if kind == "trough":   # (a 1 m brick lip under the walk's edge; over the trough, a half wall up to the walk's ceiling)
+		for al in spots:
+			x, z = p(al)
+			piece("half_wall", x, j["low"], z, rot)
+			piece("half_wall", x, j["low"] + height(b), z, rot)
+		continue
+	if kind == "cracked":
+		x, z = p(mid)
+		prop("dungeon/wall_cracked.glb", x, y, z, 90.0 if along_z else 0.0, role="secret", label="Cracked wall (hollow sound)",
+			floor=y)
+		for al in spots:
+			x, z = p(al)
+			piece("wall", x, y + 2.0, z, rot)
+			if abs(al - mid) >= 3.0:
+				piece("wall", x, y, z, rot)
+		for edge in [e for e in (mid - 1.5, mid + 1.5) if lo < e < hi]:
+			x, z = p(edge)
+			piece("wall_narrow", x, y, z, rot)
+		continue
+	if hi - lo != 4.0:
+		sys.exit("junction %s/%s is %.0f m wide (doorways need 4 m)" % (a, b, hi - lo))
+	x, z = p(mid)
+	piece("doorway", x, y, z, rot, DOOR_SCALE)
+	if kind == "hand_door":
+		prop("dungeon/door_loot.glb", x, y, z, 90.0 if along_z else 0.0, DOOR_SCALE, role="door", label="Round door: E to open", opens="hand")
+	if kind == "locked":   # (DungeonKeys: the Forge Key opens it; the Forge Foreman holds the key)
+		prop("dungeon/door_loot.glb", x, y, z, 90.0 if along_z else 0.0, DOOR_SCALE, role="door", label="Forge door (locked: the Forge Key)")
+	if kind == "gate":
+		prop("dungeon/gate_iron.glb", x, y, z, 90.0 if along_z else 0.0, DOOR_SCALE, role="door", label="Barred gate: the way out")
+		# The lever: on the lift room's north wall, 1.2 m in from the gate, its back on the wall's face.
+		GATE_LEVER = (line + 1.2, y, SP["lift_top"][2] + 0.15)
+		prop("dungeon/lever_iron.glb", GATE_LEVER[0], y, GATE_LEVER[2], 0.0, role="door", label="Lever: E to open the gate")
+	for edge in (lo + 0.5, hi - 0.5):
+		x, z = p(edge)
+		piece("wall_narrow", x, y, z, rot)
+		piece("wall_narrow", x, y + 2.0, z, rot)
+	top = j["top"]   # the taller room's ceiling
+	if top - y > 3.0:
+		x, z = p(mid)
+		piece("half_wall", x, y + 3.0, z, rot)
+	for wy in range(int(y + 4.0), int(top), 2):   # (a tall room: whole walls on up)
+		for al in (mid - 1.0, mid + 1.0):
+			x, z = p(al)
+			piece("wall", x, float(wy), z, rot)
+	for wy in range(int(j["low"]), int(y), 2):    # (a stair's top, the chute's mouth: walls under the doorway down to the low floor)
+		for al in (mid - 1.0, mid + 1.0):
+			x, z = p(al)
+			piece("wall", x, float(wy), z, rot)
+if GATE_LEVER is None:
+	sys.exit("the barred gate is missing")
+
+# --- 3. The way in: the round stone door where the tunnel meets the cave. ---
+prop("dungeon/entrance_stone.glb", MOUTH_X, 0.0, CAVE_Z, 0.0, role="door", label="The way in: round stone door")
+for x in (MOUTH_X - 1.5, MOUTH_X + 1.5):
+	piece("wall_narrow", x, 0.0, CAVE_Z, 0, mat="cut_stone")
+for x in (MOUTH_X - 1.0, MOUTH_X + 1.0):
+	piece("half_wall", x, 2.0, CAVE_Z, 0, mat="cut_stone")
+
+
+# --- 4. The rooms, one by one. F / G / H = the floor tops of the forge halls, the cooling halls, the deep furnace. ---
+F = 0.25
+G = C + 0.25
+H = D + 0.25
+COLUMNS = []   # (x, z, level): pillars, kept clear by the decor and the junk (none yet: the forge look is step 4)
+
+
+def cell_floor_level(fy):
+	return 1 if fy > -5.0 else 2 if fy > -15.0 else 3
+
+
+# 2 Ash Hall: Bone Rots in the grey ash; a chest.
+for x, z, yaw in [(34.0, 64.0, 30.0), (42.0, 62.0, 200.0), (38.6, 69.0, 150.0)]:
+	creature("tunnel_rat", x, z, yaw)
+chest("chest_small", 31.0, 61.0, 90.0, "Ash Hall chest")
+
+# 9 Coal Store: bear jaws in the coal dust; 10 the Coal Chute in its north wall (step in: 10 m down onto the coal).
+prop("dungeon/trap_bear_jaws.glb", 50.6, F - 0.01, 63.4, 40.0, role="trap", label="Bear jaws (a rusty glint in the coal dust)")
+prop("dungeon/trap_bear_jaws.glb", 53.4, F - 0.01, 66.2, 160.0, role="trap")
+prop("decor/coal_pile_shovel.glb", 50.2, F, 61.2, 20.0, label="Coal")
+# The hidden boulder fills the gap to the nook (east wall, z 62-66); the chest waits in the bare rock behind it.
+prop("cave/boulder_round.glb", 55.6, 0.0, 64.0, 30.0, scale=2.4, role="secret", label="Hidden boulder (hit it)")
+chest("chest_small", 57.2, 64.0, 270.0, "The coal-men's hoard (always)", True, "buried")
+
+# 4 Tool Hall: Hollow Miners among the racks; a chest.
+for x, z, yaw in [(4.0, 64.0, 120.0), (11.0, 68.6, 250.0)]:
+	creature("lost_miner", x, z, yaw)
+chest("chest_small", 1.0, 70.0, 90.0, "Tool Hall chest")
+
+# 7 Apprentices' Dorm: Bone Rots in the bunks; the loose stone (4-6, 78-80) hides a buried chest.
+for x, z, yaw in [(2.0, 76.0, 160.0), (6.4, 80.6, 300.0)]:
+	creature("tunnel_rat", x, z, yaw)
+chest("chest_small", 5.0, 79.0, 270.0, "Buried chest (under the loose stone)", True, "buried")
+
+# 8 Hidden Smithy: behind the dorm's cracked east wall, the vault chest.
+chest("chest_small", 15.0, 78.0, 270.0, "The hidden smithy's chest (always)", True, "vault")
+
+# 6 Great Door: a Hollow Miner by the broken door.
+creature("lost_miner", 3.0, 41.0, 60.0)
+
+# 20 Hall of Anvils: the big fight (Hollow Miners and Bone Rots among the rows).
+for x, z, yaw in [(4.0, 28.0, 30.0), (12.0, 32.0, 210.0)]:
+	creature("lost_miner", x, z, yaw)
+for x, z, yaw in [(8.0, 26.0, 90.0), (6.0, 33.0, 300.0), (13.0, 27.0, 180.0)]:
+	creature("tunnel_rat", x, z, yaw)
+
+# 22 Deep Alcove: a chest at the back.
+chest("chest_small", 26.0, 19.0, 0.0, "Alcove chest")
+
+# 23 The Crucible Pit under the bridge: 10 m down (falling in kills). (Its glowing metal is step 2: spikes stand in.)
+for x in range(int(PIT[1]), int(PIT[3]), 2):
+	for z in range(int(PIT[2]), int(PIT[4]), 2):
+		prop("dungeon/trap_spikes.glb", x + 1.0, PIT[5], z + 1.0, rng.choice([0, 90, 180, 270]), role="trap",
+			label="The crucible pit (falling in kills)" if (x, z) == (36, 22) else "")
+
+# Cooling halls (level 2). 11 Coal Cellar: the coal heap under the chute (a soft landing; there is no fall damage);
+# Bone Rots in the dark.
+for x, z, yaw, lab in [(54.0, 58.4, 0.0, "Coal heap (a soft landing)"), (55.4, 57.0, 140.0, "")]:
+	prop("decor/coal_pile_shovel.glb", x, G, z, yaw, label=lab)
+for x, z, yaw in [(56.0, 50.0, 40.0), (59.0, 54.0, 250.0)]:
+	creature("tunnel_rat", x, z, yaw, floor=C)
+
+# 12 Cooling Room: Slag Throwers (they fight up close for now; their ledge and the slag are step 2).
+for x, z, yaw in [(43.6, 50.0, 90.0), (43.6, 54.4, 90.0)]:
+	creature("slag_thrower", x, z, yaw, floor=C)
+
+# 18 Ore Sorting: Bone Rots, a chest.
+for x, z, yaw in [(45.0, 41.0, 30.0), (48.6, 44.0, 220.0)]:
+	creature("tunnel_rat", x, z, yaw, floor=C)
+chest("chest_small", 43.0, 39.0, 90.0, "Sorting room chest", y=G)
+
+# 19 Collapsed Tunnel: the dart hole in the north wall, a cracked plate 2.5 m out in front of it; a chest at the
+# blocked far end.
+prop("dungeon/trap_dart_plate.glb", 54.88, G - 0.01, 42.5, 0.0, role="trap", label="Cracked floor plate", fires=True)
+chest("chest_small", 63.0, 42.0, 270.0, "Tunnel chest", y=G)
+
+# 13 Hammer Row: Bone Rots (the swinging anvils are step 2).
+for x, z, yaw in [(34.0, 51.0, 90.0), (39.0, 53.0, 270.0)]:
+	creature("tunnel_rat", x, z, yaw, floor=C)
+
+# 14 Quench Hall: the channel across the middle (falling in kills); a Hollow Miner on the far (west) side.
+creature("lost_miner", 16.4, 50.0, 90.0, floor=C)
+
+# 15 Foreman's Office: the Forge Guard and his pack, a chest.
+creature("forge_guard", 18.0, 62.0, 0.0, floor=C)
+for x, z, yaw in [(15.4, 60.0, 60.0), (20.6, 64.4, 230.0)]:
+	creature("tunnel_rat", x, z, yaw, floor=C)
+chest("chest_small", 21.0, 65.0, 270.0, "Foreman's chest", y=G)
+
+# 16 Smelters' Rest: the healing basin on the west wall.
+prop("decor/healing_fountain.glb", 5.6, G + 0.01, 64.0, 90.0, role="heal", label="Healing basin")
+lights.append([5.6, C + 1.6, 64.0])
+
+# Deep furnace (level 3). 25 Furnace Gallery: Slag Throwers among the cold furnaces.
+for x, z, yaw in [(70.0, 38.0, 30.0), (78.0, 40.0, 210.0), (74.0, 44.0, 180.0)]:
+	creature("slag_thrower", x, z, yaw, floor=D)
+
+# 26 Slag Pits: Bone Rots.
+for x, z, yaw in [(69.0, 51.0, 60.0), (79.0, 53.0, 240.0), (74.0, 58.0, 0.0)]:
+	creature("tunnel_rat", x, z, yaw, floor=D)
+
+# 27 Master's Study: the master's chest on the spike holes (the clue: holes in the floor; shoot it first).
+prop("dungeon/trap_chest_spikes.glb", 90.6, D, 54.0, 270.0, role="trap", label="Spike holes round the chest")
+chest("chest_small", 91.0, 54.0, 270.0, "The master's chest (always): shoot it first", True, "buried", y=D + 0.24)
+
+# 28 Shrine of the Anvil: the healing basin before the last fight (south wall).
+prop("decor/healing_fountain.glb", 60.0, H + 0.01, 56.4, 180.0, role="heal", label="Healing basin")
+lights.append([60.0, D + 1.6, 56.4])
+
+# 29 Heart of Emberdeep: the Forge Foreman (the Forge Key on him) and two Forge Guards.
+creature("forge_foreman", 68.0, 72.0, 0.0, floor=D)
+for x, z, yaw in [(63.0, 66.0, 120.0), (73.0, 75.0, 300.0)]:
+	creature("forge_guard", x, z, yaw, floor=D)
+
+# 31 Forge Treasury: the recipe stand on the north wall, the big chest by the south wall.
+RECIPE_STAND = {"pos": [54.0, H, 70.6], "yaw": 180.0, "page": "scroll_emberdeep", "kind": "recipe_stand"}
+prop("dungeon/recipe_stand.glb", 54.0, H, 70.6, 180.0, role="loot", label="Recipe stand (same recipe every time)")
+prop("dungeon/recipe_scroll.glb", 54.0, H + 0.90, 70.6 - 0.007, 180.0, role="loot", tilt=20.0)
+chest("chest_copper", 54.0, 77.0, 0.0, "The Foreman's chest (always)", True, "big", y=H)
+
+# 30 The Ember Lift: a 4 x 4 platform in the shaft; it waits at the bottom and rises 20 m when a dwarf stands on it
+# (DungeonBuild: the lift). At the top the barred gate's lever (above) lets you out.
+LS = SP["lift_shaft"]
+LIFT = {"pos": [(LS[1] + LS[3]) / 2.0, LS[5], (LS[2] + LS[4]) / 2.0], "rise": float(LIFT_SHAFT_H), "size": LS[3] - LS[1]}
+
+# --- 4b. Decor from the catalogue: none yet (the forge look is step 4). The checks still run on what is there. ---
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import decor  # noqa: E402
+import junk  # noqa: E402
+
+LEVELS = (1, 2, 3)
+
+
+def _d(n):
+	return "decor/%s.glb" % n
+
+
+DECOR = []
+
+
+def _plvl(p):
+	return cell_floor_level(p["pos"][1] + 0.5)
+
+
+_flatj = {"dungeon/wall_cracked.glb", "dungeon/floor_loose_flagstone.glb"}
+_dxz = lambda p: (p["pos"][0], p["pos"][2])
+_cells_l = {l: {(k[0], k[1]): v for k, v in cells.items() if k[2] == l and k not in NO_PIECES} for l in LEVELS}
+_spaces_l = {l: [s for s in SPACES if s[0] not in NOT_ROOMS and level(s[0]) == l] for l in LEVELS}
+_group = lambda n: GROUP.get(n, n)
+_items = {l: [] for l in LEVELS}
+for n, room, at, *up in DECOR:
+	_items[level(room)].append((_d(n), at[0], at[1], at[2], room) + tuple(up))
+
+
+def _doorways(l):
+	dw = [_dxz(p) for p in pieces if p["id"] == "doorway" and _plvl(p) == l]
+	return dw + [_dxz(p) for p in props if p["model"] in ("dungeon/entrance_stone.glb", "dungeon/wall_cracked.glb")
+		and _plvl(p) == l]
+
+
+def _things(l):
+	t = [_dxz(c) for c in chests if _plvl(c) == l] + [_dxz(p) for p in props if "lever" in p["model"] and _plvl(p) == l]
+	return t + ([(RECIPE_STAND["pos"][0], RECIPE_STAND["pos"][2])] if l == 3 else [])
+
+
+def _traps(l):
+	return [_dxz(p) for p in props if p["role"] in ("trap", "secret") and p["model"] not in _flatj and _plvl(p) == l]
+
+
+def _doors(l):
+	return _doorways(l) + [_dxz(p) for p in props if p["role"] == "door" and "lever" not in p["model"] and _plvl(p) == l]
+
+
+_problems = []
+for l in LEVELS:
+	_obst = [(p["pos"][0], p["pos"][2], max(junk.size(p["model"])[:2]) / 2, 0.0, decor.height(p["model"])) for p in props
+		if p["role"] in ("decor", "heal") and p["model"] not in _flatj and _plvl(p) == l]
+	_obst += [(p["pos"][0], p["pos"][2], 0.4, 1.0, 2.4) for p in props if p["role"] == "light" and _plvl(p) == l]
+	_obst += [(c["pos"][0], c["pos"][2], 0.5, 0.0, 1.5) for c in creatures if _plvl(c) == l]
+	_pr, _ = decor.check(_items[l], _cells_l[l], junk.walk_lines(_spaces_l[l], _group, _cells_l[l], _doorways(l)),
+		doors=_doors(l), things=_things(l), traps=_traps(l), obstacles=_obst)
+	_problems += _pr
+if _problems:
+	sys.exit("decor breaks the placement rules:\n  " + "\n  ".join(_problems))
+for l in LEVELS:
+	props += decor.props(_items[l], lambda g: SP[g][5])
+
+# --- 4c. Junk: a forge long left: slag, broken tools, ash-grey bones, dropped torches, crates
+# (tools/dungeons/junk.py; tests/test_dungeon_junk.gd). (The full forge look is step 4.)
+FORGE = ["bones", "tools", "slag", "rubble_brick", "torch_dropped", "furn_bucket_metal"]
+JUNK_THEMES = {
+	"ember_gate": ["bones", "rubble_brick", "torch_dropped", "lantern"],
+	"ash_hall": FORGE + ["rags"],
+	"coal_store": ["tools", "furn_bucket_metal", "rubble_brick", "bones"],
+	"soot_corridor": ["bones", "slag", "torch_dropped"],
+	"tool_hall": FORGE + ["furn_crate_iron", "furn_whetstone"],
+	"dorm": ["rags", "rags", "bedroll_rotten", "candles", "meal", "stone_stool"],
+	"hidden_smithy": ["tools", "slag", "furn_anvil_log"],
+	"great_door": FORGE,
+	"hall_of_anvils": FORGE + ["furn_anvil_log"],
+	"ingot_ramp": ["slag", "rubble_brick", "bones"],
+	"coal_cellar": ["bones", "rubble_brick", "tools"],
+	"cooling_room": FORGE + ["furn_weapon_stand"],
+	"ore_sorting": FORGE + ["ore_basket", "furn_crate_iron"],
+	"collapsed_tunnel": ["rubble_brick", "rubble_brick", "bones", "tools"],
+	"hammer_row": FORGE,
+	"quench_hall": ["slag", "bones", "furn_bucket_wood", "torch_dropped"],
+	"foremans_office": ["furn_crate_iron", "candles", "meal", "bones", "rags"],
+	"smelters_rest": ["bedroll_rotten", "candles", "meal", "rags"],
+	"furnace_gallery": FORGE,
+	"slag_pits": ["slag", "slag", "bones", "tools", "rubble_brick"],
+	"masters_study": ["candles", "furn_bookcase", "bones"],
+	"anvil_shrine": ["candles", "candles", "urns"],
+	"heart_of_emberdeep": ["slag", "bones", "tools", "torch_dropped"],
+	"forge_treasury": ["candles", "furn_crate_iron"],
+}
+_jcounts = {}
+for g in JUNK_THEMES:
+	_floor = [c for c, v in cells.items() if v == g]
+	_lv = level(g)
+	_there = sum(1 for p in props if p["role"] in ("decor", "light", "heal") and p["model"] not in _flatj
+		and SP[g][5] - 0.5 < p["pos"][1] < SP[g][5] + 1.0 and cells.get((*junk.cell_of(p["pos"][0], p["pos"][2]), _lv)) == g)
+	_there += sum(1 for c in chests if cells.get((*junk.cell_of(c["pos"][0], c["pos"][2]), _lv)) == g)
+	_jcounts[g] = max(2, round(1.8 * len(_floor) * 4 / 10) - _there)
+for l in LEVELS:
+	_new = junk.place_junk(
+		_spaces_l[l], _group, _cells_l[l], lambda g, l=l: SP[g][5] if g in SP else {1: 0.0, 2: C, 3: D}[l],
+		{r for r in JUNK_THEMES if level(r) == l}, JUNK_THEMES,
+		doors=_doors(l), path_doors=_doorways(l), things=_things(l), traps=_traps(l),
+		furniture=[(p["pos"][0], p["pos"][2], max(junk.size(p["model"])[:2]) / 2) for p in props
+			if p["role"] in ("decor", "light", "heal") and p["model"] not in _flatj and _plvl(p) == l],
+		seed=10013, skip={"entry"}, counts={r: n for r, n in _jcounts.items() if level(r) == l},
+	)
+
+	def _ok(j):   # (no junk on a stair or its foot, an open cell, the lift, or near the channel)
+		x, z = j["pos"][0], j["pos"][2]
+		k = (*junk.cell_of(x, z), l)
+		if k not in cells or cells[k] in NATURAL or k in OPEN or k in PLANKS:
+			return False
+		return not any(SP[n][1] - 0.8 < x < SP[n][3] + 0.8 and SP[n][2] - 0.8 < z < SP[n][4] + 0.8 and level(n) == l
+			for n in NOT_ROOMS)
+	props += [j for j in _new if _ok(j)]
+
+# --- Write it out. ---
+missing = sorted({p["model"] for p in props if not (ROOT / "assets/models" / p["model"]).exists()} |
+	{c["model"] for c in creatures if not (ROOT / "assets/models" / c["model"]).exists()} |
+	{"build/%s__%s.glb" % (p["id"], p["mat"]) for p in pieces if not (ROOT / ("assets/models/build/%s__%s.glb" % (p["id"], p["mat"]))).exists()})
+if missing:
+	sys.exit("missing models: %s" % missing)
+plan = {"name": "Emberdeep Forge", "map": "emberdeep", "pieces": pieces, "props": props, "creatures": creatures,
+	"chests": chests, "lights": lights, "recipe_stand": RECIPE_STAND, "lift": LIFT}
+out = ROOT / "blueprints/dungeons/emberdeep_forge.json"
+out.write_bytes(json.dumps(plan, indent=0, separators=(",", ":")).encode("utf-8"))
+print("WROTE %s: %d pieces, %d props, %d creatures, %d chests, %d junctions, %d lights" % (out.name,
+	len(pieces), len(props), len(creatures), len(chests), len(junctions), len(lights)))

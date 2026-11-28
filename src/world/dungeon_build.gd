@@ -17,7 +17,7 @@ const PLANS := {"mossgate": "res://blueprints/dungeons/mossgate_hold.json", "lam
 	"pell": "res://blueprints/dungeons/old_pells_diggings.json", "mossprop": "res://blueprints/dungeons/mossprop_workings.json",
 	"hald": "res://blueprints/dungeons/tomb_of_hald_ironbrow.json", "barrows": "res://blueprints/dungeons/the_quiet_barrows.json",
 	"brassgate": "res://blueprints/dungeons/brassgate_vault.json", "shieldbearers": "res://blueprints/dungeons/hall_of_the_shieldbearers.json",
-	"orrin": "res://blueprints/dungeons/vigil_of_orrin_stonejaw.json"}
+	"orrin": "res://blueprints/dungeons/vigil_of_orrin_stonejaw.json", "emberdeep": "res://blueprints/dungeons/emberdeep_forge.json"}
 ## What you bump into, in each model's own metres: [centre, size] boxes. Models not listed and not in NO_BODY get
 ## the box round the whole model.
 const BOXES := {
@@ -48,6 +48,9 @@ const BOXES := {
 	# the whole model shut every doorway). The portcullis is that doorway plus its gate; the gate's own box ("#gate",
 	# from the floor to the top of the hole) is only there while it is down (DungeonBuild._move_portcullis).
 	"build/doorway__cut_stone.glb": [[Vector3(-0.85, 1, 0), Vector3(0.3, 2, 0.3)], [Vector3(0.85, 1, 0), Vector3(0.3, 2, 0.3)],
+		[Vector3(0, 1.75, 0), Vector3(1.4, 0.5, 0.3)]],
+	# The Hearthbrick round doorway (Emberdeep's, F982): the same hole (without these, one box round it shut the way).
+	"build/doorway__clay_brick.glb": [[Vector3(-0.85, 1, 0), Vector3(0.3, 2, 0.3)], [Vector3(0.85, 1, 0), Vector3(0.3, 2, 0.3)],
 		[Vector3(0, 1.75, 0), Vector3(1.4, 0.5, 0.3)]],
 	"dungeon/portcullis.glb": [[Vector3(-0.85, 1, 0), Vector3(0.3, 2, 0.3)], [Vector3(0.85, 1, 0), Vector3(0.3, 2, 0.3)],
 		[Vector3(0, 1.75, 0), Vector3(1.4, 0.5, 0.3)]],
@@ -187,7 +190,7 @@ const HEAL_RATE := 8.0        ## health a second
 const HEAL_POOL := 30.0       ## owner, Nov 20: it heals 30 health in all, then it is dry until the dungeon refills
 ## The loot door opens when the Pack Hall's pack is dead (owner, Nov 20). It is a lock of DungeonKeys (the same saved,
 ## sent-to-everyone door state as the bigger dungeons' key doors); it shuts again when the pack moves back in.
-const LIST_ID := {"mossgate": "mossgate_hold", "lampwick": "lampwick_drift", "pell": "old_pells_diggings", "mossprop": "mossprop_workings", "hald": "tomb_of_hald_ironbrow", "barrows": "the_quiet_barrows", "brassgate": "brassgate_vault", "shieldbearers": "hall_of_the_shieldbearers", "orrin": "vigil_of_orrin_stonejaw"}  ## the dungeon's id in DungeonList / DungeonKeys
+const LIST_ID := {"mossgate": "mossgate_hold", "lampwick": "lampwick_drift", "pell": "old_pells_diggings", "mossprop": "mossprop_workings", "hald": "tomb_of_hald_ironbrow", "barrows": "the_quiet_barrows", "brassgate": "brassgate_vault", "shieldbearers": "hall_of_the_shieldbearers", "orrin": "vigil_of_orrin_stonejaw", "emberdeep": "emberdeep_forge"}  ## the dungeon's id in DungeonList / DungeonKeys
 const PACK_LOCK := "pack"
 const PACK_ROOM := "pack_hall"
 const KILL := 1000000.0       ## instant death (more than any health and armour)
@@ -319,6 +322,7 @@ func _ready() -> void:
 			continue
 		_build(d, plan)
 		_build_things(di, d, plan)
+		_build_lift(d, plan)
 		_build_sign(d)
 		for p in plan.get("props", []):
 			if p.get("role", "") == "heal":
@@ -1035,6 +1039,8 @@ func _physics_process(delta: float) -> void:
 	var now := Time.get_unix_time_from_system()
 	for id in crushers:
 		_move_crusher(id, now, auth)
+	for lift in lifts:
+		_move_lift(lift, now, auth)
 	mine.step(delta)
 	for id in things:  # (a friend who joins gets the doors with the world state: show them as the host has them)
 		_sync_doors(id)
@@ -1076,6 +1082,8 @@ func _physics_process(delta: float) -> void:
 
 	_traps_hit_creatures(auth)
 	_check_portcullises(auth)
+	for lift in lifts:
+		_host_lift(lift, auth, step)
 
 
 ## Host: traps hurt creatures too (decisions round 2: "you can lure creatures into traps"). Owner, Nov 20 (3rd play):
@@ -1312,6 +1320,102 @@ func _move_crusher(id: int, now: float, auth: GameAuthority) -> void:
 			_dead_at[pid] = _clock
 			print("DUNGEON: player %d crushed" % pid)
 			auth.hurt(pid, KILL)
+
+
+# ================================================================== the Ember Lift (Emberdeep Forge's way out, F982)
+
+const LIFT_TIME := 8.0      ## seconds the lift takes to rise (or sink) all the way
+const LIFT_BOARD := 1.0     ## seconds a dwarf stands on it at the bottom before it rises
+const LIFT_EMPTY := 5.0     ## seconds it waits empty at the top before it sinks back for the others
+var lifts: Array = []       ## {d, body, bottom (world), rise, half}: one per dungeon plan with a "lift"
+
+
+## The plan's "lift" {pos: the shaft's floor middle, rise: metres, size: the platform's width}: an AnimatableBody3D
+## (it carries the dwarves standing on it, physics-system skill: moving platforms) with plank floor pieces on it.
+func _build_lift(d: Dictionary, plan: Dictionary) -> void:
+	var l: Dictionary = plan.get("lift", {})
+	if l.is_empty():
+		return
+	var size := float(l.size)
+	var body := AnimatableBody3D.new()
+	body.name = "EmberLift"
+	body.collision_layer = World.TERRAIN_LAYER
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(size - 0.1, 0.5, size - 0.1)  # (its top 0.25 up: level with the brick floors)
+	cs.shape = sh
+	body.add_child(cs)
+	var planks := _scene("build/floor__plank_root.glb")
+	if planks:
+		for ix in int(size / 2.0):
+			for iz in int(size / 2.0):
+				var pl := planks.instantiate() as Node3D
+				pl.position = Vector3(-size / 2.0 + 1.0 + 2.0 * ix, 0.0, -size / 2.0 + 1.0 + 2.0 * iz)
+				body.add_child(pl)
+	var bottom := DungeonMap.to_world(d, Vector3(l.pos[0], l.pos[1], l.pos[2]))
+	body.rotation.y = float(d.turn) * PI / 2.0
+	body.position = bottom
+	add_child(body)
+	lifts.append({d = d, body = body, bottom = bottom, rise = float(l.rise), half = size / 2.0, stood = 0.0, empty = 0.0})
+
+
+## How far up the lift is (0 = the bottom, 1 = the top) at `now`, from its saved state {up, at} (everyone works it out
+## from the same clock, like the crushers).
+static func lift_up(st: Dictionary, now: float) -> float:
+	var k := clampf((now - float(st.get("at", 0.0))) / LIFT_TIME, 0.0, 1.0)
+	return smoothstep(0.0, 1.0, k if bool(st.get("up", false)) else 1.0 - k)
+
+
+func lift_state(lift: Dictionary) -> Dictionary:
+	var auth := GameAuthority.instance
+	return auth.world_state.get("dungeon_lift", {}).get(String(lift.d.id), {}) if auth else {}
+
+
+func _move_lift(lift: Dictionary, now: float, _auth: GameAuthority) -> void:
+	var body: AnimatableBody3D = lift.body
+	body.position = (lift.bottom as Vector3) + Vector3.UP * float(lift.rise) * lift_up(lift_state(lift), now)
+
+
+## Is this spot (a dwarf's feet) standing on the lift?
+func on_lift(lift: Dictionary, p: Vector3) -> bool:
+	var q := (lift.body as Node3D).global_transform.affine_inverse() * p
+	var r := float(lift.half) - 0.1
+	return absf(q.x) < r and absf(q.z) < r and q.y > -0.3 and q.y < 1.0
+
+
+## Host: a dwarf standing on the lift at the bottom for a second sends it up; empty at the top for a while, it sinks
+## back down (for the friends still below). The state goes to everyone (world_state, saved).
+func _host_lift(lift: Dictionary, auth: GameAuthority, step: float) -> void:
+	var now := Time.get_unix_time_from_system()
+	var st := lift_state(lift)
+	var up := lift_up(st, now)
+	if up > 0.0 and up < 1.0:
+		return  # (moving)
+	var riders := 0
+	for pid in auth.players:
+		var node: Node3D = auth.players[pid].node
+		if node and on_lift(lift, node.global_position):
+			riders += 1
+	if up <= 0.0:
+		lift.stood = float(lift.stood) + step if riders > 0 else 0.0
+		if float(lift.stood) >= LIFT_BOARD:
+			lift.stood = 0.0
+			_set_lift(lift, auth, true, now)
+	else:
+		lift.empty = float(lift.empty) + step if riders == 0 else 0.0
+		if float(lift.empty) >= LIFT_EMPTY:
+			lift.empty = 0.0
+			_set_lift(lift, auth, false, now)
+
+
+func _set_lift(lift: Dictionary, auth: GameAuthority, up: bool, now: float) -> void:
+	var all: Dictionary = auth.world_state.get("dungeon_lift", {}).duplicate()
+	all[String(lift.d.id)] = {up = up, at = now}
+	auth.world_state["dungeon_lift"] = all
+	print("DUNGEON: the lift goes %s" % ("up" if up else "down"))
+	Sfx.play("thud", (lift.body as Node3D).global_position, -6.0, 0.6, 20.0)
+	auth._ev_state.rpc(auth.world_state)
 
 
 # ================================================================== the loot door (opens when the pack is dead)
