@@ -81,7 +81,7 @@ FACES = {
 		jaw=(0.086, 0.058, 0.084), cheek_r=(0.039, 0.037, 0.035),
 		lids={-1: (20, 14), 1: (26, 16)},  # (narrow; his left eye, under the raised brow, a little more open)
 		cap="mohawk", short_back=True, back_braid=True, ring_reach=0.035, moustache="sly", brows="sly", smirk=True, old=True,
-		eye_paint=True, braids=[("braid_mid", 0.0)], beard_flare=0.4, crease_dark=0.4, ear_full=True, stubble=True, ao_dark=(0.66, 0.58, 0.54), game_faces=66000, max_grooves=1,  # (round 4, owner: the beard "looks very low poly")
+		eye_paint=True, braids=[("braid_mid", 0.0)], beard_flare=0.4, crease_dark=0.4, ear_full=True, stubble=True, ao_dark=(0.66, 0.58, 0.54), game_faces=66000, max_grooves=2,  # (round 4, owner: the beard "looks very low poly") (round 5: back to 2 grooves: the "black slits" that made round 4 cut them to 1 were the neck-opening squash, fixed in lay_on_body)
 	),
 }
 FACE_NAME = "happy"
@@ -1044,7 +1044,8 @@ def braid(name, u_top, v_top, v_ring, v_end, W0, W1, D0, D1, r_in, r_out, ring_h
 		rw = Wd * 0.3 + ((r_in - 0.002) - Wd * 0.3) * near
 		rd_ = Dd * 0.3 + ((r_in - 0.002) - Dd * 0.3) * near
 		core.append((B[i], max(rw, 0.008), max(rd_, 0.008)))
-	HAIR.append(ck.loft(name + "_core", core, MH, sides=16, subsurf=1, up=FWD))
+	if name + "_core" not in DBG_SKIP:
+		HAIR.append(ck.loft(name + "_core", core, MH, sides=16, subsurf=1, up=FWD))
 	# the lobes
 	s, k = 0.0, 0
 	stop = s_ring - ring_h * 0.5 + 0.004  # (the plaits run right into the ring: they stopped short of it)
@@ -1058,6 +1059,9 @@ def braid(name, u_top, v_top, v_ring, v_end, W0, W1, D0, D1, r_in, r_out, ring_h
 		pA, TA, NA, SA = at(s - 1.0 * step)
 		pB, TB, NB, SB = at(s)
 		pC, TC, NC, SC = at(min(s + 1.1 * step, stop + 0.006))
+		if f"{name}_lobe{k}" in DBG_SKIP:
+			k += 1
+			continue
 		lock([pA + SA * (sig * 0.4 * Wd) - NA * (0.1 * Dd), pB + SB * (sig * 0.1 * Wd) + NB * (0.24 * Dd),
 			pC - SC * (sig * 0.3 * Wd) - NC * (0.16 * Dd)], 0.4 * Wd, 0.34 * Dd, NB, n=14, sides=18, grooves=2, rd=0.26,
 			name=f"{name}_lobe{k}", leaf=True)
@@ -1287,6 +1291,14 @@ def lay_on_body(high, hair, rounds=3):
 			if loc is None:
 				continue
 			sd = (Vector(co[i]) - loc).dot(nrm)
+			# (F737 face 3 round 5, owner: "a dark sliver on the back braid" and "a striped fan beside the nose": hair near
+			# the shirt's neck opening found its INSIDE wall (facing in, toward the neck) nearest and was dragged onto it,
+			# many points onto one line: a thin blade behind, a fan of stripes under the moustache. A wall facing in toward
+			# the neck is not the outside of the body, so it never pushes hair.)
+			if FACE.get("back_braid"):
+				out = Vector((co[i][0] - C.x, co[i][1] - C.y, 0.0))
+				if out.length > 0.05 and nrm.dot(out.normalized()) < -0.5:
+					continue
 			if sd < 0 and rnd == 0:
 				inside.append((sd, co[i].copy()))
 			if sd >= GAP + blend:
@@ -1442,7 +1454,12 @@ def body_gap(high, hair):
 	for i in np.nonzero(hair > 0.5)[0]:
 		loc, nrm, _, d = BVH["body"].find_nearest(Vector(co[i]), 0.25)
 		if loc is not None:
-			worst = min(worst, (Vector(co[i]) - loc).dot(nrm))
+			sd = (Vector(co[i]) - loc).dot(nrm)
+			if FACE.get("back_braid"):  # (the neck opening's inside wall is not the body's outside: see lay_on_body)
+				out = Vector((co[i][0] - C.x, co[i][1] - C.y, 0.0))
+				if out.length > 0.05 and nrm.dot(out.normalized()) < -0.5:
+					continue
+			worst = min(worst, sd)
 	return worst
 
 
@@ -1585,8 +1602,9 @@ def build(body_objs, fast=False, log=print):
 	BVH["high"] = bvh_of([high])
 	measure(high, mask, log)
 	sculpt_face(high, 1.0 - mask)
-	sculpt_hair(high, mask)
-	moved = lay_on_body(high, mask)
+	if "sculpt" not in DBG_SKIP:
+		sculpt_hair(high, mask)
+	moved = lay_on_body(high, mask) if "lay" not in DBG_SKIP else 0
 	log(f"HEAD hair kept inside the copper rings: {pinch_rings(high, mask)} points")
 	gap = body_gap(high, mask)
 	log(f"HEAD laid on the body: {moved} points moved; closest hair to the body {gap * 100:.2f} cm ({time.time() - t0:.0f} s)")
@@ -1675,7 +1693,7 @@ def build(body_objs, fast=False, log=print):
 		# (round 5, owner: "more texture" on the top, the sideburns and the beard too: every lock gets lines, the braids
 		# the strongest, the moustache the lightest)
 		mst = np.clip((-0.07 - bv) / 0.01, 0, 1) * np.clip((bv + 0.16) / 0.01, 0, 1) * np.clip((0.1 - np.abs(bu)) / 0.015, 0, 1) * np.clip((bw - 0.04) / 0.02, 0, 1) * (1 - onb)
-		amt = 0.45 + 0.55 * onb - 0.25 * mst
+		amt = 0.6 + 0.4 * onb - 0.3 * mst  # (round 5b: 0.45 barely showed on the beard and sideburns)
 		cols = cols * (1.0 - amt * (0.6 * soft * deep ** 0.8 + 0.5 * ink))[:, None]
 	for pts in SCARS3D:  # (F737) the scars: pale pink in the middle, a darker red edge
 		d = line_dist(co_, pts)
@@ -1840,4 +1858,12 @@ def review(out_png, log=print):
 	cam.rotation_euler = (tgt - cam.location).to_track_quat("-Z", "Y").to_euler()
 	scene.render.filepath = str(Path(out_png).with_name(Path(out_png).stem + "_back.png"))
 	bpy.ops.render.render(write_still=True)
+	# straight from behind: the whole head (ears against the skull) and a close-up of the nape where the back braid
+	# leaves the head (owner, Nov 28, F737: "a dark sliver on the back braid")
+	for tag, sc, tgt in (("rear", 0.42, Hd(0, 0.0, -0.05)), ("nape", 0.2, Hd(0, -0.08, -0.08))):
+		cam.data.ortho_scale = sc
+		cam.location = tgt + Vector((0, 1.0, 0.12)).normalized() * 3
+		cam.rotation_euler = (tgt - cam.location).to_track_quat("-Z", "Y").to_euler()
+		scene.render.filepath = str(Path(out_png).with_name(Path(out_png).stem + f"_{tag}.png"))
+		bpy.ops.render.render(write_still=True)
 	log(f"REVIEW {out_png}")
