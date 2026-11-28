@@ -1694,7 +1694,24 @@ def build(body_objs, fast=False, log=print):
 		# the strongest, the moustache the lightest)
 		mst = np.clip((-0.07 - bv) / 0.01, 0, 1) * np.clip((bv + 0.16) / 0.01, 0, 1) * np.clip((0.1 - np.abs(bu)) / 0.015, 0, 1) * np.clip((bw - 0.04) / 0.02, 0, 1) * (1 - onb)
 		amt = 0.6 + 0.4 * onb - 0.3 * mst  # (round 5b: 0.45 barely showed on the beard and sideburns)
-		cols = cols * (1.0 - amt * (0.6 * soft * deep ** 0.8 + 0.5 * ink))[:, None]
+		# (round 6, owner: "more details and shades on the sides and on the moustache, and where there are black dots add
+		# white dots as well"): the sideburns and moustache get stronger dark lines, every dark line gets a light edge
+		# beside it (the shine on the lock's top), and fine light flecks sit among the dark ones
+		side = np.clip((np.abs(bu) - 0.055) / 0.015, 0, 1) * np.clip((0.05 - bv) / 0.02, 0, 1) * np.clip((bv + 0.17) / 0.02, 0, 1) * (1 - onb)
+		zone = np.maximum(side, mst)
+		amt = amt + 0.3 * zone
+		dark = np.clip(0.6 * soft * deep ** 0.8 + 0.5 * ink, 0, 1)
+		cols = cols * (1.0 - amt * dark)[:, None]
+		edge = np.clip((smooth_values(high, dark, 3) - dark) * 6.0, 0, 1) * soft * (1 - dark)
+		# (round 6b: round flecks read as dirt: thin streaks along the hair instead: up-down on the sideburns, sideways
+		# on the moustache)
+		fs = np.array([noise.noise(Vector((p[0] * 420, p[1] * 420, p[2] * 30))) for p in co_])
+		fm = np.array([noise.noise(Vector((p[0] * 30, p[1] * 420, p[2] * 420))) for p in co_])
+		fl = fs * (1 - mst) + fm * mst
+		lite = np.clip(0.55 * edge + 0.45 * zone * np.clip((fl - 0.2) / 0.15, 0, 1), 0, 0.8)
+		cols = cols * (1 - 0.3 * zone * np.clip((-fl - 0.25) / 0.15, 0, 1))[:, None]
+		shine = hr * 1.28
+		cols = cols * (1 - lite[:, None]) + shine[None, :] * lite[:, None]
 	for pts in SCARS3D:  # (F737) the scars: pale pink in the middle, a darker red edge
 		d = line_dist(co_, pts)
 		mid = np.exp(-(d / 0.0036) ** 2) * (1 - soft)  # (round 5: wider, to show on the shut lid's shadow)
