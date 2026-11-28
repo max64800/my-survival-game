@@ -658,7 +658,10 @@ func _hitches(dwarf: Dwarf) -> void:
 		var t2 := Time.get_ticks_usec()
 		Sfx.play("dig_rock", dwarf.global_position, 2.0, 0.85)
 		var t3 := Time.get_ticks_usec()
-		print("  chips+dust %.2f ms, bits swarm %.2f ms, sound %.2f ms" % [(t1 - t0) / 1000.0, (t2 - t1) / 1000.0, (t3 - t2) / 1000.0])
+		RockShatter.burst(root, dwarf.global_position + Vector3.UP, Vector3.UP, Color(0.5, 0.48, 0.45), Mat.STONE)
+		var t4 := Time.get_ticks_usec()
+		print("  chips+dust %.2f ms, bits swarm %.2f ms, sound %.2f ms, stones %.2f ms" % [(t1 - t0) / 1000.0, (t2 - t1) / 1000.0,
+			(t3 - t2) / 1000.0, (t4 - t3) / 1000.0])
 		await get_tree().process_frame
 	times.sort()
 	var n := times.size()

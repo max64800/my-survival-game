@@ -23,6 +23,12 @@ static func _variants(name: String) -> Array:
 	return _streams[name]
 
 
+## F337: read these sounds' files now (while loading), not on the first time each one plays.
+static func warm_up(names: Array) -> void:
+	for n: String in names:
+		_variants(n)
+
+
 ## A sound at a spot in the world (fades with distance).
 ## `reach`: metres away it can still be heard (owner, Nov 20: the crushers were heard all over the dungeon).
 static func play(name: String, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, reach: float = 45.0) -> void:

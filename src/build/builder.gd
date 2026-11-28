@@ -604,9 +604,13 @@ func _process(delta: float) -> void:
 		_site_ticks += 1
 		if not sites.is_empty():
 			_tick_sites()
-	while not _checks.is_empty() and _checks[0][0] <= _clock:
+	if _check_task >= 0 and WorkerThreadPool.is_task_completed(_check_task):
+		WorkerThreadPool.wait_for_task_completion(_check_task)
+		_check_task = -1
+		_warn_falls(_check_out)
+	while _check_task < 0 and not _checks.is_empty() and _checks[0][0] <= _clock:
 		var c: Array = _checks.pop_front()
-		_run_check(c[1], c[2], c[3] if c.size() > 3 else 0)
+		_start_check(c[1], c[2], c[3] if c.size() > 3 else 0)
 	for uid in _door_shut_at.keys():  # F869: host shuts doors left open; _ev_door tells every screen
 		if _door_shut_at[uid] <= _clock:
 			_door_shut_at.erase(uid)
@@ -627,7 +631,30 @@ func _process(delta: float) -> void:
 		_ev_collapse.rpc(uid, rid, _landing_for(uid))
 
 
-func _run_check(center: Vector3, radius: float, tries: int = 0) -> Array:
+## F337 (Nov 28): the search through the copied rock took 5-8 ms after every dig, right in the frame: now a helper
+## thread does it (it only reads its own copy) and the warning comes a frame or two later.
+var _check_task := -1
+var _check_out := []  ## the helper's answer: groups of rock that will fall
+
+
+func _exit_tree() -> void:
+	if _check_task >= 0:  # (never leave the helper running when the game closes)
+		WorkerThreadPool.wait_for_task_completion(_check_task)
+		_check_task = -1
+
+
+func _start_check(center: Vector3, radius: float, tries: int) -> void:
+	var job := _check_job(center, radius, tries)
+	if job.is_empty():
+		return
+	_check_out = []
+	var out := _check_out
+	_check_task = WorkerThreadPool.add_task(func(): out.append_array(CaveIns.find_falls(job[0], job[1], center, radius, job[2])),
+		false, "cave-in check")
+
+
+## Copy the rock around `center` (on the main thread): [buffer, origin, support points], or [] (not loaded: tried later).
+func _check_job(center: Vector3, radius: float, tries: int) -> Array:
 	var box := CaveIns.box_for(center)
 	# Keep the box inside the world's limits (outside them nothing ever loads).
 	var lim := auth.world.terrain.bounds
@@ -638,12 +665,23 @@ func _run_check(center: Vector3, radius: float, tries: int = 0) -> Array:
 		if tries < 20:  # not loaded yet: try again soon
 			_checks.append([_clock + 0.5, center, radius, tries + 1])
 		return []
-	box = [lo, hi - lo]
-	var falls := CaveIns.find_falls(buf, box[0], center, radius, support_points())
+	return [buf, lo, support_points()]
+
+
+## The same check all at once (tests use it): the groups of rock that will fall.
+func _run_check(center: Vector3, radius: float, tries: int = 0) -> Array:
+	var job := _check_job(center, radius, tries)
+	if job.is_empty():
+		return []
+	var falls := CaveIns.find_falls(job[0], job[1], center, radius, job[2])
+	_warn_falls(falls)
+	return falls
+
+
+func _warn_falls(falls: Array) -> void:
 	for pts in falls:
 		_ev_warn.rpc(_bounds(pts).get_center())
 		_falls.append([_clock + WARN_TIME, pts])
-	return falls
 
 
 ## Tops of mine props and ceiling panels: rock touching these is held up.

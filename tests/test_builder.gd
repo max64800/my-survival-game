@@ -199,6 +199,16 @@ func test_normal_digging_no_cave_in() -> void:
 	var falls := auth.builder._run_check(below, 1.35)
 	print("        (real-cave check: %.1f ms)" % ((Time.get_ticks_usec() - t) / 1000.0))
 	check(falls.is_empty(), "digging the floor doesn't make rock fall")
+	# F337: in play the same check runs on a helper thread, so the frame never waits for it
+	var b := auth.builder
+	b._start_check(below, 1.35, 0)
+	check(b._check_task >= 0, "the check went to a helper thread")
+	for i in 300:
+		if b._check_task < 0:
+			break
+		await tree.process_frame
+	check(b._check_task < 0, "the helper finished and handed its answer back")
+	check(b._check_out.is_empty() and b._falls.is_empty(), "same answer: no rock falls")
 	_teardown()
 
 

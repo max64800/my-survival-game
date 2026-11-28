@@ -610,6 +610,9 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	print("Cave seed: ", seed, " (cave layout ", CaveMaker.layout, ")")
 	FreezeWatch.doing = "making the cave"
 	Look.start_preloading(["creatures"])  # F266/F417: creature looks read on helper threads, no freeze when one appears
+	# F337: the things digging drops too (your first swing froze 10-25 ms reading the stone's model from the drive)
+	for id in Mat.DROP_ITEM.values() + GlowPlacer.KINDS.values().map(func(k): return k.item) + ["rootwood", CaveLife.FIBER_DROP]:
+		Look.start_loading("items", id)
 	_make_environment()
 	world = World.new()
 	world.name = "World"
@@ -1067,6 +1070,7 @@ func _process(delta: float) -> void:
 		FreezeWatch.time_part("dust warm-up", t)
 		t = Time.get_ticks_usec()
 		DigCracks.warm_up()  # F337: the crack pictures took ~40 ms on your first rock hit
+		Sfx.warm_up(["dig_rock", "dig_soft", "dig_break", "swing", "swing_light", "swing_heavy", "pickup"])  # F337: same for dig sounds
 		FreezeWatch.time_part("crack pictures", t)
 		t = Time.get_ticks_usec()
 		dwarf.set_physics_process(true)

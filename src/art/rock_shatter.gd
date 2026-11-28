@@ -52,12 +52,11 @@ static func burst(parent: Node, center: Vector3, out: Vector3, col: Color, mat_i
 		c.collision_mask = World.TERRAIN_LAYER | CHUNK_LAYER  # bounces on the rock and on each other, never on dwarfs
 		# Heavy stone (owner, Nov 18: "they seem very soft... they bounce up and then bounce back"): heavier, falls
 		# faster, no bounce, stops rolling soon.
-		c.mass = 2.0 + c._size * 30.0
-		c.gravity_scale = 1.7
-		c.physics_material_override = _heavy()
-		c.angular_damp = 1.5
-		c.linear_damp = 0.3
-		parent.add_child(c)
+		c.mass = 2.0 + c._size * 30.0  # (the rest of it is set once, in _take)
+		if not c.is_inside_tree():  # (a parked one is already in the world: it just wakes up where it is)
+			parent.add_child(c)
+		c.visible = true
+		c.set_physics_process(true)
 		c.freeze = false
 		c.sleeping = false
 		c.global_position = center + Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.4, 0.6), rng.randf_range(-0.6, 0.6)) * scale
@@ -148,13 +147,23 @@ static var _pool: Array[RockShatter] = []
 const POOL_MAX := 140
 
 
+## F337 (Nov 28): parked in the world (hidden, frozen, touching nothing, far below) instead of taken out of it: putting
+## ~50 stones back into the physics world cost 5-7 ms a burst, twice for every rock you break.
 func _release() -> void:
-	if is_inside_tree():
-		get_parent().remove_child(self)
-	if _pool.size() < POOL_MAX:
-		_pool.append(self)
-	else:
+	if _pool.size() >= POOL_MAX:
 		queue_free()
+		return
+	visible = false
+	set_physics_process(false)
+	freeze = true
+	collision_layer = 0
+	collision_mask = 0
+	if is_inside_tree():
+		global_position = PARK
+	_pool.append(self)
+
+
+const PARK := Vector3(0, -5000, 0)
 
 
 static func _take() -> RockShatter:
@@ -168,6 +177,10 @@ static func _take() -> RockShatter:
 	var n := RockShatter.new()
 	n.add_child(MeshInstance3D.new())
 	n.add_child(CollisionShape3D.new())
+	n.gravity_scale = 1.7
+	n.physics_material_override = _heavy()
+	n.angular_damp = 1.5
+	n.linear_damp = 0.3
 	return n
 
 
