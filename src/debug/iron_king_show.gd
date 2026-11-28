@@ -98,11 +98,30 @@ func _save_3d() -> void:
 		out.name = mi.name
 		out.mesh = mi.bake_mesh_from_current_skeleton_pose() if mi.skin != null else mi.mesh
 		for i in mi.get_surface_override_material_count():
-			var m := mi.get_active_material(i)
+			# (his ghost body is painted by material_override, which the 3D file doesn't keep: it came out plain grey)
+			var m: Material = mi.material_override if mi.material_override else mi.get_active_material(i)
+			if m and m.has_meta("page_look"):  # (a shader the 3D file can't keep: its plain stand-in)
+				m = m.get_meta("page_look")
 			if m:
 				out.set_surface_override_material(i, m)
 		root.add_child(out)
 		out.transform = inv * mi.global_transform
+	# a plain dwarf (you) standing 2.3 m to his right, to see his size (owner Nov 28: "put a dwarf so I can compare")
+	var me: Node3D = _main.dwarf.model
+	var beside := Transform3D(_king.global_basis.orthonormalized().scaled_local(me.global_basis.get_scale()), _king.global_position + _king.global_basis.x.normalized() * -2.3)
+	for n in me.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if not mi.is_visible_in_tree() or mi.mesh == null:
+			continue
+		var out := MeshInstance3D.new()
+		out.name = "dwarf_" + mi.name
+		out.mesh = mi.bake_mesh_from_current_skeleton_pose() if mi.skin != null else mi.mesh
+		for i in mi.get_surface_override_material_count():
+			var m: Material = mi.material_override if mi.material_override else mi.get_active_material(i)
+			if m:
+				out.set_surface_override_material(i, m)
+		root.add_child(out)
+		out.transform = inv * beside * me.global_transform.affine_inverse() * mi.global_transform
 	DirAccess.make_dir_recursive_absolute(_export)
 	var doc := GLTFDocument.new()
 	var st := GLTFState.new()

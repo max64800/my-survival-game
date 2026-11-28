@@ -9,6 +9,9 @@
 # Writes assets/models/items/ironking_<warhammer|shield|greataxe>.glb (+ a preview in journey/3d/v2_hand_built/items/).
 import math
 import shutil
+
+import bpy
+from mathutils import Vector
 import sys
 from pathlib import Path
 
@@ -65,77 +68,101 @@ def langets(z1, r, n=2, length=0.2):
 			kit.rivet((0, s * (r * 0.86 + 0.009), z1 - 0.04 - k * (length - 0.07)), trim(), r=0.008)
 
 
+def scale_all(k, move=(0.0, 0.0, 0.0)):
+	"""Grows everything built so far k times round the origin, then moves it (each part keeps its shape)."""
+	for o in bpy.data.objects:
+		if o.type == "MESH":
+			o.location = o.location * k + Vector(move)
+			o.scale = o.scale * k
+
+
 def warhammer():
-	# One hand. A heavy square-faced head on one side, a curved beak on the other (both the same length, so the haft
-	# stays in the middle), a spike on top, bronze bands round the head, his hammer of old.
-	z, r = 0.6, 0.027
-	haft(0.64, r)
-	langets(z - 0.07, r)
-	kit.tbox("iron", (0.11, 0.1, 0.15), (0, 0, z), variant="dark", bevel=0.014)  # the eye block round the haft
-	for zz in (z - 0.062, z + 0.062):
-		kit.box((0.124, 0.114, 0.022), (0, 0, zz), trim(), bevel=0.005, wobble=0.002)
-	# the face: a thick square, widening toward the striking end, with a chunky striking plate
-	slab("x", 0.05, 0.15, (0, z), (0, z), (0.085, 0.11), (0.1, 0.13), iron(), seed=2)
-	slab("x", 0.148, 0.18, (0, z), (0, z), (0.112, 0.142), (0.104, 0.134), iron("b"), chip=0.003, seed=3)
+	# One hand, but a boss's hammer (owner, Nov 28: "the hammer is tiny, make it VERY big"): about 2 m in the game,
+	# taller than his chest. A long iron-banded haft, a huge square-faced head (a striking plate on one side, a
+	# curved beak on the other, a spike on top), bronze bands round the head. The origin is where his hand holds
+	# it, a quarter metre up from the butt (his hand sits 10 cm above the origin: tool_models' grip slide).
+	z0, top, r = -0.15, 1.58, 0.05
+	L = top - z0
+	kit.cone(r * 1.08, r * 0.9, L, (0, 0, z0 + L / 2), kit.tex_mat("wood", "dark"), verts=12, bevel=0.006)
+	kit.rope_wrap((0, 0, 0), r * 1.08 + 0.004, z0 + 0.04, 0.42, 12, thick=0.013, material=kit.tex_mat("leather", "dark"))
+	for zz in (0.46, 0.8, 1.1):  # (iron rings up the haft: it never looks like a plain stick)
+		kit.ring(r + 0.006, 0.011, (0, 0, zz), trim(), seg=12)
+	kit.cylinder(r + 0.02, 0.08, (0, 0, z0 + 0.04), iron(), verts=8, bevel=0.012)  # (the iron butt cap)
+	kit.cone(r + 0.01, 0.006, 0.09, (0, 0, z0 - 0.04), iron(), rot=(180, 0, 0), verts=8)  # (and its short spike)
+	z = 1.42
+	langets(z - 0.15, r * 1.05, n=3, length=0.42)
+	kit.tbox("iron", (0.25, 0.22, 0.36), (0, 0, z), variant="dark", bevel=0.026)  # the eye block round the haft
+	for zz in (z - 0.15, z + 0.15):
+		kit.box((0.27, 0.24, 0.045), (0, 0, zz), trim(), bevel=0.01, wobble=0.003)
+	# the face: a thick block widening toward the striking end, with a chunky striking plate
+	slab("x", 0.12, 0.37, (0, z), (0, z), (0.2, 0.27), (0.24, 0.31), iron(), chip=0.008, seed=2)
+	slab("x", 0.365, 0.44, (0, z), (0, z), (0.27, 0.34), (0.25, 0.32), iron("b"), chip=0.006, seed=3)
+	kit.box((0.05, 0.25, 0.045), (0.25, 0, z), trim(), bevel=0.008, wobble=0.003)  # (a bronze band round the face)
 	for dy in (-1, 1):
 		for dz in (-1, 1):
-			kit.rivet((0.1, dy * 0.047, z + dz * 0.05), trim(), r=0.008)
-	# the beak: tapering, bending down a little to a blunt point
-	slab("x", -0.05, -0.13, (0, z), (0, z - 0.012), (0.075, 0.1), (0.04, 0.05), iron(), seed=4)
-	slab("x", -0.128, -0.18, (0, z - 0.012), (0, z - 0.045), (0.042, 0.052), (0.008, 0.012), iron(), chip=0.002, seed=5)
+			kit.rivet((0.2, dy * 0.11, z + dz * 0.11), trim(), r=0.016)
+	# the beak: tapering, bending down to a blunt point
+	slab("x", -0.12, -0.3, (0, z), (0, z - 0.03), (0.17, 0.24), (0.09, 0.12), iron(), chip=0.006, seed=4)
+	slab("x", -0.295, -0.44, (0, z - 0.03), (0, z - 0.11), (0.095, 0.125), (0.016, 0.024), iron(), chip=0.004, seed=5)
 	# the top spike (square, sharp)
-	slab("z", z + 0.074, z + 0.2, (0, 0), (0, 0), (0.06, 0.06), (0.006, 0.006), iron(), chip=0.002, seed=6)
-	kit.ring(0.036, 0.01, (0, 0, z + 0.082), trim(), seg=8)
+	slab("z", z + 0.17, z + 0.46, (0, 0), (0, 0), (0.13, 0.13), (0.012, 0.012), iron(), chip=0.004, seed=6)
+	kit.ring(0.075, 0.02, (0, 0, z + 0.19), trim(), seg=10)
 
 
 def shield():
-	# A big round iron shield: a dished face of iron plates (two rings of them round a big spiked boss), a tarnished
-	# bronze rim, rivet rings, battle dents. Same size and back (grip + forearm loops) as the dwarf's round shield,
-	# so his left arm holds it the same way.
-	r, z = 0.36, 0.36
-	face = kit.tcyl("iron", r - 0.02, 0.04, (0, 0, z), rot=(90, 0, 0), verts=28, variant="dark")
-	kit.roughen(face, amount=0.004, cuts=1, seed=11)
-	kit.ring(r - 0.012, 0.026, (0, 0, z), trim(), rot=(90, 0, 0), seg=30)
+	# A big round iron shield (owner, Nov 28: "way too small, and it sits right in his hand"): 1.36 m across in the
+	# game (half his height), a dished face of iron plates round a big spiked boss, a tarnished bronze rim, rivet
+	# rings. Its back is made for HIS arm: the origin is the middle of a grip bar his hand closes round (the bar
+	# runs across the hand, 15 cm behind the shield so his gauntlet never touches the plates), and a leather strap
+	# round his forearm further down; the shield's middle sits over his forearm, not over his fist.
+	r = 0.36
+	face = kit.tcyl("iron", r - 0.02, 0.04, (0, 0, 0), rot=(90, 0, 0), verts=32, variant="dark")
+	kit.roughen(face, amount=0.003, cuts=1, seed=11)
+	kit.ring(r - 0.012, 0.026, (0, 0, 0), trim(), rot=(90, 0, 0), seg=32)
 	# the outer ring of plates: eight curved iron segments with seams 1.2 cm apart (no shimmer), on the face
 	for k in range(8):
 		a0, a1 = 2 * math.pi * k / 8 + 0.03, 2 * math.pi * (k + 1) / 8 - 0.03
 		v, f = [], []
-		n = 5
+		n = 6
 		for i in range(n + 1):
 			a = a0 + (a1 - a0) * i / n
 			for rr in (0.17, r - 0.05):
 				for yy in (-0.021, -0.034):
-					v.append((math.cos(a) * rr, yy, z + math.sin(a) * rr))
+					v.append((math.cos(a) * rr, yy, math.sin(a) * rr))
 		for i in range(n):
 			b, c = i * 4, (i + 1) * 4
 			f += [(b + 1, c + 1, c + 3, b + 3), (b, b + 2, c + 2, c), (b + 2, b + 3, c + 3, c + 2), (b, c, c + 1, b + 1)]
 		f += [(0, 1, 3, 2), (n * 4 + 2, n * 4 + 3, n * 4 + 1, n * 4)]
 		o = kit._mesh_obj("plate", v, f, iron("b" if k % 2 else "c"), smooth=False)
 		kit.roughen(o, amount=0.003, cuts=1, seed=20 + k)
-		kit.rivet((math.cos((a0 + a1) / 2) * (r - 0.07), -0.038, z + math.sin((a0 + a1) / 2) * (r - 0.07)), trim(), r=0.011)
-		kit.rivet((math.cos((a0 + a1) / 2) * 0.19, -0.038, z + math.sin((a0 + a1) / 2) * 0.19), trim(), r=0.009)
+		kit.rivet((math.cos((a0 + a1) / 2) * (r - 0.07), -0.038, math.sin((a0 + a1) / 2) * (r - 0.07)), trim(), r=0.011)
+		kit.rivet((math.cos((a0 + a1) / 2) * 0.19, -0.038, math.sin((a0 + a1) / 2) * 0.19), trim(), r=0.009)
 	# the boss: a bronze-ringed iron dome with a thick square spike
-	kit.ring(0.13, 0.016, (0, -0.03, z), trim(), rot=(90, 0, 0), seg=18)
-	kit.cylinder(0.12, 0.03, (0, -0.036, z), iron(), rot=(90, 0, 0), verts=16, bevel=0.012)
-	kit.gem((0, -0.06, z), (0.085, 0.04, 0.085), iron("b"), seed=12)
+	kit.ring(0.13, 0.016, (0, -0.03, 0), trim(), rot=(90, 0, 0), seg=18)
+	kit.cylinder(0.12, 0.03, (0, -0.036, 0), iron(), rot=(90, 0, 0), verts=16, bevel=0.012)
+	kit.gem((0, -0.06, 0), (0.085, 0.04, 0.085), iron("b"), seed=12)
 	o = slab("z", 0, 0.13, (0, 0), (0, 0), (0.05, 0.05), (0.006, 0.006), iron(), chip=0.002, seed=13)
 	o.rotation_euler = (math.radians(90), 0, 0)  # (+Z turned to -Y: out of the face)
-	o.location = (0, -0.085, z)
-	shield_back(r, z)
-
-
-def shield_back(r, z):
-	"""The dwarf round shield's back (items_tools.shield_back): two battens, a grip near the rim, two forearm loops."""
-	for dz in (0.11, -0.11):
-		kit.box((0.58, 0.025, 0.06), (0, 0.033, z + dz), kit.tex_mat("wood", "dark"), bevel=0.006, wobble=0)
-	gx = r * 0.62
-	for dz in (-0.095, 0.095):
-		kit.box((0.04, 0.095, 0.035), (gx, 0.069, z + dz), iron(), bevel=0.005, wobble=0)
-	kit.cylinder(0.022, 0.24, (gx, 0.12, z), kit.tex_mat("wood", "b"), verts=8, bevel=0.003)
-	kit.rope_wrap((gx, 0.12), 0.024, z - 0.08, z + 0.08, 9, thick=0.007, material=kit.tex_mat("leather", "dark"))
-	for lx in (gx - 0.1, gx - 0.155):
-		kit.ring(0.05, 0.008, (lx, 0.08, z + 0.055), kit.tex_mat("leather", "dark"), rot=(0, 90, 0), seg=16)
-		kit.box((0.045, 0.012, 0.07), (lx, 0.03, z + 0.055), kit.tex_mat("leather", "a"), bevel=0.003, wobble=0)
+	o.location = (0, -0.085, 0)
+	# grown to his size, then slid so the grip bar is at the origin: the back 15 cm in front of it (-Y), and the
+	# shield's middle 18 cm down his forearm (-Z: the hand's fingers point +Z)
+	K, BACK, MID = 1.9, 0.26, -0.18  # (round 2, Nov 28: 15 cm still cut through his fist)
+	scale_all(K, (0, -BACK - 0.02 * K, MID))
+	yb = -BACK  # (the back face of the shield)
+	wood, lea = kit.tex_mat("wood", "dark"), kit.tex_mat("leather", "dark")
+	for dz in (0.2, -0.2):  # two battens across the back
+		kit.box((1.1, 0.05, 0.1), (0, yb + 0.025, MID + dz), wood, bevel=0.01, wobble=0)
+	# the grip bar (along X: across his fist) on two iron brackets standing on the upper batten's level
+	kit.cylinder(0.035, 0.3, (0, 0, 0), wood, rot=(0, 90, 0), verts=10, bevel=0.004)
+	kit.rope_wrap((0, 0), 0.037, -0.1, 0.1, 9, thick=0.01, axis="x", material=lea)
+	for sx in (-1, 1):
+		kit.box((0.05, BACK + 0.02, 0.07), (sx * 0.17, -BACK / 2 + 0.01, 0), iron(), bevel=0.008, wobble=0)
+		kit.rivet((sx * 0.17, yb - 0.005, 0.0), trim(), r=0.02)
+	# the forearm strap (a leather loop round his arm, its axis along the arm), riveted to the lower batten
+	kit.ring(0.1, 0.014, (0, -0.07, MID - 0.17), lea, rot=(0, 0, 0), seg=20)
+	kit.box((0.14, 0.03, 0.06), (0, yb + 0.02, MID - 0.17), kit.tex_mat("leather", "a"), bevel=0.006, wobble=0)
+	for sx in (-1, 1):
+		kit.rivet((sx * 0.05, yb + 0.04, MID - 0.17), trim(), r=0.014)
 
 
 def greataxe():
@@ -156,6 +183,7 @@ def greataxe():
 		for dz in (-0.05, 0.05):
 			kit.rivet((s * 0.1, -0.022, z + dz), trim(), r=0.009)
 	slab("z", z + 0.11, z + 0.26, (0, 0), (0, 0), (0.05, 0.05), (0.006, 0.006), iron(), chip=0.002, seed=36)
+	scale_all(1.25)  # (Nov 28: grown with the hammer, so phase 2's axe is as big a threat: about 2 m in the game)
 
 
 BUILD = {"ironking_warhammer": warhammer, "ironking_shield": shield, "ironking_greataxe": greataxe}
@@ -167,5 +195,6 @@ for item_id in ids:
 	kit.reset()
 	BUILD[item_id]()
 	out = OUT / f"{item_id}.glb"
-	kit.save(str(out), str(JOUR / f"{item_id}.png"))
+	# (the hammer and the shield keep their authored origin: where his hand holds them)
+	kit.save(str(out), str(JOUR / f"{item_id}.png"), recenter=item_id == "ironking_greataxe")
 	shutil.copy(out, JOUR / f"{item_id}.glb")

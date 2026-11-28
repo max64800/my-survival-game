@@ -1314,7 +1314,7 @@ const ARMOR_FILES := {
 	"hide": "res://assets/characters/dwarf/armor_hide.glb", "leather": "res://assets/characters/dwarf/armor_hide.glb",
 	"copper": "res://assets/characters/dwarf/armor_copper.glb",  # (F914: the Hide set's shapes with copper plates)
 	"bronze": "res://assets/characters/dwarf/armor_bronze.glb",  # (F914 bronze, Nov 27: same recipe, bronze colours)
-	"ironking": "res://assets/characters/dwarf/armor_bronze.glb",  # (F981: the Iron King's legs + boots, painted iron)
+	"ironking": "res://assets/characters/dwarf/armor_bronze.glb",  # (F981: only a fallback; his plate file has his legs + boots)
 }
 ## F914 (Nov 26): which copper helmet + chest he wears. "plate" = the new hand-built hard plates
 ## (tools/asset_forge/builds/copper_plate_armor.py, with its gauntlets since Nov 27), "old" = the first hand-built set.
@@ -1351,7 +1351,8 @@ func _wear_armor(id: String) -> Node3D:
 	if not _bind_poses.is_empty() and ARMOR_FILES.has(parts[2]) and ResourceLoader.exists(ARMOR_FILES[parts[2]]):
 		var made: Node3D = null
 		var look_file: String = ARMOR_PLATES.get(parts[2], "") if armor_look == "plate" else ""
-		if look_file != "" and parts[1] in ["head", "chest"] and ResourceLoader.exists(look_file):
+		# (the Iron King's set also brings his own iron legs + boots: armor_legs_* / armor_feet_*, F981 Nov 28)
+		if look_file != "" and (parts[1] in ["head", "chest"] or parts[2] == "ironking") and ResourceLoader.exists(look_file):
 			made = _wear_built_armor(parts[1], look_file)  # (the chest brings its gauntlets: armor_chest_gauntlet_*, Nov 27)
 		if not made:
 			made = _wear_built_armor(parts[1], ARMOR_FILES[parts[2]])

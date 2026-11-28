@@ -19,6 +19,16 @@ const AXE := "axe_2h_bronze"
 const OWN_HAMMER := "ironking_warhammer"  ## his own (assets/models/items/), swapped in over the stand-ins' models
 const OWN_SHIELD := "ironking_shield"
 const OWN_AXE := "ironking_greataxe"
+## His own shield's grip bar (its model's origin, the bar along its X, his forearm down its -Y, face +Z) is put on
+## the stand-in bronze shield's grip (DwarfFist.SHIELD_GRIP: along its Y, the forearm loops toward its -X), so the
+## fist the game already closes round that grip closes round his bar (owner Nov 28: "sits right in his hand").
+const SHIELD_ON_GRIP := Transform3D(Basis(Vector3.BACK, -PI / 2.0), DwarfFist.SHIELD_GRIP)
+## Then turned to face out to his side (round 3, Nov 29) and its top tipped out away from him, round its grip bar
+## (round 5, owner's red line: "the shield is still not in the right place"; turning it round his forearm only
+## turned its face, the top stayed upright).
+const SHIELD_TURN := 0.38  ## rad (about 22 degrees), round his forearm
+const SHIELD_TILT := 0.45  ## rad (about 26 degrees), round the grip bar
+const PADDED := "res://assets/textures/armor/kingapron_col.png"  ## his padded leather under the armour
 ## Each attack: [weapon set, how long the whole swing takes (s), the move, its name on the sign]. The blow lands at
 ## 0.40 of the swing (DwarfOneSwing.HIT_AT / DwarfGreatSwing), so the wind-up (the green glow) is 0.40 x the time.
 const ATTACKS := {
@@ -64,17 +74,22 @@ func _dress() -> void:
 		var nm := String(mi.name)
 		if before.has(mi):
 			# his own dwarf body under the armour: only seen in the gaps (joints), as the dark glowing ghost.
-			# His beard, hair and beard rings are the dwarf's: the mist beard replaces them.
-			if nm.contains("beard") or nm.contains("ring") or nm.contains("hair") or nm.contains("brow"):
+			# His beard, hair and beard rings are the dwarf's: the mist beard replaces them. His feet are inside the iron
+			# sabatons (round 3, Nov 29: they poked through the smoothed toes as pale cracks).
+			if nm.contains("beard") or nm.contains("ring") or nm.contains("hair") or nm.contains("brow") or nm.contains("foot"):
 				mi.visible = false
+			elif nm.contains("pants") or nm.contains("shorts") or nm.contains("shirt"):
+				# padded leather under the plates (round 5, Nov 29, owner: "missing textures underneath": the ghost's
+				# pale rim shone mint-green in the gaps under his skirt)
+				mi.material_override = _padded_mat()
+			elif nm.contains("torso"):  # (his bare legs are part of the torso: leather below the waist, ghost above)
+				mi.material_override = _legs_padded_mat()
 			else:
 				mi.material_override = ghost
 		elif nm.begins_with("armor_head_hair"):
 			mi.material_override = ghost
 		elif nm.begins_with("armor_head_beard") and not nm.contains("ring"):
 			mi.material_override = _ghost_mat(0.45, 0.42)  # (the mist beard: pale green, see-through; round 2: 1.1 unshaded looked like paint)
-		elif nm.begins_with("armor_legs") or nm.begins_with("armor_feet"):
-			_paint_iron(mi)  # (legs + boots are still the bronze set's, painted iron)
 	_glow = OmniLight3D.new()
 	_glow.light_color = GLOW
 	_glow.omni_range = 1.6
@@ -82,6 +97,51 @@ func _dress() -> void:
 	dm.dwarf_rig.grip.add_child(_glow)
 	_glow.position = Vector3(0, 0.6, 0)
 	arm("shield")
+
+
+## Dark quilted leather (the apron's picture): what he wears under the plates.
+static func _padded_mat() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	if ResourceLoader.exists(PADDED):
+		m.albedo_texture = load(PADDED)
+	m.albedo_color = Color(0.8, 0.8, 0.8)
+	m.uv1_scale = Vector3(3.0, 3.0, 1.0)
+	m.roughness = 0.95
+	return m
+
+
+## The torso: padded leather below WAIST (model height), the dark glowing ghost above. The 3D page's file can't keep a
+## shader, so it gets the plain padded leather (meta "page_look", used by iron_king_show.gd).
+const WAIST := 0.52
+const LEGS_SHADER := """
+shader_type spatial;
+uniform sampler2D leather : source_color, repeat_enable, filter_linear_mipmap;
+uniform float waist = 0.52;
+uniform vec3 glow : source_color = vec3(0.55, 1.0, 0.72);
+varying float h;
+void vertex() { h = VERTEX.y; }
+void fragment() {
+	float leg = 1.0 - smoothstep(waist - 0.02, waist + 0.02, h);
+	ALBEDO = mix(vec3(0.05, 0.08, 0.07), texture(leather, UV * 3.0).rgb * 0.8, leg);
+	ROUGHNESS = mix(1.0, 0.95, leg);
+	EMISSION = glow * 0.2 * (1.0 - leg);
+	RIM = 1.0 - leg;
+	RIM_TINT = 0.0;
+}
+"""
+
+
+static func _legs_padded_mat() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = LEGS_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	if ResourceLoader.exists(PADDED):
+		m.set_shader_parameter("leather", load(PADDED))
+	m.set_shader_parameter("waist", WAIST)
+	m.set_shader_parameter("glow", GLOW)
+	m.set_meta("page_look", _padded_mat())
+	return m
 
 
 ## The ghost inside the armour: dark with a pale green glow and a bright rim; alpha < 1 = see-through mist.
@@ -150,6 +210,8 @@ func _swap_model(g: Node3D, id: String) -> void:
 		if own == null:
 			break
 		own.transform = (old as Node3D).transform
+		if id == OWN_SHIELD:  # (his shield has its own back: placed by its grip bar, face out of the back of his hand)
+			own.transform = (old as Node3D).transform * SHIELD_ON_GRIP * Transform3D(Basis(Vector3.UP, -SHIELD_TURN) * Basis(Vector3.RIGHT, -SHIELD_TILT), Vector3.ZERO)
 		own.set_meta("king_own", true)
 		old.get_parent().add_child(own)
 		for mi: MeshInstance3D in own.find_children("*", "MeshInstance3D", true, false):
