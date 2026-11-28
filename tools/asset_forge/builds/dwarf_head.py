@@ -81,7 +81,7 @@ FACES = {
 		jaw=(0.086, 0.058, 0.084), cheek_r=(0.039, 0.037, 0.035),
 		lids={-1: (20, 14), 1: (26, 16)},  # (narrow; his left eye, under the raised brow, a little more open)
 		cap="mohawk", short_back=True, back_braid=True, ring_reach=0.035, moustache="sly", brows="sly", smirk=True, old=True,
-		eye_paint=True, braids=[("braid_mid", 0.0)], beard_flare=0.4, crease_dark=0.4, ear_full=True, stubble=True,
+		eye_paint=True, braids=[("braid_mid", 0.0)], beard_flare=0.4, crease_dark=0.4, ear_full=True, stubble=True, ao_dark=(0.66, 0.58, 0.54),
 	),
 }
 FACE_NAME = "happy"
@@ -500,22 +500,24 @@ def build_ear(s):
 	f = FWD - n * FWD.dot(n) - up * FWD.dot(up)
 	f.normalize()                                          # toward the face, in the ear's plane
 	a, b = 0.026, 0.041
+	es = 0.78 if FACE.get("ear_full") else 1.0  # (round 3, owner: "from behind they still look weird, maybe smaller")
+	a, b = a * es, b * es
 
 	def pt(th, k=1.0, out=0.0):
 		t = math.radians(th)
 		return O + f * (a * k * math.cos(t)) + up * (b * k * math.sin(t)) + n * out
 	rim = [pt(th, 1.0, 0.003) for th in (60, 90, 125, 160, 195, 230, 258)]
-	tube(f"ear_rim_{s}", rim, [0.0055, 0.0068, 0.0068, 0.0065, 0.006, 0.0055, 0.0055], MS, SKIN, sides=12, up=n)
-	tube(f"ear_ridge_{s}", [pt(th, 0.6, 0.0015) for th in (95, 130, 165, 205)], [0.0035, 0.004, 0.004, 0.0035], MS, SKIN, sides=10, up=n)
-	ell(O - n * 0.004 + f * 0.002, (f, up, n), (a * 0.92, b * 0.92, 0.0055), MS, SKIN)        # the bowl
-	ell(pt(262, 0.95) + up * 0.006, (f, up, n), (0.011, 0.012, 0.0065), MS, SKIN)          # the lobe
-	ell(O + f * 0.022 - up * 0.008, (f, up, n), (0.006, 0.007, 0.006), MS, SKIN)           # the flap
-	ell(O + f * 0.016 - n * 0.013, (f, up, n), (0.017, 0.03, 0.013), MS, SKIN)             # joins the head
+	tube(f"ear_rim_{s}", rim, [r * es for r in (0.0055, 0.0068, 0.0068, 0.0065, 0.006, 0.0055, 0.0055)], MS, SKIN, sides=12, up=n)
+	tube(f"ear_ridge_{s}", [pt(th, 0.6, 0.0015) for th in (95, 130, 165, 205)], [r * es for r in (0.0035, 0.004, 0.004, 0.0035)], MS, SKIN, sides=10, up=n)
+	ell(O + (f * 0.002 - n * 0.004) * es, (f, up, n), (a * 0.92, b * 0.92, 0.0055 * es), MS, SKIN)        # the bowl
+	ell(pt(262, 0.95) + up * 0.006 * es, (f, up, n), (0.011 * es, 0.012 * es, 0.0065 * es), MS, SKIN)          # the lobe
+	ell(O + (f * 0.022 - up * 0.008) * es, (f, up, n), (0.006 * es, 0.007 * es, 0.006 * es), MS, SKIN)           # the flap
+	ell(O + (f * 0.016 - n * 0.013) * es, (f, up, n), (0.017 * es, 0.03 * es, 0.013 * es), MS, SKIN)             # joins the head
 	if FACE.get("ear_full"):
 		# (F737 face 3, owner: "his ears look very weird": with the sides shaved the ear's back shows, and it read as a
 		# flat disc on a stalk; a rounded back shell behind the bowl, thick at the root and thin at the rim, like a real ear)
-		ell(O - n * 0.008 + f * 0.006, (f, up, n), (a * 0.82, b * 0.86, 0.008), MS, SKIN)
-		ell(O - n * 0.015 + f * 0.012, (f, up, n), (a * 0.62, b * 0.7, 0.01), MS, SKIN)
+		ell(O + (f * 0.006 - n * 0.008) * es, (f, up, n), (a * 0.82, b * 0.86, 0.008 * es), MS, SKIN)
+		ell(O + (f * 0.012 - n * 0.015) * es, (f, up, n), (a * 0.62, b * 0.7, 0.01 * es), MS, SKIN)
 
 
 # ---------------------------------------------------------------- the hair (one family of locks)
@@ -857,6 +859,10 @@ def build_moustache():
 		# (F737 face 3: out from under the nose, over the mouth's corners and down past the chin, the tips flicking out;
 		# on his left, the half-smile side, the whole side lifted a little)
 		for s in (-1, 1):
+			# (round 3, owner: "black spot" in the moustache: skin and painted lines showed through the gap under the nose
+			# and under his lifted left side; a flat filler lock underneath, from the middle out, closes them)
+			uv = [(-0.004, -0.086), (0.026, -0.093), (0.05, -0.104), (0.066, -0.122), (0.074, -0.142)]
+			lock([Hd(s * u, v, wface(s * u, v, 0.003)) for u, v in uv], 0.03, 0.013, FWD, n=16, grooves=0, rd=0.3)
 			up = 0.008 if s == 1 else 0.0
 			for uv, wid, th, lift in (
 				([(0.008, -0.08), (0.036, -0.087), (0.06, -0.098), (0.074, -0.118), (0.082, -0.14), (0.094, -0.155)], 0.028, 0.018, 0.008),
@@ -1642,6 +1648,11 @@ def build(body_objs, fast=False, log=print):
 		cols = cols * (1.0 - np.where(above, 0.82, 0.6) * lash)[:, None]
 	# (round 2b's crease-depth lines were too faint to see once baked: now drawn from how the hair is built)
 	ink = hard_lines(high, PRE) * soft
+	if FACE.get("moustache") == "sly":  # (round 3, owner: black spots in the white moustache: no ink lines on it or the beard front)
+		rl = co_ - np.array(tuple(C))
+		calm = np.clip((-0.06 - rl[:, 2]) / 0.015, 0, 1) * np.clip((-rl[:, 1] - 0.03) / 0.02, 0, 1)
+		ink = ink * (1 - 0.85 * calm)
+		cols = cols / (shade[:, None] * np.array([1.0, 0.92, 0.85])[None, :] ** (soft * deep)[:, None]) ** calm[:, None]  # (and no dark crease shading there either)
 	cols = cols * (1.0 - FACE.get("ink", 0.8) * ink)[:, None]  # (F737 face 3: softer on white hair, 0.8 read as dirt)
 	for pts in SCARS3D:  # (F737) the scars: pale pink in the middle, a darker red edge
 		d = line_dist(co_, pts)
@@ -1656,33 +1667,36 @@ def build(body_objs, fast=False, log=print):
 		# (F737 face 3: soot painted round both eyes. Round 2, owner: "just black weird goo, not detailed": now charcoal
 		# laid on in brush strokes: streaky sideways strokes (darker and lighter), a frayed edge where the strokes end,
 		# a sweep out to the temple, and two thin drips running down each cheek)
-		streak = np.array([noise.noise(Vector((x * 50, z * 420, y * 50))) for x, y, z in co_])
+		# (round 3, owner drew it: "simpler, but spikes": one clean dark band over each eye, its lower edge ending in
+		# sharp spikes down the cheek, like war paint; only a faint wobble so it looks hand-painted)
 		ns = np.array([noise.noise(Vector(p) * 140) for p in co_])
-		char = np.array(cs.lin((0.16, 0.15, 0.17))) / 0.74
+		char = np.array(cs.lin((0.11, 0.1, 0.11))) / 0.74
 		for s in (-1, 1):
 			du = (hu - s * 0.06) * s  # (+ toward the temple)
-			e = (du / np.where(du > 0, 0.05, 0.034)) ** 2 + ((hv + 0.003 - 0.1 * np.clip(du, 0, None)) / 0.024) ** 2
-			edge = 1.3 - e + 0.45 * streak + 0.15 * ns
-			soot = np.clip(edge / 0.25, 0.0, 1.0) * (hw > 0.04) * (1 - soft)
-			soot = soot * (0.8 + 0.2 * np.clip(streak * 2.5 + 0.5, 0, 1))  # (the brush strokes: some darker, some thinner)
-			for k, (u0, L) in enumerate(((0.046, 0.032), (0.068, 0.022))):
-				pts = on_face([(s * u0, -0.02), (s * (u0 + 0.002), -0.02 - L * 0.5), (s * (u0 + 0.001), -0.02 - L)])
-				if len(pts) >= 2:
-					d = line_dist(co_, pts)
-					t = np.clip((-0.02 - hv) / L, 0, 1)  # (thinner toward the drip's end)
-					soot = np.maximum(soot, np.exp(-(d / (0.0028 * (1 - 0.6 * t) + 0.0004)) ** 4) * (hv < -0.012) * (1 - soft) * 0.85)
+			w = np.where(du > 0, 0.05, 0.034)
+			x = np.clip(np.abs(du) / w, 0, 1)
+			ctr = -0.003 + 0.1 * np.clip(du, 0, None)
+			hv_ = hv + 0.0012 * ns
+			top = ctr + 0.024 * np.sqrt(1 - x ** 2)
+			low = ctr - 0.013 * np.sqrt(1 - x ** 2)
+			for c0, depth in ((-0.018, 0.02), (0.002, 0.026), (0.024, 0.02), (0.042, 0.012)):
+				low = low - depth * np.clip(1 - np.abs(du - c0) / 0.008, 0, 1)
+			soot = np.clip((top - hv_) / 0.0015, 0, 1) * np.clip((hv_ - low) / 0.0015, 0, 1) * np.clip((w - np.abs(du)) / 0.003, 0, 1)
+			soot = soot * (hw > 0.04) * (1 - soft) * 0.93
 			cols = cols * (1 - soot[:, None]) + char[None, :] * soot[:, None]
 	if FACE.get("stubble"):
 		# (the shaved sides, round 2, owner: "little dots like he had hair there"): clear grey-white stubble dots on
 		# the shaved scalp, round the ears and down the sideburns to the beard
 		hr_ = np.array(cs.lin(HAIR_RGB)) / 0.74
-		scalp = np.clip((hv + 0.07) / 0.03, 0, 1) * np.clip((0.06 - hw) / 0.03, 0, 1) * np.clip((np.abs(hu) - 0.03) / 0.02, 0, 1) * (1 - soft)
+		scalp = np.clip((hv + 0.07) / 0.03, 0, 1) * np.clip((0.06 - hw) / 0.03, 0, 1) * np.clip((np.abs(hu) - 0.03) / 0.02, 0, 1) * np.clip(1 - soft * 4, 0, 1)  # (round 3: not on the hair's edge)
 		cols = cols * (1 - 0.12 * scalp[:, None])  # (a faint grey shadow where the hair was shaved)
-		cols = cols * (1 - 0.75 * STUBBLE[:, None] * scalp[:, None]) + hr_[None, :] * 0.9 * (0.75 * STUBBLE * scalp)[:, None]
+		dot = np.array(cs.lin((0.17, 0.15, 0.14))) / 0.74  # (round 3, owner: "the dots are white, barely visible, make them black")
+		cols = cols * (1 - 0.8 * STUBBLE[:, None] * scalp[:, None]) + dot[None, :] * (0.8 * STUBBLE * scalp)[:, None]
 	log(f"HEAD hard lines on {int((ink > 0.5).sum())} hair points; dark creases on {int((soft * deep > 0.5).sum())}")
 	at = me.color_attributes.new("tint", "FLOAT_COLOR", "POINT")
 	at.data.foreach_set("color", np.concatenate([cols, np.ones((len(cols), 1))], 1).ravel())
-	me.materials.append(cs.paint_material("paint_clay", base=(0.95, 0.95, 0.95), dark=(0.42, 0.3, 0.26), light=(1.0, 0.97, 0.94),
+	# (F737 face 3 round 3: on white hair the dark cavity shade showed as brown-black slits in the moustache: lighter)
+	me.materials.append(cs.paint_material("paint_clay", base=(0.95, 0.95, 0.95), dark=FACE.get("ao_dark", (0.42, 0.3, 0.26)), light=(1.0, 0.97, 0.94),
 		strokes=0.04, top_light=0.12, edge=0.28, key=0.28, seed=2, tint_attr="tint"))
 	low = cs.game_copy(high, 44000, "head")
 	cs.bake(high, low, 2048, "head_baked", ext=0.012)
