@@ -16291,3 +16291,14 @@ F750, F795, F751.
 - My first two guesses were wrong. I moved the plait's start nearer the middle, then flattened its bow, then hung the braid 1.2–2.2 cm further off the neck. None of that helped, because the problem wasn't the plait's shape. Lesson: when hair looks squashed, first switch off the body-pushing step to see if it's the cause, before changing shapes.
 - My first fix only skipped hair that was *inside* the wall. The moustache hair was just *near* it, so the fan stayed. The rule now ignores inward-facing walls in both cases.
 - A cleanup script failed on a tab mismatch and left debug code in. I caught it with a grep and removed it by hand.
+
+
+## Nov 29, 2026 (night): F737 face 3 "Old Sly", round 6: shade and light on the sideburns and moustache
+
+**What we did**
+- The owner said round 5 is good. New note: "more details and shades on the sides and on the moustache, and where there are black dots add white dots as well".
+- `dwarf_head.py` paint (white-hair faces only): stronger dark lines on the sideburns and moustache, a light shine along the edge of every dark line (like the top of a lock catching light), and thin light and dark streaks that follow the hair (up and down on the sideburns, sideways on the moustache).
+- Full build, game model, 3D page version 6.
+
+**Mistakes and hurdles**
+- First try used round speckles for the light and dark bits. From close up they looked like dirt or camouflage, not hair. Fixed by stretching the pattern 14 times longer along the hair, so every fleck becomes a thin streak.
