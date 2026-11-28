@@ -29,6 +29,11 @@ extends Node
 ##                 winch at the top, a lever at the bottom) calls it. Where it is: world_state.dungeon_lift (saved).
 ##   plate         Old Pell's cracked floor plate ("fires": true): step on it and the dart wall beside it fires. A bolt
 ##                 or a hit sets it off from afar (use it up: whoever stands in the dart's line is still hit).
+##   flail         the Hammerfall spiked flail: a ball on a chain swept round its post; hit by it: a rag doll tumble.
+##                 A bolt in its chain (or ball) stops it for good: the ball sags to the floor.
+##   brazier       the Hammerfall tipping brazier: walk under it, it creaks and tips its coals in front of it (they burn
+##                 BRAZIER_BURN s). A bolt tips it early.
+##   drop_bridge   the Hammerfall drop plank: stands on its hinge, held by a chain; a bolt drops it across the channel.
 ##   chest_spikes  the vault's spike floor: stand on it a moment (to open the chest) and the spikes slam up. Shoot the
 ##                 chest (or the floor) first: they slam up harmlessly and stay down.
 ##                 Brassgate's treasury chests (prop on_open): the spikes fire when you open the chest instead.
@@ -86,7 +91,38 @@ const LIFT_DRUM_AXIS := Vector3(0.0, 2.45, 0.0)
 const SPIKE_STAND := 0.35     ## seconds on the spike floor before it fires
 const SPIKE_DEPTH := 0.62     ## the spikes wait this far down
 const SPIKE_DAMAGE := 30.0
-
+## Everything that swings on a chain from its pivot (the Hammerfall Works, F984, adds the anvil and the pendulum blade;
+## models: tools/asset_forge/builds/dungeon_forge_traps.py). A prop's "phase" (seconds) staggers a row of them.
+## "half": a wide blade (it hits anywhere along its width, this far either side of its middle) instead of a ball.
+const SWINGS := {
+	"dungeon/trap_swing_boulder.glb": {pivot = SWING_PIVOT, ball = SWING_BALL, period = SWING_PERIOD, max = SWING_MAX,
+		hit = SWING_HIT, damage = SWING_DAMAGE, drop = SWING_DROP, throw = 8.0, stone = true},
+	"dungeon/trap_swing_anvil.glb": {pivot = Vector3(0, 3.85, 0), ball = Vector3(0, 1.0, 0), period = 3.4, max = 55.0,
+		hit = 0.8, damage = 30.0, drop = 0.66, throw = 9.0},
+	"dungeon/trap_pendulum_blade.glb": {pivot = Vector3(0, 5.35, 0), ball = Vector3(0, 0.85, 0), period = 4.2, max = 45.0,
+		hit = 0.55, half = 0.8, damage = 30.0, drop = 0.45, throw = 10.0},
+}
+## The spiked flail (F984): its arm turns round the post, the spiked ball on its chain sweeps a ring round it.
+const FLAIL_PERIOD := 2.4     ## seconds for one turn
+const FLAIL_BALL := Vector3(2.6, 1.0, 0.0)  ## the ball's middle, in the model (dungeon_forge_traps.py FLAIL_R, FLAIL_Y)
+const FLAIL_DRUM := Vector3(0.0, 2.08, 0.0)  ## where its arm meets the post (a shot chain: the arm sags from here)
+const FLAIL_SAG := -17.0      ## degrees the shot flail sags (its ball rests on the floor)
+const FLAIL_HIT := 0.85
+const FLAIL_DAMAGE := 25.0
+const FLAIL_SPARE := 3.0
+## The tipping brazier (F984): walk under it and it creaks, then tips its burning coals onto the floor in front of it.
+const BRAZIER_PIN := Vector3(0.0, 3.0, 0.0)  ## the pins it tips on (dungeon_forge_traps.py BRAZIER_PIN)
+const BRAZIER_NEAR := 1.8     ## m (sideways) from under the bowl that you set it off
+const BRAZIER_WAIT := 0.6     ## seconds of creaking before it tips (step back!)
+const BRAZIER_TIP := 100.0    ## degrees it tips
+const BRAZIER_SPILL := Vector3(0.0, 0.0, 0.55)  ## the middle of the spilled coals, in the model
+const BRAZIER_SPILL_R := 1.3
+const BRAZIER_BURN := 10.0    ## seconds the spilled coals burn
+const BRAZIER_DAMAGE := 8.0   ## each second you stand in them (and they set you burning)
+## The Molten Hall's drop plank (F984): a long plank stands on its hinge, held up by a chain; shoot the chain and it
+## falls across the channel as a bridge.
+const PLANK_LEAN := 8.0       ## degrees it leans back from upright (dungeon_forge_traps.py PLANK_LEAN)
+const PLANK_FALL := 0.8       ## seconds to fall
 var db: DungeonBuild
 var _plate_cooling := {}  ## F618: host: plate/dart id -> unix time when it rearmed
 var _cart_hit := {}   ## host: "cart id:peer" -> true (a cart hits you once)
@@ -96,6 +132,8 @@ var _held := {}       ## host: jaws id -> {peer, until}
 var _on_spikes := {}  ## host: spike floor id -> seconds someone has stood on it
 var _spear_hit := {}  ## host: "wall id:peer" -> the stab that last hurt them (one hit per stab)
 var _push_hit := {}   ## "wall id:peer" -> the push that last hit them (one shove per push)
+var _flail_hit := {}  ## host: "flail id:peer" (or "id:m<uid>") -> _clock when its ball last hit them
+var _burn_hit := {}   ## host: "brazier id:peer" -> _clock when its coals last burnt them
 var _clock := 0.0
 
 
@@ -107,8 +145,14 @@ static func kind_of(p: Dictionary) -> String:
 			return "cart" if p.has("path") else ""
 		"dungeon/rail_wedge.glb":
 			return "wedge" if String(p.get("role", "")) == "trap" else ""
-		"dungeon/trap_swing_boulder.glb":
+		"dungeon/trap_swing_boulder.glb", "dungeon/trap_swing_anvil.glb", "dungeon/trap_pendulum_blade.glb":
 			return "swing"
+		"dungeon/trap_spiked_flail.glb":
+			return "flail"
+		"dungeon/trap_tipping_brazier.glb":
+			return "brazier"
+		"dungeon/trap_plank_drop.glb":
+			return "drop_bridge"
 		"dungeon/trap_bear_jaws.glb":
 			return "jaws"
 		"dungeon/tripwire.glb", "dungeon/tripwire_iron.glb":
@@ -133,7 +177,7 @@ static func kind_of(p: Dictionary) -> String:
 
 
 ## Kinds whose body melee hits do nothing to (the tripwire can be cut; bolts are handled in on_hit).
-const NO_MELEE := ["lamp", "cart", "wedge", "swing", "dart_wall", "chest_spikes", "slide"]
+const NO_MELEE := ["lamp", "cart", "wedge", "swing", "dart_wall", "chest_spikes", "slide", "flail", "brazier", "drop_bridge"]
 ## Mossprop Workings' rope slide (owner, Nov 21: "a way to get down that rope back to the first level"), in the
 ## model's own metres: where you grab the rope at the top post, and where you let go before the bottom post.
 const SLIDE_GRAB := Vector3(0, 1.85, 0.55)
@@ -175,6 +219,54 @@ func setup(id: int) -> void:
 			if th.swing:
 				th.swing_rest = (th.swing as Node3D).transform
 			th.last_sign = 0.0
+			th.sw = SWINGS[String(th.model)]
+			th.phase = float(th.prop.get("phase", 0.0))
+		"flail":
+			th.spin = inst.find_child("spin", true, false)
+			th.phase = float(th.prop.get("phase", 0.0))
+			if th.spin:
+				th.spin_rest = (th.spin as Node3D).transform
+				# its chain and ball can be shot (BOX_LAYER: bolts and E rays hit it, nobody walks into it)
+				var body := AnimatableBody3D.new()
+				body.sync_to_physics = false
+				body.collision_layer = Storage.BOX_LAYER
+				body.collision_mask = 0
+				body.set_meta("dungeon_thing", id)
+				var cs := CollisionShape3D.new()
+				var sh := BoxShape3D.new()
+				sh.size = Vector3(2.4, 1.6, 0.7)
+				cs.shape = sh
+				cs.position = Vector3(1.75, 1.45, 0.0)
+				body.add_child(cs)
+				(th.spin as Node3D).add_child(body)
+		"brazier":
+			th.bowl = inst.find_child("bowl", true, false)
+			th.catch = inst.find_child("catch", true, false)
+			th.embers = inst.find_child("embers", true, false)
+			if th.bowl:
+				th.bowl_rest = (th.bowl as Node3D).transform
+			if th.embers:
+				(th.embers as Node3D).visible = false
+			th.tip_at = -1.0
+			th.burn_until = -1.0
+		"drop_bridge":
+			th.plank = inst.find_child("plank", true, false)
+			if th.plank:
+				th.plank_rest = (th.plank as Node3D).transform
+				# the plank's own body, standing now, lying across the channel once it falls (it moves with the plank)
+				var body := AnimatableBody3D.new()
+				body.sync_to_physics = false
+				body.collision_layer = World.TERRAIN_LAYER
+				body.collision_mask = 0
+				body.set_meta("dungeon_thing", id)
+				body.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-(90.0 + PLANK_LEAN))), Vector3.ZERO)
+				var cs := CollisionShape3D.new()
+				var sh := BoxShape3D.new()
+				sh.size = Vector3(2.0, 0.2, 4.4)
+				cs.shape = sh
+				cs.position = Vector3(0.0, 0.04, 2.2)
+				body.add_child(cs)
+				(th.plank as Node3D).add_child(body)
 		"jaws":
 			th.jaws = [inst.find_child("jaw_l", true, false), inst.find_child("jaw_r", true, false)]
 			th.jaw_rest = (th.jaws as Array).map(func(j): return (j as Node3D).transform if j else Transform3D())
@@ -237,6 +329,15 @@ func show_spent(id: int) -> bool:
 		"swing":
 			th.gone = true
 			_drop_swing(th, 1.0)
+		"flail":
+			th.gone = true
+			_stop_flail(th, 1.0)
+		"brazier":
+			th.gone = true
+			_tip_brazier(th, 1.0)
+		"drop_bridge":
+			th.gone = true
+			_drop_plank(th, 1.0)
 		"dart_wall":
 			th.gone = true
 			if th.get("bolt"):
@@ -268,6 +369,9 @@ func step(delta: float) -> void:
 			"swing":
 				if not th.get("gone", false):
 					_move_swing(th, now, auth)
+			"flail":
+				if not th.get("gone", false):
+					_move_flail(id, th, now, auth)
 			"lamp":
 				if not th.get("lit", false) and lit(id):
 					_light(th, false)
@@ -414,6 +518,16 @@ func on_broke(id: int) -> bool:
 		"swing":
 			th.gone = true
 			_drop_swing(th, 0.0)
+		"flail":
+			th.gone = true
+			_stop_flail(th, 0.0)
+		"brazier":
+			th.gone = true
+			th.burn_until = _clock + 0.5 + BRAZIER_BURN  # (host: the coals burn from when they land)
+			_tip_brazier(th, 0.0)
+		"drop_bridge":
+			th.gone = true
+			_drop_plank(th, 0.0)
 		"tripwire":
 			th.gone = true
 			Sfx.play("clink", th.centre, -2.0, 1.8)
@@ -438,66 +552,282 @@ func on_broke(id: int) -> bool:
 
 # ------------------------------------------------------------------ the swinging boulder
 
-## Its angle right now (degrees; the same on every computer).
+## The boulder's angle right now (degrees; the same on every computer).
 static func swing_angle(now: float) -> float:
 	return SWING_MAX * sin(TAU * fposmod(now, SWING_PERIOD) / SWING_PERIOD)
+
+
+## This swinging thing's angle right now (its own period, swing and phase).
+static func swing_angle_of(th: Dictionary, now: float) -> float:
+	var sw: Dictionary = th.get("sw", SWINGS["dungeon/trap_swing_boulder.glb"])
+	var period := float(sw.period)
+	return float(sw.max) * sin(TAU * fposmod(now + float(th.get("phase", 0.0)), period) / period)
 
 
 func _swing_pose(th: Dictionary, deg: float, drop := 0.0) -> void:
 	if th.get("swing") == null:
 		return
+	var pivot: Vector3 = th.get("sw", {}).get("pivot", SWING_PIVOT)
 	var r := Basis(Vector3.RIGHT, deg_to_rad(deg))
 	var rest: Transform3D = th.swing_rest
-	(th.swing as Node3D).transform = Transform3D(r * rest.basis, SWING_PIVOT + r * (rest.origin - SWING_PIVOT) + Vector3.DOWN * drop)
+	(th.swing as Node3D).transform = Transform3D(r * rest.basis, pivot + r * (rest.origin - pivot) + Vector3.DOWN * drop)
 
 
-## Where the boulder's middle is at `deg`, in the world.
+## Where the boulder's (anvil's, blade's) middle is at `deg`, in the world.
 func ball_at(th: Dictionary, deg: float) -> Vector3:
-	return (th.xform as Transform3D) * (SWING_PIVOT + Basis(Vector3.RIGHT, deg_to_rad(deg)) * (SWING_BALL - SWING_PIVOT))
+	var sw: Dictionary = th.get("sw", SWINGS["dungeon/trap_swing_boulder.glb"])
+	var pivot: Vector3 = sw.pivot
+	return (th.xform as Transform3D) * (pivot + Basis(Vector3.RIGHT, deg_to_rad(deg)) * ((sw.ball as Vector3) - pivot))
+
+
+## Does the swinging thing at `deg` touch a body whose middle is at `mid` (world)? `extra` widens it (creatures).
+func swing_touches(th: Dictionary, deg: float, mid: Vector3, extra := 0.0) -> bool:
+	var sw: Dictionary = th.sw
+	if not sw.has("half"):
+		return mid.distance_to(ball_at(th, deg)) < float(sw.hit) + extra
+	# a wide blade: in its own frame (turned back to hanging straight down) it is a bar along x
+	var pivot: Vector3 = sw.pivot
+	var q := (th.xform as Transform3D).affine_inverse() * mid
+	q = pivot + Basis(Vector3.RIGHT, deg_to_rad(-deg)) * (q - pivot)
+	var off := q - (sw.ball as Vector3)
+	return absf(off.x) < float(sw.half) + extra and Vector2(off.y, off.z).length() < float(sw.hit) + extra
 
 
 func _move_swing(th: Dictionary, now: float, auth: GameAuthority) -> void:
-	var deg := swing_angle(now)
+	var deg := swing_angle_of(th, now)
 	_swing_pose(th, deg)  # (silent: owner, Nov 20, "I don't want it to make noises"; the grooves are its clue)
 	if auth == null or not auth.is_host():
 		return
-	var ball := ball_at(th, deg)
-	var push := ball_at(th, swing_angle(now + 0.05)) - ball
+	var sw: Dictionary = th.sw
+	var push := ball_at(th, swing_angle_of(th, now + 0.05)) - ball_at(th, deg)
+	var throw := Vector3(push.x, 0.0, push.z).normalized() * float(sw.throw)
 	for pid in auth.players:
 		var node: Node3D = auth.players[pid].node
 		if node == null or _clock - float(_swing_hit.get(pid, -100.0)) < SWING_SPARE:
 			continue
-		if (node.global_position + Vector3.UP * 0.9).distance_to(ball) < SWING_HIT:
+		if swing_touches(th, deg, node.global_position + Vector3.UP * 0.9):
 			_swing_hit[pid] = _clock
-			print("MINE: player %d hit by the swinging boulder" % pid)
-			auth.hurt(pid, SWING_DAMAGE)
+			print("MINE: player %d hit by %s" % [pid, String(th.model).get_file().get_basename()])
+			auth.hurt(pid, float(sw.damage))
 			if node.has_method("big_hit"):
-				node.big_hit(Vector3(push.x, 0.0, push.z).normalized() * 8.0 + Vector3.UP * 3.0)
+				node.big_hit(throw + Vector3.UP * 3.0)
+	_knock_creatures(auth, func(mon: Monster) -> bool: return swing_touches(th, deg, mon.global_position + Vector3.UP * 0.8, 0.2),
+		throw.normalized() * 9.0, "")
+
+
+## Creatures `touched` says are hit are thrown along `throw` and dazed, unhurt (each once in 2 s per `key`).
+func _knock_creatures(auth: GameAuthority, touched: Callable, throw: Vector3, key: String) -> void:
 	if auth.monsters == null:
 		return
-	for m in auth.monsters.monsters.values():  # creatures in its way are thrown aside and dazed, unhurt
+	for m in auth.monsters.monsters.values():
 		var mon := m as Monster
-		if mon == null or not mon.is_alive() or _clock - float(_swing_mon.get(mon.uid, -100.0)) < 2.0:
+		if mon == null or not mon.is_alive() or _clock - float(_swing_mon.get(key + str(mon.uid), -100.0)) < 2.0:
 			continue
-		if (mon.global_position + Vector3.UP * 0.8).distance_to(ball) < SWING_HIT + 0.2:
-			_swing_mon[mon.uid] = _clock
-			mon.knock(Vector3(push.x, 0.0, push.z).normalized() * 9.0)
+		if touched.call(mon):
+			_swing_mon[key + str(mon.uid)] = _clock
+			mon.knock(throw)
 			mon.stun.stunned_left = maxf(mon.stun.stunned_left, SWING_DAZE)
 			mon.state = Monster.State.STUNNED
 			auth.monsters.monster_changed(mon)
 
 
-## The shot chain lets go: the boulder swings to the middle and drops onto the planks (`now` 1 = at once).
+## The shot chain lets go: the boulder (anvil, blade) swings to the middle and drops (`now` 1 = at once).
 func _drop_swing(th: Dictionary, now: float) -> void:
-	var from := swing_angle(Time.get_unix_time_from_system())
+	var sw: Dictionary = th.get("sw", SWINGS["dungeon/trap_swing_boulder.glb"])
+	var drop := float(sw.drop)
+	var from := swing_angle_of(th, Time.get_unix_time_from_system())
 	if now >= 1.0:
-		_swing_pose(th, 0.0, SWING_DROP)
+		_swing_pose(th, 0.0, drop)
 		return
 	var tw := db.create_tween()
-	tw.tween_method(func(f: float) -> void: _swing_pose(th, from * (1.0 - f), SWING_DROP * f * f), 0.0, 1.0, 0.35)
+	tw.tween_method(func(f: float) -> void: _swing_pose(th, from * (1.0 - f), drop * f * f), 0.0, 1.0, 0.35)
 	tw.tween_callback(func() -> void:
-		var at := ball_at(th, 0.0) + Vector3.DOWN * SWING_DROP
-		RockShatter.burst(db.get_parent(), at, Vector3.UP, DungeonBuild.STONE, Mat.STONE, 0.7))
+		var at := ball_at(th, 0.0) + Vector3.DOWN * drop
+		if sw.get("stone", false):
+			RockShatter.burst(db.get_parent(), at, Vector3.UP, DungeonBuild.STONE, Mat.STONE, 0.7)
+		else:  # iron on stone: sparks and a clang
+			Fx.burst(db.get_parent(), at, Color(1.0, 0.75, 0.35), 16, 3.0)
+			Sfx.play("shell_clank", at, 2.0, 0.55))
+
+
+# ------------------------------------------------------------------ the Hammerfall spiked flail
+
+## Its arm's turn right now (degrees round the post; the same on every computer).
+static func flail_angle(th: Dictionary, now: float) -> float:
+	return 360.0 * fposmod(now + float(th.get("phase", 0.0)), FLAIL_PERIOD) / FLAIL_PERIOD
+
+
+func _flail_pose(th: Dictionary, deg: float, sag := 0.0) -> void:
+	if th.get("spin") == null:
+		return
+	var turn := Transform3D(Basis(Vector3.UP, deg_to_rad(deg)), Vector3.ZERO)
+	var tilt := Transform3D(Basis(Vector3.BACK, deg_to_rad(sag)), Vector3.ZERO)
+	var at_drum := Transform3D(Basis(), FLAIL_DRUM) * tilt * Transform3D(Basis(), -FLAIL_DRUM)
+	(th.spin as Node3D).transform = turn * at_drum * (th.spin_rest as Transform3D)
+
+
+## Where the flail's ball is at `deg`, in the world.
+func flail_ball_at(th: Dictionary, deg: float) -> Vector3:
+	return (th.xform as Transform3D) * (Basis(Vector3.UP, deg_to_rad(deg)) * FLAIL_BALL)
+
+
+func _move_flail(id: int, th: Dictionary, now: float, auth: GameAuthority) -> void:
+	var deg := flail_angle(th, now)
+	_flail_pose(th, deg)
+	if auth == null or not auth.is_host():
+		return
+	var ball := flail_ball_at(th, deg)
+	var throw := flail_ball_at(th, deg + 5.0) - ball
+	throw = Vector3(throw.x, 0.0, throw.z).normalized() * 8.0
+	for pid in auth.players:
+		var node: Node3D = auth.players[pid].node
+		var key := "%d:%d" % [id, pid]
+		if node == null or _clock - float(_flail_hit.get(key, -100.0)) < FLAIL_SPARE:
+			continue
+		if (node.global_position + Vector3.UP * 0.9).distance_to(ball) < FLAIL_HIT:
+			_flail_hit[key] = _clock
+			print("MINE: player %d hit by the spiked flail" % pid)
+			auth.hurt(pid, FLAIL_DAMAGE)
+			if node.has_method("big_hit"):
+				node.big_hit(throw + Vector3.UP * 3.0)
+	_knock_creatures(auth, func(mon: Monster) -> bool: return (mon.global_position + Vector3.UP * 0.8).distance_to(ball) < FLAIL_HIT + 0.2,
+		throw * 1.1, "f%d:" % id)
+
+
+## The shot flail runs down and its arm sags until the ball rests on the floor (`now` 1 = at once).
+func _stop_flail(th: Dictionary, now: float) -> void:
+	if now >= 1.0:
+		_flail_pose(th, 0.0, FLAIL_SAG)
+		return
+	var from := flail_angle(th, Time.get_unix_time_from_system())
+	var tw := db.create_tween()
+	tw.tween_method(func(f: float) -> void: _flail_pose(th, from + 140.0 * (1.0 - (1.0 - f) * (1.0 - f))), 0.0, 1.0, 1.2)
+	tw.tween_method(func(f: float) -> void: _flail_pose(th, from + 140.0, FLAIL_SAG * f * f), 0.0, 1.0, 0.35)
+	tw.tween_callback(func() -> void:
+		var at := flail_ball_at(th, from + 140.0)
+		Sfx.play("thud", at, 2.0, 0.6)
+		Fx.burst(db.get_parent(), Vector3(at.x, (th.xform as Transform3D).origin.y + 0.1, at.z), DungeonBuild.STONE, 10, 2.0))
+
+
+# ------------------------------------------------------------------ the Hammerfall tipping brazier
+
+func brazier_spill(th: Dictionary) -> Vector3:
+	return (th.xform as Transform3D) * BRAZIER_SPILL
+
+
+func _brazier_pose(th: Dictionary, deg: float) -> void:
+	if th.get("bowl") == null:
+		return
+	var r := Basis(Vector3.RIGHT, deg_to_rad(deg))
+	var rest: Transform3D = th.bowl_rest
+	(th.bowl as Node3D).transform = Transform3D(r * rest.basis, BRAZIER_PIN + r * (rest.origin - BRAZIER_PIN))
+
+
+## Everyone: it creaks and rocks on its pins (the warning before it tips).
+@rpc("authority", "call_local", "reliable")
+func _ev_creak(id: int) -> void:
+	var th: Dictionary = db.things.get(id, {})
+	if th.is_empty():
+		return
+	Sfx.play("clink", th.centre, 2.0, 0.45)
+	var tw := db.create_tween()
+	tw.tween_method(func(f: float) -> void: _brazier_pose(th, sin(f * TAU * 2.0) * 6.0 * f), 0.0, 1.0, BRAZIER_WAIT)
+
+
+## Its catch chain snaps and it tips its coals onto the floor in front of it (`now` 1 = at once: spent and cold).
+func _tip_brazier(th: Dictionary, now: float) -> void:
+	if th.get("catch"):
+		(th.catch as Node3D).visible = false
+	if now >= 1.0:
+		if th.get("embers"):
+			(th.embers as Node3D).visible = true
+		_brazier_pose(th, BRAZIER_TIP)
+		_cool_embers(th)
+		return
+	var tw := db.create_tween()
+	tw.tween_method(func(f: float) -> void: _brazier_pose(th, BRAZIER_TIP * f * f), 0.0, 1.0, 0.5)
+	tw.tween_callback(func() -> void:
+		var at := brazier_spill(th)
+		if th.get("embers"):
+			(th.embers as Node3D).visible = true
+		Sfx.play("dig_break", at, 0.0, 0.5)
+		Fx.burst(db.get_parent(), at + Vector3.UP * 0.2, Color(1.0, 0.5, 0.15), 24, 3.5)
+		var glow := OmniLight3D.new()  # the coals' glow, dying as they cool
+		glow.light_color = Color(1.0, 0.45, 0.15)
+		glow.light_energy = 2.0
+		glow.omni_range = 4.0
+		glow.shadow_enabled = false
+		db.add_child(glow)
+		glow.global_position = at + Vector3.UP * 0.4
+		var fade := db.create_tween()
+		fade.tween_property(glow, "light_energy", 0.0, BRAZIER_BURN)
+		fade.tween_callback(glow.queue_free)
+		fade.tween_callback(func() -> void: _cool_embers(th)))
+
+
+## The spilled coals gone cold: dark, harmless.
+func _cool_embers(th: Dictionary) -> void:
+	if th.get("embers") == null:
+		return
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.09, 0.08, 0.075)
+	dark.roughness = 0.95
+	var all: Array = (th.embers as Node).find_children("*", "GeometryInstance3D", true, false)
+	all.append(th.embers)
+	for n in all:
+		if n is GeometryInstance3D:
+			(n as GeometryInstance3D).material_override = dark
+
+
+## Host, every trap tick: is player `pid` (feet `p`) under brazier `id` (it creaks, then tips), or in its coals?
+func _check_brazier(auth: GameAuthority, id: int, th: Dictionary, pid: int, p: Vector3) -> void:
+	if db.is_broken(id):
+		var until := float(th.get("burn_until", -1.0))
+		if _clock > until or _clock < until - BRAZIER_BURN:
+			return
+		var c := brazier_spill(th)
+		var key := "%d:%d" % [id, pid]
+		var inside := Vector2(p.x - c.x, p.z - c.z).length() < BRAZIER_SPILL_R and absf(p.y - c.y) < 0.8
+		if inside and _clock - float(_burn_hit.get(key, -100.0)) >= 1.0:
+			_burn_hit[key] = _clock
+			print("MINE: player %d stands in a brazier's coals" % pid)
+			auth.hurt(pid, BRAZIER_DAMAGE, {burn = 40.0})
+		return
+	if float(th.tip_at) >= 0.0:
+		if _clock >= float(th.tip_at):
+			print("MINE: a brazier tips")
+			db._break(id)
+		return
+	var o: Vector3 = (th.xform as Transform3D).origin
+	if Vector2(p.x - o.x, p.z - o.z).length() < BRAZIER_NEAR and absf(p.y - o.y) < 1.0:
+		print("MINE: player %d walked under a brazier" % pid)
+		th.tip_at = _clock + BRAZIER_WAIT
+		_ev_creak.rpc(id)
+
+
+# ------------------------------------------------------------------ the Hammerfall drop plank
+
+func _plank_fall(th: Dictionary, f: float) -> void:
+	var rest: Transform3D = th.plank_rest
+	(th.plank as Node3D).transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad((90.0 + PLANK_LEAN) * f)), Vector3.ZERO) * rest
+
+
+## The shot chain lets go and the plank falls across the channel round its hinge (`now` 1 = at once).
+func _drop_plank(th: Dictionary, now: float) -> void:
+	var chain := (th.inst as Node).find_child("chain", true, false) as Node3D
+	if chain:
+		chain.visible = false
+	if th.get("plank") == null:
+		return
+	if now >= 1.0:
+		_plank_fall(th, 1.0)
+		return
+	var tw := db.create_tween()
+	tw.tween_method(func(f: float) -> void: _plank_fall(th, f * f), 0.0, 1.0, PLANK_FALL)
+	tw.tween_callback(func() -> void:
+		var at := (th.xform as Transform3D) * Vector3(0, 0.1, 2.2)
+		Sfx.play("thud", at, 4.0, 0.5)
+		Fx.burst(db.get_parent(), at, DungeonBuild.WOOD, 18, 3.0))
 
 
 # ------------------------------------------------------------------ bear jaws
@@ -710,8 +1040,8 @@ func on_hit(peer_id: int, id: int, by_bolt: bool) -> bool:
 	var auth := GameAuthority.instance
 	if by_bolt:
 		match kind:
-			"swing":
-				print("MINE: the boulder's chain is shot")
+			"swing", "flail", "brazier", "drop_bridge":
+				print("MINE: the chain of %s is shot" % String(th.model).get_file().get_basename())
 				db._break(id)
 			"chest_spikes":
 				_fire_spikes(id, auth)
@@ -807,6 +1137,9 @@ func request_use(peer_id: int, id: int) -> bool:
 func host_check(auth: GameAuthority, pid: int, p: Vector3, step: float) -> void:
 	for id in db.things:
 		var th: Dictionary = db.things[id]
+		if th.kind == "brazier":  # (its spilled coals still burn after it has gone off)
+			_check_brazier(auth, id, th, pid, p)
+			continue
 		if th.get("gone", false) or db.is_broken(id):
 			continue
 		match String(th.kind):
