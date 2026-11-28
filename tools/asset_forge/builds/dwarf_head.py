@@ -81,7 +81,7 @@ FACES = {
 		jaw=(0.086, 0.058, 0.084), cheek_r=(0.039, 0.037, 0.035),
 		lids={-1: (20, 14), 1: (26, 16)},  # (narrow; his left eye, under the raised brow, a little more open)
 		cap="mohawk", short_back=True, back_braid=True, ring_reach=0.035, moustache="sly", brows="sly", smirk=True, old=True,
-		eye_paint=True, braids=[("braid_mid", 0.0)], beard_flare=0.4, crease_dark=0.4, ear_full=True, stubble=True, ao_dark=(0.66, 0.58, 0.54),
+		eye_paint=True, braids=[("braid_mid", 0.0)], beard_flare=0.4, crease_dark=0.4, ear_full=True, stubble=True, ao_dark=(0.66, 0.58, 0.54), game_faces=66000, max_grooves=1,  # (round 4, owner: the beard "looks very low poly")
 	),
 }
 FACE_NAME = "happy"
@@ -213,6 +213,8 @@ def lock(pts, width, thick, hint, lst=None, n=14, sides=20, grooves=2, rd=0.2, t
 	tapers to a point, with `grooves` grooves along its outer face (the strands). hint = the way its flat face looks.
 	Its frames are carried along the curve without turning (no twisted 'droplets' where the curve points down).
 	Every point after the root keeps GAP + its own thickness off the body (built outside it, not pushed out later)."""
+	if "max_grooves" in FACE and not leaf:  # (F737 face 3 round 4: on white hair 2-3 deep grooves read as black slits)
+		grooves = min(grooves, FACE["max_grooves"])
 	pts = [Vector(p) for p in pts]
 	need = GAP + 0.4 * max(width, thick)
 	for i in range(1, len(pts)):
@@ -494,13 +496,13 @@ def build_ear(s):
 	O = Hd(s * 0.13, -0.036, -0.034)
 	n = Dv(s * 0.82, 0.0, 0.57).normalized()               # the ear faces out and a little forward
 	if FACE.get("ear_full"):  # (face 3, round 2: lying closer to the head, so from behind it isn't a flat disc standing off)
-		n = Dv(s * 0.93, 0.0, 0.37).normalized()
+		n = Dv(s * 0.97, 0.0, 0.25).normalized()  # (round 4: flatter still, so from behind it sticks out less)
 	up = Dv(0, 1, -0.18)
 	up = (up - n * up.dot(n)).normalized()
 	f = FWD - n * FWD.dot(n) - up * FWD.dot(up)
 	f.normalize()                                          # toward the face, in the ear's plane
 	a, b = 0.026, 0.041
-	es = 0.78 if FACE.get("ear_full") else 1.0  # (round 3, owner: "from behind they still look weird, maybe smaller")
+	es = 0.66 if FACE.get("ear_full") else 1.0  # (round 3, owner: "from behind they still look weird, maybe smaller"; round 4: "too wide": 0.78 -> 0.66)
 	a, b = a * es, b * es
 
 	def pt(th, k=1.0, out=0.0):
@@ -862,7 +864,9 @@ def build_moustache():
 			# (round 3, owner: "black spot" in the moustache: skin and painted lines showed through the gap under the nose
 			# and under his lifted left side; a flat filler lock underneath, from the middle out, closes them)
 			uv = [(-0.004, -0.086), (0.026, -0.093), (0.05, -0.104), (0.066, -0.122), (0.074, -0.142)]
-			lock([Hd(s * u, v, wface(s * u, v, 0.003)) for u, v in uv], 0.03, 0.013, FWD, n=16, grooves=0, rd=0.3)
+			ws = [wface(s * u, v, 0.003) for u, v in uv]
+			ws[0] -= 0.01  # (round 4: each lock's blunt start showed beside the nose as a fan of thin slits: sunk into the skin)
+			lock([Hd(s * u, v, w) for (u, v), w in zip(uv, ws)], 0.03, 0.013, FWD, n=16, grooves=0, rd=0.3)
 			up = 0.008 if s == 1 else 0.0
 			for uv, wid, th, lift in (
 				([(0.008, -0.08), (0.036, -0.087), (0.06, -0.098), (0.074, -0.118), (0.082, -0.14), (0.094, -0.155)], 0.028, 0.018, 0.008),
@@ -871,6 +875,7 @@ def build_moustache():
 				ws = [wface(s * u, v, lift) for u, v in uv]
 				for i in range(1, len(ws)):
 					ws[i] = max(ws[i], ws[i - 1] - 0.03)
+				ws[0] -= 0.01  # (round 4: sunk start, see above)
 				lock([Hd(s * u, v, w) for (u, v), w in zip(uv, ws)], wid, th, FWD, n=18, grooves=1, rd=0.26)  # (round 2: 3 grooves showed as dark slits)
 		return
 	for s in (-1, 1):
@@ -1190,7 +1195,8 @@ def sculpt_face(high, skin):
 			0.0013, 0.0013, 0.4)  # the fold above each upper lid
 	if FACE.get("smirk"):  # (F737 face 3: a crooked half-smile: flat on his right, curling up on his left, with a dimple)
 		groove(on_face([(-0.032, -0.1), (-0.016, -0.101), (0.0, -0.1), (0.02, -0.096), (0.034, -0.087), (0.041, -0.079)]), 0.0025, 0.0014)
-		groove(on_face([(0.046, -0.07), (0.05, -0.081), (0.049, -0.092)]), 0.0016, 0.0016, 0.3)
+		if FACE.get("moustache") != "sly":  # (round 4: under the sly moustache the dimple cut thin slits into the hair)
+			groove(on_face([(0.046, -0.07), (0.05, -0.081), (0.049, -0.092)]), 0.0016, 0.0016, 0.3)
 	else:
 		groove(on_face([(-0.034, -0.093), (-0.02, -0.099), (0.0, -0.1), (0.02, -0.099), (0.034, -0.093)]), 0.0025, 0.0014)  # mouth
 	if FACE.get("old"):  # (F737 face 3: an old face: deeper forehead lines, long crow's feet, bags and lines from the nose)
@@ -1203,7 +1209,7 @@ def sculpt_face(high, skin):
 				groove(on_face([(s * 0.074 + s * 0.004 * math.cos(a), 0.003 + 0.004 * math.sin(a)),
 					(s * 0.074 + s * 0.026 * math.cos(a), 0.003 + 0.026 * math.sin(a))]), 0.0013, 0.0012)
 			groove(on_face([(s * 0.03, -0.024), (s * 0.048, -0.03), (s * 0.066, -0.022)]), 0.0015, 0.0016, 0.3)  # (a second bag)
-			groove(on_face([(s * 0.038, -0.05), (s * 0.05, -0.07), (s * 0.058, -0.09)]), 0.0018, 0.0018, 0.3)
+			groove(on_face([(s * 0.038, -0.05), (s * 0.05, -0.07)] + ([] if FACE.get("moustache") == "sly" else [(s * 0.058, -0.09)])), 0.0018, 0.0018, 0.3)  # (round 4: stops above the moustache)
 			groove(on_face([(s * 0.008, 0.014), (s * 0.01, 0.03)]), 0.0016, 0.0015, 0.3)
 	if FACE.get("old"):  # (round 2, owner: "wrinkles on top of his forehead, but we need those in the face as well")
 		for s in (-1, 1):
@@ -1651,9 +1657,21 @@ def build(body_objs, fast=False, log=print):
 	if FACE.get("moustache") == "sly":  # (round 3, owner: black spots in the white moustache: no ink lines on it or the beard front)
 		rl = co_ - np.array(tuple(C))
 		calm = np.clip((-0.06 - rl[:, 2]) / 0.015, 0, 1) * np.clip((-rl[:, 1] - 0.03) / 0.02, 0, 1)
+		# (round 4, owner: "I can barely see the knots on the beard" and the beard looked flat: only the moustache stays calm,
+		# not the beard below it or its braid)
+		calm = calm * np.clip((rl[:, 2] + 0.17) / 0.015, 0, 1) * np.clip((0.11 - np.abs(rl[:, 0])) / 0.015, 0, 1)
+		calm = calm * np.clip((np.abs(rl[:, 0]) - 0.03) / 0.01, 0, 1) ** (rl[:, 2] < -0.12)
 		ink = ink * (1 - 0.85 * calm)
 		cols = cols / (shade[:, None] * np.array([1.0, 0.92, 0.85])[None, :] ** (soft * deep)[:, None]) ** calm[:, None]  # (and no dark crease shading there either)
 	cols = cols * (1.0 - FACE.get("ink", 0.8) * ink)[:, None]  # (F737 face 3: softer on white hair, 0.8 read as dirt)
+	if FACE.get("crease_dark", 0.72) < 0.6:
+		# (F737 face 3 round 4: on white hair the soft lines hid the braids' knots: the braids get the full dark lines)
+		rl = co_ - np.array(tuple(C))
+		bu, bv, bw = rl[:, 0], rl[:, 2], -rl[:, 1]
+		onb = np.clip((0.07 - np.abs(bu)) / 0.015, 0, 1) * np.maximum(
+			np.clip((-0.15 - bv) / 0.02, 0, 1) * np.clip((bw - 0.03) / 0.02, 0, 1),  # (the beard braid)
+			np.clip((-0.05 - bw) / 0.02, 0, 1) * np.clip((-0.02 - bv) / 0.03, 0, 1))  # (the back braid)
+		cols = cols * (1.0 - onb * (0.6 * soft * deep ** 0.8 + 0.5 * ink))[:, None]
 	for pts in SCARS3D:  # (F737) the scars: pale pink in the middle, a darker red edge
 		d = line_dist(co_, pts)
 		mid = np.exp(-(d / 0.0036) ** 2) * (1 - soft)  # (round 5: wider, to show on the shut lid's shadow)
@@ -1689,6 +1707,7 @@ def build(body_objs, fast=False, log=print):
 		# the shaved scalp, round the ears and down the sideburns to the beard
 		hr_ = np.array(cs.lin(HAIR_RGB)) / 0.74
 		scalp = np.clip((hv + 0.07) / 0.03, 0, 1) * np.clip((0.06 - hw) / 0.03, 0, 1) * np.clip((np.abs(hu) - 0.03) / 0.02, 0, 1) * np.clip(1 - soft * 4, 0, 1)  # (round 3: not on the hair's edge)
+		scalp = scalp * np.clip((np.sqrt((np.abs(hu) - 0.13) ** 2 + (hv + 0.036) ** 2 + (hw + 0.034) ** 2) - 0.03) / 0.008, 0, 1)  # (round 4: not on the ears)
 		cols = cols * (1 - 0.12 * scalp[:, None])  # (a faint grey shadow where the hair was shaved)
 		dot = np.array(cs.lin((0.17, 0.15, 0.14))) / 0.74  # (round 3, owner: "the dots are white, barely visible, make them black")
 		cols = cols * (1 - 0.8 * STUBBLE[:, None] * scalp[:, None]) + dot[None, :] * (0.8 * STUBBLE * scalp)[:, None]
@@ -1698,7 +1717,7 @@ def build(body_objs, fast=False, log=print):
 	# (F737 face 3 round 3: on white hair the dark cavity shade showed as brown-black slits in the moustache: lighter)
 	me.materials.append(cs.paint_material("paint_clay", base=(0.95, 0.95, 0.95), dark=FACE.get("ao_dark", (0.42, 0.3, 0.26)), light=(1.0, 0.97, 0.94),
 		strokes=0.04, top_light=0.12, edge=0.28, key=0.28, seed=2, tint_attr="tint"))
-	low = cs.game_copy(high, 44000, "head")
+	low = cs.game_copy(high, FACE.get("game_faces", 44000), "head")
 	cs.bake(high, low, 2048, "head_baked", ext=0.012)
 	hi_eyes = cs.detail_copy(eye_obj, 2, "eyes_high")
 	cs.eye_attrs(hi_eyes, lambda side: tuple(eye_look(side)))
