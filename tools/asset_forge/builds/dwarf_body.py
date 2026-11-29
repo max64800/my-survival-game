@@ -802,6 +802,17 @@ PAINT = {
 # (F737) a face with its own skin colour: the body's skin paint is tinted the same way, so the neck and hands match it
 for key in ("base", "dark", "light"):
 	PAINT["skin"][key] = tuple(c * n / o for c, n, o in zip(PAINT["skin"][key], dh.SKIN_RGB, dh.SKIN_RGB_1))
+# (F737 round 3 of face 4, owner Nov 29: "they're wearing exactly the same: change the shirt, the patches, the pants,
+# the wristbands a little bit in colour"): each face tints its clothes a little (dwarf_head.FACES "clothes": shirt,
+# shorts, wrist bracers and the patches, each a colour multiplier; left out = face 1's)
+CLOTHES = dh.FACE.get("clothes", {})
+for part, mats in (("shirt", ("shirt",)), ("shorts", ("shorts",)), ("cuffs", ("cuff_bronze",)), ("wraps", ("wraps", "leather"))):
+	if part in CLOTHES:
+		for m_ in mats:
+			for key in ("base", "dark", "light"):
+				PAINT[m_][key] = tuple(min(c * k, 1.0) for c, k in zip(PAINT[m_][key], CLOTHES[part]))
+if "patches" in CLOTHES:
+	PATCHES = [pt[:7] + (tuple(c * k for c, k in zip(pt[7], CLOTHES["patches"])),) for pt in PATCHES]
 
 
 def weave(q, n, amp, per):
@@ -819,6 +830,17 @@ if not FAST:
 		cloth = pp["weave"] > 0
 		hi = dh.cs.detail_copy(o, 3 if cloth else (2 if len(o.data.polygons) < 9000 else 1), o.name + "_high")
 		tint = None
+		if mname == "skin":
+			# (F737 round 3, owner: "a black neck" on faces 3 and 4, seen from behind: the short neck between the skull
+			# and the collar sits deep under the head, so its baked shade came out near-black. Painted lighter there.)
+			co = np.empty(len(hi.data.vertices) * 3)
+			hi.data.vertices.foreach_get("co", co)
+			co = co.reshape(-1, 3)
+			nk = np.clip((co[:, 2] - 0.89) / 0.05, 0, 1) * np.clip((0.12 - np.abs(co[:, 0])) / 0.03, 0, 1)
+			rgb = np.repeat((1.0 + 0.55 * nk)[:, None], 3, 1)
+			at = hi.data.color_attributes.new("tint", "FLOAT_COLOR", "POINT")
+			at.data.foreach_set("color", np.concatenate([rgb, np.ones((len(rgb), 1))], 1).ravel())
+			tint = "tint"
 		if cloth:
 			dh.cs._displace(hi, lambda q, n, a=pp["weave"], w=pp["per"]: weave(q, n, a, w))
 			# painted threads (owner, Nov 18: "more texture, I don't see a lot of change"): light and dark lines both ways,

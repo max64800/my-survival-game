@@ -56,7 +56,10 @@ MS = MH = None
 # assets/concepts/dwarf/dwarf_faces_grumpy_v1.png, owner picked it). Face 1 ("happy") is the first, approved head: every
 # setting left out of a face keeps face 1's look. dwarf_body.py picks one with face=<name> (one .glb per face).
 FACES = {
-	"happy": {},
+	# (round 3 of face 4, owner Nov 29: "Ginger dwarf ... his beard is broken again": the shirt's new neck hole (F943)
+	# squashed his moustache onto its inside wall too, black slits under the nose; the same skip as faces 3 and 4)
+	# (still two dark slits where his moustache locks part under the nose: the tidy moustache from face 4 closes them)
+	"happy": dict(skip_neck_wall=True, moustache_tidy=True),
 	# the picture's top row: jet-black hair swept back over the whole head into a topknot with a copper ring, a scar from
 	# the forehead down through his squinting left eye, a crooked nose, a heavier jaw, low frowning brows, a drooping
 	# moustache, a square beard coming to a point in the middle and two braids (no middle braid)
@@ -68,6 +71,8 @@ FACES = {
 		# steel grey eyes
 		nose_r=(0.043, 0.027, 0.028), nose_c=(-0.046, 0.148), nose_bridge=(0.016, 0.022), nose_hump=(-0.004, 0.122, 0.012),
 		iris=((0.27, 0.27, 0.27), (0.58, 0.6, 0.6)),
+		# (round 3, owner: "they're wearing exactly the same": own clothes colours, a little apart; dwarf_body CLOTHES)
+		clothes=dict(shirt=(0.93, 0.95, 1.0), shorts=(0.78, 0.9, 0.82), patches=(0.82, 0.84, 0.9), cuffs=(0.85, 1.05, 1.35), wraps=(0.8, 0.8, 0.82)),
 		# (upper, lower lid opening in degrees: narrowed eyes; round 4, owner: "his left eye where the scar is, closed")
 		lids={-1: (34, 17), 1: (3, 2)},
 		scar_gap=(0.046, 0.012),  # (round 4, owner: "I don't see the scar above the eye": the brow parts where it crosses)
@@ -88,8 +93,13 @@ FACES = {
 		jaw=(0.086, 0.058, 0.084), cheek_r=(0.039, 0.037, 0.035),
 		# (round 2 of face 4, owner Nov 29: own eyes and nose per dwarf) a long thin nose with a hump and a hooked tip,
 		# sly green eyes
-		nose_r=(0.026, 0.032, 0.03), nose_c=(-0.042, 0.16), nose_bridge=(0.011, 0.015), nose_hump=(0.002, 0.112, 0.01),
-		nose_tip=(0.0, -0.058, 0.176, 0.014, 0.014, 0.014), iris=((0.19, 0.27, 0.1), (0.44, 0.53, 0.2)),
+		# (round 3, owner: "it looks like a mushroom": a round cap on a thin stalk. Now a thick bridge that runs into a
+		# narrower, taller nose, the hooked tip tucked in under it instead of sticking out)
+		nose_r=(0.027, 0.031, 0.029), nose_c=(-0.045, 0.15), nose_bridge=(0.016, 0.022), nose_hump=(0.004, 0.116, 0.012),
+		nose_tip=(0.0, -0.06, 0.16, 0.015, 0.013, 0.013), iris=((0.19, 0.27, 0.1), (0.44, 0.53, 0.2)),
+		# (round 3, owner: "they're wearing exactly the same": own clothes colours, a little apart; dwarf_body CLOTHES)
+		head_ao_local=True,  # (round 3: the dark neck, see build_paint)
+		clothes=dict(shirt=(1.0, 0.97, 0.88), shorts=(0.82, 0.92, 1.18), patches=(0.92, 1.02, 0.82), cuffs=(1.3, 0.92, 0.82), wraps=(1.05, 0.98, 0.9)),
 		lids={-1: (20, 14), 1: (26, 16)},  # (narrow; his left eye, under the raised brow, a little more open)
 		cap="mohawk", short_back=True, back_braid=True, ring_reach=0.035, moustache="sly", brows="sly", smirk=True, old=True,
 		eye_paint=True, braids=[("braid_mid", 0.0)], beard_flare=0.4, crease_dark=0.4, ear_full=True, stubble=True, ao_dark=(0.66, 0.58, 0.54), game_faces=66000, max_grooves=2,  # (round 4, owner: the beard "looks very low poly") (round 5: back to 2 grooves: the "black slits" that made round 4 cut them to 1 were the neck-opening squash, fixed in lay_on_body)
@@ -105,8 +115,11 @@ FACES = {
 		# (round 2, owner Nov 29: own eyes and nose per dwarf) a small upturned button nose, bright blue eyes
 		nose_r=(0.03, 0.027, 0.028), nose_c=(-0.036, 0.15), nose_tip=(0.0, -0.03, 0.168, 0.017, 0.015, 0.015),
 		iris=((0.1, 0.22, 0.42), (0.3, 0.5, 0.76)),
+		# (round 3, owner: "they're wearing exactly the same": own clothes colours, a little apart; dwarf_body CLOTHES)
+		clothes=dict(shirt=(1.02, 0.95, 0.92), shorts=(1.22, 1.12, 1.02), patches=(0.82, 0.92, 1.12), cuffs=(1.35, 1.3, 1.0), wraps=(1.1, 1.05, 0.98)),
 		# (round 2, owner: "black marks" in the beard by the nose, "a black neck", the braid ends "attached to each other")
 		moustache_tidy=True, skip_neck_wall=True, nape_light=(1.3, 0.05), braid_spread=0.7,
+		stubble_back=True, head_ao_local=True,  # (round 3, owner drew dots on the bare back of his head: the stubble goes all the way round)
 		cap="mohawk", crest_w=0.07, crest_v=0.03, crest_end=140, crest_lift=0.04, short_back=True, ring_reach=0.035,
 		braids=[("braid_-1", -0.058), ("braid_1", 0.058)], braid_len=1.05,
 		ear_full=True, stubble=True, stubble_rgb=(0.55, 0.38, 0.18), freckles=True, ao_dark=(0.62, 0.5, 0.42), max_grooves=2,
@@ -1805,7 +1818,7 @@ def build(body_objs, fast=False, log=print):
 		# (the shaved sides, round 2, owner: "little dots like he had hair there"): clear grey-white stubble dots on
 		# the shaved scalp, round the ears and down the sideburns to the beard
 		hr_ = np.array(cs.lin(HAIR_RGB)) / 0.74
-		scalp = np.clip((hv + 0.07) / 0.03, 0, 1) * np.clip((0.06 - hw) / 0.03, 0, 1) * np.clip((np.abs(hu) - 0.03) / 0.02, 0, 1) * np.clip(1 - soft * 4, 0, 1)  # (round 3: not on the hair's edge)
+		scalp = np.clip((hv + 0.07) / 0.03, 0, 1) * np.clip((0.06 - hw) / 0.03, 0, 1) * np.maximum(np.clip((np.abs(hu) - 0.03) / 0.02, 0, 1), float(bool(FACE.get("stubble_back"))) * np.clip((-0.02 - hw) / 0.02, 0, 1)) * np.clip(1 - soft * 4, 0, 1)  # (round 3: not on the hair's edge)
 		scalp = scalp * np.clip((np.sqrt((np.abs(hu) - 0.12) ** 2 + (hv + 0.036) ** 2 + (hw + 0.03) ** 2) - 0.028) / 0.006, 0, 1)  # (round 4: not on the ears)
 		cols = cols * (1 - 0.12 * scalp[:, None])  # (a faint grey shadow where the hair was shaved)
 		dot = np.array(cs.lin(FACE.get("stubble_rgb", (0.17, 0.15, 0.14)))) / 0.74  # (round 3, owner: "the dots are white, barely visible, make them black") (face 4: dark gold)
@@ -1834,7 +1847,12 @@ def build(body_objs, fast=False, log=print):
 	at.data.foreach_set("color", np.concatenate([cols, np.ones((len(cols), 1))], 1).ravel())
 	# (F737 face 3 round 3: on white hair the dark cavity shade showed as brown-black slits in the moustache: lighter)
 	me.materials.append(cs.paint_material("paint_clay", base=(0.95, 0.95, 0.95), dark=FACE.get("ao_dark", (0.42, 0.3, 0.26)), light=(1.0, 0.97, 0.94),
-		strokes=0.04, top_light=0.12, edge=0.28, key=0.28, seed=2, tint_attr="tint"))
+		strokes=0.04, top_light=0.12, edge=0.28, key=0.28, seed=2, tint_attr="tint",
+		# (F737 round 3, owner: "a black neck" on faces 3 and 4, still: the head's own neck reaches down INSIDE the body's
+		# neck, and the cavity shade counted the body round it, so it baked near-black; no tint can lift that, the shade
+		# is laid on top. In the game's standing pose the head tips forward and shows that bit above the collar. With
+		# head_ao_local the head shades only itself.)
+		ao_local=FACE.get("head_ao_local", False)))
 	low = cs.game_copy(high, FACE.get("game_faces", 44000), "head")
 	cs.bake(high, low, 2048, "head_baked", ext=0.012)
 	hi_eyes = cs.detail_copy(eye_obj, 2, "eyes_high")
