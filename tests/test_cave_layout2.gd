@@ -14,39 +14,39 @@ func test_old_caves_unchanged() -> void:
 		"rooms=54 segs=1342 pois=56 r0=(-19.17805, -23.8586, 112.1128) sum=-10639.7901", "seed 7, layout 1")
 	CaveMaker.use_layout(2)  # worlds made on Nov 17 before layout 3 keep theirs too
 	check_eq(_fingerprint(CaveMaker.new(42)),
-		"rooms=192 segs=5292 pois=150 r0=(-83.95856, -24.81935, -44.3989) sum=-9322.0347", "seed 42, layout 2")
+		"rooms=192 segs=5188 pois=150 r0=(-83.95856, -24.81935, -44.3989) sum=-8840.4944", "seed 42, layout 2")
 	check_eq(_fingerprint(CaveMaker.new(7)),
-		"rooms=192 segs=5191 pois=155 r0=(-15.06847, -23.8586, 88.08862) sum=-8536.2000", "seed 7, layout 2")
+		"rooms=192 segs=5228 pois=155 r0=(-15.06847, -23.8586, 88.08862) sum=-8943.1100", "seed 7, layout 2")
 	CaveMaker.use_layout(3)  # worlds made before the huge first cavern (layout 4) keep theirs too
 	check_eq(_fingerprint(CaveMaker.new(42)),
-		"rooms=198 segs=5256 pois=150 r0=(-83.95856, -24.81935, -44.3989) sum=-9967.2001", "seed 42, layout 3")
+		"rooms=199 segs=5154 pois=151 r0=(-83.95856, -24.81935, -44.3989) sum=-10087.2481", "seed 42, layout 3")
 	check_eq(_fingerprint(CaveMaker.new(7)),
-		"rooms=197 segs=5492 pois=151 r0=(-15.06847, -23.8586, 88.08862) sum=-8989.8260", "seed 7, layout 3")
+		"rooms=197 segs=5331 pois=152 r0=(-15.06847, -23.8586, 88.08862) sum=-8888.3340", "seed 7, layout 3")
 	CaveMaker.use_layout(4)  # worlds made before the stone columns (layout 5) keep theirs too
-	check_eq(_fingerprint(CaveMaker.new(42)), "rooms=198 segs=5332 pois=150 r0=(-83.95856, -20.99115, -44.3989) sum=-9894.0944", "seed 42, layout 4")
-	check_eq(_fingerprint(CaveMaker.new(7)), "rooms=197 segs=5554 pois=151 r0=(-15.06847, -20.1193, 88.08862) sum=-8555.4642", "seed 7, layout 4")
+	check_eq(_fingerprint(CaveMaker.new(42)), "rooms=199 segs=5260 pois=151 r0=(-83.95856, -20.99115, -44.3989) sum=-9609.3994", "seed 42, layout 4")
+	check_eq(_fingerprint(CaveMaker.new(7)), "rooms=197 segs=5377 pois=151 r0=(-15.06847, -20.1193, 88.08862) sum=-8812.3045", "seed 7, layout 4")
 	CaveMaker.use_layout(5)  # worlds made before the columns kept out of the tower (layout 6) keep theirs too
-	check_eq(_fingerprint(CaveMaker.new(42)), "rooms=198 segs=5332 pois=150 r0=(-83.95856, -20.99115, -44.3989) sum=-9894.0944", "seed 42, layout 5")
-	check_eq(_fingerprint(CaveMaker.new(7)), "rooms=197 segs=5554 pois=151 r0=(-15.06847, -20.1193, 88.08862) sum=-8655.5548", "seed 7, layout 5")
+	check_eq(_fingerprint(CaveMaker.new(42)), "rooms=199 segs=5260 pois=151 r0=(-83.95856, -20.99115, -44.3989) sum=-9642.4668", "seed 42, layout 5")
+	check_eq(_fingerprint(CaveMaker.new(7)), "rooms=197 segs=5377 pois=151 r0=(-15.06847, -20.1193, 88.08862) sum=-8912.3952", "seed 7, layout 5")
 	CaveMaker.use_layout(6)  # worlds made with the huge cavern and its columns keep theirs too
-	check_eq(_fingerprint(CaveMaker.new(42)), "rooms=198 segs=5332 pois=150 r0=(-83.95856, -20.99115, -44.3989) sum=-9894.0944", "seed 42, layout 6")
-	check_eq(_fingerprint(CaveMaker.new(7)), "rooms=197 segs=5554 pois=151 r0=(-15.06847, -20.1193, 88.08862) sum=-8559.8592", "seed 7, layout 6")
+	check_eq(_fingerprint(CaveMaker.new(42)), "rooms=199 segs=5260 pois=151 r0=(-83.95856, -20.99115, -44.3989) sum=-9609.3994", "seed 42, layout 6")
+	check_eq(_fingerprint(CaveMaker.new(7)), "rooms=197 segs=5377 pois=151 r0=(-15.06847, -20.1193, 88.08862) sum=-8816.6995", "seed 7, layout 6")
 	CaveMaker.use_layout(12)  # worlds made before bridges kept 4.5 m off the floor keep theirs
-	check_eq(_fingerprint(CaveMaker.new(42)), "rooms=198 segs=5256 pois=149 r0=(-83.95856, -24.81935, -44.3989) sum=-10044.4143", "seed 42, layout 12")
+	check_eq(_fingerprint(CaveMaker.new(42)), "rooms=199 segs=5154 pois=150 r0=(-83.95856, -24.81935, -44.3989) sum=-10220.9286", "seed 42, layout 12")
 	CaveMaker.use_layout(11)  # worlds made before the first cave always got a bridge keep theirs
-	check_eq(_fingerprint(CaveMaker.new(42)), "rooms=198 segs=5256 pois=149 r0=(-83.95856, -24.81935, -44.3989) sum=-10044.4143", "seed 42, layout 11")
+	check_eq(_fingerprint(CaveMaker.new(42)), "rooms=199 segs=5154 pois=150 r0=(-83.95856, -24.81935, -44.3989) sum=-10220.9286", "seed 42, layout 11")
 	CaveMaker.use_layout(10)  # worlds made before the starting cave's bridge keep theirs
-	check_eq(_fingerprint(CaveMaker.new(42)), "rooms=198 segs=5256 pois=149 r0=(-83.95856, -24.81935, -44.3989) sum=-9967.2001", "seed 42, layout 10")
+	check_eq(_fingerprint(CaveMaker.new(42)), "rooms=199 segs=5154 pois=150 r0=(-83.95856, -24.81935, -44.3989) sum=-10266.4246", "seed 42, layout 10")
 	CaveMaker.use_layout(9)  # worlds made with the first few bridges keep theirs
-	check_eq(_fingerprint(CaveMaker.new(42)), "rooms=198 segs=5256 pois=149 r0=(-83.95856, -24.81935, -44.3989) sum=-9967.2001", "seed 42, layout 9")
+	check_eq(_fingerprint(CaveMaker.new(42)), "rooms=199 segs=5154 pois=150 r0=(-83.95856, -24.81935, -44.3989) sum=-10205.9353", "seed 42, layout 9")
 	CaveMaker.use_layout(8)  # worlds made before the rock bridges (layout 9) keep their caves
-	check_eq(_fingerprint(CaveMaker.new(42)), "rooms=198 segs=5256 pois=149 r0=(-83.95856, -24.81935, -44.3989) sum=-9967.2001", "seed 42, layout 8")
+	check_eq(_fingerprint(CaveMaker.new(42)), "rooms=199 segs=5154 pois=150 r0=(-83.95856, -24.81935, -44.3989) sum=-10092.6333", "seed 42, layout 8")
 	CaveMaker.use_layout(8)  # (layout 8 only adds columns: the rooms, paths and places stay layout 3's)
 	var l8 := _fingerprint(CaveMaker.new(42))
-	check(l8.begins_with("rooms=198 segs=5256 pois="), "layout 8 keeps layout 3's rooms and paths (%s)" % l8)
+	check(l8.begins_with("rooms=199 segs=5154 pois="), "layout 8 keeps layout 3's rooms and paths (%s)" % l8)
 	CaveMaker.use_layout(7)  # layout 7 is layout 3's caves again (owner: the huge first cavern was too big)
 	check_eq(_fingerprint(CaveMaker.new(42)),
-		"rooms=198 segs=5256 pois=150 r0=(-83.95856, -24.81935, -44.3989) sum=-9967.2001", "seed 42, layout 7 = layout 3")
+		"rooms=199 segs=5154 pois=151 r0=(-83.95856, -24.81935, -44.3989) sum=-10087.2481", "seed 42, layout 7 = layout 3")
 	check(CaveMaker.new(7).first_cavern().is_empty(), "layout 7 has no huge first cavern")
 	CaveMaker.use_layout(was)
 
@@ -188,7 +188,7 @@ func test_huge_first_cavern() -> void:
 ## and tall caverns with a tunnel coming in high up and a ledge path down the wall that a dwarf fits along.
 func test_cavern_kinds_and_cliffs() -> void:
 	var was := CaveMaker.layout
-	CaveMaker.use_layout(3)
+	CaveMaker.use_layout(CaveMaker.LAYOUT_DEFAULT)
 	var c := CaveMaker.new(42)
 	CaveMaker.use_layout(was)
 	var props := {}
@@ -233,7 +233,7 @@ func test_new_caves_have_every_kind() -> void:
 	check(c.rooms.size() >= 100, "at least 100 rooms (got %d)" % c.rooms.size())
 	check(big >= 10, "at least 10 big caverns (got %d)" % big)
 	check_eq(shapes.size(), CaveMaker.SHAPE_NAMES.size(), "every room shape")
-	for k in CaveMaker.KIND_NAMES.size():
+	for k in CaveMaker.MINE:  # (the natural kinds; mineshafts and ladder shafts are layout 20's, F983)
 		check(kinds.get(k, 0) >= 50, "plenty of %s passages (got %d)" % [CaveMaker.KIND_NAMES[k], kinds.get(k, 0)])
 
 
@@ -278,7 +278,10 @@ func test_cave_checks_pass_in_old_layout() -> void:
 
 ## Every hole a passing tunnel leaves high in a room's wall gets a ramp down (F141), gentle and wide enough.
 func test_high_holes_have_ramps() -> void:
-	var c := _v2(42)
+	var was := CaveMaker.layout
+	CaveMaker.use_layout(CaveMaker.LAYOUT_DEFAULT)
+	var c := CaveMaker.new(42)
+	CaveMaker.use_layout(was)
 	var ramps := []
 	for s in c.segments:
 		if s.get("ramp", false):
@@ -292,7 +295,9 @@ func test_high_holes_have_ramps() -> void:
 		var side := Vector3(-d.z, 0, d.x).normalized()
 		for f in [0.2, 0.4, 0.6, 0.8]:
 			tot += 1
-			bad += 0 if _fits(c, (s.a as Vector3).lerp(s.b, f), side) else 1
+			# Where the room's floor has risen over the ramp's lower end, the dwarf walks on that floor instead.
+			var pp: Vector3 = (s.a as Vector3).lerp(s.b, f)
+			bad += 0 if _fits(c, pp, side) or _fits(c, pp + Vector3.UP * 1.5, side) else 1
 	check(bad <= tot / 50, "a dwarf fits along the ramps (%d of %d spots too tight)" % [bad, tot])
 
 

@@ -2103,26 +2103,51 @@ func _cliff_mouth(i: int, toward: Vector3) -> Vector3:
 ## The ledge path from a cliff mouth down to the floor: a low, flat-floored groove cut into the wall, open to the cavern
 ## on one side, winding round the wall at LEDGE_SLOPE.
 func _dig_ledge(i: int, top: Vector3) -> void:
+	var pts := _ledge_path(i, top)
+	for k in range(1, pts.size()):
+		segments.append({a = pts[k - 1], b = pts[k], r = 2.0, k = LOW, h = 2.6, ledge = true})  # groove floor 1.2 m under
+
+
+## The points a ledge path follows, wound round the wall from the high hole down to the floor. Layout 20: it winds
+## the way that stays out of open air (the cavern's own second part, or a room next to it: a groove cut into nothing
+## has no floor; the ledge test found 23 such spots), and [] when both ways do (then the cavern gets no high hole).
+func _ledge_path(i: int, top: Vector3) -> Array:
 	var c: Vector3 = rooms[i].center
 	var r: Vector3 = rooms[i].radii
 	var floor_y := c.y - r.y * 0.55
-	const R := 2.0  # the groove's floor is 1.2 m under its centre line
 	var y0 := top.y - 0.6
 	var y1 := floor_y + 1.2
 	var run := maxf((y0 - y1) / LEDGE_SLOPE, 10.0)
 	var n := ceili(run / 6.0)
-	var ang := atan2((top.z - c.z) / r.z, (top.x - c.x) / r.x)
-	var prev := Vector3.ZERO
+	var ang0 := atan2((top.z - c.z) / r.z, (top.x - c.x) / r.x)
+	var pts := _ledge_points(c, r, ang0, y0, y1, run, n, 1.0)
+	if made_layout < 20 or _ledge_in_air(i, pts) == 0:
+		return pts
+	var back := _ledge_points(c, r, ang0, y0, y1, run, n, -1.0)
+	return back if _ledge_in_air(i, back) == 0 else []
+
+
+func _ledge_points(c: Vector3, r: Vector3, ang: float, y0: float, y1: float, run: float, n: int, spin: float) -> Array:
+	var out_pts := []
 	for k in n + 1:
 		var y := lerpf(y0, y1, float(k) / n)
 		var f := sqrt(maxf(0.1, 1.0 - pow((y - c.y) / r.y, 2.0)))
 		var edge := Vector3(c.x + cos(ang) * r.x * f, y, c.z + sin(ang) * r.z * f)
 		var out := Vector3(edge.x - c.x, 0, edge.z - c.z).normalized()
-		var p := edge + out * 1.4
-		if k > 0:
-			segments.append({a = prev, b = p, r = R, k = LOW, h = 2.6, ledge = true})
-		prev = p
-		ang += (run / n) / maxf(Vector2(r.x, r.z).length() * 0.707 * f, 4.0)
+		out_pts.append(edge + out * 1.4)
+		ang += spin * (run / n) / maxf(Vector2(r.x, r.z).length() * 0.707 * f, 4.0)
+	return out_pts
+
+
+## How many of a ledge's points lie inside another room (then there's no wall to cut the groove into).
+func _ledge_in_air(i: int, pts: Array) -> int:
+	var hits := 0
+	for p in pts:
+		for j in rooms.size():
+			if j != i and (((p as Vector3) - (rooms[j].center as Vector3)) / (rooms[j].radii as Vector3)).length() < 1.15:
+				hits += 1
+				break
+	return hits
 
 
 ## Going up or down costs more, so tunnels prefer to stay on one level (world doc 2.3).
@@ -2228,6 +2253,15 @@ func _dig_passage(rng: RandomNumberGenerator, i: int, j: int, cx: float) -> void
 			b = _cliff_mouth(j, rooms[i].center)
 			rb = -1
 			rooms[j].cliff = b
+		if cliff >= 0 and made_layout >= 20 and _ledge_path(cliff, rooms[cliff].cliff).is_empty():
+			rooms[cliff].erase("cliff")  # no ledge could reach the floor: an ordinary tunnel mouth instead
+			if cliff == i:
+				a = mouth(rooms[i])
+				ra = i
+			else:
+				b = mouth(rooms[j])
+				rb = j
+			cliff = -1
 	var s0 := segments.size()
 	_dig_worm_v2(rng, a, b, cx, _pick_kind(rng, a, b, false), 2.3, 3.3, ra, rb)
 	for idx in [i, j]:
@@ -2988,23 +3022,64 @@ func _ramp_high_holes(r0: int, r1: int, cx: float) -> void:
 							holes.append(p)
 					break
 		for e in holes:
-			_dig_ramp(e, c, rad, floor_y, cx)
+			_dig_ramp(ri, e, c, rad, floor_y, cx)
 
 
 ## From the hole e round the room's wall and down to its floor: two pieces, the middle pushed out into the rock.
-func _dig_ramp(e: Vector3, c: Vector3, rad: Vector3, floor_y: float, cx: float) -> void:
+func _dig_ramp(ri: int, e: Vector3, c: Vector3, rad: Vector3, floor_y: float, cx: float) -> void:
+	var best := _ramp_points(e, c, rad, floor_y, cx, 1.0, RAMP_R + 1.5, 1.0)
+	if made_layout >= 20:
+		# Layout 20: round the wall the way that stays out of open air (a joined cavern's second part, a room next
+		# door) and keeps its slope after the bend is pulled back inside the area (the ramp test found 8 tight spots).
+		# The other way, then hugging the wall, then a longer, gentler spiral (near the area's edge bends get pulled in).
+		for v in [[-1.0, RAMP_R + 1.5, 1.0], [1.0, 0.0, 1.0], [-1.0, 0.0, 1.0], [1.0, RAMP_R + 1.5, 1.4], [-1.0, RAMP_R + 1.5, 1.4]]:
+			var other := _ramp_points(e, c, rad, floor_y, cx, v[0], v[1], v[2])
+			if _ramp_badness(ri, other) < _ramp_badness(ri, best):
+				best = other
+	for k in range(1, best.size()):
+		if made_layout >= 20:
+			# The ledges' calm groove: a round tube only 1.9 m wide got shut by the rocky wall bumps (up to 2.2 m).
+			segments.append({a = best[k - 1], b = best[k], r = 2.0, k = LOW, h = 2.6, ramp = true})
+		else:
+			segments.append({a = best[k - 1], b = best[k], r = RAMP_R, k = TUBE, h = 0.0, ramp = true})
+
+
+func _ramp_points(e: Vector3, c: Vector3, rad: Vector3, floor_y: float, cx: float, spin: float, push: float, turn_f: float) -> Array:
 	var drop := e.y - (floor_y + 1.9)  # down to mouth height (tunnels sit there in every room)
 	var run := maxf(drop / RAMP_SLOPE, 8.0)
 	var ang0 := atan2((e.z - c.z) / rad.z, (e.x - c.x) / rad.x)
-	var turn := run / maxf(minf(rad.x, rad.z), 1.0)  # roughly how far round the wall (radians) the ramp needs
-	var ang1 := ang0 + turn
-	var mid_ang := (ang0 + ang1) * 0.5
-	var push := RAMP_R + 1.5
-	var mid := Vector3(c.x + cos(mid_ang) * (rad.x + push), (e.y + floor_y + 1.9) * 0.5, c.z + sin(mid_ang) * (rad.z + push))
-	var end := Vector3(c.x + cos(ang1) * rad.x * 0.85, floor_y + 1.9, c.z + sin(ang1) * rad.z * 0.85)
-	mid = _clamp_inside(mid, cx)
-	segments.append({a = e, b = mid, r = RAMP_R, k = TUBE, h = 0.0, ramp = true})
-	segments.append({a = mid, b = end, r = RAMP_R, k = TUBE, h = 0.0, ramp = true})
+	var turn := run / maxf(minf(rad.x, rad.z), 1.0) * turn_f  # roughly how far round the wall (radians) the ramp needs
+	var ang1 := ang0 + turn * spin
+	if made_layout < 20 or turn <= 1.6:
+		var mid_ang := (ang0 + ang1) * 0.5
+		var mid := Vector3(c.x + cos(mid_ang) * (rad.x + push), (e.y + floor_y + 1.9) * 0.5, c.z + sin(mid_ang) * (rad.z + push))
+		var end := Vector3(c.x + cos(ang1) * rad.x * 0.85, floor_y + 1.9, c.z + sin(ang1) * rad.z * 0.85)
+		return [e, _clamp_inside(mid, cx), end]
+	# Layout 20, a small room: two straight pieces would cut across it too steeply, so it spirals in short pieces.
+	var n := ceili(turn / 0.8)
+	var pts := [e]
+	for k in range(1, n):
+		var ang := ang0 + turn * spin * k / n
+		var y := lerpf(e.y, floor_y + 1.9, float(k) / n)
+		pts.append(_clamp_inside(Vector3(c.x + cos(ang) * (rad.x + push), y, c.z + sin(ang) * (rad.z + push)), cx))
+	pts.append(Vector3(c.x + cos(ang1) * rad.x * 0.85, floor_y + 1.9, c.z + sin(ang1) * rad.z * 0.85))
+	return pts
+
+
+## Points of a ramp in another room's open air, plus a big penalty for a piece steeper than a tunnel.
+func _ramp_badness(ri: int, pts: Array) -> int:
+	var bad := 0
+	for k in pts.size() - 1:
+		var a: Vector3 = pts[k]
+		var b: Vector3 = pts[k + 1]
+		var d := b - a
+		if absf(d.y) / maxf(Vector2(d.x, d.z).length(), 0.01) > 0.42:
+			bad += 100
+		var samples := []
+		for f in [0.2, 0.4, 0.6, 0.8]:
+			samples.append(a.lerp(b, f))
+		bad += _ledge_in_air(ri, samples)
+	return bad
 
 
 func _add_poi(type: String, pos: Vector3, normal: Vector3, room: int) -> void:
