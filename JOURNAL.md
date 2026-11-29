@@ -17141,3 +17141,16 @@ preview filled underneath), F837 (no 20 m Workbench rule), F814 (small gaps wher
   something they share (here, the digging), not the part named in the log.
 
 **Left:** chat 71 owns F748 part 2 and has the notes and log paths.
+
+
+## Nov 29: a journal commit undid another chat's work (fixed at once)
+
+**What happened:** Claude saved its journal entry with a plain `git commit`. That also saves whatever else is
+"staged" (set aside to be saved). Another chat had left 33 files staged in an old state, so the commit undid the
+wayfinding chat's F970 part 2 save (signposts, wayposts, place icons). Nothing on disk was lost; only the history was wrong.
+
+**Fix:** Claude put those 33 files back exactly as the F970 save had them (the history now matches it again, plus the
+journal) and told the wayfinding chat. Nothing had been pushed.
+
+**Lesson:** always name your own files when saving (`git commit -- <files>`), never a plain `git commit` in a shared folder.
+Saved in Claude's memory.
