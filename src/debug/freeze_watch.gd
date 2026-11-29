@@ -9,6 +9,7 @@ extends Node
 
 const REPORT_EVERY := 30.0
 const SLOW_FRAME := 0.5
+const HICCUP := 0.05  ## F751: a frame this slow (50 ms) is a hiccup you can feel
 const FROZEN_AFTER := 3.0
 
 ## What the game is busy with right now, for the log ("loading the cave", "building the outpost"...). Set it before
@@ -83,6 +84,10 @@ static func time_part(what: String, since_usec: int) -> void:
 
 var _last_usec := 0
 var _last_pipes := Vector4i.ZERO
+var shader_hiccups := 0  ## F751: frames over HICCUP that waited for a new look (since the last FPS line)
+var _pipes_made := 0  ## looks made while drawing since the last FPS line
+var _avg_frame := 0.016  ## the usual frame time lately (s)
+var _hiccup_said := 0  ## when the last SHADER HICCUP line was written (at most one every 5 s)
 var _phys_from := 0  ## when this frame's first physics step started (0 = none yet)
 var _proc_from := 0
 var _pre_from := 0
@@ -126,6 +131,17 @@ func _on_pre_draw() -> void:
 		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION)))
 	var new_pipes := pipes - _last_pipes
 	_last_pipes = pipes
+	# F751: shader hiccups: a frame over HICCUP that waited for new looks made right then (draw / special).
+	_pipes_made += new_pipes.z + new_pipes.w
+	var hiccup := real > HICCUP and real > _avg_frame * 2.0  # much slower than the frames round it (a slow PC isn't a hiccup)
+	if not first:
+		_avg_frame = lerpf(_avg_frame, minf(real, 0.25), 0.05)
+	if hiccup and not first and new_pipes.z + new_pipes.w > 0:
+		shader_hiccups += 1
+		if real <= SLOW_FRAME and now - _hiccup_said > 5000000:
+			_hiccup_said = now
+			_say("[%s] SHADER HICCUP: %.0f ms (doing: %s) · new looks readied: %d draw, %d special, %d mesh, %d surface" % [
+				_clock(), real * 1000.0, doing, new_pipes.z, new_pipes.w, new_pipes.x, new_pipes.y])
 	if real > SLOW_FRAME and not first:
 		_say("[%s] SLOW FRAME: %.1f s (doing: %s) · game code %.0f ms, physics %.0f ms, handing the last picture to the graphics card %.0f ms · new looks readied: %d mesh, %d surface, %d draw, %d special" % [
 			_clock(), real, doing, game, _phys_ms, _draw_ms, new_pipes.x, new_pipes.y, new_pipes.z, new_pipes.w])
@@ -139,7 +155,10 @@ func _process(delta: float) -> void:
 		_report_t = 0.0
 		var cam := get_viewport().get_camera_3d()
 		var at := cam.global_position if cam else Vector3.ZERO
-		_say("[%s] FPS %d · at (%.0f, %.0f, %.0f) · doing: %s" % [_clock(), Engine.get_frames_per_second(), at.x, at.y, at.z, doing])
+		_say("[%s] FPS %d · at (%.0f, %.0f, %.0f) · doing: %s · shader hiccups %d (looks made while drawing: %d)" % [
+			_clock(), Engine.get_frames_per_second(), at.x, at.y, at.z, doing, shader_hiccups, _pipes_made])
+		shader_hiccups = 0
+		_pipes_made = 0
 
 
 ## Low frame rate (owner, Nov 18: "sometimes it's 6 FPS, then very smooth again"): once a second, if it's under 20 FPS,
