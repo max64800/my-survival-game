@@ -6,6 +6,7 @@ extends Node3D
 
 var size := 1.0
 var smoke := true
+var tint := Color(0, 0, 0, 0)  ## the flame's colour (alpha 0 = a normal orange fire)
 
 static var _soft: Texture2D
 
@@ -35,7 +36,11 @@ func _flames() -> void:
 	pm.scale_min = 0.7
 	pm.scale_max = 1.2
 	pm.scale_curve = _curve([Vector2(0, 0.6), Vector2(0.3, 1.0), Vector2(1, 0.1)])
-	pm.color_ramp = _ramp([Color(1.0, 0.7, 0.25, 0.5), Color(1.0, 0.35, 0.05, 0.4), Color(0.5, 0.08, 0.02, 0.0)])
+	if tint.a > 0.0:  # (a coloured flame: the landmark beacons, F970)
+		var hot := tint.lerp(Color(1, 1, 1), 0.35)
+		pm.color_ramp = _ramp([Color(hot, 0.55), Color(tint, 0.45), Color(tint.darkened(0.6), 0.0)])
+	else:
+		pm.color_ramp = _ramp([Color(1.0, 0.7, 0.25, 0.5), Color(1.0, 0.35, 0.05, 0.4), Color(0.5, 0.08, 0.02, 0.0)])
 	pm.angle_min = -30.0
 	pm.angle_max = 30.0
 	p.draw_pass_1 = _quad(0.3 * size, Color(1, 1, 1), true)

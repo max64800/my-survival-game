@@ -1,0 +1,86 @@
+extends Node
+## Robot (Nov 29, F970): pictures of a few landmark beacons (a ruin's, a dungeon's, a shrine's, the Great Hall's) from
+## about 14 m back down the old path, then walks up to one and says whether it counted as found (and burns small).
+## Run: godot --audio-driver Dummy --path . -- seed=42 beaconcheck claude=landmarks shots=<folder>
+
+var _main: Node
+var _shots := ""
+
+
+func _ready() -> void:
+	_main = get_parent()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("shots="):
+			_shots = a.trim_prefix("shots=")
+	if _shots != "":
+		DirAccess.make_dir_recursive_absolute(_shots)
+	_run.call_deferred()
+
+
+func _wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+
+func _shot(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	if _shots != "":
+		print("BEACONCHECK shot ", _main.take_screenshot(_shots.path_join("beacon_%s.png" % name)))
+
+
+func _go(dwarf: Dwarf, p: Vector3, look: Vector3) -> void:
+	var t := 0.0
+	while t < 20.0:
+		dwarf.global_position = p + Vector3.UP * 0.1
+		dwarf.velocity = Vector3.ZERO
+		dwarf._yaw = atan2(-look.x, -look.z)
+		dwarf._pitch = 0.05
+		await _wait(0.5)
+		t += 0.5
+		if t > 3.0 and dwarf.is_on_floor():
+			break
+	await _wait(1.5)
+
+
+func _run() -> void:
+	var waited := 0.0
+	while not _main.is_ready_to_play() and waited < 400.0:
+		await _wait(0.5)
+		waited += 0.5
+	await _wait(8.0)
+	var maker: CaveMaker = _main.world.maker
+	var dwarf: Dwarf = _main.dwarf
+	Controls.set_captured(true)
+	var lm := Landmarks.instance
+	print("BEACONCHECK %d beacons" % (lm.spots.size() if lm else -1))
+	if lm == null or lm.spots.is_empty():
+		get_tree().quit()
+		return
+	var picked := {}
+	for s in lm.spots:
+		var key := String(s.kind) + ("_wall" if s.get("wall", false) else "")
+		if picked.has(key):
+			continue
+		# a path spot about 14 m away (flat), on the same level, to look from
+		var b: Vector3 = s.pos
+		var from := Vector3.INF
+		var best := INF
+		for t in maker.trail:
+			var d := Vector2(t.x - b.x, t.z - b.z).length()
+			var score := absf(d - 14.0) + absf(t.y - b.y) * 2.0
+			if score < best and maker.sdf_at((t + b) * 0.5 + Vector3.UP * 1.5) > 0.5:
+				best = score
+				from = t
+		if from == Vector3.INF:
+			continue
+		picked[key] = true
+		await _go(dwarf, from, b - from)
+		await _shot(key)
+		print("BEACONCHECK %s %d at %s, looked from %s" % [key, s.id, b.snappedf(0.1), from.snappedf(0.1)])
+	# walk up to the first one: it should count as found
+	var s0: Dictionary = lm.spots[0]
+	await _go(dwarf, (s0.pos as Vector3) + Vector3(3.0, 0.0, 0.0), Vector3(-1, 0, 0))
+	await _wait(2.5)
+	print("BEACONCHECK walked up to %d: found=%s, world found=%s" % [s0.id, lm.is_found(int(s0.id)), _main.authority.world_state.get("found", [])])
+	await _shot("found")
+	print("BEACONCHECK done")
+	get_tree().quit()

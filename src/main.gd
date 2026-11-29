@@ -231,6 +231,12 @@ func _ready() -> void:
 		elif arg == "jumpcheck":  # photos of a sprinting long jump, shot by shot, to check the jump pose (F807)
 			debug_script = "res://src/debug/jumpcheck.gd"
 			_saving = false
+		elif arg == "beaconcheck":  # pictures of a few landmark beacons, then walks up to one (F970)
+			debug_script = "res://src/debug/beaconcheck.gd"
+			_saving = false
+			_monsters = false
+			if mode == "menu":
+				mode = "solo"
 			_monsters = false
 			if mode == "menu":
 				mode = "solo"
@@ -756,6 +762,11 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	glow.walkers = players_root  # and so do the little mushrooms (F219)
 	_curtains.walkers = players_root  # and the root curtains swing aside
 	add_child(players_root)
+	var beacons := Landmarks.new()  # the landmark beacons beside the old path (F970)
+	beacons.name = "Landmarks"
+	add_child(beacons)
+	beacons.build(world.maker)
+	beacons.set_found(authority.world_state.get("found", []))
 	var stations_root := Node3D.new()
 	stations_root.name = "Stations"
 	add_child(stations_root)

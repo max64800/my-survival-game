@@ -278,6 +278,7 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 	_plan_shafts()  # (layout 20, F983: after everything built is known, so they keep off it; own dice)
 	if made_layout >= 2:
 		_plan_trail()  # after everything built is known, so it keeps off it (uses no dice: nothing moves)
+		_plan_landmarks()  # (layout 20, F970: the beacons beside the path; nothing may grow on them)
 
 
 ## One biome's rooms and the tunnels that join them, in this cave's layout.
@@ -442,6 +443,16 @@ const TRAIL_CELL := 4.0
 var trail := PackedVector3Array()  ## floor spots along the old path, about 1.5 m apart
 var trail_along := PackedVector3Array()  ## which way the path runs at each spot (flat)
 var _trail_grid := {}  ## Vector2i (4 m square) -> PackedInt32Array of spots
+
+
+var landmarks: Array[Dictionary] = []  ## layout 20 (F970): the landmark beacons beside the old path (Landmarks.plan)
+
+
+func _plan_landmarks() -> void:
+	landmarks = Landmarks.plan(self)
+	for s in landmarks:
+		if not s.get("wall", false):  # (a shrine's own fire burns in its nook: nothing to keep clear)
+			reserve(s.pos, Landmarks.BOWL_R + 0.4, 3.0)
 
 
 func _plan_trail() -> void:

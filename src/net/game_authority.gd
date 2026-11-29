@@ -291,6 +291,7 @@ func _process(delta: float) -> void:
 		if feed_now:
 			_auto_timer = 1.0
 			_first_tower_point()
+			_check_landmarks()
 		for st in stations.values():
 			for done in st.tick(delta):
 				var left: int = done[1]
@@ -3386,6 +3387,8 @@ func _rpc_inventory(data: Array, selected: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _ev_state(state: Dictionary) -> void:
 	world_state = state.duplicate(true)
+	if Landmarks.instance:  # (F970: found places' beacons burn small: a save, or a friend joining)
+		Landmarks.instance.set_found(world_state.get("found", []))
 	if DungeonBuild.instance:  # (F844: the signposts' ticks follow the learned recipes: a save, or a friend joining)
 		DungeonBuild.instance.update_signs()
 	for gone in ["clues", "bosses_dead", "lairs_found"]:  # old saves: boss clues and boss kills (bosses removed, Nov 19)
@@ -3852,6 +3855,25 @@ func give_xp(peer_id: int, amount: int, skill: String = "") -> void:
 ## the first cavern): a level-1 dwarf this close gets just enough XP for level 2, so the usual "Level 2! +1 perk point
 ## (K)" notice pops up on the right. A dwarf already past level 1 gets nothing. Host, once a second.
 const FIRST_TOWER_REACH := 20.0
+
+## F970: someone walked up to a landmark beacon: the place counts as found for everyone (its fire burns small).
+func _check_landmarks() -> void:
+	if Landmarks.instance == null or Landmarks.instance.spots.is_empty():
+		return
+	var where: Array[Vector3] = []
+	for pid in players:
+		var ps: PlayerState = players[pid]
+		if is_instance_valid(ps.node):
+			where.append(ps.node.global_position)
+	var found: Array = world_state.get("found", [])
+	var new_ids := Landmarks.newly_found(Landmarks.instance.spots, found, where)
+	if new_ids.is_empty():
+		return
+	found = found.duplicate()
+	found.append_array(new_ids)
+	world_state.found = found
+	_ev_state.rpc(world_state)
+
 
 func _first_tower_point() -> void:
 	var tower := Vector3.INF
