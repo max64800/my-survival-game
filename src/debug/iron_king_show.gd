@@ -3,26 +3,28 @@ extends Node
 ## The Iron King's moves test (F981, owner Nov 28: "moves test first"). Dev only, launched with `ironking`.
 ## A flat floor high above the cave, you, and the Iron King (src/combat/iron_king.gd) 7 m in front of you. He turns
 ## to face you, walks up if you are far, and does his attacks in turn, each one's name on a sign over his head:
-## Shield Bash, Hammer Slam, Shield Charge, then the greataxe: Greataxe Chop, Greataxe Spin. He does no harm yet
-## (the fight brain comes after the owner's OK). `ironshots=<folder>`: robots save a picture at each blow, then quit.
+## His fight brain (IronKingBrain) runs here as if this computer were the host, through all 3 phases (his health is
+## made to drop after each attack), then he rises again. Every blow is telegraphed (owner Nov 29): wind-up, hold, a
+## green shape on the floor filling up, then the blow; a message says if it would have hit you. No harm yet.
+## `ironshots=<folder>`: robots save 3 pictures per attack for one round, then quit.
 ## `ironmovie`: a side camera, you hidden, one round of attacks, then quit (with --write-movie: the owner's slow-mo
 ## page; prints IRON_MOVIE <attack> <frame> so the page can jump to each attack).
 
 const ORIGIN := Vector3(0.0, 400.0, 0.0)
-const ORDER := ["bash", "slam", "charge", "chop", "spin"]
-const REST := 1.4  ## s he stands between attacks
-const NEAR := 4.5  ## m: closer than this he stops walking
+const PHASE_NAMES := ["The King's Guard", "The Broken Shield", "Ghost Rage"]
+## How much of his health each attack takes off in the show (so every phase comes round: about 6 attacks in phase 1,
+## 6 in phase 2, then phase 3 with a Fade and Rush every few blows).
+const DROP := {IronKingBrain.Phase.GUARD: 0.07, IronKingBrain.Phase.BROKEN: 0.06, IronKingBrain.Phase.RAGE: 0.03}
 
 var _main: Node
 var _king: IronKing
+var _brain := IronKingBrain.new()
 var _sign: Label3D
-var _next := 0
-var _wait := 2.0
+var _count := 0
+var _rounds := 0
 var _shots := ""
 var _movie := false
 var _export := ""  ## `ironexport=<folder>`: save him as a 3D file (iron_king.gltf) for the owner's 3D page, then quit
-var _back := 0.0  ## s left of stepping back
-const RUN_UP := 9.0  ## m from you he starts the Shield Charge
 
 
 func _ready() -> void:
@@ -68,6 +70,7 @@ func _run() -> void:
 	_king = IronKing.new()
 	add_child(_king)
 	_king.global_position = ORIGIN + Vector3(0.0, 0.0, 1.0)
+	_king.struck.connect(_on_struck)
 	_sign = Label3D.new()
 	_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_sign.font_size = 96
@@ -75,7 +78,7 @@ func _run() -> void:
 	_sign.modulate = Color(0.75, 1.0, 0.8)
 	_sign.no_depth_test = true
 	add_child(_sign)
-	_main.hud.show_toast("The Iron King's moves (no harm yet). He takes turns: bash, slam, charge, chop, spin.", 8.0)
+	_main.hud.show_toast("The Iron King's fight (no harm yet). Watch the green shape on the floor: when it fills up, the blow lands. Get out of it!", 9.0)
 	print("IRON_KING_SHOW ready")
 	if _export != "":
 		_save_3d.call_deferred()
@@ -133,48 +136,58 @@ func _save_3d() -> void:
 
 
 func _process(delta: float) -> void:
-	if _king == null or _king.dm.dwarf_rig == null:
+	if _king == null or _king.dm.dwarf_rig == null or not is_processing():
 		return
 	var me: Vector3 = _main.dwarf.global_position
-	var to := me - _king.global_position
-	to.y = 0.0
-	var dist := to.length()
-	_sign.global_position = _king.global_position + Vector3(0.0, 3.3, 0.0)
+	var to := (me - _king.global_position) * Vector3(1, 0, 1)
+	_sign.global_position = _king.global_position + Vector3(0.0, 3.4, 0.0)
+	# (the moves test plays the host: in the real fight the host's brain sends these orders to everyone)
+	var o := _brain.think(delta, _king.global_position, me)
+	if not o.is_empty():
+		_king.play(o)
+		_count += 1
+		var nm := "Phase %d: %s" % [int(o.phase) + 1, PHASE_NAMES[int(o.phase)]] if o.what == "phase" else String(IronKingBrain.MOVES[o.what].name)
+		_sign.text = "%s\n%d%%" % [nm, roundi(_brain.health * 100.0)]
+		if o.what != "phase":
+			_brain.health -= DROP[_brain.phase]  # (pretend you hit him back: the phases come round)
+			if _shots != "":
+				_snap(o)
+		if _movie:
+			print("IRON_MOVIE %s %d" % [o.what, Engine.get_frames_drawn()])
+		return
 	if _king.busy > 0.0:  # (turns only between blows: a blow you can see coming must not follow you round)
 		_king.walk(0.0)
 		return
-	if _back > 0.0:  # stepping back for a run-up (before the Shield Charge)
-		_back -= delta
-		_face(-to, delta)
-		_king.walk(2.2)
-		_king.global_position -= to.normalized() * 2.2 * delta
-		return
-	_face(to, delta)
-	var what: String = ORDER[_next % ORDER.size()]
-	if dist > NEAR and what != "charge":
-		_king.walk(2.2)
-		_king.global_position += to.normalized() * 2.2 * delta
-		return
-	_king.walk(0.0)
-	_wait -= delta
-	if _wait > 0.0:
-		return
-	if what == "charge" and dist < RUN_UP - 0.5:
-		_back = (RUN_UP - dist) / 2.2
-		_wait = 0.9  # (time to turn round to face you again)
-		return
-	_next += 1
-	_sign.text = IronKing.ATTACKS[what][2]
-	_king.attack(what, maxf(0.0, dist - 2.5))
-	_wait = REST
-	if _shots != "":
-		_snap(what, float(IronKing.ATTACKS[what][1]))
-	if _movie:
-		print("IRON_MOVIE %s %d" % [what, Engine.get_frames_drawn()])
-		if _next >= ORDER.size():
-			await get_tree().create_timer(float(IronKing.ATTACKS[what][1]) + 1.0).timeout
+	if _brain.health <= 0.05:  # the end of a round: he rises again and starts over at phase 1
+		_brain.reset()
+		_king.revive()
+		_rounds += 1
+		_main.hud.show_toast("The Iron King rises again: phase 1.", 4.0)
+		if _shots != "" or _movie:
 			print("IRON_MOVIE end %d" % Engine.get_frames_drawn())
 			get_tree().quit()
+		return
+	_face(to if _brain.step >= 0 else -to, delta)
+	var speed := _brain.walk_speed() * float(_brain.step)
+	_king.walk(absf(speed))
+	if to.length() > 0.1:
+		_king.global_position += to.normalized() * speed * delta
+
+
+## Every computer judges its own player from the same order (here: you), at the moment the blow lands.
+func _on_struck(o: Dictionary) -> void:
+	var dwarf: Dwarf = _main.dwarf
+	var where := IronKingBrain.covers(o, dwarf.global_position)
+	var m: Dictionary = IronKingBrain.MOVES[o.what]
+	var text := ""
+	if where == 0:
+		text = "Missed you!"
+	elif dwarf.has_method("is_invulnerable") and dwarf.is_invulnerable():
+		text = "You rolled through it!"
+	else:
+		text = "HIT! %d %s%s" % [int(m.wave_damage) if where == 2 else int(m.damage), m.type, " (the shockwave)" if where == 2 else ""]
+	_main.hud.show_toast("%s  (%s)" % [text, m.name], 2.5)
+	print("IRON_STRUCK %s %s" % [o.what, text])
 
 
 func _face(dir: Vector3, delta: float) -> void:
@@ -182,16 +195,16 @@ func _face(dir: Vector3, delta: float) -> void:
 		_king.rotation.y = lerp_angle(_king.rotation.y, atan2(-dir.x, -dir.z), minf(1.0, delta * 4.0))
 
 
-## Robots: two pictures per attack (the wind-up glow, and the blow), then quit after the last one.
-func _snap(what: String, t: float) -> void:
-	var last := _next >= ORDER.size()
-	await get_tree().create_timer(t * 0.25).timeout
-	_save("%s_%s_windup.png" % [_next, what])
-	await get_tree().create_timer(t * 0.17).timeout
-	_save("%s_%s_blow.png" % [_next, what])
-	if last:
-		await get_tree().create_timer(t).timeout
-		get_tree().quit()
+## Robots: three pictures per attack (the wind-up, the held top of it, the blow).
+func _snap(o: Dictionary) -> void:
+	var n := _count
+	var f := float(o.get("fade", 0.0))
+	await get_tree().create_timer(f + float(o.windup) * 0.7).timeout
+	_save("%02d_%s_a_windup.png" % [n, o.what])
+	await get_tree().create_timer(float(o.windup) * 0.3 + float(o.hold) * 0.8).timeout
+	_save("%02d_%s_b_hold.png" % [n, o.what])
+	await get_tree().create_timer(float(o.hold) * 0.2 + float(o.strike)).timeout
+	_save("%02d_%s_c_blow.png" % [n, o.what])
 
 
 func _save(file: String) -> void:

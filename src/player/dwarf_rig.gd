@@ -851,7 +851,7 @@ func great_pose(delta: float) -> Dictionary:
 			_great_from = great
 			_great_clock = 0.0
 		else:
-			_great_clock += delta  # (game time, frame by frame: a slow frame doesn't skip the swing's key poses)
+			_great_clock += delta * swing_rate  # (game time, frame by frame: a slow frame doesn't skip the swing's key poses)
 		var t := _great_clock * _upper_scale / tree.get_animation(clip).length
 		great_move = clip.trim_prefix("g/")
 		great_t = clampf(t, 0.0, 1.0)
@@ -880,7 +880,7 @@ func one_pose(delta: float) -> Dictionary:
 			_one_from_w = one_weight
 			_one_clock = 0.0
 		else:
-			_one_clock += delta  # (game time, frame by frame)
+			_one_clock += delta * swing_rate  # (game time, frame by frame)
 		one_move = clip.trim_prefix("o/")
 		one_t = clampf(_one_clock * _upper_scale / tree.get_animation(clip).length, 0.0, 1.0)
 		var blend_in := DwarfOneSwing.BLEND_IN
@@ -1023,6 +1023,19 @@ func stop_upper() -> void:
 ## Whole-body action: roll, get hit.
 func play_full(what: String, duration: float = 0.0) -> void:
 	_play("full", what, duration)
+
+
+## How fast the swing playing now runs (1 = as asked). The Iron King (F981, owner Nov 29: "telegraphed, a little
+## slower") plays the dwarf's own swings fast to the top of the wind-up, almost still while he holds it, then the
+## blow: no new clips. Both the moves and the swing poses (great_pose / one_pose) follow it.
+var swing_rate := 1.0
+
+
+func set_swing_rate(rate: float) -> void:
+	swing_rate = rate
+	tree.set("parameters/upper_speed/scale", _upper_scale * rate)
+	if _full_clip != "" and _full_length > 0.0 and tree.has_animation(_full_clip):
+		tree.set("parameters/full_speed/scale", tree.get_animation(_full_clip).length / _full_length * rate)
 
 
 ## A weapon attack that fits the weapon (ATTACKS): weapon = Combat.weapon_of(the held item). step = the hit in the

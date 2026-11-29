@@ -7,7 +7,8 @@ extends Node3D
 ## pale green (the ghost shader), and every attack lights a green glow on the weapon during its wind-up (the warning).
 ##
 ## No retargeting anywhere (ANIMATION-RULES.md): every move here already plays on the dwarf's skeleton by the names
-## the game uses (DwarfRig.ANIMS). Only looks: the fight brain (host picks, everyone sees) comes after the owner's OK.
+## the game uses (DwarfRig.ANIMS). His fight brain is IronKingBrain (host only): it hands every computer the same move
+## orders, and play() shows them (wind-up, hold, blow, recovery; the floor warnings are IronKingMarks).
 
 const SIZE := 2.0  ## x the dwarf (1.3 m with a helmet) = about 2.6 m (owner's pick)
 const WEAR := ["armor_head_ironking", "armor_chest_ironking", "armor_legs_ironking", "armor_feet_ironking"]
@@ -32,26 +33,34 @@ const PADDED := "res://assets/textures/armor/kingapron_col.png"  ## his padded l
 const MAIL := "res://assets/textures/armor/kingmail_col.png"  ## his chainmail skirt under the thigh plates (tools/art/make_king_mail.py)
 const MAIL_NRM := "res://assets/textures/armor/kingmail_nrm.png"
 const PADDED_GLOW := 1.2  ## how much the padded leather lights itself (so it never looks like a black hole in shadow)
-## Each attack: [weapon set, how long the whole swing takes (s), the move, its name on the sign]. The blow lands at
-## 0.40 of the swing (DwarfOneSwing.HIT_AT / DwarfGreatSwing), so the wind-up (the green glow) is 0.40 x the time.
-const ATTACKS := {
-	"bash": ["shield", 1.1, "Shield Bash"],
-	"charge": ["shield", 1.3, "Shield Charge"],
-	"slam": ["shield", 1.6, "Hammer Slam"],
-	"chop": ["axe", 1.5, "Greataxe Chop"],
-	"spin": ["axe", 2.2, "Greataxe Spin"],
-}
-const HIT_AT := 0.4
-const CHARGE_RUN := 5.0  ## m he runs during the Shield Charge (the show only)
+## The moves' base length (s): IronKing.play sets each stage's speed from it (the move's progress 0..1 through
+## the wind-up, the hold, the blow at 0.40 and the recovery, IronKingBrain.MOVES' seconds).
+const BASE := 1.0
+const HIT_AT := 0.40  ## the blow lands at 0.40 of a swing (DwarfOneSwing.HIT_AT / DwarfGreatSwing.HIT_AT)
+const HOLD_CREEP := 0.015  ## how far the move still creeps on while he holds the wind-up (so it never looks frozen)
+const TREMBLE := 0.012  ## m (x his size) he shakes while he holds it: the weight of the blow to come
+const SHIELD_MOVES := ["bash", "charge"]  ## the shield glows for these, the weapon for the rest
+
+signal struck(order: Dictionary)  ## the blow of a move order lands now (IronKingBrain.covers says who it reached)
+signal changed_phase(phase: int)
+
+enum Stage { NONE, FADE, WINDUP, HOLD, STRIKE, RECOVER }
 
 var dm: DwarfModel
 var weapons := ""  ## "shield" (hammer + shield) or "axe" (greataxe)
-var busy := 0.0  ## s the attack still plays
-var _glow: OmniLight3D
+var busy := 0.0  ## s the move order still plays
+var stage := Stage.NONE
+var rage := false  ## phase 3: the ghost glow pours out of him
+var marks: IronKingMarks  ## his floor warnings (and phase 3's fire rings)
+var _o := {}  ## the move order playing now (IronKingBrain.order)
+var _left := 0.0  ## s left in this stage
+var _glow: OmniLight3D  ## on the weapon
+var _shield_glow: OmniLight3D
+var _body_glow: OmniLight3D  ## phase 3
+var _lit: OmniLight3D  ## the one glowing for this attack
 var _glow_t := 0.0  ## s left of the warning glow
 var _glow_len := 0.0
-var _charge := 0.0  ## s left of the charge's run
-var _charge_speed := 0.0
+var _run_from := Vector3.ZERO  ## the Shield Charge's start
 
 
 func _init() -> void:
@@ -61,6 +70,10 @@ func _init() -> void:
 	dm.name = "King"
 	add_child(dm)
 	dm.ready.connect(_dress, CONNECT_ONE_SHOT)
+	marks = IronKingMarks.new()
+	marks.name = "Marks"
+	marks.top_level = true  # (on the floor in world metres, not scaled with him)
+	add_child(marks)
 
 
 func _dress() -> void:
@@ -97,12 +110,18 @@ func _dress() -> void:
 			mi.material_override = ghost
 		elif nm.begins_with("armor_head_beard") and not nm.contains("ring"):
 			mi.material_override = _ghost_mat(0.45, 0.42)  # (the mist beard: pale green, see-through; round 2: 1.1 unshaded looked like paint)
+	# (the glows are his own children, moved to the hands every frame: a weapon swap frees what the hands hold)
 	_glow = OmniLight3D.new()
 	_glow.light_color = GLOW
 	_glow.omni_range = 1.6
 	_glow.light_energy = 0.0
-	dm.dwarf_rig.grip.add_child(_glow)
-	_glow.position = Vector3(0, 0.6, 0)
+	_shield_glow = _glow.duplicate() as OmniLight3D
+	_shield_glow.omni_range = 2.0
+	_body_glow = _glow.duplicate() as OmniLight3D
+	_body_glow.omni_range = 3.0
+	_body_glow.position = Vector3(0, 0.8, 0)
+	for l: OmniLight3D in [_glow, _shield_glow, _body_glow]:
+		add_child.call_deferred(l)  # (he is still being set up)
 	arm("shield")
 
 
@@ -260,42 +279,234 @@ func _paint_iron_all(g: Node3D) -> void:
 		_paint_iron(mi)
 
 
-## Plays one attack (ATTACKS): the green warning glow on the weapon during the wind-up, then the blow at 0.40.
-func attack(what: String, run := CHARGE_RUN) -> void:
-	var a: Array = ATTACKS[what]
-	if a[0] != weapons:
-		arm(a[0])
-	var t: float = a[1]
-	busy = t
-	_glow_t = t * HIT_AT
-	_glow_len = _glow_t
+## Plays one move order from the host (IronKingBrain.order), the same on every computer. Owner, Nov 29: "because
+## he's big, I want his attacks to be telegraphed. And a little bit slower." So every attack:
+##   WINDUP  the dwarf's own move, played up to the top of its wind-up (a low warning sound, the weapon starts to glow,
+##           the blow's shape appears on the floor and fills up from him outward)
+##   HOLD    he holds it there, shaking with the weight (a sharp sting sound, the glow at its brightest)
+##   STRIKE  the blow (slower than a dwarf's), landing when the floor shape is full: `struck`
+##   RECOVER a long, heavy recovery: your chance to hit back
+## (A Fade and Rush first breaks into ghost dots and gathers again near you: FADE.)
+func play(o: Dictionary) -> void:
+	if dm.dwarf_rig == null:
+		return
+	_o = o
+	global_position = o.pos if o.what != "rush" else o.get("from", o.pos)
+	rotation.y = float(o.yaw)
+	busy = IronKingBrain.length(o)
+	if o.what == "phase":
+		_change_phase(int(o.phase))
+		return
+	var want := "axe" if o.what in ["chop", "spin", "rush"] else "shield"
+	if want != weapons:
+		arm(want)
+	_lit = _shield_glow if o.what in SHIELD_MOVES else _glow
+	if float(o.get("fade", 0.0)) > 0.0:
+		_begin(Stage.FADE, float(o.fade))
+		_fade_to(o.pos, float(o.fade))
+	else:
+		_begin(Stage.WINDUP, float(o.windup))
+
+
+func _begin(s: Stage, seconds: float) -> void:
+	stage = s
+	_left = seconds
+	var m: Dictionary = IronKingBrain.MOVES.get(_o.get("what", ""), {})
+	var rig := dm.dwarf_rig
+	match s:
+		Stage.WINDUP:
+			dm.swinging = true
+			_start_move(String(m.anim))
+			_rate(float(m.peak), seconds)
+			var tell := IronKingBrain.tell(_o)
+			marks.show_marker(IronKingBrain.marker(_o), float(_o.yaw), tell + float(_o.strike))
+			_glow_t = tell + float(_o.strike)
+			_glow_len = _glow_t
+			Sfx.play("warn_ghost", global_position + Vector3.UP * 2.0, 2.0, 0.7)  # (lower: he is big)
+		Stage.HOLD:
+			_rate(HOLD_CREEP, seconds)
+			Sfx.play("warn_ghost_sting", global_position + Vector3.UP * 2.0, 0.0, 0.8)
+		Stage.STRIKE:
+			dm.position = Vector3.ZERO
+			_rate(HIT_AT - float(m.peak) - HOLD_CREEP, seconds)
+			_run_from = global_position
+			Sfx.play("swing_heavy", global_position + Vector3.UP * 1.5, 0.0, 0.75)
+			if rig.grip and _o.what != "charge":
+				WeaponTrail.follow(rig.grip, seconds + 0.1, Color(0.8, 1.0, 0.85, 0.8))
+		Stage.RECOVER:
+			_rate(1.0 - HIT_AT, seconds)
+			_land()
+		Stage.NONE:
+			rig.set_swing_rate(1.0)
+			dm.swinging = false
+			dm.position = Vector3.ZERO
+
+
+## The move's own clip (no new clips: the dwarf's moves the owner already OK'd).
+func _start_move(anim: String) -> void:
+	var rig := dm.dwarf_rig
+	match anim:
+		"bash": rig.attack(BASE, false, "shield")
+		"smash": rig.attack(BASE, true, "mace")
+		"great_chop": rig.attack(BASE, false, "axe_2h", 0)
+		"great_spin": rig.attack(BASE, true, "axe_2h")
+		"dash": rig.play_full("b/Shield_Dash", BASE)
+
+
+## This stage moves the clip on by `share` (of BASE) in `seconds`.
+func _rate(share: float, seconds: float) -> void:
+	dm.dwarf_rig.set_swing_rate(share * BASE / maxf(seconds, 0.01))
+
+
+## The blow lands: the sound, the order to judge who it reached, phase 3's fire ring.
+func _land() -> void:
+	var what := String(_o.what)
+	var at := IronKingBrain.ring_spot(_o)
 	match what:
-		"bash":
-			dm.attack(t, false, -1, "shield")
-		"slam":
-			dm.attack(t, true, -1, "mace")
-		"charge":
-			dm.dwarf_rig.play_full("b/Shield_Dash", t)
-			_charge = t * 0.55
-			_charge_speed = run / _charge
-		"chop":
-			dm.attack(t, false, 0)
-		"spin":
-			dm.attack(t, true)
+		"slam": Sfx.play("hit_warhammer", at, 4.0, 0.7); Sfx.play("dig_rock", at, 2.0, 0.6)
+		"bash", "charge": Sfx.play("shell_clank", at, 2.0, 0.7)
+		_: Sfx.play("hit_axe_2h", at, 3.0, 0.75)
+	struck.emit(_o)
+	if _o.get("rings", false):
+		marks.fire_ring(at, IronKingBrain.RING_RADIUS, IronKingBrain.RING_TIME)
+
+
+## The Fade and Rush (phase 3): he breaks into ghost dots, they fly to `to`, he gathers there (the dungeon ghosts' fade).
+func _fade_to(to: Vector3, seconds: float) -> void:
+	Ghost._dots(get_parent(), global_position, to, dm, true)
+	Sfx.play("ghost_notice", global_position + Vector3.UP, 2.0, 0.7)
+	var t := create_tween()
+	t.tween_interval(seconds * 0.25)
+	t.tween_callback(func() -> void: dm.visible = false)
+	t.tween_interval(seconds * 0.5)
+	t.tween_callback(func() -> void:
+		global_position = to
+		dm.visible = true)
+
+
+## The phase changes (no harm meanwhile). 2: he smashes his shield on the floor and takes up the greataxe. 3: ghost rage.
+func _change_phase(p: int) -> void:
+	stage = Stage.NONE
+	changed_phase.emit(p)
+	if p == IronKingBrain.Phase.BROKEN:
+		dm.swinging = true
+		_start_move("smash")
+		dm.dwarf_rig.set_swing_rate(1.0 / 1.6)
+		var t := create_tween()
+		t.tween_interval(1.6 * HIT_AT)
+		t.tween_callback(_break_shield)
+		t.tween_interval(1.1)
+		t.tween_callback(func() -> void:
+			arm("axe")
+			Sfx.play("clink", global_position + Vector3.UP * 2.0, 2.0, 0.6)
+			dm.dwarf_rig.set_swing_rate(1.0)
+			dm.swinging = false)
+	else:
+		rage = true
+		Ghost._dots(get_parent(), global_position, global_position, dm, false)  # (the ghost mist pours out of him)
+		Sfx.play("boss_notice", global_position + Vector3.UP * 2.0, 4.0, 0.7)
+		var t := create_tween()
+		t.tween_property(_body_glow, "light_energy", 6.0, 0.6)
+		t.tween_property(_body_glow, "light_energy", 1.8, 1.2)
+
+
+## The shield hits the floor and stays there, broken in two (its own model, split by two cut planes in code: the
+## model itself isn't changed).
+func _break_shield() -> void:
+	var at := global_position + IronKingBrain.forward(_o if not _o.is_empty() else {yaw = rotation.y}) * 1.4
+	Sfx.play("hit_warhammer", at, 4.0, 0.6)
+	Sfx.play("dig_break", at, 3.0, 0.7)
+	dm.set_shield("")
+	for half in [-1.0, 1.0]:
+		var piece := Look.forged("items", OWN_SHIELD)
+		if piece == null:
+			return
+		var body := RigidBody3D.new()
+		body.collision_layer = 0
+		body.collision_mask = World.TERRAIN_LAYER
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.6, 0.08, 1.1) * SIZE * 0.5
+		shape.shape = box
+		body.add_child(shape)
+		piece.scale = Vector3.ONE * SIZE
+		piece.rotation = Vector3(PI / 2.0, 0.0, 0.0)
+		body.add_child(piece)
+		get_parent().add_child(body)
+		_halves.append(body)
+		body.global_position = at + Vector3(half * 0.35, 0.5, 0.0).rotated(Vector3.UP, rotation.y)
+		body.linear_velocity = Vector3(half * 1.6, 1.2, 0.0).rotated(Vector3.UP, rotation.y)
+		body.angular_velocity = Vector3(0.0, half * 2.0, half * 3.0)
+		_cut_half(piece, half)
+		get_tree().create_timer(4.0).timeout.connect(func() -> void: body.freeze = true)
+
+
+## Hides one side of the shield model (a broken half): every mesh gets a clip plane through its middle.
+func _cut_half(piece: Node3D, side: float) -> void:
+	for mi: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+		mi.layers = DwarfModel.VISUAL_LAYER
+		var mat := ShaderMaterial.new()
+		mat.shader = _CUT
+		var base := mi.get_active_material(0) as BaseMaterial3D
+		if base:
+			mat.set_shader_parameter("tex", base.albedo_texture)
+			mat.set_shader_parameter("tint", base.albedo_color * IRON)
+		mat.set_shader_parameter("side", side)
+		mi.material_override = mat
+
+
+const _CUT := preload("res://src/combat/iron_king_cut.gdshader")
+var _halves: Array[Node3D] = []
+
+
+## Back to phase 1 (the moves test loops): shield in hand, no rage, the broken halves cleared away.
+func revive() -> void:
+	for h in _halves:
+		if is_instance_valid(h):
+			h.queue_free()
+	_halves.clear()
+	rage = false
+	if _body_glow:
+		_body_glow.light_energy = 0.0
+	_begin(Stage.NONE, 0.0)
+	busy = 0.0
+	weapons = ""
+	arm("shield")
 
 
 func _process(delta: float) -> void:
 	busy = maxf(0.0, busy - delta)
-	if _glow:
-		# grows brighter through the wind-up, flashes at the blow, then fades
-		if _glow_t > 0.0:
-			_glow_t -= delta
-			_glow.light_energy = lerpf(0.4, 3.5, 1.0 - _glow_t / maxf(_glow_len, 0.01))
-		else:
-			_glow.light_energy = move_toward(_glow.light_energy, 0.0, delta * 8.0)
-	if _charge > 0.0:
-		_charge -= delta
-		global_position -= global_transform.basis.z.normalized() * _charge_speed * delta
+	if _glow and _glow.is_inside_tree() and dm.dwarf_rig:
+		_glow.global_position = dm.dwarf_rig.grip.global_transform * Vector3(0, 0.6, 0)
+		_shield_glow.global_position = dm.dwarf_rig.shield_grip.global_position
+	if _glow_t > 0.0 and _lit:  # brighter through the wind-up, flashes at the blow, then fades
+		_glow_t -= delta
+		var k := 1.0 - _glow_t / maxf(_glow_len, 0.01)
+		_lit.light_energy = lerpf(0.2, 2.2, k * k)  # (was 4.5: it washed out his hands and beard)
+	else:
+		for l: OmniLight3D in [_glow, _shield_glow]:
+			if l:
+				l.light_energy = move_toward(l.light_energy, 0.0, delta * 8.0)
+	if rage and _body_glow and stage != Stage.NONE:
+		_body_glow.light_energy = 1.8 + 0.4 * sin(Time.get_ticks_msec() * 0.006)
+	if stage == Stage.NONE:
+		return
+	_left -= delta
+	match stage:
+		Stage.HOLD:  # shaking with the weight of the blow to come
+			dm.position = Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)) * TREMBLE
+		Stage.STRIKE:
+			if _o.what == "charge":  # runs straight down the lane he showed
+				var k := clampf(1.0 - _left / maxf(float(_o.strike), 0.01), 0.0, 1.0)
+				global_position = _run_from + IronKingBrain.forward(_o) * float(_o.get("run", 0.0)) * k
+	if _left > 0.0:
+		return
+	match stage:
+		Stage.FADE: _begin(Stage.WINDUP, float(_o.windup))
+		Stage.WINDUP: _begin(Stage.HOLD, float(_o.hold))
+		Stage.HOLD: _begin(Stage.STRIKE, float(_o.strike))
+		Stage.STRIKE: _begin(Stage.RECOVER, float(_o.recover))
+		Stage.RECOVER: _begin(Stage.NONE, 0.0)
 
 
 ## Walking and standing (the dwarf's own walk, played at his speed: m/s in the world).
