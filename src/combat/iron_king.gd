@@ -349,7 +349,7 @@ func _begin(s: Stage, seconds: float) -> void:
 			_rate(HOLD_CREEP, seconds)
 			Sfx.play("warn_ghost_sting", global_position + Vector3.UP * 2.0, 0.0, 0.8)
 		Stage.STRIKE:
-			dm.position = Vector3.ZERO
+			dm.position = Vector3(0.0, dm.position.y, 0.0)
 			_rate(IronKingBrain.hit_at(_o.what) - float(m.peak) - HOLD_CREEP, seconds)
 			_run_from = global_position
 			_judge = seconds + JUDGE_PAST
@@ -373,7 +373,7 @@ func _begin(s: Stage, seconds: float) -> void:
 		Stage.NONE:
 			rig.set_swing_rate(1.0)
 			dm.swinging = false
-			dm.position = Vector3.ZERO
+			dm.position = Vector3(0.0, dm.position.y, 0.0)
 
 
 ## The move's own clip (no new clips: the dwarf's moves the owner already OK'd).
@@ -470,6 +470,7 @@ func revive() -> void:
 func _process(delta: float) -> void:
 	busy = maxf(0.0, busy - delta)
 	_dip_axe()
+	_keep_feet_up(delta)
 	if _glow and _glow.is_inside_tree() and dm.dwarf_rig:
 		_glow.global_position = dm.dwarf_rig.grip.global_transform * Vector3(0, 0.6, 0)
 		_shield_glow.global_position = dm.dwarf_rig.shield_grip.global_position
@@ -488,7 +489,7 @@ func _process(delta: float) -> void:
 	_left -= delta
 	match stage:
 		Stage.HOLD:  # shaking with the weight of the blow to come
-			dm.position = Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)) * TREMBLE
+			dm.position = Vector3(randf_range(-1, 1) * TREMBLE, dm.position.y, randf_range(-1, 1) * TREMBLE)
 		Stage.STRIKE:
 			if _o.has("run"):  # the charge, the lunge, the bash's step: straight on the way he faces
 				var k := clampf(1.0 - _left / maxf(float(_o.strike), 0.01), 0.0, 1.0)
@@ -531,6 +532,31 @@ func _judge_blow() -> void:
 			hit.emit(_o, other)
 
 
+## The whole-body clips (Shield_Dash, Sword_Dash) crouch the hips 40 cm down, made for long human legs: a dwarf's
+## short legs can't bend that far, so his feet went into the floor (owner Nov 29: "he sinks into the floor in the
+## Shield Charge"). So every frame he is lifted just enough that his lowest foot stays where it is when he stands.
+var _foot_rest := INF  ## his lowest foot bone above his feet spot, standing (m, world)
+
+
+func _keep_feet_up(delta: float) -> void:
+	var rig := dm.dwarf_rig
+	if rig == null:
+		return
+	var low := INF
+	for b: String in ["shin_l", "shin_r"]:  # (the hit bubbles read the shaped dwarf's bones; the skeleton outside its update is the pack's human)
+		var p := dm.hit_shapes.get_part(b) if dm.hit_shapes else null
+		if p and p.read:
+			low = minf(low, p.pb.y)
+	if low == INF:
+		return
+	low -= global_position.y + dm.position.y * SIZE  # (where the foot would be without our lift)
+	if stage == Stage.NONE and busy <= 0.0:
+		_foot_rest = low if _foot_rest == INF else minf(low, _foot_rest + delta * 0.5)  # (down at once, up slowly: a step's raised foot never counts)
+	var whole: bool = stage != Stage.NONE and IronKingBrain.MOVES.get(_o.get("what", ""), {}).get("anim", "") in ["dash", "sword_dash"]
+	var lift := maxf(0.0, _foot_rest - low) if _foot_rest < INF and whole else 0.0  # (the swings only tip a foot)
+	dm.position.y = lift / SIZE
+
+
 var _dip_node: Node3D
 var _dip_base := Transform3D.IDENTITY
 
@@ -538,13 +564,15 @@ var _dip_base := Transform3D.IDENTITY
 ## The Spin's low sweep (SPIN_DIP): every frame the axe starts from where the clip holds it, then tips down round his
 ## hand (eases in through the first part of the blow, back up through the recovery).
 func _dip_axe() -> void:
+	var what := String(_o.get("what", ""))
+	var axe: bool = stage != Stage.NONE and IronKingBrain.MOVES.get(what, {}).get("anim", "") in ["great_chop", "great_spin"]
 	var k := 0.0
-	if _o.get("what", "") == "spin":
+	if what == "spin":
 		match stage:
 			Stage.STRIKE: k = clampf(1.0 - _left / maxf(float(_o.strike), 0.01), 0.0, 1.0) * 2.0
 			Stage.RECOVER: k = clampf(_left / maxf(float(_o.recover), 0.01), 0.0, 1.0) * 2.0 - 1.0
 	k = clampf(k, 0.0, 1.0)
-	if k <= 0.0:
+	if not axe:
 		if _dip_node:
 			if is_instance_valid(_dip_node):
 				_dip_node.transform = _dip_base
@@ -561,14 +589,66 @@ func _dip_axe() -> void:
 			return
 	_dip_node.transform = _dip_base
 	var wp := dm.hit_shapes.get_part("weapon") if dm.hit_shapes else null
-	var head: Vector3 = wp.node.global_transform * wp.local.origin if wp else _dip_node.global_transform * Vector3(0, 1, 0)
-	var d := (head - g.global_position).normalized()
-	var axis := d.cross(Vector3.UP)
-	if axis.length() < 0.1:
-		return
-	var turn := Transform3D(Basis(axis.normalized(), -SPIN_DIP * ease(k, -2.0)), Vector3.ZERO)
 	var hand := g.global_position
+	if k > 0.0:
+		var d := (_axe_tip(wp) - hand).normalized()
+		var axis := d.cross(Vector3.UP)
+		if axis.length() > 0.1:
+			_turn_axe(axis.normalized(), -SPIN_DIP * ease(k, -2.0), hand)
+	_clear_head(wp, hand)
+
+
+## Where the axe's head is now (world).
+func _axe_tip(wp: HitShapes.Part) -> Vector3:
+	return wp.node.global_transform * wp.local.origin if wp else _dip_node.global_transform * Vector3(0, 1, 0)
+
+
+func _turn_axe(axis: Vector3, angle: float, hand: Vector3) -> void:
+	var turn := Transform3D(Basis(axis, angle), Vector3.ZERO)
 	_dip_node.global_transform = Transform3D(Basis.IDENTITY, hand) * turn * Transform3D(Basis.IDENTITY, -hand) * _dip_node.global_transform
+
+
+## The great swings were made for a human: on him the haft went right through his neck in the Chop's wind-up (owner
+## Nov 29). So where the haft (hand to axe head) passes through his neck or head, it tips out round
+## his hand just enough to pass beside them (his head bubble, HAFT outside it).
+const HAFT := 0.12  ## m (world): half the haft's thickness and a little room, outside his head bubble
+
+
+func _clear_head(wp: HitShapes.Part, hand: Vector3) -> void:
+	var hp := dm.hit_shapes.get_part("head") if dm.hit_shapes else null
+	var bp := dm.hit_shapes.get_part("body") if dm.hit_shapes else null
+	if hp == null or bp == null or not hp.read or not bp.read:
+		return
+	# (the head ball and the neck between it and the top of the body; the bubbles read the shaped dwarf's bones)
+	var head_at := hp.pa + (hp.pb - hp.pa) * hp.ta
+	var chest_top := bp.pa + (bp.pb - bp.pa) * bp.tb
+	var spots := [head_at, head_at.lerp(chest_top, 0.5)]
+	var clear := [hp.r + HAFT, hp.r * 0.8 + HAFT]
+	for _try in 2:  # (once more: after tipping away from the neck it may still be near the head)
+		var tip := _axe_tip(wp)
+		var d := tip - hand
+		var length := d.length()
+		if length < 0.1:
+			return
+		d /= length
+		var worst := 0.0
+		var away := Vector3.ZERO
+		var along := 0.0
+		for n in spots.size():
+			var p: Vector3 = spots[n]
+			var t := clampf((p - hand).dot(d), 0.0, length)
+			var off := hand + d * t - p
+			var need := float(clear[n]) - off.length()
+			if need > worst and t > 0.05:
+				worst = need
+				away = off.normalized() if off.length() > 0.01 else Vector3.UP.cross(d).normalized()
+				along = t
+		if worst <= 0.0:
+			return
+		var axis := d.cross(away)
+		if axis.length() < 0.01:
+			return
+		_turn_axe(axis.normalized(), minf(worst / along, 0.7), hand)
 
 
 ## Walking and standing (the dwarf's own walk, played at his speed: m/s in the world).

@@ -25,6 +25,7 @@ var _count := 0
 var _rounds := 0
 var _shots := ""
 var _movie := false
+var _cam: Camera3D  ## the movie camera; with `ironshots` too it follows him close from his right (the pictures)
 var _hits := false
 var _anim := ""  ## `ironanim=<folder>`: record every attack into a 3D file with animations (IronKingAnimExport), then quit
 var _export := ""  ## `ironexport=<folder>`: save him as a 3D file (iron_king.gltf) for the owner's 3D page, then quit
@@ -67,6 +68,7 @@ func _run() -> void:
 		cam.global_position = ORIGIN + Vector3(7.5, 2.4, 6.5)
 		cam.look_at(ORIGIN + Vector3(0.0, 1.4, 3.2))
 		cam.make_current()
+		_cam = cam
 		_main.hud.visible = false
 	var ps = _main.authority.get_player(_main.authority.local_peer_id())
 	if ps:
@@ -158,6 +160,10 @@ func _process(delta: float) -> void:
 	var to := (me - _king.global_position) * Vector3(1, 0, 1)
 	_sign.global_position = _king.global_position + Vector3(0.0, 3.4, 0.0)
 	# (the moves test plays the host: in the real fight the host's brain sends these orders to everyone)
+	if _cam and _shots != "":
+		var k := _king.global_transform.basis.orthonormalized()
+		_cam.global_position = _king.global_position + k.x * 4.5 - k.z * 1.5 + Vector3.UP * 2.6
+		_cam.look_at(_king.global_position + Vector3.UP * 2.0)
 	var o := _brain.think(delta, _king.global_position, me)
 	if not o.is_empty():
 		_king.play(o)
