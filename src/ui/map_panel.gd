@@ -1,6 +1,9 @@
 class_name MapPanel
 extends PanelContainer
 ## The map screen (M). Shows one floor page at a time; arrows flip floors.
+## F970 part 4 (owner, Nov 29: "Old path you walked" + "Places once seen"): the old path shows as a dirt line on the
+## parts you have explored, and the places (ruins, dungeons, shrines, the Great Hall) show once their spot is on your
+## map: hollow while not found yet, filled once found. Point at one with the mouse to read its name.
 
 var data: MapData
 var floor := 0
@@ -11,6 +14,8 @@ var _player_yaw := 0.0
 var _stations: Array = []
 var _biome := "mossy"
 const BIOME_NAMES := {"mossy": "Mossy Hollows", "fungal": "Fungal Jungle"}
+const PATH_COLOR := Color(0.5, 0.33, 0.18)  ## the old path's dirt line
+const PLACE_ICON := 20.0  ## a place's symbol on the map (px)
 
 
 var _floor_label: Label
@@ -40,6 +45,9 @@ func _ready() -> void:
 	holder.add_child(_tex)
 	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_overlay.draw.connect(_draw_marks)
+	_overlay.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseMotion:
+			_overlay.queue_redraw())  # (the name of the place under the mouse)
 	holder.add_child(_overlay)
 	var side := VBoxContainer.new()
 	side.custom_minimum_size = Vector2(210, 0)
@@ -77,6 +85,7 @@ func _ready() -> void:
 	UiKit.divider(lv)
 	for entry in [["▲", Color(0.75, 0.1, 0.1), "You are here"], ["●", Color(0.9, 0.4, 0.15), "Your stations"],
 			["▲▼", Color(0.85, 0.7, 0.5), "Way up / down"],
+			["━", PATH_COLOR, "The old path"], ["◆", Color(0.95, 0.8, 0.45), "Places (point at one)"],
 			["▒", Color(0.62, 0.53, 0.38), "Not explored yet"]]:
 		var r := HBoxContainer.new()
 		lv.add_child(r)
@@ -103,7 +112,9 @@ func show_floor(f: int) -> void:
 	floor = clampi(f, 0, MapData.floor_count() - 1)
 	var parchment := Image.create(MapData.page_size(_biome), MapData.page_size(_biome), false, Image.FORMAT_RGBA8)
 	parchment.fill(Color(0.62, 0.53, 0.38))
-	parchment.blend_rect(data.pages[_biome][floor], Rect2i(0, 0, MapData.page_size(_biome), MapData.page_size(_biome)), Vector2i.ZERO)
+	var page: Image = data.pages[_biome][floor]
+	parchment.blend_rect(page, Rect2i(0, 0, MapData.page_size(_biome), MapData.page_size(_biome)), Vector2i.ZERO)
+	_draw_old_path(parchment, page)
 	_tex.texture = ImageTexture.create_from_image(parchment)
 	var top := CaveMaker.Y_MIN + (floor + 1) * MapData.FLOOR_HEIGHT
 	var here := " (you are here)" if floor == MapData.floor_of(_player_pos.y) else ""
@@ -112,10 +123,47 @@ func show_floor(f: int) -> void:
 	_overlay.queue_redraw()
 
 
+## The old path, only where this floor's page is already drawn in (you have been near it).
+func _draw_old_path(parchment: Image, page: Image) -> void:
+	var auth := GameAuthority.instance
+	if auth == null or auth.world == null or auth.world.maker == null:
+		return
+	var n := page.get_width()
+	for t in auth.world.maker.trail:
+		if MapData.floor_of(t.y) != floor or CaveMaker.biome_at(t) != _biome:
+			continue
+		var px := data.to_pixel(t, _biome)
+		if px.x < 1 or px.y < 1 or px.x >= n - 1 or px.y >= n - 1 or page.get_pixelv(px).a == 0.0:
+			continue
+		for oy in range(-1, 2):
+			for ox in range(-1, 2):
+				parchment.set_pixel(px.x + ox, px.y + oy, PATH_COLOR)
+
+
+## A place shows on the map once its spot is drawn in on this floor's page (you have seen it).
+func _places_seen() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var lm := Landmarks.instance
+	if lm == null or data == null:
+		return out
+	var page: Image = data.pages[_biome][floor]
+	var n := page.get_width()
+	for s in lm.spots:
+		var p: Vector3 = s.pos
+		if MapData.floor_of(p.y) != floor or CaveMaker.biome_at(p) != _biome:
+			continue
+		var px := data.to_pixel(p, _biome)
+		if px.x < 0 or px.y < 0 or px.x >= n or px.y >= n or page.get_pixelv(px).a == 0.0:
+			continue
+		out.append(s)
+	return out
+
+
 func _draw_marks() -> void:
 	if data == null:
 		return
 	var scale := _overlay.size / float(MapData.page_size(_biome))
+	_draw_places(scale)
 	var font := ThemeDB.fallback_font
 	for m in data.markers:
 		if m.floor != floor or m.get("biome", "mossy") != _biome:
@@ -130,3 +178,31 @@ func _draw_marks() -> void:
 		var fwd := Vector2(-sin(_player_yaw), -cos(_player_yaw))
 		var side := Vector2(-fwd.y, fwd.x)
 		_overlay.draw_colored_polygon(PackedVector2Array([c + fwd * 12, c - fwd * 7 + side * 7, c - fwd * 7 - side * 7]), Color(0.75, 0.1, 0.1))
+
+
+func _draw_places(scale: Vector2) -> void:
+	var lm := Landmarks.instance
+	var mouse := _overlay.get_local_mouse_position()
+	var hover := {}
+	var best := PLACE_ICON * 0.7
+	for s in _places_seen():
+		var found := lm.is_found(int(s.id))
+		var tex := Landmarks.icon(s.kind, not found)
+		if tex == null:
+			continue
+		var at := Vector2(data.to_pixel(s.pos, _biome)) * scale
+		var r := Rect2(at - Vector2.ONE * PLACE_ICON * 0.5, Vector2.ONE * PLACE_ICON)
+		var col: Color = Landmarks.COLORS.get(s.kind, Landmarks.COLORS.ruin)
+		_overlay.draw_texture_rect(tex, r.grow(1.5), false, Color(0.15, 0.09, 0.04, 0.85))  # (a dark rim on the parchment)
+		_overlay.draw_texture_rect(tex, r, false, col if found else Color(col, 0.85))
+		if at.distance_to(mouse) < best:
+			best = at.distance_to(mouse)
+			hover = {at = at, text = String(s.get("name", "")) if found else "Not found yet"}
+	if hover.is_empty() or hover.text == "":
+		return
+	var font := UiKit.heading_font() if UiKit.heading_font() else ThemeDB.fallback_font
+	var w := font.get_string_size(hover.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	var pos: Vector2 = hover.at + Vector2(-w * 0.5, -PLACE_ICON * 0.5 - 8.0)
+	pos.x = clampf(pos.x, 4.0, _overlay.size.x - w - 4.0)
+	_overlay.draw_rect(Rect2(pos + Vector2(-6, -17), Vector2(w + 12, 23)), Color(0.1, 0.07, 0.04, 0.85))
+	_overlay.draw_string(font, pos, hover.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UiKit.AMBER)

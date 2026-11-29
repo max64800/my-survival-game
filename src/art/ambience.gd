@@ -111,6 +111,7 @@ func _process(delta: float) -> void:
 	_look_around(at, delta)
 	_apply()
 	_haunt(at, delta)
+	_way_sounds(at, delta)
 
 
 # Owner's picks (sound round 6, Nov 26): now and then a far-off whisper in the stone dungeons and a moan in the
@@ -132,6 +133,59 @@ func _haunt(at: Vector3, delta: float) -> void:
 			var far := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(8.0, 14.0)
 			Sfx.play("ambient_wood" if d.map.get("id", "") in WOODEN_DUNGEONS else "ambient_stone", at + far, -8.0, randf_range(0.9, 1.05))
 			return
+
+
+# F794 (owner, Nov 29: "drips near water" + "growls near dungeons"): sounds that show the way. Near a pool, a drip
+# now and then from the water itself; near a dungeon door, a deep growl from the door. Both are real CC0 recordings
+# the owner already picked (cave_drip: Nov 24 round, boss_notice "Deep Monster Growl": Nov 26 round, CREDITS.md).
+# Each computer hears its own (nothing is sent).
+const DRIP_REACH := 28.0  ## a pool this close drips now and then
+const GROWL_REACH := 45.0  ## a dungeon door this close growls now and then
+var _drip_t := 3.0
+var _growl_t := 8.0
+
+
+func _way_sounds(at: Vector3, delta: float) -> void:
+	_drip_t -= delta
+	_growl_t -= delta
+	if _drip_t <= 0.0:
+		_drip_t = randf_range(3.5, 8.0)
+		var pools: Array = []
+		if CaveWater.instance:
+			for w in CaveWater.instance.waters:
+				pools.append(w.pos)
+		var p := nearest_within(at, pools, DRIP_REACH, 8.0)
+		if p != Vector3.INF:
+			Sfx.play("cave_drip", p + Vector3.UP * 0.3, -6.0, randf_range(0.85, 1.15), DRIP_REACH + 6.0)
+	if _growl_t <= 0.0:
+		_growl_t = randf_range(16.0, 32.0)
+		var w = get_parent().get("world") if get_parent() else null
+		if w == null or w.maker == null or Landmarks.instance == null:
+			return
+		for d in w.maker.dungeons:
+			if DungeonMap.space_at(d, at) != "":
+				return  # (inside a dungeon it has its own whispers and moans)
+		var doors: Array = []
+		for s in Landmarks.instance.spots:
+			if s.kind == "dungeon":
+				doors.append(s.pos)
+		var p := nearest_within(at, doors, GROWL_REACH, 15.0)
+		if p != Vector3.INF:
+			Sfx.play("boss_notice", p + Vector3.UP * 1.0, -9.0, randf_range(0.6, 0.72), GROWL_REACH + 10.0)
+
+
+## The nearest point within `reach` (flat metres) and `dy` up or down, or INF.
+static func nearest_within(at: Vector3, points: Array, reach: float, dy: float) -> Vector3:
+	var best := Vector3.INF
+	var bd := reach
+	for p: Vector3 in points:
+		if absf(p.y - at.y) > dy:
+			continue
+		var d := Vector2(p.x - at.x, p.z - at.z).length()
+		if d <= bd:
+			bd = d
+			best = p
+	return best
 
 
 # ---------------------------------------------------------------- the huge star cavern and dark-adapted eyes

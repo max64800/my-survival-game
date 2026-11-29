@@ -113,3 +113,13 @@ func test_bites_cooking_and_skill_ups_have_their_own_sounds() -> void:
 	for want: Array in [["skill_up", 1], ["chop", 4], ["craft", 2], ["cook", 2]]:
 		check_eq(Sfx._variants(want[0]).size(), want[1], "round 13: %s has the owner's %d picks" % want)
 	check_eq(GameAuthority.craft_sound_name("campfire"), "cook", "the campfire sizzles")
+
+
+## F794 (owner, Nov 29): drips come from the nearest pool, growls from the nearest dungeon door, only when close.
+func test_way_sounds_come_from_the_nearest_water_and_door() -> void:
+	check(Sfx.has("cave_drip") and Sfx.has("boss_notice"), "the drip and the growl are in the game")
+	var at := Vector3(0, -30, 0)
+	var pts := [Vector3(20, -30, 0), Vector3(-6, -29, 3), Vector3(2, -50, 1)]
+	check_eq(Ambience.nearest_within(at, pts, 28.0, 8.0), Vector3(-6, -29, 3), "the nearest one on your level")
+	check_eq(Ambience.nearest_within(at, [Vector3(40, -30, 0)], 28.0, 8.0), Vector3.INF, "too far: silent")
+	check_eq(Ambience.nearest_within(at, [Vector3(1, -50, 0)], 28.0, 8.0), Vector3.INF, "a floor below: silent")

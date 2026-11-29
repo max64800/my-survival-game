@@ -107,5 +107,28 @@ func _run() -> void:
 	await _go(dwarf, (s0.pos as Vector3) + Vector3(3.0, 0.0, 0.0), Vector3(-1, 0, 0))
 	print("BEACONCHECK walked up to %d: found=%s, world found=%s" % [s0.id, lm.is_found(int(s0.id)), _main.authority.world_state.get("found", [])])
 	await _shot("found")
+	# F970 part 4: walk a bit of the old path near it, then open the map and point at the place
+	var near: Array[Vector3] = []
+	for tp in maker.trail:
+		if tp.distance_to(s0.pos) < 70.0 and absf(tp.y - (s0.pos as Vector3).y) < 8.0:
+			near.append(tp)
+	for k in range(0, near.size(), maxi(1, near.size() / 12)):
+		dwarf.global_position = near[k] + Vector3.UP * 0.3
+		dwarf.velocity = Vector3.ZERO
+		await _wait(0.7)
+	dwarf.global_position = (s0.pos as Vector3) + Vector3(3.0, 0.3, 0.0)
+	await _wait(1.0)
+	var hud = _main.hud
+	Controls.set_captured(false)
+	hud.set_map_open(true)
+	await _wait(0.5)
+	var mp: MapPanel = hud.map_panel
+	var ov: Control = mp._overlay
+	var scale := ov.size / float(MapData.page_size(mp._biome))
+	get_viewport().warp_mouse(ov.get_global_transform_with_canvas() * (Vector2(mp.data.to_pixel(s0.pos, mp._biome)) * scale))
+	await _wait(0.3)
+	ov.queue_redraw()
+	print("BEACONCHECK map shows %d places" % mp._places_seen().size())
+	await _shot("map")
 	print("BEACONCHECK done")
 	get_tree().quit()
