@@ -76,22 +76,6 @@ func _run() -> void:
 		await _go(dwarf, from, b - from)
 		await _shot(key)
 		print("BEACONCHECK %s %d at %s, looked from %s" % [key, s.id, b.snappedf(0.1), from.snappedf(0.1)])
-	# F970 part 2: three wayposts, seen from the far side of their split
-	var sp := Signposts.instance
-	print("BEACONCHECK %d wayposts" % (sp.posts.size() if sp else -1))
-	if sp:
-		for k in mini(sp.posts.size(), 3):
-			var w: Dictionary = sp.posts[k]
-			var at: Vector3 = w.pos
-			var fork: Vector3 = w.fork
-			var away := Vector3(fork.x - at.x, 0.0, fork.z - at.z).normalized()
-			var from := fork + away * 2.5
-			await _go(dwarf, from, at - from)
-			await _shot("waypost_%d" % k)
-			var showing: Array = []
-			for i in (w.arms as Array).size():
-				showing.append(sp.showing(k, i))
-			print("BEACONCHECK waypost %d at %s: boards show %s" % [k, at.snappedf(0.1), showing])
 	# walk up to the first one: it should count as found
 	var s0: Dictionary = lm.spots[0]
 	await _go(dwarf, (s0.pos as Vector3) + Vector3(3.0, 0.0, 0.0), Vector3(-1, 0, 0))

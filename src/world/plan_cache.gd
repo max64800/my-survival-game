@@ -10,7 +10,7 @@ const VERSION := 1
 ## The code every plan depends on (the cave's shape and the shared helpers); each planner adds its own file.
 const SHARED := ["res://src/world/cave_maker.gd", "res://src/world/glow_placer.gd", "res://src/art/root_pillars.gd",
 	"res://src/world/ruin_tower.gd", "res://src/art/ruin_treasure.gd", "res://src/world/dungeon_map.gd",
-	"res://src/world/old_trail.gd", "res://src/world/landmarks.gd", "res://src/world/signposts.gd"]  # (the old road, its beacons and wayposts: nothing may grow on them, F940, F970)
+	"res://src/world/old_trail.gd", "res://src/world/landmarks.gd"]  # (the old road and its beacons: nothing may grow on them, F940, F970)
 
 static var enabled := true  ## (tests switch it off)
 static var _fingerprints := {}

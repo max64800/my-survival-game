@@ -279,7 +279,6 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 	if made_layout >= 2:
 		_plan_trail()  # after everything built is known, so it keeps off it (uses no dice: nothing moves)
 		_plan_landmarks()  # (layout 20, F970: the beacons beside the path; nothing may grow on them)
-		_plan_signposts()  # (F970 part 2: the old wayposts at the path's forks; after the beacons, so they keep apart)
 
 
 ## One biome's rooms and the tunnels that join them, in this cave's layout.
@@ -443,18 +442,10 @@ const TRAIL_HALF := 1.0  ## half the path's width (m); its edges wear in and out
 const TRAIL_CELL := 4.0
 var trail := PackedVector3Array()  ## floor spots along the old path, about 1.5 m apart
 var trail_along := PackedVector3Array()  ## which way the path runs at each spot (flat)
-var trail_roads := PackedVector3Array()  ## the path's straight stretches, end to end in pairs (OldTrail.plan: roads)
 var _trail_grid := {}  ## Vector2i (4 m square) -> PackedInt32Array of spots
 
 
 var landmarks: Array[Dictionary] = []  ## layout 20 (F970): the landmark beacons beside the old path (Landmarks.plan)
-var signposts: Array[Dictionary] = []  ## F970 part 2: the old wayposts at the forks (Signposts.plan)
-
-
-func _plan_signposts() -> void:
-	signposts = Signposts.plan(self)
-	for s in signposts:
-		reserve(s.pos, Signposts.KEEP_R, 2.6)
 
 
 func _plan_landmarks() -> void:
@@ -469,7 +460,6 @@ func _plan_trail() -> void:
 	var t: Dictionary = PlanCache.get_or_make("trail", self, "res://src/world/old_trail.gd", func() -> Dictionary: return OldTrail.plan(self))
 	trail = t.points
 	trail_along = t.along
-	trail_roads = t.get("roads", PackedVector3Array())
 	_trail_grid.clear()
 	for i in trail.size():
 		var g := Vector2i(floori(trail[i].x / TRAIL_CELL), floori(trail[i].z / TRAIL_CELL))

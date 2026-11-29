@@ -199,8 +199,6 @@ func set_found(ids: Array) -> void:
 		_found[int(id)] = true
 	for i in spots.size():
 		_show(i)
-	if Signposts.instance:
-		Signposts.instance.refresh()  # (F970 part 2: the wayposts point on to the next place not found yet)
 
 
 func is_found(id: int) -> bool:
@@ -222,19 +220,6 @@ func _show(i: int) -> void:
 	old.get_parent().add_child(fire)
 	old.queue_free()
 	_fires[i] = fire
-
-
-static var _icon_cache := {}
-
-
-## The place symbol of a kind ("ruin", "dungeon", "shrine", "great_hall", "bed"), white: tint it (F970 parts 2-4:
-## wayposts, compass, map). `outline` = the hollow one (close but not found yet). tools/art/make_place_icons.py.
-static func icon(kind: String, outline := false) -> Texture2D:
-	var key := kind + ("_outline" if outline else "")
-	if not _icon_cache.has(key):
-		var path := "res://assets/icons/places/%s.png" % key
-		_icon_cache[key] = load(path) if ResourceLoader.exists(path) else null
-	return _icon_cache[key]
 
 
 ## Host: the ids of beacons someone stands near that weren't found yet.
