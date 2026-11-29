@@ -767,6 +767,10 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	beacons.name = "Landmarks"
 	add_child(beacons)
 	beacons.build(world.maker)
+	var wayposts := Signposts.new()  # the old wayposts at the path's forks (F970 part 2)
+	wayposts.name = "Signposts"
+	add_child(wayposts)
+	wayposts.build(world.maker)
 	beacons.set_found(authority.world_state.get("found", []))
 	var stations_root := Node3D.new()
 	stations_root.name = "Stations"
