@@ -143,6 +143,22 @@ func _run() -> void:
 		print("======================================")
 		get_tree().quit()
 		return
+	if args.has("occl"):  # F795: the rock blocker boxes (occlusion culling) on and off, twice
+		var occ := _main.get_node("World/RockOccluders") as RockOccluders
+		while not occ.is_built():
+			await get_tree().process_frame
+		print("  blocker boxes: %d (worked out in %.1f s)" % [occ.box_count(), occ.plan_ms / 1000.0])
+		for round in 2:
+			for on in [true, false]:
+				get_viewport().use_occlusion_culling = on
+				var r := await _measure(3.0)
+				print("  culling %-3s  %6.2f ms  median %5.1f  gpu %5.2f  draws %5.0f  objects %5.0f" % ["on" if on else "off", r.ms, r.median, r.gpu, r.draws, Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)])
+		get_viewport().use_occlusion_culling = true
+		await _hitches(dwarf)  # walking and digging: the bubble round the camera and the holes redo boxes
+		print("  slowest frame of box work: %.1f ms, boxes now %d" % [occ.worst_bubble_ms, occ.box_count()])
+		print("======================================")
+		get_tree().quit()
+		return
 	if args.has("farcut"):  # F795: the most occlusion culling could save: draw nothing past N m (rock hides most of it)
 		var cam := get_viewport().get_camera_3d()
 		var far0 := cam.far

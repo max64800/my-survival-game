@@ -618,6 +618,10 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	world.name = "World"
 	add_child(world)
 	world.setup(seed)
+	var occluders := RockOccluders.new()  # F795: invisible boxes deep in thick rock, so hidden caves aren't drawn
+	occluders.name = "RockOccluders"
+	world.add_child(occluders)
+	occluders.build(world.maker, world)  # worked out on a helper thread; digs shrink them
 	if not world.maker.dungeons.is_empty():
 		var dbuild := DungeonBuild.new()  # the dungeons' root wood rooms, traps and furniture (owner, Nov 19)
 		dbuild.maker = world.maker

@@ -42,6 +42,10 @@ jolt_physics_3d/limits/max_bodies=65536
 threads/count/minimum=3
 threads/count/ratio_over_max=0.2
 
+[rendering]
+
+occlusion_culling/use_occlusion_culling=true
+
 [shader_globals]
 
 see_target={
