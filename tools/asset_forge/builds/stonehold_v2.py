@@ -124,6 +124,22 @@ def _inset(pts, c):
 	return out
 
 
+def _folds(pts):
+	"""True when the outline crosses itself (two of its sides cut through each other)."""
+	def side(a, b, c):
+		return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+	n = len(pts)
+	for i in range(n):
+		p1, p2 = pts[i], pts[(i + 1) % n]
+		for j in range(i + 2, n):
+			if i == 0 and j == n - 1:
+				continue
+			p3, p4 = pts[j], pts[(j + 1) % n]
+			if side(p1, p2, p3) * side(p1, p2, p4) < 0 and side(p3, p4, p1) * side(p3, p4, p2) < 0:
+				return True
+	return False
+
+
 def prism(fr, pts, z, d, m=None, cut=0.03, role="stone"):
 	"""A stone with any outline (wedge stones, stones cut to the doorway's curve), chisel-cut like every other
 	stone (owner, Nov 17: they looked like flat bricks): the front and back faces are the outline pulled in by
@@ -131,9 +147,14 @@ def prism(fr, pts, z, d, m=None, cut=0.03, role="stone"):
 	misbehaved on curved outlines and poked out of the wall), so it never reaches past its outline."""
 	c = cut * K.rng.uniform(0.75, 1.1)
 	inner = _inset(pts, c)
+	while _folds(inner) and c > 0.004:   # F814: a thin sliver (above the arch) gets a smaller chisel cut, never a folded face
+		c *= 0.6
+		inner = _inset(pts, c)
 	n = len(pts)
 	h = d / 2
 	rings = [(inner, -h), (pts, -(h - c)), (pts, h - c), (inner, h)]
+	if _folds(inner):   # a side only millimetres long (beside the keystone): plain straight edges instead of a fold
+		rings = [(pts, -h), (pts, -h / 3), (pts, h / 3), (pts, h)]
 	verts = []
 	for (ring, zz) in rings:
 		for (x, y) in ring:
@@ -249,6 +270,19 @@ def _cut_by_circle(a, b, ya, yb, cy, R, n=24):
 			clean.append(pt)
 	if len(clean) < 3 or K.area(clean) < 0.006:
 		return []
+	# F814 (owner, Nov 23: dark slits where the arch meets the wall): drop the in-between points on the straight
+	# sides (each side was sampled 24 times). Left in, prism()'s chisel inset pushed the points near each corner
+	# past the other side's inset line, so the stone's front face folded over itself and drew dark slits.
+	changed = True
+	while changed and len(clean) > 3:
+		changed = False
+		for i in range(len(clean)):
+			p, q, r = clean[i - 1], clean[i], clean[(i + 1) % len(clean)]
+			cr = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+			if abs(cr) < 0.00002 * math.hypot(r[0] - p[0], r[1] - p[1]):
+				del clean[i]
+				changed = True
+				break
 	return clean
 
 
@@ -363,7 +397,7 @@ def doorway(w=2.0, h=2.0, d=0.3):
 	half_key = (math.pi - 2 * math.asin(max(-1.0, -DOOR_CY / r_out))) / 13 / 2   # ring_stones: 13 wedges
 	kx = r_out * math.sin(half_key)   # the keystone's straight sides
 	_, key_top = courses(w, h, d, circle=(DOOR_CY, r_out + 0.002, kx + 0.002, DOOR_CY + r_out + key_h),
-		back_hole=(DOOR_CY, r_in + 0.04))   # the dark sheet runs behind the ring stones too
+		back_hole=(DOOR_CY, r_in + 0.008))   # the dark sheet runs right up behind the ring stones (F814: no light between them)
 	ring_stones(DOOR_CY, r_in, r_out, d, key_h=key_top - DOOR_CY - r_out - 0.0015)
 	# (no copper bands beside the ring: owner, Nov 17)
 
@@ -1227,7 +1261,7 @@ def gateway(w=4.0, h=4.0, d=0.3):
 	courses(w, h, d, y0=E + 0.006, y1=GATE_SPRING, hole=lambda ya, yb: (-half - 0.004, half + 0.004),
 		back_hole=(-half - 0.015, half + 0.015, 0.02, GATE_SPRING + 0.01), dark_base=True)
 	_, key_top = courses(w, h, d, y0=GATE_SPRING, y1=h - E, circle=(GATE_SPRING, r_out + 0.002, 0.2, GATE_SPRING + r_out + 0.25),
-		back_hole=(GATE_SPRING, r_in + 0.04), dark_base=False)
+		back_hole=(GATE_SPRING, r_in + 0.008), dark_base=False)
 	ring_stones(GATE_SPRING, r_in, r_out, d, n=11, key_h=max(0.05, key_top - GATE_SPRING - r_out - 0.0015), a0=0.0)
 
 
