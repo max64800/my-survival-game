@@ -29,6 +29,7 @@ const SHIELD_ON_GRIP := Transform3D(Basis(Vector3.BACK, -PI / 2.0), DwarfFist.SH
 const SHIELD_TURN := 0.38  ## rad (about 22 degrees), round his forearm
 const SHIELD_TILT := 0.45  ## rad (about 26 degrees), round the grip bar
 const PADDED := "res://assets/textures/armor/kingapron_col.png"  ## his padded leather under the armour
+const PADDED_GLOW := 1.2  ## how much the padded leather lights itself (so it never looks like a black hole in shadow)
 ## Each attack: [weapon set, how long the whole swing takes (s), the move, its name on the sign]. The blow lands at
 ## 0.40 of the swing (DwarfOneSwing.HIT_AT / DwarfGreatSwing), so the wind-up (the green glow) is 0.40 x the time.
 const ATTACKS := {
@@ -107,6 +108,12 @@ static func _padded_mat() -> StandardMaterial3D:
 	m.albedo_color = Color(0.8, 0.8, 0.8)
 	m.uv1_scale = Vector3(3.0, 3.0, 1.0)
 	m.roughness = 0.95
+	# (a soft glow of its own, his ghost light: under the skirt it sat in deep shadow and looked black, like a hole;
+	# round 7, Nov 29, owner: "still missing this part")
+	m.emission_enabled = true
+	m.emission_texture = m.albedo_texture
+	m.emission = Color(1.0, 1.0, 1.0)
+	m.emission_energy_multiplier = PADDED_GLOW
 	return m
 
 
@@ -117,6 +124,7 @@ const LEGS_SHADER := """
 shader_type spatial;
 uniform sampler2D leather : source_color, repeat_enable, filter_linear_mipmap;
 uniform float waist = 0.52;
+uniform float self_glow = 1.2;
 uniform vec3 glow : source_color = vec3(0.55, 1.0, 0.72);
 varying float h;
 void vertex() { h = VERTEX.y; }
@@ -124,7 +132,7 @@ void fragment() {
 	float leg = 1.0 - smoothstep(waist - 0.02, waist + 0.02, h);
 	ALBEDO = mix(vec3(0.05, 0.08, 0.07), texture(leather, UV * 3.0).rgb * 0.8, leg);
 	ROUGHNESS = mix(1.0, 0.95, leg);
-	EMISSION = glow * 0.2 * (1.0 - leg);
+	EMISSION = glow * 0.2 * (1.0 - leg) + texture(leather, UV * 3.0).rgb * 0.8 * self_glow * leg;
 	RIM = 1.0 - leg;
 	RIM_TINT = 0.0;
 }
@@ -139,6 +147,7 @@ static func _legs_padded_mat() -> ShaderMaterial:
 	if ResourceLoader.exists(PADDED):
 		m.set_shader_parameter("leather", load(PADDED))
 	m.set_shader_parameter("waist", WAIST)
+	m.set_shader_parameter("self_glow", PADDED_GLOW)
 	m.set_shader_parameter("glow", GLOW)
 	m.set_meta("page_look", _padded_mat())
 	return m
