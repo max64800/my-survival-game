@@ -29,6 +29,8 @@ const SHIELD_ON_GRIP := Transform3D(Basis(Vector3.BACK, -PI / 2.0), DwarfFist.SH
 const SHIELD_TURN := 0.38  ## rad (about 22 degrees), round his forearm
 const SHIELD_TILT := 0.45  ## rad (about 26 degrees), round the grip bar
 const PADDED := "res://assets/textures/armor/kingapron_col.png"  ## his padded leather under the armour
+const MAIL := "res://assets/textures/armor/kingmail_col.png"  ## his chainmail skirt under the thigh plates (tools/art/make_king_mail.py)
+const MAIL_NRM := "res://assets/textures/armor/kingmail_nrm.png"
 const PADDED_GLOW := 1.2  ## how much the padded leather lights itself (so it never looks like a black hole in shadow)
 ## Each attack: [weapon set, how long the whole swing takes (s), the move, its name on the sign]. The blow lands at
 ## 0.40 of the swing (DwarfOneSwing.HIT_AT / DwarfGreatSwing), so the wind-up (the green glow) is 0.40 x the time.
@@ -89,6 +91,8 @@ func _dress() -> void:
 				mi.material_override = _legs_padded_mat()
 			else:
 				mi.material_override = ghost
+		elif nm.begins_with("armor_legs_underskirt"):
+			mi.material_override = _mail_mat()  # (round 9, Nov 29, owner: "a piece of chainmail just missing" under the thigh plates)
 		elif nm.begins_with("armor_head_hair"):
 			mi.material_override = ghost
 		elif nm.begins_with("armor_head_beard") and not nm.contains("ring"):
@@ -116,6 +120,25 @@ static func _padded_mat() -> StandardMaterial3D:
 	m.emission_texture = m.albedo_texture
 	m.emission = Color(1.0, 1.0, 1.0)
 	m.emission_energy_multiplier = PADDED_GLOW
+	return m
+
+
+## His chainmail skirt: dark iron rings with his brown padding between them. Like the padding it glows a little by
+## itself, or it sits in the skirt's deep shadow and reads as a black hole again.
+static func _mail_mat() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	if ResourceLoader.exists(MAIL):
+		m.albedo_texture = load(MAIL)
+		m.emission_enabled = true
+		m.emission_texture = m.albedo_texture
+		m.emission = Color(1.0, 1.0, 1.0)
+		m.emission_energy_multiplier = PADDED_GLOW * 0.3
+	if ResourceLoader.exists(MAIL_NRM):
+		m.normal_enabled = true
+		m.normal_texture = load(MAIL_NRM)
+	m.albedo_color = Color(0.7, 0.7, 0.7)  # (as dark as his hammered iron)
+	m.metallic = 0.55
+	m.roughness = 0.5
 	return m
 
 
