@@ -412,7 +412,7 @@ _cpz = verts(CP)[0]
 _near = _cpz[(np.abs(_cpz[:, 0]) > 0.06) & (np.abs(_cpz[:, 0]) < 0.26)]
 HEM = float(_near[:, 2].min())
 log("skirt hem", round(HEM, 3))
-LEG_OBJS, LEG_RIV = [], []
+LEG_OBJS, LEG_RIV, LEG_RINGS = [], [], {}
 for side in (1, -1):
 	s_ = "l" if side > 0 else "r"
 	hip, knee = bone_pts("thigh_" + s_)
@@ -453,6 +453,7 @@ for side in (1, -1):
 		if k > 0:  # (the top one's edge is under the skirt)
 			items = [(P[0, j] + dirl(as_[j]) * 0.004 + np.array([0, 0, -0.012]), dirl(as_[j]), 0.008) for j in range(4, NA - 4, 7)]
 			LEG_RIV.append((rivets(f"_thr{k}{side}", items), "thigh_" + s_))
+	LEG_RINGS[s_] = (axis, dirl, as_, Rl, lames)  # (for the padded under-skirt, made with the apron)
 	# knee cop: a dome over the front of the knee, with a round wing out to his side
 	kz0, kz1 = knee[2] + 0.06, knee[2] - 0.05
 	as_k = np.linspace(-2.0, 1.2, 36)  # (from the front-inside, round the outside, to the back-outside)
@@ -722,6 +723,75 @@ _gf = [(i * GY + j, i * GY + j + 1, (i + 1) * GY + j + 1, (i + 1) * GY + j) for 
 _gj, _gi = np.meshgrid(np.arange(GY), np.arange(GZ))
 add("king_apron", _gp, _gf, np.stack([_gj.ravel() / (GY - 1), 1.0 - _gi.ravel() / (GZ - 1)], -1), [0] * len(_gf))
 KAP = make("armor_legs_apron", "king_apron", [M_APRON], thick=0.005, bevel=0.0008)
+# a padded under-skirt round both legs, under the thigh lames (round 8, Nov 29, owner: "there is just a very big piece
+# missing there", seen from low in front: the lames wrap each leg on its own and are open on the inside, so between his
+# legs you looked deep in, at his dark shorts, like into a hole). Seen from above it is the tight loop round both legs'
+# lames (a convex hull), 1.3 cm inside them, so it spans straight across between his legs at the front and back.
+def _hull2(pts):
+	pts = sorted(map(tuple, pts))
+	cr = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+	lo, hi = [], []
+	for q in pts:
+		while len(lo) >= 2 and cr(lo[-2], lo[-1], q) <= 0:
+			lo.pop()
+		lo.append(q)
+	for q in reversed(pts):
+		while len(hi) >= 2 and cr(hi[-2], hi[-1], q) <= 0:
+			hi.pop()
+		hi.append(q)
+	return np.array(lo[:-1] + hi[:-1])
+
+
+def _cast2(poly, c0, d):
+	best = None
+	for i in range(len(poly)):
+		a, e = poly[i], poly[(i + 1) % len(poly)] - poly[i]
+		M = np.array([[d[0], -e[0]], [d[1], -e[1]]])
+		if abs(np.linalg.det(M)) < 1e-12:
+			continue
+		tt, u = np.linalg.solve(M, a - c0)
+		if tt > 0 and -1e-9 <= u <= 1 + 1e-9:
+			best = tt if best is None else min(best, tt)
+	return c0 + d * best
+
+
+def _lame_arc(s_, z):
+	axis, dirl, as_, Rl, lames = LEG_RINGS[s_]
+	ks = [k for k, (z0, z1) in enumerate(lames) if z1 - 0.004 <= z <= z0 + 0.004] or [0 if z > lames[0][0] else len(lames) - 1]
+	R = np.min([Rl[k] for k in ks], axis=0) - 0.013
+	c = np.asarray(axis(z))
+	return np.array([c[:2] + dirl(a)[:2] * r for a, r in zip(as_, R)])
+
+
+_us_top = HEM + 0.06  # (well up under the iron skirt)
+_us_bot = AP_BOT  # (as low as the aprons: from low down you looked up under a shorter one)
+_c0 = np.mean([np.asarray(LEG_RINGS[s][0](_us_top))[:2] for s in LEG_RINGS], axis=0)
+_c0[0] = 0.0
+NZU, KU = 10, 72
+_th = np.linspace(0, 2 * np.pi, KU + 1)
+_up = []
+for z in np.linspace(_us_top, _us_bot, NZU):
+	poly = _hull2(np.vstack([_lame_arc(s, z) for s in LEG_RINGS]))
+	for th in _th:
+		q = _cast2(poly, _c0, np.array([math.sin(th), -math.cos(th)]))  # (th = 0: straight to his front)
+		_up.append((q[0], q[1], z))
+_up = np.array(_up)
+_uf = [(i * (KU + 1) + j, (i + 1) * (KU + 1) + j, (i + 1) * (KU + 1) + j + 1, i * (KU + 1) + j + 1) for i in range(NZU - 1) for j in range(KU)]
+_m0 = (NZU // 2) * (KU + 1) + KU // 4
+_n = np.cross(_up[_m0 + KU + 1] - _up[_m0], _up[_m0 + 1] - _up[_m0])
+if np.dot(_n, np.r_[_up[_m0][:2] - _c0, 0]) < 0:
+	_uf = [tuple(reversed(f)) for f in _uf]
+_ring0 = _up[(NZU // 2) * (KU + 1):(NZU // 2 + 1) * (KU + 1)]
+_L = np.cumsum(np.r_[0, np.linalg.norm(np.diff(_ring0, axis=0), axis=1)])
+_A = np.linspace(0, _us_top - _us_bot, NZU)
+add("king_underskirt", _up, _uf, np.stack([np.tile(_L, NZU) / 0.3, np.repeat(_A, KU + 1) / 0.3], -1), [0] * len(_uf))
+log("underskirt", round(_us_top, 3), round(_us_bot, 3), "front y", round(float(_up[(NZU // 2) * (KU + 1), 1]), 3),
+	"front apron y", round(apron_y(0.0, 0.0), 3))
+KLN = make("armor_legs_underskirt", "king_underskirt", [M_APRON], thick=0.003, bevel=0.0005,
+	outward=lambda c: np.array([c[0] - _c0[0], c[1] - _c0[1], 0.0]))
+copy_bones(KLN, [CP], fn=lambda p: (lambda w: {"pelvis": 1 - w + 1e-3, ("thigh_l" if p[0] > 0 else "thigh_r"): w + 1e-3})(
+	float(np.clip(abs(p[0]) / 0.1, 0, 1))))
+KING += [KLN]
 
 
 def cloth_bones(p):

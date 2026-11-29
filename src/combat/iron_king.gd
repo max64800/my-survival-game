@@ -77,9 +77,11 @@ func _dress() -> void:
 			# his own dwarf body under the armour: only seen in the gaps (joints), as the dark glowing ghost.
 			# His beard, hair and beard rings are the dwarf's: the mist beard replaces them. His feet are inside the iron
 			# sabatons (round 3, Nov 29: they poked through the smoothed toes as pale cracks).
-			if nm.contains("beard") or nm.contains("ring") or nm.contains("hair") or nm.contains("brow") or nm.contains("foot"):
+			# His shorts and pants are under the padded under-skirt (round 8, Nov 29: they poked through it as dark holes).
+			if nm.contains("beard") or nm.contains("ring") or nm.contains("hair") or nm.contains("brow") or nm.contains("foot") \
+					or nm.contains("pants") or nm.contains("shorts"):
 				mi.visible = false
-			elif nm.contains("pants") or nm.contains("shorts") or nm.contains("shirt"):
+			elif nm.contains("shirt"):
 				# padded leather under the plates (round 5, Nov 29, owner: "missing textures underneath": the ghost's
 				# pale rim shone mint-green in the gaps under his skirt)
 				mi.material_override = _padded_mat()
