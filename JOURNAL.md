@@ -16510,3 +16510,15 @@ F750, F795, F751.
 - Another chat asked everyone to pause and commit midway. Claude did, then went on when the owner said "continue".
 
 **Next:** step 3, the great press (ChatGPT picture first).
+
+
+# Iron King look, round 7: the dark strip under the skirt (F981)
+
+**What we did:** The owner circled a dark strip under the banner and leather apron, above the front iron thigh plate, seen from low in front.
+Claude shot a test ray through that spot. It hit the padded leather shorts, sitting deep in the shadow under the skirt. There was no hole; the leather was just so dark it looked like one.
+Fix: the padded leather now glows softly by itself, using its own picture (`PADDED_GLOW` in `src/combat/iron_king.gd`, used by the plain leather and by the legs shader). Now you can see leather there in any light. Published as page version 7.
+
+**Mistakes and hurdles:**
+- The first glow (0.5) was too weak to see, and 2.0 turned the leather orange. 1.2 was the middle that still looked like leather.
+- Claude first wondered if it was another see-through gap like round 6. The test ray showed it was a shadow, not a hole, so no model change was needed.
+- Lesson: when a spot looks "missing" deep under cloth, first check if it is a hole or just shadow. A shadow gets a soft glow; a hole gets new cloth.
