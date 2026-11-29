@@ -139,7 +139,13 @@ document.getElementById("slow").onclick = e => {
 };
 
 // his moves in a sensible order (the file lists them A to Z)
-const ORDER = ["Idle", "Walk", "Run", "Attack 1", "Attack 2", "Attack 3", "Heavy attack", "Block", "Shield bash"];
+const ORDER = ["Idle", "Walk", "Run", "Attack 1", "Attack 2", "Attack 3", "Combo 1-2-3", "Heavy attack", "Block", "Shield bash"];
+// each guard's own names for his moves (round 3: guard 1's second hit is the mace's Attack 3)
+const LABELS = {
+  1: {"Attack 2": "Attack 3"},
+  3: {"Attack 1": "Attack 1: overhead chop", "Attack 2": "Attack 2: side cleave", "Heavy attack": "Heavy: spin"},
+  4: {"Attack 1": "Thrust 1", "Attack 2": "Thrust 2", "Heavy attack": "Heavy: sweep"},
+};
 const draco = new THREE.DRACOLoader();
 draco.setDecoderPath(new URL("draco/", location.href).href);
 const loader = new THREE.GLTFLoader();
@@ -193,7 +199,7 @@ async function showGuard(n) {
     clips = gltf.animations.slice().sort((a, b) => ORDER.indexOf(a.name) - ORDER.indexOf(b.name));
     const keep = move.value;
     move.innerHTML = "";
-    clips.forEach(c => move.add(new Option(c.name, c.name)));
+    clips.forEach(c => move.add(new Option((LABELS[n] || {})[c.name] || c.name, c.name)));
     move.value = clips.some(c => c.name === keep) ? keep : "Idle";
     play(move.value);
     load.hidden = true;

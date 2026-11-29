@@ -17,11 +17,31 @@ const ARMS := {
 	1: ["mace_bronze", "shield_bronze", "kingsguard_mace", "kingsguard_shield"],
 	2: ["sword_bronze", "", "kingsguard_sword", ""],
 	3: ["axe_2h_bronze", "", "kingsguard_greataxe", ""],
-	4: ["spear_bronze", "", "kingsguard_spear", ""],
+	# (round 3, owner Nov 29: "he holds it like a sword": the great maul's two-handed hold, the spear laid on its handle)
+	4: ["mace_2h_bronze", "", "kingsguard_spear", ""],
 }
 
-const SHIELD_TILT := 0.4  ## rad, the shield's top tipped out from his forearm (round its bottom-centre)
-const SHIELD_OUT := 0.04  ## m, the shield pushed out off his forearm
+const SHIELD_TILT := 0.5  ## rad, the shield's top tipped out from his forearm (round its bottom-centre)
+const SHIELD_OUT := 0.07  ## m, the shield pushed out off his forearm
+const SPEAR_BACK := 0.32  ## m, the spear slid back past his rear fist: held a third of the way up, the point well out
+
+## Each guard's own moves (round 3, owner Nov 29, on the 3D page). attacks: weapon -> [[light hits, in combo order],
+## heavy] (DwarfRig.ATTACKS names, read before the player's); walks: false = he only runs; blocks: raises his shield;
+## combo: his light hits always come as one 1-2-3 chain; stance: his great-weapon stance (DwarfRig.great_stance);
+## keep: extra room between his handle and his skin (his plate is thick: DwarfFist.keep_extra).
+const MOVES := {
+	# shield + mace: only Attack 1 and Attack 3 of the mace's four, and his shield up to block
+	1: {attacks = {"mace": [["mace_1", "mace_3"], "smash"]}, walks = false, blocks = true},
+	# sword: the sword's three hits as one combo, never blocks
+	2: {attacks = {"sword": [["ual_1", "ual_2", "ual_3"], "ual_heavy"]}, walks = false, blocks = false, combo = true},
+	# two-handed axe: a real two-handed ready hold (both fists on the handle across his front, the head up by his right
+	# shoulder, the blade forward), then the overhead chop, the side cleave and the heavy spin
+	3: {attacks = {"axe_2h": [["great_chop", "great_slice"], "great_spin"]}, walks = true, blocks = false,
+		stance = {pose = ["Stance", 0.0], handle = Vector3(-0.45, 0.8, 0.4)}, keep = 0.06},
+	# spear: both hands on the shaft, the point forward at chest height; two thrusts, and a heavy sweep all round
+	4: {attacks = {"mace_2h": [["great_shove", "great_shove"], "great_spin"]}, walks = true, blocks = false,
+		stance = {pose = ["Stab", 0.0], to = ["Stab", 0.3], k = 0.7}, keep = 0.06},
+}
 
 var guard := 1
 var dm: DwarfModel
@@ -86,6 +106,10 @@ func _dress() -> void:
 
 func _arm() -> void:
 	var a: Array = ARMS[guard]
+	var m: Dictionary = MOVES[guard]
+	dm.dwarf_rig.attacks = m.attacks
+	dm.dwarf_rig.great_stance = m.get("stance", {})
+	dm.dwarf_rig.fist.keep_extra = m.get("keep", 0.0)
 	dm.set_held(a[0])
 	dm.set_shield(a[1])
 	await get_tree().process_frame
@@ -107,6 +131,8 @@ func _swap_model(g: Node3D, id: String) -> void:
 			# (round 2, owner Nov 29: its top rim sat inside his shoulder plate, the Iron King's old problem: the
 			# shield's top tips out away from his arm, and the whole shield sits a little further out)
 			own.transform *= Transform3D(Basis(Vector3.RIGHT, SHIELD_TILT), Vector3(0, 0, SHIELD_OUT))
+		if id == "kingsguard_spear":
+			own.transform *= Transform3D(Basis(), Vector3(0, -SPEAR_BACK, 0))
 		own.set_meta("guard_own", true)
 		old.get_parent().add_child(own)
 		for mi: MeshInstance3D in own.find_children("*", "MeshInstance3D", true, false):
