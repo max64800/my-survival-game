@@ -38,6 +38,9 @@ const SHIELD_ON_GRIP := Transform3D(Basis(Vector3.BACK, -PI / 2.0), DwarfFist.SH
 ## turned its face, the top stayed upright).
 const SHIELD_TURN := 0.38  ## rad (about 22 degrees), round his forearm
 const SHIELD_TILT := 0.45  ## rad (about 26 degrees), round the grip bar
+## The Greataxe Spin is the dwarf's own spin, and at his size it swept 1.1-1.9 m up: right over a dwarf's head
+## (a dwarf's head is about 0.9 m up). So through the sweep he tips the axe this far down round his hand (rad, 12 deg: the sweep then passes about 0.9 m up).
+const SPIN_DIP := 0.21
 const PADDED := "res://assets/textures/armor/kingapron_col.png"  ## his padded leather under the armour
 const MAIL := "res://assets/textures/armor/kingmail_col.png"  ## his chainmail skirt under the thigh plates (tools/art/make_king_mail.py)
 const MAIL_NRM := "res://assets/textures/armor/kingmail_nrm.png"
@@ -45,7 +48,6 @@ const PADDED_GLOW := 1.2  ## how much the padded leather lights itself (so it ne
 ## The moves' base length (s): IronKing.play sets each stage's speed from it (the move's progress 0..1 through
 ## the wind-up, the hold, the blow at 0.40 and the recovery, IronKingBrain.MOVES' seconds).
 const BASE := 1.0
-const HIT_AT := 0.40  ## the blow lands at 0.40 of a swing (DwarfOneSwing.HIT_AT / DwarfGreatSwing.HIT_AT)
 const HOLD_CREEP := 0.015  ## how far the move still creeps on while he holds the wind-up (so it never looks frozen)
 const TREMBLE := 0.012  ## m (x his size) he shakes while he holds it: the weight of the blow to come
 const SHIELD_MOVES := ["bash", "charge"]  ## the shield glows for these, the weapon for the rest
@@ -73,7 +75,6 @@ var _glow_len := 0.0
 var _run_from := Vector3.ZERO  ## the Shield Charge's / the lunge's start
 var _blow := 0  ## which blow of the combo is swinging (0 = the first)
 var _judge := 0.0  ## s his weapon still hurts this swing
-var _dbg := {}  # DEBUG_KING
 var _hit_now := {}  ## HitShapes already hit by this swing (once each)
 
 
@@ -340,7 +341,7 @@ func _begin(s: Stage, seconds: float) -> void:
 			_start_move(String(m.anim))
 			_rate(float(m.peak), seconds)
 			var tell := IronKingBrain.tell(_o)
-			marks.show_marker(IronKingBrain.marker(_o), float(_o.yaw), tell + float(_o.strike))
+			marks.show_marker(IronKingBrain.marker(_o), tell + float(_o.strike))
 			_glow_t = tell + float(_o.strike)
 			_glow_len = _glow_t
 			Sfx.play("warn_ghost", global_position + Vector3.UP * 2.0, 2.0, 0.7)  # (lower: he is big)
@@ -349,13 +350,9 @@ func _begin(s: Stage, seconds: float) -> void:
 			Sfx.play("warn_ghost_sting", global_position + Vector3.UP * 2.0, 0.0, 0.8)
 		Stage.STRIKE:
 			dm.position = Vector3.ZERO
-			_rate(HIT_AT - float(m.peak) - HOLD_CREEP, seconds)
+			_rate(IronKingBrain.hit_at(_o.what) - float(m.peak) - HOLD_CREEP, seconds)
 			_run_from = global_position
 			_judge = seconds + JUDGE_PAST
-			if OS.get_cmdline_user_args().has("ironhits"):  # DEBUG_KING
-				var wp := dm.hit_shapes.get_part("weapon")
-				var me_d: Dwarf = get_tree().get_first_node_in_group("local_player") as Dwarf
-				print("DEBUG_KING ", _o.what, " weapons=", weapons, " box=", (wp.shape.shape as BoxShape3D).size if wp else "NONE", " at=", wp.area.global_position if wp else Vector3.ZERO, " king=", global_position, " parts=", dm.hit_shapes.parts.map(func(q): return q.name))
 			_hit_now.clear()
 			if dm.hit_shapes:  # (red in F9 while it can hurt)
 				for part: String in m.hurts:
@@ -367,12 +364,12 @@ func _begin(s: Stage, seconds: float) -> void:
 			_blow += 1
 			_start_move(String(m.anim))
 			_rate(float(m.peak) + HOLD_CREEP, seconds)
-			marks.show_marker(IronKingBrain.marker(_o), float(_o.yaw), seconds + float(_o.strike))
+			marks.show_marker(IronKingBrain.marker(_o), seconds + float(_o.strike))
 			_glow_t = seconds + float(_o.strike)
 			_glow_len = _glow_t
 			Sfx.play("warn_ghost_sting", global_position + Vector3.UP * 2.0, 0.0, 0.9)
 		Stage.RECOVER:
-			_rate(1.0 - HIT_AT, seconds)
+			_rate(1.0 - IronKingBrain.hit_at(_o.what), seconds)
 		Stage.NONE:
 			rig.set_swing_rate(1.0)
 			dm.swinging = false
@@ -472,6 +469,7 @@ func revive() -> void:
 
 func _process(delta: float) -> void:
 	busy = maxf(0.0, busy - delta)
+	_dip_axe()
 	if _glow and _glow.is_inside_tree() and dm.dwarf_rig:
 		_glow.global_position = dm.dwarf_rig.grip.global_transform * Vector3(0, 0.6, 0)
 		_shield_glow.global_position = dm.dwarf_rig.shield_grip.global_position
@@ -492,28 +490,12 @@ func _process(delta: float) -> void:
 		Stage.HOLD:  # shaking with the weight of the blow to come
 			dm.position = Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)) * TREMBLE
 		Stage.STRIKE:
-			if _o.has("run"):  # the charge and the lunge: straight down the lane he showed
+			if _o.has("run"):  # the charge, the lunge, the bash's step: straight on the way he faces
 				var k := clampf(1.0 - _left / maxf(float(_o.strike), 0.01), 0.0, 1.0)
 				global_position = _run_from + IronKingBrain.forward(_o) * float(_o.run) * k
 	if _judge > 0.0:
 		_judge -= delta
 		_judge_blow()
-		if OS.get_cmdline_user_args().has("ironhits"):  # DEBUG_KING
-			for pn: String in IronKingBrain.MOVES[_o.what].hurts:
-				var wp := dm.hit_shapes.get_part(pn)
-				if wp == null:
-					continue
-				var fwd := IronKingBrain.forward(_o)
-				var rel := wp.area.global_position - _run_from
-				var ahead := rel.dot(fwd)
-				var side := rel.dot(fwd.cross(Vector3.UP))
-				_dbg[pn + "_ahead"] = maxf(_dbg.get(pn + "_ahead", -99.0), ahead)
-				_dbg[pn + "_sidemin"] = minf(_dbg.get(pn + "_sidemin", 99.0), side)
-				_dbg[pn + "_sidemax"] = maxf(_dbg.get(pn + "_sidemax", -99.0), side)
-				_dbg[pn + "_ymin"] = minf(_dbg.get(pn + "_ymin", 99.0), wp.area.global_position.y - global_position.y)
-			if _judge <= 0.0:
-				print("DEBUG_REACH ", _o.what, " ", _dbg)
-				_dbg.clear()
 	if _left > 0.0:
 		return
 	match stage:
@@ -547,6 +529,46 @@ func _judge_blow() -> void:
 		if mine.touches(hurts, other):
 			_hit_now[other] = true
 			hit.emit(_o, other)
+
+
+var _dip_node: Node3D
+var _dip_base := Transform3D.IDENTITY
+
+
+## The Spin's low sweep (SPIN_DIP): every frame the axe starts from where the clip holds it, then tips down round his
+## hand (eases in through the first part of the blow, back up through the recovery).
+func _dip_axe() -> void:
+	var k := 0.0
+	if _o.get("what", "") == "spin":
+		match stage:
+			Stage.STRIKE: k = clampf(1.0 - _left / maxf(float(_o.strike), 0.01), 0.0, 1.0) * 2.0
+			Stage.RECOVER: k = clampf(_left / maxf(float(_o.recover), 0.01), 0.0, 1.0) * 2.0 - 1.0
+	k = clampf(k, 0.0, 1.0)
+	if k <= 0.0:
+		if _dip_node:
+			if is_instance_valid(_dip_node):
+				_dip_node.transform = _dip_base
+			_dip_node = null
+		return
+	var g := dm.dwarf_rig.grip
+	if _dip_node == null:
+		for n: Node in g.find_children("*", "Node3D", true, false):
+			if n.has_meta("king_own") and (n as Node3D).visible:
+				_dip_node = n
+				_dip_base = _dip_node.transform
+				break
+		if _dip_node == null:
+			return
+	_dip_node.transform = _dip_base
+	var wp := dm.hit_shapes.get_part("weapon") if dm.hit_shapes else null
+	var head: Vector3 = wp.node.global_transform * wp.local.origin if wp else _dip_node.global_transform * Vector3(0, 1, 0)
+	var d := (head - g.global_position).normalized()
+	var axis := d.cross(Vector3.UP)
+	if axis.length() < 0.1:
+		return
+	var turn := Transform3D(Basis(axis.normalized(), -SPIN_DIP * ease(k, -2.0)), Vector3.ZERO)
+	var hand := g.global_position
+	_dip_node.global_transform = Transform3D(Basis.IDENTITY, hand) * turn * Transform3D(Basis.IDENTITY, -hand) * _dip_node.global_transform
 
 
 ## Walking and standing (the dwarf's own walk, played at his speed: m/s in the world).

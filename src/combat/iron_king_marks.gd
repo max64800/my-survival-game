@@ -15,11 +15,12 @@ static var _tex := {}  ## shape -> [edge, fill] ImageTexture
 
 
 ## Draw `mk` (IronKingBrain.marker) for `tell` seconds, then flash. `yaw` = his facing.
-func show_marker(mk: Dictionary, yaw: float, tell: float) -> void:
+## mk: IronKingBrain.marker (its `yaw` points it where the blow really lands).
+func show_marker(mk: Dictionary, tell: float) -> void:
 	var holder := Node3D.new()
 	add_child(holder)
 	holder.global_position = mk.at
-	holder.rotation.y = yaw
+	holder.rotation.y = float(mk.yaw)
 	var size: Vector2 = mk.size
 	var shape := String(mk.shape)
 	var edge := _decal(holder, _shape_tex(shape, mk.get("deg", 0.0))[0], size, 0.9, 1.4)

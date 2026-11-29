@@ -14,7 +14,7 @@ func test_every_attack_is_telegraphed_and_slow() -> void:
 		check(float(m.hold) >= 0.25, "%s holds its wind-up a moment (%.2f s)" % [what, m.hold])
 		check(float(m.strike) >= 0.18, "%s's blow is slower than a dwarf's (%.2f s)" % [what, m.strike])
 		check(float(m.recover) >= 0.8, "%s leaves a heavy recovery to hit back in" % what)
-		check(float(m.peak) < IronKing.HIT_AT - IronKing.HOLD_CREEP, "%s's wind-up tops out before the blow" % what)
+		check(float(m.peak) < IronKingBrain.hit_at(what) - IronKing.HOLD_CREEP, "%s's wind-up tops out before the blow" % what)
 		check(m.anim in ["bash", "smash", "great_chop", "great_spin", "dash", "slash", "sword_dash"], "%s reuses a move the dwarf already has" % what)
 		check(not (m.hurts as Array).is_empty(), "%s hurts with a real part of him (his weapon, shield or body)" % what)
 
@@ -100,11 +100,32 @@ func test_red_marks_only_for_blows_you_cant_block() -> void:
 func test_the_floor_shapes_sit_in_front_of_him() -> void:
 	var b := IronKingBrain.new()
 	var o := b.order("charge", Vector3.ZERO, Vector3(0, 0, -6))
-	check_near(IronKingBrain.marker(o).at.z, -4.0, 0.01, "the lane is drawn where he runs (7 m run + 1 m past you)")
+	var mk := IronKingBrain.marker(o)
+	check(mk.at.z - mk.size.y * 0.5 < -6.5, "the Shield Charge's lane runs on past you")
 	for what: String in ["chop", "slam", "lunge"]:
 		b.phase = IronKingBrain.MOVES[what].phase[0]
-		o = b.order(what, Vector3.ZERO, Vector3(0, 0, -3))  # facing -Z
+		o = b.order(what, Vector3.ZERO, Vector3(0, 0, -3))  # you are straight down -Z
 		check(IronKingBrain.marker(o).at.z < -0.5, "%s's warning is in front of him" % what)
+
+
+## He aims where his weapon really lands (owner Nov 29: the real weapon hit box decides; `ironhits` measured
+## the Greataxe Chop landing 0.9 m to his right): he turns so that spot, and its floor warning, is on you.
+func test_he_aims_where_his_weapon_lands() -> void:
+	var b := IronKingBrain.new()
+	b.phase = IronKingBrain.Phase.AXE
+	var you := Vector3(0, 0, -2.4)
+	var o := b.order("chop", Vector3.ZERO, you)
+	var l: Vector2 = IronKingBrain.MOVES.chop.lands
+	var fwd := IronKingBrain.forward(o)
+	var spot := fwd * l.y + fwd.cross(Vector3.UP) * l.x
+	check(spot.distance_to(you) < 0.2, "the axe lands on you, not beside you (%.2f m off)" % spot.distance_to(you))
+	check(float(o.yaw) > 0.1, "so he faces a little to your left")
+	var mk := IronKingBrain.marker(o)
+	check(absf(mk.at.x) < 0.1, "the lane is drawn straight at you")
+	b.phase = IronKingBrain.Phase.RAGE
+	o = b.order("lunge", Vector3.ZERO, Vector3(0, 0, -4.5))
+	check_near(float(o.run) + float(IronKingBrain.MOVES.lunge.lands.y), 4.5, 0.05, "the lunge steps just far enough to reach you")
+	check(IronKingBrain.hit_at("lunge") < 0.3, "Sword_Dash's stab comes early in its clip")
 
 
 ## The real weapon decides (owner, Nov 29: "every blow must use the real weapon hitbox"): a box touching a hurt

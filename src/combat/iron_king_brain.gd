@@ -29,42 +29,48 @@ enum Act { CHASE, ATTACK, REST, CHANGE }
 ##   arms: what he holds ("shield" = hammer + shield, "axe", "sword").  hurts: his hit shapes that do the hurting
 ##         ("weapon", "shield", "body"; HitShapes parts).  combo: blows in a row (the 2nd's wind-up takes `gap` s).
 ##   run: m he moves forward during the blow (the charge: up to you, `reach` at most).
-##   shape: the floor warning: "wedge" (in front, `deg` wide), "lane" (straight ahead, `wide`), "circle" (round a spot
-##          `ahead` of him), "ring" (all round him). reach: m.  parry "roll" = it can't be blocked: its mark is RED.
+##   hit: how far through the move the blow lands (the dwarf's swings: 0.40; Sword_Dash stabs at 0.215, the spin's
+##        circle ends at 0.60). Measured with `ironhits` (DEBUG_REACH), Nov 29.
+##   lands: where his hurting part really is when the blow lands, from where he stood (m, x = to his right, y = ahead;
+##          a run adds to `ahead`). He turns so THIS spot is on you, not his nose (the axe lands 0.9 m to his right).
+##   shape: the floor warning, drawn round where it really lands: "wedge" (`deg` wide, `reach` long), "lane" (`wide`,
+##          from him to `reach` past the landing spot), "circle" (`reach` round the landing spot), "ring" (all round
+##          him, `reach`).  parry "roll" = it can't be blocked: its mark is RED.
 const MOVES := {
 	"bash": {name = "Shield Bash", phase = [Phase.GUARD], arms = "shield", anim = "bash", peak = 0.30,
-		windup = 0.55, hold = 0.45, strike = 0.22, recover = 0.85, hurts = ["shield"],
-		shape = "wedge", reach = 3.2, deg = 80.0, ahead = 0.0, damage = 20, type = "blunt", push = 3.0, parry = "any",
-		want = [0.0, 3.0]},
+		windup = 0.55, hold = 0.45, strike = 0.22, recover = 0.85, run = 1.0, hurts = ["shield"], lands = Vector2(0.4, 0.85),
+		shape = "wedge", reach = 2.6, deg = 80.0, damage = 20, type = "blunt", push = 3.0, parry = "any",
+		want = [0.6, 2.2]},
 	"charge": {name = "Shield Charge", phase = [Phase.GUARD], arms = "shield", anim = "dash", peak = 0.10,
 		windup = 0.5, hold = 0.75, strike = 0.8, recover = 1.0, hurts = ["shield", "body"],
-		shape = "lane", reach = 8.0, wide = 1.8, ahead = 0.0, damage = 30, type = "blunt", kd = true, parry = "roll",
+		lands = Vector2(-0.35, 1.5), shape = "lane", reach = 0.5, wide = 1.8, run_max = 8.0, damage = 30, type = "blunt", kd = true, parry = "roll",
 		want = [5.0, 12.0]},
 	"slam": {name = "Hammer Slam", phase = [Phase.GUARD], arms = "shield", anim = "smash", peak = 0.30,
 		windup = 0.7, hold = 0.65, strike = 0.18, recover = 1.25, hurts = ["weapon"],
-		shape = "circle", reach = 1.3, ahead = 2.3, damage = 35, type = "blunt", kd = true,
-		parry = "shield", want = [0.0, 4.0]},
+		lands = Vector2(0.0, 3.2), shape = "circle", reach = 1.3, damage = 35, type = "blunt", kd = true,
+		parry = "shield", want = [2.6, 4.0]},
 	"chop": {name = "Greataxe Chop", phase = [Phase.AXE], arms = "axe", anim = "great_chop", peak = 0.31,
 		windup = 0.6, hold = 0.45, strike = 0.2, recover = 1.0, hurts = ["weapon"],
-		shape = "lane", reach = 4.6, wide = 1.4, ahead = 0.4, damage = 40, type = "slash", parry = "any",
-		want = [0.0, 4.5]},
+		hit = 0.41, lands = Vector2(0.9, 2.3), shape = "lane", reach = 0.7, wide = 1.4, damage = 40, type = "slash",
+		parry = "any", want = [1.6, 3.0]},
 	"spin": {name = "Greataxe Spin", phase = [Phase.AXE], arms = "axe", anim = "great_spin", peak = 0.31,
 		windup = 0.7, hold = 0.6, strike = 0.45, recover = 1.0, hurts = ["weapon"],
-		shape = "ring", reach = 4.0, ahead = 0.0, damage = 30, type = "slash", parry = "shield",
-		want = [0.0, 3.8]},
+		hit = 0.60, lands = Vector2.ZERO, shape = "ring", reach = 3.0, damage = 30, type = "slash", parry = "shield",
+		want = [1.0, 2.8]},
 	# Phase 3, the sword (owner Nov 29: one-handed but big; two quick side slashes, then a stepping lunge).
 	"slash": {name = "Sword Slashes", phase = [Phase.RAGE], arms = "sword", anim = "slash", peak = 0.25,
 		windup = 0.45, hold = 0.25, strike = 0.18, recover = 0.9, combo = 2, gap = 0.4, hurts = ["weapon"],
-		shape = "wedge", reach = 3.4, deg = 150.0, ahead = 0.0, damage = 25, type = "slash", parry = "any",
-		want = [0.0, 3.2]},
-	"lunge": {name = "Sword Lunge", phase = [Phase.RAGE], arms = "sword", anim = "sword_dash", peak = 0.20,
-		windup = 0.5, hold = 0.3, strike = 0.3, recover = 1.0, run = 2.2, hurts = ["weapon"],
-		shape = "lane", reach = 3.0, wide = 1.3, ahead = 0.0, damage = 35, type = "pierce", parry = "any",
-		want = [2.5, 5.5]},
+		lands = Vector2(0.0, 1.5), shape = "wedge", reach = 2.5, deg = 150.0, damage = 25, type = "slash", parry = "any",
+		want = [0.4, 2.2]},
+	"lunge": {name = "Sword Lunge", phase = [Phase.RAGE], arms = "sword", anim = "sword_dash", peak = 0.16,
+		windup = 0.5, hold = 0.3, strike = 0.3, recover = 1.0, run = 2.2, run_max = 3.2, hurts = ["weapon"],
+		hit = 0.215, lands = Vector2(0.3, 1.8), shape = "lane", reach = 0.6, wide = 1.3, damage = 35, type = "pierce",
+		parry = "any", want = [2.0, 5.0]},
 	# He breaks into ghost bubbles, gathers RUSH_FROM m from you, then lunges at once (a short tell).
-	"rush": {name = "Fade and Rush", phase = [Phase.RAGE], arms = "sword", anim = "sword_dash", peak = 0.20,
-		windup = 0.35, hold = 0.25, strike = 0.3, recover = 1.0, fade = 1.0, run = 2.2, hurts = ["weapon"],
-		shape = "lane", reach = 3.0, wide = 1.3, ahead = 0.0, damage = 35, type = "pierce", parry = "any",
+	"rush": {name = "Fade and Rush", phase = [Phase.RAGE], arms = "sword", anim = "sword_dash", peak = 0.16,
+		windup = 0.35, hold = 0.25, strike = 0.3, recover = 1.0, fade = 1.0, run = 2.2, run_max = 3.2, hurts = ["weapon"],
+		hit = 0.215, lands = Vector2(0.3, 1.8), shape = "lane", reach = 0.6, wide = 1.3, damage = 35, type = "pierce",
+		parry = "any",
 		want = [0.0, 30.0]},
 }
 const ORDERS := {Phase.GUARD: ["bash", "slam", "charge"], Phase.AXE: ["chop", "spin"], Phase.RAGE: ["slash", "lunge"]}
@@ -179,7 +185,7 @@ static func phase_for(h: float) -> Phase:
 func order(what: String, me: Vector3, target: Vector3) -> Dictionary:
 	var m: Dictionary = MOVES[what]
 	_uid += 1
-	var o := {uid = _uid, what = what, phase = phase, pos = me, yaw = _yaw_to(me, target),
+	var o := {uid = _uid, what = what, phase = phase, pos = me, yaw = 0.0,
 		windup = float(m.windup), hold = float(m.hold), strike = float(m.strike), recover = float(m.recover),
 		fade = float(m.get("fade", 0.0))}
 	if what == "rush":  # (he gathers RUSH_FROM m from you, on the side he came from)
@@ -187,11 +193,15 @@ func order(what: String, me: Vector3, target: Vector3) -> Dictionary:
 		back = back.normalized() if back.length() > 0.1 else Vector3.BACK
 		o.from = me
 		o.pos = target + back * RUSH_FROM
-		o.yaw = _yaw_to(o.pos, target)
-	if what == "charge":  # (he runs right up to you, never more than the lane)
-		o.run = clampf(me.distance_to(target) + 1.0, 3.0, float(m.reach))
+	var dist := (target - Vector3(o.pos)) * Vector3(1, 0, 1)
+	if what == "charge":  # (he runs right up to you and his shield goes 1 m past you, never more than run_max)
+		o.run = clampf(dist.length() + 1.0 - float(m.lands.y), 3.0, float(m.run_max))
+	elif m.has("run_max"):  # (the lunge: he steps just far enough that the stab lands on you)
+		o.run = clampf(dist.length() - float(m.lands.y), 0.8, float(m.run_max))
 	elif m.has("run"):
 		o.run = float(m.run)
+	# He turns so the spot his weapon really lands on is on you (owner Nov 29: the real weapon hit box decides).
+	o.yaw = _yaw_to(o.pos, target) + aim_turn(what, float(o.get("run", 0.0)))
 	if m.has("combo"):
 		o.combo = int(m.combo)
 		o.gap = float(m.gap)
@@ -237,7 +247,28 @@ static func forward(o: Dictionary) -> Vector3:
 	return Vector3(-sin(float(o.yaw)), 0.0, -cos(float(o.yaw)))
 
 
-## Where the blow's floor marker sits: its middle, size (m: x across, y along), shape.
+## How far he turns left so a blow landing to his right lands on you (radians).
+static func aim_turn(what: String, run: float) -> float:
+	var l: Vector2 = MOVES[what].get("lands", Vector2.ZERO)
+	if l.length() < 0.05:
+		return 0.0
+	return atan2(l.x, l.y + run)
+
+
+## The way from him to where his blow lands (yaw, dir) and how far (m).
+static func aim(o: Dictionary) -> Dictionary:
+	var run := float(o.get("run", 0.0))
+	var l: Vector2 = MOVES[o.what].get("lands", Vector2.ZERO)
+	var yaw := float(o.yaw) - aim_turn(o.what, run)
+	return {yaw = yaw, dir = Vector3(-sin(yaw), 0.0, -cos(yaw)), far = Vector2(l.x, l.y + run).length()}
+
+
+## How far through the move its blow lands (the clip's share).
+static func hit_at(what: String) -> float:
+	return float(MOVES[what].get("hit", 0.40)) if MOVES.has(what) else 0.40
+
+
+## Where the blow's floor marker sits: its middle, size (m: x across, y along), shape, and which way it points (yaw).
 static func marker(o: Dictionary) -> Dictionary:
 	var mk := _marker(o)
 	mk.red = unblockable(o.what)
@@ -246,24 +277,24 @@ static func marker(o: Dictionary) -> Dictionary:
 
 static func _marker(o: Dictionary) -> Dictionary:
 	var m: Dictionary = MOVES[o.what]
-	var fwd := forward(o)
+	var a := aim(o)
 	var reach := float(m.reach)
+	var pos: Vector3 = o.pos
 	match String(m.shape):
 		"lane":
-			var lane := float(o.get("run", 0.0)) + (1.0 if o.what == "charge" else reach)
-			return {shape = "lane", at = o.pos + fwd * (float(m.ahead) + lane * 0.5), size = Vector2(float(m.wide), lane + float(m.ahead)), grow_from = o.pos}
+			var lane := float(a.far) + reach
+			return {shape = "lane", at = pos + a.dir * (lane * 0.5), size = Vector2(float(m.wide), lane), grow_from = pos, yaw = a.yaw}
 		"circle":
-			return {shape = "circle", at = o.pos + fwd * float(m.ahead), size = Vector2.ONE * reach * 2.0}
+			return {shape = "circle", at = pos + a.dir * float(a.far), size = Vector2.ONE * reach * 2.0, yaw = a.yaw}
 		"wedge":
-			return {shape = "wedge", at = o.pos, size = Vector2.ONE * reach * 2.0, deg = float(m.deg)}
-	return {shape = "circle", at = o.pos, size = Vector2.ONE * reach * 2.0}
+			return {shape = "wedge", at = pos, size = Vector2.ONE * reach * 2.0, deg = float(m.deg), yaw = a.yaw}
+	return {shape = "circle", at = pos, size = Vector2.ONE * reach * 2.0, yaw = a.yaw}
 
 
 ## Phase 3: where the ghost-fire ring is left (where the sword lands).
 static func ring_spot(o: Dictionary) -> Vector3:
-	if o.has("run"):
-		return o.pos + forward(o) * (float(o.run) + 1.8)
-	return o.pos + forward(o) * 2.2
+	var a := aim(o)
+	return Vector3(o.pos) + a.dir * float(a.far)
 
 
 static func _yaw_to(me: Vector3, target: Vector3) -> float:
