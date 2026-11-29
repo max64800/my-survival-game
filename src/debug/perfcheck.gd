@@ -143,6 +143,18 @@ func _run() -> void:
 		print("======================================")
 		get_tree().quit()
 		return
+	if args.has("farcut"):  # F795: the most occlusion culling could save: draw nothing past N m (rock hides most of it)
+		var cam := get_viewport().get_camera_3d()
+		var far0 := cam.far
+		for round in 2:
+			for far in [far0, 60.0, 40.0, 25.0]:
+				cam.far = far
+				var r := await _measure(3.0)
+				print("  view %3.0f m  %6.2f ms  median %5.1f  gpu %5.2f  draws %5.0f  objects %5.0f" % [far, r.ms, r.median, r.gpu, r.draws, Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)])
+		cam.far = far0
+		print("======================================")
+		get_tree().quit()
+		return
 	if args.has("quick"):  # only "everything on" + walking and digging (for before/after checks of one fix)
 		await _hitches(dwarf)
 		print("======================================")
