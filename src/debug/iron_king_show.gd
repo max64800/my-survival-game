@@ -24,6 +24,7 @@ var _count := 0
 var _rounds := 0
 var _shots := ""
 var _movie := false
+var _anim := ""  ## `ironanim=<folder>`: record every attack into a 3D file with animations (IronKingAnimExport), then quit
 var _export := ""  ## `ironexport=<folder>`: save him as a 3D file (iron_king.gltf) for the owner's 3D page, then quit
 
 
@@ -36,6 +37,8 @@ func _ready() -> void:
 			_export = a.trim_prefix("ironexport=")
 		if a == "ironmovie":
 			_movie = true
+		if a.begins_with("ironanim="):
+			_anim = a.trim_prefix("ironanim=")
 	_run.call_deferred()
 
 
@@ -82,6 +85,14 @@ func _run() -> void:
 	print("IRON_KING_SHOW ready")
 	if _export != "":
 		_save_3d.call_deferred()
+	if _anim != "":
+		set_process(false)
+		await get_tree().create_timer(1.5).timeout
+		var rec := IronKingAnimExport.new()
+		rec.king = _king
+		rec.out_dir = _anim
+		add_child(rec)
+		rec.run()
 
 
 ## The 3D page: only what you can see (hidden stand-ins and the dwarf's own beard are left out), standing still.
