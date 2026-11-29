@@ -691,6 +691,36 @@ def apron_y(x, z):
 
 
 cloth("king_apron", AP_TOP, AP_BOT, 0.15, 0.16, apron_y, 0.03, rips=0, folds=3, fold_amp=0.006, NX=16, NZ=16)
+
+
+# round 6, Nov 29 (owner: "still has some missing textures", seen from his side under the skirt): the front apron only
+# closes the front, so from the side you looked under the skirt, between his legs, out to the floor behind him. Now a
+# back apron, and a leather panel from the front apron to the back one in the middle between his legs.
+def back_of_armour(x, z):
+	hit = ARMOUR_BVH.ray_cast(Vector((x, 1.0, z)), Vector((0, -1.0, 0)), 2.0)
+	return hit[0].y if hit[0] is not None else 0.2
+
+
+def back_apron_y(x, z):
+	return back_of_armour(x, HEM + 0.03) - 0.008 - 0.012  # (just inside the skirt's back edge; folds push it 1.2 cm back)
+
+
+cloth("king_apron", AP_TOP, AP_BOT, 0.15, 0.16, back_apron_y, 0.03, rips=0, folds=3, fold_amp=0.006, NX=16, NZ=16)
+_lv = verts(LEGP)[0]
+_lv = _lv[(_lv[:, 2] < AP_TOP) & (_lv[:, 2] > AP_BOT)]
+log("legs inner x", round(float(np.abs(_lv[:, 0]).min()), 3) if len(_lv) else None)
+_yf, _yb = apron_y(0.0, 0.0) + 0.02, back_apron_y(0.0, 0.0) - 0.02  # (1 cm+ off both aprons: no shimmer)
+GY, GZ = 10, 12
+_gp = []
+for i in range(GZ):
+	s = i / (GZ - 1)
+	for j in range(GY):
+		t = j / (GY - 1)
+		sag = 0.015 * np.sin(np.pi * t)  # (its bottom edge hangs a little lower in the middle, like leather does)
+		_gp.append((0.004 * np.sin(np.pi * t * 3 + s * 2), _yf + (_yb - _yf) * t, AP_TOP + (AP_BOT - sag - AP_TOP) * s))
+_gf = [(i * GY + j, i * GY + j + 1, (i + 1) * GY + j + 1, (i + 1) * GY + j) for i in range(GZ - 1) for j in range(GY - 1)]
+_gj, _gi = np.meshgrid(np.arange(GY), np.arange(GZ))
+add("king_apron", _gp, _gf, np.stack([_gj.ravel() / (GY - 1), 1.0 - _gi.ravel() / (GZ - 1)], -1), [0] * len(_gf))
 KAP = make("armor_legs_apron", "king_apron", [M_APRON], thick=0.005, bevel=0.0008)
 
 
