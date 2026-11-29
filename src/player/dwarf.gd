@@ -58,6 +58,7 @@ var camera: Camera3D
 var input_enabled := true
 var is_local := true  ## false = a friend's dwarf, moved by the network
 var color_index := 0  ## which shirt color (0 = host)
+var face := ""  ## (F737) which of the 4 heads (DwarfFace), set by main.gd before he is added; "" = the default
 var fight: DwarfFight
 ## For tests and robots: move/jump without a keyboard. (x = right, y = back, like the keys.)
 var bot_move := Vector2.ZERO
@@ -139,6 +140,7 @@ func _ready() -> void:
 	add_child(shape)
 	model = DwarfModel.new()
 	model.tunic = DwarfModel.TUNICS[color_index % DwarfModel.TUNICS.size()]
+	model.face = face
 	add_child(model)
 	model.swing_impact.connect(_on_swing_impact)
 	model.reacted.connect(func(what: String, duration: float):

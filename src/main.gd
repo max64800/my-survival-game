@@ -42,6 +42,7 @@ var _menu: Node
 var world_file := ""  ## the save file of the world being played (F87)
 var world_name := ""
 var player_slots := {1: 0}
+var player_faces := {}  ## (F737) peer id -> the face that friend picked (DwarfFace), as the host approved it
 var _monsters := true
 var _saving := true  ## off for robot test runs
 var _autosave := 300.0
@@ -64,6 +65,7 @@ func _ready() -> void:
 	session.name = "Session"
 	add_child(session)
 	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.connected_to_server.connect(_send_hello)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
 	session.connection_failed.connect(_on_connection_failed)
@@ -881,6 +883,7 @@ func _spawn_dwarf(peer_id: int, pos: Vector3, local: bool) -> Dwarf:
 	d.peer_id = peer_id
 	d.is_local = local
 	d.color_index = player_slots.get(peer_id, 0)
+	d.face = DwarfFace.mine() if local else player_faces.get(peer_id, "happy")
 	d.set_multiplayer_authority(peer_id)
 	players_root.add_child(d)
 	d.global_position = pos
@@ -945,17 +948,38 @@ func _on_peer_connected(id: int) -> void:
 	get_tree().paused = false  # a friend came in: a paused world starts again (F239)
 	if not multiplayer.is_server() or world == null:
 		return
+	# (F737) wait for the friend's hello with the face they picked before making their dwarf (the body is built once,
+	# when he appears). A game that never says hello still gets in after a moment, as face 1.
+	get_tree().create_timer(5.0).timeout.connect(func(): _admit(id, "happy"))
+
+
+## Friend → host, as soon as they are connected: "this is the face I picked" (request; the host approves in _admit).
+func _send_hello() -> void:
+	_hello.rpc_id(1, DwarfFace.mine())
+
+
+@rpc("any_peer", "reliable")
+func _hello(face: String) -> void:
+	if multiplayer.is_server():
+		_admit(multiplayer.get_remote_sender_id(), face)
+
+
+## Host: let a friend in with their face (checked: only one of the 4 faces), and tell everyone.
+func _admit(id: int, face: String) -> void:
+	if player_slots.has(id) or world == null or not id in multiplayer.get_peers():
+		return  # already in (the hello came before the timer), or gone again
+	player_faces[id] = DwarfFace.valid(face)
 	player_slots[id] = _free_slot()
 	var others := []
 	for d in players_root.get_children():
 		if d is Dwarf:  # dig sparkles live here too for a moment
-			others.append([d.peer_id, d.global_position])
+			others.append([d.peer_id, d.global_position, d.face])
 	var snap := authority.snapshot()
 	snap.layout = CaveMaker.layout  # the friend must make the same caves (F211)
 	_welcome.rpc_id(id, seed, snap, others, player_slots)
 	var pos := _spawn_spot(id)
 	var puppet := _spawn_dwarf(id, pos, false)
-	_player_joined.rpc(id, pos, player_slots)
+	_player_joined.rpc(id, pos, player_slots, player_faces[id])
 	var friend := authority.add_player(id, puppet)
 	var slot: int = player_slots[id]
 	if _loaded.get("players", {}).has(slot):
@@ -1009,13 +1033,15 @@ func _welcome(p_seed: int, snap: Dictionary, others: Array, slots: Dictionary) -
 	_close_menu()
 	start_game(p_seed, snap)
 	for o in others:
+		player_faces[o[0]] = DwarfFace.valid(String(o[2]) if o.size() > 2 else "happy")
 		_spawn_dwarf(o[0], o[1], false)
 
 
 ## Host → everyone: a friend arrived.
 @rpc("authority", "reliable")
-func _player_joined(id: int, pos: Vector3, slots: Dictionary) -> void:
+func _player_joined(id: int, pos: Vector3, slots: Dictionary, face: String) -> void:
 	player_slots = slots
+	player_faces[id] = DwarfFace.valid(face)
 	if id == multiplayer.get_unique_id() or players_root == null or players_root.has_node("Dwarf_%d" % id):
 		return
 	_spawn_dwarf(id, pos, false)

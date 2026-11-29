@@ -19,6 +19,7 @@ var tunic := TUNIC
 ## "quaternius" (an older CC0 test model from assets/art_candidates). Command line: -- art=shapes
 static var art := "dwarf"
 var dwarf_rig: DwarfRig
+var face := ""  ## (F737) which head this dwarf wears (DwarfFace); "" = the rig's own default (a test's face=)
 const RIG_PATH := "res://assets/art_candidates/quaternius_adventurer.glb"
 var rig: Node3D
 var anim: AnimationPlayer
@@ -382,6 +383,8 @@ func react(what: String, duration := -1.0) -> void:
 func _build_dwarf_rig() -> void:
 	dwarf_rig = DwarfRig.new()
 	dwarf_rig.name = "Rig"
+	if face != "":
+		dwarf_rig.face = face
 	add_child(dwarf_rig)
 	dwarf_rig.build(tunic)
 	_hand = dwarf_rig.grip  # (the rig turns it in the fist per tool and animation: DwarfRig.GRIPS)

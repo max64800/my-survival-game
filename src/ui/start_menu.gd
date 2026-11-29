@@ -79,6 +79,7 @@ func _ready() -> void:
 	_worlds_box.add_theme_constant_override("separation", 6)
 	pv.add_child(_worlds_box)
 	UiKit.divider(pv)
+	_make_face_picker(pv)
 	var big := HBoxContainer.new()
 	big.add_theme_constant_override("separation", 12)
 	pv.add_child(big)
@@ -283,6 +284,36 @@ func _delete_confirmed() -> void:
 func set_status(text: String) -> void:
 	if _status:
 		_status.text = text
+
+
+## (F737, owner Nov 29) "Your Dwarf": one picture button per face, only one pressed at a time. The game remembers the
+## last one (DwarfFace), so it counts for a new world, joining a friend and playing a saved world.
+func _make_face_picker(parent: Node) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	parent.add_child(row)
+	var l := UiKit.label(row, "Your Dwarf", 18, UiKit.AMBER)
+	l.custom_minimum_size.x = 110
+	var group := ButtonGroup.new()
+	var mine := DwarfFace.mine()
+	for f in DwarfRig.FACES:
+		var b := UiKit.dark_button(Button.new(), 14)
+		b.name = "Face_" + f
+		b.toggle_mode = true
+		b.button_group = group
+		b.text = DwarfFace.NAMES[f]
+		b.icon = DwarfFace.portrait(f)
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.custom_minimum_size = Vector2(108, 128)
+		b.button_pressed = f == mine
+		var face: String = f
+		b.toggled.connect(func(on: bool):
+			if on:
+				DwarfFace.remember(face))
+		row.add_child(b)
 
 
 func _seed() -> int:
