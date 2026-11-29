@@ -1751,6 +1751,12 @@ def build(body_objs, fast=False, log=print):
 		cols = cols * (1 - 0.12 * scalp[:, None])  # (a faint grey shadow where the hair was shaved)
 		dot = np.array(cs.lin((0.17, 0.15, 0.14))) / 0.74  # (round 3, owner: "the dots are white, barely visible, make them black")
 		cols = cols * (1 - 0.8 * STUBBLE[:, None] * scalp[:, None]) + dot[None, :] * (0.8 * STUBBLE * scalp)[:, None]
+	if FACE.get("ao_dark") and FACE.get("short_back"):
+		# (F737 face 3 round 6, owner: "back of the neck is dark": the cavity shade counts the neck under the skull as a deep
+		# hole and paints it near-black; seen from behind and above it showed as a dark band over the collar. The skin
+		# there is painted lighter to make up for it.)
+		nape = np.clip((-0.05 - hv) / 0.03, 0, 1) * np.clip((0.02 - hw) / 0.03, 0, 1) * (1 - soft)
+		cols = cols * (1 + 0.6 * nape[:, None])
 	log(f"HEAD hard lines on {int((ink > 0.5).sum())} hair points; dark creases on {int((soft * deep > 0.5).sum())}")
 	at = me.color_attributes.new("tint", "FLOAT_COLOR", "POINT")
 	at.data.foreach_set("color", np.concatenate([cols, np.ones((len(cols), 1))], 1).ravel())
