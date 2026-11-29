@@ -16841,3 +16841,77 @@ There are 3 phases, and it has to be co-op ready.
 - Found: the finished game is 3.5 GB. Worth checking before Steam.
 
 **Left:** the real measurement on a quiet PC.
+
+
+# Nov 29: old mineshaft tunnels (F983)
+
+## What we did
+- About 1 in 4 cave tunnels (31% on seed 42, 21% on seed 7) is now an old dwarf mineshaft:
+  - a flat floor, straight walls and a flat-ish roof (a new tunnel kind called `MINE`);
+  - a timber frame every ~4 m (some cracked, some fallen);
+  - mining junk from models we already had;
+  - now and then a crate or cart you can search.
+- Each world has 2 ladder shafts (a new kind called `SHAFT`). Each one is a square hole that links a high mineshaft to a lower tunnel, with a root-wood ladder on one wall. They're shortcuts; the normal way round still exists.
+- 4 new models, all made by Blender script in the workbench style: a mine frame, a cracked frame, a fallen frame and a shaft collar.
+- Nothing the world grows (crystals, roots, plants, rocks, water, vines) gets placed inside a mineshaft. A test checks this.
+- A new robot, `shaftcheck`, takes pictures inside mineshafts and then climbs every ladder shaft.
+- New code: `src/world/mineshaft_field.gd`, `src/debug/shaftcheck.gd` and `tests/test_mineshafts.gd`. Changed: `cave_maker.gd`.
+- Choices are written in `docs/design/2026-11-29-mineshaft-tunnels-decisions.md`.
+
+## Mistakes and hurdles (and fixes)
+- **Almost every frame was thrown out at first.** Where tunnel pieces overlapped, the soft blend made the walls bulge, so frames had no wall to stand on. Fixed in two steps:
+  1. Mine pieces now join each other with a tight 0.8 m blend.
+  2. Each frame measures the real floor and roof, then stretches (0.85-1.4 times) to touch the roof.
+- **Only 1 ladder shaft per world.** The good spots were 12-16 m to the side, but I only searched up to 12 m. I widened the search.
+- **Junk landed in side openings** instead of in the tunnel. Fixed: junk must stand inside the mineshaft.
+- **The robot walked past the ladder.** The bottom tunnel stub poked out past the ladder wall. The stub now ends at the wall, so you walk straight into the ladder.
+- **The dwarf slid off the ladder sideways.** Fixed: standing anywhere in the shaft counts as being on the ladder.
+- **The robot reported failures that weren't real.** There were three causes:
+  - Its "made it to the top" check was too strict.
+  - It kept walking after it got out, then fell off a ledge.
+  - The game's own start-up moved the dwarf back after the robot's teleport. Fixed by waiting 8 s first.
+- **Two scripted text edits failed** because of tab depth. I now check the exact spaces first (`cat -A`).
+- **Three test_authority checks failed.** None of them came from mineshafts:
+  - The stone dig test picked rock 6 m deep. Digging that deep frees too few bits of rock to drop a stone. The test now picks rock just under the surface.
+  - The vine test picked a vine 25 m from the start, where the world isn't loaded yet, so it read as air and couldn't regrow. It now picks the vine nearest the start.
+  - The sword test (`test_needs_pickaxe_selected`) is an older failure, already in the journal. It's not mine.
+- Other chats were running big test suites. So that the PC wouldn't run out of memory again (Nov 28), I ran the tests one file at a time.
+
+
+## 2026-11-29 — The Iron King's moves in a 3D page you can turn (F981)
+
+**What we did:** The owner wanted to *see* the King's new attacks. First a picture page, then a video page with a
+button for each attack. The owner said: "Again, you're showing me videos. I want to turn him around in 3D, like the
+dwarf pages." So Claude built a recorder, `src/debug/iron_king_anim_export.gd`. It runs inside the real game
+(start words `ironking ironanim=<folder>`, run with `--fixed-fps 30`). It plays every attack and phase change once
+and writes down each frame:
+- every bone
+- every hard piece (hammer, shield, axe, broken halves)
+- what is shown or hidden
+- the 3 glow lights
+
+Then it saves one 3D file with 10 animations. The page plays them with buttons, slow motion, a timeline you can drag,
+and camera views. It draws the floor warning shapes and fire rings from the game's own numbers.
+
+**Mistakes and hurdles:**
+- **Videos first, when the owner wanted 3D.** The owner had asked to "see the animations", and the dwarf pages
+  already had 3D. Claude should have offered the 3D page right away.
+- **Video colour format (Claude):** the first clips used a colour setting that some browsers won't play. Claude
+  re-made them in the normal one.
+- **47 MB file:** the first 3D file held 28 pieces that never show. Claude now leaves them out, which brought it to 34 MB.
+- **A download tool was blocked:** Claude tried to download a 3D packing tool (npx). The safety check said no, so a
+  small Python script cut the file into parts instead.
+- **He was lying in the air (Claude):** in the first 3D page the King floated about 1 m up with squashed legs, and
+  looked tipped over. Cause: Godot fixes some bones *after* the normal pose (feet planting and other fixes). The
+  recorder read the bones before those fixes. The dwarf recorder already waits for the skeleton's "done updating"
+  signal (`skeleton_updated`), and the King's recorder now does the same. Claude found it by doing the bone maths
+  by hand in Python: the file stood upright, but the feet were at 0.94 m.
+- **Wrong page on screen (Claude):** another chat's web server was already using port 8765, so Claude's test
+  picture showed that chat's dwarf face page. Claude switched to a free port.
+- **The page host only serves text and pictures:** `.gltf` and `.bin` files were refused. The 3D description is now
+  `king.json`, and the shapes are 4 text parts (base64) that the page turns back into data.
+- **Pale floor:** three.js read the dark floor colour as a "raw light" number, so it looked almost white. Fixed by
+  converting the colour first.
+
+**Known gaps in the page:** the broken shield halves show as whole shields, because the game's cut shader can't go
+into the file. The ghost mist and the weapon trail are missing too.
