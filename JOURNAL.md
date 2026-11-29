@@ -16659,3 +16659,26 @@ Fix: the padded leather now glows softly by itself, using its own picture (`PADD
 - A full-folder `find` on OneDrive took over 2 minutes; I stopped it and made the skeleton file fresh with `dwarf_skeleton_dump.gd`.
 - Four dwarfs are ~72 MB of page data, more than one publish takes (64 MB), so the page went up in two publishes.
 - I couldn't check the page in the browser myself (the browser tool didn't connect, and a local web server was blocked).
+
+
+## Nov 29: F737 round 3, the four dwarf faces (black neck, Ginger's beard, Old sly's nose, own clothes colours)
+
+**What we did**
+- The owner looked at all four faces on the page and listed what was wrong: Ginger's eyes looked odd and his beard had black slits again, Old sly and Blond had a black neck at the back, Blond had no stubble on the back of his head, Old sly's nose looked like a mushroom, and all four wore exactly the same clothes.
+- Ginger: the shirt's newer neck hole (F943) had squashed his moustache onto the hole's inside wall, which made black slits under his nose. He now gets the same skip as faces 3 and 4, plus the tidy moustache. His eyes looked normal again after this rebuild.
+- Old sly's nose: before, it was a round cap on a thin stalk. Now it is one smooth shape, a thick bridge going into a narrower nose with the tip tucked in.
+- Blond: the stubble dots now go all the way round the back of his head (`stubble_back`).
+- Clothes: each face lightly tints its shirt, shorts, patches, wristbands and wraps (`clothes` in FACES; dwarf_body.py applies it). Ginger keeps face 1's colours.
+- Black neck: fixed with `head_ao_local` for Old sly and Blond. The head now works out its shadows from itself only.
+
+**Mistakes and hurdles**
+- **The black neck was guessed wrong three times.** Attempt 1 painted the nape lighter on the head. Attempt 2 tinted the body's neck. Neither helped.
+  - The real cause: the head has its own short neck tube that reaches down inside the body. The shadow bake (AO) counted the body around it, so the tube came out near-black. In the game's standing pose the head tips forward and that tube shows above the collar.
+  - A colour tint can't fix it, because the shadow is laid on top after the tint.
+  - How it was found: rendering the recorded, posed copy the page uses, not the model file in its default pose. Lesson: check the copy that is actually shown.
+- In round 2, Ginger was never rebuilt, so the page still showed the old beard. This time all four were rebuilt.
+- The page wouldn't load: the sandbox blocks `data:` links inside the model file. Fixed by packing each dwarf into a GLB (one file with everything inside), split into 12 MB parts.
+- EEVEE (Blender's fast renderer) crashed when used with world lighting, so the check renders used Cycles.
+- `git pull` failed because other chats had uncommitted edits. Left alone (never stash). Committed through a private index, with FEEDBACK.md as HEAD plus only the F737 line.
+
+**Next:** the owner checks the page (version 5). Once all four are OK, build the face picker at new world (check the godot-ui skill first).
