@@ -103,13 +103,14 @@ func _run() -> void:
 	if place == "dungeon":
 		dwarf.global_position = dungeon_room_spot(_main.world.maker.dungeons[0])
 	else:
-		var spots: Array = _main.world.maker.pois_of(place, "mossy")
-		if spots.is_empty():
-			spots = _main.world.maker.pois_of(place)
-		var hall: Dictionary = spots[0]
-		dwarf.global_position = hall.pos + Vector3(0, 1.0, 12.0)
+		dwarf.global_position = hall_spot(place)
 	if args.has("base"):  # F777: a big finished base all round you (the biggest blueprints, side by side)
-		place += " + big base (%d pieces)" % stamp_big_base(dwarf.global_position)
+		# (Not dwarf.global_position: read back in the same frame it still gave the wake-up spot, so until Nov 29 the
+		# base went up ~950 m away, out of sight, and every big-base number measured nothing.)
+		var stand := dungeon_room_spot(_main.world.maker.dungeons[0]) if place == "dungeon" else hall_spot(place)
+		place += " + big base (%d pieces) round %s" % [stamp_big_base(stand), stand.round()]
+		dwarf.set_physics_process(false)  # stand still: far from the start the floor may not be solid yet, and a fall
+		# out of the cave sends the dwarf back to the start (that is what happened before Nov 29)
 	for a in OS.get_cmdline_user_args():  # `pos=x,y,z`: stand on an exact spot (from a LOW FPS line in a play log)
 		if a.begins_with("pos="):
 			var p := a.substr(4).split(",")
@@ -128,6 +129,11 @@ func _run() -> void:
 			return
 	if args.has("lantern"):  # F337: the lantern's shadow: 6-side cube vs 2-side paraboloid vs none, each twice
 		await _lantern_modes(dwarf)
+		print("======================================")
+		get_tree().quit()
+		return
+	if args.has("base") and args.has("basewhy"):  # F777: what in a big base costs the time
+		await _base_why()
 		print("======================================")
 		get_tree().quit()
 		return
@@ -215,6 +221,14 @@ const BIG_BASE := [["stonehold_prow_hall", Vector2(0, -34)], ["hearthbrick_manor
 	["hearthbrick_brewhall", Vector2(40, 0)], ["hearthbrick_smeltery", Vector2(0, 34)]]
 
 
+## Where the speed check stands for `at=<place type>`: 12 m in front of the first (mossy, if any) place of that type.
+func hall_spot(place: String) -> Vector3:
+	var spots: Array = _main.world.maker.pois_of(place, "mossy")
+	if spots.is_empty():
+		spots = _main.world.maker.pois_of(place)
+	return (spots[0].pos as Vector3) + Vector3(0, 1.0, 12.0)
+
+
 ## F777: the four biggest blueprints stood up finished round `at` (like a big late-game base), all in one batch the
 ## way a ruin is placed. Returns how many pieces went up.
 func stamp_big_base(at: Vector3) -> int:
@@ -231,6 +245,74 @@ func stamp_big_base(at: Vector3) -> int:
 			n += 1
 	b.end_batch()
 	return n
+
+
+## F777: a big base's parts (pieces, meshes, lights, shadows, solid bodies), then the frame with the whole base
+## hidden and with only its lights off, each in turn twice (another program's load shows up as a mismatch).
+func _base_why() -> void:
+	var root: Node3D = GameAuthority.instance.builder.pieces_root
+	var meshes := root.find_children("*", "MeshInstance3D", true, false)
+	var mms := root.find_children("*", "MultiMeshInstance3D", true, false)
+	var lights := root.find_children("*", "Light3D", true, false)
+	var shadowed := 0
+	for l: Light3D in lights:
+		shadowed += int(l.shadow_enabled)
+	var seen := {}
+	for mi: MeshInstance3D in meshes:
+		if mi.mesh:
+			seen[mi.mesh] = true
+	for l: Light3D in lights:
+		l.set_meta("had_shadow", l.shadow_enabled)
+	var showing := 0
+	var cam := get_viewport().get_camera_3d()
+	var in_view := 0
+	var ranged := 0
+	for mi: MeshInstance3D in meshes:
+		if mi.is_visible_in_tree():
+			showing += 1
+			in_view += int(cam.is_position_in_frustum(mi.global_position))
+		ranged += int(mi.visibility_range_end > 0.0)
+	var bodies := get_tree().root.find_children("*", "CollisionObject3D", true, false)
+	var by := {}
+	for b in bodies:
+		var top := String(b.get_path()).trim_prefix(String(_main.get_path())).get_slice("/", 1)
+		by[top] = by.get(top, 0) + 1
+	var tops := by.keys()
+	tops.sort_custom(func(a, c): return by[a] > by[c])
+	var s := ""
+	for k in tops.slice(0, 8):
+		s += "%s %d, " % [k, by[k]]
+	print("  solid things in the world: %d (limit %d): %s" % [bodies.size(), ProjectSettings.get_setting("physics/jolt_physics_3d/limits/max_bodies", -1), s])
+	print("  base parts showing %d of %d, %d in the camera's view, %d with a draw distance" % [showing, meshes.size(), in_view, ranged])
+	print("  base: %d pieces, %d mesh parts (%d different meshes), %d multimeshes, %d lights (%d with shadows), %d solid bodies, %d particles" % [
+		root.get_child_count(), meshes.size(), seen.size(), mms.size(), lights.size(), shadowed,
+		root.find_children("*", "StaticBody3D", true, false).size(),
+		root.find_children("*", "GPUParticles3D", true, false).size() + root.find_children("*", "CPUParticles3D", true, false).size()])
+	var dwarf: Dwarf = _main.dwarf
+	var yaw0 := dwarf._yaw
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	for mi: MeshInstance3D in meshes:
+		lo = lo.min(mi.global_position)
+		hi = hi.max(mi.global_position)
+	print("  camera at %s (far %.0f m), dwarf at %s; base parts from %s to %s" % [cam.global_position.round(), cam.far, _main.dwarf.global_position.round(), lo.round(), hi.round()])
+	for e in BIG_BASE:  # look at each building in turn (the rock in between doesn't hide it from the graphics card)
+		var off: Vector2 = e[1]
+		dwarf._yaw = atan2(-off.x, -off.y)
+		await _wait(0.5)
+		var vis := 0
+		for mi: MeshInstance3D in meshes:
+			vis += int(cam.is_position_in_frustum(mi.global_position))
+		for round in 2:
+			for hide in [false, true]:
+				root.visible = not hide
+				var r := await _measure(2.0)
+				print("    facing %-20s base %-6s %6.2f ms  median %5.1f  gpu %5.2f  game code %5.2f  draws %5.0f  (%d parts in view)" % [e[0], "hidden" if hide else "shown", r.ms, r.median, r.gpu, r.proc, r.draws, vis])
+	dwarf._yaw = yaw0
+	root.visible = true
+	for l: Light3D in lights:
+		l.visible = true
+		l.shadow_enabled = l.get_meta("had_shadow")
 
 
 ## F417 (Nov 20): the owner's play log showed 10-19 FPS for the first ~1.5 min after loading, the graphics card taking
