@@ -88,9 +88,10 @@ def on_bone(o, bone):
 	o.vertex_groups.new(name=bone).add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
 
 
-def copy_bones(o, src, nn=6, fn=None):
+def copy_bones(o, src, nn=6, fn=None, drop=()):
 	"""Each point takes the averaged bones of the nearest nn points of src (already bound objects). fn(p) may give
-	its own {bone: weight} for a point instead (None = copy)."""
+	its own {bone: weight} for a point instead (None = copy); a "copy" key in it mixes that much of the copy back in.
+	drop: bone-name starts never copied (the cloak never follows his arms)."""
 	pts, ws = [], []
 	for s in src:
 		gn = {vg.index: vg.name for vg in s.vertex_groups}
@@ -105,12 +106,22 @@ def copy_bones(o, src, nn=6, fn=None):
 		o.vertex_groups.remove(vg)
 	groups = {}
 	for i, p in enumerate(verts(o)[0]):
-		acc = fn(p) if fn else None
-		if acc is None:
-			acc = {}
+		own = fn(p) if fn else None
+		mix = 1.0 if own is None else own.pop("copy", 0.0)
+		acc = {}
+		if mix > 0.0:
 			for _, j, d in kd.find_n(Vector(p), nn):
 				for b, w in ws[j].items():
-					acc[b] = acc.get(b, 0.0) + w / (d + 0.01)
+					if not b.startswith(tuple(drop)):
+						acc[b] = acc.get(b, 0.0) + w / (d + 0.01)
+			tot = sum(acc.values())
+			acc = {b: w / tot * mix for b, w in acc.items()} if tot > 0 else {}
+			if not acc:
+				mix = 0.0
+		if own:
+			tot = sum(own.values()) or 1.0
+			for b, w in own.items():
+				acc[b] = acc.get(b, 0.0) + w / tot * (1.0 - mix)
 		top = sorted(acc.items(), key=lambda kv: -kv[1])[:4]
 		tot = sum(w for _, w in top) or 1.0
 		for b, w in top:
@@ -796,8 +807,11 @@ KING += [KLN]
 
 
 def cloth_bones(p):
-	if p[2] > 0.74:
-		return None  # (the top copies the plate's bones: it moves with his shoulders)
+	# (the top copies the plate's bones, but never his arms, and fades into the back bones over 18 cm: Nov 29, owner:
+	# "it had rough folds" in the axe moves, the top corners rode up with his raised arm and the cloth creased at
+	# the old hard line at 0.74)
+	if p[2] > 0.62:
+		return {"spine_02": 1.0, "copy": float(np.clip((p[2] - 0.62) / 0.18, 0, 1))}
 	side = "l" if p[0] > 0 else "r"
 	if p[2] > 0.5:
 		t = (p[2] - 0.5) / 0.24
@@ -807,7 +821,7 @@ def cloth_bones(p):
 	return {"pelvis": 1 - leg, "thigh_" + side: leg + 1e-3}
 
 
-copy_bones(KCL, [CP], fn=cloth_bones)
+copy_bones(KCL, [CP], fn=cloth_bones, drop=("upperarm", "lowerarm", "hand"))
 copy_bones(KBN, [CP], fn=lambda p: {"pelvis": 1.0} if p[2] < 0.5 else None)
 
 

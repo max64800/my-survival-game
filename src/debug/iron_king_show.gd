@@ -28,6 +28,7 @@ var _movie := false
 var _cam: Camera3D  ## the movie camera; with `ironshots` too it follows him close from his right (the pictures)
 var _hits := false
 var _anim := ""  ## `ironanim=<folder>`: record every attack into a 3D file with animations (IronKingAnimExport), then quit
+var _back := false  ## `ironback`: with `ironshots`, the pictures are taken from behind him (to check the cloak)
 var _export := ""  ## `ironexport=<folder>`: save him as a 3D file (iron_king.gltf) for the owner's 3D page, then quit
 
 
@@ -42,6 +43,8 @@ func _ready() -> void:
 			_movie = true
 		if a == "ironhits":
 			_hits = true
+		if a == "ironback":
+			_back = true
 		if a.begins_with("ironanim="):
 			_anim = a.trim_prefix("ironanim=")
 	_run.call_deferred()
@@ -162,7 +165,8 @@ func _process(delta: float) -> void:
 	# (the moves test plays the host: in the real fight the host's brain sends these orders to everyone)
 	if _cam and _shots != "":
 		var k := _king.global_transform.basis.orthonormalized()
-		_cam.global_position = _king.global_position + k.x * 4.5 - k.z * 1.5 + Vector3.UP * 2.6
+		var side := (k.z * 4.5 + k.x * 1.2) if _back else (k.x * 4.5 - k.z * 1.5)
+		_cam.global_position = _king.global_position + side + Vector3.UP * 2.6
 		_cam.look_at(_king.global_position + Vector3.UP * 2.0)
 	var o := _brain.think(delta, _king.global_position, me)
 	if not o.is_empty():
