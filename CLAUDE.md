@@ -40,7 +40,10 @@ Code layout, recorder details, how to run robots: `docs/CLAUDE-REFERENCE.md` (re
 - **Every game run Claude starts is muted:** `--audio-driver Dummy` before `--path` (the owner is often using the PC).
 - **Test games are marked (owner, Nov 19):** add `claude=<what_you_test>` after `--` (e.g. `-- claude=waterfalls seed=42`).
   The game then shows an orange frame + "CLAUDE TEST" label and taskbar name, so the owner knows not to play it.
-  Close every test game when you're done. Test worlds save to `user://claude_test_saves` (named "🤖 TEST…");
+  Close every test game when you're done. **Leftover games (owner, Nov 29: 7 Godots open, RAM at 98%):** before
+  starting a game, list the running Godots (PowerShell `Get-Process Godot*` with StartTime); close your own leftovers,
+  and any `claude=` game started over 1 hour ago (nobody's using it). If RAM is above 85%, don't start a new one.
+  A game started with `run_in_background` must be closed by the same chat, even if a test fails or is cut short. Test worlds save to `user://claude_test_saves` (named "🤖 TEST…");
   delete that folder after testing (the game also deletes ones older than a day). Never touch `user://saves`.
 - **New chat banner (owner, Nov 19):** when the owner should start a new chat (chat is getting long, or the task changed),
   make the **very first line** of the message `# 🛑 START A NEW CHAT 🛑`, the **second line** the model as a big
