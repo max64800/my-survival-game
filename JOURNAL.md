@@ -16578,3 +16578,17 @@ Fix: the padded leather now glows softly by itself, using its own picture (`PADD
 2. My earlier commit (F384 closed, F777 claimed) disappeared: another chat moved `main` at the same moment and wrote over it. The changes were still in the working copy, so I put them back on top. Lesson: after a private-index commit, check `git log` that it is really there before moving on.
 3. I recommended "hide far small parts" before counting how many small parts a base has. Lesson: count first, then recommend.
 4. Another program loaded the graphics card in the middle of one run (30 ms frames). The shown/hidden pairs still matched, so the comparison held.
+
+
+# Iron King round 10: smaller, longer chainmail (F981)
+
+**What the owner said:** the chainmail is good, but "make it smaller, like chains, and a little bit longer".
+
+**What we did:**
+- Rings are half the size: the ring picture now repeats every 20 cm instead of 40 cm (`_UVT` in iron_king_parts.py).
+- The mail skirt hangs 5 cm lower, so it shows below the iron thigh plates like a real mail skirt.
+- Fewer rusty rings (1 in 80), and they're a duller brown: with smaller rings the rusty ones looked like copper dots, and his set is iron only.
+- Checked from his hammer side and the low front. Published page v10.
+
+**Mistakes and hurdles (Claude's):**
+1. I put a code comment in the middle of a line, which broke the build script ("'(' was never closed"). Fixed by moving the ring size into its own named value (`_UVT`) on the line above.
