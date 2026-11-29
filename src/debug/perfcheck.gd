@@ -80,6 +80,10 @@ func _run() -> void:
 		await _warmup(nofog)
 		get_tree().quit()
 		return
+	if args.has("shaders"):  # F748
+		await _shader_tour()
+		get_tree().quit()
+		return
 	if args.has("spawncost"):
 		await _spawn_cost()
 		get_tree().quit()
@@ -341,6 +345,62 @@ func _base_why() -> void:
 	for l: Light3D in lights:
 		l.visible = true
 		l.shadow_enabled = l.get_meta("had_shadow")
+
+
+## F748 (Nov 29): how many new looks (graphics-card programs, "pipelines") still get made AFTER the loading screen,
+## and how many frames stalled for them. `perfcheck shaders`: stand where you wake up, then at a few kinds of place
+## (and in the first dungeon), turning a full circle at each. Goal: 0 draw/special looks after loading.
+const SHADER_TOUR := ["start", "great_hall", "ruin", "geode", "shrine", "camp", "hollow", "dungeon"]
+
+
+func _pipes() -> Vector4i:
+	return Vector4i(int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION)))
+
+
+func _shader_tour() -> void:
+	var dwarf: Dwarf = _main.dwarf
+	var at_ready := _pipes()
+	print("\n===== SHADER TOUR =====")
+	print("  made while loading: %d mesh, %d surface, %d draw, %d special (ready %.1f s after start)" % [
+		at_ready.x, at_ready.y, at_ready.z, at_ready.w, Time.get_ticks_msec() / 1000.0])
+	dwarf.set_physics_process(false)  # stand still where we're put (a fall would send the dwarf home)
+	var total := Vector4i.ZERO
+	var stalls := 0
+	for place in SHADER_TOUR:
+		if place == "dungeon":
+			if _main.world.maker.dungeons.is_empty():
+				continue
+			dwarf.global_position = dungeon_room_spot(_main.world.maker.dungeons[0])
+		elif place != "start":
+			var spots: Array = _main.world.maker.pois_of(place)
+			if spots.is_empty():
+				continue
+			dwarf.global_position = hall_spot(place)
+		var p0 := _pipes()
+		var n_stall := 0
+		var worst := 0.0
+		var last := Time.get_ticks_usec()
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 10000:  # 10 s: the rock loads, then one full turn
+			await get_tree().process_frame
+			dwarf._yaw += TAU / 400.0
+			var now := Time.get_ticks_usec()
+			var ms := (now - last) / 1000.0
+			last = now
+			worst = maxf(worst, ms)
+			if ms > 50.0:
+				n_stall += 1
+		var d := _pipes() - p0
+		total += d
+		stalls += n_stall
+		print("  %-11s new looks: %3d mesh %3d surface %3d draw %3d special · frames over 50 ms: %2d (worst %4.0f ms)" % [
+			place, d.x, d.y, d.z, d.w, n_stall, worst])
+	print("  ALL AFTER LOADING: %d mesh, %d surface, %d draw, %d special · frames over 50 ms: %d" % [
+		total.x, total.y, total.z, total.w, stalls])
+	print("======================================")
 
 
 ## F417 (Nov 20): the owner's play log showed 10-19 FPS for the first ~1.5 min after loading, the graphics card taking

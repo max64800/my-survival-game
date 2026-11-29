@@ -1,0 +1,262 @@
+class_name LookWarmup
+extends Node3D
+## F748 (Nov 29): the loading screen's last job. The graphics card makes a "look" (a pipeline: a program that paints
+## one kind of surface) the first time it draws a material in a new situation: lit by a nearby light or not, under the
+## great hall's glow-worm light (the "moon") or not, as one model or as a crowd (multimesh), in a shadow. Each one made
+## during play froze the finished game 110-290 ms. So, still behind the loading screen, this puts one small copy of
+## every different look in the world (and every creature/item model already read) right in front of the camera, and
+## draws it in each of those situations until the graphics card stops making new looks.
+##
+## Use: add it, call start(camera, ambience); `done` turns true when finished (at most MAX_MS); then free it.
+
+const MAX_MS := 20000          ## the owner allows ~20 s more loading (Nov 29)
+const QUIET_FRAMES := 12       ## a situation is warm when this many frames in a row made no new look
+const MIN_FRAMES := 4          ## (at least this many frames in each situation: lights take a frame to sort)
+const CELL := 0.12             ## each copy fits in a 12 cm box
+const DEPTH := 1.6             ## metres in front of the camera
+
+var done := false
+var shown := 0                 ## how many copies were shown (one per different look)
+var made := Vector4i.ZERO      ## looks made during the warm-up: mesh, surface, draw, special
+
+var _cam: Camera3D
+var _keys := {}
+var _hidden_lights: Array[Light3D] = []
+var _amb: Ambience
+var _moon: DirectionalLight3D
+var _moon_was := [false, 0.0]
+var _lamp: OmniLight3D
+var _decal: Decal
+var _t0 := 0
+
+
+static func pipes() -> Vector4i:
+	return Vector4i(int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION)))
+
+
+func start(cam: Camera3D, amb: Ambience) -> void:
+	name = "LookWarmup"
+	_cam = cam
+	_amb = amb
+	_moon = amb._moon if amb else null
+	_t0 = Time.get_ticks_msec()
+	if cam == null or DisplayServer.get_name() == "headless":
+		done = true
+		return
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var p0 := pipes()
+	var spots: Array = []
+	_collect_tree(get_tree().root, spots)
+	_collect_models(spots)
+	_lay_out(spots)
+	_lamp = OmniLight3D.new()  # lights every copy (and gives the "in a light's shadow" looks)
+	_lamp.omni_range = 4.0
+	_lamp.light_energy = 0.6
+	_lamp.shadow_enabled = true
+	add_child(_lamp)
+	_lamp.global_position = _cam.global_position + _cam.global_basis * Vector3(0.6, 0.4, -0.4)
+	if _moon:
+		_moon_was = [_moon.visible, _moon.light_energy]
+		_amb.set_process(false)  # (it sets the moon every frame)
+	# Each situation the game can show a look in: [moon on, nearby lights on, a decal on it].
+	for s in [[false, true, false], [true, true, false], [true, false, false], [false, false, false], [false, true, true]]:
+		if Time.get_ticks_msec() - _t0 > MAX_MS:
+			break
+		_set_situation(s[0], s[1], s[2])
+		await _settle()
+	_set_situation(false, true, false)
+	if _moon:
+		_moon.visible = _moon_was[0]
+		_moon.light_energy = _moon_was[1]
+		_amb.set_process(true)
+	made = pipes() - p0
+	print("LOOK WARM-UP: %d looks shown, %d ms, made %d mesh %d surface %d draw %d special" % [
+		shown, Time.get_ticks_msec() - _t0, made.x, made.y, made.z, made.w])
+	for c in get_children():  # (main.gd frees this node itself)
+		c.queue_free()
+	done = true
+
+
+## Waits until the graphics card has made every look it needs for what's on screen now.
+func _settle() -> void:
+	var quiet := 0
+	var frames := 0
+	var last := pipes()
+	while (quiet < QUIET_FRAMES or frames < MIN_FRAMES) and Time.get_ticks_msec() - _t0 < MAX_MS:
+		await get_tree().process_frame
+		frames += 1
+		var now := pipes()
+		quiet = quiet + 1 if now == last else 0
+		last = now
+
+
+func _set_situation(moon_on: bool, lights_on: bool, decal_on: bool) -> void:
+	if _moon:
+		_moon.visible = moon_on
+		_moon.light_energy = Ambience.MOON_ENERGY
+	if lights_on:
+		for l in _hidden_lights:
+			if is_instance_valid(l):
+				l.visible = true
+		_hidden_lights.clear()
+	elif _hidden_lights.is_empty():
+		for l: Node in get_tree().root.find_children("*", "OmniLight3D", true, false):
+			if (l as Light3D).visible:
+				(l as Light3D).visible = false
+				_hidden_lights.append(l)
+		_hidden_lights.append(_lamp)
+		_lamp.visible = false
+	if decal_on and _decal == null:
+		_decal = Decal.new()
+		_decal.size = Vector3(4.0, 6.0, 4.0)
+		_decal.texture_albedo = load("res://icon.svg") if ResourceLoader.exists("res://icon.svg") else null
+		add_child(_decal)
+		_decal.global_position = _cam.global_position + _cam.global_basis * Vector3(0, 0, -DEPTH)
+	elif not decal_on and _decal:
+		_decal.queue_free()
+		_decal = null
+
+
+## One copy for each different look among everything already in the world (the dungeons, ruins, plants, rocks,
+## crystals near and far, your dwarf and gear).
+func _collect_tree(root: Node, spots: Array) -> void:
+	for n: Node in root.find_children("*", "GeometryInstance3D", true, false):
+		if n == self or is_ancestor_of(n):
+			continue
+		if n is MeshInstance3D:
+			_add_mesh_instance(n as MeshInstance3D, spots)
+		elif n is MultiMeshInstance3D:
+			var mmi := n as MultiMeshInstance3D
+			if mmi.multimesh and mmi.multimesh.mesh:
+				var mm := mmi.multimesh
+				var flags := "mm%d%d%d" % [mm.transform_format, int(mm.use_colors), int(mm.use_custom_data)]
+				_add_mesh(mm.mesh, mmi, flags, spots)
+
+
+## Every model file read so far (the creatures are all read during loading, F266) but not in the world yet.
+func _collect_models(spots: Array) -> void:
+	for path: String in Look._forged.keys():
+		var scene: PackedScene = Look._forged[path]
+		if scene == null:
+			continue
+		var inst := scene.instantiate()
+		if inst is Node3D:
+			for mi: Node in inst.find_children("*", "MeshInstance3D", true, false):
+				_add_mesh_instance(mi as MeshInstance3D, spots)
+		inst.free()
+
+
+func _add_mesh_instance(mi: MeshInstance3D, spots: Array) -> void:
+	if mi.mesh == null:
+		return
+	_add_mesh(mi.mesh, mi, "skin" if mi.skin or mi.skeleton != NodePath() else "", spots)
+
+
+## Remembers one spot per different look: the material's recipe + the model's kind of data + how it is drawn. A spot
+## keeps its own copy of what to draw (the model it came from may be a throwaway copy).
+func _add_mesh(mesh: Mesh, gi: GeometryInstance3D, flags: String, spots: Array) -> void:
+	var how := "%s|%d|%d|%s" % [flags, int(gi.transparency > 0.0), gi.cast_shadow, _mat_key(gi.material_overlay)]
+	var mi := gi as MeshInstance3D
+	var fresh := false
+	var overrides: Array = []
+	for si in mesh.get_surface_count():
+		var o: Material = mi.get_surface_override_material(si) if mi and si < mi.get_surface_override_material_count() else null
+		overrides.append(o)
+		var m: Material = gi.material_override
+		if m == null:
+			m = o if o else mesh.surface_get_material(si)
+		var fmt := (mesh as ArrayMesh).surface_get_format(si) if mesh is ArrayMesh else 0
+		var key := "%s|%d|%s" % [_mat_key(m), fmt & 0xFFFF, how]  # (low bits: which kinds of data each point has)
+		if not _keys.has(key):
+			_keys[key] = true
+			fresh = true
+	if not fresh:
+		return
+	var spot := {mesh = mesh, flags = flags, override = gi.material_override, overlay = gi.material_overlay,
+		overrides = overrides, transparency = gi.transparency, shadow = gi.cast_shadow}
+	if gi is MultiMeshInstance3D:
+		var mm := (gi as MultiMeshInstance3D).multimesh
+		spot.mm = [mm.transform_format, mm.use_colors, mm.use_custom_data]
+	spots.append(spot)
+
+
+static var _mat_keys := {}
+
+
+## What makes two materials need different graphics-card programs: their shader, and (for the built-in material)
+## its switches and which picture slots are filled. Colours and numbers don't matter.
+static func _mat_key(m: Material) -> String:
+	if m == null:
+		return "-"
+	var id := m.get_instance_id()
+	if _mat_keys.has(id):
+		return _mat_keys[id]
+	var k := ""
+	if m is ShaderMaterial:
+		var sh := (m as ShaderMaterial).shader
+		k = "S%d" % (sh.get_instance_id() if sh else 0)
+	else:
+		var parts := PackedStringArray([m.get_class()])
+		for p in m.get_property_list():
+			if not (p.usage & PROPERTY_USAGE_STORAGE):
+				continue
+			match int(p.type):
+				TYPE_BOOL, TYPE_INT:
+					if String(p.name) != "render_priority":
+						parts.append(str(m.get(p.name)))
+				TYPE_OBJECT:
+					if String(p.name) != "next_pass":
+						parts.append("T" if m.get(p.name) != null else "_")
+		k = ",".join(parts)
+	if m.next_pass:
+		k += ">" + _mat_key(m.next_pass)
+	_mat_keys[id] = k
+	return k
+
+
+## Copies of each spot, side by side in a grid that fills the camera's view, DEPTH in front of it.
+func _lay_out(spots: Array) -> void:
+	var size := get_viewport().get_visible_rect().size
+	var per_row := maxi(1, int(ceil(sqrt(float(spots.size())))))
+	for i in spots.size():
+		var s: Dictionary = spots[i]
+		var screen := Vector2((i % per_row + 0.5) / per_row * size.x, (i / per_row + 0.5) / per_row * size.y)
+		var pos := _cam.project_position(screen, DEPTH)
+		var mesh: Mesh = s.mesh
+		var big := maxf(mesh.get_aabb().get_longest_axis_size(), 0.01)
+		var copy: GeometryInstance3D
+		if s.has("mm"):
+			var mm := MultiMesh.new()
+			mm.transform_format = s.mm[0]
+			mm.use_colors = s.mm[1]
+			mm.use_custom_data = s.mm[2]
+			mm.mesh = mesh
+			mm.instance_count = 1
+			if mm.transform_format == MultiMesh.TRANSFORM_3D:
+				mm.set_instance_transform(0, Transform3D.IDENTITY)
+			if mm.use_colors:
+				mm.set_instance_color(0, Color.WHITE)
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			copy = mmi
+		else:
+			var mi := MeshInstance3D.new()
+			mi.mesh = mesh
+			for si in (s.overrides as Array).size():
+				if s.overrides[si]:
+					mi.set_surface_override_material(si, s.overrides[si])
+			copy = mi
+		copy.material_override = s.override
+		copy.material_overlay = s.overlay
+		copy.transparency = s.transparency
+		copy.cast_shadow = s.shadow
+		copy.extra_cull_margin = 2.0
+		add_child(copy)
+		copy.global_transform = Transform3D(_cam.global_basis.scaled(Vector3.ONE * (CELL / big)), pos - _cam.global_basis * mesh.get_aabb().get_center() * (CELL / big))
+	shown = spots.size()

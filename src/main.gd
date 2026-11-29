@@ -37,6 +37,7 @@ var _dev_items: DevItems  ## F8 in dev builds: any item into your bag (owner, No
 var session: Session
 var players_root: Node3D
 var _ready_to_play := false
+var _look_warmup: LookWarmup  ## F748: the last loading step (draws every look once)
 var _away := false  ## Alt+Tabbed out with the mouse in the game (F228)
 var _menu: Node
 var world_file := ""  ## the save file of the world being played (F87)
@@ -1105,6 +1106,19 @@ func _process(delta: float) -> void:
 			rings_ready += 1
 	hud.set_loading_progress(0.15 + 0.85 * rings_ready / 5.0)
 	if world.terrain.is_area_meshed(area) and (dungeon_test or ((cave_life == null or cave_life.is_built()) and (_clutter == null or _clutter.is_built()))):
+		# F748: still behind the loading screen, every different look is drawn once in each kind of light, so the
+		# graphics card never stops to make one during play (`nowarm`: skip it, to compare).
+		if _look_warmup == null and not OS.get_cmdline_user_args().has("nowarm"):
+			FreezeWatch.doing = "warming up the looks"
+			Look.finish_preloading()  # (the creature models: so they are warmed too)
+			_look_warmup = LookWarmup.new()
+			add_child(_look_warmup)
+			_look_warmup.start(get_viewport().get_camera_3d(), get_node_or_null("Ambience") as Ambience)
+		if _look_warmup and not _look_warmup.done:
+			return
+		if _look_warmup:
+			_look_warmup.queue_free()
+			_look_warmup = null
 		_ready_to_play = true
 		print("[%s] ready to play" % Time.get_time_string_from_system())
 		# F417: a 1.4 s hitch lands right here in many sessions. Each piece is timed, and the first 3 s of play get
