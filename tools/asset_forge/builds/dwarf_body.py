@@ -563,6 +563,11 @@ PATCHES = [("shirt", 0.05, 0.63, True, 0.027, 0.024, 0.12, (0.62, 0.46, 0.32)), 
 	("shirt", 0.15, 0.76, True, 0.017, 0.015, -0.2, (0.5, 0.37, 0.26)), ("shirt", 0.1, 0.7, False, 0.04, 0.034, -0.1, (0.6, 0.45, 0.31)),
 	("shirt", -0.13, 0.53, False, 0.023, 0.02, 0.2, (0.52, 0.38, 0.27)),
 	("shorts", 0.16, 0.335, True, 0.03, 0.028, -0.18, (0.78, 0.82, 0.9)), ("shorts", -0.13, 0.39, False, 0.034, 0.03, 0.1, (1.15, 1.0, 0.8))]
+# (F737 round 4, owner Nov 29: "if I didn't know, I wouldn't know the clothes are different ... patch holes should be in
+# different places"): a face's outfit can move its patches: mirror = other side, flip = front <-> back, up = higher/lower
+OUTFIT = dh.FACE.get("outfit", {})
+_mirror, _flip, _up = OUTFIT.get("patch_move", (False, False, 0.0))
+PATCHES = [(pt[0], -pt[1] if _mirror else pt[1], pt[2] + (_up if pt[0] == "shirt" else 0.0), pt[3] != _flip) + pt[4:] for pt in PATCHES]
 
 
 def patch_box(px, py, front, p):
@@ -802,17 +807,19 @@ PAINT = {
 # (F737) a face with its own skin colour: the body's skin paint is tinted the same way, so the neck and hands match it
 for key in ("base", "dark", "light"):
 	PAINT["skin"][key] = tuple(c * n / o for c, n, o in zip(PAINT["skin"][key], dh.SKIN_RGB, dh.SKIN_RGB_1))
-# (F737 round 3 of face 4, owner Nov 29: "they're wearing exactly the same: change the shirt, the patches, the pants,
-# the wristbands a little bit in colour"): each face tints its clothes a little (dwarf_head.FACES "clothes": shirt,
-# shorts, wrist bracers and the patches, each a colour multiplier; left out = face 1's)
-CLOTHES = dh.FACE.get("clothes", {})
-for part, mats in (("shirt", ("shirt",)), ("shorts", ("shorts",)), ("cuffs", ("cuff_bronze",)), ("wraps", ("wraps", "leather"))):
-	if part in CLOTHES:
-		for m_ in mats:
-			for key in ("base", "dark", "light"):
-				PAINT[m_][key] = tuple(min(c * k, 1.0) for c, k in zip(PAINT[m_][key], CLOTHES[part]))
-if "patches" in CLOTHES:
-	PATCHES = [pt[:7] + (tuple(c * k for c, k in zip(pt[7], CLOTHES["patches"])),) for pt in PATCHES]
+# (F737 round 4, owner Nov 29: round 3's small tints "they're very similar ... clothes had to be wildly different, white,
+# black, dark purple, dark green; same with pants; their bands different colours"): a face's outfit gives each piece its
+# own colour (dwarf_head.FACES "outfit": shirt, shorts, patch, cuffs (the bracer), cuff_trim (its beads and cord), wraps
+# (the cloth under it), leather; left out = face 1's). Shade and highlight are made from it.
+for part, m_ in (("shirt", "shirt"), ("shorts", "shorts"), ("cuffs", "cuff_bronze"), ("cuff_trim", "cuff_gold"), ("wraps", "wraps"), ("leather", "leather")):
+	if part in OUTFIT:
+		b_ = OUTFIT[part]
+		PAINT[m_]["base"] = b_
+		PAINT[m_]["dark"] = tuple(c * 0.45 for c in b_)
+		PAINT[m_]["light"] = tuple(min(c * 1.3 + 0.05, 1.0) for c in b_)
+if "patch" in OUTFIT:  # (the patches' own colour: a tint over the cloth's, so each is worked out against its cloth)
+	PATCHES = [pt[:7] + (tuple(min(t / max(c, 0.03), 6.0) * (0.85 + 0.3 * (i % 2)) for t, c in zip(OUTFIT["patch"], PAINT[pt[0]]["base"])),)
+		for i, pt in enumerate(PATCHES)]
 
 
 def weave(q, n, amp, per):
