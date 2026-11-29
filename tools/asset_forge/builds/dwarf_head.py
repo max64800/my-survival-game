@@ -59,7 +59,9 @@ FACES = {
 	# (round 3 of face 4, owner Nov 29: "Ginger dwarf ... his beard is broken again": the shirt's new neck hole (F943)
 	# squashed his moustache onto its inside wall too, black slits under the nose; the same skip as faces 3 and 4)
 	# (still two dark slits where his moustache locks part under the nose: the tidy moustache from face 4 closes them)
-	"happy": dict(skip_neck_wall=True, moustache_tidy=True),
+	"happy": dict(skip_neck_wall=True, moustache_tidy=True,
+		# (round 5, owner: "bracelets that match" their hair: ginger bands for Ginger; his clothes stay face 1's)
+		outfit=dict(cuffs=(0.62, 0.2, 0.05), cuff_trim=(0.92, 0.45, 0.14))),
 	# the picture's top row: jet-black hair swept back over the whole head into a topknot with a copper ring, a scar from
 	# the forehead down through his squinting left eye, a crooked nose, a heavier jaw, low frowning brows, a drooping
 	# moustache, a square beard coming to a point in the middle and two braids (no middle braid)
@@ -72,7 +74,7 @@ FACES = {
 		nose_r=(0.043, 0.027, 0.028), nose_c=(-0.046, 0.148), nose_bridge=(0.016, 0.022), nose_hump=(-0.004, 0.122, 0.012),
 		iris=((0.27, 0.27, 0.27), (0.58, 0.6, 0.6)),
 		# (round 3, owner: "they're wearing exactly the same": own clothes colours; round 4, "wildly different": their own shirt, shorts, patch and band colours, patches moved; dwarf_body OUTFIT)
-		outfit=dict(shirt=(0.1, 0.095, 0.09), shorts=(0.36, 0.07, 0.05), patch=(0.42, 0.38, 0.34), cuffs=(0.42, 0.44, 0.47), cuff_trim=(0.78, 0.8, 0.84), wraps=(0.3, 0.06, 0.05), leather=(0.12, 0.1, 0.09), patch_move=(True, False, 0.0)),
+		outfit=dict(shirt=(0.1, 0.095, 0.09), shorts=(0.36, 0.07, 0.05), patch=(0.42, 0.38, 0.34), cuffs=(0.075, 0.07, 0.07), cuff_trim=(0.26, 0.25, 0.26), wraps=(0.3, 0.06, 0.05), leather=(0.12, 0.1, 0.09), patch_move=(True, False, 0.0)),
 		# (upper, lower lid opening in degrees: narrowed eyes; round 4, owner: "his left eye where the scar is, closed")
 		lids={-1: (34, 17), 1: (3, 2)},
 		scar_gap=(0.046, 0.012),  # (round 4, owner: "I don't see the scar above the eye": the brow parts where it crosses)
@@ -99,7 +101,7 @@ FACES = {
 		nose_tip=(0.0, -0.06, 0.16, 0.015, 0.013, 0.013), iris=((0.19, 0.27, 0.1), (0.44, 0.53, 0.2)),
 		# (round 3, owner: "they're wearing exactly the same": own clothes colours; round 4, "wildly different": their own shirt, shorts, patch and band colours, patches moved; dwarf_body OUTFIT)
 		head_ao_local=True,  # (round 3: the dark neck, see build_paint)
-		outfit=dict(shirt=(0.12, 0.26, 0.11), shorts=(0.34, 0.33, 0.31), patch=(0.62, 0.46, 0.14), cuffs=(0.55, 0.16, 0.07), cuff_trim=(0.85, 0.45, 0.25), wraps=(0.6, 0.45, 0.15), leather=(0.25, 0.14, 0.08), patch_move=(False, True, -0.04)),
+		outfit=dict(shirt=(0.12, 0.26, 0.11), shorts=(0.34, 0.33, 0.31), patch=(0.62, 0.46, 0.14), cuffs=(0.74, 0.74, 0.72), cuff_trim=(0.95, 0.95, 0.92), wraps=(0.6, 0.45, 0.15), leather=(0.25, 0.14, 0.08), patch_move=(False, True, -0.04)),
 		lids={-1: (20, 14), 1: (26, 16)},  # (narrow; his left eye, under the raised brow, a little more open)
 		cap="mohawk", short_back=True, back_braid=True, ring_reach=0.035, moustache="sly", brows="sly", smirk=True, old=True,
 		eye_paint=True, braids=[("braid_mid", 0.0)], beard_flare=0.4, crease_dark=0.4, ear_full=True, stubble=True, ao_dark=(0.66, 0.58, 0.54), game_faces=66000, max_grooves=2,  # (round 4, owner: the beard "looks very low poly") (round 5: back to 2 grooves: the "black slits" that made round 4 cut them to 1 were the neck-opening squash, fixed in lay_on_body)
@@ -116,7 +118,8 @@ FACES = {
 		nose_r=(0.03, 0.027, 0.028), nose_c=(-0.036, 0.15), nose_tip=(0.0, -0.03, 0.168, 0.017, 0.015, 0.015),
 		iris=((0.1, 0.22, 0.42), (0.3, 0.5, 0.76)),
 		# (round 3, owner: "they're wearing exactly the same": own clothes colours; round 4, "wildly different": their own shirt, shorts, patch and band colours, patches moved; dwarf_body OUTFIT)
-		outfit=dict(shirt=(0.22, 0.09, 0.28), shorts=(0.08, 0.075, 0.075), patch=(0.68, 0.55, 0.36), cuffs=(0.75, 0.55, 0.12), cuff_trim=(1.0, 0.88, 0.45), wraps=(0.3, 0.12, 0.36), leather=(0.45, 0.3, 0.18), patch_move=(True, True, 0.03)),
+		outfit=dict(shirt=(0.5, 0.22, 0.04),  # ((0.4, 0.13, 0.03) baked brick red)  # (round 5, owner: "not a big fan of purple ... dark orange")
+			 shorts=(0.08, 0.075, 0.075), patch=(0.68, 0.55, 0.36), cuffs=(0.75, 0.55, 0.12), cuff_trim=(1.0, 0.88, 0.45), wraps=(0.4, 0.17, 0.03), leather=(0.45, 0.3, 0.18), patch_move=(True, True, 0.03)),
 		# (round 2, owner: "black marks" in the beard by the nose, "a black neck", the braid ends "attached to each other")
 		moustache_tidy=True, skip_neck_wall=True, nape_light=(1.3, 0.05), braid_spread=0.7,
 		stubble_back=True, head_ao_local=True,  # (round 3, owner drew dots on the bare back of his head: the stubble goes all the way round)

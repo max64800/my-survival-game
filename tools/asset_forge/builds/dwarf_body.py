@@ -796,7 +796,7 @@ HEAD = dh.build(BODY_PARTS, fast=FAST)
 PAINT = {
 	# (skin: scaled so its baked colour matches the face's, measured: the first try baked 180,135,113 vs the face 157,108,87)
 	"skin": dict(base=(0.75, 0.5, 0.385), dark=(0.435, 0.25, 0.19), light=(0.85, 0.66, 0.56), weave=0.0, per=1.0, size=2048),
-	"shirt": dict(base=(0.86, 0.8, 0.66), dark=(0.48, 0.41, 0.3), light=(0.98, 0.95, 0.86), weave=0.0011, per=0.008, size=2048, checks=0.0, threads=0.4),
+	"shirt": dict(base=(0.86, 0.8, 0.66), dark=(0.48, 0.41, 0.3), light=(0.98, 0.95, 0.86), weave=0.0016, per=0.01, size=2048, checks=0.0, threads=0.62),  # (F737 round 5, owner: "a little bit more texture to the shirt": deeper, coarser weave, stronger threads)
 	"shorts": dict(base=(0.5, 0.33, 0.2), dark=(0.22, 0.13, 0.07), light=(0.68, 0.5, 0.33), weave=0.0011, per=0.008, size=2048, checks=0.045),
 	"leather": dict(base=(0.42, 0.26, 0.15), dark=(0.2, 0.11, 0.06), light=(0.6, 0.42, 0.27), weave=0.0, per=1.0, size=512),  # (F943 wrist wraps)
 	# (F737 bracers: bronze like the armour, dark patina in the cuts; gold bright on the raised beads, cord and boss)
@@ -816,7 +816,7 @@ for part, m_ in (("shirt", "shirt"), ("shorts", "shorts"), ("cuffs", "cuff_bronz
 		b_ = OUTFIT[part]
 		PAINT[m_]["base"] = b_
 		PAINT[m_]["dark"] = tuple(c * 0.45 for c in b_)
-		PAINT[m_]["light"] = tuple(min(c * 1.3 + 0.05, 1.0) for c in b_)
+		PAINT[m_]["light"] = tuple(min(c * 1.35, 1.0) for c in b_)  # (no + grey: it paled dark cloth, round 5)
 if "patch" in OUTFIT:  # (the patches' own colour: a tint over the cloth's, so each is worked out against its cloth)
 	PATCHES = [pt[:7] + (tuple(min(t / max(c, 0.03), 6.0) * (0.85 + 0.3 * (i % 2)) for t, c in zip(OUTFIT["patch"], PAINT[pt[0]]["base"])),)
 		for i, pt in enumerate(PATCHES)]
@@ -875,8 +875,11 @@ if not FAST:
 			at.data.foreach_set("color", np.concatenate([rgb, np.ones((len(rgb), 1))], 1).ravel())
 			tint = "tint"
 		hi.data.materials.clear()
+		# (F737 round 5, owner: dark shirts "at the very top it's still white ... the top of the shoulders way whiter": the
+		# painted sunlight from above ADDS a fixed grey, a pale wash on dark cloth; it now shrinks with the cloth's brightness)
+		lum_ = min(max((0.3 * pp["base"][0] + 0.55 * pp["base"][1] + 0.15 * pp["base"][2]) / 0.6, 0.15), 1.0)
 		hi.data.materials.append(dh.cs.paint_material(f"paint_{o.name}", base=pp["base"], dark=pp["dark"], light=pp["light"],
-			strokes=0.09 if cloth else 0.05, top_light=0.12, edge=0.25, key=0.28, seed=3, tint_attr=tint,
+			strokes=(0.13 if o.name == "body_shirt" else 0.09) if cloth else 0.05, top_light=0.12 * lum_, edge=0.25 * lum_, key=0.28, seed=3, tint_attr=tint,
 			ao_local=True))  # (F943, owner Nov 28 night: black spots on the back: the shirt shaded the body and shorts under it
 			# almost black, which showed when the shirt moved; and the hair painted dark smudges on the shirt. Each part shades only itself now)
 		dh.cs.uv_only(o)
