@@ -20,6 +20,9 @@ const ARMS := {
 	4: ["spear_bronze", "", "kingsguard_spear", ""],
 }
 
+const SHIELD_TILT := 0.4  ## rad, the shield's top tipped out from his forearm (round its bottom-centre)
+const SHIELD_OUT := 0.04  ## m, the shield pushed out off his forearm
+
 var guard := 1
 var dm: DwarfModel
 
@@ -63,6 +66,11 @@ func _dress() -> void:
 			# thin grey beard; his feet are inside the iron sabatons.
 			if nm.contains("beard") or nm.contains("ring") or nm.contains("brow") or nm.contains("foot") or nm.contains("hair"):
 				mi.visible = false
+			elif guard == 3 and (nm.contains("torso") or nm.contains("shirt") or nm.contains("hand")):
+				# (round 2, owner Nov 29: his bare right arm "looks just white, like a white hand": dried thin and dark)
+				_thin_arm(mi, rig.skeleton)
+				mi.material_override = _skin_mat(GT + "dried_torso_col.jpg") if not nm.contains("shirt") else _tile_mat(GT + "dried_skin_tile_col.png", 3.0)
+				mi.material_override.vertex_color_use_as_albedo = true
 			elif nm.contains("eye"):
 				mi.material_override = _flat(Color(0.02, 0.016, 0.012))  # (dried-out: dark hollows)
 			elif nm.contains("torso"):
@@ -95,12 +103,81 @@ func _swap_model(g: Node3D, id: String) -> void:
 		if own == null:
 			return
 		own.transform = (old as Node3D).transform
+		if id == "kingsguard_shield":
+			# (round 2, owner Nov 29: its top rim sat inside his shoulder plate, the Iron King's old problem: the
+			# shield's top tips out away from his arm, and the whole shield sits a little further out)
+			own.transform *= Transform3D(Basis(Vector3.RIGHT, SHIELD_TILT), Vector3(0, 0, SHIELD_OUT))
 		own.set_meta("guard_own", true)
 		old.get_parent().add_child(own)
 		for mi: MeshInstance3D in own.find_children("*", "MeshInstance3D", true, false):
 			mi.layers = DwarfModel.VISUAL_LAYER
 		(old as Node3D).visible = false  # (hidden, not freed: freeing it mid-frame left the renderer null materials)
 		return
+
+
+const ARM_BONES := ["upperarm_r", "lowerarm_r", "hand_r"]
+const ARM_THIN := 0.62  ## the bare arm's skin pulled in to this much of its thickness (dried to the bone)
+const ARM_DARK := 0.55  ## and painted this much darker
+
+
+## Guard 3's bare right arm (his shoulder plate and glove are gone): pull its skin in toward the arm bones and darken
+## it, as a dried-out arm, thinner than a living dwarf's. Works on the mesh's own copy, weighted by how much each
+## point follows the arm bones (so the shoulder blends smoothly into the body).
+static func _thin_arm(mi: MeshInstance3D, sk: Skeleton3D) -> void:
+	var src := mi.mesh as ArrayMesh
+	if src == null or mi.skin == null or sk == null:
+		return
+	var skin := mi.skin
+	var bind_arm := {}  # skin bind index -> true for the arm bones
+	var line: Array[Vector3] = []  # the arm's bone line, shoulder to hand, in the mesh's own space
+	for bn: String in ARM_BONES:
+		for b in skin.get_bind_count():
+			var nm := skin.get_bind_name(b)
+			if nm == &"" and skin.get_bind_bone(b) >= 0:
+				nm = sk.get_bone_name(skin.get_bind_bone(b))
+			if nm == bn:
+				bind_arm[b] = true
+				line.append(skin.get_bind_pose(b).affine_inverse().origin)
+				break
+	if line.size() < 2:
+		return
+	var out := ArrayMesh.new()
+	out.blend_shape_mode = src.blend_shape_mode
+	for i in src.get_blend_shape_count():
+		out.add_blend_shape(src.get_blend_shape_name(i))
+	for s in src.get_surface_count():
+		var arr := src.surface_get_arrays(s)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+		var wts: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var cols := PackedColorArray()
+		cols.resize(vs.size())
+		cols.fill(Color.WHITE)
+		if vs.size() > 0 and bones.size() >= vs.size():
+			var per := bones.size() / vs.size()
+			for v in vs.size():
+				var w := 0.0
+				for k in per:
+					if bind_arm.has(bones[v * per + k]):
+						w += wts[v * per + k]
+				if w <= 0.01:
+					continue
+				var p := vs[v]
+				var best := p
+				var bd := INF
+				for j in line.size() - 1:
+					var q := Geometry3D.get_closest_point_to_segment(p, line[j], line[j + 1])
+					if p.distance_squared_to(q) < bd:
+						bd = p.distance_squared_to(q)
+						best = q
+				vs[v] = p.lerp(best, (1.0 - ARM_THIN) * w)
+				cols[v] = Color.WHITE.lerp(Color(ARM_DARK, ARM_DARK * 0.95, ARM_DARK * 0.9), w)
+		arr[Mesh.ARRAY_VERTEX] = vs
+		arr[Mesh.ARRAY_COLOR] = cols
+		var flags := src.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+		out.add_surface_from_arrays(src.surface_get_primitive_type(s), arr, src.surface_get_blend_shape_arrays(s), {}, flags)
+		out.surface_set_material(s, src.surface_get_material(s))
+	mi.mesh = out
 
 
 ## Dried skin painted on with the body's own picture map (the textures are the dwarf's own skin pictures, dried out).

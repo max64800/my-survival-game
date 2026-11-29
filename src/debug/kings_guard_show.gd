@@ -4,7 +4,7 @@ extends Node
 ## A flat floor high above the cave, you, and the four guards (src/combat/kings_guard.gd) standing in a row 4 m in
 ## front of you, each one's weapon name on a sign over his head, so you can walk round them and see they are your size.
 ## `guardshots=<folder>`: robots save pictures (front, from the side, close-ups), then quit.
-## `guardexport=<folder>`: save them and a plain dwarf as a 3D file (kings_guard.gltf) for the owner's 3D page, then quit.
+## `guardexport=<folder>`: save each guard with his moves as a 3D file (guard<N>.gltf) for the owner's 3D page, then quit.
 
 const ORIGIN := Vector3(0.0, 400.0, 0.0)
 const GAP := 1.3  ## m between the guards
@@ -64,7 +64,7 @@ func _run() -> void:
 	if _shots != "":
 		_take_shots.call_deferred()
 	elif _export != "":
-		_save_3d.call_deferred()
+		_save_moves.call_deferred()
 
 
 func _cam(from: Vector3, at: Vector3, fov := 40.0) -> void:
@@ -103,44 +103,257 @@ func _take_shots() -> void:
 	get_tree().quit()
 
 
-## The 3D page: only what you can see, standing still (skins baked), the guards in their row and a plain dwarf
-## (you) beside them to compare their size.
-func _save_3d() -> void:
+## The 3D page, round 2 (owner Nov 29: "one by one as a drop-down… see their animations"): each guard saved on his
+## own (guard<N>.gltf) with his skeleton and his moves. The moves are recorded here in the game, bone by bone, while
+## he does them (his moves are mixed live by the dwarf's AnimationTree and code, so there is no ready clip to save).
+const FPS := 30.0
+var _rec := {}  # guard -> {move name -> [[bone poses per frame]]}
+
+
+func _save_moves() -> void:
 	await get_tree().create_timer(2.0).timeout
-	var root := Node3D.new()
-	root.name = "KingsGuard"
-	add_child(root)
-	var inv := Transform3D(Basis(), ORIGIN).affine_inverse()
-	var whos: Array[Node3D] = []
-	for g in _guards:
-		whos.append(g)
-	var me: Node3D = _main.dwarf.model
-	var beside := Transform3D(me.global_basis.orthonormalized().scaled_local(me.global_basis.get_scale()), ORIGIN + Vector3(-2.5 * GAP - 0.2, 0.0, 0.0))
-	for who in whos + [me]:
-		for n in who.find_children("*", "MeshInstance3D", true, false):
-			var mi := n as MeshInstance3D
-			if not mi.is_visible_in_tree() or mi.mesh == null:
-				continue
-			var out := MeshInstance3D.new()
-			out.name = ("dwarf_" if who == me else String(who.name) + "_") + mi.name
-			out.mesh = mi.bake_mesh_from_current_skeleton_pose() if mi.skin != null else mi.mesh
-			for i in mi.get_surface_override_material_count():
-				var m: Material = mi.material_override if mi.material_override else mi.get_active_material(i)
-				if m:
-					out.set_surface_override_material(i, m)
-			root.add_child(out)
-			var place := mi.global_transform
-			if who == me:
-				place = beside * me.global_transform.affine_inverse() * mi.global_transform
-			out.transform = inv * place
+	var moves := [["Idle", 3.0, 0.0], ["Walk", 2.0, Dwarf.WALK_SPEED], ["Run", 1.6, Dwarf.RUN_SPEED]]
+	for m in moves:
+		await _record(m[0], m[1], func(dm: DwarfModel, _g: int) -> void: dm.set_motion(m[2], true, false))
+	for step in 3:
+		await _record("Attack %d" % (step + 1), 0.0, func(dm: DwarfModel, g: int) -> void:
+			var w := _weapon(g)
+			if step < Combat.combo_hits(w, 2):
+				dm.attack(_secs(w, false, step), false, step))
+	await _record("Heavy attack", 0.0, func(dm: DwarfModel, g: int) -> void:
+		var w := _weapon(g)
+		if Combat.has_heavy(w, 2):
+			dm.attack(_secs(w, true, 0), true, 0))
+	await _record("Block", 2.0, func(dm: DwarfModel, g: int) -> void: dm.set_pose(true, false, g == 1))
+	await _record("Shield bash", 0.0, func(dm: DwarfModel, g: int) -> void:
+		if g == 1:
+			dm.attack(_secs("shield", false, 0), false, 0, "shield"))
 	DirAccess.make_dir_recursive_absolute(_export)
+	for g in _guards:
+		var err := _save_guard(g)
+		print("GUARD_EXPORT ", g.guard, " ", err)
+	get_tree().quit()
+
+
+func _weapon(g: int) -> String:
+	return Combat.weapon_of(KingsGuard.ARMS[g][0])
+
+
+func _secs(w: String, heavy: bool, step: int) -> float:
+	var wd: Dictionary = Combat.WEAPONS.get(w, Combat.WEAPONS.fists)
+	return DwarfRig.attack_seconds(w, heavy, step, wd.get("heavy_speed" if heavy else "light_speed", 0.6))
+
+
+## Starts the move on every guard (`start` once, or every frame with `each`), records each one's bones for `secs`
+## (0 = as long as his swing lasts), then lets him settle back. A guard the move isn't his (no heavy, no shield) is skipped.
+## Each guard's bones as his skin shows them: read when the skeleton says its helpers are done (the dwarf's short legs,
+## even head, fist and shield arm are SkeletonModifier3Ds that run last; read any earlier, the bones are human-sized).
+var _last := {}
+
+
+func _keep_bones(g: KingsGuard) -> void:
+	var sk := g.dm.dwarf_rig.skeleton
+	var f := []
+	for b in sk.get_bone_count():
+		var gp := sk.get_bone_global_pose(b)
+		var p := sk.get_bone_parent(b)
+		var loc := (sk.get_bone_global_pose(p).affine_inverse() * gp) if p >= 0 else gp
+		f.append([loc.origin, loc.basis.get_rotation_quaternion(), loc.basis.get_scale()])
+	_last[g] = f
+
+
+func _record(move: String, secs: float, start: Callable) -> void:
+	for g in _guards:
+		if not _last.has(g):
+			_last[g] = []
+			g.dm.dwarf_rig.skeleton.skeleton_updated.connect(_keep_bones.bind(g))
+	var each := move in ["Idle", "Walk", "Run"]
+	for g in _guards:
+		start.call(g.dm, g.guard)
+	await get_tree().process_frame
+	var who: Array[KingsGuard] = []
+	for g in _guards:
+		if secs > 0.0 or g.dm.swinging:
+			who.append(g)
+	var t := 0.0
+	var dt := 1.0 / FPS
+	var next := 0.0
+	while true:
+		var busy := false
+		for g in who:
+			if secs > 0.0 or g.dm.swinging:
+				busy = true
+		if (secs > 0.0 and t > secs) or (secs <= 0.0 and (not busy or t > 4.0)):
+			break
+		if t >= next:
+			next += dt
+			for g in who:
+				var f: Array = _last.get(g, [])
+				if f.is_empty():
+					continue
+				if not _rec.has(g):
+					_rec[g] = {}
+				if not _rec[g].has(move):
+					_rec[g][move] = []
+				_rec[g][move].append(f)
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		if each:
+			for g in _guards:
+				start.call(g.dm, g.guard)
+	for g in _guards:
+		g.dm.set_motion(0.0, true, false)
+		g.dm.set_pose(false, false, false)
+	await get_tree().create_timer(0.8).timeout
+
+
+## A skinned mesh reshaped to sit on the skeleton's rest pose, its bone numbers turned into the skeleton's own:
+## the 3D file writer rebuilds every skin from the rest pose, and the dwarf's own body was bound to another pose
+## (it came out half a metre too high, his head sunk in his chest). Each point goes where Godot's skinning puts it
+## at rest: the weighted sum of (bone rest * bind) * point. (Face blend shapes are left out: not needed on a page.)
+static func _to_rest(src: ArrayMesh, skin: Skin, sk: Skeleton3D) -> ArrayMesh:
+	var to_bone := PackedInt32Array()
+	var mats: Array[Transform3D] = []
+	for b in skin.get_bind_count():
+		var bone := skin.get_bind_bone(b)
+		if skin.get_bind_name(b) != &"":
+			bone = sk.find_bone(skin.get_bind_name(b))
+		bone = maxi(bone, 0)
+		to_bone.append(bone)
+		mats.append(sk.get_bone_global_rest(bone) * skin.get_bind_pose(b))
+	var out := ArrayMesh.new()
+	for s in src.get_surface_count():
+		var arr := src.surface_get_arrays(s)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] if arr[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+		var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+		var wts: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		if vs.size() > 0 and bones.size() >= vs.size():
+			var per := bones.size() / vs.size()
+			for v in vs.size():
+				var p := Vector3.ZERO
+				var n := Vector3.ZERO
+				for k in per:
+					var w := wts[v * per + k]
+					if w <= 0.0:
+						continue
+					var bi := bones[v * per + k]
+					var t: Transform3D = mats[bi] if bi < mats.size() else Transform3D.IDENTITY
+					p += t * vs[v] * w
+					if ns.size() == vs.size():
+						n += t.basis * ns[v] * w
+					bones[v * per + k] = to_bone[bi] if bi < to_bone.size() else 0
+				vs[v] = p
+				if ns.size() == vs.size():
+					ns[v] = n.normalized()
+		arr[Mesh.ARRAY_VERTEX] = vs
+		if ns.size() == vs.size():
+			arr[Mesh.ARRAY_NORMAL] = ns
+		arr[Mesh.ARRAY_TANGENT] = null
+		arr[Mesh.ARRAY_BONES] = bones
+		var flags: int = src.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+		out.add_surface_from_arrays(src.surface_get_primitive_type(s), arr, [], {}, flags)
+		out.surface_set_material(s, src.surface_get_material(s))
+	return out
+
+
+## One guard as a 3D file: a copy of his skeleton, his skinned body and armour on it, his weapon and shield on the
+## hand bones, and his recorded moves as animations.
+func _save_guard(g: KingsGuard) -> int:
+	var sk := g.dm.dwarf_rig.skeleton
+	var root := Node3D.new()
+	root.name = "Guard%d" % g.guard
+	add_child(root)
+	var base := Transform3D(g.global_basis, g.global_position).affine_inverse()  # (standing at 0, facing you)
+	var copy := Skeleton3D.new()
+	copy.name = "Skeleton"
+	for b in sk.get_bone_count():
+		copy.add_bone(sk.get_bone_name(b))
+	for b in sk.get_bone_count():
+		copy.set_bone_parent(b, sk.get_bone_parent(b))
+		copy.set_bone_rest(b, sk.get_bone_rest(b))
+	copy.reset_bone_poses()
+	var body := Node3D.new()  # (the dwarf's squash and size live here: a skeleton's own scale is lost in the 3D file)
+	body.name = "Body"
+	root.add_child(body)
+	body.transform = base * sk.global_transform
+	body.add_child(copy)
+	var holders := {}
+	for n in g.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if not mi.is_visible_in_tree() or mi.mesh == null:
+			continue
+		var out := MeshInstance3D.new()
+		out.name = String(mi.name)
+		out.mesh = _to_rest(mi.mesh as ArrayMesh, mi.skin, sk) if mi.skin != null and mi.mesh is ArrayMesh else mi.mesh
+		for i in mi.mesh.get_surface_count():
+			var m: Material = mi.material_override if mi.material_override else mi.get_active_material(i)
+			if m:
+				out.set_surface_override_material(i, m)
+		if mi.skin != null:
+			out.skin = copy.create_skin_from_rest_transforms()
+			copy.add_child(out)
+			out.skeleton = out.get_path_to(copy)
+			continue
+		var ba: BoneAttachment3D = null
+		var up := mi.get_parent()
+		while up and up != g:
+			if up is BoneAttachment3D:
+				ba = up
+				break
+			up = up.get_parent()
+		if ba == null:
+			root.add_child(out)
+			out.transform = base * mi.global_transform
+			continue
+		if not holders.has(ba.bone_name):
+			var h := BoneAttachment3D.new()
+			h.name = "On_" + ba.bone_name
+			h.bone_name = ba.bone_name
+			copy.add_child(h)
+			holders[ba.bone_name] = h
+		holders[ba.bone_name].add_child(out)
+		out.transform = ba.global_transform.affine_inverse() * mi.global_transform
+	var ap := AnimationPlayer.new()
+	ap.name = "Moves"
+	var lib := AnimationLibrary.new()
+	for move: String in _rec.get(g, {}):
+		var frames: Array = _rec[g][move]
+		var a := Animation.new()
+		a.length = maxf((frames.size() - 1) / FPS, 0.1)
+		a.loop_mode = Animation.LOOP_LINEAR if move in ["Idle", "Walk", "Run"] else Animation.LOOP_NONE
+		for b in sk.get_bone_count():
+			var path := NodePath("Body/Skeleton:" + sk.get_bone_name(b))
+			# (every bone gets its place: the dwarf's build sets many bones off their rest place for good, and a bone
+			# left without a place track snapped back to rest: legs lifted, head sunk into the chest)
+			var moved_s := false
+			for f: Array in frames:
+				moved_s = moved_s or not f[b][2].is_equal_approx(Vector3.ONE)
+			var tr := a.add_track(Animation.TYPE_ROTATION_3D)
+			a.track_set_path(tr, path)
+			var tp := a.add_track(Animation.TYPE_POSITION_3D)
+			a.track_set_path(tp, path)
+			var ts := -1
+			if moved_s:
+				ts = a.add_track(Animation.TYPE_SCALE_3D)
+				a.track_set_path(ts, path)
+			for i in frames.size():
+				var f: Array = frames[i][b]
+				a.rotation_track_insert_key(tr, i / FPS, f[1])
+				if tp >= 0:
+					a.position_track_insert_key(tp, i / FPS, f[0])
+				if ts >= 0:
+					a.scale_track_insert_key(ts, i / FPS, f[2])
+		lib.add_animation(move, a)
+	ap.add_animation_library("", lib)
+	root.add_child(ap)
 	var doc := GLTFDocument.new()
 	var st := GLTFState.new()
 	var err := doc.append_from_scene(root, st)
 	if err == OK:
-		err = doc.write_to_filesystem(st, _export.path_join("kings_guard.gltf"))
-	print("GUARD_EXPORT ", err)
-	get_tree().quit()
+		err = doc.write_to_filesystem(st, _export.path_join("guard%d.gltf" % g.guard))
+	root.queue_free()
+	return err
 
 
 func _build_floor() -> void:

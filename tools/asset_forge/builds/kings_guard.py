@@ -358,6 +358,66 @@ def shorten_beard(zcut, seed):
 	bm_put(o, bm)
 
 
+def snug_helmet(gap=0.01):
+	"""Shrink the helmet's dome and sides in toward his skull (round 2, owner Nov 29: guard 2's helmet "looks like
+	it's floating"): the top comes down and the sides come in, all helmet pieces by the same amount (shape and
+	thickness kept), until the closest point of the dome sits `gap` off the skull. Below ear level nothing moves."""
+	from mathutils.bvhtree import BVHTree
+	sk = A["armor_head_hair"]
+	bm = bm_of(sk)
+	bm.transform(sk.matrix_world)
+	tree = BVHTree.FromBMesh(bm)
+	xs = [v.co for v in bm.verts]
+	cx = sum(p.x for p in xs) / len(xs)
+	cy = sum(p.y for p in xs) / len(xs)
+	pz = (min(p.z for p in xs) + max(p.z for p in xs)) / 2
+	bm.free()
+	parts = [n for n in A if n.startswith("armor_head_") and n not in ("armor_head_hair", "armor_head_beard")]
+
+	def move(p, s):
+		w = min(1.0, max(0.0, (p.z - (pz - 0.06)) / 0.12))
+		w = w * w * (3 - 2 * w)
+		k = 1 - (1 - s) * w
+		return Vector((cx + (p.x - cx) * k, cy + (p.y - cy) * k, p.z if p.z < pz else pz + (p.z - pz) * k))
+
+	pts = []
+	for n in ("armor_head_plate", "armor_head_band"):
+		if n in A:
+			o = A[n]
+			pts += [o.matrix_world @ v.co for v in o.data.vertices if (o.matrix_world @ v.co).z > pz]
+
+	c0 = Vector((cx, cy, pz))
+
+	def closest(s):  # (gap along the line from the middle of his head out through each helmet point)
+		gaps = []
+		for p in pts:
+			q = move(p, s)
+			d = q - c0
+			if d.length < 1e-4:
+				continue
+			hit = tree.ray_cast(c0, d.normalized(), 1.0)
+			if hit[0] is not None:
+				gaps.append(d.length - (hit[0] - c0).length)
+		gaps.sort()
+		return gaps[len(gaps) // 50] if gaps else 9.0  # (2nd percentile: a few stray rivet points don't count)
+	lo, hi = 0.6, 1.0
+	for _ in range(14):
+		mid = (lo + hi) / 2
+		if closest(mid) >= gap:
+			hi = mid
+		else:
+			lo = mid
+	s = hi
+	for n in parts:
+		o = A[n]
+		mw = o.matrix_world
+		inv = mw.inverted()
+		for v in o.data.vertices:
+			v.co = inv @ move(mw @ v.co, s)
+		o.data.update()
+	log("snug helmet: scale", round(s, 3), "closest", round(closest(s), 4), "before", round(closest(1.0), 4))
+
+
 def tatter(n, seed, strips, hem_z, hem_amp, holes):
 	"""Rotten cloth: vertical rips, a ragged hem, moth holes."""
 	if n not in A:
@@ -451,7 +511,8 @@ elif G == 2:  # sword: half the helmet's face broken away
 	dent("armor_head_plate", (0.14, -0.1, 1.1), 0.06, 0.006)
 	hole(CH, (-0.12, 0.25, 0.78), 0.06, 21)
 	drop_islands("armor_chest_gauntlet_plate", lambda p: 0.57 < p.x < 0.63)
-	shorten_beard(0.72, 2)
+	snug_helmet()
+	cut(("armor_head_beard",), lambda p: True)  # (round 2, owner: no beard on guard 2, only the dried face)
 	tatter("armor_chest_cloak", 2, 13, 0.3, 0.14, 0.06)
 	tatter("armor_legs_apron", 2, 15, 0.08, 0.05, 0.03)
 	tatter("armor_chest_banner", 2, 24, 0.42, 0.07, 0.05)
@@ -466,7 +527,7 @@ elif G == 3:  # two-handed axe: bare dried right arm
 	dent("armor_head_plate", (0.12, -0.15, 1.08), 0.07, 0.007)
 	dent("armor_chest_plate", (0.14, -0.26, 0.84), 0.06, 0.006)
 	shorten_beard(0.88, 3)
-	tatter("armor_chest_cloak", 3, 7, 0.35, 0.16, 0.05)
+	tatter("armor_chest_cloak", 3, 7, 0.2, 0.08, 0.025)  # (round 2, owner: his cape looked broken; gentler rips)
 	tatter("armor_chest_banner", 3, 30, 0.45, 0.08, 0.06)
 	rust_patches(3, 0.04)
 else:  # spear: tall fan crest, a side hole in the helmet
