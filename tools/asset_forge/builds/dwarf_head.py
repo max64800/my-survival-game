@@ -83,6 +83,19 @@ FACES = {
 		cap="mohawk", short_back=True, back_braid=True, ring_reach=0.035, moustache="sly", brows="sly", smirk=True, old=True,
 		eye_paint=True, braids=[("braid_mid", 0.0)], beard_flare=0.4, crease_dark=0.4, ear_full=True, stubble=True, ao_dark=(0.66, 0.58, 0.54), game_faces=66000, max_grooves=2,  # (round 4, owner: the beard "looks very low poly") (round 5: back to 2 grooves: the "black slits" that made round 4 cut them to 1 were the neck-opening squash, fixed in lay_on_body)
 	),
+	# face 4 (owner Nov 29: the first idea, a wild black mane, "is too similar to the warrior one ... make him blonde, we
+	# have black, ginger, white and now blonde"; picture assets/concepts/dwarf/dwarf_faces_blonde_v1.png, owner picked
+	# row A, drawn big in dwarf_face_blond_head.png): a young, cheerful dwarf. Golden straw-blond hair, both sides
+	# shaved short (blond stubble), a wide spiky crop on top swept up and back, freckles over the nose and cheeks, a round
+	# button nose, a happy smile, and a full beard that splits under the chin into TWO braids with copper rings
+	"blond": dict(
+		pic="dwarf_face_blond_head.png",
+		hair_rgb=(0.85, 0.64, 0.32), skin_rgb=(0.9, 0.63, 0.5), ink=0.5,
+		nose_r=(0.038, 0.035, 0.036),
+		cap="mohawk", crest_w=0.07, crest_v=0.03, crest_end=140, crest_lift=0.04, short_back=True, ring_reach=0.035,
+		braids=[("braid_-1", -0.058), ("braid_1", 0.058)], braid_len=1.05,
+		ear_full=True, stubble=True, stubble_rgb=(0.55, 0.38, 0.18), freckles=True, ao_dark=(0.62, 0.5, 0.42), max_grooves=2,
+	),
 }
 FACE_NAME = "happy"
 FACE = FACES["happy"]
@@ -585,7 +598,9 @@ def build_hair():
 			# (F737 face 3: both sides shaved; only a strip over the top stays, a bit wider at the back where the braid starts)
 			# (round 2: a pad stays in front of each ear, under the sideburn locks; shaved off, its locks showed holes)
 			pad = np.minimum(*(cl.ell((s * 0.098, -0.06, 0.02), (0.034, 0.06, 0.036)) for s in (-1, 1)))
-			cl.keep(np.minimum(np.abs(cl.U) - (0.042 + 0.012 * np.clip(-cl.W / 0.1, 0, 1)), pad), 0.01)
+			cl.keep(np.minimum(np.abs(cl.U) - (FACE.get("crest_w", 0.042) + 0.012 * np.clip(-cl.W / 0.1, 0, 1)), pad), 0.01)  # (face 4: a wider crop)
+			if FACE.get("crest_v") is not None:  # (face 4: the crop stops at the crown; the back of the head is shaved below it)
+				cl.keep((FACE["crest_v"] - cl.V) - np.clip(cl.W / 0.03, 0, 1) * 0.3, 0.012)
 	else:
 		cl.keep(np.radians(el - (56 - 32 * (np.minimum(np.abs(phi), 112) / 112) ** 1.3)) * 0.12, 0.012)  # below the hairline
 		cl.keep(np.radians(np.abs(phi) - (117 - 30 * np.clip((10 - el) / 20, 0, 1))) * 0.12, 0.012)  # behind the temples; behind the ears lower down
@@ -771,8 +786,11 @@ def build_crest():
 	crown and down the back of the head, each combed backward and lying on the hair, into the back braid."""
 	rc = random.Random(37)
 	tree = BVH["hairmass"]
-	for ri, th in enumerate(range(60, 200, 12) if "caplocks" not in DBG_SKIP else ()):
+	wide = FACE.get("crest_w", 0.042) / 0.042  # (face 4: a wider crop, more locks across)
+	for ri, th in enumerate(range(60, FACE.get("crest_end", 200), 12) if "caplocks" not in DBG_SKIP else ()):
 		us = (-0.026, 0.0, 0.026) if ri % 2 == 0 else (-0.014, 0.014)
+		if wide > 1.2:
+			us = (-0.05, -0.025, 0.0, 0.025, 0.05) if ri % 2 == 0 else (-0.0375, -0.0125, 0.0125, 0.0375)
 		t = math.radians(th)
 		d = Dv(0, math.sin(t), math.cos(t))            # (th 0 = straight forward, 90 = up, 180 = back)
 		tan = Dv(0, math.cos(t), -math.sin(t))          # (along the head toward the back)
@@ -783,10 +801,11 @@ def build_crest():
 				continue
 			L = (0.08 if th < 160 else 0.065) * rc.uniform(0.88, 1.12)
 			lift = 0.012 if th < 80 else 0.006  # (the front locks stand up a little, the picture's swept-up crest)
+			lift = FACE.get("crest_lift", lift) * (1.0 if th < 130 else 0.6)  # (face 4: every lock stands up off the head: spiky)
 			pts = []
 			for f in (-0.12, 0.33, 0.66, 1.0):
-				q, nq, _, _ = tree.find_nearest(loc + tan * (L * f) + Vector((u * 0.15 * f, 0, 0)))
-				pts.append(q + nq * (-0.008 if f < 0 else 0.004 + lift * f))
+				q, nq, _, _ = tree.find_nearest(loc + tan * (L * f) + Vector((u * (0.15 if wide < 1.2 else 0.5) * f, 0, 0)))
+				pts.append(q + nq * (-0.008 if f < 0 else 0.004 + lift * (f if not FACE.get("crest_lift") else f * f)))
 			lock(pts, 0.032 * rc.uniform(0.9, 1.1), 0.018, n, grooves=2, rd=0.22, twist=rc.uniform(-0.3, 0.3))
 
 
@@ -1123,7 +1142,9 @@ def build_beard_point():
 def build_braids():
 	if FACE.get("braids"):
 		for k, (name, u) in enumerate(FACE["braids"]):
-			braid(name, u, -0.13, -0.29, -0.43, 0.088, 0.068, 0.054, 0.046, 0.034, 0.042, 0.046, w_top=0.075, tuft_n=8, seed=2 + k)
+			bl = FACE.get("braid_len", 1.0)  # (face 4: two long chin braids)
+			W0, wt = (0.088, 0.075) if bl == 1.0 else (0.105, 0.09)  # (face 4: wide where they leave the beard)
+			braid(name, u, -0.13, -0.13 - 0.16 * bl, -0.13 - 0.3 * bl, W0, 0.068, 0.054, 0.046, 0.034, 0.042, 0.046, w_top=wt, tuft_n=8, seed=2 + k)
 		if FACE.get("back_braid"):  # (a warrior's braid from the back of the head down between the shoulders)
 			braid("braid_back", 0.0, -0.01, -0.25, -0.37, 0.084, 0.068, 0.06, 0.052, 0.033, 0.041, 0.042,  # (round 5, owner: "thicker")
 				 w_top=-0.1, tuft_n=7, seed=7, back=True)
@@ -1749,8 +1770,19 @@ def build(body_objs, fast=False, log=print):
 		scalp = np.clip((hv + 0.07) / 0.03, 0, 1) * np.clip((0.06 - hw) / 0.03, 0, 1) * np.clip((np.abs(hu) - 0.03) / 0.02, 0, 1) * np.clip(1 - soft * 4, 0, 1)  # (round 3: not on the hair's edge)
 		scalp = scalp * np.clip((np.sqrt((np.abs(hu) - 0.12) ** 2 + (hv + 0.036) ** 2 + (hw + 0.03) ** 2) - 0.028) / 0.006, 0, 1)  # (round 4: not on the ears)
 		cols = cols * (1 - 0.12 * scalp[:, None])  # (a faint grey shadow where the hair was shaved)
-		dot = np.array(cs.lin((0.17, 0.15, 0.14))) / 0.74  # (round 3, owner: "the dots are white, barely visible, make them black")
+		dot = np.array(cs.lin(FACE.get("stubble_rgb", (0.17, 0.15, 0.14)))) / 0.74  # (round 3, owner: "the dots are white, barely visible, make them black") (face 4: dark gold)
 		cols = cols * (1 - 0.8 * STUBBLE[:, None] * scalp[:, None]) + dot[None, :] * (0.8 * STUBBLE * scalp)[:, None]
+	if FACE.get("freckles"):
+		# (F737 face 4: the picture's freckles: small soft brown dots over the nose and the tops of the cheeks)
+		zone = np.zeros(len(hu))
+		for s in (-1, 0, 1):
+			cu, ru = (s * 0.058, 0.036) if s else (0.0, 0.022)
+			zone = np.maximum(zone, np.clip(1 - np.sqrt(((hu - cu) / ru) ** 2 + ((hv + 0.026) / 0.02) ** 2), 0, 1))
+		zone = np.clip(zone * 2.5, 0, 1) * np.clip((hw - 0.07) / 0.02, 0, 1) * (1 - soft)
+		nf = np.array([noise.noise(Vector(p) * 260 + Vector((7.1, 3.3, 1.7))) for p in co_])
+		dots = np.clip((nf - 0.32) / 0.08, 0, 1) * zone * 0.5
+		brown = np.array(cs.lin((0.62, 0.36, 0.22))) / 0.74
+		cols = cols * (1 - dots[:, None]) + brown[None, :] * dots[:, None]
 	if FACE.get("ao_dark") and FACE.get("short_back"):
 		# (F737 face 3 round 6, owner: "back of the neck is dark": the cavity shade counts the neck under the skull as a deep
 		# hole and paints it near-black; seen from behind and above it showed as a dark band over the collar. The skin
@@ -1830,6 +1862,14 @@ def review(out_png, log=print):
 		scene.render.filepath = path
 		bpy.ops.render.render(write_still=True)
 		shots.append(path)
+	# (F737 face 4: DWARF_REVIEW_EXTRA=1 also renders the head from the front-left and from high behind, close up)
+	for tag, d in (("q34", Vector((0.8, -1, 0.15))), ("back", Vector((-0.6, 1, 0.7)))) if os.environ.get("DWARF_REVIEW_EXTRA") else ():
+		cam.data.ortho_scale = 0.62
+		cam.location = Vector((0, 0.02, 1.02)) + d.normalized() * 3
+		cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
+		scene.render.filepath = str(Path(out_png).with_name(Path(out_png).stem + f"_{tag}.png"))
+		bpy.ops.render.render(write_still=True)
+	cam.data.ortho_scale = H / PX_PER_M
 	ref = bpy.data.images.load(str(PIC))
 	rw, rh = ref.size
 	rp = np.array(ref.pixels[:], dtype=np.float32).reshape(rh, rw, 4)
