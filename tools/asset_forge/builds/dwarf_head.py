@@ -43,6 +43,9 @@ VOX = 0.0022                   # melt resolution (m): fine enough to keep the gr
 GAP = 0.012                    # beard and hair stay this far off the body (MODEL-RULES Rule 2: 1 cm)
 EYE_R = 0.025  # (bigger, friendlier eyes: owner Nov 17 "his eyes are small and not nice"; again Nov 17 evening:
 #   "his eyes can be bigger, compared to the pictures": 21 -> 25 mm)
+# the eyes' colour (outer ring, inner glow); face 1's warm brown. (F737 round 2, owner Nov 29: "change the colour of the
+# eyes of every single dwarf": each face has its own, set by iris=)
+IRIS_1 = ((0.3, 0.17, 0.08), (0.56, 0.34, 0.15))
 R = random.Random(7)
 SKIN, LIDS, HAIR = [], [], []
 BVH = {}
@@ -60,7 +63,11 @@ FACES = {
 	"topknot": dict(
 		pic="dwarf_face_topknot_head.png",
 		hair_rgb=(0.2, 0.14, 0.11), skin_rgb=(0.84, 0.55, 0.42),
-		jaw=(0.1, 0.066, 0.09), brow_ridge=(0.09, 0.024, 0.034), nose_u=0.007, nose_r=(0.036, 0.032, 0.034),
+		jaw=(0.1, 0.066, 0.09), brow_ridge=(0.09, 0.024, 0.034), nose_u=0.007,
+		# (round 2 of face 4, owner Nov 29: own eyes and nose per dwarf) a wide, flattened fighter's nose with a broken bump,
+		# steel grey eyes
+		nose_r=(0.043, 0.027, 0.028), nose_c=(-0.046, 0.148), nose_bridge=(0.016, 0.022), nose_hump=(-0.004, 0.122, 0.012),
+		iris=((0.27, 0.27, 0.27), (0.58, 0.6, 0.6)),
 		# (upper, lower lid opening in degrees: narrowed eyes; round 4, owner: "his left eye where the scar is, closed")
 		lids={-1: (34, 17), 1: (3, 2)},
 		scar_gap=(0.046, 0.012),  # (round 4, owner: "I don't see the scar above the eye": the brow parts where it crosses)
@@ -79,6 +86,10 @@ FACES = {
 		pic="dwarf_face_oldsly_head.png",
 		hair_rgb=(0.8, 0.76, 0.7), skin_rgb=(0.86, 0.6, 0.5), ink=0.3,
 		jaw=(0.086, 0.058, 0.084), cheek_r=(0.039, 0.037, 0.035),
+		# (round 2 of face 4, owner Nov 29: own eyes and nose per dwarf) a long thin nose with a hump and a hooked tip,
+		# sly green eyes
+		nose_r=(0.026, 0.032, 0.03), nose_c=(-0.042, 0.16), nose_bridge=(0.011, 0.015), nose_hump=(0.002, 0.112, 0.01),
+		nose_tip=(0.0, -0.058, 0.176, 0.014, 0.014, 0.014), iris=((0.19, 0.27, 0.1), (0.44, 0.53, 0.2)),
 		lids={-1: (20, 14), 1: (26, 16)},  # (narrow; his left eye, under the raised brow, a little more open)
 		cap="mohawk", short_back=True, back_braid=True, ring_reach=0.035, moustache="sly", brows="sly", smirk=True, old=True,
 		eye_paint=True, braids=[("braid_mid", 0.0)], beard_flare=0.4, crease_dark=0.4, ear_full=True, stubble=True, ao_dark=(0.66, 0.58, 0.54), game_faces=66000, max_grooves=2,  # (round 4, owner: the beard "looks very low poly") (round 5: back to 2 grooves: the "black slits" that made round 4 cut them to 1 were the neck-opening squash, fixed in lay_on_body)
@@ -90,8 +101,12 @@ FACES = {
 	# button nose, a happy smile, and a full beard that splits under the chin into TWO braids with copper rings
 	"blond": dict(
 		pic="dwarf_face_blond_head.png",
-		hair_rgb=(0.85, 0.64, 0.32), skin_rgb=(0.9, 0.63, 0.5), ink=0.5,
-		nose_r=(0.038, 0.035, 0.036),
+		hair_rgb=(0.85, 0.64, 0.32), skin_rgb=(0.9, 0.63, 0.5), ink=0.35,
+		# (round 2, owner Nov 29: own eyes and nose per dwarf) a small upturned button nose, bright blue eyes
+		nose_r=(0.03, 0.027, 0.028), nose_c=(-0.036, 0.15), nose_tip=(0.0, -0.03, 0.168, 0.017, 0.015, 0.015),
+		iris=((0.1, 0.22, 0.42), (0.3, 0.5, 0.76)),
+		# (round 2, owner: "black marks" in the beard by the nose, "a black neck", the braid ends "attached to each other")
+		moustache_tidy=True, skip_neck_wall=True, nape_light=(1.3, 0.05), braid_spread=0.7,
 		cap="mohawk", crest_w=0.07, crest_v=0.03, crest_end=140, crest_lift=0.04, short_back=True, ring_reach=0.035,
 		braids=[("braid_-1", -0.058), ("braid_1", 0.058)], braid_len=1.05,
 		ear_full=True, stubble=True, stubble_rgb=(0.55, 0.38, 0.18), freckles=True, ao_dark=(0.62, 0.5, 0.42), max_grooves=2,
@@ -441,8 +456,19 @@ def build_face():
 		# the moustache baked as a dark hole (owner, Nov 17 night; measured by nose_pockets(): 66% shut in at u 5, v -6, w 13)
 		cl.add(cl.ell((s * 0.044, -0.06, 0.127), (0.02, 0.014, 0.02)), 0.02)
 	nu = FACE.get("nose_u", 0.0)  # (a broken nose: bent to one side below the bridge)
-	cl.add(cl.tube((0, 0.014, 0.088), (nu * 0.6, -0.02, 0.128), 0.013, 0.018), 0.012)   # nose bridge
-	cl.add(cl.ell((nu, -0.042, 0.155), FACE.get("nose_r", (0.034, 0.031, 0.033))), 0.012)             # the big round nose
+	# (F737 round 2, owner Nov 29: "change the shape of the nose of every dwarf, they're exactly the same": each face
+	# moves, sizes and shapes its nose; nose_c = the ball's (v, w), nose_bridge = the bridge's two radii, nose_tip = an
+	# extra small ball (u, v, w, ru, rv, rw) for a hooked or upturned tip, nose_hump = a bump on the bridge)
+	nv, nw = FACE.get("nose_c", (-0.042, 0.155))
+	b0, b1 = FACE.get("nose_bridge", (0.013, 0.018))
+	cl.add(cl.tube((0, 0.014, 0.088), (nu * 0.6, -0.02, 0.128 + (nw - 0.155) * 0.6), b0, b1), 0.012)   # nose bridge
+	cl.add(cl.ell((nu, nv, nw), FACE.get("nose_r", (0.034, 0.031, 0.033))), 0.012)             # the big round nose
+	if FACE.get("nose_tip"):
+		tu, tv, tw, *tr = FACE["nose_tip"]
+		cl.add(cl.ell((nu + tu, tv, tw), tuple(tr)), 0.01)
+	if FACE.get("nose_hump"):
+		hv_, hw_, hr = FACE["nose_hump"]
+		cl.add(cl.ell((nu * 0.3, hv_, hw_), (hr * 1.1, hr, hr)), 0.008)
 	cl.add(cl.ell((0, -0.083, 0.103), (0.054, 0.027, 0.04)), 0.02)               # upper lip (under the moustache)
 	cl.add(cl.ell((0, -0.105, 0.121), (0.029, 0.011, 0.019)), 0.006)             # lower lip
 	cl.add(cl.ell((0, -0.124, 0.097), (0.039, 0.025, 0.033)), 0.015)             # chin
@@ -903,8 +929,19 @@ def build_moustache():
 			([(0.008, -0.081), (0.04, -0.091), (0.08, -0.103), (0.113, -0.103), (0.136, -0.089), (0.14, -0.071), (0.128, -0.063)], 0.032, 0.02, 0.008),
 			([(0.012, -0.078), (0.045, -0.086), (0.085, -0.096), (0.112, -0.096), (0.128, -0.085)], 0.024, 0.015, 0.015),
 			([(0.032, -0.084), (0.07, -0.093), (0.105, -0.099), (0.13, -0.096), (0.142, -0.083)], 0.022, 0.014, 0.013)):
-			pts = [Hd(s * u, v, wface(s * u, v, lift)) for u, v in uv]
-			lock(pts, wid, th, FWD, n=18, grooves=3, rd=0.22)
+			if FACE.get("moustache_tidy"):  # (face 4 round 2: the two sides' cut ends met under his small nose as a striped
+				# slab: each side now starts past the middle, inside the other side's locks, so they melt into one)
+				uv = [(-0.014, uv[0][1])] + uv
+			ws = [wface(s * u, v, lift) for u, v in uv]
+			if FACE.get("moustache_tidy"):
+				ws[0] -= 0.01  # (face 4 round 2, owner: "black marks" beside the nose, like face 3's: the blunt starts sunk in)
+			pts = [Hd(s * u, v, w) for (u, v), w in zip(uv, ws)]
+			lock(pts, wid, th, FWD, n=18, grooves=1 if FACE.get("moustache_tidy") else 3, rd=0.26 if FACE.get("moustache_tidy") else 0.22)
+		if FACE.get("moustache_tidy"):  # (and a flat filler lock underneath closes the gap under the nose, as on face 3)
+			uv = [(-0.004, -0.086), (0.03, -0.094), (0.06, -0.1), (0.09, -0.1)]
+			ws = [wface(s * u, v, 0.003) for u, v in uv]
+			ws[0] -= 0.01
+			lock([Hd(s * u, v, w) for (u, v), w in zip(uv, ws)], 0.03, 0.013, FWD, n=16, grooves=0, rd=0.3)
 
 
 def build_beard():
@@ -1010,7 +1047,8 @@ def braid(name, u_top, v_top, v_ring, v_end, W0, W1, D0, D1, r_in, r_out, ring_h
 	for v in vs:
 		f = min(max((v_top - v) / (v_top - v_ring), 0.0), 1.0)
 		girth.append(D0 + (D1 - D0) * f if v > v_ring else 2.2 * r_out)
-	us = [u_top * (1.0 + 0.12 * min(max((v_top - v) / (v_top - v_end), 0), 1)) for v in vs]
+	sp = FACE.get("braid_spread", 0.12) if not back else 0.12  # (face 4 round 2, owner: "the two braids at the very end are attached to each other": they fan apart)
+	us = [u_top * (1.0 + sp * min(max((v_top - v) / (v_top - v_end), 0), 1)) for v in vs]
 	floor = []
 	for u, v, g in zip(us, vs, girth):
 		if back:  # (behind the body or the skull, whichever is further back; up on the head it sinks into the hair cap)
@@ -1316,7 +1354,7 @@ def lay_on_body(high, hair, rounds=3):
 			# the shirt's neck opening found its INSIDE wall (facing in, toward the neck) nearest and was dragged onto it,
 			# many points onto one line: a thin blade behind, a fan of stripes under the moustache. A wall facing in toward
 			# the neck is not the outside of the body, so it never pushes hair.)
-			if FACE.get("back_braid"):
+			if FACE.get("back_braid") or FACE.get("skip_neck_wall"):  # (face 4 round 2: the same striped fan under his moustache)
 				out = Vector((co[i][0] - C.x, co[i][1] - C.y, 0.0))
 				if out.length > 0.05 and nrm.dot(out.normalized()) < -0.5:
 					continue
@@ -1661,7 +1699,7 @@ def build(body_objs, fast=False, log=print):
 		hi_eyes = eye_obj
 		cs.eye_attrs(hi_eyes, lambda side: tuple(eye_look(side)))
 		eye_obj.data.materials.clear()
-		eye_obj.data.materials.append(cs.paint_eye("paint_eye", iris_out=(0.3, 0.17, 0.08), iris_in=(0.56, 0.34, 0.15), iris_deg=30.0, pupil_deg=13.0, shine_deg=7.5))
+		eye_obj.data.materials.append(cs.paint_eye("paint_eye", iris_out=FACE.get("iris", IRIS_1)[0], iris_in=FACE.get("iris", IRIS_1)[1], iris_deg=30.0, pupil_deg=13.0, shine_deg=7.5))
 		high.name = "head"
 		log(f"HEAD done (fast) {time.time() - t0:.0f} s")
 		return {"head": high, "eyes": eye_obj, "rings": ring_obj, "mask": mask}
@@ -1694,7 +1732,7 @@ def build(body_objs, fast=False, log=print):
 		cols = cols * (1.0 - np.where(above, 0.82, 0.6) * lash)[:, None]
 	# (round 2b's crease-depth lines were too faint to see once baked: now drawn from how the hair is built)
 	ink = hard_lines(high, PRE) * soft
-	if FACE.get("moustache") == "sly":  # (round 3, owner: black spots in the white moustache: no ink lines on it or the beard front)
+	if FACE.get("moustache") == "sly" or FACE.get("moustache_tidy"):  # (round 3, owner: black spots in the white moustache: no ink lines on it or the beard front)
 		rl = co_ - np.array(tuple(C))
 		calm = np.clip((-0.06 - rl[:, 2]) / 0.015, 0, 1) * np.clip((-rl[:, 1] - 0.03) / 0.02, 0, 1)
 		# (round 4, owner: "I can barely see the knots on the beard" and the beard looked flat: only the moustache stays calm,
@@ -1787,8 +1825,10 @@ def build(body_objs, fast=False, log=print):
 		# (F737 face 3 round 6, owner: "back of the neck is dark": the cavity shade counts the neck under the skull as a deep
 		# hole and paints it near-black; seen from behind and above it showed as a dark band over the collar. The skin
 		# there is painted lighter to make up for it.)
-		nape = np.clip((-0.05 - hv) / 0.03, 0, 1) * np.clip((0.02 - hw) / 0.03, 0, 1) * (1 - soft)
-		cols = cols * (1 + 0.6 * nape[:, None])
+		# (face 4 round 2, owner: "he still has a black neck": lifted more and further round, via nape_light)
+		nl, nr = FACE.get("nape_light", (0.6, 0.02))
+		nape = np.clip((-0.05 - hv) / 0.03, 0, 1) * np.clip((nr - hw) / 0.03, 0, 1) * (1 - soft)
+		cols = cols * (1 + nl * nape[:, None])
 	log(f"HEAD hard lines on {int((ink > 0.5).sum())} hair points; dark creases on {int((soft * deep > 0.5).sum())}")
 	at = me.color_attributes.new("tint", "FLOAT_COLOR", "POINT")
 	at.data.foreach_set("color", np.concatenate([cols, np.ones((len(cols), 1))], 1).ravel())
@@ -1800,7 +1840,7 @@ def build(body_objs, fast=False, log=print):
 	hi_eyes = cs.detail_copy(eye_obj, 2, "eyes_high")
 	cs.eye_attrs(hi_eyes, lambda side: tuple(eye_look(side)))
 	hi_eyes.data.materials.clear()
-	hi_eyes.data.materials.append(cs.paint_eye("paint_eye", iris_out=(0.3, 0.17, 0.08), iris_in=(0.56, 0.34, 0.15), iris_deg=30.0, pupil_deg=13.0, shine_deg=7.5))
+	hi_eyes.data.materials.append(cs.paint_eye("paint_eye", iris_out=FACE.get("iris", IRIS_1)[0], iris_in=FACE.get("iris", IRIS_1)[1], iris_deg=30.0, pupil_deg=13.0, shine_deg=7.5))
 	cs.uv_only(eye_obj)
 	cs.bake(hi_eyes, eye_obj, 512, "eye_baked", normal=False)
 	eye_obj.data.materials[0].node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.2
