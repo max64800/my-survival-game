@@ -156,11 +156,12 @@ def top_at(key):
 
 # The Clerk's Office's loose stone hides a buried chest.
 SPECIAL_FLOOR = {(44, 76, 1): "floor_loose_flagstone"}
-# The Molten Hall's channel (z 24-28) runs across the whole hall: open, except the plank bridge (x 94-96) and a
-# narrow beam (x 89). The hoist room: open (the platform). The chasm: open.
+# The Molten Hall's channel (z 24-28) runs across the whole hall: open, but for a narrow beam (x 89). The drop plank
+# (x 94-96) stands on the far bank until you shoot its chain: then it is the bridge (room 15, below).
+# The hoist room: open (the platform). The chasm: open.
 QUENCH = SP["molten_channel"]
-PLANKS = {(94, 24, 2), (94, 26, 2)}
-OPEN = {(x, z, 2) for z in (24, 26) for x in range(int(QUENCH[1]), int(QUENCH[3]), 2)} - PLANKS
+PLANKS = set()
+OPEN = {(x, z, 2) for z in (24, 26) for x in range(int(QUENCH[1]), int(QUENCH[3]), 2)}
 OPEN |= {(48, 84, 1), (50, 84, 1), (48, 86, 1), (50, 86, 1)}
 OPEN |= {k for k, g in cells.items() if g == "chain_chasm"}
 NO_CEILING_CELLS = {k for k, g in cells.items() if g == "hoist_shaft"} | \
@@ -235,6 +236,8 @@ def wall_piece(x, y, z, rot):
 
 # The dart wall: the Slag Cellar's north wall at x 80-82 (a tripwire runs south across the cellar from its hole).
 DART = {("slag_cellar", "n", 14, 81.0)}
+# The push walls: the Gear Walk's west wall (z 30-32, 34-36) shoves you east into the gear trough.
+PUSH = {("gear_walk", "w", 22, 31.0), ("gear_walk", "w", 22, 35.0)}
 torch_every = {}
 for g, side, line, along, rot, key in rock_edges:
 	x, z = wall_pos(rot, line, along)
@@ -250,6 +253,9 @@ for g, side, line, along, rot, key in rock_edges:
 		y = fy + 2.0 * r
 		if r == 0 and (g, side, line, along) in DART:
 			prop("dungeon/trap_tripwire_wall.glb", x, y, z, yaw, role="trap", label="Dart hole (green stain under it)")
+		elif r == 0 and (g, side, line, along) in PUSH:
+			prop("dungeon/trap_push_wall_stone.glb", x, y, z, yaw, role="trap",
+				label="Push wall (it shoves you into the trough)" if along == 31.0 else "")
 		else:
 			wall_piece(x, y, z, rot)
 	if h % 2:
@@ -257,7 +263,7 @@ for g, side, line, along, rot, key in rock_edges:
 	# A lamp on about every eighth wall of a lit room (the dark places get none: your lantern).
 	n = torch_every.get(g, 0)
 	torch_every[g] = n + 1
-	if g not in DARK and key not in STAIRS and (g, side, line, along) not in DART and n % 8 == 2:
+	if g not in DARK and key not in STAIRS and (g, side, line, along) not in DART | PUSH and n % 8 == 2:
 		ox, oz = {"w": (0.2, 0), "e": (-0.2, 0), "n": (0, 0.2), "s": (0, -0.2)}[side]
 		prop("decor/furn_wall_torch_iron.glb", x + ox, fy + 1.2, z + oz, yaw, role="light")
 		lights.append([round(x + ox * 3, 2), fy + 2.0, round(z + oz * 3, 2)])
@@ -368,7 +374,13 @@ G = UP + 0.25
 H = U + 0.25
 COLUMNS = []   # (x, z, level): pillars, kept clear by the decor and the junk (none yet: the works' look is step 6)
 
-# The Works (level 1). 2 Yard: Bone Rots among the old carts; bear jaws in the dust.
+# The Works (level 1). 5 Gatehouse Tunnel: two anvils swing on chains along it (out of step: time your run).
+# (A bolt in a chain drops its anvil for good.)
+for z, ph in ((60.0, 0.0), (65.0, 1.7)):
+	prop("dungeon/trap_swing_anvil.glb", 60.0, F, z, 0.0, role="trap", phase=ph,
+		label="Swinging anvil (shoot its chain)" if ph == 0.0 else "")
+
+# 2 Yard: Bone Rots among the old carts; bear jaws in the dust.
 for x, z, yaw in [(55.0, 73.0, 30.0), (65.0, 72.4, 200.0), (55.6, 80.0, 150.0), (66.0, 79.0, 250.0)]:
 	creature("tunnel_rat", x, z, yaw)
 prop("dungeon/trap_bear_jaws.glb", 57.4, F - 0.01, 76.2, 40.0, role="trap", label="Bear jaws (a rusty glint in the dust)")
@@ -405,7 +417,11 @@ for x, z, yaw in [(45.0, 18.0, 300.0), (41.0, 30.0, 0.0), (47.5, 20.4, 270.0)]:
 for x, z, yaw in [(44.0, 21.6, 210.0), (39.0, 26.6, 90.0)]:
 	creature("slag_thrower", x, z, yaw)
 
-# 24 The Chain Chasm under the bridge: 10 m down (falling in kills). (The pendulum blades are step 2: spikes at the bottom.)
+# 24 The Bridge of Chains: three pendulum blades sweep across it, out of step (a blade knocks you off: into the chasm).
+# A bolt in a blade's chain drops it onto the bridge. The Chain Chasm under it: 10 m down, spikes at the bottom.
+for x, ph in ((24.0, 0.0), (27.0, 1.4), (30.0, 2.8)):
+	prop("dungeon/trap_pendulum_blade.glb", x, F, 24.0, 0.0, role="trap", phase=ph,
+		label="Pendulum blades (they sweep you off the bridge)" if ph == 0.0 else "")
 for x in range(int(PIT[1]), int(PIT[3]), 2):
 	for z in range(int(PIT[2]), int(PIT[4]), 2):
 		prop("dungeon/trap_spikes.glb", x + 1.0, PIT[5], z + 1.0, rng.choice([0, 90, 180, 270]), role="trap",
@@ -416,7 +432,15 @@ for x, z, yaw in [(15.0, 9.0, 60.0), (21.0, 10.0, 240.0), (18.0, 14.4, 0.0)]:
 	creature("rune_caller", x, z, yaw)
 chest("chest_small", 13.0, 7.0, 90.0, "Pattern room chest")
 
-# The gear galleries (level 3). 8 Gearworks: Bone Rots and Rune Callers among the broken gears.
+# The gear galleries (level 3). 7 Gear Walk's trough: broken gear teeth all along it (they bite: map "bites").
+for z in (29.0, 31.0, 33.0, 35.0, 37.0):
+	prop("dungeon/trough_gear_teeth.glb", 27.0, G - 1.0, z, rng.choice([0, 90, 180, 270]), role="trap",
+		label="Broken gear teeth (they bite)" if z == 29.0 else "")
+
+# 9 Belt Walk: the spiked flail sweeps a ring round its post (shoot its chain to stop it).
+prop("dungeon/trap_spiked_flail.glb", 24.0, G, 20.0, 0.0, role="trap", label="Spiked flail (shoot its chain)")
+
+# 8 Gearworks: Bone Rots and Rune Callers among the broken gears.
 for x, z, yaw in [(22.0, 42.4, 60.0), (29.0, 50.0, 230.0), (24.0, 49.0, 150.0)]:
 	creature("tunnel_rat", x, z, yaw, floor=UP)
 for x, z, yaw in [(27.0, 43.0, 200.0), (30.0, 46.4, 270.0)]:
@@ -433,6 +457,11 @@ creature("gearmaster", 39.0, 16.0, 270.0, floor=UP)
 # The undercroft (level 2). 14 Furnace Undercroft: Drifting Shades among the cold furnaces.
 for x, z, yaw in [(92.0, 40.0, 30.0), (97.0, 44.0, 210.0), (93.0, 49.0, 150.0)]:
 	creature("ghost_a", x, z, yaw, floor=U)
+# Tipping braziers hang over the way through: walk under one and it creaks, then tips its burning coals in front of
+# it (step back!). A bolt tips it early.
+for x, z, yaw in [(90.5, 46.0, 90.0), (94.0, 40.0, 0.0), (97.5, 48.5, 270.0)]:
+	prop("dungeon/trap_tipping_brazier.glb", x, H, z, yaw, role="trap",
+		label="Tipping brazier (it creaks: step back)" if z == 40.0 else "")
 
 # 18 Rest Shrine: the healing basin on the south wall.
 prop("decor/healing_fountain.glb", 94.0, H + 0.01, 60.4, 180.0, role="heal", label="Healing basin")
@@ -441,6 +470,8 @@ lights.append([94.0, U + 1.6, 60.4])
 # 15 Molten Hall: the channel across the middle (falling in kills); Wrathful Shades on the far (north) side.
 for x, z, yaw in [(90.0, 20.0, 180.0), (99.0, 21.0, 180.0)]:
 	creature("ghost_b", x, z, yaw, floor=U)
+# The drop plank stands on the far bank, held up by a chain: shoot the chain and it falls across as the bridge.
+prop("dungeon/trap_plank_drop.glb", 95.0, H, 23.9, 0.0, role="trap", label="Plank on a chain (shoot the chain)")
 
 # 17 Slag Cellar: Bone Rots; the tripwire runs south across the cellar from the dart hole in the north wall.
 for x, z, yaw in [(78.0, 22.0, 60.0), (78.6, 15.4, 120.0)]:

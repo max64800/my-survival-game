@@ -91,6 +91,13 @@ const BOXES := {
 	# The swinging boulder's two posts, and its chain's top (shoot it there; the boulder itself is judged by distance).
 	"dungeon/trap_swing_boulder.glb": [[Vector3(-1.74, 2, -0.08), Vector3(0.4, 4, 0.4)], [Vector3(1.74, 2, -0.08), Vector3(0.4, 4, 0.4)],
 		[Vector3(0, 2.95, 0.13), Vector3(0.22, 1.0, 0.22)]],
+	# The Hammerfall Works' traps (F984): the anvil's girder, the blade's yoke, the flail's post, the brazier's chains
+	# and bowl (over your head), the drop plank's chain. (What swings or falls has its own moving box: MineTraps.)
+	"dungeon/trap_swing_anvil.glb": [[Vector3(0, 4.06, 0), Vector3(3.9, 0.24, 0.28)]],
+	"dungeon/trap_pendulum_blade.glb": [[Vector3(0, 5.55, 0), Vector3(0.7, 0.4, 0.5)]],
+	"dungeon/trap_spiked_flail.glb": [[Vector3(0, 1.0, 0), Vector3(0.5, 2.0, 0.5)], [Vector3(0, 0.09, 0), Vector3(0.9, 0.22, 0.9)]],
+	"dungeon/trap_tipping_brazier.glb": [[Vector3(0, 4.65, 0), Vector3(1.5, 4.2, 1.3)]],
+	"dungeon/trap_plank_drop.glb": [[Vector3(0, 5.0, -1.35), Vector3(0.3, 1.4, 1.4)]],
 	"dungeon/trap_chest_spikes.glb": [[Vector3(0, 0.125, 0), Vector3(2, 0.25, 4)]],
 	"dungeon/mine_lamp.glb": [[Vector3(0, 0.2, 0.25), Vector3(0.3, 0.45, 0.45)]],  # (E aims at it)
 	# Old Pell's working dart plate (thin: you walk onto it; a bolt can hit it). Mossgate's plates have no body.
@@ -133,6 +140,7 @@ const BOXES := {
 }
 ## Things you walk through (small, up high, or traps whose moves come later).
 const NO_BODY := ["decor/furn_wall_torch_iron.glb", "dungeon/trap_dart_plate.glb", "dungeon/chain_hanging.glb",
+	"dungeon/trough_gear_teeth.glb",  # (Hammerfall's gear trough: you walk over the broken teeth, and they bite)
 	"dungeon/recipe_scroll.glb", "treasure/tr_coins_wide.glb", "treasure/tr_chalice.glb",
 	"decor/fossil_plaque.glb", "decor/rune_shield.glb",
 	"build/ruin_rubble__cut_stone.glb", "dungeon/recipe_stand.glb", "dungeon/recipe_stand_stone.glb", "dungeon/rail_wedge.glb",
@@ -219,6 +227,8 @@ var _applied := 0  ## how many of world_state.dungeon_broken this computer has s
 var _hits := {}    ## host: thing id -> hits so far
 var _standing := {}  ## host: floor tile id -> seconds someone has stood on it
 var _dead_at := {}   ## host: peer -> when we last killed them (no double kills while they respawn)
+var _bit_at := {}    ## host: peer -> when a biting place (the gear trough) last bit them
+const BITE_EVERY := 2.0  ## seconds between bites while you stay in it
 var _clock := 0.0
 var _host_tick := 0.0
 var _last_pos := {}  ## host: peer -> where they were at the last trap check (for their walking speed)
@@ -1058,6 +1068,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		var p := node.global_position
 		_check_deadly_drop(auth, pid, p)
+		_check_bites(auth, pid, p)
 		_check_heal(auth, pid, p, step)
 		_check_crushers_wake(auth, p)
 		mine.host_check(auth, pid, p, step)
@@ -1148,6 +1159,33 @@ func _check_deadly_drop(auth: GameAuthority, pid: int, p: Vector3) -> void:
 			print("DUNGEON %s: player %d fell into the %s" % [d.id, pid, pit])
 			auth.hurt(pid, KILL)
 			return
+
+
+## Host: walking in a place that bites (the Hammerfall gear trough's broken teeth, F984) hurts, never kills.
+func _check_bites(auth: GameAuthority, pid: int, p: Vector3) -> void:
+	if _clock - float(_bit_at.get(pid, -100.0)) < BITE_EVERY:
+		return
+	for d in maker.dungeons:
+		var where := biting_space(d, p)
+		if where != "":
+			_bit_at[pid] = _clock
+			print("DUNGEON %s: player %d bitten in the %s" % [d.id, pid, where])
+			auth.hurt(pid, float(d.map.bites[where]))
+			auth.tell(pid, "The broken gear teeth bite!")
+			return
+
+
+## The biting place (map "bites": space -> damage) whose floor `p` stands on ("" = none).
+static func biting_space(d: Dictionary, p: Vector3) -> String:
+	var bites: Dictionary = d.map.get("bites", {})
+	if bites.is_empty() or not DungeonMap.near_box(d, p, 2.0):
+		return ""
+	var q := DungeonMap.to_local(d, p)
+	for s in d.map.spaces:
+		if bites.has(String(s[0])) and q.x > float(s[1]) and q.x < float(s[3]) and q.z > float(s[2]) and q.z < float(s[4]) \
+				and q.y < float(s[5]) + 0.9 and q.y > float(s[5]) - 0.5:
+			return String(s[0])
+	return ""
 
 
 ## Seconds from letting go to landing, for a stalactite thing.

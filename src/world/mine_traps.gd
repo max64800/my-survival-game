@@ -98,9 +98,9 @@ const SWINGS := {
 	"dungeon/trap_swing_boulder.glb": {pivot = SWING_PIVOT, ball = SWING_BALL, period = SWING_PERIOD, max = SWING_MAX,
 		hit = SWING_HIT, damage = SWING_DAMAGE, drop = SWING_DROP, throw = 8.0, stone = true},
 	"dungeon/trap_swing_anvil.glb": {pivot = Vector3(0, 3.85, 0), ball = Vector3(0, 1.0, 0), period = 3.4, max = 55.0,
-		hit = 0.8, damage = 30.0, drop = 0.66, throw = 9.0},
+		hit = 0.8, damage = 30.0, drop = 0.66, throw = 9.0, shoot = [Vector3(0, 2.75, 0), Vector3(0.3, 1.9, 0.3)]},
 	"dungeon/trap_pendulum_blade.glb": {pivot = Vector3(0, 5.35, 0), ball = Vector3(0, 0.85, 0), period = 4.2, max = 45.0,
-		hit = 0.55, half = 0.8, damage = 30.0, drop = 0.45, throw = 10.0},
+		hit = 0.55, half = 0.8, damage = 30.0, drop = 0.45, throw = 10.0, shoot = [Vector3(0, 3.1, 0), Vector3(0.3, 4.2, 0.3)]},
 }
 ## The spiked flail (F984): its arm turns round the post, the spiked ball on its chain sweeps a ring round it.
 const FLAIL_PERIOD := 2.4     ## seconds for one turn
@@ -221,24 +221,14 @@ func setup(id: int) -> void:
 			th.last_sign = 0.0
 			th.sw = SWINGS[String(th.model)]
 			th.phase = float(th.prop.get("phase", 0.0))
+			if th.swing and (th.sw as Dictionary).has("shoot"):  # its chain, swinging with it, can be shot
+				_shoot_box(th.swing as Node3D, id, th.sw.shoot[0], th.sw.shoot[1])
 		"flail":
 			th.spin = inst.find_child("spin", true, false)
 			th.phase = float(th.prop.get("phase", 0.0))
 			if th.spin:
 				th.spin_rest = (th.spin as Node3D).transform
-				# its chain and ball can be shot (BOX_LAYER: bolts and E rays hit it, nobody walks into it)
-				var body := AnimatableBody3D.new()
-				body.sync_to_physics = false
-				body.collision_layer = Storage.BOX_LAYER
-				body.collision_mask = 0
-				body.set_meta("dungeon_thing", id)
-				var cs := CollisionShape3D.new()
-				var sh := BoxShape3D.new()
-				sh.size = Vector3(2.4, 1.6, 0.7)
-				cs.shape = sh
-				cs.position = Vector3(1.75, 1.45, 0.0)
-				body.add_child(cs)
-				(th.spin as Node3D).add_child(body)
+				_shoot_box(th.spin as Node3D, id, Vector3(1.75, 1.45, 0.0), Vector3(2.4, 1.6, 0.7))  # its chain and ball
 		"brazier":
 			th.bowl = inst.find_child("bowl", true, false)
 			th.catch = inst.find_child("catch", true, false)
@@ -1197,6 +1187,22 @@ func _moving_box(part: MeshInstance3D, id: int) -> void:
 	sh.size = box.size
 	cs.shape = sh
 	cs.position = box.get_center()
+	body.add_child(cs)
+	part.add_child(body)
+
+
+## A box on a moving part that bolts hit but nobody walks into (BOX_LAYER: only bolt and E rays see it).
+func _shoot_box(part: Node3D, id: int, centre: Vector3, size: Vector3) -> void:
+	var body := AnimatableBody3D.new()
+	body.sync_to_physics = false
+	body.collision_layer = Storage.BOX_LAYER
+	body.collision_mask = 0
+	body.set_meta("dungeon_thing", id)
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = size
+	cs.shape = sh
+	cs.position = centre
 	body.add_child(cs)
 	part.add_child(body)
 
