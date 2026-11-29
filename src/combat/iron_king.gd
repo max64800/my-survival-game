@@ -17,9 +17,18 @@ const GLOW := Color(0.55, 1.0, 0.72)  ## his ghost light
 const HAMMER := "mace_bronze"  ## (gives the moves their hand pose; his own models are swapped in: _iron_weapons)
 const SHIELD := "shield_bronze"
 const AXE := "axe_2h_bronze"
+const SWORD := "sword_bronze"
 const OWN_HAMMER := "ironking_warhammer"  ## his own (assets/models/items/), swapped in over the stand-ins' models
 const OWN_SHIELD := "ironking_shield"
 const OWN_AXE := "ironking_greataxe"
+const OWN_SWORD := "ironking_sword"
+## What each of his weapon sets holds: [stand-in in the hand, its hit box kind (HitShapes.WEAPON), his own model]
+const ARMS := {
+	"shield": [HAMMER, "mace", OWN_HAMMER],
+	"axe": [AXE, "axe_2h", OWN_AXE],
+	"sword": [SWORD, "sword", OWN_SWORD],
+}
+const JUDGE_PAST := 0.08  ## s after the blow lands that his weapon still hurts (it is still moving through)
 ## His own shield's grip bar (its model's origin, the bar along its X, his forearm down its -Y, face +Z) is put on
 ## the stand-in bronze shield's grip (DwarfFist.SHIELD_GRIP: along its Y, the forearm loops toward its -X), so the
 ## fist the game already closes round that grip closes round his bar (owner Nov 28: "sits right in his hand").
@@ -41,13 +50,14 @@ const HOLD_CREEP := 0.015  ## how far the move still creeps on while he holds th
 const TREMBLE := 0.012  ## m (x his size) he shakes while he holds it: the weight of the blow to come
 const SHIELD_MOVES := ["bash", "charge"]  ## the shield glows for these, the weapon for the rest
 
-signal struck(order: Dictionary)  ## the blow of a move order lands now (IronKingBrain.covers says who it reached)
+signal struck(order: Dictionary)  ## the blow of a move order lands now (the end of its swing)
+signal hit(order: Dictionary, who: HitShapes)  ## his weapon (shield, body) touched someone's hurt bubbles in this swing
 signal changed_phase(phase: int)
 
-enum Stage { NONE, FADE, WINDUP, HOLD, STRIKE, RECOVER }
+enum Stage { NONE, FADE, WINDUP, HOLD, STRIKE, AGAIN, RECOVER }
 
 var dm: DwarfModel
-var weapons := ""  ## "shield" (hammer + shield) or "axe" (greataxe)
+var weapons := ""  ## "shield" (hammer + shield), "axe" (greataxe) or "sword" (phase 3)
 var busy := 0.0  ## s the move order still plays
 var stage := Stage.NONE
 var rage := false  ## phase 3: the ghost glow pours out of him
@@ -60,7 +70,11 @@ var _body_glow: OmniLight3D  ## phase 3
 var _lit: OmniLight3D  ## the one glowing for this attack
 var _glow_t := 0.0  ## s left of the warning glow
 var _glow_len := 0.0
-var _run_from := Vector3.ZERO  ## the Shield Charge's start
+var _run_from := Vector3.ZERO  ## the Shield Charge's / the lunge's start
+var _blow := 0  ## which blow of the combo is swinging (0 = the first)
+var _judge := 0.0  ## s his weapon still hurts this swing
+var _dbg := {}  # DEBUG_KING
+var _hit_now := {}  ## HitShapes already hit by this swing (once each)
 
 
 func _init() -> void:
@@ -234,25 +248,31 @@ static func _iron_of(m: StandardMaterial3D) -> StandardMaterial3D:
 	return iron
 
 
-## Phase 1: hammer + shield. Phase 2: the greataxe (two hands, no shield).
+## Phase 1: hammer + shield. Phase 2: the greataxe (two hands, no shield). Phase 3: the sword (one hand, no shield).
 func arm(which: String) -> void:
 	weapons = which
 	if dm.dwarf_rig == null:
 		return
-	if which == "axe":
-		dm.set_shield("")
-		dm.set_held(AXE)
-	else:
-		dm.set_held(HAMMER)
-		dm.set_shield(SHIELD)
+	dm.set_held(ARMS[which][0])
+	dm.set_shield(SHIELD if which == "shield" else "")
 	_iron_weapons.call_deferred()
 
 
 func _iron_weapons() -> void:
-	# The stand-in items give the moves their hand poses (mace, shield, great axe); his own hand-built weapons
+	# The stand-in items give the moves their hand poses (mace, shield, great axe, sword); his own hand-built weapons
 	# (tools/asset_forge/builds/iron_king_weapons.py, same layout) are swapped in where their models sit.
-	_swap_model(dm.dwarf_rig.grip, OWN_AXE if weapons == "axe" else OWN_HAMMER)
-	_swap_model(dm.dwarf_rig.shield_grip, OWN_SHIELD)
+	_swap_model(dm.dwarf_rig.grip, ARMS[weapons][2])
+	if weapons == "shield":
+		_swap_model(dm.dwarf_rig.shield_grip, OWN_SHIELD)
+	# His hit boxes, measured on HIS weapons now in his hands (owner Nov 29: "every blow must use the real weapon
+	# hitbox"; the dwarf's own fitting measured the hidden stand-ins).
+	var hs := dm.hit_shapes
+	if hs:
+		hs.weapon_box(dm.dwarf_rig.grip, ARMS[weapons][1])
+		if weapons == "shield":
+			hs.weapon_box(dm.dwarf_rig.shield_grip, "shield", "shield")
+		else:
+			hs.remove("shield")
 
 
 func _swap_model(g: Node3D, id: String) -> void:
@@ -295,11 +315,12 @@ func play(o: Dictionary) -> void:
 	rotation.y = float(o.yaw)
 	busy = IronKingBrain.length(o)
 	if o.what == "phase":
-		_change_phase(int(o.phase))
+		_change_phase(o)
 		return
-	var want := "axe" if o.what in ["chop", "spin", "rush"] else "shield"
+	var want := String(IronKingBrain.MOVES[o.what].arms)
 	if want != weapons:
 		arm(want)
+	_blow = 0
 	_lit = _shield_glow if o.what in SHIELD_MOVES else _glow
 	if float(o.get("fade", 0.0)) > 0.0:
 		_begin(Stage.FADE, float(o.fade))
@@ -330,12 +351,28 @@ func _begin(s: Stage, seconds: float) -> void:
 			dm.position = Vector3.ZERO
 			_rate(HIT_AT - float(m.peak) - HOLD_CREEP, seconds)
 			_run_from = global_position
+			_judge = seconds + JUDGE_PAST
+			if OS.get_cmdline_user_args().has("ironhits"):  # DEBUG_KING
+				var wp := dm.hit_shapes.get_part("weapon")
+				var me_d: Dwarf = get_tree().get_first_node_in_group("local_player") as Dwarf
+				print("DEBUG_KING ", _o.what, " weapons=", weapons, " box=", (wp.shape.shape as BoxShape3D).size if wp else "NONE", " at=", wp.area.global_position if wp else Vector3.ZERO, " king=", global_position, " parts=", dm.hit_shapes.parts.map(func(q): return q.name))
+			_hit_now.clear()
+			if dm.hit_shapes:  # (red in F9 while it can hurt)
+				for part: String in m.hurts:
+					dm.hit_shapes.flash(part, 0.0, _judge)
 			Sfx.play("swing_heavy", global_position + Vector3.UP * 1.5, 0.0, 0.75)
 			if rig.grip and _o.what != "charge":
 				WeaponTrail.follow(rig.grip, seconds + 0.1, Color(0.8, 1.0, 0.85, 0.8))
+		Stage.AGAIN:  # the combo's next blow: its own quick wind-up (no hold), then STRIKE again
+			_blow += 1
+			_start_move(String(m.anim))
+			_rate(float(m.peak) + HOLD_CREEP, seconds)
+			marks.show_marker(IronKingBrain.marker(_o), float(_o.yaw), seconds + float(_o.strike))
+			_glow_t = seconds + float(_o.strike)
+			_glow_len = _glow_t
+			Sfx.play("warn_ghost_sting", global_position + Vector3.UP * 2.0, 0.0, 0.9)
 		Stage.RECOVER:
 			_rate(1.0 - HIT_AT, seconds)
-			_land()
 		Stage.NONE:
 			rig.set_swing_rate(1.0)
 			dm.swinging = false
@@ -351,6 +388,8 @@ func _start_move(anim: String) -> void:
 		"great_chop": rig.attack(BASE, false, "axe_2h", 0)
 		"great_spin": rig.attack(BASE, true, "axe_2h")
 		"dash": rig.play_full("b/Shield_Dash", BASE)
+		"slash": rig.attack(BASE, false, "sword", _blow)  # (the dwarf's own sword combo: hit 1, then hit 2)
+		"sword_dash": rig.play_full("b/Sword_Dash", BASE)
 
 
 ## This stage moves the clip on by `share` (of BASE) in `seconds`.
@@ -365,6 +404,7 @@ func _land() -> void:
 	match what:
 		"slam": Sfx.play("hit_warhammer", at, 4.0, 0.7); Sfx.play("dig_rock", at, 2.0, 0.6)
 		"bash", "charge": Sfx.play("shell_clank", at, 2.0, 0.7)
+		"slash", "lunge", "rush": Sfx.play("hit_sword", at, 3.0, 0.75)
 		_: Sfx.play("hit_axe_2h", at, 3.0, 0.75)
 	struck.emit(_o)
 	if _o.get("rings", false):
@@ -384,87 +424,43 @@ func _fade_to(to: Vector3, seconds: float) -> void:
 		dm.visible = true)
 
 
-## The phase changes (no harm meanwhile). 2: he smashes his shield on the floor and takes up the greataxe. 3: ghost rage.
-func _change_phase(p: int) -> void:
+## The phase changes (no harm meanwhile; owner Nov 29): he melts into ghost bubbles, they fly off, and he gathers
+## again somewhere else (the order's `to`) holding his next weapon: 2 = the greataxe, 3 = the sword, in ghost rage.
+func _change_phase(o: Dictionary) -> void:
 	stage = Stage.NONE
+	var p := int(o.phase)
 	changed_phase.emit(p)
-	if p == IronKingBrain.Phase.BROKEN:
-		dm.swinging = true
-		_start_move("smash")
-		dm.dwarf_rig.set_swing_rate(1.0 / 1.6)
-		var t := create_tween()
-		t.tween_interval(1.6 * HIT_AT)
-		t.tween_callback(_break_shield)
-		t.tween_interval(1.1)
-		t.tween_callback(func() -> void:
-			arm("axe")
-			Sfx.play("clink", global_position + Vector3.UP * 2.0, 2.0, 0.6)
-			dm.dwarf_rig.set_swing_rate(1.0)
-			dm.swinging = false)
-	else:
-		rage = true
-		Ghost._dots(get_parent(), global_position, global_position, dm, false)  # (the ghost mist pours out of him)
-		Sfx.play("boss_notice", global_position + Vector3.UP * 2.0, 4.0, 0.7)
-		var t := create_tween()
-		t.tween_property(_body_glow, "light_energy", 6.0, 0.6)
-		t.tween_property(_body_glow, "light_energy", 1.8, 1.2)
+	var to: Vector3 = o.get("to", global_position)
+	var secs := IronKingBrain.CHANGE_TIME * 0.7
+	Ghost._dots(get_parent(), global_position, to, dm, true)
+	Sfx.play("ghost_notice", global_position + Vector3.UP, 3.0, 0.6)
+	var t := create_tween()
+	t.tween_interval(secs * 0.25)
+	t.tween_callback(func() -> void:
+		dm.visible = false)
+	t.tween_interval(secs * 0.5)
+	t.tween_callback(func() -> void:
+		global_position = to
+		rotation.y = float(o.yaw)
+		dm.visible = true
+		arm("sword" if p == IronKingBrain.Phase.RAGE else "axe")  # (once seen: his hit box is measured on what shows)
+		Sfx.play("clink", global_position + Vector3.UP * 2.0, 2.0, 0.6)
+		if p == IronKingBrain.Phase.RAGE:
+			_rage())
 
 
-## The shield hits the floor and stays there, broken in two (its own model, split by two cut planes in code: the
-## model itself isn't changed).
-func _break_shield() -> void:
-	var at := global_position + IronKingBrain.forward(_o if not _o.is_empty() else {yaw = rotation.y}) * 1.4
-	Sfx.play("hit_warhammer", at, 4.0, 0.6)
-	Sfx.play("dig_break", at, 3.0, 0.7)
-	dm.set_shield("")
-	for half in [-1.0, 1.0]:
-		var piece := Look.forged("items", OWN_SHIELD)
-		if piece == null:
-			return
-		var body := RigidBody3D.new()
-		body.collision_layer = 0
-		body.collision_mask = World.TERRAIN_LAYER
-		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(0.6, 0.08, 1.1) * SIZE * 0.5
-		shape.shape = box
-		body.add_child(shape)
-		piece.scale = Vector3.ONE * SIZE
-		piece.rotation = Vector3(PI / 2.0, 0.0, 0.0)
-		body.add_child(piece)
-		get_parent().add_child(body)
-		_halves.append(body)
-		body.global_position = at + Vector3(half * 0.35, 0.5, 0.0).rotated(Vector3.UP, rotation.y)
-		body.linear_velocity = Vector3(half * 1.6, 1.2, 0.0).rotated(Vector3.UP, rotation.y)
-		body.angular_velocity = Vector3(0.0, half * 2.0, half * 3.0)
-		_cut_half(piece, half)
-		get_tree().create_timer(4.0).timeout.connect(func() -> void: body.freeze = true)
+## Phase 3: the ghost glow pours out of him.
+func _rage() -> void:
+	rage = true
+	Ghost._dots(get_parent(), global_position, global_position, dm, false)
+	Sfx.play("boss_notice", global_position + Vector3.UP * 2.0, 4.0, 0.7)
+	var t := create_tween()
+	t.tween_property(_body_glow, "light_energy", 6.0, 0.6)
+	t.tween_property(_body_glow, "light_energy", 1.8, 1.2)
 
 
-## Hides one side of the shield model (a broken half): every mesh gets a clip plane through its middle.
-func _cut_half(piece: Node3D, side: float) -> void:
-	for mi: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
-		mi.layers = DwarfModel.VISUAL_LAYER
-		var mat := ShaderMaterial.new()
-		mat.shader = _CUT
-		var base := mi.get_active_material(0) as BaseMaterial3D
-		if base:
-			mat.set_shader_parameter("tex", base.albedo_texture)
-			mat.set_shader_parameter("tint", base.albedo_color * IRON)
-		mat.set_shader_parameter("side", side)
-		mi.material_override = mat
-
-
-const _CUT := preload("res://src/combat/iron_king_cut.gdshader")
-var _halves: Array[Node3D] = []
-
-
-## Back to phase 1 (the moves test loops): shield in hand, no rage, the broken halves cleared away.
+## Back to phase 1 (the moves test loops): hammer and shield in hand, no rage.
 func revive() -> void:
-	for h in _halves:
-		if is_instance_valid(h):
-			h.queue_free()
-	_halves.clear()
 	rage = false
 	if _body_glow:
 		_body_glow.light_energy = 0.0
@@ -496,17 +492,61 @@ func _process(delta: float) -> void:
 		Stage.HOLD:  # shaking with the weight of the blow to come
 			dm.position = Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)) * TREMBLE
 		Stage.STRIKE:
-			if _o.what == "charge":  # runs straight down the lane he showed
+			if _o.has("run"):  # the charge and the lunge: straight down the lane he showed
 				var k := clampf(1.0 - _left / maxf(float(_o.strike), 0.01), 0.0, 1.0)
-				global_position = _run_from + IronKingBrain.forward(_o) * float(_o.get("run", 0.0)) * k
+				global_position = _run_from + IronKingBrain.forward(_o) * float(_o.run) * k
+	if _judge > 0.0:
+		_judge -= delta
+		_judge_blow()
+		if OS.get_cmdline_user_args().has("ironhits"):  # DEBUG_KING
+			for pn: String in IronKingBrain.MOVES[_o.what].hurts:
+				var wp := dm.hit_shapes.get_part(pn)
+				if wp == null:
+					continue
+				var fwd := IronKingBrain.forward(_o)
+				var rel := wp.area.global_position - _run_from
+				var ahead := rel.dot(fwd)
+				var side := rel.dot(fwd.cross(Vector3.UP))
+				_dbg[pn + "_ahead"] = maxf(_dbg.get(pn + "_ahead", -99.0), ahead)
+				_dbg[pn + "_sidemin"] = minf(_dbg.get(pn + "_sidemin", 99.0), side)
+				_dbg[pn + "_sidemax"] = maxf(_dbg.get(pn + "_sidemax", -99.0), side)
+				_dbg[pn + "_ymin"] = minf(_dbg.get(pn + "_ymin", 99.0), wp.area.global_position.y - global_position.y)
+			if _judge <= 0.0:
+				print("DEBUG_REACH ", _o.what, " ", _dbg)
+				_dbg.clear()
 	if _left > 0.0:
 		return
 	match stage:
 		Stage.FADE: _begin(Stage.WINDUP, float(_o.windup))
 		Stage.WINDUP: _begin(Stage.HOLD, float(_o.hold))
 		Stage.HOLD: _begin(Stage.STRIKE, float(_o.strike))
-		Stage.STRIKE: _begin(Stage.RECOVER, float(_o.recover))
+		Stage.AGAIN: _begin(Stage.STRIKE, float(_o.strike))
+		Stage.STRIKE:
+			_land()
+			if _blow + 1 < int(_o.get("combo", 1)):
+				_begin(Stage.AGAIN, float(_o.gap))
+			else:
+				_begin(Stage.RECOVER, float(_o.recover))
 		Stage.RECOVER: _begin(Stage.NONE, 0.0)
+
+
+## Who his weapon touches in this swing (owner Nov 29: "every blow must use the real weapon hitbox"). Every
+## computer checks this for its own player (the same move order plays the same everywhere) and asks the host for
+## the damage; each one is hit once per swing.
+func _judge_blow() -> void:
+	var mine := dm.hit_shapes
+	if mine == null or _o.is_empty() or _o.what == "phase":
+		return
+	mine.sync()  # (where his weapon is this very frame)
+	var hurts: Array = IronKingBrain.MOVES[_o.what].hurts
+	for n: Node in get_tree().get_nodes_in_group(HitShapes.GROUP):
+		var other := n as HitShapes
+		if other == mine or _hit_now.has(other) or not other.is_visible_in_tree():
+			continue
+		other.sync()
+		if mine.touches(hurts, other):
+			_hit_now[other] = true
+			hit.emit(_o, other)
 
 
 ## Walking and standing (the dwarf's own walk, played at his speed: m/s in the world).

@@ -4,7 +4,7 @@ extends Node
 ## ("I want to turn him around in 3D and press a button so he does any attack", Nov 29). Dev only:
 ##   ... -- claude=ironking_anim ironking ironanim=<folder>   (best with --fixed-fps 30: every frame = 1/30 s)
 ## Like tools/asset_forge/dwarf_moves_export.gd it records the real game frame by frame: every bone, every stiff
-## piece (weapons, the shield halves), when each piece shows, his glow lights and each blow's floor warning.
+## piece (weapons), when each piece shows, his glow lights and each blow's floor warning.
 ## Out: <folder>/iron_king_moves.gltf (+ .bin + textures) and <folder>/iron_king_moves.json (the page's extras).
 
 const FPS := 30.0
@@ -14,12 +14,12 @@ const CLIPS := [
 	["bash", "bash", IronKingBrain.Phase.GUARD, "Shield Bash"],
 	["slam", "slam", IronKingBrain.Phase.GUARD, "Hammer Slam"],
 	["charge", "charge", IronKingBrain.Phase.GUARD, "Shield Charge"],
-	["break", "phase", IronKingBrain.Phase.BROKEN, "The Shield Breaks"],
-	["chop", "chop", IronKingBrain.Phase.BROKEN, "Axe Chop"],
-	["spin", "spin", IronKingBrain.Phase.BROKEN, "Axe Spin"],
-	["rage", "phase", IronKingBrain.Phase.RAGE, "Rage Begins"],
-	["ragechop", "chop", IronKingBrain.Phase.RAGE, "Rage Chop"],
-	["ragespin", "spin", IronKingBrain.Phase.RAGE, "Rage Spin"],
+	["axe", "phase", IronKingBrain.Phase.AXE, "Ghost Vanish: the Greataxe"],
+	["chop", "chop", IronKingBrain.Phase.AXE, "Axe Chop"],
+	["spin", "spin", IronKingBrain.Phase.AXE, "Axe Spin"],
+	["rage", "phase", IronKingBrain.Phase.RAGE, "Ghost Vanish: Sword and Rage"],
+	["slash", "slash", IronKingBrain.Phase.RAGE, "Sword Slashes"],
+	["lunge", "lunge", IronKingBrain.Phase.RAGE, "Sword Lunge"],
 	["rush", "rush", IronKingBrain.Phase.RAGE, "Fade and Rush"],
 ]
 
@@ -57,7 +57,7 @@ func _record(c: Array) -> Dictionary:
 	var me: Vector3 = _k0.origin
 	var o: Dictionary
 	if c[1] == "phase":
-		o = {uid = 1, what = "phase", phase = c[2], pos = me, yaw = 0.0}
+		o = {uid = 1, what = "phase", phase = c[2], pos = me, to = me + Vector3(2.5, 0.0, 0.5), yaw = 0.0}
 	else:
 		var want: Array = IronKingBrain.MOVES[c[1]].want
 		o = brain.order(c[1], me, me + Vector3(0, 0, -(float(want[0]) + float(want[1])) * 0.5))
@@ -74,7 +74,7 @@ func _record(c: Array) -> Dictionary:
 		frames.append(_sample())
 	var info := {name = c[0], label = c[3], frames = frames, length = n / FPS}
 	var oo := {}
-	for k in ["what", "phase", "windup", "hold", "strike", "recover", "fade", "rings", "yaw"]:
+	for k in ["what", "phase", "windup", "hold", "strike", "recover", "fade", "rings", "yaw", "combo", "gap", "run"]:
 		if o.has(k):
 			oo[k] = o[k]
 	info.order = oo
@@ -100,9 +100,6 @@ func _sample() -> Dictionary:
 	var fr := {sk = {}, rigid = {}, vis = {}, lights = []}
 	var inv := _k0.affine_inverse()
 	var roots: Array[Node] = [king]
-	for h in king._halves:
-		if is_instance_valid(h):
-			roots.append(h)
 	for r in roots:
 		for n in r.find_children("*", "MeshInstance3D", true, false):
 			var mi := n as MeshInstance3D
@@ -147,13 +144,6 @@ func _mats(mi: MeshInstance3D) -> Array:
 		var m: Material = mi.material_override if mi.material_override else mi.get_active_material(i)
 		if m and m.has_meta("page_look"):
 			m = m.get_meta("page_look")
-		if m is ShaderMaterial and (m as ShaderMaterial).shader == IronKing._CUT:  # (a broken shield half: its paint)
-			var sm := StandardMaterial3D.new()
-			sm.albedo_texture = m.get_shader_parameter("tex")
-			sm.albedo_color = m.get_shader_parameter("tint")
-			sm.metallic = 0.4
-			sm.roughness = 0.6
-			m = sm
 		out.append(m)
 	return out
 

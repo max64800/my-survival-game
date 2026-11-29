@@ -6,6 +6,7 @@ extends Node3D
 ## Decals, so they lie on any cave floor (bumps, slopes, steps), never on the King or the players (cull_mask).
 
 const COL := Color(0.55, 1.0, 0.7)
+const RED := Color(1.0, 0.25, 0.2)  ## a blow you can't block or parry: only rolling away saves you (owner Nov 29)
 const FLASH := Color(0.95, 1.0, 0.9)
 const DEPTH := 3.0  ## m up and down a marker reaches (it lies on slopes and steps)
 const TEX := 128
@@ -23,9 +24,9 @@ func show_marker(mk: Dictionary, yaw: float, tell: float) -> void:
 	var shape := String(mk.shape)
 	var edge := _decal(holder, _shape_tex(shape, mk.get("deg", 0.0))[0], size, 0.9, 1.4)
 	var fill := _decal(holder, _shape_tex(shape, mk.get("deg", 0.0))[1], size, 0.35, 0.6)
-	var wave: Decal
-	if float(mk.get("wave", 0.0)) > 0.0:  # (the Hammer Slam's shockwave: a thin ring out to `wave` m)
-		wave = _decal(holder, _ring_tex(size.x / (mk.wave * 2.0)), Vector2.ONE * mk.wave * 2.0, 0.55, 0.8)
+	if mk.get("red", false):
+		for d: Decal in [edge, fill]:
+			d.modulate = Color(RED.r, RED.g, RED.b, d.modulate.a)
 	var t := create_tween()
 	# the fill grows from him outward (a lane from its near end, a round one from its middle)
 	if shape == "lane":
@@ -40,14 +41,14 @@ func show_marker(mk: Dictionary, yaw: float, tell: float) -> void:
 	t.parallel().tween_method(func(k: float) -> void:  # (the edge pulses faster and faster as the blow comes)
 		edge.emission_energy = 1.2 + 0.8 * sin(k * k * 30.0), 0.0, 1.0, tell)
 	t.tween_callback(func() -> void:
-		for d: Decal in [edge, fill, wave]:
+		for d: Decal in [edge, fill]:
 			if d:
 				d.modulate = FLASH
 				d.emission_energy = 4.0
 				d.albedo_mix = 1.0)
 	t.tween_interval(0.12)
 	t.tween_method(func(k: float) -> void:
-		for d: Decal in [edge, fill, wave]:
+		for d: Decal in [edge, fill]:
 			if d:
 				d.modulate.a = 1.0 - k, 0.0, 1.0, 0.45)
 	t.tween_callback(holder.queue_free)

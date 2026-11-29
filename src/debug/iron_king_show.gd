@@ -7,14 +7,15 @@ extends Node
 ## made to drop after each attack), then he rises again. Every blow is telegraphed (owner Nov 29): wind-up, hold, a
 ## green shape on the floor filling up, then the blow; a message says if it would have hit you. No harm yet.
 ## `ironshots=<folder>`: robots save 3 pictures per attack for one round, then quit.
+## `ironhits`: robots: you stand still in front of him for one round (his real weapon hits or misses you), then quit.
 ## `ironmovie`: a side camera, you hidden, one round of attacks, then quit (with --write-movie: the owner's slow-mo
 ## page; prints IRON_MOVIE <attack> <frame> so the page can jump to each attack).
 
 const ORIGIN := Vector3(0.0, 400.0, 0.0)
-const PHASE_NAMES := ["The King's Guard", "The Broken Shield", "Ghost Rage"]
+const PHASE_NAMES := ["The King's Guard", "The Greataxe", "Sword and Ghost Rage"]
 ## How much of his health each attack takes off in the show (so every phase comes round: about 6 attacks in phase 1,
 ## 6 in phase 2, then phase 3 with a Fade and Rush every few blows).
-const DROP := {IronKingBrain.Phase.GUARD: 0.07, IronKingBrain.Phase.BROKEN: 0.06, IronKingBrain.Phase.RAGE: 0.03}
+const DROP := {IronKingBrain.Phase.GUARD: 0.07, IronKingBrain.Phase.AXE: 0.06, IronKingBrain.Phase.RAGE: 0.03}
 
 var _main: Node
 var _king: IronKing
@@ -24,6 +25,7 @@ var _count := 0
 var _rounds := 0
 var _shots := ""
 var _movie := false
+var _hits := false
 var _anim := ""  ## `ironanim=<folder>`: record every attack into a 3D file with animations (IronKingAnimExport), then quit
 var _export := ""  ## `ironexport=<folder>`: save him as a 3D file (iron_king.gltf) for the owner's 3D page, then quit
 
@@ -37,6 +39,8 @@ func _ready() -> void:
 			_export = a.trim_prefix("ironexport=")
 		if a == "ironmovie":
 			_movie = true
+		if a == "ironhits":
+			_hits = true
 		if a.begins_with("ironanim="):
 			_anim = a.trim_prefix("ironanim=")
 	_run.call_deferred()
@@ -74,6 +78,7 @@ func _run() -> void:
 	add_child(_king)
 	_king.global_position = ORIGIN + Vector3(0.0, 0.0, 1.0)
 	_king.struck.connect(_on_struck)
+	_king.hit.connect(_on_hit)
 	_sign = Label3D.new()
 	_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_sign.font_size = 96
@@ -174,7 +179,7 @@ func _process(delta: float) -> void:
 		_king.revive()
 		_rounds += 1
 		_main.hud.show_toast("The Iron King rises again: phase 1.", 4.0)
-		if _shots != "" or _movie:
+		if _shots != "" or _movie or _hits:
 			print("IRON_MOVIE end %d" % Engine.get_frames_drawn())
 			get_tree().quit()
 		return
@@ -185,20 +190,32 @@ func _process(delta: float) -> void:
 		_king.global_position += to.normalized() * speed * delta
 
 
-## Every computer judges its own player from the same order (here: you), at the moment the blow lands.
-func _on_struck(o: Dictionary) -> void:
+## His real weapon decides (owner Nov 29): `hit` when it touched you during the swing; a blow that lands without it
+## missed. Every computer judges its own player from the same order (here: you).
+var _hit_uid := -1
+
+
+func _on_hit(o: Dictionary, who: HitShapes) -> void:
 	var dwarf: Dwarf = _main.dwarf
-	var where := IronKingBrain.covers(o, dwarf.global_position)
+	if who != (dwarf.model.hit_shapes if dwarf.model else null):
+		return
+	_hit_uid = int(o.uid)
 	var m: Dictionary = IronKingBrain.MOVES[o.what]
 	var text := ""
-	if where == 0:
-		text = "Missed you!"
-	elif dwarf.has_method("is_invulnerable") and dwarf.is_invulnerable():
+	if dwarf.has_method("is_invulnerable") and dwarf.is_invulnerable():
 		text = "You rolled through it!"
 	else:
-		text = "HIT! %d %s%s" % [int(m.wave_damage) if where == 2 else int(m.damage), m.type, " (the shockwave)" if where == 2 else ""]
+		text = "HIT! %d %s%s" % [int(m.damage), m.type, " (can't be blocked)" if IronKingBrain.unblockable(o.what) else ""]
 	_main.hud.show_toast("%s  (%s)" % [text, m.name], 2.5)
 	print("IRON_STRUCK %s %s" % [o.what, text])
+
+
+func _on_struck(o: Dictionary) -> void:
+	await get_tree().create_timer(IronKing.JUDGE_PAST + 0.02).timeout
+	if _hit_uid != int(o.uid):
+		var m: Dictionary = IronKingBrain.MOVES[o.what]
+		_main.hud.show_toast("Missed you!  (%s)" % m.name, 2.0)
+		print("IRON_STRUCK %s Missed you!" % o.what)
 
 
 func _face(dir: Vector3, delta: float) -> void:

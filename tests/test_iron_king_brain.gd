@@ -1,18 +1,37 @@
 extends TestCase
 ## The Iron King's fight brain (F981, owner Nov 29: "because he's big, I want his attacks to be telegraphed. And a
 ## little bit slower."). IronKingBrain runs on the host only and hands out move orders; everyone plays them the same.
+## Owner's look at the 3D moves page (Nov 29): phases at 75% / 25% (hammer + shield, greataxe, sword + rage), each
+## phase change a ghost vanish, red marks for blows you can't block, every blow judged by his real weapon.
 
 
 func test_every_attack_is_telegraphed_and_slow() -> void:
 	for what: String in IronKingBrain.MOVES:
 		var m: Dictionary = IronKingBrain.MOVES[what]
 		var tell := float(m.windup) + float(m.hold)
-		check(tell >= (0.5 if what == "rush" else 0.9), "%s warns at least %.1f s before it lands (%.2f)" % [what, 0.5 if what == "rush" else 0.9, tell])
+		var least := IronKingBrain.MIN_TELL if m.arms == "sword" else 0.9
+		check(tell >= least, "%s warns at least %.1f s before it lands (%.2f)" % [what, least, tell])
 		check(float(m.hold) >= 0.25, "%s holds its wind-up a moment (%.2f s)" % [what, m.hold])
 		check(float(m.strike) >= 0.18, "%s's blow is slower than a dwarf's (%.2f s)" % [what, m.strike])
 		check(float(m.recover) >= 0.8, "%s leaves a heavy recovery to hit back in" % what)
 		check(float(m.peak) < IronKing.HIT_AT - IronKing.HOLD_CREEP, "%s's wind-up tops out before the blow" % what)
-		check(m.anim in ["bash", "smash", "great_chop", "great_spin", "dash"], "%s reuses a move the dwarf already has" % what)
+		check(m.anim in ["bash", "smash", "great_chop", "great_spin", "dash", "slash", "sword_dash"], "%s reuses a move the dwarf already has" % what)
+		check(not (m.hurts as Array).is_empty(), "%s hurts with a real part of him (his weapon, shield or body)" % what)
+
+
+func test_the_sword_is_quicker_than_the_shield_bash() -> void:
+	var bash: Dictionary = IronKingBrain.MOVES.bash
+	for what: String in ["slash", "lunge"]:
+		var m: Dictionary = IronKingBrain.MOVES[what]
+		check(float(m.windup) + float(m.hold) < float(bash.windup) + float(bash.hold), "%s warns quicker than the Shield Bash" % what)
+		check(float(m.strike) >= 0.18, "%s is still slower than your dwarf's sword" % what)
+	var b := IronKingBrain.new()
+	b.phase = IronKingBrain.Phase.RAGE
+	var o := b.order("slash", Vector3.ZERO, Vector3(0, 0, -2))
+	check_eq(int(o.combo), 2, "the slashes come two in a row")
+	check(IronKingBrain.length(o) > IronKingBrain.hit_time(o) + float(o.gap), "the second slash fits in before the rest")
+	o = b.order("lunge", Vector3.ZERO, Vector3(0, 0, -4))
+	check(float(o.run) > 1.0, "the lunge steps forward")
 
 
 func test_the_blow_lands_after_the_tell_and_the_marker() -> void:
@@ -23,66 +42,91 @@ func test_the_blow_lands_after_the_tell_and_the_marker() -> void:
 		check(IronKingBrain.length(o) > IronKingBrain.hit_time(o), "%s recovers after the blow" % what)
 
 
-func test_three_phases_at_60_and_25_percent() -> void:
+func test_three_phases_at_75_and_25_percent() -> void:
 	check_eq(IronKingBrain.phase_for(1.0), IronKingBrain.Phase.GUARD, "full health: hammer and shield")
-	check_eq(IronKingBrain.phase_for(0.6), IronKingBrain.Phase.BROKEN, "60%: the shield breaks")
-	check_eq(IronKingBrain.phase_for(0.25), IronKingBrain.Phase.RAGE, "25%: ghost rage")
+	check_eq(IronKingBrain.phase_for(0.8), IronKingBrain.Phase.GUARD, "80%: still the hammer")
+	check_eq(IronKingBrain.phase_for(0.75), IronKingBrain.Phase.AXE, "75%: the greataxe")
+	check_eq(IronKingBrain.phase_for(0.25), IronKingBrain.Phase.RAGE, "25%: the sword and ghost rage")
 	var b := IronKingBrain.new()
-	b.health = 0.55
-	var o := b.think(0.1, Vector3.ZERO, Vector3(0, 0, -2))
-	check_eq(o.get("what", ""), "phase", "dropping under 60% starts the phase change")
+	b.health = 0.7
+	var me := Vector3.ZERO
+	var you := Vector3(0, 0, -2)
+	var o := b.think(0.1, me, you)
+	check_eq(o.get("what", ""), "phase", "dropping under 75% starts the phase change")
 	check_eq(b.act, IronKingBrain.Act.CHANGE, "nothing else happens during it")
-	check(b.think(0.5, Vector3.ZERO, Vector3(0, 0, -2)).is_empty(), "no attack during the shield break")
+	check(b.think(0.5, me, you).is_empty(), "no attack while he is ghost bubbles")
+	var to: Vector3 = o.to
+	check_near(to.distance_to(you), IronKingBrain.CHANGE_FROM, 0.05, "he comes back %.0f m from you" % IronKingBrain.CHANGE_FROM)
+	check(to.distance_to(me) > 2.0, "somewhere else, not where he melted")
+	check(IronKingBrain.forward(o).dot((you - to).normalized()) > 0.99, "facing you when he comes back")
 
 
-func test_rage_tells_are_shorter_but_never_too_short() -> void:
+func test_rage_tells_are_never_too_short() -> void:
 	var b := IronKingBrain.new()
 	b.phase = IronKingBrain.Phase.RAGE
-	for what: String in ["chop", "spin", "rush"]:
+	for what: String in ["slash", "lunge", "rush"]:
 		var o := b.order(what, Vector3.ZERO, Vector3(0, 0, -2))
-		var base := float(IronKingBrain.MOVES[what].windup) + float(IronKingBrain.MOVES[what].hold)
-		check(IronKingBrain.tell(o) >= minf(base, IronKingBrain.MIN_TELL) - 0.001, "%s's rage tell is at least 0.5 s" % what)
-		check(IronKingBrain.tell(o) <= base + 0.001, "%s is faster in rage" % what)
+		check(IronKingBrain.tell(o) >= IronKingBrain.MIN_TELL - 0.001, "%s's tell is at least 0.5 s" % what)
 		check(o.rings, "%s leaves a ghost-fire ring in phase 3" % what)
 
 
-func test_phase_one_takes_turns_and_phase_two_uses_the_axe() -> void:
+func test_each_phase_uses_its_own_weapon() -> void:
 	var b := IronKingBrain.new()
-	var seen := []
 	var me := Vector3.ZERO
-	for i in 400:
-		# stand where the next attack wants you (the charge needs a run-up)
-		var want: Array = IronKingBrain.MOVES[b._next_name()].want
-		var o := b.think(0.1, me, Vector3(0, 0, -(float(want[0]) + float(want[1])) * 0.5))
-		if not o.is_empty() and not o.what in seen:
-			seen.append(o.what)
-	for what in IronKingBrain.GUARD_ORDER:
-		check(what in seen, "phase 1 uses %s" % what)
-	check(not "chop" in seen, "no greataxe in phase 1")
-	b.health = 0.5
-	seen.clear()
-	for i in 400:
-		var o := b.think(0.1, me, Vector3(0, 0, -2))
-		if not o.is_empty() and not o.what in seen:
-			seen.append(o.what)
-	check("chop" in seen and "spin" in seen, "phase 2 chops and spins (%s)" % [seen])
-	check(not "bash" in seen, "no shield after it broke")
+	for ph: int in [IronKingBrain.Phase.GUARD, IronKingBrain.Phase.AXE, IronKingBrain.Phase.RAGE]:
+		b.health = [1.0, 0.5, 0.2][ph]
+		var seen := []
+		for i in 600:
+			# stand where the next attack wants you (the charge needs a run-up)
+			var want: Array = IronKingBrain.MOVES[b._next_name()].want
+			var o := b.think(0.1, me, Vector3(0, 0, -(float(want[0]) + float(want[1])) * 0.5))
+			if not o.is_empty() and o.what != "phase" and not o.what in seen:
+				seen.append(o.what)
+		for what: String in IronKingBrain.ORDERS[ph]:
+			check(what in seen, "phase %d uses %s (%s)" % [ph + 1, what, seen])
+		for what: String in seen:
+			check(ph in IronKingBrain.MOVES[what].phase, "phase %d only uses its own moves (%s)" % [ph + 1, what])
 
 
-func test_the_floor_shape_matches_who_gets_hit() -> void:
+func test_red_marks_only_for_blows_you_cant_block() -> void:
 	var b := IronKingBrain.new()
-	var o := b.order("chop", Vector3.ZERO, Vector3(0, 0, -3))  # facing -Z
-	check_eq(IronKingBrain.covers(o, Vector3(0, 0, -3)), 1, "the chop hits you right in front")
-	check_eq(IronKingBrain.covers(o, Vector3(2, 0, -3)), 0, "a step to the side and it misses")
-	check_eq(IronKingBrain.covers(o, Vector3(0, 0, 3)), 0, "it never hits behind him")
-	o = b.order("spin", Vector3.ZERO, Vector3(0, 0, -3))
-	check_eq(IronKingBrain.covers(o, Vector3(0, 0, 2.5)), 1, "the spin hits all round")
-	check_eq(IronKingBrain.covers(o, Vector3(0, 0, 4.0)), 0, "out of the ring it misses")
-	o = b.order("slam", Vector3.ZERO, Vector3(0, 0, -3))
-	check_eq(IronKingBrain.covers(o, Vector3(0, 0, -1.7)), 1, "the slam hits under the hammer")
-	check_eq(IronKingBrain.covers(o, Vector3(0, 0, -6.5)), 2, "further out only the shockwave")
-	o = b.order("charge", Vector3.ZERO, Vector3(0, 0, -6))
-	check_eq(IronKingBrain.covers(o, Vector3(0, 0, -6)), 1, "the charge runs you down in its lane")
-	check_eq(IronKingBrain.covers(o, Vector3(2, 0, -6)), 0, "roll out of the lane and it misses")
-	var mk := IronKingBrain.marker(o)
-	check_near(mk.at.z, -4.0, 0.01, "the lane is drawn where he runs (7 m run + 1 m past you)")
+	check(IronKingBrain.marker(b.order("charge", Vector3.ZERO, Vector3(0, 0, -6))).red, "the Shield Charge's lane is red")
+	for what: String in ["bash", "slam"]:
+		check(not IronKingBrain.marker(b.order(what, Vector3.ZERO, Vector3(0, 0, -2))).red, "%s can be blocked: not red" % what)
+	var mk := IronKingBrain.marker(b.order("slam", Vector3.ZERO, Vector3(0, 0, -2)))
+	check(not mk.has("wave"), "the Hammer Slam is a plain slam: one circle, no shockwave ring")
+
+
+func test_the_floor_shapes_sit_in_front_of_him() -> void:
+	var b := IronKingBrain.new()
+	var o := b.order("charge", Vector3.ZERO, Vector3(0, 0, -6))
+	check_near(IronKingBrain.marker(o).at.z, -4.0, 0.01, "the lane is drawn where he runs (7 m run + 1 m past you)")
+	for what: String in ["chop", "slam", "lunge"]:
+		b.phase = IronKingBrain.MOVES[what].phase[0]
+		o = b.order(what, Vector3.ZERO, Vector3(0, 0, -3))  # facing -Z
+		check(IronKingBrain.marker(o).at.z < -0.5, "%s's warning is in front of him" % what)
+
+
+## The real weapon decides (owner, Nov 29: "every blow must use the real weapon hitbox"): a box touching a hurt
+## bubble counts, one beside it doesn't.
+func test_a_hit_box_only_counts_where_it_touches() -> void:
+	var hs := HitShapes.new()
+	tree.root.add_child(hs)
+	var box := hs._new_part("weapon", false)
+	box.kind = HitShapes.BOX
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(0.4, 0.4, 0.4)
+	box.shape.shape = bs
+	box.area.global_transform = Transform3D(Basis(), Vector3(0, 1, 0))
+	var body := hs._new_part("body", true)
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.3
+	cap.height = 1.6
+	body.shape.shape = cap
+	body.area.global_transform = Transform3D(Basis(), Vector3(0.45, 1, 0))
+	check(HitShapes.touch(box, body), "the box touches the body beside it")
+	body.area.global_transform = Transform3D(Basis(), Vector3(0.6, 1, 0))
+	check(not HitShapes.touch(box, body), "10 cm away it misses")
+	body.area.global_transform = Transform3D(Basis(), Vector3(0, 1.9, 0))
+	check(HitShapes.touch(box, body), "the capsule's round end reaches down to the box")
+	hs.free()

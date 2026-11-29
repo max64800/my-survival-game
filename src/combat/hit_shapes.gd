@@ -475,6 +475,74 @@ func is_active(p: Part) -> bool:
 	return _clock >= p.active_from and _clock <= p.active_until
 
 
+# ---------------------------------------------------------------- touching (the Iron King judges his blows by these)
+
+## Does hit shape `a` touch shape `b` where they are now? Boxes (weapons) and capsules / balls (bodies), plain sums
+## (no physics query: the areas aren't monitored, and every computer gets the same answer from the same poses).
+static func touch(a: Part, b: Part) -> bool:
+	if not (is_instance_valid(a.area) and is_instance_valid(b.area)) or a.shape.shape == null or b.shape.shape == null:
+		return false
+	var sa := _seg(a)
+	var sb := _seg(b)
+	if sa.is_empty() and sb.is_empty():  # two boxes: the box round one against the other's middle and corners
+		return _seg_box([b.area.global_position, b.area.global_position, _half(b).length()], a)
+	if sa.is_empty():
+		return _seg_box(sb, a)
+	if sb.is_empty():
+		return _seg_box(sa, b)
+	var c := Geometry3D.get_closest_points_between_segments(sa[0], sa[1], sb[0], sb[1])
+	return c[0].distance_to(c[1]) <= float(sa[2]) + float(sb[2])
+
+
+## Does any of `hits` (this one's hit shapes, by name) touch any hurt bubble of `other`?
+func touches(hits: Array, other: HitShapes) -> bool:
+	for p in parts:
+		if p.hurt or not p.name in hits:
+			continue
+		for q in other.parts:
+			if q.hurt and touch(p, q):
+				return true
+	return false
+
+
+## A capsule or ball as [end A, end B, radius] in the world ([] = a box).
+static func _seg(p: Part) -> Array:
+	var t := p.area.global_transform
+	var s := p.shape.shape
+	if s is SphereShape3D:
+		return [t.origin, t.origin, (s as SphereShape3D).radius]
+	if s is CapsuleShape3D:
+		var c := s as CapsuleShape3D
+		var up := t.basis.y.normalized() * maxf(0.0, c.height * 0.5 - c.radius)
+		return [t.origin - up, t.origin + up, c.radius]
+	return []
+
+
+static func _half(p: Part) -> Vector3:
+	var s := p.shape.shape
+	if s is BoxShape3D:
+		return (s as BoxShape3D).size * 0.5
+	if s is CylinderShape3D:
+		var c := s as CylinderShape3D
+		return Vector3(c.radius, c.height * 0.5, c.radius)
+	return Vector3.ZERO
+
+
+## A capsule [A, B, r] against a box (or a cylinder, as its box): points along the capsule's middle line, each
+## clamped into the box; the nearest one closer than r touches.
+static func _seg_box(seg: Array, box: Part) -> bool:
+	var inv := box.area.global_transform.affine_inverse()
+	var h := _half(box)
+	var a: Vector3 = inv * (seg[0] as Vector3)
+	var b: Vector3 = inv * (seg[1] as Vector3)
+	var n := clampi(int(a.distance_to(b) / 0.05), 1, 64)
+	for i in n + 1:
+		var q := a.lerp(b, float(i) / n)
+		if q.distance_to(q.clamp(-h, h)) <= float(seg[2]):
+			return true
+	return false
+
+
 # ---------------------------------------------------------------- following the bones
 
 ## Move every shape to where its bones / parts are now.

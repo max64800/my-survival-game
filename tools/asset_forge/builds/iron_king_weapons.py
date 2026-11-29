@@ -6,7 +6,7 @@
 #
 #   blender --background --factory-startup --python tools/asset_forge/builds/iron_king_weapons.py -- [id ...]
 #
-# Writes assets/models/items/ironking_<warhammer|shield|greataxe>.glb (+ a preview in journey/3d/v2_hand_built/items/).
+# Writes assets/models/items/ironking_<warhammer|shield|greataxe|sword>.glb (+ a preview in journey/3d/v2_hand_built/items/).
 import math
 import shutil
 
@@ -81,7 +81,9 @@ def warhammer():
 	# taller than his chest. A long iron-banded haft, a huge square-faced head (a striking plate on one side, a
 	# curved beak on the other, a spike on top), bronze bands round the head. The origin is where his hand holds
 	# it, a quarter metre up from the butt (his hand sits 10 cm above the origin: tool_models' grip slide).
-	z0, top, r = -0.15, 1.58, 0.05
+	# Nov 29 (owner's look at the 3D moves page): "the hammer bigger, a longer handle below the hand": the haft runs
+	# half a metre past his fist now, and the whole hammer grows by a fifth (scale_all at the end).
+	z0, top, r = -0.5, 1.58, 0.05
 	L = top - z0
 	kit.cone(r * 1.08, r * 0.9, L, (0, 0, z0 + L / 2), kit.tex_mat("wood", "dark"), verts=12, bevel=0.006)
 	kit.rope_wrap((0, 0, 0), r * 1.08 + 0.004, z0 + 0.04, 0.42, 12, thick=0.013, material=kit.tex_mat("leather", "dark"))
@@ -107,6 +109,8 @@ def warhammer():
 	# the top spike (square, sharp)
 	slab("z", z + 0.17, z + 0.46, (0, 0), (0, 0), (0.13, 0.13), (0.012, 0.012), iron(), chip=0.004, seed=6)
 	kit.ring(0.075, 0.02, (0, 0, z + 0.19), trim(), seg=10)
+	kit.ring(r + 0.006, 0.011, (0, 0, -0.3), trim(), seg=12)  # (a ring on the long end below the hand too)
+	scale_all(1.2)
 
 
 def shield():
@@ -183,10 +187,35 @@ def greataxe():
 		for dz in (-0.05, 0.05):
 			kit.rivet((s * 0.1, -0.022, z + dz), trim(), r=0.009)
 	slab("z", z + 0.11, z + 0.26, (0, 0), (0, 0), (0.05, 0.05), (0.006, 0.006), iron(), chip=0.002, seed=36)
-	scale_all(1.25)  # (Nov 28: grown with the hammer, so phase 2's axe is as big a threat: about 2 m in the game)
+	# Nov 28: grown with the hammer. Nov 29 (owner): "the axe must be 2x bigger": twice that again.
+	scale_all(2.5)
 
 
-BUILD = {"ironking_warhammer": warhammer, "ironking_shield": shield, "ironking_greataxe": greataxe}
+def sword():
+	# Phase 3 (owner, Nov 29): "a one-handed sword, but quite large". A long leather grip with an iron pommel, a heavy
+	# iron cross-guard with bronze bands and knobbed ends, and a broad blade with a raised middle ridge, lighter worn
+	# edges and a strong point. Same layout as the dwarf's sword: grip end at the origin, blade along +Z, flat side -Y.
+	r = 0.03
+	kit.cone(r, r * 0.9, 0.34, (0, 0, 0.17), kit.tex_mat("wood", "dark"), verts=10, bevel=0.004)
+	kit.rope_wrap((0, 0, 0), r + 0.003, 0.05, 0.3, 12, thick=0.009, material=kit.tex_mat("leather", "dark"))
+	kit.gem((0, 0, 0.02), (0.06, 0.06, 0.05), iron(), seed=50)  # the pommel
+	kit.ring(r + 0.006, 0.01, (0, 0, 0.045), trim(), seg=10)
+	# the guard: a thick iron bar, a bronze band round its middle, knobs on its ends
+	slab("x", -0.24, 0.24, (0, 0.345), (0, 0.345), (0.07, 0.06), (0.07, 0.06), iron(), chip=0.006, seed=51)
+	kit.box((0.1, 0.085, 0.075), (0, 0, 0.345), trim(), bevel=0.01, wobble=0.003)
+	for sx in (-1, 1):
+		kit.gem((sx * 0.25, 0, 0.335), (0.06, 0.06, 0.06), iron("b"), seed=52 + sx)
+		kit.rivet((sx * 0.13, -0.036, 0.345), trim(), r=0.011)
+	# the blade: broad near the guard, a little narrower toward the point
+	slab("z", 0.37, 1.12, (0, 0), (0, 0), (0.17, 0.042), (0.13, 0.032), iron(), chip=0.006, seed=55)
+	slab("z", 1.11, 1.38, (0, 0), (0, 0), (0.132, 0.033), (0.012, 0.008), iron(), chip=0.004, seed=56)
+	for sx in (-1, 1):  # the sharpened edges: lighter, thinner, along both sides
+		slab("z", 0.39, 1.12, (sx * 0.078, 0), (sx * 0.059, 0), (0.024, 0.022), (0.02, 0.016), iron("c"), chip=0.002, seed=57 + sx)
+	slab("z", 0.39, 1.25, (0, 0), (0, 0), (0.028, 0.056), (0.012, 0.04), iron("b"), chip=0.003, seed=60)  # the ridge
+	kit.box((0.19, 0.06, 0.05), (0, 0, 0.4), trim(), bevel=0.01, wobble=0.003)  # (a bronze collar where it meets the guard)
+
+
+BUILD = {"ironking_warhammer": warhammer, "ironking_shield": shield, "ironking_greataxe": greataxe, "ironking_sword": sword}
 ids = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ids = ids or list(BUILD)
 OUT.mkdir(parents=True, exist_ok=True)
@@ -196,5 +225,5 @@ for item_id in ids:
 	BUILD[item_id]()
 	out = OUT / f"{item_id}.glb"
 	# (the hammer and the shield keep their authored origin: where his hand holds them)
-	kit.save(str(out), str(JOUR / f"{item_id}.png"), recenter=item_id == "ironking_greataxe")
+	kit.save(str(out), str(JOUR / f"{item_id}.png"), recenter=item_id in ("ironking_greataxe", "ironking_sword"))
 	shutil.copy(out, JOUR / f"{item_id}.glb")
