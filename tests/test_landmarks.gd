@@ -191,3 +191,15 @@ func test_board_points_on_to_the_next_place() -> void:
 	check_eq(sp.showing(0, 0), -1, "blank once all are found")
 	sp.free()
 	lm.free()
+
+
+## F970 part 3: the compass strip puts things on the right side (north ahead, east to the right, west to the left).
+func test_compass_puts_things_on_the_right_side() -> void:
+	var me := Vector3.ZERO
+	var mid := Compass.WIDE * 0.5
+	check(absf(Compass.strip_x(Compass.bearing(me, Vector3(0, 0, -10)), 0.0) - mid) < 0.5, "facing north: north is in the middle")
+	check(Compass.strip_x(Compass.bearing(me, Vector3(10, 0, 0)), 0.0) > mid + 100.0, "east is to the right")
+	check(Compass.strip_x(Compass.bearing(me, Vector3(-10, 0, 0)), 0.0) < mid - 100.0, "west is to the left")
+	check(is_nan(Compass.strip_x(Compass.bearing(me, Vector3(0, 0, 10)), 0.0)), "south (behind you) is off the strip")
+	# turned to face east (a dwarf facing +x has yaw -PI/2): east is in the middle now
+	check(absf(Compass.strip_x(Compass.bearing(me, Vector3(10, 0, 0)), -PI * 0.5) - mid) < 0.5, "facing east: east in the middle")

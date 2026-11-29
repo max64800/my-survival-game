@@ -28,6 +28,8 @@ const DIM := {range = 8.0, energy = 1.1, fire = 0.6}
 const SEE_LIGHT := 110.0  ## the light fades out beyond this (m): a beacon is seen from far off
 
 static var instance: Landmarks
+signal discovered(ids: Array[int])  ## places someone in the group just found (not the ones a loaded save had)
+var _loaded := false
 
 var spots: Array[Dictionary] = []  ## {id, kind, pos (floor under the bowl), place (the place's middle)}
 var _found := {}
@@ -75,14 +77,51 @@ static func plan(maker: CaveMaker) -> Array[Dictionary]:
 	for pl: Array in places:
 		var at := _spot(maker, pl[1], float(pl[2]), out)
 		if at != Vector3.INF:
-			out.append({id = out.size(), kind = pl[0], pos = at, place = pl[1]})
+			out.append({id = out.size(), kind = pl[0], pos = at, place = pl[1], name = place_name(maker, pl[0], pl[1])})
 		elif pl[0] == "shrine":
 			# (most shrines are in narrow tunnels with no room for a bowl beside the path: the blue fire burns in the
 			# shrine's own wall nook instead)
 			var n: Vector3 = pl[3]
 			n = Vector3(n.x, 0.0, n.z).normalized() if Vector2(n.x, n.z).length() > 0.2 else Vector3.ZERO
-			out.append({id = out.size(), kind = pl[0], pos = (pl[1] as Vector3) + n * WALL_OUT, place = pl[1], wall = true})
+			out.append({id = out.size(), kind = pl[0], pos = (pl[1] as Vector3) + n * WALL_OUT, place = pl[1], wall = true, name = place_name(maker, pl[0], pl[1])})
 	return out
+
+
+## The ruins' names, by where the Cave Maker put each one (F970 part 3: the compass shows it once found).
+const RUIN_NAMES := {
+	"outpost_spot": "Fallen Outpost", "brewhall_spot": "Hearthbrick Brewhall", "spire_spot": "Lantern Spire",
+	"manor_spot": "Hearth Manor", "prow_hall_spot": "Prow Hall", "twin_gate_spot": "Twin Gate",
+	"smeltery_spot": "Smeltery Terraces", "brickcrown_spot": "Brickcrown Keep", "minehead_spot": "Mine-head Works",
+	"cliff_galleries_spot": "Cliff Galleries", "pillar_spiral_spot": "Pillar Spiral",
+}
+
+
+## What a place is called: a dungeon's own name, the ruin built there, "Rune Shrine", "The Great Hall".
+static func place_name(maker: CaveMaker, kind: String, c: Vector3) -> String:
+	match kind:
+		"dungeon":
+			for d: Dictionary in maker.dungeons:
+				var map: Dictionary = d.map
+				var door := DungeonMap.to_world(d, Vector3(map.mouth.x, 0.0, map.mouth.y + float(d.entry_out) + 1.0))
+				if door.distance_to(c) < 1.0:
+					return String(map.get("name", "Old Dungeon"))
+			return "Old Dungeon"
+		"shrine":
+			return "Rune Shrine"
+		"great_hall":
+			return "The Great Hall"
+	var best := "Old Tower"  # (the tower has no spot of its own on the Cave Maker)
+	var bd := 30.0
+	for v: String in RUIN_NAMES:
+		var sp: Dictionary = maker.get(v)
+		if sp.is_empty() or not sp.has("pos"):
+			continue
+		var p: Vector3 = sp.pos
+		var d := Vector2(p.x - c.x, p.z - c.z).length()
+		if d < bd:
+			bd = d
+			best = RUIN_NAMES[v]
+	return best
 
 
 ## A floor spot beside the old path where it comes up to a place (middle c, about r wide), or INF.
@@ -194,9 +233,17 @@ func build(maker: CaveMaker) -> void:
 
 ## The places someone in the group has found (from world_state.found): their beacons burn small.
 func set_found(ids: Array) -> void:
+	var fresh: Array[int] = []  # (just found: the compass shows the name big, F970 part 3)
+	for id in ids:
+		if not _found.has(int(id)):
+			fresh.append(int(id))
+	var first := not _loaded
+	_loaded = true
 	_found.clear()
 	for id in ids:
 		_found[int(id)] = true
+	if not first and not fresh.is_empty():
+		discovered.emit(fresh)
 	for i in spots.size():
 		_show(i)
 	if Signposts.instance:

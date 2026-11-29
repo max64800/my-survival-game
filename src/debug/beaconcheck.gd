@@ -94,8 +94,17 @@ func _run() -> void:
 			print("BEACONCHECK waypost %d at %s: boards show %s" % [k, at.snappedf(0.1), showing])
 	# walk up to the first one: it should count as found
 	var s0: Dictionary = lm.spots[0]
+	var hit := [false]
+	lm.discovered.connect(func(_ids: Array[int]) -> void: hit[0] = true)
+	dwarf.global_position = (s0.pos as Vector3) + Vector3(3.0, 0.1, 0.0)
+	dwarf._yaw = atan2(1.0, 0.0)
+	var t := 0.0
+	while not hit[0] and t < 10.0:
+		await _wait(0.1)
+		t += 0.1
+	await _wait(1.2)
+	await _shot("title")  # F970 part 3: the place's name, big, while it is up
 	await _go(dwarf, (s0.pos as Vector3) + Vector3(3.0, 0.0, 0.0), Vector3(-1, 0, 0))
-	await _wait(2.5)
 	print("BEACONCHECK walked up to %d: found=%s, world found=%s" % [s0.id, lm.is_found(int(s0.id)), _main.authority.world_state.get("found", [])])
 	await _shot("found")
 	print("BEACONCHECK done")

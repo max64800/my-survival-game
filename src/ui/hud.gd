@@ -41,6 +41,7 @@ var _fps_label: Label
 var first_cards := FirstCards.new()  ## picture cards the first time you meet something (F870); kept in Notes (J)
 var _cards_wait := 0.0
 var _toast: Label
+var compass: Compass  ## F970 part 3: the compass strip at the top of the screen
 var _toast_timer := 0.0
 var _pause: Control
 var _loading: Control
@@ -473,6 +474,9 @@ func _build() -> void:
 	_toast.position += Vector2(-250, 80)
 	_toast.custom_minimum_size = Vector2(500, 0)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	compass = Compass.new()  # the compass strip at the top (F970 part 3)
+	compass.hud = self
+	root.add_child(compass)
 
 	# (F870: the controls list lives only in the settings page now, SettingsPanel.CONTROLS)
 
