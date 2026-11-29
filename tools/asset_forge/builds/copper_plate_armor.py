@@ -1342,7 +1342,9 @@ def back_arc(S, V):
 	return bottom_ray(S * (2 * np.pi - 2 * fp - 0.05) / (2 * np.pi - 2 * fp - 0.05) - (np.pi - fp - 0.025), V)
 
 
-band("helm_band", lambda S, V: bottom_ray(S - (np.pi - fp - 0.025), V), 2 * np.pi - 2 * fp - 0.05, 0.012, n=90, off=0.0,
+# (F981 Iron King, Nov 29, owner: the rim ran over the cheek guards on both sides: on the iron helm it stops at their back edge)
+fpb = H["cheek_phi"] + 0.01 if IRON else fp
+band("helm_band", lambda S, V: bottom_ray(S - (np.pi - fpb - 0.025), V), 2 * np.pi - 2 * fpb - 0.05, 0.012, n=90, off=0.0,
 	border=0.005, target=HBV, closed=False)
 
 
