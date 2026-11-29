@@ -62,8 +62,11 @@ func test_spot_keeps_clear_of_what_the_world_grows() -> void:
 	for sd in [42, 7, 1234]:
 		var c := CaveMaker.new(sd)
 		var t0 := Time.get_ticks_msec()
-		var again := RuinManor.pick(c, 13.5)
+		RuinManor.pick(c, 13.5)  # (only timed)
 		var ms := Time.get_ticks_msec() - t0
+		# (the same seed twice gives the same spot; not a re-pick on this world: later ruins change it, e.g. the
+		# Twin Gate moves columns off the map, Nov 22)
+		var again: Dictionary = CaveMaker.new(sd).manor_spot
 		var spot: Dictionary = c.manor_spot
 		check(not spot.is_empty(), "seed %d: a cavern for the manor is found" % sd)
 		if spot.is_empty():

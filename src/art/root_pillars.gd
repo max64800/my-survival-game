@@ -118,7 +118,7 @@ static func _lowest_foot(maker: CaveMaker, bottom: Vector3, width: float) -> Vec
 
 ## The placement rule: not on kept-clear ground, a bridge, a stone column, a place, a path or another tree.
 static func _clear(maker: CaveMaker, at: Vector3, foot: float, out: Array[Dictionary]) -> bool:
-	if maker.is_reserved(at, foot + 2.0) or maker._in_column(at, foot + 2.0) or maker.on_trail(at, foot + 2.0):
+	if maker.is_reserved(at, foot + 2.0) or maker.in_mineshaft(at, foot + 1.0) or maker._in_column(at, foot + 2.0) or maker.on_trail(at, foot + 2.0):
 		return false
 	for q in maker.pois:
 		if Vector2(q.pos.x - at.x, q.pos.z - at.z).length() < foot + 4.0:

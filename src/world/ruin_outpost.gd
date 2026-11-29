@@ -20,16 +20,18 @@ var _check := 0.0
 ## Which cavern: of Mossy's plain big caverns, the one nearest 160 m from the start (-1: none). Cheap and only
 ## depends on the seed, so every computer gets the same answer (PoiField leaves that cavern's old columns out).
 static func pick_room(maker: CaveMaker) -> int:
+	if maker.made_layout >= 20 and not maker.outpost_spot.is_empty():
+		return int(maker.outpost_spot.room)  # (layout 20: its own cavern, chosen once; ruin_taken grows after)
 	var c0 := maker.cavern_spawn
 	var best_room := -1
 	var best_d := INF
 	for i in maker.rooms.size():
 		var rm: Dictionary = maker.rooms[i]
-		if not rm.big or rm.get("biome", "mossy") != "mossy" or rm.get("kind", "") not in ["cavern", "outpost"]:
+		if not maker.ruin_room_free(i) or not rm.big or rm.get("biome", "mossy") != "mossy" or rm.get("kind", "") not in ["cavern", "outpost"]:
 			continue
 		var d := Vector2(rm.center.x - c0.x, rm.center.z - c0.z).length()
-		if d > 70.0 and absf(d - WANT_DIST) < best_d:
-			best_d = absf(d - WANT_DIST)
+		if d > 70.0 * maker.dist_scale() and absf(d - WANT_DIST * maker.dist_scale()) < best_d:
+			best_d = absf(d - WANT_DIST * maker.dist_scale())
 			best_room = i
 	return best_room
 

@@ -220,18 +220,58 @@ func test_roots_in_nearly_every_tunnel() -> void:
 		return s.kind == GlowPlacer.ROOT and not s.get("hidden", false) and not s.get("bridge", false))
 	var tunnels: Array = GlowPlacer._root_tunnels(m).filter(func(sg: Dictionary) -> bool:
 		return CaveMaker.biome_at(((sg.a as Vector3) + (sg.b as Vector3)) * 0.5) != "fungal")
-	var near_root := 0  # tunnel pieces with a wood root within 15 m of their middle
-	for sg in tunnels:
-		var mid: Vector3 = ((sg.a as Vector3) + (sg.b as Vector3)) * 0.5
-		if roots.any(func(r: Dictionary) -> bool: return (r.pos as Vector3).distance_to(mid) < 15.0):
-			near_root += 1
-	check(near_root >= tunnels.size() * 0.85, "walking a tunnel, a wood root is never far (%d of %d tunnel pieces)" % [near_root, tunnels.size()])
-	check(roots.size() >= 700, "more than twice the wood roots of before (353): %d" % roots.size())
+	if m.made_layout >= 20:
+		_roots_cover_the_walk(m, roots)
+	else:
+		var near_root := 0  # tunnel pieces with a wood root within 15 m of their middle
+		for sg in tunnels:
+			var mid: Vector3 = ((sg.a as Vector3) + (sg.b as Vector3)) * 0.5
+			if roots.any(func(r: Dictionary) -> bool: return (r.pos as Vector3).distance_to(mid) < 15.0):
+				near_root += 1
+		check(near_root >= tunnels.size() * 0.85, "walking a tunnel, a wood root is never far (%d of %d tunnel pieces)" % [near_root, tunnels.size()])
+		check(roots.size() >= 700, "more than twice the wood roots of before (353): %d" % roots.size())
 	var taken := RuinTreasure.keep_clear(m)
 	for r in roots:
 		check(not m.is_reserved(r.pos, 0.5), "no root on built ground or a path")
 		for z in taken:
 			check((r.pos as Vector3).distance_to(z.pos) >= float(z.r) + 0.5, "no root in an old place's treasure")
+
+
+## Layout 20 (Nov 29: zone 1 is smaller and its tunnels come in many short steps): a point every 3 m along Mossy's
+## walking tunnels, outside the caves; most of them have a wood root within 15 m (layout 19 had 84% on seed 42,
+## layout 20 81%), and there's a root for every 15 m of that walk.
+func _roots_cover_the_walk(m: CaveMaker, roots: Array) -> void:
+	var grid := {}
+	for r in roots:
+		var k := Vector3i(((r.pos as Vector3) / 15.0).floor())
+		if not grid.has(k):
+			grid[k] = []
+		grid[k].append(r.pos)
+	var n := 0
+	var ok := 0
+	for sg in GlowPlacer._root_tunnels(m):
+		var a: Vector3 = sg.a
+		var b: Vector3 = sg.b
+		if CaveMaker.biome_at((a + b) * 0.5) != "mossy":
+			continue
+		var steps := maxi(1, int(a.distance_to(b) / 3.0))
+		for i in steps:
+			var p := a.lerp(b, (i + 0.5) / steps)
+			if CaveLife.in_cave(m, p):
+				continue
+			n += 1
+			var g := Vector3i((p / 15.0).floor())
+			var near := false
+			for dx in [-1, 0, 1]:
+				for dy in [-1, 0, 1]:
+					for dz in [-1, 0, 1]:
+						for q: Vector3 in grid.get(g + Vector3i(dx, dy, dz), []):
+							if q.distance_to(p) < 15.0:
+								near = true
+			if near:
+				ok += 1
+	check(ok >= n * 0.75, "walking a tunnel, a wood root is never far (%d of %d spots, 3 m apart)" % [ok, n])
+	check(roots.size() >= n * 3.0 / 15.0, "a wood root for every 15 m of tunnel: %d for %d m" % [roots.size(), n * 3])
 
 
 ## F893 🔁 F630 (owner, Nov 25: "the bees are flying so fast"): the glowing swarms drift slowly round their caves,

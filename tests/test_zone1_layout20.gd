@@ -1,0 +1,225 @@
+extends TestCase
+## Cave layout 20 (owner, Nov 28: F969, F971-F974, docs/design/2026-11-28-zone1-shrink-plan.md): a smaller zone 1
+## (500 m wide), one place per cave, every ruin in its own cave, the 7 built dungeons all placed (Mossgate Hold in the
+## first cavern's wall), every rune shrine open, and every place reachable through the tunnels from the start.
+## Each world takes about a minute to plan, so each seed is made once and shared by all the checks below.
+
+const SEEDS := [42, 7, 1]
+const RUIN_SPOTS := ["outpost_spot", "brewhall_spot", "spire_spot", "manor_spot", "prow_hall_spot", "twin_gate_spot",
+	"smeltery_spot", "brickcrown_spot", "minehead_spot", "cliff_galleries_spot", "pillar_spiral_spot"]
+const MAIN_POIS := ["camp", "nest", "great_hall"]  ## a cave's one place (colonnades are old columns, dressing beside it)
+
+static var _made := {}
+
+
+func _maker(sd: int) -> CaveMaker:
+	if CaveMaker.layout < 20:
+		return null
+	if not _made.has(sd):
+		_made[sd] = CaveMaker.new(sd)
+	return _made[sd]
+
+
+func _mossy(m: CaveMaker, i: int) -> bool:
+	return CaveMaker.biome_at(m.rooms[i].center) == "mossy"
+
+
+func test_zone1_is_500_m_wide() -> void:
+	for sd in SEEDS:
+		var m := _maker(sd)
+		if m == null:
+			return
+		check_eq(float(CaveMaker.BIOMES[0].half), 250.0, "zone 1's half-size is 250 m")
+		for i in m.rooms.size():
+			if _mossy(m, i):
+				var c: Vector3 = m.rooms[i].center
+				check(absf(c.x) <= 250.0 and absf(c.z) <= 250.0, "seed %d: room %d inside zone 1 (%s)" % [sd, i, c.round()])
+
+
+func test_one_place_per_cave() -> void:
+	for sd in SEEDS:
+		var m := _maker(sd)
+		if m == null:
+			return
+		var main := {}
+		var any := {}
+		for p in m.pois:
+			any[int(p.room)] = true
+			if p.type in MAIN_POIS:
+				main[int(p.room)] = int(main.get(int(p.room), 0)) + 1
+		for d in m.dungeons:
+			main[int(d.get("room", -1))] = int(main.get(int(d.get("room", -1)), 0)) + 1
+		for i in m.ruin_taken:
+			main[i] = int(main.get(i, 0)) + 1
+		for i in m.rooms.size():
+			if not _mossy(m, i) or m.rooms[i].has("lobe_of"):
+				continue
+			check(int(main.get(i, 0)) <= 1, "seed %d: room %d has %d places" % [sd, i, int(main.get(i, 0))])
+			if m.place_of(i) in ["start", "ruin", "dungeon", "camp", "great_hall"]:
+				check(main.has(i) or any.has(i), "seed %d: room %d (%s) is empty" % [sd, i, m.place_of(i)])
+
+
+func test_ruins_each_in_their_own_mossy_cave() -> void:
+	for sd in SEEDS:
+		var m := _maker(sd)
+		if m == null:
+			return
+		var seen := {}
+		for n in RUIN_SPOTS:
+			if m.get(n) == null:
+				continue  # (that ruin isn't in the game yet)
+			var s: Dictionary = m.get(n)
+			check(not s.is_empty(), "seed %d: %s found a cave" % [sd, n])
+			if s.is_empty():
+				continue
+			var ri := int(s.room)
+			check(not seen.has(ri), "seed %d: %s shares room %d with %s" % [sd, n, ri, seen.get(ri, "")])
+			seen[ri] = n
+			check_eq(CaveMaker.biome_at(s.pos), "mossy", "seed %d: %s is in Mossy" % [sd, n])
+		check_eq(m.ruin_taken.size(), seen.size(), "seed %d: ruin_taken matches the ruins" % sd)
+
+
+func test_all_built_dungeons_placed() -> void:
+	for sd in SEEDS:
+		var m := _maker(sd)
+		if m == null:
+			return
+		var live := 0
+		for k in DungeonMap.MAPS.size():
+			if m._dungeon_live(k):
+				live += 1
+		check(live >= 7, "seed %d: at least 7 built dungeons" % sd)
+		check_eq(m.dungeons.size(), live, "seed %d: every built dungeon placed" % sd)
+		var rooms := {}
+		for d in m.dungeons:
+			check(not rooms.has(int(d.get("room", -1))), "seed %d: two dungeons in room %d" % [sd, int(d.get("room", -1))])
+			rooms[int(d.get("room", -1))] = true
+			check_eq(CaveMaker.biome_at((d.wlo + d.whi) * 0.5), "mossy", "seed %d: %s in Mossy" % [sd, d.map.id])
+			if d.map == DungeonMap.MAPS[0]:
+				check_eq(int(d.get("room", -1)), 0, "seed %d: Mossgate Hold is in the first cavern's wall" % sd)
+
+
+func test_no_sealed_shrines_in_mossy() -> void:
+	for sd in SEEDS:
+		var m := _maker(sd)
+		if m == null:
+			return
+		var n := 0
+		for i in m.rooms.size():
+			if m.rooms[i].get("kind", "") == "shrine" and _mossy(m, i):
+				n += 1
+				check(not m.rooms[i].get("sealed", false), "seed %d: shrine room %d is open" % [sd, i])
+		check(n > 0, "seed %d: Mossy has rune shrines" % sd)
+
+
+## Flood fill (a walk that spreads to everything touching): from the first cavern through the tunnels, every Mossy
+## cave with a place, every dungeon's cave and every rune shrine must be reached.
+func test_every_place_reachable_from_the_start() -> void:
+	for sd in SEEDS:
+		var m := _maker(sd)
+		if m == null:
+			return
+		var got := _reach(m, 0)
+		var want := {}
+		for p in m.pois:
+			want[int(p.room)] = "place " + String(p.type)
+		for d in m.dungeons:
+			want[int(d.get("room", -1))] = "dungeon " + String(d.map.id)
+		for i in m.ruin_taken:
+			want[i] = "ruin"
+		for i in m.rooms.size():
+			if m.rooms[i].get("kind", "") == "shrine":
+				want[i] = "shrine"
+		for i in want:
+			if _mossy(m, i) and m.rooms[i].get("kind", "") != "geode":  # (geodes are sealed crystal pockets you dig into)
+				check(got.has(i), "seed %d: room %d (%s) can be walked to from the start" % [sd, i, want[i]])
+
+
+const CELL := 8.0
+
+
+## Which rooms can be reached from room `from`: rooms and tunnel pieces are the nodes; a tunnel piece touches another
+## when their tubes overlap, and a room when the piece comes into it. Lobes belong to their cavern.
+func _reach(m: CaveMaker, from: int) -> Dictionary:
+	var segs: Array = m.segments
+	var grid := {}
+	var pts: Array = []  # per piece: points along it, every 3 m
+	for j in segs.size():
+		var a: Vector3 = segs[j].a
+		var b: Vector3 = segs[j].b
+		var n := maxi(1, ceili(a.distance_to(b) / 3.0))
+		var list: Array[Vector3] = []
+		for k in n + 1:
+			var p := a.lerp(b, float(k) / n)
+			list.append(p)
+			var key := Vector3i((p / CELL).floor())
+			if not grid.has(key):
+				grid[key] = {}
+			grid[key][j] = true
+		pts.append(list)
+	var room_of_seg := {}  # piece -> rooms it comes into
+	var segs_of_room := {}
+	for i in m.rooms.size():
+		var c: Vector3 = m.rooms[i].center
+		var r: Vector3 = m.rooms[i].radii
+		var reach := maxf(r.x, r.z) + 8.0
+		for j in segs.size():
+			var sr := float(segs[j].r) + 2.0
+			for p in pts[j]:
+				if absf(p.x - c.x) > reach or absf(p.z - c.z) > reach:
+					continue
+				if Vector2((p.x - c.x) / (r.x + sr), (p.z - c.z) / (r.z + sr)).length() < 1.0 \
+						and p.y > c.y - r.y * 1.2 - sr and p.y < c.y + r.y * 1.7 + sr:
+					if not room_of_seg.has(j):
+						room_of_seg[j] = []
+					room_of_seg[j].append(i)
+					if not segs_of_room.has(i):
+						segs_of_room[i] = []
+					segs_of_room[i].append(j)
+					break
+	var lobes := {}
+	for i in m.rooms.size():
+		if m.rooms[i].has("lobe_of"):
+			var o := int(m.rooms[i].lobe_of)
+			if not lobes.has(o):
+				lobes[o] = []
+			lobes[o].append(i)
+			if not lobes.has(i):
+				lobes[i] = []
+			lobes[i].append(o)
+	var seen_room := {from: true}
+	var seen_seg := {}
+	var todo: Array = [[0, from]]  # [0 = room / 1 = piece, index]
+	while not todo.is_empty():
+		var t: Array = todo.pop_back()
+		var idx := int(t[1])
+		if t[0] == 0:
+			for o in lobes.get(idx, []):
+				if not seen_room.has(o):
+					seen_room[o] = true
+					todo.append([0, o])
+			for j in segs_of_room.get(idx, []):
+				if not seen_seg.has(j):
+					seen_seg[j] = true
+					todo.append([1, j])
+			continue
+		for i in room_of_seg.get(idx, []):
+			if not seen_room.has(i):
+				seen_room[i] = true
+				todo.append([0, i])
+		var rj := float(segs[idx].r)
+		for p in pts[idx]:
+			var g := Vector3i((p / CELL).floor())
+			for dx in [-1, 0, 1]:
+				for dy in [-1, 0, 1]:
+					for dz in [-1, 0, 1]:
+						for k in grid.get(g + Vector3i(dx, dy, dz), {}):
+							if seen_seg.has(k):
+								continue
+							var a: Vector3 = segs[k].a
+							var ab: Vector3 = segs[k].b - a
+							var tt := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+							if p.distance_to(a + ab * tt) < rj + float(segs[k].r) + 0.5:
+								seen_seg[k] = true
+								todo.append([1, k])
+	return seen_room

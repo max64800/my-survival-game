@@ -191,7 +191,7 @@ const MOSSPROP := {
 ## DEEP = -8 m, joined by two stairs (the Grand Stair down from the Wardens' Hall; the Secret Stair up from the Grave
 ## Chamber to the way out behind the barred gate). Each stair is four 2 m steps of its own (floors -2 .. -8) so the rock
 ## fills in under them. Built by tools/dungeons/make_hald.py (docs/design/zone1-dungeons/2026-11-24-hald-decisions.md).
-## `since = 20`: real worlds only get it once CaveMaker.LAYOUT_DEFAULT reaches 20 (only its test world has it now).
+## `since = 20`: in every new world from layout 20 on (owner, Nov 28, F969: each dungeon gets its own cave).
 const DEEP := -8.0
 const HALD := {
 	id = "hald",
@@ -259,14 +259,14 @@ const HALD := {
 ## Keeper (a rune ghost) the boss. Straight stairs wind round the shaft: the Spiral Stair east from the First Ring, the
 ## Deep Stair back west under it. The way out: the Air Shaft's ladder from the King's Grave up to a ledge high in the
 ## Barrow Door's west wall; jump down onto the soft heap. Built by tools/dungeons/make_barrows.py
-## (docs/design/zone1-dungeons/2026-11-25-barrows-decisions.md). `since = 21`: only its test world has it for now.
+## (docs/design/zone1-dungeons/2026-11-25-barrows-decisions.md). `since = 20`: in every new world from layout 20 on.
 const OLDER := -8.0
 const OLDEST := -16.0
 const BARROWS := {
 	id = "barrows",
 	name = "The Quiet Barrows",
 	mouth = Vector2(40, 70),
-	since = 21,
+	since = 20,
 	mood = "tomb",
 	torch_energy = 0.9,
 	torch_range = 6.5,
@@ -324,13 +324,13 @@ const BARROWS := {
 ## holds the Vault Key to the Strongroom. Two straight stairs: the Mint Stair down east off the Guard Corridor, the
 ## Back Stair up into the Inner Door. The way out: the Bolt-hole from the Strongroom ends behind the barred gate in
 ## the Brass Gate's west wall (a lever opens it). Built by tools/dungeons/make_brassgate.py
-## (docs/design/zone1-dungeons/2026-11-28-brassgate-decisions.md). `since = 22`: only its test world has it for now.
+## (docs/design/zone1-dungeons/2026-11-28-brassgate-decisions.md). `since = 20`: in every new world from layout 20 on.
 const MINT := -8.0
 const BRASSGATE := {
 	id = "brassgate",
 	name = "Brassgate Vault",
 	mouth = Vector2(40, 70),
-	since = 22,
+	since = 20,
 	mood = "tomb",
 	torch_energy = 1.0,
 	torch_range = 7.0,
@@ -874,7 +874,9 @@ static func _box_in(q: Vector3, mn: Vector3, mx: Vector3) -> float:
 static func find_spot(maker: CaveMaker, map: Dictionary) -> Dictionary:
 	var c0 := maker.cavern_spawn
 	var tries: Array = []
-	for i in maker.rooms.size():
+	if maker.made_layout >= 20:
+		tries = _tries_v20(maker, map)
+	for i in (0 if maker.made_layout >= 20 else maker.rooms.size()):
 		var rm: Dictionary = maker.rooms[i]
 		if rm.get("biome", "mossy") != "mossy":
 			continue
@@ -886,14 +888,63 @@ static func find_spot(maker: CaveMaker, map: Dictionary) -> Dictionary:
 				tries.append([absf(d - float(map.get("best", 150.0))) + absf(side) * 0.3 + turn * 0.01, i, turn, side])
 	tries.sort_custom(func(a, b): return a[0] < b[0])
 	for t in tries:
-		for back in [0.0, 2.0, 4.0]:  # (a slanted cave wall: set it deeper into the rock, see _try)
+		for back in ([0.0, 2.0, 4.0, 6.0, 8.0] if maker.made_layout >= 20 else [0.0, 2.0, 4.0]):  # (a slanted cave wall: set it deeper into the rock, see _try; layout 20's smaller caves curve more)
 			_side_open = false
 			var spot := _try(maker, map, maker.rooms[t[1]], int(t[2]), float(t[3]), back)
-			if not spot.is_empty() and _clear_of_dungeons(maker, spot):
+			if not spot.is_empty() and _clear_of_dungeons(maker, spot) and _clear_of_keeps(maker, spot, int(t[1])):
+				spot.room = int(t[1])
 				return spot
-			if not _side_open:
-				break
+			if not _side_open and (maker.made_layout < 20 or why_not != "rock"):
+				break  # (layout 20: rock broken into further in may be clear a little deeper too)
 	return {}
+
+
+## Layout 20 (owner, Nov 28, F969): Mossgate Hold (the first, the tutorial) in the first cavern's wall; every other
+## dungeon in its own cave (the Cave Maker marks the cave `slot` = its place in MAPS), else in another dungeon cave
+## no dungeon has yet. Earlier tries first.
+static func _tries_v20(maker: CaveMaker, map: Dictionary) -> Array:
+	var k := MAPS.find(map)
+	var used := {}
+	for o in maker.dungeons:
+		used[int(o.get("room", -1))] = true
+	var order: Array = []
+	if k == 0:
+		order.append(0)
+	else:
+		for i in maker.rooms.size():
+			if maker.rooms[i].get("place", "") == "dungeon" and int(maker.rooms[i].get("slot", -1)) == k:
+				order.append(i)
+		for i in maker.rooms.size():  # (never a cave whose rock is kept for another built dungeon)
+			if maker.rooms[i].get("place", "") == "dungeon" and i not in order and not used.has(i) \
+					and not maker.rooms[i].has("dturn"):
+				order.append(i)
+	var tries: Array = []
+	for n in order.size():
+		var planned := int(maker.rooms[order[n]].get("dturn", -1)) if n == 0 else -1  # (its rock was kept that way)
+		for turn in 4:
+			for side in ([0.0, -5.0, 5.0, -10.0, 10.0, -15.0, 15.0, -20.0, 20.0] if turn == planned else [0.0, -10.0, 10.0]):
+				tries.append([n * 100.0 + absf(side) * 0.3 + turn * 0.01 + (0.0 if turn == planned else 1.0), order[n], turn, side])
+	return tries
+
+
+## Layout 20: a dungeon in room ri stays out of the rock kept for every other built dungeon (Cave Maker dungeon_keep).
+static func _clear_of_keeps(maker: CaveMaker, d: Dictionary, ri: int) -> bool:
+	for o in maker.dungeon_keep:
+		if int(o.room) == ri:
+			continue
+		var lo: Vector3 = o.lo
+		var hi: Vector3 = o.hi
+		if d.wlo.x < hi.x and d.whi.x > lo.x and d.wlo.y < hi.y and d.whi.y > lo.y and d.wlo.z < hi.z and d.whi.z > lo.z:
+			return false
+	return true
+
+
+## Layout 20: the cave wall is rock for 6 m on (not a stone column or a lump on the cave's floor).
+static func _solid_run(maker: CaveMaker, p: Vector3, out: Vector3) -> bool:
+	for j in range(2, 7, 2):
+		if maker._smooth_at(p - out * float(j)) >= 0.0:
+			return false
+	return true
 
 
 ## Is a new dungeon's ground (rooms and their stone) well clear of every dungeon placed before it (Lampwick and
@@ -911,6 +962,12 @@ static func _clear_of_dungeons(maker: CaveMaker, d: Dictionary) -> bool:
 
 
 static var _side_open := false  ## the last _try failed only because the cave is open beside the door
+static var why_not := ""  ## why the last _try failed (for tests and checks)
+
+
+static func _no(why: String) -> Dictionary:
+	why_not = why
+	return {}
 
 
 ## `back`: metres further into the rock than usual (when the cave wall runs at a slant to the dungeon).
@@ -919,53 +976,70 @@ static func _try(maker: CaveMaker, map: Dictionary, rm: Dictionary, turn: int, s
 	var out := basis * Vector3(0, 0, 1)  # from the dungeon toward the cave
 	var across := basis * Vector3(1, 0, 0)
 	var c: Vector3 = rm.center
-	var fl := maker.find_floor(c.x, c.z, c.y)
-	if fl == Vector3.INF:
-		return {}
-	var start := Vector3(c.x, fl.y + 1.5, c.z) + across * side
-	if maker._smooth_at(start) < 1.0:
-		return {}
+	var fl := Vector3.INF
+	var start := Vector3.INF
+	# (layout 20: a lump or column in the cave's middle: start a few metres nearer or further from the wall)
+	for shift in ([0.0, 4.0, -4.0, 8.0, -8.0] if maker.made_layout >= 20 else [0.0]):
+		var at: Vector3 = c + across * side + out * float(shift)
+		fl = maker.find_floor(at.x, at.z, c.y) if maker.made_layout >= 20 else maker.find_floor(c.x, c.z, c.y)
+		if fl != Vector3.INF and maker._smooth_at(Vector3(at.x, fl.y + 1.5, at.z)) >= 1.0:
+			start = Vector3(at.x, fl.y + 1.5, at.z)
+			break
+	if start == Vector3.INF:
+		return _no("no floor")
 	# Walk from the room's middle into the rock (away from `out`) until the wall.
 	var wall := Vector3.INF
 	for k in 70:
 		var p := start - out * float(k)
-		if maker._smooth_at(p) < 0.0:
+		if maker._smooth_at(p) < 0.0 and (maker.made_layout < 20 or _solid_run(maker, p, out)):
 			wall = p
 			break
 	if wall == Vector3.INF:
-		return {}
+		return _no("no wall")
 	# The cave floor just in front of the wall: the dungeon's floor is level with it.
 	var front := wall + out * 2.5
 	var ffl := maker.find_floor(front.x, front.z, front.y + 1.0)
 	if ffl == Vector3.INF or absf(ffl.y - fl.y) > 3.0:
-		return {}
+		return _no("front floor")
 	# The round door 1-3 m inside the rock (the wall is found to 1 m, the mouth then snaps to the 2 m grid).
 	var mouth := wall - out * (FACE + 2.0 + back)
 	mouth = Vector3(roundf(mouth.x / 2.0) * 2.0, roundf(ffl.y), roundf(mouth.z / 2.0) * 2.0)  # on the 2 m grid
 	var entry_out := FACE + 2.0 + back + 3.0  # through the wall and about 3 m into the cave
-	var d := place(map, mouth, turn, entry_out)
+	var d := {}
 	# Its end must come out in the cave's air, and its start must be in rock.
-	var tip := to_world(d, Vector3(map.mouth.x, 1.5, map.mouth.y + entry_out - 0.5))
-	if maker._smooth_at(tip) < 0.5:
-		return {}
+	# (layout 20's smaller caves have bumpy floors: air there and 2 m on is enough; over a bump the way in
+	# reaches up to 6 m further into the cave, cutting through the bump)
+	var tip_ok := false
+	for more in ([0.0, 3.0, 6.0] if maker.made_layout >= 20 else [0.0]):
+		d = place(map, mouth, turn, entry_out + more)
+		var tip := to_world(d, Vector3(map.mouth.x, 1.5, map.mouth.y + entry_out + more - 0.5))
+		if maker.made_layout >= 20:
+			tip_ok = maker._smooth_at(tip) > 0.0 and maker._smooth_at(tip + out * 2.0) > 0.0
+		else:
+			tip_ok = maker._smooth_at(tip) >= 0.5
+		if tip_ok:
+			entry_out += more
+			break
+	if not tip_ok:
+		return _no("tip in rock")
 	# No small sealed room (a geode) or place may sit in its walls: they are smaller than the 3 m check below.
 	for other in maker.rooms:
 		var rr: Vector3 = other.radii
 		if other != rm and covers(d, other.center, maxf(rr.x, maxf(rr.y, rr.z)) + 1.0):
-			return {}
+			return _no("covers room")
 	for p in maker.pois:
 		if covers(d, p.pos, 2.0):
-			return {}
+			return _no("covers place")
 	# The cave floor in front of the door stays open: no stone column or rock bridge in the way (owner, Nov 19: a
 	# column stood right in front of the door). Checked 0-12 m out from where the way in comes out, 4 m to each side.
 	for k in range(0, 13, 2):
 		for s in [-4.0, 0.0, 4.0]:
 			var q := to_world(d, Vector3(map.mouth.x + s, 1.0, map.mouth.y + entry_out + float(k)))
 			if maker._in_column(q, 1.0) or maker.on_bridge(q, 1.0):
-				return {}
+				return _no("column in front")
 			for p in maker.pois:  # (a row of old columns reaches 7.6 m from its middle)
 				if Vector2(q.x - p.pos.x, q.z - p.pos.z).length() < 10.0 and absf(q.y - p.pos.y) < 8.0:
-					return {}
+					return _no("place in front")
 	# The way in stays in rock up to its door (no cave air beside it: you'd see in round the door's frame).
 	var e: Array = map.spaces[0]
 	var ez := mouth_z(map) - 6.0
@@ -974,7 +1048,7 @@ static func _try(maker: CaveMaker, map: Dictionary, rm: Dictionary, turn: int, s
 			for ey in [0.5, 2.5]:
 				if maker._smooth_at(to_world(d, Vector3(ex, ey, ez))) > 0.0:
 					_side_open = true
-					return {}
+					return _no("side open")
 		ez += 1.0
 	# Every room (and its stone round it) in solid rock, inside Mossy, off built ground and away from the start.
 	for i in map.spaces.size():
@@ -992,7 +1066,7 @@ static func _try(maker: CaveMaker, map: Dictionary, rm: Dictionary, turn: int, s
 					var w := to_world(d, Vector3(x, y, z))
 					if maker._smooth_at(w) > -0.5 or CaveMaker.biome_at(w) != "mossy" or maker._region_dist(w) < 4.0 \
 							or maker.is_reserved(w, 4.0) or maker._near_start(w):
-						return {}
+						return _no("rock")
 					y += 3.0
 				z += 3.0
 			x += 3.0

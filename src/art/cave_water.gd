@@ -167,7 +167,7 @@ static func plan_falls(maker: CaveMaker) -> Array[Dictionary]:
 
 static func _fall_clear(maker: CaveMaker, pts: PackedVector3Array, pool: Vector3, trees: Array) -> bool:
 	for q in [pts[0], pts[pts.size() / 2], pts[pts.size() - 1], pool]:
-		if maker.is_reserved(q, 1.5) or maker.on_bridge(q, 1.5):
+		if maker.is_reserved(q, 1.5) or maker.in_mineshaft(q, 1.5) or maker.on_bridge(q, 1.5):
 			return false
 		for t in trees:
 			if Vector2(q.x - t.top.x, q.z - t.top.z).length() < float(t.width) * 0.6 + 1.0:
@@ -362,7 +362,7 @@ static func plan_puddles(maker: CaveMaker, spots: Array[Dictionary]) -> Array[Di
 		if s.kind != GlowPlacer.DRIP:
 			continue
 		var fl := GlowPlacer._march(maker, (s.pos as Vector3) + Vector3.DOWN * 0.5, Vector3.DOWN, 20.0)
-		if fl == Vector3.INF or maker.is_reserved(fl, 1.0):
+		if fl == Vector3.INF or maker.is_reserved(fl, 1.0) or maker.in_mineshaft(fl, 1.0):
 			continue
 		for r in [1.0, 0.6]:  # water only lies where the floor is flat (first look: a sheet on a slope was a stain)
 			if _flat(maker, fl, r):
@@ -382,7 +382,7 @@ static func plan_puddles(maker: CaveMaker, spots: Array[Dictionary]) -> Array[Di
 			if maker.sdf_at(at) <= 0.3:
 				continue
 			var fl := GlowPlacer._march(maker, at, Vector3.DOWN, 20.0)
-			if fl == Vector3.INF or maker.is_reserved(fl, size + 1.0) or maker._in_column(fl, size):
+			if fl == Vector3.INF or maker.is_reserved(fl, size + 1.0) or maker.in_mineshaft(fl, size + 1.0) or maker._in_column(fl, size):
 				continue
 			# a low spot: the floor around is a little higher, so the water would gather here
 			var low := true

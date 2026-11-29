@@ -20,7 +20,7 @@ extends RefCounted
 ##   1 = the first caves: 400 m areas (Mossy x -200…200, Jungle x 220…620), squashed balls and tubes.
 ##   2 = real-shaped caves: 800 m areas (Mossy x -400…400, Jungle x 420…1220), about 4x the rooms,
 ##       passages and halls shaped the way water shapes real caves (see "layout 2" below).
-const LAYOUT_LATEST := 19
+const LAYOUT_LATEST := 20
 ## What brand-new worlds get. Layout 2: the real-shaped caves (F211 step 1, OK'd by the owner Nov 17). Layout 3: the
 ## same plus tall/wide/joined caverns and cliff exits with ledge paths (F230, F231). Old saves keep the layout they were
 ## made with; robots can try older caves with "-- layout=1" or "-- layout=2". Layout 4: the same plus a huge first
@@ -46,7 +46,12 @@ const LAYOUT_LATEST := 19
 ## grown round it (owner, Nov 23, F657: "use the caves that already exist"). See RuinTwinGate.natural.
 ## Layout 19: the Prow Hall the same way: a natural cave that fits it, the keep's back in the cave's own rock, no rock
 ## grown round it (owner, Nov 23, F657). See RuinProwHall.natural.
-const LAYOUT_DEFAULT := 19
+## Layout 20: the smaller zone 1 (owner, Nov 28, F969-F974; docs/design/2026-11-28-zone1-shrink-plan.md): Mossy Hollows
+## is 500 m wide (the Jungle stays 800 m), and its caves are made from a list of places, one place per cave: the first
+## cavern, 12 caverns for the 12 named ruins (one each), 11 dungeon caves, the Great Hall, the 2 Copper Deeps and 10
+## camps and nests (no empty caves, no plain small "ruin" rooms). Every rune shrine is open on a tunnel; Mossgate Hold's
+## door is in the first cavern's wall; Hald, the Barrows and Brassgate go live (DungeonMap `since = 20`).
+const LAYOUT_DEFAULT := 20
 ## The dungeon test world (owner, Nov 20: "do not build any caves at all, the way in should be a small cave like where
 ## you spawn"): one small cave with Mossgate Hold behind its wall, nothing else. A layout number of its own (higher
 ## than every real one, so every "layout 14 or later" rule holds), so saves, friends and the planning caches keep it
@@ -85,8 +90,9 @@ static func _static_init() -> void:
 static var HALF_SIZE := 200.0
 const Y_MIN := -64.0
 const Y_MAX := 16.0
-## Biomes: id, center x. Each is a box ±HALF_SIZE around its center.
-static var BIOMES: Array = [{id = "mossy", cx = 0.0}, {id = "fungal", cx = 420.0}]
+## Biomes: id, center x, half = its own half-size. Each is a box ±half around its center (x and z). HALF_SIZE is the
+## biggest biome's (the world's z reach); layout 20 made Mossy smaller than the Jungle (F972).
+static var BIOMES: Array = [{id = "mossy", cx = 0.0, half = 200.0}, {id = "fungal", cx = 420.0, half = 200.0}]
 static var SLAB_X := 200.0  ## the Mossy/Fungal border slab runs from SLAB_X to SLAB_X + 20
 const SLAB_W := 20.0
 const PLUG := 4.0  ## rock left in the middle of each gate tunnel
@@ -98,14 +104,27 @@ static var X_MAX := 620.0
 static func use_layout(v: int) -> void:
 	layout = v if DUNGEON_TESTS.has(v) or not RuinTests.of_layout(v).is_empty() else clampi(v, 1, LAYOUT_LATEST)
 	var half := 200.0 if layout == 1 else 400.0
-	HALF_SIZE = half
-	SLAB_X = half
-	X_MIN = -half
+	var mossy := 250.0 if layout >= 20 else half  # (layout 20: zone 1 is 500 m wide, owner Nov 28, F972)
+	HALF_SIZE = maxf(half, mossy)
+	SLAB_X = mossy
+	X_MIN = -mossy
 	# Changed in place, never replaced: rock builders on other threads may be reading the list right now (a test
 	# switching layouts while an earlier test's terrain was still building crashed on the freed list).
 	BIOMES[0].cx = 0.0
-	BIOMES[1].cx = half + SLAB_W + half
-	X_MAX = half + SLAB_W + half * 2.0
+	BIOMES[0].half = mossy
+	BIOMES[1].cx = mossy + SLAB_W + half
+	BIOMES[1].half = half
+	X_MAX = mossy + SLAB_W + half * 2.0
+
+
+## A biome's half-size (m): its box runs ±half round its middle in x and z.
+static func half_of(biome: String) -> float:
+	return float(BIOMES[0].half) if biome == "mossy" else float(BIOMES[1].half)
+
+
+## The half-size of the biome whose middle is at x = cx.
+static func _half_at_cx(cx: float) -> float:
+	return float(BIOMES[0].half) if cx < SLAB_X else float(BIOMES[1].half)
 
 # --- Shape tuning ---
 const WALL_NOISE_AMP := 2.2  ## how bumpy walls are (meters)
@@ -255,6 +274,8 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 	_reserve_tower()
 	if made_layout >= 14:
 		_plan_dungeons()  # last, so nothing above moves
+	_fill_empty_v20()  # (layout 20: a cave left without its ruin or dungeon gets a camp)
+	_plan_shafts()  # (layout 20, F983: after everything built is known, so they keep off it; own dice)
 	if made_layout >= 2:
 		_plan_trail()  # after everything built is known, so it keeps off it (uses no dice: nothing moves)
 
@@ -312,6 +333,7 @@ var manor_spot := {}  ## where the Hearth Manor goes (F479; the same)
 var prow_hall_spot := {}  ## where the Prow Hall goes (F656 + F657; the same)
 var twin_gate_spot := {}  ## where the Twin Gate goes (F479 + F656 + F657; the same)
 var smeltery_spot := {}  ## where the Smeltery Terraces go (F845; the same)
+var brickcrown_spot := {}  ## where Brickcrown Keep goes (F895; the same)
 var minehead_spot := {}  ## where the Mine-head Works go (F899; the same)
 var cliff_galleries_spot := {}  ## where the Cliff Galleries go (F913; the same)
 var pillar_spiral_spot := {}  ## where the Pillar Spiral goes (F942; the same)
@@ -495,14 +517,18 @@ func _reserve_tower() -> void:
 	var plan := RuinTower.load_plan()
 	if plan.is_empty():
 		return
+	ruin_taken.clear()
 	var spot := RuinTower.find_spot(self, float(plan.get("radius", 4.2)), float(plan.get("height", 9.0)))
 	if not spot.is_empty():
 		reserve(spot.pos, maxf(float(plan.get("radius", 4.2)), float(plan.get("front", 6.8))) + 1.5, float(plan.get("height", 9.0)))
+	if made_layout >= 20:
+		_pick_pillar_spiral()  # (the pickiest ruin chooses first: seeds 7, 1 and 3 had no tall wide cavern left for it)
 	# The Fallen Outpost (owner, Nov 17): its square (36 m across, round towers at two corners) kept clear too, so no
 	# pebbles, plants or loose stones are left hanging after it digs out its space. The spot is remembered for it.
 	var op := RuinTower.load_plan(RuinOutpost.OUTPOST_PLAN)
 	if not op.is_empty():
 		outpost_spot = RuinOutpost.pick(self, float(op.get("radius", 18.5)), float(op.get("height", 7.5)))
+		_take_ruin_room(outpost_spot)  # (layout 20: no other ruin in its cave, F971)
 		if not outpost_spot.is_empty():
 			# (a circle round a square fort: out past its corner towers, 25.5 m from the middle; F478, Nov 20)
 			reserve(outpost_spot.pos, float(op.get("radius", 18.5)) * 1.42 + 1.5, float(op.get("height", 7.5)))
@@ -510,6 +536,7 @@ func _reserve_tower() -> void:
 	var bh := RuinTower.load_plan(RuinBrewhall.PLAN_PATH)
 	if not bh.is_empty():
 		brewhall_spot = RuinBrewhall.pick(self, float(bh.get("radius", 8.6)), float(bh.get("height", 8.0)))
+		_take_ruin_room(brewhall_spot)  # (layout 20: no other ruin in its cave, F971)
 		if not brewhall_spot.is_empty():
 			reserve(brewhall_spot.pos, float(bh.get("radius", 8.6)) * 1.42 + 1.5, float(bh.get("height", 8.0)))
 	# The Lantern Spire (owner, Nov 20, F479): no flat base round it, but nothing the world grows may stand in the tower
@@ -517,6 +544,7 @@ func _reserve_tower() -> void:
 	var sp := RuinTower.load_plan(RuinSpire.PLAN_PATH)
 	if not sp.is_empty():
 		spire_spot = RuinSpire.pick(self, sp)
+		_take_ruin_room(spire_spot)  # (layout 20: no other ruin in its cave, F971)
 		if not spire_spot.is_empty():
 			reserve(spire_spot.pos, RuinSpire.REACH + 1.5, float(sp.get("height", 12.0)))
 	# The Hearth Manor (owner, Nov 22, F479): a circle out past its far corners and its terrace steps (after the Spire,
@@ -524,12 +552,14 @@ func _reserve_tower() -> void:
 	var mn := RuinTower.load_plan(RuinManor.PLAN_PATH)
 	if not mn.is_empty():
 		manor_spot = RuinManor.pick(self, float(mn.get("height", 13.5)))
+		_take_ruin_room(manor_spot)  # (layout 20: no other ruin in its cave, F971)
 		if not manor_spot.is_empty():
 			reserve(manor_spot.pos, Vector2(RuinManor.HALF_X, RuinManor.FRONT).length() + 1.5, float(mn.get("height", 13.5)))
 	# The Prow Hall (owner, Nov 22, F656 + F657): a circle out past the lone tower, the prow's yard and the rock it grows
 	# (after the Manor, whose cavern it leaves alone).
 	if not RuinTower.load_plan(RuinProwHall.PLAN_PATH).is_empty():
 		prow_hall_spot = RuinProwHall.pick(self)
+		_take_ruin_room(prow_hall_spot)  # (layout 20: no other ruin in its cave, F971)
 		if not prow_hall_spot.is_empty():
 			reserve(prow_hall_spot.pos, RuinProwHall.REACH + 3.0, RuinProwHall.WALL_TOP)
 	# The Twin Gate (owner, Nov 22, F479 + F656 + F657): a circle out past its moat, its lumps and the rock wall it grows
@@ -544,6 +574,7 @@ func _reserve_tower() -> void:
 			if not twin_gate_spot.is_empty():
 				for i in RuinTwinGate.columns_in(self, twin_gate_spot):
 					_cols[i] = Vector4(1.0e7, 1.0e7, _cols[i].z, _cols[i].w)
+		_take_ruin_room(twin_gate_spot)  # (layout 20: no other ruin in its cave, F971)
 		if not twin_gate_spot.is_empty():
 			reserve(twin_gate_spot.pos, RuinTwinGate.REACH + 3.0, RuinTwinGate.WALL_TOP)
 	# The Smeltery Terraces (owner, Nov 25, F845): a circle out past the furnace and the watch turret, up past the
@@ -555,6 +586,7 @@ func _reserve_tower() -> void:
 			if not smeltery_spot.is_empty():
 				for i in RuinSmeltery.columns_in(self, smeltery_spot):
 					_cols[i] = Vector4(1.0e7, 1.0e7, _cols[i].z, _cols[i].w)
+		_take_ruin_room(smeltery_spot)  # (layout 20: no other ruin in its cave, F971)
 		if not smeltery_spot.is_empty():
 			reserve(smeltery_spot.pos, RuinSmeltery.REACH + 3.0, RuinSmeltery.HEIGHT + 2.0)
 	# The Mine-head Works (owner, Nov 25, F899): its back in a wide cavern's rock, its shaft 8 m down (after Brickcrown,
@@ -566,6 +598,7 @@ func _reserve_tower() -> void:
 			if not minehead_spot.is_empty():
 				for i in RuinMinehead.columns_in(self, minehead_spot):
 					_cols[i] = Vector4(1.0e7, 1.0e7, _cols[i].z, _cols[i].w)
+		_take_ruin_room(minehead_spot)  # (layout 20: no other ruin in its cave, F971)
 		if not minehead_spot.is_empty():
 			reserve(minehead_spot.pos - Vector3(0, 9.5, 0), RuinMinehead.REACH + 3.0, RuinMinehead.HEIGHT + 11.5)  # (its shaft goes 8 m down)
 	# The Cliff Galleries (owner, Nov 26, F913): up a tall cavern's wall (after the Mine-head, whose cavern it leaves
@@ -577,8 +610,15 @@ func _reserve_tower() -> void:
 			if not cliff_galleries_spot.is_empty():
 				for i in RuinCliffGalleries.columns_in(self, cliff_galleries_spot):
 					_cols[i] = Vector4(1.0e7, 1.0e7, _cols[i].z, _cols[i].w)
+		_take_ruin_room(cliff_galleries_spot)  # (layout 20: no other ruin in its cave, F971)
 		if not cliff_galleries_spot.is_empty():
 			reserve(cliff_galleries_spot.pos - Vector3(0, 6.5, 0), RuinCliffGalleries.REACH + 3.0, RuinCliffGalleries.HEIGHT + 6.5)  # (its crack goes 4.75 m down)
+	if made_layout < 20:
+		_pick_pillar_spiral()
+
+
+## The Pillar Spiral's pick (layout 20: first, as it needs the tallest wide cavern; older layouts: last).
+func _pick_pillar_spiral() -> void:
 	# The Pillar Spiral (owner, Nov 28, F942): round a rock column it grows itself, in a tall cavern (after the Cliff
 	# Galleries). No spot clear of the columns: like the Twin Gate.
 	if not RuinTower.load_plan(RuinPillarSpiral.PLAN_PATH).is_empty():
@@ -588,6 +628,7 @@ func _reserve_tower() -> void:
 			if not pillar_spiral_spot.is_empty():
 				for i in RuinPillarSpiral.columns_in(self, pillar_spiral_spot):
 					_cols[i] = Vector4(1.0e7, 1.0e7, _cols[i].z, _cols[i].w)
+		_take_ruin_room(pillar_spiral_spot)  # (layout 20: no other ruin in its cave, F971)
 		if not pillar_spiral_spot.is_empty():
 			reserve(pillar_spiral_spot.pos - Vector3(0, 5.5, 0), RuinPillarSpiral.REACH + 3.0, RuinPillarSpiral.HEIGHT + 5.5)  # (its crack goes 4.5 m down)
 
@@ -1125,8 +1166,8 @@ func _plan_colonnades() -> void:
 			var dist := rng.randf_range(0.25, 0.55)
 			var at := c + Vector3(cos(a) * r.x * dist, 0.0, sin(a) * r.z * dist)
 			var fl := find_floor(at.x, at.z, c.y)
-			if sdf_at(fl + Vector3.UP * 8.0) <= 0.0 or not _far_from_pois(fl, 12.0) or _in_column(fl, 6.0):
-				continue  # ceiling too low, or something else is already here
+			if sdf_at(fl + Vector3.UP * 8.0) <= 0.0 or not _far_from_pois(fl, 12.0) or _in_column(fl, 6.0) 					or not _clear_of_keep(fl, Vector3.ONE * 12.0) or _before_keep_door(fl):
+				continue  # ceiling too low, or something else is already here, or in front of a dungeon's door (layout 20)
 			_poi_biome = room.get("biome", "mossy")
 			_add_poi("colonnade", fl, Vector3.UP, ri)
 			pois[-1].yaw = rng.randf_range(0.0, TAU)
@@ -1466,18 +1507,21 @@ func _dig_gates(rng: RandomNumberGenerator, fungal_r0: int) -> void:
 	var tries := 0
 	while gates.size() < 2 and tries < 100:
 		tries += 1
-		var gz := rng.randf_range(-(HALF_SIZE - 50.0), HALF_SIZE - 50.0)  # (±150 m in layout 1)
+		var gz_max := minf(BIOMES[0].half, BIOMES[1].half) - 50.0  # (±150 m in layout 1; both biomes reach it)
+		var gz := rng.randf_range(-gz_max, gz_max)
 		var gy := rng.randf_range(-40, -12)
 		if gates.size() == 1 and absf(gates[0].pos.z - gz) < 90.0:
 			continue
 		var mid := Vector3(SLAB_X + SLAB_W * 0.5, gy, gz)
 		var west_end := Vector3(mid.x - PLUG * 0.5, gy, gz)
 		var east_end := Vector3(mid.x + PLUG * 0.5, gy, gz)
-		var stub := HALF_SIZE - 15.0  # where each side's tunnel reaches the slab (185 m in layout 1)
-		_dig_worm(rng, _nearest_room(mid, 0, fungal_r0), Vector3(BIOMES[0].cx + stub, gy, gz), BIOMES[0].cx)
-		segments.append({a = Vector3(BIOMES[0].cx + stub, gy, gz), b = west_end, r = 3.4})
-		_dig_worm(rng, _nearest_room(mid, fungal_r0, rooms.size()), Vector3(BIOMES[1].cx - stub, gy, gz), BIOMES[1].cx)
-		segments.append({a = Vector3(BIOMES[1].cx - stub, gy, gz), b = east_end, r = 3.4})
+		# where each side's tunnel reaches the slab (185 m in layout 1): 15 m in from its own biome's edge
+		var west_stub := float(BIOMES[0].cx) + float(BIOMES[0].half) - 15.0
+		var east_stub := float(BIOMES[1].cx) - float(BIOMES[1].half) + 15.0
+		_dig_worm(rng, _nearest_room(mid, 0, fungal_r0), Vector3(west_stub, gy, gz), BIOMES[0].cx)
+		segments.append({a = Vector3(west_stub, gy, gz), b = west_end, r = 3.4})
+		_dig_worm(rng, _nearest_room(mid, fungal_r0, rooms.size()), Vector3(east_stub, gy, gz), BIOMES[1].cx)
+		segments.append({a = Vector3(east_stub, gy, gz), b = east_end, r = 3.4})
 		# The stubs' box reaches 6 m into each biome so there's no paper-thin wall where they meet.
 		var half := Vector3(6.0, 5.5, 5.5)
 		gates.append({pos = mid, min = Vector3(SLAB_X, gy, gz) - half, max = Vector3(SLAB_X + SLAB_W, gy, gz) + half})
@@ -1533,7 +1577,7 @@ func _dig_worm(rng: RandomNumberGenerator, a: Vector3, b: Vector3, cx: float, r_
 
 
 func _clamp_inside(p: Vector3, cx: float) -> Vector3:
-	var M := HALF_SIZE - 15.0  # (185 m in layout 1)
+	var M := _half_at_cx(cx) - 15.0  # (185 m in layout 1)
 	return Vector3(clampf(p.x, cx - M, cx + M), clampf(p.y, Y_MIN + 8.0, Y_MAX - 8.0), clampf(p.z, -M, M))
 
 
@@ -1562,16 +1606,37 @@ const CANYON := 1  ## a stream cut down: tall and narrow (h = height)
 const KEYHOLE := 2  ## a slot below, a round tube above (h = slot height)
 const LOW := 3  ## along a rock layer: wide and low with a flat ceiling (h = half-width)
 const RIFT := 4  ## along a crack: very tall and narrow, fairly straight (h = height)
-const KIND_NAMES := ["tube", "canyon", "keyhole", "low", "rift"]
+const MINE := 5  ## an old dug mineshaft (layout 20, F983): flat floor, straight walls, a flat-ish ceiling, timber frames
+const SHAFT := 6  ## a 2 x 2 m ladder shaft straight down (a = its top floor, b = its bottom floor)
+const KIND_NAMES := ["tube", "canyon", "keyhole", "low", "rift", "mine", "shaft"]
 ## How much the bumpy-wall noise may move a kind's walls near its floor. Both walls of a passage move
 ## the same way, so narrow kinds get less, or they'd pinch shut. Higher up they get the full amount.
-const KIND_BUMPS := [1.0, 0.3, 0.3, 0.4, 0.25]
+const KIND_BUMPS := [1.0, 0.3, 0.3, 0.4, 0.25, 0.12, 0.1]
 const LOW_CEIL := 3.4  ## clear height of a low passage before the rock detail (the dwarf is 1.35 m)
+## Mineshafts (owner, Nov 29, F983): about 1 in 4 room-to-room tunnels, each picked with its own dice (nothing moves).
+const MINE_SHARE := 0.28
+const MINE_HALF := 1.9  ## half the floor's width (the timber posts stand 1.55 m out: MineshaftField)
+const MINE_CEIL := 3.4  ## clear height
+const SHAFT_HALF := 1.0  ## a ladder shaft is 2 x 2 m
+const MINE_BLEND := 0.8  ## m: how softly mineshaft pieces join each other (rooms still blend BLEND)
+const SHAFTS_PER_BIOME := 2
+var mine_runs: Array[Vector3i] = []  ## each mineshaft: (first piece, one past its last piece, its run number) in `segments`
+var passages_dug := 0  ## room-to-room tunnels dug (the mineshafts' share is out of these)
+var mine_rooms: Array[Vector2i] = []  ## the two rooms each mineshaft joins
+## Ladder shafts: {top, bottom (floor spots in the shaft's middle), dir (flat: from the top tunnel toward the lower one;
+## the ladder is on the shaft's -dir wall), seg (its SHAFT piece)}
+var shafts: Array[Dictionary] = []
+var _shaft_dir := {}  ## SHAFT piece -> its dir
+var _mine_grid := {}  ## Vector2i (16 m square) -> PackedInt32Array of MINE / SHAFT pieces
+const MINE_CELL := 16.0
 
 
 func _place_rooms_v2(rng: RandomNumberGenerator, cx: float, biome: String) -> void:
+	if made_layout >= 20 and biome == "mossy":
+		_place_rooms_v20(rng, cx)
+		return
 	var r0 := rooms.size()
-	var span := HALF_SIZE - 50.0
+	var span := _half_at_cx(cx) - 50.0
 	# Big caverns, spread out so there's a journey between them. The first one (you start next to it)
 	# is near the middle, so there's cave to explore in every direction.
 	var tries := 0
@@ -1610,6 +1675,276 @@ func _place_rooms_v2(rng: RandomNumberGenerator, cx: float, biome: String) -> vo
 			placed += 1
 	if made_layout >= 3:
 		_set_proportions(r0)
+
+
+# ---------------------------------------------------------------- layout 20: zone 1 from a list of places (F972, F973)
+# The owner (Nov 28, play test 2): zone 1 was too big and many caves were empty. Now Mossy Hollows is 500 m wide and
+# every cave is made for one place: each room carries `place` (start, ruin, great_hall, deeps, dungeon, camp). The
+# ruins only pick "ruin" caverns, one each (ruin_room_free); each dungeon gets its own "dungeon" cave (`slot`, nearest
+# the start first), Mossgate Hold the first cavern's wall; the rest hold camps and nests. See
+# docs/design/2026-11-28-zone1-shrink-plan.md.
+
+const V20_RUIN_CAVERNS := 13  ## the 12 named ruins and one spare (a cave a ruin can't use gets a camp)
+const V20_DUNGEON_CAVES := 11  ## dungeons 2 to 12 (Mossgate Hold, the 1st, is in the first cavern's wall)
+const V20_DEEPS := 2
+const V20_CAMPS := 10  ## small camps and nests
+## How far apart (m) big caverns, halls and small rooms keep, first try and last try (scaled from layout 2's 800 m).
+const V20_BIG_GAP := [100.0, 78.0, 66.0]
+const V20_HALL_GAP := [52.0, 40.0]
+const V20_SMALL_GAP := [36.0, 28.0]
+## Layout 20 distances are layout 2's times this (500 m instead of 800 m): ruins' and dungeons' favourite distances
+## from the start, the deeps' trip, how close nests may be.
+const V20_SCALE := 0.625
+
+
+## Layout 2-19 distances stay; layout 20 squeezes them for the smaller zone 1.
+func dist_scale() -> float:
+	return V20_SCALE if made_layout >= 20 else 1.0
+
+
+func _place_rooms_v20(rng: RandomNumberGenerator, cx: float) -> void:
+	var r0 := rooms.size()
+	var span := _half_at_cx(cx) - 45.0
+	# Big caverns: the first one (you start beside it) near the middle, then the ruins' caverns and the Great Hall's.
+	var bigs := ["start"]
+	for k in V20_RUIN_CAVERNS:
+		bigs.append("ruin")
+	bigs.insert(3, "great_hall")  # (not the last one placed, so it never gets the squeezed leftovers)
+	dungeon_keep.clear()
+	# The dungeons that are built (DungeonMap.MAPS[1..]): their caves come first, each with its block of rock kept.
+	var live: Array[int] = []
+	for k in range(1, V20_DUNGEON_CAVES + 1):
+		if _dungeon_live(k):
+			live.append(k)
+	var halls := []
+	for k in live.size():
+		halls.append("dungeon_live")
+	for k in V20_DEEPS:
+		halls.append("deeps")
+	for k in V20_DUNGEON_CAVES - live.size():
+		halls.append("dungeon")
+	for place in bigs:
+		var reach := 70.0 if place == "start" else span
+		for tries in 5000:  # (past 3000 tries: a bit smaller and closer, so all 12 ruins still get a cavern; seed 1 had 11)
+			var c := Vector3(cx + rng.randf_range(-reach, reach), rng.randf_range(-38, -18), rng.randf_range(-reach, reach))
+			var r := Vector3(rng.randf_range(24, 34), rng.randf_range(10, 14), rng.randf_range(24, 34))
+			if tries >= 3000:
+				r = Vector3(r.x * 0.82, r.y, r.z * 0.82)
+			var gap: float = V20_BIG_GAP[0] if tries < 1500 else (V20_BIG_GAP[1] if tries < 3000 else V20_BIG_GAP[2])
+			if _far_from_rooms(c, gap) and _clear_of_keep(c, r):
+				var rm := {center = c, radii = r, big = true, kind = "cavern", sealed = false, biome = "mossy", place = place}
+				if place == "start":
+					if not _keep_rock_for(rm, 0, cx):
+						continue  # (Mossgate Hold's rock behind it must fit)
+					_start_away = (dungeon_keep[0].lo + dungeon_keep[0].hi) * 0.5  # (the start room is dug the other way)
+					rooms.append(rm)
+					_place_live_halls(rng, live, cx, span)
+				else:
+					rooms.append(rm)
+				break
+	# Middle-sized halls: the Copper Deeps (low down) and the dungeon caves.
+	for place in halls:
+		if place == "dungeon_live":
+			continue
+		for tries in 3000:
+			var low: bool = place == "deeps"
+			var c := Vector3(cx + rng.randf_range(-span, span), rng.randf_range(-50, -36) if low else rng.randf_range(-44, -12),
+					rng.randf_range(-span, span))
+			var r := Vector3(rng.randf_range(13, 19), rng.randf_range(6, 9), rng.randf_range(13, 19))
+			var far_enough := true
+			if place == "deeps":  # a real trip, not next door (layout 2: 140-320 m)
+				var d0 := Vector2(c.x - rooms[r0].center.x, c.z - rooms[r0].center.z).length()
+				far_enough = d0 > 120.0 or tries > 2000
+			if far_enough and _far_from_rooms(c, V20_HALL_GAP[0] if tries < 1500 else V20_HALL_GAP[1]) and _clear_of_keep(c, r):
+				rooms.append({center = c, radii = r, big = false, kind = "room", sealed = false, biome = "mossy", hall = true,
+						place = place})
+				break
+	# Small rooms: camps and nests.
+	for k in V20_CAMPS:
+		for tries in 4000:
+			var c := Vector3(cx + rng.randf_range(-span, span), rng.randf_range(-50, -6), rng.randf_range(-span, span))
+			var r := Vector3(rng.randf_range(8, 12), rng.randf_range(5, 7), rng.randf_range(8, 12))
+			if _far_from_rooms(c, V20_SMALL_GAP[0] if tries < 2000 else V20_SMALL_GAP[1]) and _clear_of_keep(c, r):
+				rooms.append({center = c, radii = r, big = false, kind = "room", sealed = false, biome = "mossy", place = "camp"})
+				break
+	# The dungeon caves get their dungeon number: the built dungeons have theirs (and their rock); the others nearest
+	# the start first.
+	var dung := []
+	for i in range(r0, rooms.size()):
+		if rooms[i].place == "dungeon" and not rooms[i].has("slot"):
+			dung.append([Vector2(rooms[i].center.x - rooms[r0].center.x, rooms[i].center.z - rooms[r0].center.z).length(), i])
+	dung.sort()
+	var free_slots := []
+	for k in range(1, V20_DUNGEON_CAVES + 1):
+		if k not in live:
+			free_slots.append(k)
+	for k in mini(dung.size(), free_slots.size()):
+		rooms[dung[k][1]].slot = free_slots[k]  # (DungeonMap.MAPS index; 0 = Mossgate, in the first cavern)
+	_set_proportions(r0)
+
+
+## Layout 20: the built dungeons' caves, nearest the start first, each with its dungeon's block of rock kept whole
+## behind one of its walls (dungeons are 40-80 m across: in a 500 m zone, tunnels and caves would eat the rock).
+func _place_live_halls(rng: RandomNumberGenerator, live: Array[int], cx: float, span: float) -> void:
+	var c0: Vector3 = rooms[rooms.size() - 1].center
+	for k in live:
+		var best := {}
+		var best_d := INF
+		for tries in 2500:
+			var c := Vector3(cx + rng.randf_range(-span, span), rng.randf_range(-44, -12), rng.randf_range(-span, span))
+			var r := Vector3(rng.randf_range(13, 17), rng.randf_range(6, 9), rng.randf_range(13, 17))
+			var d0 := Vector2(c.x - c0.x, c.z - c0.z).length()
+			if d0 >= best_d or not _far_from_rooms(c, V20_HALL_GAP[1]) or not _clear_of_keep(c, r):
+				continue
+			var rm := {center = c, radii = r, big = false, kind = "room", sealed = false, biome = "mossy", hall = true,
+					place = "dungeon", slot = k}
+			var keep_n := dungeon_keep.size()
+			if _keep_rock_for(rm, k, cx):
+				dungeon_keep.resize(keep_n)  # (only trying: the nearest that fits wins below)
+				best = rm
+				best_d = d0
+		if best.is_empty():
+			continue
+		_keep_rock_for(best, k, cx)
+		rooms.append(best)
+
+
+## Layout 20: the block of rock DungeonMap.MAPS[k] needs behind room rm's wall: tries the 4 ways (outward from the
+## zone's middle first); keeps the first that stays inside the zone, clear of every room and other kept rock. Notes the
+## way in rm.dturn (DungeonMap._tries_v20 tries it first).
+func _keep_rock_for(rm: Dictionary, k: int, cx: float) -> bool:
+	var map: Dictionary = DungeonMap.MAPS[k]
+	var c: Vector3 = rm.center
+	var rr: Vector3 = rm.radii
+	var half := _half_at_cx(cx)
+	var turns := [0, 1, 2, 3]
+	# out (dungeon toward cave) per turn: 0 +z, 1 +x, 2 -z, 3 -x; the dungeon lies the other way. Outward first.
+	var outward := func(t: int) -> float:
+		var back := Vector3(-sin(t * PI / 2.0), 0, -cos(t * PI / 2.0))
+		return -(back.x * (c.x - cx) + back.z * c.z)
+	turns.sort_custom(func(a, b): return outward.call(a) < outward.call(b))
+	for t in turns:
+		var back := Vector3(-sin(t * PI / 2.0), 0, -cos(t * PI / 2.0)).round()
+		var wall_r := absf(back.x) * rr.x + absf(back.z) * rr.z
+		var mouth := c + back * (wall_r + DungeonMap.FACE + 6.0)  # (it may sit up to 8 m deeper: DungeonMap.find_spot)
+		mouth.y = c.y - rr.y * 0.6
+		var d := DungeonMap.place(map, mouth, t, 8.0)
+		var grow := Vector3(DungeonMap.SHELL + 8.0, DungeonMap.SHELL + 4.0, DungeonMap.SHELL + 8.0)
+		var lo: Vector3 = d.wlo - grow
+		var hi: Vector3 = d.whi + grow
+		if lo.x < cx - half + 8.0 or hi.x > cx + half - 8.0 or lo.z < -half + 8.0 or hi.z > half - 8.0 				or lo.y < Y_MIN + 2.0 or hi.y > Y_MAX - 2.0:
+			continue  # (DungeonMap._try wants its stone 4 m clear of the world's edges, its floor and its top too)
+		var ok := true
+		for o in rooms:
+			if o != rm and _box_hits_room(lo, hi, o.center, o.radii + Vector3.ONE * 10.0):
+				ok = false
+				break
+		for o in dungeon_keep:
+			if ok and lo.x < o.hi.x and hi.x > o.lo.x and lo.z < o.hi.z and hi.z > o.lo.z:
+				ok = false
+		if not ok:
+			continue
+		rm.dturn = t
+		dungeon_keep.append({lo = lo, hi = hi, room = rooms.size(), back = back})  # (rm is added to rooms next)
+		return true
+	return false
+
+
+## Layout 20: blocks of rock kept whole for the built dungeons ({lo, hi}); no cave, and as few tunnels as can be, in them.
+var dungeon_keep: Array[Dictionary] = []
+
+
+static func _box_hits_room(lo: Vector3, hi: Vector3, c: Vector3, r: Vector3) -> bool:
+	return c.x + r.x > lo.x and c.x - r.x < hi.x and c.y + r.y > lo.y and c.y - r.y < hi.y and c.z + r.z > lo.z and c.z - r.z < hi.z
+
+
+## Is a new room at c (radii r) clear of every block of rock kept for a dungeon?
+func _clear_of_keep(c: Vector3, r: Vector3) -> bool:
+	for o in dungeon_keep:
+		if _box_hits_room(o.lo, o.hi, c, r + Vector3.ONE * 10.0):
+			return false
+	return true
+
+
+## Layout 20: is p (seen from above) on the cave floor in front of where a built dungeon's door will be (between the
+## cave's middle and the wall its rock is kept behind, 18 m to each side)?
+func _before_keep_door(p: Vector3) -> bool:
+	for o in dungeon_keep:
+		if int(o.room) >= rooms.size():
+			continue
+		var rm: Dictionary = rooms[int(o.room)]
+		var c := Vector2(rm.center.x, rm.center.z)
+		var back := Vector2(o.back.x, o.back.z)
+		var reach: float = absf(back.x) * rm.radii.x + absf(back.y) * rm.radii.z + 4.0
+		var q := Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), c, c + back * reach)
+		if q.distance_to(Vector2(p.x, p.z)) < 18.0:
+			return true
+	return false
+
+
+## Layout 20: p moved (seen from above) just out of every block of rock kept for a dungeon, `m` to spare. Near the
+## tunnel's own end rooms (ia, ib) it is left alone: it has to reach their walls.
+func _off_keep(p: Vector3, m: float, ia := -1, ib := -1) -> Vector3:
+	for o in dungeon_keep:
+		var ri := int(o.room)
+		if (ri == ia or ri == ib) and ri < rooms.size():
+			var rr: Vector3 = rooms[ri].radii
+			if Vector2(p.x - rooms[ri].center.x, p.z - rooms[ri].center.z).length() < maxf(rr.x, rr.z) * 0.8:
+				continue  # (still inside its own room: free; once out of it, kept off the dungeon's rock like any other)
+		var lo: Vector3 = o.lo - Vector3(m, 0.0, m)
+		var hi: Vector3 = o.hi + Vector3(m, 0.0, m)
+		if p.x <= lo.x or p.x >= hi.x or p.z <= lo.z or p.z >= hi.z:
+			continue
+		var pushes := [p.x - lo.x, hi.x - p.x, p.z - lo.z, hi.z - p.z]
+		match pushes.find(pushes.min()):
+			0: p.x = lo.x
+			1: p.x = hi.x
+			2: p.z = lo.z
+			3: p.z = hi.z
+	return p
+
+
+## Does the straight line a-b (seen from above, with 12 m to spare: tunnels wander) cross a block of rock kept for a dungeon?
+## A tunnel from room ia (or to room ib) whose dungeon it is: only if it leaves that room toward the dungeon.
+func _crosses_keep(a: Vector3, b: Vector3, ia := -1, ib := -1) -> bool:
+	for o in dungeon_keep:
+		if int(o.room) == ia or int(o.room) == ib:
+			var away: Vector3 = (b - a) if int(o.room) == ia else (a - b)
+			away.y = 0.0
+			if away.normalized().dot(o.back) > 0.0:
+				return true
+			continue
+		for k in 21:
+			var p := a.lerp(b, k / 20.0)
+			if p.x > o.lo.x - 12.0 and p.x < o.hi.x + 12.0 and p.z > o.lo.z - 12.0 and p.z < o.hi.z + 12.0:
+				return true
+	return false
+
+
+## Layout 20: the place a room was made for ("" for older layouts, shrines, geodes and the Jungle). A lobe (a side
+## pocket of a cavern) belongs to its cavern's place.
+func place_of(i: int) -> String:
+	var rm: Dictionary = rooms[i]
+	if rm.has("lobe_of"):
+		return place_of(int(rm.lobe_of))
+	return String(rm.get("place", ""))
+
+
+## Layout 20 (F971): rooms a named ruin has taken, so no two ruins share a cave.
+var ruin_taken: Array[int] = []
+
+
+## May a named ruin stand in room i? Layout 20: only the caverns made for ruins, and only one ruin in each.
+## Older layouts: always (each ruin's own list decides there).
+func ruin_room_free(i: int) -> bool:
+	if made_layout < 20:
+		return true
+	return place_of(i) == "ruin" and not rooms[i].has("lobe_of") and i not in ruin_taken
+
+
+func _take_ruin_room(spot: Dictionary) -> void:
+	if not spot.is_empty() and int(spot.get("room", -1)) >= 0:
+		ruin_taken.append(int(spot.room))
 
 
 # ---------------------------------------------------------------- layout 3: cavern proportions (F230, F231)
@@ -1672,13 +2007,28 @@ func _set_proportions(r0: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed + 4242 + r0
 	var r1 := rooms.size()
+	# Layout 20: the ruins' caverns get a fixed mix of shapes, shuffled (with dice of their own), so the ruins that need
+	# a tall cavern always find one (seed 7: every tall cavern was taken, the Pillar Spiral had none left).
+	var ruin_props := [PROP_TALL_WIDE, PROP_TALL_WIDE, PROP_TALL_WIDE, PROP_TALL_WIDE, PROP_TALL_NARROW, PROP_TALL_NARROW,
+		PROP_TALL_NARROW, PROP_WIDE_LOW, PROP_WIDE_LOW, PROP_WIDE_LOW, PROP_NORMAL, PROP_NORMAL, PROP_NORMAL]
+	var mix := RandomNumberGenerator.new()
+	mix.seed = seed + 4343 + r0
+	for k in range(ruin_props.size() - 1, 0, -1):
+		var j := mix.randi_range(0, k)
+		var t = ruin_props[k]
+		ruin_props[k] = ruin_props[j]
+		ruin_props[j] = t
+	var ruin_n := 0
 	for i in range(r0, r1):
 		var rm: Dictionary = rooms[i]
 		var roll := rng.randf()
-		if i == r0 or not (rm.big or rm.get("hall", false)):
-			continue  # the first cavern (you start beside it) stays easy
+		if i == r0 or not (rm.big or rm.get("hall", false)) or rm.has("dturn"):
+			continue  # the first cavern (you start beside it) stays easy; a dungeon's cave keeps the size its rock was kept for
 		var prop := PROP_NORMAL
-		if rm.big:
+		if made_layout >= 20 and rm.get("place", "") == "ruin":
+			prop = ruin_props[ruin_n % ruin_props.size()]
+			ruin_n += 1
+		elif rm.big:
 			prop = PROP_WIDE_LOW if roll < 0.3 else (PROP_TALL_NARROW if roll < 0.5 else (PROP_TALL_WIDE if roll < 0.7 else PROP_NORMAL))
 		else:
 			prop = PROP_WIDE_LOW if roll < 0.3 else (PROP_TALL_NARROW if roll < 0.5 else (PROP_TALL_WIDE if roll < 0.6 else PROP_NORMAL))
@@ -1701,13 +2051,13 @@ func _set_proportions(r0: int) -> void:
 		var reach_p := 1.0 / Vector2(dir.x / r.x, dir.z / r.z).length()
 		var reach_l := 1.0 / Vector2(dir.x / lr.x, dir.z / lr.z).length()
 		var c: Vector3 = lobe.center + dir * (reach_p * 0.7 + reach_l * 0.7)
-		var m := HALF_SIZE - 20.0
+		var m := half_of(rm.biome) - 20.0
 		var bx: float = BIOMES[0 if rm.biome == "mossy" else 1].cx
 		if absf(c.x - bx) > m - lr.x or absf(c.z) > m - lr.z:
 			continue
-		var clear := true
+		var clear := _clear_of_keep(c, lr)
 		for j in rooms.size():
-			if j != i and (rooms[j].center as Vector3).distance_to(c) < maxf(lr.x, lr.z) + maxf(rooms[j].radii.x, rooms[j].radii.z) + 8.0:
+			if clear and j != i and (rooms[j].center as Vector3).distance_to(c) < maxf(lr.x, lr.z) + maxf(rooms[j].radii.x, rooms[j].radii.z) + 8.0:
 				clear = false
 				break
 		if clear:
@@ -1808,15 +2158,20 @@ func _connect_rooms_v2(rng: RandomNumberGenerator, r0: int, cx: float) -> void:
 		for j in n:
 			if done[j] == 0:
 				var cost := _link_cost(rooms[r0 + u].center, rooms[r0 + j].center)
+				if not dungeon_keep.is_empty() and _crosses_keep(rooms[r0 + u].center, rooms[r0 + j].center, r0 + u, r0 + j):
+					cost += 1000.0  # (layout 20: round a dungeon's rock, not through it)
 				if cost < key[j]:
 					key[j] = cost
 					parent[j] = u
+	# Layout 20's zone 1 (F972): fewer rooms in a smaller zone, so fewer and shorter extra tunnels.
+	var small := made_layout >= 20 and cx < SLAB_X
 	# Loops: a room joins one of its nearest rooms that it isn't joined to yet (a real shortcut).
-	for k in V2_LOOPS:
+	for k in (10 if small else V2_LOOPS):
 		var i := rng.randi_range(0, n - 1)
 		var near := []
 		for j in n:
-			if j != i and not linked.has(Vector2i(mini(i, j), maxi(i, j))):
+			if j != i and not linked.has(Vector2i(mini(i, j), maxi(i, j))) \
+					and (dungeon_keep.is_empty() or not _crosses_keep(rooms[r0 + i].center, rooms[r0 + j].center, r0 + i, r0 + j)):
 				near.append([_link_cost(rooms[r0 + i].center, rooms[r0 + j].center), j])
 		if near.is_empty():
 			continue
@@ -1828,21 +2183,27 @@ func _connect_rooms_v2(rng: RandomNumberGenerator, r0: int, cx: float) -> void:
 	for e in edges:
 		_dig_passage(rng, e.x, e.y, cx)
 	# Dead ends: a wander away from a room that just stops.
-	for k in V2_DEAD_ENDS:
+	for k in (10 if small else V2_DEAD_ENDS):
 		var from_room := r0 + rng.randi_range(0, n - 1)
 		var start := mouth(rooms[from_room])
 		var angle := rng.randf_range(0, TAU)
-		var end := _clamp_inside(start + Vector3(cos(angle), rng.randf_range(-0.25, 0.25), sin(angle)) * rng.randf_range(30, 80), cx)
+		var dead_len := rng.randf_range(20, 50) if small else rng.randf_range(30, 80)
+		var end := _clamp_inside(start + Vector3(cos(angle), rng.randf_range(-0.25, 0.25), sin(angle)) * dead_len, cx)
+		if not dungeon_keep.is_empty() and _crosses_keep(start, end):
+			continue
 		_dig_worm_v2(rng, start, end, cx, _pick_kind(rng, start, end, true), 2.0, 2.8, from_room)
 	# Side passages (F20, F110): narrower tunnels that branch off the ones above, wander up and down,
 	# cross each other, and sometimes go nowhere.
 	var s1 := segments.size()
-	for k in V2_SIDE:
+	for k in (36 if small else V2_SIDE):
 		var seg: Dictionary = segments[rng.randi_range(s0, s1 - 1)]
 		var from: Vector3 = (seg.a + seg.b) * 0.5
 		var angle := rng.randf_range(0, TAU)
 		var dir := Vector3(cos(angle), rng.randf_range(-0.35, 0.35), sin(angle)).normalized()
-		var end := _clamp_inside(from + dir * rng.randf_range(35.0, 110.0), cx)
+		var side_len := rng.randf_range(25.0, 70.0) if small else rng.randf_range(35.0, 110.0)
+		var end := _clamp_inside(from + dir * side_len, cx)
+		if not dungeon_keep.is_empty() and _crosses_keep(from, end):
+			continue
 		_dig_worm_v2(rng, from, end, cx, _pick_kind(rng, from, end, true), 1.8, 2.6)
 
 
@@ -1883,6 +2244,13 @@ func _dig_passage(rng: RandomNumberGenerator, i: int, j: int, cx: float) -> void
 				var level := absf((sg.b as Vector3).y - (sg.a as Vector3).y) < 1.0
 				sg.k = LOW if level else KEYHOLE
 				sg.h = rng.randf_range(5.0, 8.0) if level else rng.randf_range(2.6, 3.2)
+	# Mineshafts (F983): own dice per tunnel, after every roll above, so the tunnel keeps its path and nothing moves.
+	passages_dug += 1
+	if made_layout >= 20 and _hash01(Vector3i(mini(i, j), maxi(i, j), 9830)) < MINE_SHARE:
+		for k in range(s0, segments.size()):
+			segments[k].k = MINE
+		mine_runs.append(Vector3i(s0, segments.size(), mine_runs.size()))
+		mine_rooms.append(Vector2i(i, j))
 	if cliff >= 0:
 		_dig_ledge(cliff, rooms[cliff].cliff)
 
@@ -1933,7 +2301,10 @@ func _dig_worm_v2(rng: RandomNumberGenerator, a: Vector3, b: Vector3, cx: float,
 		var wander := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.3, 0.3), rng.randf_range(-1, 1))
 		dir = (dir + wander * wander_amount).normalized()
 		dir.y = clampf(dir.y, -climb, climb)
-		var next := _clamp_inside(pos + dir.normalized() * STEP, cx)
+		var next := pos + dir.normalized() * STEP
+		if not dungeon_keep.is_empty():  # (layout 20: a wandering tunnel bends round a built dungeon's rock)
+			next = _off_keep(next, (h if kind == LOW else r_max) + 4.0, room_a, room_b)
+		next = _clamp_inside(next, cx)
 		segments.append({a = pos, b = next, r = rng.randf_range(r_min, r_max), k = kind, h = h})
 		pos = next
 	segments.append({a = pos, b = b, r = rng.randf_range(r_min, r_max), k = kind, h = h})
@@ -1999,6 +2370,7 @@ func _assign_shapes(r0: int, r1: int) -> void:
 ## turned down near the floor of narrow passages so they stay open.
 func _sdf_with_v2(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Array) -> float:
 	var d := 1e9
+	var dm := 1e9  # the mineshaft pieces here (joined crisply, then blended in as one)
 	var scale := 1.0  # how much wall noise is allowed here: a narrow passage within 3 m turns it down
 	for i in room_ids:
 		d = _smin(d, _room_dist_v2(p, i), BLEND)
@@ -2020,9 +2392,16 @@ func _sdf_with_v2(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Ar
 			d = lerpf(td, d, hh) - BLEND * hh * (1.0 - hh)
 			continue
 		var sh := _seg_shape(p, i)
-		d = _smin(d, sh.x, BLEND)
+		if _seg_k[i] >= MINE:
+			# Mineshaft pieces join each other almost crisply (F983): soft blends between the overlapping pieces of
+			# one tunnel added up and dug the floor 1-4 m deeper and the roof as much higher. Rooms still blend soft.
+			dm = _smin(dm, sh.x, MINE_BLEND)
+		else:
+			d = _smin(d, sh.x, BLEND)
 		if sh.y < 1.0:
 			scale = minf(scale, lerpf(1.0, sh.y, clampf(1.0 - maxf(sh.x, 0.0) / 3.0, 0.0, 1.0)))
+	if dm < 1e8:
+		d = _smin(d, dm, BLEND)
 	if not _cols.is_empty():
 		d = _with_columns(p, d)
 	if not _bridges.is_empty():
@@ -2080,6 +2459,20 @@ func _fallen_block(p: Vector3, c: Vector3, r: Vector3) -> float:
 	return (1.5 + (cv - 0.3) * 5.7) * (1.0 - 0.4 * mid) * fade
 
 
+## A ladder shaft: a 2 x 2 m box (turned to its dir) from its bottom floor up to its top tunnel's ceiling.
+func _shaft_dist(p: Vector3, i: int) -> float:
+	var top := _seg_a[i]
+	var bot := _seg_b[i]
+	var dir: Vector2 = _shaft_dir.get(i, Vector2.RIGHT)
+	var rel := Vector2(p.x - top.x, p.z - top.z)
+	var along := absf(rel.dot(dir)) - SHAFT_HALF
+	var side := absf(rel.dot(Vector2(-dir.y, dir.x))) - SHAFT_HALF
+	var hy := (top.y + MINE_CEIL - bot.y) * 0.5
+	var vy := absf(p.y - (bot.y + hy)) - hy
+	var q := Vector3(along, vy, side)
+	return Vector3(maxf(q.x, 0.0), maxf(q.y, 0.0), maxf(q.z, 0.0)).length() + minf(maxf(q.x, maxf(q.y, q.z)), 0.0)
+
+
 ## Distance to one passage piece (x) and how much wall noise is allowed at p (y).
 ## TUBE is the old round tube. The others are measured in an upright cross-section (walls stand
 ## straight up even where the passage slopes), from the passage's floor.
@@ -2087,6 +2480,8 @@ func _seg_shape(p: Vector3, i: int) -> Vector2:
 	var k := _seg_k[i]
 	if k == TUBE:
 		return Vector2(_seg_dist(p, i), 1.0)
+	if k == SHAFT:
+		return Vector2(_shaft_dist(p, i), KIND_BUMPS[SHAFT])
 	var a := _seg_a[i]
 	var ab := _seg_b[i] - a
 	var t := clampf(((p.x - a.x) * ab.x + (p.z - a.z) * ab.z) / maxf(ab.x * ab.x + ab.z * ab.z, 0.0001), 0.0, 1.0)
@@ -2109,11 +2504,16 @@ func _seg_shape(p: Vector3, i: int) -> Vector2:
 		LOW:
 			d = (Vector2(lat / h, (v - 1.5) / 2.1).length() - 1.0) * 2.1
 			d = maxf(d, v - LOW_CEIL)
+		MINE:
+			# A box with rounded top corners: straight walls, a flat ceiling (the floor is cut flat below).
+			const RC := 0.7
+			var q := Vector2(lat - (MINE_HALF - RC), absf(v - (MINE_CEIL - 0.6) * 0.5) - ((MINE_CEIL + 0.6) * 0.5 - RC))
+			d = Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - RC
 		_:
 			d = _seg_dist(p, i)
 	d = maxf(d, -v)  # flat floor
 	# Near the floor narrow passages keep their walls; from ~2.5 m up the rock can be as rough as anywhere.
-	var bumps: float = lerpf(KIND_BUMPS[k], 1.0, clampf((v - 2.5) / 3.0, 0.0, 1.0)) if k != LOW else KIND_BUMPS[k]
+	var bumps: float = lerpf(KIND_BUMPS[k], 1.0, clampf((v - 2.5) / 3.0, 0.0, 1.0)) if k != LOW and k != MINE else KIND_BUMPS[k]
 	return Vector2(d, bumps)
 
 
@@ -2155,8 +2555,24 @@ func _bake_shapes() -> void:
 				up = maxf(r, LOW_CEIL)
 			KEYHOLE:
 				up = h + 1.6 * r
+			MINE:
+				side = maxf(r, MINE_HALF)
+				up = maxf(r, MINE_CEIL)
+			SHAFT:
+				side = SHAFT_HALF * 1.5
+				up = MINE_CEIL
+				_shaft_dir[_seg_a.size() - 1] = s.dir
 		_seg_min.append(s.a.min(s.b) - Vector3(side, r, side) - pad)
 		_seg_max.append(s.a.max(s.b) + Vector3(side, up, side) + pad)
+	_mine_grid.clear()
+	for i in _seg_a.size():
+		if _seg_k[i] == MINE or _seg_k[i] == SHAFT:
+			for gx in range(floori(_seg_min[i].x / MINE_CELL), floori(_seg_max[i].x / MINE_CELL) + 1):
+				for gz in range(floori(_seg_min[i].z / MINE_CELL), floori(_seg_max[i].z / MINE_CELL) + 1):
+					var g := Vector2i(gx, gz)
+					if not _mine_grid.has(g):
+						_mine_grid[g] = PackedInt32Array()
+					_mine_grid[g].append(i)
 	_grid.clear()
 	for i in _room_c.size():
 		_grid_add(_room_min[i], _room_max[i], 0, i)
@@ -2198,6 +2614,228 @@ func _plan_pois(rng: RandomNumberGenerator, r0: int, r1: int, s0: int, s1: int, 
 	_poi_biome = biome
 	if biome == "mossy":
 		rooms[r0].kind = "spawn"
+	if made_layout >= 20 and biome == "mossy":
+		_plan_places_v20(r0, r1, spawn)
+	else:
+		_plan_rooms_old(r0, r1, spawn, biome)
+	if made_layout >= 2:
+		_assign_shapes(r0, r1)  # plain caverns and rooms get their real-cave shapes
+		_bake_shapes()
+	# Where the main boss lair was (the boss is gone, owner Nov 19): still a sealed hollow deep in the rock, with nothing
+	# in it, so old saves' caves, places and the first cave's start stay exactly where they were. (Not in layout 20's
+	# zone 1: old saves need not keep its caves.)
+	var lair_reach := _half_at_cx(cx) - 35.0  # (165 m in layout 1)
+	for attempt in (0 if made_layout >= 20 and biome == "mossy" else 600):
+		var c := Vector3(cx + rng.randf_range(-lair_reach, lair_reach), rng.randf_range(-40, -16), rng.randf_range(-lair_reach, lair_reach))
+		if c.distance_to(spawn) < 150.0:
+			continue
+		var r := Vector3(18, 9, 18)
+		if _solid_around(c, r + Vector3.ONE * 6.0):
+			rooms.append({center = c, radii = r, big = true, kind = "hollow", sealed = true, biome = biome})
+			_old_spots.append(c - Vector3.UP * r.y * 0.55)
+			if biome == "mossy":
+				_start_away = c - Vector3.UP * r.y * 0.55
+			break
+	_plan_shrines(rng, r0, r1, s0, s1, spawn, biome, cx)
+
+
+## Layout 20's zone 1: the Great Hall in its cavern, a camp or nest in each small room and in each dungeon cave whose
+## dungeon isn't built yet (no nests within 40 m of the start). The ruin caverns stay plain caverns for the ruins.
+func _plan_places_v20(r0: int, r1: int, spawn: Vector3) -> void:
+	var nest := true
+	for i in range(r0, r1):
+		var rm: Dictionary = rooms[i]
+		var at := find_floor(rm.center.x, rm.center.z, rm.center.y)
+		match String(rm.get("place", "")):
+			"great_hall":
+				rm.kind = "great_hall"
+				_add_poi("great_hall", at, Vector3.UP, i)
+			"camp":
+				var t := "nest" if nest and rm.center.distance_to(spawn) >= 40.0 else "camp"
+				nest = not nest
+				rm.kind = t
+				_add_poi(t, at, Vector3.UP, i)
+			"dungeon":
+				if not _dungeon_live(int(rm.get("slot", 99))):
+					rm.kind = "camp"  # (its dungeon isn't made yet: a camp keeps the cave from being empty)
+					_add_poi("camp", at, Vector3.UP, i)
+
+
+## Is DungeonMap.MAPS[k] in this cave's layout?
+func _dungeon_live(k: int) -> bool:
+	return k < DungeonMap.MAPS.size() and int(DungeonMap.MAPS[k].get("since", 14)) <= made_layout
+
+
+## Layout 20: a ruin cavern no ruin took, or a dungeon cave whose dungeon didn't fit, gets a camp (no empty caves).
+func _fill_empty_v20() -> void:
+	if made_layout < 20 or made_layout >= DUNGEON_ONLY:
+		return
+	var used := {}
+	for p in pois:
+		used[int(p.room)] = true
+	for d in dungeons:
+		used[int(d.get("room", -1))] = true
+	_poi_biome = "mossy"
+	for i in rooms.size():
+		var place := String(rooms[i].get("place", ""))
+		if place not in ["ruin", "dungeon"] or used.has(i) or i in ruin_taken:
+			continue
+		rooms[i].kind = "camp"
+		_add_poi("camp", find_floor(rooms[i].center.x, rooms[i].center.z, rooms[i].center.y), Vector3.UP, i)
+
+
+## Ladder shafts (F983): a few 2 x 2 m shafts from a mineshaft down to a lower tunnel nearby, through solid rock,
+## each with a short dug stub at both ends. Own dice (seed + 9831), after everything built is planned.
+func _plan_shafts() -> void:
+	shafts.clear()
+	_shaft_dir.clear()
+	if made_layout < 20 or made_layout >= DUNGEON_ONLY or mine_runs.is_empty():
+		_index_mines()
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed + 9831
+	var per_biome := {}
+	var tops: Array[int] = []
+	for run in mine_runs:
+		for k in range(run.x, run.y):
+			tops.append(k)
+	# shuffle with our own dice
+	for n in range(tops.size() - 1, 0, -1):
+		var m := rng.randi_range(0, n)
+		var t := tops[n]
+		tops[n] = tops[m]
+		tops[m] = t
+	var nat := segments.size()
+	var added := false
+	for k in tops:
+		if shafts.size() >= SHAFTS_PER_BIOME * 2:
+			break
+		var sg: Dictionary = segments[k]
+		var u: Vector3 = (sg.a + sg.b) * 0.5
+		var biome := biome_at(u)
+		if int(per_biome.get(biome, 0)) >= SHAFTS_PER_BIOME:
+			continue
+		var top_floor := u.y - float(sg.r) * 0.6
+		var best := -1
+		for n in nat:
+			var lo: Dictionary = segments[n]
+			if n == k or int(lo.get("k", TUBE)) == SHAFT:
+				continue
+			var l: Vector3 = (lo.a + lo.b) * 0.5
+			var flat := Vector2(l.x - u.x, l.z - u.z).length()
+			var drop := top_floor - (l.y - float(lo.r) * 0.6)
+			if flat < 7.0 or flat > 16.0 or drop < 7.0 or drop > 22.0 or biome_at(l) != biome:
+				continue
+			if _shaft_fits(u, top_floor, l, l.y - float(lo.r) * 0.6):
+				best = n
+				break
+		if best < 0:
+			continue
+		var low: Dictionary = segments[best]
+		var l: Vector3 = (low.a + low.b) * 0.5
+		var bot_floor := l.y - float(low.r) * 0.6
+		var dir := Vector2(l.x - u.x, l.z - u.z).normalized()
+		var c := Vector2(u.x, u.z).lerp(Vector2(l.x, l.z), 0.5)
+		var d3 := Vector3(dir.x, 0.0, dir.y)
+		var top := Vector3(c.x, top_floor, c.y)
+		var bottom := Vector3(c.x, bot_floor, c.y)
+		var r_top := float(sg.r)
+		var r_low := float(low.r)
+		var s_first := segments.size()
+		# The stubs stop at the shaft's far wall (their round ends reach MINE_HALF past their end points): at the bottom the
+		# ladder's wall stays rock, so you walk into the ladder, not past it.
+		var reach := MINE_HALF - SHAFT_HALF + 0.1
+		segments.append({a = u, b = top - d3 * (reach - 0.2) + Vector3(0, r_top * 0.6, 0), r = r_top, k = MINE, h = 0.0})
+		segments.append({a = top, b = bottom, r = SHAFT_HALF, k = SHAFT, h = 0.0, dir = dir})
+		segments.append({a = bottom + d3 * reach + Vector3(0, r_low * 0.6, 0), b = l, r = r_low, k = MINE, h = 0.0})
+		mine_runs.append(Vector3i(s_first, s_first + 1, mine_runs.size()))
+		mine_rooms.append(Vector2i(-1, -1))
+		mine_runs.append(Vector3i(s_first + 2, s_first + 3, mine_runs.size()))
+		mine_rooms.append(Vector2i(-1, -1))
+		shafts.append({top = top, bottom = bottom, dir = dir, seg = s_first + 1})
+		per_biome[biome] = int(per_biome.get(biome, 0)) + 1
+		added = true
+	if added:
+		_bake_shapes()
+	_index_mines()
+
+
+## Is there room for a shaft from the mineshaft spot u down to the tunnel spot l (solid rock between, nothing built)?
+func _shaft_fits(u: Vector3, top_floor: float, l: Vector3, bot_floor: float) -> bool:
+	var c := Vector2(u.x, u.z).lerp(Vector2(l.x, l.z), 0.5)
+	var dir := Vector2(l.x - u.x, l.z - u.z).normalized()
+	var side := Vector2(-dir.y, dir.x)
+	for o in [Vector2.ZERO, dir * 1.6, -dir * 1.6, side * 1.6, -side * 1.6]:
+		var y := bot_floor + 3.8
+		while y < top_floor - 0.6:
+			if sdf_at(Vector3(c.x + o.x, y, c.y + o.y)) > -0.8:
+				return false
+			y += 1.5
+	for t in [0.0, 0.25, 0.5, 0.75, 1.0]:
+		var q := Vector2(u.x, u.z).lerp(Vector2(l.x, l.z), t)
+		for y in [top_floor + 1.0, bot_floor + 1.0]:
+			var p := Vector3(q.x, y, q.y)
+			if is_reserved(p, 6.0) or on_bridge(p, 3.0) or _in_column(p, 3.0) or in_dungeon_stone(p):
+				return false
+	for i in rooms.size():
+		for y in [top_floor + 1.0, (top_floor + bot_floor) * 0.5, bot_floor + 1.0]:
+			if _room_dist_v2(Vector3(c.x, y, c.y), i) < 3.0:
+				return false
+	return true
+
+
+var _seg_run := {}  ## MINE / SHAFT piece -> its mine run number (-1 for a shaft)
+
+
+func _index_mines() -> void:
+	_seg_run.clear()
+	for run in mine_runs:
+		for k in range(run.x, run.y):
+			_seg_run[k] = run.z
+	for sh in shafts:
+		_seg_run[int(sh.seg)] = -1
+
+
+## Is p inside a mineshaft or a ladder shaft (or within `margin` of one)? Growers keep out (F983).
+## Not true inside the rooms a mineshaft joins.
+func in_mineshaft(p: Vector3, margin := 0.0) -> bool:
+	if _mine_grid.is_empty():
+		return false
+	var ids = _mine_grid.get(Vector2i(floori(p.x / MINE_CELL), floori(p.z / MINE_CELL)))
+	if ids == null:
+		return false
+	for i in ids:
+		if _seg_k[i] == SHAFT:
+			if _shaft_dist(p, i) < margin:
+				return true
+			continue
+		var a := _seg_a[i]
+		var ab := _seg_b[i] - a
+		var t := clampf(((p.x - a.x) * ab.x + (p.z - a.z) * ab.z) / maxf(ab.x * ab.x + ab.z * ab.z, 0.0001), 0.0, 1.0)
+		var lat := Vector2(p.x - (a.x + ab.x * t), p.z - (a.z + ab.z * t)).length()
+		var v := p.y - (a.y + ab.y * t - _seg_r[i] * 0.6)
+		if lat > MINE_HALF + margin or v < -1.0 - margin or v > MINE_CEIL + 1.0 + margin:
+			continue
+		var run: int = _seg_run.get(i, -1)
+		if run >= 0:
+			var rr: Vector2i = mine_rooms[run]
+			if (rr.x >= 0 and _room_dist_v2(p, rr.x) < 0.0) or (rr.y >= 0 and _room_dist_v2(p, rr.y) < 0.0):
+				continue
+		return true
+	return false
+
+
+## Height of the mineshaft floor under p, or NAN when p is not over one (MineshaftField).
+func mine_floor(p: Vector3, i: int) -> float:
+	var a := _seg_a[i]
+	var ab := _seg_b[i] - a
+	var t := clampf(((p.x - a.x) * ab.x + (p.z - a.z) * ab.z) / maxf(ab.x * ab.x + ab.z * ab.z, 0.0001), 0.0, 1.0)
+	return a.y + ab.y * t - _seg_r[i] * 0.6
+
+
+## Layouts before 20 (and the Jungle): the big caverns' old labels, the Great Hall, then ruins, nests and camps in the
+## small rooms (no nests within 60 m of the start).
+func _plan_rooms_old(r0: int, r1: int, spawn: Vector3, biome: String) -> void:
 	var bigs := []
 	for i in range(r0 + (1 if biome == "mossy" else 0), r1):
 		if rooms[i].big:
@@ -2239,44 +2877,36 @@ func _plan_pois(rng: RandomNumberGenerator, r0: int, r1: int, s0: int, s1: int, 
 		rooms[i].kind = t
 		_add_poi(t, find_floor(rooms[i].center.x, rooms[i].center.z, rooms[i].center.y), Vector3.UP, i)
 		k += 1
-	if made_layout >= 2:
-		_assign_shapes(r0, r1)  # plain caverns and rooms get their real-cave shapes
-		_bake_shapes()
-	# Where the main boss lair was (the boss is gone, owner Nov 19): still a sealed hollow deep in the rock, with nothing
-	# in it, so old saves' caves, places and the first cave's start stay exactly where they were.
-	var lair_reach := HALF_SIZE - 35.0  # (165 m in layout 1)
-	for attempt in 600:
-		var c := Vector3(cx + rng.randf_range(-lair_reach, lair_reach), rng.randf_range(-40, -16), rng.randf_range(-lair_reach, lair_reach))
-		if c.distance_to(spawn) < 150.0:
-			continue
-		var r := Vector3(18, 9, 18)
-		if _solid_around(c, r + Vector3.ONE * 6.0):
-			rooms.append({center = c, radii = r, big = true, kind = "hollow", sealed = true, biome = biome})
-			_old_spots.append(c - Vector3.UP * r.y * 0.55)
-			if biome == "mossy":
-				_start_away = c - Vector3.UP * r.y * 0.55
-			break
+
+
+## Crystal geodes (sealed pockets near tunnels) and rune shrines. Layout 20 (owner, Nov 28, F969): every shrine is an
+## open alcove cut into a tunnel's wall (none sealed in the rock), never on a tunnel crossing a cave's open middle (it
+## hung in the cave's air there, joined to nothing) or on a ramp or a ledge path.
+func _plan_shrines(rng: RandomNumberGenerator, r0: int, r1: int, s0: int, s1: int, spawn: Vector3, biome: String, cx: float) -> void:
+	var all_open := made_layout >= 20 and biome == "mossy"
 	# Crystal geodes (sealed pockets near tunnels) and rune shrines (3 open alcoves, 2 sealed).
 	var geodes := 0
 	var shrines_open := 0
 	var shrines_sealed := 0
 	var more := 3 if made_layout >= 2 else 1  # (the same "add more", Nov 17)
+	var open_want := 5 * more if all_open else 3 * more  # (layout 20: the sealed ones are open too)
+	var sealed_want := 0 if all_open else 2 * more
 	for attempt in 800 * more:
-		if geodes >= 6 * more and shrines_open >= 3 * more and shrines_sealed >= 2 * more:
+		if geodes >= 6 * more and shrines_open >= open_want and shrines_sealed >= sealed_want:
 			break
 		var sgi := rng.randi_range(s0, s1 - 1)
 		var sg: Dictionary = segments[sgi]
 		var mid: Vector3 = (sg.a + sg.b) * 0.5
-		if mid.distance_to(spawn) < 25.0:
-			continue
+		if mid.distance_to(spawn) < 25.0 or not _clear_of_keep(mid, Vector3.ONE * 5.0):
+			continue  # (layout 20: no pockets in a dungeon's rock)
 		var along: Vector3 = (sg.b - sg.a).normalized()
 		var side := along.cross(Vector3.UP).normalized()
 		if side.length() < 0.5:
 			continue
 		side *= -1.0 if rng.randf() < 0.5 else 1.0
-		if shrines_open < 3 * more:
+		if shrines_open < open_want:
 			var c: Vector3 = mid + side * (sg.r + 1.2)
-			if _far_from_pois(c, 20.0):
+			if _far_from_pois(c, 20.0) and (not all_open or _shrine_wall_ok(sg, c, side)):
 				rooms.append({center = c, radii = Vector3(2.8, 2.8, 2.8), big = false, kind = "shrine", sealed = false, biome = biome})
 				_add_poi("shrine", c, -side, rooms.size() - 1)
 				shrines_open += 1
@@ -2291,13 +2921,29 @@ func _plan_pois(rng: RandomNumberGenerator, r0: int, r1: int, s0: int, s1: int, 
 				_add_poi("geode", c, -side, rooms.size() - 1)
 				geodes += 1
 				continue
-		if shrines_sealed < 2 * more and _solid_around(c, Vector3.ONE * 5.3) and _far_from_pois(c, 20.0):
+		if shrines_sealed < sealed_want and _solid_around(c, Vector3.ONE * 5.3) and _far_from_pois(c, 20.0):
 			rooms.append({center = c, radii = Vector3(2.8, 2.8, 2.8), big = false, kind = "shrine", sealed = true, biome = biome})
 			_add_poi("shrine", c, -side, rooms.size() - 1)
 			shrines_sealed += 1
 	if made_layout >= 2:
 		_ramp_high_holes(r0, r1, cx)
 	_bake_shapes()
+
+
+## Layout 20 (F969): an open shrine at c beside tunnel piece sg is cut into the tunnel's own wall: the tunnel is not a
+## ramp or a ledge path, neither it nor the alcove is in a room's open air, and behind the alcove there's rock.
+func _shrine_wall_ok(sg: Dictionary, c: Vector3, side: Vector3) -> bool:
+	if sg.get("ramp", false) or sg.get("ledge", false):
+		return false
+	var mid: Vector3 = (sg.a + sg.b) * 0.5
+	for rm in rooms:
+		if rm.get("sealed", false) or rm.kind in ["shrine", "geode"]:
+			continue
+		var rr: Vector3 = rm.radii
+		if ((mid - rm.center) / rr).length() < 1.25 or ((c - rm.center) / rr).length() < 1.25:
+			return false
+	# (and rock under it: one was cut beside a tunnel over a deep drop, and its shrine floated, Nov 29)
+	return _smooth_at(c + side * 4.5) < -1.0 and _smooth_at(c + Vector3.UP * 4.0) < 0.0 and _smooth_at(c - Vector3.UP * 3.6) < 0.0
 
 
 ## F141 (owner, Nov 17: "yes, fix it"): a tunnel that passes through a room can open high up in its wall, out of
@@ -2516,7 +3162,7 @@ func material_at(p: Vector3i) -> int:
 func _wall_rock(p: Vector3) -> int:
 	if _region_dist(p) >= 0.0:
 		return -1
-	if p.x < X_MIN or p.x > X_MAX or absf(p.z) > HALF_SIZE or p.y < Y_MIN or p.y > Y_MAX:
+	if p.x < X_MIN or p.x > X_MAX or absf(p.z) > _half_at_cx(p.x) or p.y < Y_MIN or p.y > Y_MAX:
 		return Mat.EDGE
 	return Mat.BORDER
 
@@ -2656,7 +3302,8 @@ func _seg_dist(p: Vector3, i: int) -> float:
 func _region_dist(p: Vector3) -> float:
 	var d := -1e9
 	for b in BIOMES:
-		d = maxf(d, minf(minf(HALF_SIZE - absf(p.x - b.cx), HALF_SIZE - absf(p.z)), minf(p.y - Y_MIN, Y_MAX - p.y)))
+		var h: float = b.half
+		d = maxf(d, minf(minf(h - absf(p.x - b.cx), h - absf(p.z)), minf(p.y - Y_MIN, Y_MAX - p.y)))
 	for i in _gate_min.size():
 		d = maxf(d, _gate_dist(p, i))
 	return d
@@ -2696,6 +3343,10 @@ func _pick_deeps(count: int) -> void:
 	for i in count:
 		var rm: Dictionary = rooms[i]
 		if rm.get("biome", "mossy") != "mossy" or rm.get("sealed", false):
+			continue
+		if made_layout >= 20:  # (the two halls made for them)
+			if rm.get("place", "") == "deeps":
+				scored.append([-float(scored.size()), i])
 			continue
 		var c: Vector3 = rm.center
 		var far := Vector2(c.x - spawn_point.x, c.z - spawn_point.z).length()
@@ -2941,7 +3592,7 @@ func _block_inside_a_biome(bmin: Vector3, bmax: Vector3) -> bool:
 	if bmin.y < Y_MIN or bmax.y > Y_MAX or bmin.z < -HALF_SIZE or bmax.z > HALF_SIZE:
 		return false
 	for b in BIOMES:
-		if bmin.x >= b.cx - HALF_SIZE and bmax.x <= b.cx + HALF_SIZE:
+		if bmin.x >= b.cx - b.half and bmax.x <= b.cx + b.half and bmin.z >= -b.half and bmax.z <= b.half:
 			return true
 	return false
 

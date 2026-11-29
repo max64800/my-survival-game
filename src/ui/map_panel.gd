@@ -101,9 +101,9 @@ func show_floor(f: int) -> void:
 	if data == null:
 		return
 	floor = clampi(f, 0, MapData.floor_count() - 1)
-	var parchment := Image.create(data.size, data.size, false, Image.FORMAT_RGBA8)
+	var parchment := Image.create(MapData.page_size(_biome), MapData.page_size(_biome), false, Image.FORMAT_RGBA8)
 	parchment.fill(Color(0.62, 0.53, 0.38))
-	parchment.blend_rect(data.pages[_biome][floor], Rect2i(0, 0, data.size, data.size), Vector2i.ZERO)
+	parchment.blend_rect(data.pages[_biome][floor], Rect2i(0, 0, MapData.page_size(_biome), MapData.page_size(_biome)), Vector2i.ZERO)
 	_tex.texture = ImageTexture.create_from_image(parchment)
 	var top := CaveMaker.Y_MIN + (floor + 1) * MapData.FLOOR_HEIGHT
 	var here := " (you are here)" if floor == MapData.floor_of(_player_pos.y) else ""
@@ -115,7 +115,7 @@ func show_floor(f: int) -> void:
 func _draw_marks() -> void:
 	if data == null:
 		return
-	var scale := _overlay.size / float(data.size)
+	var scale := _overlay.size / float(MapData.page_size(_biome))
 	var font := ThemeDB.fallback_font
 	for m in data.markers:
 		if m.floor != floor or m.get("biome", "mossy") != _biome:

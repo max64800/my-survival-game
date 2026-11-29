@@ -46,15 +46,15 @@ static func rooms_to_try(maker: CaveMaker) -> Array[int]:
 	for i in maker.rooms.size():
 		var rm: Dictionary = maker.rooms[i]
 		var biome: String = rm.get("biome", "mossy")
-		if i in taken or not rm.big or biome not in ["mossy", "fungal"] or rm.get("kind", "") not in ["cavern", "ruin", "nest_cavern"]:
+		if (i in taken and maker.made_layout < 20) or not maker.ruin_room_free(i) or not rm.big or biome not in ["mossy", "fungal"] or rm.get("kind", "") not in ["cavern", "ruin", "nest_cavern"]:
 			continue
 		var d := Vector2(rm.center.x - c0.x, rm.center.z - c0.z).length()
-		if d < 80.0:
+		if d < 80.0 * maker.dist_scale():
 			continue
 		var r: Vector3 = rm.radii
 		var tall := 0 if r.y >= 13.0 else (1 if r.y >= 11.0 else 2)
 		var wide := 0 if maxf(r.x, r.z) >= 24.0 else (1 if maxf(r.x, r.z) >= 20.0 else 2)
-		found.append([0 if biome == "mossy" else 1, tall, wide, absf(d - WANT_DIST), i])
+		found.append([0 if biome == "mossy" else 1, tall, wide, absf(d - WANT_DIST * maker.dist_scale()), i])
 	found.sort()
 	var out: Array[int] = []
 	var fungal := 0

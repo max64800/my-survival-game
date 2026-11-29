@@ -218,6 +218,12 @@ func _ready() -> void:
 			_saving = false
 			if mode == "menu":
 				mode = "solo"
+		elif arg == "shaftcheck":  # pictures inside a few old mineshafts, then climbs a ladder shaft (F983)
+			debug_script = "res://src/debug/shaftcheck.gd"
+			_saving = false
+			_monsters = false
+			if mode == "menu":
+				mode = "solo"
 		elif arg == "laddercheck":  # with ruintest=: climbs every ruin ladder and says if the dwarf gets off at the top (F845)
 			debug_script = "res://src/debug/laddercheck.gd"
 			_saving = false
@@ -739,6 +745,10 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	music.auth = authority
 	add_child(music)
 	authority.add_child(RuinJunk.new(authority))  # the ruins' junk, on every computer (owner, Nov 20)
+	var mines := MineshaftField.new()  # the old mineshafts' timber, junk and ladder shafts (F983)
+	mines.name = "Mineshafts"
+	add_child(mines)
+	if not dungeon_test: mines.build(world.maker, authority)
 
 	players_root = Node3D.new()
 	players_root.name = "Players"

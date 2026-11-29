@@ -13,7 +13,7 @@ const UNSEEN := Color(0, 0, 0, 0)
 const OPEN := Color(0.86, 0.78, 0.6)
 const ROCK := Color(0.45, 0.37, 0.28)
 
-var size := int(CaveMaker.HALF_SIZE * 2)
+var size := int(CaveMaker.HALF_SIZE * 2)  ## the biggest page (each biome's page is its own size: page_size)
 var pages := {}  ## biome id -> Array[Image], one per floor
 var markers: Array[Dictionary] = []  ## {pos: Vector3, up: bool, floor, biome}
 var _last_floor := -1
@@ -23,7 +23,7 @@ func _init() -> void:
 	for b in CaveMaker.BIOMES:
 		var list: Array[Image] = []
 		for i in floor_count():
-			var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+			var img := Image.create(page_size(b.id), page_size(b.id), false, Image.FORMAT_RGBA8)
 			img.fill(UNSEEN)
 			list.append(img)
 		pages[b.id] = list
@@ -41,6 +41,11 @@ static func center_x(biome: String) -> float:
 	return 0.0
 
 
+## A biome's page is as wide as the biome (layout 20: zone 1 is 500 m, zone 2 800 m; F972).
+static func page_size(biome: String) -> int:
+	return int(CaveMaker.half_of(biome) * 2.0)
+
+
 static func floor_count() -> int:
 	return ceili((CaveMaker.Y_MAX - CaveMaker.Y_MIN) / FLOOR_HEIGHT)
 
@@ -51,8 +56,9 @@ static func floor_of(y: float) -> int:
 
 ## Pixel for a world position, on the page of `biome` (default: the biome p is in).
 func to_pixel(p: Vector3, biome: String = "") -> Vector2i:
-	var cx := center_x(biome if biome != "" else CaveMaker.biome_at(p))
-	return Vector2i(int(p.x - cx + CaveMaker.HALF_SIZE), int(p.z + CaveMaker.HALF_SIZE))
+	var b := biome if biome != "" else CaveMaker.biome_at(p)
+	var half := CaveMaker.half_of(b)
+	return Vector2i(int(p.x - center_x(b) + half), int(p.z + half))
 
 
 ## Draws in the area around `p`. `sdf` is a Callable(Vector3) -> float (negative = rock).
@@ -65,6 +71,7 @@ func reveal(p: Vector3, sdf: Callable) -> void:
 	_last_floor = f
 	var img: Image = pages[biome][f]
 	var center := to_pixel(p, biome)
+	var size := page_size(biome)
 	for dz in range(-REVEAL_RADIUS, REVEAL_RADIUS + 1, STEP):
 		for dx in range(-REVEAL_RADIUS, REVEAL_RADIUS + 1, STEP):
 			if dx * dx + dz * dz > REVEAL_RADIUS * REVEAL_RADIUS:
@@ -113,6 +120,7 @@ func load_data(d: Dictionary) -> void:
 func seen_fraction(f: int, biome: String = "mossy") -> float:
 	var n := 0
 	var img: Image = pages[biome][f]
+	var size := page_size(biome)
 	for y in range(0, size, 4):
 		for x in range(0, size, 4):
 			if img.get_pixel(x, y).a > 0.0:

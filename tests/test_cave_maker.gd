@@ -66,9 +66,10 @@ func test_tunnels_join_every_room() -> void:
 
 func test_outside_box_is_border_rock() -> void:
 	var c := CaveMaker.new(7)
-	var h := int(CaveMaker.HALF_SIZE)  # (200 m in layout 1, 400 m in layout 2)
+	var h := int(CaveMaker.HALF_SIZE)  # (the biggest biome's: 200 m in layout 1, 400 m from layout 2)
+	var hm := int(CaveMaker.BIOMES[0].half)  # (Mossy's own: 250 m from layout 20, F972)
 	for p in [Vector3i(0, -70, 0), Vector3i(0, 20, 0), Vector3i(-h - 10, 0, -h - 10), Vector3i(int(CaveMaker.X_MAX) + 10, -20, 0),
-			Vector3i(int(CaveMaker.BIOMES[1].cx), -20, h + 5)]:
+			Vector3i(int(CaveMaker.BIOMES[1].cx), -20, h + 5), Vector3i(0, -20, hm + 5), Vector3i(-hm - 5, -20, 0)]:
 		check(c.sdf_at(Vector3(p)) < 0.0, "%s should be solid" % p)
 		check_eq(c.material_at(p), Mat.EDGE, "%s is the world's edge" % p)
 	# The slab between Mossy and Fungal is border rock, except the gate stubs.

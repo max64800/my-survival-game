@@ -956,6 +956,90 @@ def beam_old(w=2.0, s=0.3):
 	S.peg(-w / 2 + 0.16, s / 2 + 0.128 * 0.82, J(0.02), "y")
 
 
+# ---------------------------------------------------------------- batch 7: old mineshaft tunnels (owner, Nov 29, F983)
+# About 1 in 4 cave tunnels is an old dug mineshaft: flat floor, straight walls 1.9 m out from the middle, a flat-ish
+# ceiling 3.4 m up (CaveMaker.MINE). These frames stand across it every ~4 m (x across the tunnel, z along it), the
+# posts 1.55 m out, so a dwarf (and four of them side by side) walks between. Same old wood as prop_old.
+MINE_X, MINE_H = 1.55, 3.0
+
+
+def _mine_feet(x):
+	S.boulder((x, 0.06, J(0.02)), 0.21 + J(0.01), 0.09, 0.2 + J(0.01))
+
+
+def _lagging(x0, x1, y, n=3):
+	"""Split boards laid on top of the cap, running along the tunnel, holding the roof up."""
+	for k in range(n):
+		x = x0 + (x1 - x0) * (k + 0.5) / n + J(0.03)
+		S.hewn((x, y, -0.55 + J(0.05)), (x + J(0.02), y + J(0.008), 0.55 + J(0.05)), 0.045)
+
+
+def mine_frame(w=MINE_X, h=MINE_H):
+	"""A sound old tunnel set: two hewn posts on foot stones, a cap beam across, two pegged knee braces, three
+	lagging boards on the cap."""
+	for x in (-w, w):
+		_mine_feet(x)
+		S.hewn((x, 0.1, 0.0), (x + J(0.01), h - 0.3, J(0.01)), 0.18)
+		s = 1 if x > 0 else -1
+		S.hewn((x - s * 0.06, h - 0.72, 0.0), (x - s * 0.5, h - 0.29, 0.0), 0.075)  # knee brace
+		S.pegs_on(x - s * 0.2, h - 0.6, 0.069)
+	S.hewn((-w - 0.2, h - 0.18, 0.0), (w + 0.2, h - 0.18 + J(0.01), J(0.006)), 0.18)  # the cap
+	for x in (-w, w):
+		S.peg(x, h - 0.18 + 0.18 * 0.82, 0.0, "y")
+	_lagging(-w + 0.25, w - 0.25, h - 0.18 + 0.18 + 0.045 + 0.01)
+
+
+def mine_frame_cracked(w=MINE_X, h=MINE_H):
+	"""The cap has snapped in the middle and sagged; a miner jammed a rough extra post under the break (on wedges),
+	a splint is pegged on one post. One knee brace is gone."""
+	for x in (-w, w):
+		_mine_feet(x)
+	S.hewn((-w, 0.1, 0.0), (-w + J(0.01), h - 0.3, J(0.01)), 0.18)
+	S.hewn((-w - 0.02, 0.9, 0.18), (-w + 0.015, 1.7, 0.18), 0.05)  # splint over a crack
+	for y in (1.0, 1.6):
+		S.peg(-w, y, 0.22, "z")
+	S.hewn((w, 0.1, 0.0), (w + J(0.01), h - 0.3, J(0.01)), 0.175)
+	S.hewn((w - 0.06, h - 0.72, 0.0), (w - 0.5, h - 0.29, 0.0), 0.075)
+	S.pegs_on(w - 0.2, h - 0.6, 0.069)
+	sag = 0.2
+	S.hewn((-w - 0.2, h - 0.18, 0.0), (0.04, h - 0.18 - sag, J(0.006)), 0.18)  # the cap, two halves meeting low
+	S.hewn((-0.04, h - 0.18 - sag - 0.02, 0.03), (w + 0.2, h - 0.17, J(0.006)), 0.178)
+	px = 0.25  # the jammed post: on two wedges, its top under the break
+	S.hewn((px - 0.2, 0.03, 0.0), (px + 0.2, 0.04, J(0.01)), 0.03)
+	S.hewn((px - 0.18, 0.09, 0.02), (px + 0.17, 0.095, 0.0), 0.03)
+	S.real_log((px, 0.12, 0.0), (px - 0.12, h - 0.18 - sag - 0.15, J(0.01)), 0.11, "round")
+	_lagging(-w + 0.25, -0.35, h - 0.18 + 0.18 + 0.045 + 0.01 - sag * 0.4, 2)
+
+
+def mine_frame_fallen(w=MINE_X, h=MINE_H):
+	"""The right post rotted and fell: it lies along the right wall, the cap's right end dropped to the floor there,
+	the left post still stands holding the cap's other end (you walk under the sloping cap on the left)."""
+	_mine_feet(-w)
+	S.hewn((-w, 0.1, 0.0), (-w + J(0.01), h - 0.3, J(0.01)), 0.18)
+	S.hewn((-w + 0.06, h - 0.72, 0.0), (-w + 0.5, h - 0.29, 0.0), 0.075)
+	S.pegs_on(-w + 0.2, h - 0.6, 0.069)
+	top = h - 0.18
+	S.hewn((-w - 0.2, top, 0.0), (w + 0.05, 0.19, 0.08), 0.18)  # the cap, sloping down to the floor
+	S.hewn((w - 0.05, 0.19, 0.45), (w + 0.02, 0.19 + J(0.01), 2.6), 0.18)  # the fallen post, along the wall
+	S.boulder((w, 0.06, -0.05), 0.15, 0.06, 0.14)  # its foot stone, left behind
+	S.hewn((w - 0.3, 0.05, -0.55), (w - 0.25, 0.05, 0.4), 0.045)  # a lagging board that came down with it
+
+
+def shaft_collar(hole=2.0):
+	"""The rim round the top of a 2 x 2 m ladder shaft: four hewn logs, stacked and notched at the corners (two
+	along x underneath, two along z on top), and two short posts with a grab bar over the ladder's side (-z)."""
+	o = hole / 2 + 0.14
+	for z in (-o, o):
+		S.hewn((-o - 0.18, 0.1, z), (o + 0.18, 0.1 + J(0.006), z + J(0.01)), 0.1)
+	for x in (-o, o):
+		S.hewn((x, 0.27, -o - 0.18), (x + J(0.01), 0.27 + J(0.006), o + 0.18), 0.1)
+	for x in (-0.55, 0.55):
+		S.hewn((x, 0.2, -o - 0.02), (x + J(0.01), 1.15, -o - 0.02 + J(0.01)), 0.07)
+	S.hewn((-0.7, 1.05, -o - 0.02), (0.7, 1.05 + J(0.008), -o - 0.02), 0.055)
+	for x in (-0.55, 0.55):
+		S.peg(x, 1.05, -o - 0.02 + 0.07, "z")
+
+
 # The rope slide down from the Top Hall's winch house to Base Camp (owner, Nov 21: "a way to get down that rope back to
 # the first level"). Origin = the foot of the top post. Its numbers are the dungeon's (tools/dungeons/make_mossprop.py
 # SLIDE_TOP / SLIDE_BOT): the rope runs along +z (the dungeon turns it with yaw) and drops TOP_Y - BOT_Y.
@@ -1031,6 +1115,7 @@ BUILDS = {"wall_broken": wall_broken, "recipe_stand": recipe_stand, "recipe_scro
 	"wall_cracked": wall_cracked, "wall_old": wall_old, "floor_old": floor_old,
 	"floor_loose_stone": floor_loose_stone, "gate_round": gate_round, "lever": lever, "lift_post": lift_post, "railing_broken": railing_broken,
 	"bridge_plank": bridge, "bridge_plank_broken": lambda: bridge(True), "bridge_plank_gap": lambda: bridge(gap=True), "bridge_ropes": lambda: bridge(bare=True), "bridge_ropes_3m": lambda: bridge(bare=True, half=1.494), "dungeon_entrance": entrance,
+	"mine_frame": mine_frame, "mine_frame_cracked": mine_frame_cracked, "mine_frame_fallen": mine_frame_fallen, "shaft_collar": shaft_collar,
 	"door_loot": loot_door, "prop_old": prop_old, "brace_old": brace_old, "beam_old": beam_old, "rope_slide": rope_slide, "chain_hanging": chain_hanging, "trap_dart_plate": dart_plate, "trap_dart_wall": dart_wall, "trap_floor_break": floor_break, "trap_crusher": crusher}
 
 if __name__ == "__main__":
@@ -1044,7 +1129,8 @@ if __name__ == "__main__":
 			S.make_grey()
 		else:
 			S.paint3()
-			if name in ("wall_old", "floor_old", "prop_old", "brace_old", "beam_old", "rope_slide"):
+			if name in ("wall_old", "floor_old", "prop_old", "brace_old", "beam_old", "rope_slide", "mine_frame", "mine_frame_cracked",
+					"mine_frame_fallen", "shaft_collar"):
 				age_paint()
 		parts = save_parts(name, groups)
 		pictures(name, parts)

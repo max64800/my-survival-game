@@ -51,6 +51,8 @@ static func plan(maker: CaveMaker) -> Dictionary:
 		adj[a].append([b, c])
 		adj[b].append([a, c])
 	for sg: Dictionary in maker.segments:
+		if int(sg.get("k", 0)) == CaveMaker.SHAFT:
+			continue  # (a ladder shaft, F983: the path never goes up or down one)
 		var a: int = stop_of.call(sg.a)
 		var b: int = stop_of.call(sg.b)
 		if a != b:

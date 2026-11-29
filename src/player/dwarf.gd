@@ -1241,6 +1241,8 @@ func _ladder_here() -> bool:
 			return true
 	if DungeonBuild.instance and DungeonBuild.instance.ladder_at(global_position):
 		return true  # (Old Pell's shafts)
+	if MineshaftField.instance and MineshaftField.instance.ladder_at(global_position):
+		return true  # (the old mineshafts' ladder shafts, F983)
 	return auth.builder != null and auth.builder.ladder_at(global_position)
 
 

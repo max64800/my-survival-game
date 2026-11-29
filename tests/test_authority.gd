@@ -57,7 +57,8 @@ func _find_rock(mat: int) -> Vector3:
 			for z in range(-r, r + 1):
 				for y in range(-6, 3):
 					var p := base + Vector3(x, y, z)
-					if world.sdf_at(p) < -0.5 and world.rock_material_near(p - Vector3.UP * 0.3, 1.1) == mat:
+					var d := world.sdf_at(p)  # (just under the surface: deep rock gives too few voxels to drop a stone)
+					if d < -0.5 and d > -1.6 and world.rock_material_near(p - Vector3.UP * 0.3, 1.1) == mat:
 						player.global_position = p + Vector3.UP * 1.5
 						return p
 	return Vector3.INF
@@ -116,7 +117,7 @@ func test_dirt_is_one_hit_moss_two() -> void:
 
 
 func test_border_rock_is_blocked() -> void:
-	var edge := Vector3(CaveMaker.HALF_SIZE + 1.5, -30.0, CaveMaker.gate_free_z(42))  # not at a gate (gates are open on purpose)
+	var edge := Vector3(float(CaveMaker.BIOMES[0].half) + 1.5, -30.0, CaveMaker.gate_free_z(42))  # not at a gate (gates are open on purpose)
 	await _setup(42, edge + Vector3(-2.5, -1.0, 0))
 	var r := auth.request_hit(1, edge, Vector3.LEFT)
 	check_eq(r.get("state"), "blocked", "border rock can't be dug")
@@ -1041,7 +1042,11 @@ func test_picked_vines_grow_back() -> void:
 	if auth.curtains == null or auth.curtains._home.is_empty():
 		_teardown()
 		return
+	# The strand nearest the start, so its ceiling rock is loaded (far ones read as air and can't regrow).
 	var id: int = auth.curtains._home.keys()[0]
+	for k in auth.curtains._home:
+		if auth.curtains.home_of(k).distance_to(world.maker.cavern_spawn) < auth.curtains.home_of(id).distance_to(world.maker.cavern_spawn):
+			id = k
 	var top: Vector3 = auth.curtains.home_of(id)
 	player.global_position = top + Vector3.DOWN * 1.8
 	auth.request_break_hanging(1, "strand", str(id))

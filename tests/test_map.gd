@@ -31,7 +31,7 @@ func test_each_biome_has_its_own_pages() -> void:
 	var f := MapData.floor_of(jungle.y)
 	check(m.seen_fraction(f, "fungal") > 0.0, "the Jungle page got drawn")
 	check_eq(m.seen_fraction(f, "mossy"), 0.0, "the Mossy page didn't")
-	var mid := int(CaveMaker.HALF_SIZE)
+	var mid := int(CaveMaker.BIOMES[1].half)  # (the Jungle's own page: from layout 20 bigger than Mossy's)
 	check_eq(m.to_pixel(jungle), Vector2i(mid, mid), "the Jungle's middle is the middle of its page")
 	var back := MapData.new()
 	back.load_data(m.to_data())

@@ -117,7 +117,7 @@ static func _place(maker: CaveMaker) -> Array[Dictionary]:
 								s.hidden = true
 	var taken := RuinTreasure.keep_clear(maker)  # old places' loot chests and treasure (owner, Nov 19: mushrooms in a chest)
 	for s in spots:
-		if maker.is_reserved(s.pos, 0.5) or maker.on_bridge(s.pos) or maker.on_trail(s.pos, 0.3):  # (built ground; bridge tops: owner Nov 18)
+		if maker.is_reserved(s.pos, 0.5) or maker.in_mineshaft(s.pos, 0.5) or maker.on_bridge(s.pos) or maker.on_trail(s.pos, 0.3):  # (built ground; bridge tops: owner Nov 18)
 			s.hidden = true  # on a built thing's ground (the placement rule); kept in the list so ids stay the same
 		for z in taken:
 			if (s.pos as Vector3).distance_to(z.pos) < float(z.r) + 0.5:
@@ -166,7 +166,7 @@ static func _add_bridge_roots(maker: CaveMaker, spots: Array[Dictionary], taken:
 			var hit := _march(maker, top + Vector3.UP * 2.0, Vector3.DOWN, 4.0)
 			if hit == Vector3.INF or absf(hit.y - a.lerp(b, t).y) > 0.8 or normal_at(maker, hit).y < 0.8:
 				continue
-			if maker.sdf_at(hit + Vector3.UP * 1.0) <= 0.4 or not _solid_ground(maker, hit) or maker.is_reserved(hit, 2.0) or maker.on_trail(hit, 1.0):
+			if maker.sdf_at(hit + Vector3.UP * 1.0) <= 0.4 or not _solid_ground(maker, hit) or maker.is_reserved(hit, 2.0) or maker.in_mineshaft(hit, 1.0) or maker.on_trail(hit, 1.0):
 				continue
 			var blocked := false
 			for z in taken:
@@ -360,7 +360,7 @@ static func _add_wood_everywhere(maker: CaveMaker, spots: Array[Dictionary]) -> 
 			# low, far-reaching lines: they reach the cave's edges too (round a ruin's kept-clear middle)
 			var dir := Vector3(rng.randf_range(-1, 1), -rng.randf_range(0.12, 0.7), rng.randf_range(-1, 1)).normalized()
 			var hit := _march(maker, room.center, dir, 60.0)
-			if hit == Vector3.INF or normal_at(maker, hit).y < 0.8 or maker.is_reserved(hit, 2.0) or maker.on_trail(hit, 1.0):
+			if hit == Vector3.INF or normal_at(maker, hit).y < 0.8 or maker.is_reserved(hit, 2.0) or maker.in_mineshaft(hit, 1.0) or maker.on_trail(hit, 1.0):
 				continue
 			if maker.sdf_at(hit + Vector3.UP * 1.0) <= 0.4 or not _solid_ground(maker, hit) or not _spaced_grid(near, hit):
 				continue
@@ -427,12 +427,16 @@ static func _tunnel_root(maker: CaveMaker, rng: RandomNumberGenerator, sg: Dicti
 	var start := mid + side * float(sg.r) * lerpf(0.2, 0.8, fposmod(side_pick * 7.31, 1.0))
 	if maker.sdf_at(start) <= 0.3 or CaveLife.in_cave(maker, start) or CaveMaker.biome_at(start) == "fungal":
 		return {}  # (the Fungal Jungle has no roots by design: its wood is the giant mushrooms)
-	var hit := _march(maker, start, Vector3.DOWN, float(sg.r) + 3.0)
+	# (layout 20: the caves sit closer, so a tunnel often runs over another opening: look further down for its floor,
+	# but never down into a cave)
+	var hit := _march(maker, start, Vector3.DOWN, float(sg.r) + (8.0 if maker.made_layout >= 20 else 3.0))
 	if hit == Vector3.INF or normal_at(maker, hit).y < 0.8:
+		return {}
+	if maker.made_layout >= 20 and CaveLife.in_cave(maker, hit):
 		return {}
 	if maker.sdf_at(hit + Vector3.UP * 1.0) <= 0.4 or not _solid_ground(maker, hit) or not _spaced_grid(near, hit):
 		return {}
-	if maker.sdf_at(hit - Vector3.UP * 0.8) >= 0.0 or maker.is_reserved(hit, 2.0) or maker.on_bridge(hit, 2.0) or maker.on_trail(hit, 1.0):
+	if maker.sdf_at(hit - Vector3.UP * 0.8) >= 0.0 or maker.is_reserved(hit, 2.0) or maker.in_mineshaft(hit, 1.0) or maker.on_bridge(hit, 2.0) or maker.on_trail(hit, 1.0):
 		return {}
 	# room to walk past: open air on the other side of the tunnel, 1.6 m over, at chest height
 	if maker.sdf_at(hit - side * 1.6 + Vector3.UP * 1.0) <= 0.4:
@@ -448,6 +452,7 @@ static func _tunnel_root(maker: CaveMaker, rng: RandomNumberGenerator, sg: Dicti
 ## Added last, with their own dice, so every older spot keeps its id. Same keep-outs as everything else: never on
 ## built ground or paths, an old place's treasure, a bridge, or inside a Root Tree.
 const TUNNEL_ROOT_EVERY := 14.0
+const TUNNEL_ROOT_EVERY_V20 := 9.0  ## layout 20 (Nov 29): its short-step tunnels lose many tries, so it aims closer to keep the old feel
 
 
 static func _add_tunnel_roots(maker: CaveMaker, spots: Array[Dictionary], taken: Array, trees: Array) -> void:
@@ -460,18 +465,32 @@ static func _add_tunnel_roots(maker: CaveMaker, spots: Array[Dictionary], taken:
 		if not s.get("hidden", false):
 			_grid_put(near, s.pos)
 	var crystals := spots.filter(func(c: Dictionary) -> bool: return String(c.kind).begins_with("crystal") and not c.get("hidden", false))
-	var carry := TUNNEL_ROOT_EVERY * 0.5  # (walked tunnel since the last root: the first comes half-way in)
+	var every := TUNNEL_ROOT_EVERY if maker.made_layout < 20 else TUNNEL_ROOT_EVERY_V20
+	var carry := every * 0.5  # (walked tunnel since the last root: the first comes half-way in)
+	var owed := 0  # (layout 20: roots that found no spot yet, tried again on the next pieces: its tunnels come in many short steps)
 	for sg in _root_tunnels(maker):
 		carry += (sg.b as Vector3).distance_to(sg.a)
-		while carry >= TUNNEL_ROOT_EVERY:
-			carry -= TUNNEL_ROOT_EVERY
-			for i in 6:
-				var r := _tunnel_root(maker, rng, sg, near)
-				if r.is_empty() or _in_kept_clear(r.pos, taken, trees) 						or crystals.any(func(c: Dictionary) -> bool: return (c.pos as Vector3).distance_to(r.pos) < 0.6 + 0.6 * float(c.get("scale", 1.0))):
-					continue  # (and never growing over a crystal, owner Nov 19)
-				spots.append(r)
-				_grid_put(near, r.pos)
-				break
+		while carry >= every:
+			carry -= every
+			if maker.made_layout < 20:
+				_try_tunnel_root(maker, rng, sg, near, taken, trees, crystals, 6, spots)
+			else:
+				owed = mini(owed + 1, 3)
+		while owed > 0 and _try_tunnel_root(maker, rng, sg, near, taken, trees, crystals, 10, spots):
+			owed -= 1
+
+
+## Up to `tries` tries for one more root along tunnel `sg`; true if one was added.
+static func _try_tunnel_root(maker: CaveMaker, rng: RandomNumberGenerator, sg: Dictionary, near: Dictionary, taken: Array,
+		trees: Array, crystals: Array, tries: int, spots: Array[Dictionary]) -> bool:
+	for i in tries:
+		var r := _tunnel_root(maker, rng, sg, near)
+		if r.is_empty() or _in_kept_clear(r.pos, taken, trees) 				or crystals.any(func(c: Dictionary) -> bool: return (c.pos as Vector3).distance_to(r.pos) < 0.6 + 0.6 * float(c.get("scale", 1.0))):
+			continue  # (and never growing over a crystal, owner Nov 19)
+		spots.append(r)
+		_grid_put(near, r.pos)
+		return true
+	return false
 
 
 static func _in_kept_clear(p: Vector3, taken: Array, trees: Array) -> bool:
