@@ -28,9 +28,10 @@ const TO_TYPES := ["ruin", "camp", "great_hall", "colonnade", "shrine"]
 
 
 ## {points: PackedVector3Array (floor spots), along: PackedVector3Array (flat direction at each spot),
-##  ends: Array of Vector3 (the places it reaches)}
+##  ends: Array of Vector3 (the places it reaches), roads: PackedVector3Array (each straight stretch's two ends, middle
+##  line, in pairs: the path as one joined web, with no holes; Signposts finds the forks on it)}
 static func plan(maker: CaveMaker) -> Dictionary:
-	var out := {points = PackedVector3Array(), along = PackedVector3Array(), ends = []}
+	var out := {points = PackedVector3Array(), along = PackedVector3Array(), ends = [], roads = PackedVector3Array()}
 	if maker.segments.is_empty():
 		return out
 	# 1. Stops and roads.
@@ -195,6 +196,8 @@ static func plan(maker: CaveMaker) -> Dictionary:
 	for road: Array in roads:
 		var a: Vector3 = pos[road[0]]
 		var b: Vector3 = pos[road[1]]
+		out.roads.append(a)
+		out.roads.append(b)
 		var flat := Vector3(b.x - a.x, 0.0, b.z - a.z)
 		var n := maxi(1, ceili(flat.length() / STEP))
 		var dir := flat.normalized() if flat.length() > 0.1 else Vector3.FORWARD
