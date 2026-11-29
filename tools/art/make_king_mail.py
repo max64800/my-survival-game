@@ -28,7 +28,7 @@ shade = np.zeros((N, N), np.float32)
 tint = np.zeros((N, N, 3), np.float32)
 ring_id = np.full((N, N), -1, np.int32)
 wob = rng.normal(0, 0.035, (ROWS, COLS, 2))  # hand-made: rings sit a little off the grid
-rust = rng.random((ROWS, COLS)) < 0.035
+rust = rng.random((ROWS, COLS)) < 0.012  # (round 10: more read as copper dots)
 bright = rng.normal(1.0, 0.08, (ROWS, COLS))
 
 for r in range(ROWS):  # top row first: each lower row is drawn on top of the one above
@@ -52,7 +52,7 @@ for r in range(ROWS):  # top row first: each lower row is drawn on top of the on
 				height[on] = h[on]
 				shade[on] = (s * bright[r, c])[on]
 				ring_id[on] = r * COLS + c
-				tint[on] = (0.5, 0.33, 0.22) if rust[r, c] else (0.4, 0.41, 0.43)
+				tint[on] = (0.42, 0.34, 0.28) if rust[r, c] else (0.4, 0.41, 0.43)
 
 # ring edges: a dark line where one ring lies over another (reads as separate rings, not a mesh)
 edge = np.zeros((N, N), bool)

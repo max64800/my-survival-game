@@ -764,7 +764,7 @@ def _lame_arc(s_, z):
 
 
 _us_top = HEM + 0.06  # (well up under the iron skirt)
-_us_bot = AP_BOT - 0.03  # (below the aprons, to the knee cops: round 9, the leg above the knee showed in the side gap)
+_us_bot = AP_BOT - 0.08  # (hangs below the plates like a mail skirt: round 9 to the knee cops, round 10 owner: "a little bit longer")
 _c0 = np.mean([np.asarray(LEG_RINGS[s][0](_us_top))[:2] for s in LEG_RINGS], axis=0)
 _c0[0] = 0.0
 NZU, KU = 10, 72
@@ -784,7 +784,8 @@ if np.dot(_n, np.r_[_up[_m0][:2] - _c0, 0]) < 0:
 _ring0 = _up[(NZU // 2) * (KU + 1):(NZU // 2 + 1) * (KU + 1)]
 _L = np.cumsum(np.r_[0, np.linalg.norm(np.diff(_ring0, axis=0), axis=1)])
 _A = np.linspace(0, _us_top - _us_bot, NZU)
-add("king_underskirt", _up, _uf, np.stack([np.tile(_L, NZU) / 0.4, np.repeat(_A, KU + 1) / 0.4], -1), [0] * len(_uf))
+_UVT = 0.2  # (one ring-picture repeat per 20 cm: round 10, owner: "make it smaller, like chains")
+add("king_underskirt", _up, _uf, np.stack([np.tile(_L, NZU) / _UVT, np.repeat(_A, KU + 1) / _UVT], -1), [0] * len(_uf))
 log("underskirt", round(_us_top, 3), round(_us_bot, 3), "front y", round(float(_up[(NZU // 2) * (KU + 1), 1]), 3),
 	"front apron y", round(apron_y(0.0, 0.0), 3))
 KLN = make("armor_legs_underskirt", "king_underskirt", [M_APRON], thick=0.003, bevel=0.0005,
