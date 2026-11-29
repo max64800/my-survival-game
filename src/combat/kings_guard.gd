@@ -1,0 +1,127 @@
+class_name KingsGuard
+extends Node3D
+## The King's Guard (F985, owner Nov 29; concept assets/concepts/kings_guard/kings_guard_v1.png). LOOKS ONLY for now:
+## no fight brain, no dungeon placing yet. The Iron King's old guards: dwarves our own size (DwarfModel: the dwarf's
+## own body, skeleton and moves), in the king's armour, rusted and broken through thousands of years, a dried-out
+## dwarf inside (dark leathery skin seen through the holes). Each guard has his own damage and his own weapon:
+##   1 shield + mace   2 sword   3 two-handed axe   4 spear
+## Armour: tools/asset_forge/builds/kings_guard.py (assets/characters/dwarf/armor_kingsguard<N>_plate.glb).
+## Weapons: tools/asset_forge/builds/kings_guard_weapons.py (assets/models/items/kingsguard_<weapon>.glb), swapped in
+## over the dwarf's bronze stand-ins (same layout), which give the moves their hand poses, like the Iron King's.
+
+const PLATE := "res://assets/characters/dwarf/armor_kingsguard%d_plate.glb"
+const SLOTS := ["head", "chest", "legs", "feet"]
+const GT := "res://assets/textures/kings_guard/"
+## guard -> [held stand-in, shield stand-in, own held model, own shield model]
+const ARMS := {
+	1: ["mace_bronze", "shield_bronze", "kingsguard_mace", "kingsguard_shield"],
+	2: ["sword_bronze", "", "kingsguard_sword", ""],
+	3: ["axe_2h_bronze", "", "kingsguard_greataxe", ""],
+	4: ["spear_bronze", "", "kingsguard_spear", ""],
+}
+
+var guard := 1
+var dm: DwarfModel
+
+
+func _init(which := 1) -> void:
+	guard = clampi(which, 1, 4)
+	name = "KingsGuard%d" % guard
+	dm = DwarfModel.new()
+	dm.name = "Guard"
+	add_child(dm)
+	dm.ready.connect(_dress, CONNECT_ONE_SHOT)
+
+
+func _dress() -> void:
+	var rig := dm.dwarf_rig
+	if rig == null or not ResourceLoader.exists(PLATE % guard):
+		return
+	var before := {}  # (the armour's meshes are moved onto the skeleton when he puts it on: the new ones are the armour)
+	for mi: MeshInstance3D in dm.find_children("*", "MeshInstance3D", true, false):
+		before[mi] = true
+	# His own armour file (all four pieces in one), put on like a hand-built set; set_wear then does the rest the
+	# usual way: hides the bare head under the helmet's head, the bare hands under the gauntlets, and stands him on
+	# his boot soles. (No new item: the guards' armour is never the player's.)
+	var ids := []
+	for slot: String in SLOTS:
+		var made: Node3D = rig._wear_built_armor(slot, PLATE % guard)
+		if made:
+			var id := "armor_%s_kingsguard" % slot
+			rig._worn[id] = made
+			ids.append(id)
+	rig.set_wear(ids)
+	var dry := _skin_mat(GT + "dried_torso_col.jpg")
+	var dry_tile := _tile_mat(GT + "dried_skin_tile_col.png", 3.0)
+	var rag := _tile_mat(GT + "guard_apron_col.png", 2.0)
+	for mi: MeshInstance3D in dm.find_children("*", "MeshInstance3D", true, false):
+		if rig.grip.is_ancestor_of(mi) or rig.shield_grip.is_ancestor_of(mi) or not mi.visible:
+			continue
+		var nm := String(mi.name)
+		if before.has(mi):
+			# the dwarf's own body: only seen through the holes. His beard, brows and beard rings are under the helmet's
+			# thin grey beard; his feet are inside the iron sabatons.
+			if nm.contains("beard") or nm.contains("ring") or nm.contains("brow") or nm.contains("foot") or nm.contains("hair"):
+				mi.visible = false
+			elif nm.contains("eye"):
+				mi.material_override = _flat(Color(0.02, 0.016, 0.012))  # (dried-out: dark hollows)
+			elif nm.contains("torso"):
+				mi.material_override = dry
+			elif nm.contains("shirt"):
+				mi.material_override = dry_tile  # (his shirt rotted away long ago: skin where it was)
+			elif nm.contains("pants") or nm.contains("shorts"):
+				mi.material_override = rag
+		elif nm.begins_with("armor_head_hair"):
+			mi.material_override = _skin_mat(GT + "dried_head_col.jpg")  # (his face, seen where the helmet broke)
+	_arm.call_deferred()
+
+
+func _arm() -> void:
+	var a: Array = ARMS[guard]
+	dm.set_held(a[0])
+	dm.set_shield(a[1])
+	await get_tree().process_frame
+	_swap_model(dm.dwarf_rig.grip, a[2])
+	if a[3] != "":
+		_swap_model(dm.dwarf_rig.shield_grip, a[3])
+
+
+## Like the Iron King's: his own model goes exactly where the stand-in's model sits (same layout), the stand-in hidden.
+func _swap_model(g: Node3D, id: String) -> void:
+	for old: Node in g.find_children("*", "Node3D", true, false):
+		if not old.scene_file_path.ends_with(".glb") or old.has_meta("guard_own") or not (old as Node3D).visible:
+			continue
+		var own := Look.forged("items", id)
+		if own == null:
+			return
+		own.transform = (old as Node3D).transform
+		own.set_meta("guard_own", true)
+		old.get_parent().add_child(own)
+		for mi: MeshInstance3D in own.find_children("*", "MeshInstance3D", true, false):
+			mi.layers = DwarfModel.VISUAL_LAYER
+		(old as Node3D).visible = false  # (hidden, not freed: freeing it mid-frame left the renderer null materials)
+		return
+
+
+## Dried skin painted on with the body's own picture map (the textures are the dwarf's own skin pictures, dried out).
+static func _skin_mat(path: String) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	if ResourceLoader.exists(path):
+		m.albedo_texture = load(path)
+	m.roughness = 0.95
+	return m
+
+
+## A repeating picture wrapped on from three sides (for parts whose own picture map doesn't fit it).
+static func _tile_mat(path: String, per_m: float) -> StandardMaterial3D:
+	var m := _skin_mat(path)
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * per_m
+	return m
+
+
+static func _flat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 1.0
+	return m
