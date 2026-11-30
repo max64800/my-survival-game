@@ -354,7 +354,8 @@ static func _dots(parent: Node, a: Vector3, b: Vector3, model: Node3D, gather: b
 	node.add_to_group("ghost_dots")
 	parent.add_child(node)
 	node.global_transform = Transform3D.IDENTITY
-	node.custom_aabb = AABB(Vector3(-50, -50, -50), Vector3(100, 100, 100))  # (it moves its dots itself: never cull it)
+	node.custom_aabb = AABB(a, Vector3.ZERO).expand(b).grow(50.0)  # (it moves its dots itself: never cull it; round
+	# where they fly, not the world's middle, or far from it they vanish)
 	# each dot: where it starts (in the old body), its curve's two pull points, where it ends, when it leaves, how long
 	var p0: Array[Vector3] = []
 	var p1: Array[Vector3] = []

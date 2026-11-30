@@ -14,6 +14,7 @@ const SIZE := 2.0  ## x the dwarf (1.3 m with a helmet) = about 2.6 m (owner's p
 const WEAR := ["armor_head_ironking", "armor_chest_ironking", "armor_legs_ironking", "armor_feet_ironking"]
 const IRON := Color(0.42, 0.43, 0.46)  ## multiplies the bronze pictures: dark, cold iron
 const GLOW := Color(0.55, 1.0, 0.72)  ## his ghost light
+const UNBLOCKABLE_GLOW := Color(1.0, 0.18, 0.1)  ## the warning of a blow you can only roll out of
 const HAMMER := "mace_bronze"  ## (gives the moves their hand pose; his own models are swapped in: _iron_weapons)
 const SHIELD := "shield_bronze"
 const AXE := "axe_2h_bronze"
@@ -330,6 +331,8 @@ func play(o: Dictionary) -> void:
 		arm(want)
 	_blow = 0
 	_lit = _shield_glow if o.what in SHIELD_MOVES else _glow
+	# (a blow you can't block glows RED instead of green: owner Nov 30, the floor's red mark is gone)
+	_lit.light_color = UNBLOCKABLE_GLOW if IronKingBrain.unblockable(o.what) else GLOW
 	if float(o.get("fade", 0.0)) > 0.0:
 		_begin(Stage.FADE, float(o.fade))
 		_fade_to(o.pos, float(o.fade))
