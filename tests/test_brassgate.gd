@@ -329,3 +329,49 @@ func test_only_the_chute_kills() -> void:
 	check(not _blocked(db, DungeonMap.to_world(d, Vector3(47.0, DungeonMap.MINT - 0.1, 15.0))), "no floor over the chute")
 	check(_blocked(db, DungeonMap.to_world(d, Vector3(47.0, DungeonMap.MINT - 0.1, 17.0))), "a stone floor on the walkway beside it")
 	r.root.free()
+
+
+## Step 4 (F975): the brass. A brass ring round every open round doorway, dwarf-face lock plates over the guarded doors,
+## brass bands high on the grand halls' walls, spilled coins, and the vault's furniture from the catalogue (bv_).
+func test_brass_trim_lock_faces_coins_and_vault_furniture() -> void:
+	var plan := DungeonBuild.load_plan("brassgate")
+	var n := {}
+	var bv := {}
+	for p in plan.props:
+		var m := String(p.model).get_file().get_basename()
+		if m.begins_with("bv_"):
+			bv[m] = true
+			check(bool(p.get("cat", false)), "%s is from the decor catalogue" % m)
+		if not m in ["brass_door_ring", "brass_lock_face", "brass_wall_band", "coin_spill", "coin_trail"]:
+			continue
+		n[m] = int(n.get(m, 0)) + 1
+		check(String(p.model) in DungeonBuild.NO_BODY, "%s doesn't block your way" % m)
+		if m == "brass_lock_face":
+			check(float(p.pos[1]) > 2.3, "a lock face hangs over the door (%.2f)" % float(p.pos[1]))
+	check(int(n.get("brass_door_ring", 0)) >= 20, "a brass ring round the open doorways (%d)" % int(n.get("brass_door_ring", 0)))
+	check_eq(int(n.get("brass_lock_face", 0)), 4, "lock faces over the way in, the vault door (both sides) and the boss door")
+	check(int(n.get("brass_wall_band", 0)) >= 12, "brass bands on the grand walls (%d)" % int(n.get("brass_wall_band", 0)))
+	check(int(n.get("coin_spill", 0)) + int(n.get("coin_trail", 0)) >= 6, "spilled coins")
+	check(bv.size() >= 20, "the vault's own furniture (%d kinds)" % bv.size())
+	for f in ["brass_door_ring", "brass_lock_face", "brass_wall_band", "coin_spill", "coin_trail"]:
+		check(ResourceLoader.exists("res://assets/models/dungeon/%s.glb" % f), "%s model exists" % f)
+	# No ring on a doorway that has a door, gate or portcullis in it.
+	var shut := []
+	for p in plan.props:
+		if String(p.get("role", "")) == "door":
+			shut.append(Vector2(float(p.pos[0]), float(p.pos[2])))
+	for p in plan.props:
+		if String(p.model).ends_with("brass_door_ring.glb"):
+			for s in shut:
+				check(Vector2(float(p.pos[0]), float(p.pos[2])).distance_to(s) > 0.5, "no ring round a shut door at %s" % s)
+
+
+## The brass ring leaves the round doorway open: you still walk through.
+func test_the_brass_rings_leave_the_doorways_open() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	await tree.physics_frame
+	for at in [Vector3(40.0, 1.2, 40.0), Vector3(40.0, 1.2, 28.0), Vector3(46.0, 1.2, 22.0), Vector3(58.0, DungeonMap.MINT + 1.2, 28.0)]:
+		check(not _blocked(db, DungeonMap.to_world(d, at)), "the doorway at %s is open" % at)
+	r.root.free()

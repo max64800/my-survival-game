@@ -6,7 +6,7 @@
 # miners + ghosts, the Vault Captain = a big armoured lost miner, grand + brass: neat stone, mostly whole). Two levels:
 # the toll halls at 0 and the old mint at MINT = -8, joined by two straight stone stairs (each four 2 m steps).
 # Step 1 of the decisions file: rooms, stairs, way out, monsters, the old traps. (Brass looks and new traps: later steps.)
-import json, random, re, sys
+import json, math, random, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -488,6 +488,114 @@ for l in (1, 2):
 		k = (*junk.cell_of(x, z), l)
 		return k in cells and k not in STAIRS and k not in CHUTE
 	props += [j for j in _new if _ok(j)]
+
+# --- 4d. The brass (F975 step 4): a brass ring round every open round doorway, dwarf-face lock plates over the
+# guarded doors, riveted brass bands high on the grand halls' walls, spilled coins, and the vault's own furniture from
+# the catalogue (bv_: counting tables, tellers' counters, the great balance...). Placed after the junk (so nothing else
+# moves); the junk they would cover is taken away. No dice here: every spot is chosen by hand.
+_M = lambda n: ("dungeon/%s.glb" % n) if not n.startswith("bv_") else _d(n)
+LOCK_UP = 2.17   # (its bottom 2.42 over the doorway's foot (floor tiles 0.25): just over the ring's top 2.41)
+BAND_UP = 2.6
+LOCK_OUT = -0.013   # (its plate 1.2 cm off the doorway's face, its pins in the stone)
+BAND_OUT = -0.084   # (its plate 1.2 cm off a wall's face)
+
+
+def _lock(room, side, line, along):
+	return ("brass_lock_face", room, W(_M("brass_lock_face"), side, line, along, LOCK_OUT), LOCK_UP)
+
+
+def _band(room, side, line, along):
+	return ("brass_wall_band", room, W(_M("brass_wall_band"), side, line, along, BAND_OUT), BAND_UP)
+
+
+def _w(n, room, side, line, along, out=0.0):
+	return (n, room, W(_M(n), side, line, along, out))
+
+
+POLISH = [
+	# Dwarf-face lock plates: over the way in, both sides of the locked vault door, over the boss room's round door.
+	_lock("brass_gate", "s", 62, 40.0), _lock("vault_hall", "s", 50, 16.0), _lock("vault_lock", "n", 50, 16.0),
+	_lock("vault_hall", "n", 38, 10.0),
+	# Brass bands high on the walls of the grand rooms.
+	_band("brass_gate", "e", 44, 56.0), _band("brass_gate", "e", 44, 60.0),
+	_band("toll_hall", "w", 34, 46.0), _band("toll_hall", "e", 46, 42.0), _band("toll_hall", "e", 46, 50.0),
+	_band("toll_hall", "n", 40, 36.0), _band("toll_hall", "n", 40, 44.0),
+	_band("weighing_hall", "n", 16, 37.0), _band("weighing_hall", "n", 16, 43.0),
+	_band("weighing_hall", "s", 28, 36.0), _band("weighing_hall", "s", 28, 44.0),
+	_band("vault_hall", "w", 4, 42.0), _band("vault_hall", "w", 4, 46.0), _band("vault_hall", "e", 18, 42.0),
+	_band("vault_hall", "e", 18, 46.0), _band("vault_hall", "n", 38, 6.0), _band("vault_hall", "n", 38, 14.0),
+	_band("strongroom", "s", 62, 16.0), _band("strongroom", "s", 62, 20.0),
+	_band("old_mint", "e", 64, 32.0), _band("old_mint", "e", 64, 36.0),
+	# Spilled coins.
+	_w("coin_trail", "treasury_corridor", "w", 8, 31.0), _w("coin_trail", "treasury_corridor", "e", 12, 28.5),
+	("coin_spill", "vault_hall", decor.corner(_M("coin_spill"), "n", 38, "w", 4)),
+	("coin_spill", "strongroom", decor.corner(_M("coin_spill"), "n", 54, "e", 22)),
+	("coin_spill", "counting_room", decor.corner(_M("coin_spill"), "n", 42, "e", 56)),
+	_w("coin_trail", "coin_chute", "s", 18, 42.6),
+	("coin_spill", "old_mint", decor.corner(_M("coin_spill"), "s", 40, "w", 52)),
+	# The vault's furniture (docs/art/DECOR-CATALOG.md, Brassgate Vault).
+	("bv_guard_post", "brass_gate", decor.corner(_M("bv_guard_post"), "s", 62, "e", 44)),
+	_w("bv_name_plaque", "brass_gate", "n", 54, 42.8), _w("bv_guild_medallion", "brass_gate", "e", 44, 58.0),
+	_w("bv_teller_counter", "toll_hall", "w", 34, 45.0, 1.0), _w("bv_teller_counter", "toll_hall", "w", 34, 48.0, 1.0),
+	_w("bv_guild_medallion", "toll_hall", "w", 34, 46.5), _w("bv_name_plaque", "toll_hall", "s", 52, 36.0),
+	("bv_counting_table", "counting_room", decor.mid(_M("bv_counting_table"), 53.5, 43.6, 0.0)),
+	("bv_count_abandoned", "counting_room", decor.mid(_M("bv_count_abandoned"), 49.9, 48.3, 0.0)),
+	_w("bv_ledger_desk", "counting_room", "n", 42, 50.0), _w("bv_ledger_desk", "counting_room", "n", 42, 51.0),
+	_w("bv_ledger_shelf", "counting_room", "s", 50, 52.7), _w("bv_pigeonholes", "counting_room", "s", 50, 51.0),
+	_w("bv_wall_lantern", "guard_corridor", "w", 38, 30.5),
+	_w("bv_wall_lantern", "guard_corridor", "w", 38, 37.5),
+	("bv_balance_great", "weighing_hall", decor.mid(_M("bv_balance_great"), 40.0, 18.6, 0.0)),
+	_w("bv_weight_shelf", "weighing_hall", "n", 16, 40.0), _w("bv_assay_bench", "weighing_hall", "e", 46, 18.0),
+	("bv_count_abandoned", "clerks_rooms", decor.mid(_M("bv_count_abandoned"), 53.0, 24.8, 200.0)),
+	_w("bv_ledger_desk", "clerks_rooms", "n", 18, 50.0), _w("bv_ledger_shelf", "clerks_rooms", "n", 18, 53.5),
+	_w("bv_pigeonholes", "clerks_rooms", "w", 48, 19.2),
+	_w("bv_lock_works", "inner_door", "s", 26, 28.0),
+	_w("bv_vault_door", "vault_hall", "s", 50, 12.0), _w("bv_key_rack_looted", "vault_hall", "e", 18, 46.0),
+	_w("bv_coin_cart", "vault_hall", "w", 4, 44.0), _w("bv_lock_works", "vault_hall", "w", 4, 47.0),
+	("bv_guard_post", "vault_hall", decor.corner(_M("bv_guard_post"), "s", 50, "w", 4)),
+	_w("bv_strongbox", "strongroom", "w", 14, 57.5),
+	_w("bv_lockbox_pedestal", "strongroom", "s", 62, 16.2), _w("bv_lockbox_pedestal", "strongroom", "s", 62, 19.8),
+	("bv_strongbox_looted", "captains_quarters", decor.corner(_M("bv_strongbox_looted"), "s", 22, "e", 40)),
+	_w("bv_key_rack", "captains_quarters", "w", 32, 18.5), _w("bv_halberd_rack", "captains_quarters", "s", 22, 35.0),
+	("bv_minting_block", "workers_hall", decor.mid(_M("bv_minting_block"), 61.5, 18.5, 15.0)),
+	("bv_minting_block", "workers_hall", decor.mid(_M("bv_minting_block"), 62.0, 21.5, 40.0)),
+	_w("bv_coin_cart", "workers_hall", "w", 52, 21.0),
+	_w("bv_assay_furnace", "old_mint", "e", 64, 31.0), _w("bv_assay_furnace", "old_mint", "e", 64, 33.5),
+	_w("bv_assay_bench", "old_mint", "e", 64, 36.0),
+	("bv_minting_block", "old_mint", decor.mid(_M("bv_minting_block"), 58.0, 35.5, 0.0)),
+]
+_pol = {1: [], 2: []}
+for n, room, at, *up in POLISH:
+	_pol[level(room)].append((_M(n), at[0], at[1], at[2], room) + tuple(up))
+for l in (1, 2):
+	_obst = [(p["pos"][0], p["pos"][2], max(junk.size(p["model"])[:2]) / 2, 0.0, decor.height(p["model"])) for p in props
+		if p["role"] in ("decor", "heal") and p["model"] not in _flatj and _plvl(p) == l]
+	_obst += [(p["pos"][0], p["pos"][2], 0.4, 1.0, 2.4) for p in props if p["role"] == "light" and _plvl(p) == l]
+	_obst += [(c["pos"][0], c["pos"][2], 0.5, 0.0, 1.5) for c in creatures if _plvl(c) == l]
+	_pr, _ = decor.check(_pol[l], _cells_l[l], junk.walk_lines(_spaces_l[l], _group, _cells_l[l], _doorways(l)),
+		doors=_doors(l), things=_things(l), traps=_traps(l), obstacles=_obst)
+	_problems += _pr
+if _problems:
+	sys.exit("the brass breaks the placement rules:\n  " + "\n  ".join(_problems))
+for l in (1, 2):
+	_feet = [decor.footprint(m, x, z, yaw) for m, x, z, yaw, room, *up in _pol[l] if not up]
+	props = [p for p in props if not (p["role"] == "junk" and _plvl(p) == l
+		and any(decor.rect_dist(f, (p["pos"][0], p["pos"][2])) < 0.3 for f in _feet))]
+	for q in decor.props(_pol[l], lambda g: SP[g][5]):
+		q["cat"] = "/bv_" in q["model"]   # (the bv_ pieces are from the decor catalogue; the brass and coins are not)
+		props.append(q)
+		if q["model"].endswith("bv_wall_lantern.glb"):   # (still lit: its glow, a little out from the wall)
+			a = math.radians(q["yaw"])
+			lights.append([round(q["mid"][0] + 0.3 * math.sin(a), 2), round(q["pos"][1] + 1.6, 2),
+				round(q["mid"][1] + 0.3 * math.cos(a), 2)])
+# The brass rings round the open round doorways (not the ones with a door, gate or portcullis in them: those have
+# their own frames). Set on the doorway itself, like a door.
+_shut = {tuple(_dxz(p)) for p in props if p["role"] == "door"}
+for p in [p for p in pieces if p["id"] == "doorway"]:
+	if _dxz(p) in _shut or _dxz(p) == (MOUTH_X, 62.0):
+		continue
+	x, y, z = p["pos"]
+	prop("dungeon/brass_door_ring.glb", x, y, z, 90.0 if p["rot"] == 1 else 0.0, role="decor", label="", cat=False)
 
 # --- Write it out. ---
 missing = sorted({p["model"] for p in props if not (ROOT / "assets/models" / p["model"]).exists()} |
