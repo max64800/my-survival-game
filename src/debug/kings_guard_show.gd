@@ -15,6 +15,9 @@ var _guards: Array[KingsGuard] = []
 var _shots := ""
 var _export := ""
 var _poses := ""  ## guardposes=<dir>: robots' pictures of each guard in the middle of every move (round 3)
+var _probe := false  ## guardprobe=1 (with guardexport): measure each hold (KingsGuardProbe), print it, save nothing
+var _probe_now := {}  # guard -> the move to measure him in at his next skeleton update
+var _probed := {}  # "guard move" -> [probe, ...]
 
 
 func _ready() -> void:
@@ -24,6 +27,8 @@ func _ready() -> void:
 			_shots = a.trim_prefix("guardshots=")
 		if a.begins_with("guardexport="):
 			_export = a.trim_prefix("guardexport=")
+		if a == "guardprobe=1":
+			_probe = true
 		if a.begins_with("guardposes="):
 			_poses = a.trim_prefix("guardposes=")
 	_run.call_deferred()
@@ -128,23 +133,29 @@ func _save_moves() -> void:
 		await _record("Attack %d" % (step + 1), 0.0, func(dm: DwarfModel, g: int) -> void:
 			if step < _lights(g) and not _moves(g).get("combo", false):
 				dm.attack(_secs(g, false, step), false, step))
-	# the sword guard's hits as one combo: each hit starts the moment the one before it ends
+	# the sword guard's hits as one combo: each hit starts the moment the one before it ends, from its very last pose
+	# (round 6, owner Nov 30: no pause and no easing back to his ready pose between hits: hit 1 ends where hit 2
+	# starts). _wait: how long his hit still runs (keeps the recording going; a hit's own end timer can come late).
 	var done := {}
+	var age := {}
 	_wait.clear()
 	var combo := func(dm: DwarfModel, g: int) -> void:
-		if not _moves(g).get("combo", false) or done.get(g, 0) >= _lights(g):
+		if not _moves(g).get("combo", false):
 			return
-		if dm.swinging:
-			var pause: Array = _moves(g).get("pause", [])
-			var i: int = done.get(g, 0) - 1
-			_wait[g] = float(pause[i]) if i >= 0 and i < pause.size() else 0.0
+		var dt := get_process_delta_time()
+		_wait[g] = maxf(float(_wait.get(g, 0.0)) - dt, 0.0)
+		age[g] = float(age.get(g, 0.0)) + dt
+		var n: int = done.get(g, 0)
+		if n >= _lights(g):
 			return
-		if _wait.get(g, 0.0) > 0.0:
-			_wait[g] = float(_wait[g]) - get_process_delta_time()
-			dm.set_motion(0.0, true, false)
+		var rig := dm.dwarf_rig
+		if n > 0 and _wait[g] > 0.0 and not (age[g] > 0.15 and rig.one_move != "" and rig.one_t >= COMBO_NEXT_AT):
 			return
-		dm.attack(_secs(g, false, done.get(g, 0)), false, done.get(g, 0))
-		done[g] = done.get(g, 0) + 1
+		var secs := _secs(g, false, n)
+		dm.attack(secs, false, n)
+		_wait[g] = secs
+		age[g] = 0.0
+		done[g] = n + 1
 	await _record("Combo 1-2-3", 0.0, combo, true)
 	await _record("Heavy attack", 0.0, func(dm: DwarfModel, g: int) -> void:
 		var w := _weapon(g)
@@ -153,11 +164,36 @@ func _save_moves() -> void:
 	await _record("Block", 2.0, func(dm: DwarfModel, g: int) -> bool:
 		dm.set_pose(_moves(g).blocks, false, g == 1)
 		return _moves(g).blocks)
+	if _probe:
+		_print_probes()
+		get_tree().quit()
+		return
 	DirAccess.make_dir_recursive_absolute(_export)
 	for g in _guards:
 		var err := _save_guard(g)
 		print("GUARD_EXPORT ", g.guard, " ", err)
 	get_tree().quit()
+
+
+## Each guard's hold per move: the middle and the worst of each measure over his frames (KingsGuardProbe).
+func _print_probes() -> void:
+	for key: String in _probed:
+		var rs: Array = _probed[key]
+		var line := "PROBE %s n=%d" % [key, rs.size()]
+		for m: String in ["fist_r", "fist_l", "tilt", "hand_r", "hand_near", "inside_skin", "inside_plate", "keep_push"]:
+			var vals: Array[float] = []
+			for r: Dictionary in rs:
+				var v: Variant = r[m]
+				vals.append((v as Vector2).x if v is Vector2 else float(v))
+			vals.sort()
+			line += "  %s %.3f/%.3f" % [m, vals[vals.size() / 2], vals[-1]]
+		for m: String in ["skin", "plate"]:  # (where the deepest frame's deepest point is: mesh @ height on the weapon)
+			var best: Dictionary = rs[0]
+			for r: Dictionary in rs:
+				if float(r["inside_" + m]) > float(best["inside_" + m]):
+					best = r
+			line += "  %s_at %s" % [m, best[m + "_where"]]
+		print(line)
 
 
 func _moves(g: int) -> Dictionary:
@@ -232,6 +268,7 @@ func _secs(g: int, heavy: bool, step: int) -> float:
 var _last := {}
 var _held := {}  # guard -> {held mesh -> its place on its hand bone this frame} (the grip moves every frame)
 var _recw := {}  # guard -> {move name -> [those, per frame]}
+const COMBO_NEXT_AT := 0.97  ## share of a combo hit played when the next one starts (before he eases back)
 var _wait := {}  # guard -> seconds still to wait before his next combo hit (KingsGuard.MOVES pause): still recording
 
 
@@ -244,6 +281,14 @@ func _keep_bones(g: KingsGuard) -> void:
 		var loc := (sk.get_bone_global_pose(p).affine_inverse() * gp) if p >= 0 else gp
 		f.append([loc.origin, loc.basis.get_rotation_quaternion(), loc.basis.get_scale()])
 	_last[g] = f
+	if _probe_now.has(g):
+		var key := "%d %s" % [g.guard, _probe_now[g]]
+		_probe_now.erase(g)
+		var r := KingsGuardProbe.probe(g)
+		if not r.is_empty():
+			if not _probed.has(key):
+				_probed[key] = []
+			_probed[key].append(r)
 	# (each held mesh by its own place up to its bone holder: the fist sets the grip just before this, and the
 	# global places aren't worked out again yet)
 	var w := {}
@@ -253,6 +298,12 @@ func _keep_bones(g: KingsGuard) -> void:
 		while n and not n is BoneAttachment3D:
 			xf = (n as Node3D).transform * xf
 			n = n.get_parent()
+		# (round 6, owner Nov 30: "the shaft floats above his fist" in the spear's thrusts: hung on his hand bone, the
+		# page's Blender step hangs it from the bone's far end, and as his hand bone stretched in the thrust the spear
+		# slid 6-7 cm off his fist. Each held mesh is kept by its own place in the world instead: under the body it
+		# would take on the body's squash, which a 3D file can't keep on a turned part.)
+		if n:
+			xf = sk.global_transform * sk.get_bone_global_pose((n as BoneAttachment3D).bone_idx) * xf
 		w[mi] = xf
 	_held[g] = w
 
@@ -311,6 +362,8 @@ func _record(move: String, secs: float, start: Callable, each := false) -> void:
 					_rec[g][move] = []
 					_recw[g][move] = []
 				_rec[g][move].append(f)
+				if _probe and g.guard > 1 and _rec[g][move].size() % 4 == 1:
+					_probe_now[g] = move
 				_recw[g][move].append(_held.get(g, {}))
 		await get_tree().process_frame
 		t += get_process_delta_time()
@@ -401,7 +454,6 @@ func _save_guard(g: KingsGuard) -> int:
 	root.add_child(body)
 	body.transform = base * sk.global_transform
 	body.add_child(copy)
-	var holders := {}
 	var paths := {}  # held mesh -> its copy's path (its place is animated: the fist lays the great weapons every frame)
 	for n in g.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
@@ -430,16 +482,10 @@ func _save_guard(g: KingsGuard) -> int:
 			root.add_child(out)
 			out.transform = base * mi.global_transform
 			continue
-		if not holders.has(ba.bone_name):
-			var h := BoneAttachment3D.new()
-			h.name = "On_" + ba.bone_name
-			h.bone_name = ba.bone_name
-			copy.add_child(h)
-			holders[ba.bone_name] = h
 		out.name = "Held%d_%s" % [paths.size(), mi.name]
-		holders[ba.bone_name].add_child(out)
-		out.transform = ba.global_transform.affine_inverse() * mi.global_transform
-		paths[mi] = NodePath("Body/Skeleton/On_%s/%s" % [ba.bone_name, out.name])
+		root.add_child(out)  # (its own place in the world, frame by frame: see _keep_bones)
+		out.transform = base * mi.global_transform
+		paths[mi] = NodePath(out.name)
 	var ap := AnimationPlayer.new()
 	ap.name = "Moves"
 	var lib := AnimationLibrary.new()
@@ -479,7 +525,7 @@ func _save_guard(g: KingsGuard) -> int:
 			var ts := a.add_track(Animation.TYPE_SCALE_3D)
 			a.track_set_path(ts, paths[mi])
 			for i in held.size():
-				var xf: Transform3D = (held[i] as Dictionary).get(mi, Transform3D.IDENTITY)
+				var xf: Transform3D = base * (held[i] as Dictionary).get(mi, mi.global_transform)
 				a.rotation_track_insert_key(tr, i / FPS, xf.basis.get_rotation_quaternion())
 				a.position_track_insert_key(tp, i / FPS, xf.origin)
 				a.scale_track_insert_key(ts, i / FPS, xf.basis.get_scale())

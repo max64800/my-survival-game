@@ -612,7 +612,12 @@ if G == 1:  # shield + mace
 	hole(CH, (0.21, -0.23, 0.62), 0.07, 13, inner=0.6)
 	dent("armor_chest_plate", (-0.11, -0.27, 0.82), 0.07, 0.006)
 	dent("armor_head_plate", (-0.15, -0.08, 1.15), 0.06, 0.006)
-	drop_islands("armor_chest_shoulder", lambda p: 0.455 < p.x < 0.56 and p.z > 0.76)
+	# (round 6, owner Nov 30: his left shoulder plate poked through the shield: "remove that whole left shoulder plate
+	# and see how it looks". Every left shoulder lame, its rivets and the arm-side plates over it, like guard 3's right.)
+	drop_islands("armor_chest_shoulder", lambda p: p.x > 0.24)
+	if "armor_chest_shoulderrivet" in A:
+		drop_islands("armor_chest_shoulderrivet", lambda p: p.x > 0.24)
+	drop_islands("armor_chest_plate", lambda p: p.x > 0.36 and p.z > 0.76)
 	drop_islands("armor_chest_plate", lambda p: 0.13 < p.x < 0.31 and 0.32 < p.z < 0.42 and p.y < 0.1)
 	shorten_beard(0.8, 1)
 	tatter("armor_chest_cloak", 1, 9, 0.2, 0.12, 0.05)

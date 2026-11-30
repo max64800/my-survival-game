@@ -35,10 +35,9 @@ const MOVES := {
 	# shield + mace: only Attack 1 and Attack 3 of the mace's four, as one combo (round 4), and his shield up to block
 	1: {attacks = {"mace": [["mace_1", "mace_3"], "smash"]}, walks = false, blocks = true, combo = true},
 	# sword: the sword's three hits as one combo, never blocks
-	# (round 5, owner Nov 30: straight from hit 1 into hit 2 his sword passed through his head and body: a short
-	# pause after hit 1, so hit 2 starts from his ready pose)
-	2: {attacks = {"sword": [["ual_1", "ual_2", "ual_3"], "ual_heavy"]}, walks = false, blocks = false, combo = true,
-		pause = [0.35]},
+	# (round 6, owner Nov 30: round 5's pause after hit 1 and the ease back to his ready pose are gone: each hit
+	# starts where the last one ended, the page's combo runs them back to back)
+	2: {attacks = {"sword": [["ual_1", "ual_2", "ual_3"], "ual_heavy"]}, walks = false, blocks = false, combo = true},
 	# two-handed axe: exactly the player's great axe (round 5, owner Nov 30: "we already have this animation on the
 	# playable dwarf, just copy it"): his ready hold, the chop, and the spin for the heavy. Round 3's own stance, the
 	# maul's side swing and 6 cm of extra handle room lifted his hands to his shoulders and 15-27 cm behind his chest
@@ -91,7 +90,9 @@ func _dress() -> void:
 			# plates and cape as body AND added MOVES.keep for the plate on top, so the lift over his shoulder was shoved
 			# round behind his neck. It keeps clear of his own dried body and his helmet only (the bare head is hidden
 			# under it); keep is the plate's thickness.)
-			if not nm.begins_with("armor_head"):
+			# (round 6, owner Nov 30: guard 3's axe "goes into his body" in his swings and the spin: measured, the handle
+			# sat 7-14 cm inside his breastplate. His breastplate counts too; his shoulders and cape still don't.)
+			if not nm.begins_with("armor_head") and not (guard == 3 and nm.begins_with("armor_chest_plate")):
 				mi.set_meta("keep_skip", true)
 		if before.has(mi):
 			# the dwarf's own body: only seen through the holes. His beard, brows and beard rings are under the helmet's
@@ -161,11 +162,17 @@ func _swap_model(g: Node3D, id: String) -> void:
 		return
 
 
+## (the last one only ends the line: round 6, owner Nov 30, "his hand floats above the handle": the points that follow
+## hand_r were pulled in too, so his palm shrank 4 cm toward his wrist, off the fist the axe sits in. His hand keeps
+## its size now; only his arm is dried thin.)
 const ARM_BONES := ["upperarm_r", "lowerarm_r", "hand_r"]
 const ARM_THIN := 0.62  ## the bare arm's skin pulled in to this much of its thickness (dried to the bone)
 const ARM_DARK := 0.55  ## and painted this much darker
 const NECK_THIN := 0.35  ## his neck pulled in to this much of the dwarf's
-const NECK_DARK := 0.3  ## and darker, like his skull
+const NECK_DARK := 0.18  ## and darker, like his skull
+## (round 6, owner Nov 30: squeezed thin but left as tall, it stood up under his skull as "a pale neck spike": it is
+## pressed down too, to this much of its height, a short dark stub)
+const NECK_SHORT := 0.3
 ## (round 5, owner Nov 30: "his neck still needs work". Round 4 thinned the points that follow his neck bones, but the
 ## pale lump under his jaw is the top of the dwarf's torso, which follows only his chest: nothing changed. Now the
 ## torso's top is found by height instead.)
@@ -175,7 +182,7 @@ const NECK_WIDE := 0.2  ## points further out than this much of the torso's widt
 
 
 ## Guard 3's bare right arm (his shoulder plate and glove are gone), and guard 2's neck: pull its skin in toward the
-## line of `bone_names` (to `thin` of its thickness) and darken it (`dark`), dried out, thinner than a living dwarf's.
+## line of `bone_names` (to `thin` of its thickness; the last bone only ends the line) and darken it (`dark`), dried out, thinner than a living dwarf's.
 ## Works on the mesh's own copy, weighted by how much each point follows those bones (so it blends smoothly into the
 ## body).
 static func _thin_arm(mi: MeshInstance3D, sk: Skeleton3D, bone_names: Array, thin: float, dark: float) -> void:
@@ -191,7 +198,8 @@ static func _thin_arm(mi: MeshInstance3D, sk: Skeleton3D, bone_names: Array, thi
 			if nm == &"" and skin.get_bind_bone(b) >= 0:
 				nm = sk.get_bone_name(skin.get_bind_bone(b))
 			if nm == bn:
-				bind_arm[b] = true
+				if bn != bone_names[-1]:
+					bind_arm[b] = true
 				line.append(skin.get_bind_pose(b).affine_inverse().origin)
 				break
 	if line.size() < 2:
@@ -269,7 +277,8 @@ static func _thin_neck(mi: MeshInstance3D, thin: float, dark: float) -> void:
 					continue
 				var w := smoothstep(y0, y1, p.y) * (1.0 - smoothstep(0.65, 1.0, absf(p.x - mid.x) / reach))
 				var k := 1.0 - (1.0 - thin) * w
-				vs[v] = Vector3(mid.x + (p.x - mid.x) * k, p.y, mid.y + (p.z - mid.y) * k)
+				var h := lerpf(1.0, NECK_SHORT, w)
+				vs[v] = Vector3(mid.x + (p.x - mid.x) * k, y0 + (p.y - y0) * h, mid.y + (p.z - mid.y) * k)
 				cols[v] = Color.WHITE.lerp(Color(dark, dark * 0.95, dark * 0.9), w)
 		arr[Mesh.ARRAY_VERTEX] = vs
 		arr[Mesh.ARRAY_COLOR] = cols
