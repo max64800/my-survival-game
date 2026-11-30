@@ -113,6 +113,15 @@ PAINT = {
 	"beard_white": ("ropev_a", (0.52, 0.50, 0.47), 1.0, 0.0),
 	"bronze_bell": ("bronze_b", (0.55, 0.38, 0.18), 0.8, 0.0),
 	"bronze_dark": ("bronze_dark", (0.33, 0.22, 0.10), 0.8, 0.0),
+	# Emberdeep Forge (F982 step 3, owner's picks Nov 30): soot-stained bone, burnt leather smith's aprons, ash-grey
+	# rags, soot-black iron; the Foreman's beard singed rust-red
+	"bone_forge": ("limestone_c", (0.38, 0.34, 0.29), 0.6, 0.0),
+	"bone_scorch": ("limestone_c", (0.31, 0.27, 0.23), 0.6, 0.0),
+	"leather_apron": ("leather_dark", (0.27, 0.16, 0.09), 0.75, 0.0),
+	"leather_scorch": ("leather_dark", (0.13, 0.09, 0.07), 0.7, 0.0),
+	"wool_ash": ("sack_b", (0.17, 0.16, 0.15), 0.9, 0.0),
+	"iron_soot": ("iron_b", (0.14, 0.13, 0.12), 0.7, 0.0),
+	"beard_ember": ("ropev_a", (0.30, 0.14, 0.07), 1.0, 0.0),
 }
 TILE = {"bone": 0.7, "bone_ghost": 0.7, "bone_grime": 0.7, "wool": 0.6, "wool_ghost": 0.6, "wool_dark": 0.6,
 	"iron": 0.45, "iron_black": 0.45, "leather": 0.5, "beard": 0.25, "beard_ghost": 0.25, "beard_red": 0.25, "wood": 0.5, "copper": 0.4, "brass": 0.45, "brass_dark": 0.45}
@@ -177,6 +186,26 @@ CREATURES = {
 		eyes=(1.0, 0.7, 0.25), eye_glow=3.0, beard="beard_ash", beard_len=0.66, beard_w=0.64,
 		pose={"spine": (0, 0, 0), "chest": (-6, 0, 0), "head": (4, 0, 0)}, chest_scale=(1.4, 1.15, 1.3),
 		helmet="ringer", tool="bell_hammer", tache_in=0.02, looks={"": {}}),
+	# Emberdeep Forge (F982 step 3, owner's picks Nov 30). The Slag Thrower: a lean sooty smith in a burnt leather
+	# apron and a soft leather cap, long iron tongs holding a glowing lump of slag, ember eyes, a short singed beard.
+	"slag_thrower": dict(src="Skeleton_Rogue", height=1.45, drop=["Skeleton_Rogue_Hood"], head_k=0.82,
+		paint={"bone": "bone_forge", "cloth": "wool_ash", "metal": "iron_soot", "leather": "leather_scorch", "shirt": "wool_ash"},
+		eyes=(1.0, 0.5, 0.12), eye_glow=2.8, beard="beard_soot", beard_len=0.48, beard_w=0.46,
+		pose={"spine": (12, 0, 0), "chest": (6, 0, 0), "head": (-12, 0, 0)}, chest_scale=(1.1, 1.0, 1.05),
+		helmet="smith", tool="tongs", apron="leather_apron", looks={"": {}}),
+	# The Forge Guard: broad, soot-black iron, a flat-topped iron helm with a face grille, a heavy two-handed smith's hammer.
+	"forge_guard": dict(src="Skeleton_Warrior", height=1.9, drop=["Skeleton_Warrior_Helmet"], head_k=0.86,
+		paint={"bone": "bone_forge", "cloth": "wool_ash", "metal": "iron_soot", "leather": "leather_scorch", "shirt": "wool_ash"},
+		eyes=(1.0, 0.45, 0.1), eye_glow=3.0, beard="beard_soot", beard_len=0.6, beard_w=0.6,
+		pose={"spine": (0, 0, 0), "chest": (-6, 0, 0), "head": (4, 0, 0)}, chest_scale=(1.36, 1.12, 1.28),
+		helmet="grille", tool="smith_hammer", tache_in=0.02, looks={"": {}}),
+	# The Forge Foreman (Emberdeep's boss): the biggest, a thick scorched leather apron over black iron, an iron helm
+	# with glowing cracks, a great forge hammer whose faces glow red-hot.
+	"forge_foreman": dict(src="Skeleton_Warrior", height=1.9, drop=["Skeleton_Warrior_Helmet"], head_k=0.86,
+		paint={"bone": "bone_scorch", "cloth": "wool_ash", "metal": "iron_black", "leather": "leather_scorch", "shirt": "leather_scorch"},
+		eyes=(1.0, 0.4, 0.08), eye_glow=3.4, beard="beard_ember", beard_len=0.66, beard_w=0.63,
+		pose={"spine": (0, 0, 0), "chest": (-6, 0, 0), "head": (4, 0, 0)}, chest_scale=(1.42, 1.15, 1.32),
+		helmet="ember", tool="forge_hammer", apron="leather_apron", tache_in=0.02, looks={"": {}}),
 }
 
 # owner, Nov 21 (F527): "the heads are too big, make them normal size": every head is this much of the pack's
@@ -196,6 +225,7 @@ WAIST = (0.42, 0.2, 0.5, 0.3)
 HK = sum(HEAD_SCALE) / 3  # the gear round the head (helmet, lamp, beard) shrinks with it
 
 _mats = {}
+SHALLOW = ("cap", "smith")  # caps sit low on the skull (helmets higher)
 
 
 def paint_mat(kind, glow=None):
@@ -572,10 +602,10 @@ def helmet(head_lo, head_hi, kind):
 	cx, cy = (head_lo.x + head_hi.x) / 2, (head_lo.y + head_hi.y) / 2 - 0.01 * HK
 	rx = (head_hi.x - head_lo.x) / 2 * 1.24
 	ry = (head_hi.y - head_lo.y) / 2 * 1.3  # (F527: the smaller skull's back poked through the dome)
-	z0 = head_hi.z - (0.42 if kind != "cap" else 0.36) * HK
-	tall = head_hi.z + (0.07 if kind != "foreman" else 0.12) * HK - z0  # the dome's top clears the skull
-	shell = paint_mat({"warden": "plank_rot", "captain": "brass", "acolyte": "robe_deep", "ringer": "bronze_bell"}.get(kind, "iron_black"))  # (round 3: black helmets, the Rat's cap too)
-	band = paint_mat({"captain": "brass_dark", "acolyte": "bronze_dark", "ringer": "bronze_dark"}.get(kind, "iron_black"))
+	z0 = head_hi.z - (0.42 if kind not in SHALLOW else 0.36) * HK
+	tall = head_hi.z + {"foreman": 0.12, "ember": 0.12, "grille": 0.2, "smith": 0.09}.get(kind, 0.07) * HK - z0  # the dome's top clears the skull
+	shell = paint_mat({"warden": "plank_rot", "captain": "brass", "acolyte": "robe_deep", "ringer": "bronze_bell", "smith": "leather_scorch", "grille": "iron_soot"}.get(kind, "iron_black"))  # (round 3: black helmets, the Rat's cap too)
+	band = paint_mat({"captain": "brass_dark", "acolyte": "bronze_dark", "ringer": "bronze_dark", "smith": "leather_apron", "ember": "iron_soot"}.get(kind, "iron_black"))
 	# dome: a squashed low-poly half ball, a bit dented
 	bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=1.0, location=(cx, cy, z0))
 	d = bpy.context.object
@@ -585,6 +615,8 @@ def helmet(head_lo, head_hi, kind):
 	for v in bm.verts:
 		v.co.x *= rx
 		v.co.y *= ry
+		if kind == "grille":  # the Forge Guard's helm: a flat top
+			v.co.z = min(v.co.z, 0.72)
 		v.co.z *= tall + rng.uniform(-0.015, 0.015)
 		v.co += Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * 0.012 * HK
 	bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.035 * HK)
@@ -609,7 +641,7 @@ def helmet(head_lo, head_hi, kind):
 	for k in range(8):
 		a = 2 * math.pi * k / 8 + 0.2
 		kit.rivet((cx + math.cos(a) * rx * 1.04, cy + math.sin(a) * ry * 1.04, z0 + 0.065 * HK), band, r=0.02 * HK)
-	if kind not in ("cap", "acolyte"):  # the ridge over the top (the sheet's strap)
+	if kind not in ("cap", "acolyte", "smith", "grille"):  # the ridge over the top (the sheet's strap)
 		bpy.ops.mesh.primitive_torus_add(major_radius=1.0, minor_radius=0.035 * HK, major_segments=16, minor_segments=4,
 			location=(cx, cy, z0), rotation=(0, math.radians(90), 0))
 		st = bpy.context.object  # the strap over the top, following the dome
@@ -681,6 +713,45 @@ def helmet(head_lo, head_hi, kind):
 		moss_clump((cx - rx * 0.62, cy + ry * 0.35, z0 + tall * 0.55), (0.11 * k, 0.13 * k, 0.07 * k))
 		moss_clump((cx + rx * 0.9, cy - ry * 0.2, z0 + 0.03 * k), (0.12 * k, 0.15 * k, 0.05 * k))
 		parts += new_objs(before2)
+	if kind == "grille":  # the Forge Guard's helm: a flat iron lid on top, a face grille of bars hung from the brim
+		before2 = set(bpy.data.objects)
+		k = HK
+		top = z0 + tall * 0.72
+		lid = kit.cylinder(1.0, 0.03 * k, (cx, cy, top + 0.005 * k), band, verts=12, bevel=0.008 * k)
+		for v in lid.data.vertices:  # (the lid's points are round its own middle)
+			v.co.x, v.co.y = v.co.x * rx * 0.78, v.co.y * ry * 0.78
+		gy = cy - ry * 1.1  # in front of the face, inside the brim's edge (the bars hang from it)
+		low = z0 - 0.3 * k
+		for x in (-0.36, -0.12, 0.12, 0.36):
+			kit.box((0.026 * k, 0.026 * k, z0 - low + 0.02 * k), (cx + x * rx, gy + abs(x) * 0.25 * ry, (z0 + low) / 2), band, bevel=0.006 * k, wobble=0.003 * k)
+		for z in (z0 - 0.13 * k, low + 0.012 * k):
+			kit.box((rx * 0.86, 0.024 * k, 0.024 * k), (cx, gy - 0.018 * k, z), band, bevel=0.006 * k, wobble=0.003 * k)
+		for x in (-0.36, 0.36):
+			kit.rivet((cx + x * rx, gy - 0.03 * k, z0 - 0.13 * k), band, r=0.016 * k)
+		parts += new_objs(before2)
+	if kind == "smith":  # the Slag Thrower's soft leather cap: a rolled brim band, a flap hanging over the back of the neck
+		before2 = set(bpy.data.objects)
+		k = HK
+		kit.box((rx * 1.5, 0.03 * k, 0.16 * k), (cx, cy + ry * 1.12, z0 - 0.06 * k), shell, bevel=0.01 * k, wobble=0.006 * k, rot=(-14, 0, 0))
+		parts += new_objs(before2)
+	if kind == "ember":  # the Forge Foreman's helm: black iron, a brow plate, glowing cracks running over the dome
+		before2 = set(bpy.data.objects)
+		k = HK
+		kit.box((rx * 1.3, 0.05 * k, 0.07 * k), (cx, cy - ry * 1.06, z0 + 0.1 * k), band, bevel=0.012 * k, wobble=0.005 * k)
+		parts += new_objs(before2)
+		before2 = set(bpy.data.objects)
+		hot = glow_mat("glow_ember", (1.0, 0.36, 0.08), 4.0)
+		for a0, e0, steps in ((-0.6, 0.25, 4), (0.5, 0.35, 4), (2.6, 0.2, 3), (-2.4, 0.3, 3), (1.4, 0.55, 3)):
+			a, e = a0, e0
+			for i in range(steps):  # a zigzag of short glowing chips, each sunk half into the dome
+				a2, e2 = a + rng.uniform(-0.22, 0.22), e + 0.14
+				am, em = (a + a2) / 2, min(1.35, (e + e2) / 2)
+				p = Vector((cx + math.cos(am) * math.cos(em) * rx, cy + math.sin(am) * math.cos(em) * ry, z0 + math.sin(em) * tall))
+				n = Vector((math.cos(am) * math.cos(em) / rx, math.sin(am) * math.cos(em) / ry, math.sin(em) / tall)).normalized()
+				q = n.to_track_quat("Z", "Y").to_euler()
+				kit.box((0.022 * k, 0.07 * k, 0.03 * k), tuple(p), hot, bevel=0.0, wobble=0.0, rot=tuple(math.degrees(v) for v in q))
+				a, e = a2, e2
+		glow = group(new_objs(before2), "ember_glow")
 	return group([p for p in parts if p is not glow], "helmet"), glow
 
 
@@ -707,6 +778,12 @@ CRACKS = {
 		("c", 165, 1.1, 190, -0.9, 1.0), ("c", 100, 1.1, 115, -0.6, 0.8)],
 	"vault_captain": [("c", 20, 1.1, 42, -0.8, 1.1), ("c", -32, 0.9, -54, -0.9, 0.9), ("s", -60, 1.0, -76, -0.4, 0.65),
 		("s", -70, 1.0, -86, -0.35, 0.65), ("c", -165, 1.1, -190, -0.9, 1.0)],
+	"slag_thrower": [("c", 16, 1.1, 38, -0.8, 1.0), ("c", -26, 0.4, -48, -0.6, 0.7), ("s", -54, 1.0, -70, -0.4, 0.6),
+		("c", 165, 1.1, 188, -0.9, 0.9)],
+	"forge_guard": [("c", -16, 1.1, -38, -0.8, 1.1), ("c", 30, 0.8, 54, -0.9, 0.9), ("s", 60, 1.0, 76, -0.4, 0.65),
+		("c", -160, 1.1, -185, -0.9, 1.0)],
+	"forge_foreman": [("c", 22, 1.1, 44, -0.8, 1.1), ("c", -24, 1.0, -46, -0.9, 1.0), ("c", -60, 0.4, -92, 0.0, 0.7),
+		("s", 62, 1.0, 78, -0.4, 0.65), ("s", 72, 1.0, 88, -0.35, 0.65), ("c", 170, 1.1, 194, -0.9, 1.0)],
 	"prop_warden": [("c", -18, 1.1, -40, -0.8, 1.1), ("c", 30, 0.9, 52, -0.9, 0.9), ("c", -60, 0.4, -95, 0.0, 0.7),
 		("s", 60, 1.0, 76, -0.4, 0.65), ("s", 70, 1.0, 86, -0.35, 0.65), ("c", 160, 1.1, 185, -0.9, 1.0)],
 }
@@ -911,6 +988,30 @@ def tool(kind):
 		kit.ring(0.135, 0.014, (0, hy, 0), bd, rot=(0, 90, 0), seg=14)  # a band round its middle
 		for k in range(3):
 			kit.ring(r * 1.15, 0.012, (0, hy - 0.2 - k * 0.07, 0), ir, rot=(90, 0, 0), seg=10)
+	elif kind == "tongs":  # the Slag Thrower's: two long iron arms riveted near the grip, bent jaws gripping a glowing lump
+		L = 0.82
+		for s in (-1, 1):
+			kit.box((0.026, 0.62, 0.02), (s * 0.026, 0.33, 0), ir, bevel=0.005, wobble=0.003, rot=(0, 0, -s * 2.2))  # the arm
+			kit.box((0.024, 0.16, 0.02), (s * 0.05, L - 0.12, 0), ir, bevel=0.005, wobble=0.003, rot=(0, 0, s * 12))  # the jaw, bent out
+			kit.box((0.05, 0.026, 0.024), (s * 0.052, L - 0.04, 0), ir, bevel=0.005, wobble=0.002)  # its lip, bent in round the lump
+			kit.box((0.034, 0.16, 0.03), (s * 0.02, -0.02, 0), paint_mat("leather_scorch"), bevel=0.006, wobble=0.003)  # leather grip wrap
+		kit.cylinder(0.022, 0.07, (0, 0.13, 0), ir, rot=(0, 90, 0), verts=8, bevel=0.004)  # the pivot rivet through both arms
+		kit.gem((0, L - 0.08, 0), (0.085, 0.075, 0.07), glow_mat("glow_slag", (1.0, 0.42, 0.1), 3.0), seed=11)  # the slag lump
+	elif kind in ("smith_hammer", "forge_hammer"):  # the Forge Guard's / the Foreman's: a long handle, a big iron head across the swing
+		big = kind == "forge_hammer"
+		L, r = (1.35, 0.055) if big else (1.15, 0.045)
+		hy = L - 0.28
+		kit.cylinder(r, hy + 0.2, (0, hy / 2 - 0.1, 0), wood, rot=(90, 0, 0), verts=7, bevel=0.006)  # (ends in the head's middle)
+		hw, hh = (0.44, 0.2) if big else (0.34, 0.15)
+		kit.box((hw, hh, hh), (0, hy, 0), ir, bevel=0.02, wobble=0.008)  # the head
+		kit.box((hh * 0.75, hh * 1.25, hh * 1.25), (0, hy, 0), paint_mat("iron_soot"), bevel=0.012, wobble=0.006)  # the collar round the eye
+		for x in (-1, 1):
+			if big:  # both faces red-hot: a glowing slab sunk into each end, standing 1.5 cm proud
+				kit.box((0.04, hh * 0.86, hh * 0.86), (x * (hw / 2 + 0.0), hy, 0), glow_mat("glow_hot", (1.0, 0.33, 0.07), 3.5), bevel=0.008, wobble=0.0)
+			else:  # a chamfered striking face, a bit smaller than the head
+				kit.box((0.05, hh * 0.84, hh * 0.84), (x * (hw / 2 + 0.005), hy, 0), ir, bevel=0.015, wobble=0.004)
+		for k in range(3):
+			kit.ring(r * 1.15, 0.012, (0, hy - 0.2 - k * 0.07, 0), ir, rot=(90, 0, 0), seg=10)
 	o = group(new_objs(before), "tool")
 	if kind in ("pickaxe", "big_pick", "felling_axe"):  # owner, Nov 20 (F465): the point leads the swing (it hit with the flat side)
 		o.data.transform(Matrix.Rotation(math.radians(90), 4, "Y"))
@@ -1004,6 +1105,104 @@ def shield(kind):
 	o.data.transform(o.matrix_world)  # (the join keeps the first part's place: bake it in, so place() is exact)
 	o.matrix_world = Matrix.Identity(4)
 	return o
+
+
+def apron(arm, meshes, cfg):
+	"""A smith's leather half-apron (F982): from the belt at the waist to half way down the shins. Each row of the cloth
+	is laid 2.5 cm in front of the body's most forward point at that height (it hangs flat over the gap between the
+	legs) and curves back at the sides; it never comes closer than 2 cm to the body anywhere. The belt round the waist
+	hugs the pinched waist all the way round, 1.2 cm off. Rest pose, armature space. The cloth's top rows move with
+	the hips, its lower rows more and more with the thigh behind them (so the knees don't poke through when he walks)."""
+	from mathutils.bvhtree import BVHTree
+	torso = [o for o in meshes if "Arm" not in o.name and o.name not in ("tool", "beard", "helmet")]
+	vs, fs = [], []
+	for o in torso:
+		mw, n = o.matrix_world, len(vs)
+		vs += [mw @ v.co for v in o.data.vertices]
+		fs += [[n + i for i in f.vertices] for f in o.data.polygons]
+	bvh = BVHTree.FromPolygons(vs, fs)
+	mw = arm.matrix_world
+	hip = mw @ arm.data.bones["hips"].head_local
+	knee_l, knee_r = (mw @ arm.data.bones["lowerleg." + s].head_local for s in "lr")
+	leg_x = {"l": (mw @ arm.data.bones["upperleg.l"].head_local).x, "r": (mw @ arm.data.bones["upperleg.r"].head_local).x}
+	lo, hi = bounds(torso)
+	neck = mw @ arm.data.bones["head"].head_local
+	top = hip.z + WAIST[0] * (neck.z - hip.z)  # the belt line: the pinched waist
+	bot = (knee_l.z + knee_r.z) / 2 - 0.17  # the hem: half way down the shins
+	W = (hi.x - lo.x) * 0.36  # half its width
+	NX, NZ = 11, 8
+	def front_at(x, z):  # the body's front (smallest y) at (x, z), or None
+		h = bvh.ray_cast(Vector((x, lo.y - 1.0, z)), Vector((0, 1, 0)), 3.0)
+		return h[0].y if h[0] else None
+	grid = []
+	for j in range(NZ):
+		t = j / (NZ - 1)
+		z = top + (bot - top) * t
+		hits = [front_at(-W + 2 * W * i / (NX - 1), z) for i in range(NX)]
+		row_front = min([h for h in hits if h is not None] or [hip.y])
+		row = []
+		for i in range(NX):
+			u = i / (NX - 1) * 2 - 1  # -1 .. 1 across
+			x = u * W * (1.0 + 0.12 * t)  # a little wider at the hem
+			y = row_front - 0.025 + 0.09 * u * u * (1.0 - 0.6 * t)  # curving back round the hips, flatter lower down
+			if hits[i] is not None:
+				y = min(y, hits[i] - 0.02)
+			zz = z + (rng.uniform(-0.03, 0.015) if j == NZ - 1 else 0.0)  # the burnt, ragged hem
+			row.append(Vector((x, y, zz)))
+		grid.append(row)
+	me = bpy.data.meshes.new("apron")
+	bm = bmesh.new()
+	vv = [[bm.verts.new(p) for p in row] for row in grid]
+	for j in range(NZ - 1):
+		for i in range(NX - 1):
+			bm.faces.new((vv[j][i], vv[j][i + 1], vv[j + 1][i + 1], vv[j + 1][i]))
+	bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.012)
+	bm.to_mesh(me)
+	bm.free()
+	o = bpy.data.objects.new("apron", me)
+	bpy.context.collection.objects.link(o)
+	me.materials.append(paint_mat(cfg["apron"]))
+	for f in me.polygons:
+		f.use_smooth = False
+	uv_box(o, None)
+	# weights: hips at the belt, the thigh behind each point more and more toward the hem
+	g_hip = o.vertex_groups.new(name="hips")
+	g_l, g_r = o.vertex_groups.new(name="upperleg.l"), o.vertex_groups.new(name="upperleg.r")
+	for v in me.vertices:
+		t = max(0.0, min(1.0, (top - v.co.z) / (top - bot)))
+		leg = 0.75 * t * t
+		side = max(0.0, min(1.0, (v.co.x - leg_x["r"]) / (leg_x["l"] - leg_x["r"])))
+		side = side * side * (3 - 2 * side)
+		g_hip.add([v.index], 1.0 - leg, "REPLACE")
+		g_l.add([v.index], leg * side, "REPLACE")
+		g_r.add([v.index], leg * (1.0 - side), "REPLACE")
+	m = o.modifiers.new("Armature", "ARMATURE")
+	m.object = arm
+	o.parent = arm
+	o.matrix_parent_inverse = arm.matrix_world.inverted()
+	# the belt: a strap round the waist at the apron's top, hugging the body all round
+	before = set(bpy.data.objects)
+	belt_mat = paint_mat("leather_scorch")
+	c = Vector((hip.x, hip.y, top + 0.01))
+	N = 16
+	pts = []
+	for k in range(N):
+		a = 2 * math.pi * k / N
+		d = Vector((math.cos(a), math.sin(a), 0))
+		h = bvh.ray_cast(c + d * 0.6, -d, 0.6)
+		r = ((h[0] - c).length if h[0] else 0.12) + 0.014
+		pts.append(c + d * r)
+	for k in range(N):
+		p0, p1 = pts[k], pts[(k + 1) % N]
+		mid, dd = (p0 + p1) / 2, p1 - p0
+		yaw = math.degrees(math.atan2(dd.y, dd.x))
+		odd = k % 2  # (every other piece a little taller and thicker: their overlapping ends never share a surface)
+		kit.box((dd.length + 0.012, 0.012 + 0.008 * odd, 0.045 + 0.012 * odd), tuple(mid), belt_mat, bevel=0.003, wobble=0.0, rot=(0, 0, yaw))
+	front = min(pts, key=lambda q: q.y)
+	kit.box((0.06, 0.016, 0.055), (front.x, front.y - 0.006, front.z), paint_mat("iron_soot"), bevel=0.006, wobble=0.002)  # the buckle
+	b = group(new_objs(before), "belt")
+	skin_to(b, arm, "hips")
+	return o, b
 
 
 def place(obj, mat):
@@ -1102,7 +1301,7 @@ def build(name, look):
 	b = beard(jlo, jhi, bounds([body])[0].y, cfg)
 	skin_to(b, arm, "head")
 	eyes = next((o for o in meshes if o.name.endswith("_Eyes")), None)
-	crack_skull(head, eyes, cfg, name, hhi.z - (0.42 if cfg["helmet"] != "cap" else 0.36) * HK)
+	crack_skull(head, eyes, cfg, name, hhi.z - (0.42 if cfg["helmet"] not in SHALLOW else 0.36) * HK)
 	hm, glow = helmet(hlo, hhi, cfg["helmet"])
 	if hm:
 		skin_to(hm, arm, "head")
@@ -1112,6 +1311,8 @@ def build(name, look):
 	slot = arm.data.bones["handslot.r"]
 	place(t, arm.matrix_world @ slot.matrix_local)
 	skin_to(t, arm, "handslot.r")
+	if cfg.get("apron"):
+		apron(arm, meshes, cfg)
 	if cfg.get("shield"):
 		sh = shield(cfg["shield"])
 		# strapped to the forearm, not the hand: the forearm's z points out-left-forward in every move (probed), the

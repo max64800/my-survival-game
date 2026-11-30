@@ -21,7 +21,7 @@ const RIG_LOOKS := {"tunnel_rat": ["tunnel_rat_grime", "tunnel_rat_soot", "tunne
 	"vault_captain": ["vault_captain"], "vault_guard": ["foreman"],
 	"halfhelm": ["prop_warden"], "shield_guard": ["foreman"],
 	"rune_caller": ["rune_caller"], "rune_elder": ["rune_elder"], "bell_ringer": ["bell_ringer"],
-	"slag_thrower": ["lost_miner_rime"], "forge_guard": ["foreman"], "forge_foreman": ["foreman"],
+	"slag_thrower": ["slag_thrower"], "forge_guard": ["forge_guard"], "forge_foreman": ["forge_foreman"],
 	"gearmaster": ["prop_warden"], "smeltwarden": ["foreman"], "master_of_works": ["foreman"]}  # (Halfhelm: the Prop Warden's body until his own look, F977 step 2)
 
 

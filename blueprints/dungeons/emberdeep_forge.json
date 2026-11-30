@@ -38862,7 +38862,7 @@
 },
 {
 "kind":"slag_thrower",
-"model":"creatures/lost_miner_rime.glb",
+"model":"creatures/slag_thrower.glb",
 "pos":[
 43.6,
 -9.75,
@@ -38874,7 +38874,7 @@
 },
 {
 "kind":"slag_thrower",
-"model":"creatures/lost_miner_rime.glb",
+"model":"creatures/slag_thrower.glb",
 "pos":[
 43.6,
 -9.75,
@@ -38946,7 +38946,7 @@
 },
 {
 "kind":"forge_guard",
-"model":"creatures/foreman.glb",
+"model":"creatures/forge_guard.glb",
 "pos":[
 18.0,
 -9.75,
@@ -38982,7 +38982,7 @@
 },
 {
 "kind":"slag_thrower",
-"model":"creatures/lost_miner_rime.glb",
+"model":"creatures/slag_thrower.glb",
 "pos":[
 70.0,
 -19.75,
@@ -38994,7 +38994,7 @@
 },
 {
 "kind":"slag_thrower",
-"model":"creatures/lost_miner_rime.glb",
+"model":"creatures/slag_thrower.glb",
 "pos":[
 78.0,
 -19.75,
@@ -39006,7 +39006,7 @@
 },
 {
 "kind":"slag_thrower",
-"model":"creatures/lost_miner_rime.glb",
+"model":"creatures/slag_thrower.glb",
 "pos":[
 74.0,
 -19.75,
@@ -39090,7 +39090,7 @@
 },
 {
 "kind":"forge_foreman",
-"model":"creatures/foreman.glb",
+"model":"creatures/forge_foreman.glb",
 "pos":[
 68.0,
 -19.75,
@@ -39102,7 +39102,7 @@
 },
 {
 "kind":"forge_guard",
-"model":"creatures/foreman.glb",
+"model":"creatures/forge_guard.glb",
 "pos":[
 61.5,
 -19.75,
@@ -39114,7 +39114,7 @@
 },
 {
 "kind":"forge_guard",
-"model":"creatures/foreman.glb",
+"model":"creatures/forge_guard.glb",
 "pos":[
 74.5,
 -19.75,

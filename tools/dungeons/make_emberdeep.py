@@ -111,8 +111,8 @@ def prop(model, x, y, z, yaw=0.0, scale=1.0, role="decor", label="", tilt=0.0, *
 
 # (The Slag Throwers, the Forge Guards and the Foreman wear the miners' bodies for now: their looks are step 3.)
 CREATURE_MODEL = {"lost_miner": "creatures/lost_miner_frost.glb", "tunnel_rat": "creatures/tunnel_rat_soot.glb",
-	"slag_thrower": "creatures/lost_miner_rime.glb", "forge_guard": "creatures/foreman.glb",
-	"forge_foreman": "creatures/foreman.glb"}
+	"slag_thrower": "creatures/slag_thrower.glb", "forge_guard": "creatures/forge_guard.glb",
+	"forge_foreman": "creatures/forge_foreman.glb"}
 for n in (1, 2, 3, 4):  # the King's Guards (F985): the game dresses them itself (KingsGuard); the plan's stand-in model
 	CREATURE_MODEL["kings_guard_%d" % n] = "creatures/foreman.glb"
 
