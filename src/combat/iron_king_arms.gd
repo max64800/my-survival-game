@@ -19,6 +19,11 @@ const ELBOW_SHARE := 0.4  ## of the lunge's bend: the elbow's part (the wrist do
 const WRIST_MOST := 1.6  ## rad the lunge bends his arm at most
 const SHOULDER_MOST := 0.9  ## rad the lunge lowers his arm at most (step 1)
 const WRIST_LAST := 0.6  ## rad of the lunge's last straightening turn at most (step 3)
+const HAFT_FRONT := 0.37  ## m (dwarf size) his fists stay in front of his chest bone with the greataxe (plate + beard ~0.35)
+const CHEST_HALF := 0.3  ## m (dwarf size) a fist this near his middle (sideways) is in front of his chest
+const CHEST_UP := 0.22  ## m (dwarf size) ... and this near his chest bone's height (up), or CHEST_DOWN below it
+const CHEST_DOWN := 0.3
+const FADE := 0.08  ## m (dwarf size) the reach fades out over this past those edges (no jump)
 
 var king: IronKing
 var sword := false  ## the sword is in his hand: keep its blade out of him
@@ -26,6 +31,7 @@ var aim_w := 0.0  ## 0..1: how much the lunge's bend is in
 var aim_at := Vector3.ZERO  ## world: where the lunge's point goes
 var lean := 0.0  ## rad: the spin's lean into the sweep
 var push := 0.0  ## rad his sword arm turned out this frame (the tests)
+var haft_push := 0.0  ## m (world) his fists reached forward this frame with the greataxe (the tests)
 var _bones := {}
 var _carry := Quaternion.IDENTITY  ## last frame's arm turn (skeleton space)
 var _last_bend := 0.0
@@ -40,6 +46,9 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var model := king.held_model()
 	if lean > 0.0 and model:
 		_lean(sk, model)
+	haft_push = 0.0
+	if king.weapons == "axe" and model:
+		_haft_out(sk)
 	if not sword or model == null:
 		_carry = Quaternion.IDENTITY
 		push = 0.0
@@ -266,6 +275,74 @@ static func _closest(a0: Vector3, a1: Vector3, b0: Vector3, b1: Vector3) -> Arra
 			t = 1.0
 			s = clampf((b - c) / maxf(a, 1e-6), 0.0, 1.0)
 	return [a0 + d1 * s, b0 + d2 * t]
+
+
+## The greataxe (page v8, Nov 30, owner, 3rd time: "the axe attack is still in the body, same with the axe spin").
+## The dwarf's chop and spin hold the haft across the chest, fists on it: right for a dwarf in a shirt, but his
+## breastplate and mist beard stand ~0.35 m (dwarf size) out, so the haft ran through them (his right fist sat inside
+## his shoulder plate). So both arms reach forward by the SAME amount (the haft moves with the right fist and the left
+## fist stays on it) until both fists are HAFT_FRONT in front of his chest bone. Only for a fist that is in front of
+## his chest (CHEST_HALF, CHEST_UP/DOWN, fading out past them): an axe held down by his side is left as it is.
+func _haft_out(sk: Skeleton3D) -> void:
+	var sp := _world(sk, _bone(sk, "spine_03")).origin
+	var fwd := king.global_basis.z * Vector3(1, 0, 1)
+	var toes := Vector3.ZERO
+	for s in ["l", "r"]:
+		toes += _world(sk, _bone(sk, "ball_" + s)).origin - _world(sk, _bone(sk, "foot_" + s)).origin
+	if fwd.length() < 1e-3:
+		return
+	fwd = fwd.normalized() * (1.0 if toes.dot(fwd) >= 0.0 else -1.0)  # (his front: the way his toes point)
+	var side := fwd.cross(Vector3.UP)
+	var k := IronKing.SIZE
+	var need := 0.0
+	for s in ["l", "r"]:
+		var h := _world(sk, _bone(sk, "hand_" + s)).origin - sp
+		var w := clampf((CHEST_HALF * k - absf(h.dot(side))) / (FADE * k), 0.0, 1.0)
+		w *= clampf((CHEST_UP * k - h.y) / (FADE * k), 0.0, 1.0) * clampf((CHEST_DOWN * k + h.y) / (FADE * k), 0.0, 1.0)
+		need = maxf(need, (HAFT_FRONT * k - h.dot(fwd)) * w)
+	if need <= 0.005:
+		return
+	haft_push = need
+	for s in ["r", "l"]:
+		_reach(sk, s, fwd * need)
+
+
+## Two-bone reach: arm `s` ("l"/"r") moves its fist by `by` (world), the elbow bending in its own plane, the fist
+## keeping its turn (so the weapon in it only slides, never tips).
+func _reach(sk: Skeleton3D, s: String, by: Vector3) -> void:
+	var ua := _bone(sk, "upperarm_" + s)
+	var la := _bone(sk, "lowerarm_" + s)
+	var hd := _bone(sk, "hand_" + s)
+	if ua < 0 or la < 0 or hd < 0:
+		return
+	var keep := sk.get_bone_global_pose(hd).basis
+	var a := _world(sk, ua).origin
+	var b := _world(sk, la).origin
+	var c := _world(sk, hd).origin
+	var l1 := a.distance_to(b)
+	var l2 := b.distance_to(c)
+	var to := c + by
+	var d := clampf(a.distance_to(to), absf(l1 - l2) + 0.001, (l1 + l2) * 0.999)
+	var u := (to - a).normalized()
+	var v := (b - a) - u * (b - a).dot(u)  # (the elbow stays on its own side)
+	if v.length() < 1e-4:
+		v = u.cross(Vector3.UP)
+	v = v.normalized()
+	var ca := clampf((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d), -1.0, 1.0)
+	_point(sk, ua, b - a, (u * ca + v * sqrt(1.0 - ca * ca)) * l1)
+	var b2 := _world(sk, la).origin
+	_point(sk, la, _world(sk, hd).origin - b2, a + u * d - b2)
+	var g := sk.get_bone_global_pose(hd)
+	g.basis = keep
+	sk.set_bone_global_pose(hd, g)
+
+
+## Turns bone `b` so the world direction `from` (out of its joint) points along `to`.
+func _point(sk: Skeleton3D, b: int, from: Vector3, to: Vector3) -> void:
+	var ax := from.cross(to)
+	if ax.length() < 1e-7:
+		return
+	_turn(sk, b, ax.normalized(), from.angle_to(to))
 
 
 ## The spin: his chest leans into the sweep, the way the haft points (it goes down there).
