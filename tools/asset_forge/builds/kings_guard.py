@@ -1,7 +1,7 @@
 # The King's Guard armour (F985, Claude, Nov 29, 2026): the Iron King's own plate set, aged thousands of years.
 #
 #   blender --background --factory-startup --python tools/asset_forge/builds/kings_guard.py -- guard=<1-4>
-#       [review=<pic.png>]
+#       [review=<pic.png>] [from=<dir with dwarf_body.glb + armor_ironking_plate.glb>]
 #
 # Writes assets/characters/dwarf/armor_kingsguard<N>_plate.glb (skeleton + armor_<slot>_* pieces, like the king's).
 #   (the four: armor_kingsguard1_plate, armor_kingsguard2_plate, armor_kingsguard3_plate, armor_kingsguard4_plate)
@@ -47,11 +47,14 @@ def log(*a):
 
 # ---------------------------------------------------------------- load: our dwarf's body (for the photos), the king's armour
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath=str(DW / "dwarf_body.glb"))
+# (from=<dir>: read the body and the king's armour from there instead, e.g. GitHub's copies while another chat has
+# unsaved changes to them, Nov 30)
+SRC = Path(OPT["from"]) if "from" in OPT else DW
+bpy.ops.import_scene.gltf(filepath=str(SRC / "dwarf_body.glb"))
 ARM = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
 BODY = {o.name: o for o in bpy.context.scene.objects if o.type == "MESH"}
 before = set(bpy.context.scene.objects)
-bpy.ops.import_scene.gltf(filepath=str(DW / "armor_ironking_plate.glb"))
+bpy.ops.import_scene.gltf(filepath=str(SRC / "armor_ironking_plate.glb"))
 new = [o for o in bpy.context.scene.objects if o not in before]
 A = {}
 for o in new:
@@ -432,6 +435,85 @@ def tatter(n, seed, strips, hem_z, hem_amp, holes):
 	cut([n], gone)
 
 
+HUG_SKIP = ("cloak", "banner", "beard", "hair", "gauntlet", "crest", "apron", "rivet", "ring")
+HUG_GAP = 0.015  ## m behind his back (1 cm is the no-shimmer least)
+HUG_GAP_HEM = 0.04  ## m at the hem (his thighs swing back when he runs)
+HUG_ABOVE = 0.08  ## m: it drapes from the widest point this far above
+HUG_SMOOTH = 0.05  ## m: moves are averaged over this much cloth
+HUG_TOP = 1.05  ## m: above this the cloak stays as it was (at the collar)
+HUG_WRAP = 0.85  ## past his side the cloth turns forward this much per m out...
+HUG_WRAP_X = 0.55  ## ...and keeps this much of its sideways reach
+
+
+def hug_cloak(n="armor_chest_cloak"):
+	"""Round 4 (owner, Nov 30, red lines on guards 3 and 4's backs): the king's cloak hangs 5 cm off the widest point
+	above it, like a board: on a guard (smaller, plates missing) it stood off his back in stiff steps with gaps under it.
+	Here it is laid on HIS back: every point goes just behind the plate, leather or dried body under it (rays from
+	behind), HUG_GAP off, draping from the widest point only HUG_ABOVE above it. Both faces of the cloth move together
+	(it keeps its thickness), and the moves are smoothed so it stays one calm drape."""
+	from mathutils.bvhtree import BVHTree
+	o = A.get(n)
+	if o is None:
+		return
+	verts, polys = [], []
+	for k, ob in list(A.items()) + [(k, BODY[k]) for k in BODY if k.startswith("body_torso")]:
+		if ob is o or any(w in k for w in HUG_SKIP):
+			continue
+		mw = ob.matrix_world
+		base = len(verts)
+		verts += [mw @ v.co for v in ob.data.vertices]
+		polys += [[base + i for i in pl.vertices] for pl in ob.data.polygons]
+	bvh = BVHTree.FromPolygons(verts, polys)
+
+	def back(x, z):
+		"""How far back (+y) his body reaches at (x, z): the most of a little patch above it."""
+		best = None
+		for zz in (z, z + HUG_ABOVE * 0.5, z + HUG_ABOVE):
+			for xx in (x - 0.025, x, x + 0.025):
+				hit = bvh.ray_cast(Vector((xx, 1.0, zz)), Vector((0, -1, 0)), 2.0)
+				if hit[0] is not None and (best is None or hit[0].y > best):
+					best = hit[0].y
+		return best
+
+	def gap(z):
+		return HUG_GAP + max(0.0, 0.5 - z) / 0.3 * (HUG_GAP_HEM - HUG_GAP)
+
+	mw = o.matrix_world
+	inv = mw.inverted()
+	P = [mw @ v.co for v in o.data.vertices]
+	want, side = [], []
+	for p in P:
+		y = None
+		x = p.x
+		for _ in range(30):  # (past his side: the nearest x that has him in front of it)
+			y = back(x, p.z)
+			if y is not None:
+				break
+			x *= 0.95
+		over = abs(p.x - x) if y is not None else 0.0
+		# past his side the cloth wraps forward round his flank (owner's red lines: flat side flaps, a gap under them)
+		side.append(-math.copysign(over * (1.0 - HUG_WRAP_X), p.x))
+		want.append(None if y is None else y + gap(p.z) - over * HUG_WRAP - p.y)
+	kd = kdtree.KDTree(len(P))
+	for i, p in enumerate(P):
+		kd.insert(Vector((p.x, p.z, 0)), i)
+	kd.balance()
+	# both faces of the cloth (and near points) take the move that keeps the INNER face off him
+	need = []
+	for i, p in enumerate(P):
+		ms = [want[j] for _, j, _ in kd.find_range(Vector((p.x, p.z, 0)), 0.012) if want[j] is not None]
+		need.append(max(ms) if ms else 0.0)
+	moved = 0.0
+	for i, p in enumerate(P):
+		near = [need[j] for _, j, _ in kd.find_range(Vector((p.x, p.z, 0)), HUG_SMOOTH)]
+		d = max(sum(near) / len(near), need[i])  # (smooth, but never into him)
+		top = min(1.0, max(0.0, (HUG_TOP - p.z) / 0.08))  # (over the shoulders it stays as it lies)
+		o.data.vertices[i].co = inv @ Vector((p.x + side[i] * top, p.y + d * top, p.z))
+		moved = max(moved, abs(d * top))
+	o.data.update()
+	log("hug cloak: most moved", round(moved, 3))
+
+
 def crest(seed):
 	"""Guard 4's tall fan crest: seven chunky iron fins fanned front-to-back on the helmet's top, set 1 cm into it."""
 	o = A["armor_head_plate"]
@@ -528,6 +610,7 @@ elif G == 3:  # two-handed axe: bare dried right arm
 	dent("armor_chest_plate", (0.14, -0.26, 0.84), 0.06, 0.006)
 	shorten_beard(0.88, 3)
 	tatter("armor_chest_cloak", 3, 7, 0.2, 0.08, 0.025)  # (round 2, owner: his cape looked broken; gentler rips)
+	hug_cloak()  # (round 4, owner: it stood off his back in stiff steps, with gaps)
 	tatter("armor_chest_banner", 3, 30, 0.45, 0.08, 0.06)
 	rust_patches(3, 0.04)
 else:  # spear: tall fan crest, a side hole in the helmet
@@ -539,6 +622,7 @@ else:  # spear: tall fan crest, a side hole in the helmet
 	drop_islands("armor_feet_sabaton", lambda p: p.x > 0.05 and p.y < -0.12 and p.z > 0.03 and p.z < 0.12)
 	shorten_beard(0.66, 4)
 	tatter("armor_chest_cloak", 4, 11, 0.15, 0.1, 0.07)
+	hug_cloak()  # (round 4, owner: it stood off his back in stiff steps, with gaps)
 	tatter("armor_legs_apron", 4, 12, 0.1, 0.05, 0.04)
 	tatter("armor_chest_banner", 4, 20, 0.4, 0.06, 0.05)
 	rust_patches(4, 0.06)

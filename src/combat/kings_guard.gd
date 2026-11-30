@@ -17,30 +17,30 @@ const ARMS := {
 	1: ["mace_bronze", "shield_bronze", "kingsguard_mace", "kingsguard_shield"],
 	2: ["sword_bronze", "", "kingsguard_sword", ""],
 	3: ["axe_2h_bronze", "", "kingsguard_greataxe", ""],
-	# (round 3, owner Nov 29: "he holds it like a sword": the great maul's two-handed hold, the spear laid on its handle)
-	4: ["mace_2h_bronze", "", "kingsguard_spear", ""],
+	# (round 4, owner Nov 30: "hold it exactly like the player, in one hand": the player's spear, not round 3's
+	# two-handed great-maul hold, which wiggled)
+	4: ["spear_bronze", "", "kingsguard_spear", ""],
 }
 
-const SHIELD_TILT := 0.5  ## rad, the shield's top tipped out from his forearm (round its bottom-centre)
-const SHIELD_OUT := 0.07  ## m, the shield pushed out off his forearm
-const SPEAR_BACK := 0.32  ## m, the spear slid back past his rear fist: held a third of the way up, the point well out
+## (round 4, owner Nov 30: round 3's 0.5 rad / 7 cm left it "much too far off his arm": back in snug to the forearm)
+const SHIELD_TILT := 0.4  ## rad, the shield's top tipped out from his forearm (round its bottom-centre)
+const SHIELD_OUT := 0.03  ## m, the shield pushed out off his forearm
 
 ## Each guard's own moves (round 3, owner Nov 29, on the 3D page). attacks: weapon -> [[light hits, in combo order],
 ## heavy] (DwarfRig.ATTACKS names, read before the player's); walks: false = he only runs; blocks: raises his shield;
 ## combo: his light hits always come as one 1-2-3 chain; stance: his great-weapon stance (DwarfRig.great_stance);
 ## keep: extra room between his handle and his skin (his plate is thick: DwarfFist.keep_extra).
 const MOVES := {
-	# shield + mace: only Attack 1 and Attack 3 of the mace's four, and his shield up to block
-	1: {attacks = {"mace": [["mace_1", "mace_3"], "smash"]}, walks = false, blocks = true},
+	# shield + mace: only Attack 1 and Attack 3 of the mace's four, as one combo (round 4), and his shield up to block
+	1: {attacks = {"mace": [["mace_1", "mace_3"], "smash"]}, walks = false, blocks = true, combo = true},
 	# sword: the sword's three hits as one combo, never blocks
 	2: {attacks = {"sword": [["ual_1", "ual_2", "ual_3"], "ual_heavy"]}, walks = false, blocks = false, combo = true},
 	# two-handed axe: a real two-handed ready hold (both fists on the handle across his front, the head up by his right
 	# shoulder, the blade forward), then the overhead chop, the side cleave and the heavy spin
 	3: {attacks = {"axe_2h": [["great_chop", "great_slice"], "great_spin"]}, walks = true, blocks = false,
 		stance = {pose = ["Stance", 0.0], handle = Vector3(-0.45, 0.8, 0.4)}, keep = 0.06},
-	# spear: both hands on the shaft, the point forward at chest height; two thrusts, and a heavy sweep all round
-	4: {attacks = {"mace_2h": [["great_shove", "great_shove"], "great_spin"]}, walks = true, blocks = false,
-		stance = {pose = ["Stab", 0.0], to = ["Stab", 0.3], k = 0.7}, keep = 0.06},
+	# spear: exactly the player's spear (round 4, owner Nov 30): one hand, two thrusts and the spin (DwarfRig.ATTACKS)
+	4: {attacks = {"spear": [["stab", "stab", "ual_heavy"], "stab"]}, walks = true, blocks = false},
 }
 
 var guard := 1
@@ -81,6 +81,13 @@ func _dress() -> void:
 		if rig.grip.is_ancestor_of(mi) or rig.shield_grip.is_ancestor_of(mi) or not mi.visible:
 			continue
 		var nm := String(mi.name)
+		if not before.has(mi):
+			# (round 4, owner Nov 30: "his hands go behind him": the handle's keep-out guard counted his helmet, shoulder
+			# plates and cape as body AND added MOVES.keep for the plate on top, so the lift over his shoulder was shoved
+			# round behind his neck. It keeps clear of his own dried body and his helmet only (the bare head is hidden
+			# under it); keep is the plate's thickness.)
+			if not nm.begins_with("armor_head"):
+				mi.set_meta("keep_skip", true)
 		if before.has(mi):
 			# the dwarf's own body: only seen through the holes. His beard, brows and beard rings are under the helmet's
 			# thin grey beard; his feet are inside the iron sabatons.
@@ -88,11 +95,17 @@ func _dress() -> void:
 				mi.visible = false
 			elif guard == 3 and (nm.contains("torso") or nm.contains("shirt") or nm.contains("hand")):
 				# (round 2, owner Nov 29: his bare right arm "looks just white, like a white hand": dried thin and dark)
-				_thin_arm(mi, rig.skeleton)
+				_thin_arm(mi, rig.skeleton, ARM_BONES, ARM_THIN, ARM_DARK)
 				mi.material_override = _skin_mat(GT + "dried_torso_col.jpg") if not nm.contains("shirt") else _tile_mat(GT + "dried_skin_tile_col.png", 3.0)
 				mi.material_override.vertex_color_use_as_albedo = true
 			elif nm.contains("eye"):
 				mi.material_override = _flat(Color(0.02, 0.016, 0.012))  # (dried-out: dark hollows)
+			elif nm.contains("torso") and guard == 2:
+				# (round 4, owner Nov 30: with no beard, "the pale dried neck lump under his skull doesn't join his head
+				# and is too big for the skeleton": the dwarf's thick neck filled his open collar. Dried thin and dark.)
+				_thin_arm(mi, rig.skeleton, NECK_BONES, NECK_THIN, NECK_DARK)
+				mi.material_override = _skin_mat(GT + "dried_torso_col.jpg")
+				mi.material_override.vertex_color_use_as_albedo = true
 			elif nm.contains("torso"):
 				mi.material_override = dry
 			elif nm.contains("shirt"):
@@ -131,8 +144,6 @@ func _swap_model(g: Node3D, id: String) -> void:
 			# (round 2, owner Nov 29: its top rim sat inside his shoulder plate, the Iron King's old problem: the
 			# shield's top tips out away from his arm, and the whole shield sits a little further out)
 			own.transform *= Transform3D(Basis(Vector3.RIGHT, SHIELD_TILT), Vector3(0, 0, SHIELD_OUT))
-		if id == "kingsguard_spear":
-			own.transform *= Transform3D(Basis(), Vector3(0, -SPEAR_BACK, 0))
 		own.set_meta("guard_own", true)
 		old.get_parent().add_child(own)
 		for mi: MeshInstance3D in own.find_children("*", "MeshInstance3D", true, false):
@@ -144,19 +155,23 @@ func _swap_model(g: Node3D, id: String) -> void:
 const ARM_BONES := ["upperarm_r", "lowerarm_r", "hand_r"]
 const ARM_THIN := 0.62  ## the bare arm's skin pulled in to this much of its thickness (dried to the bone)
 const ARM_DARK := 0.55  ## and painted this much darker
+const NECK_BONES := ["neck_01", "Head"]  ## guard 2's neck line, up to his skull (round 4)
+const NECK_THIN := 0.45  ## his neck pulled in to this much of the dwarf's
+const NECK_DARK := 0.45  ## and darker, like his skull
 
 
-## Guard 3's bare right arm (his shoulder plate and glove are gone): pull its skin in toward the arm bones and darken
-## it, as a dried-out arm, thinner than a living dwarf's. Works on the mesh's own copy, weighted by how much each
-## point follows the arm bones (so the shoulder blends smoothly into the body).
-static func _thin_arm(mi: MeshInstance3D, sk: Skeleton3D) -> void:
+## Guard 3's bare right arm (his shoulder plate and glove are gone), and guard 2's neck: pull its skin in toward the
+## line of `bone_names` (to `thin` of its thickness) and darken it (`dark`), dried out, thinner than a living dwarf's.
+## Works on the mesh's own copy, weighted by how much each point follows those bones (so it blends smoothly into the
+## body).
+static func _thin_arm(mi: MeshInstance3D, sk: Skeleton3D, bone_names: Array, thin: float, dark: float) -> void:
 	var src := mi.mesh as ArrayMesh
 	if src == null or mi.skin == null or sk == null:
 		return
 	var skin := mi.skin
 	var bind_arm := {}  # skin bind index -> true for the arm bones
 	var line: Array[Vector3] = []  # the arm's bone line, shoulder to hand, in the mesh's own space
-	for bn: String in ARM_BONES:
+	for bn: String in bone_names:
 		for b in skin.get_bind_count():
 			var nm := skin.get_bind_name(b)
 			if nm == &"" and skin.get_bind_bone(b) >= 0:
@@ -196,8 +211,8 @@ static func _thin_arm(mi: MeshInstance3D, sk: Skeleton3D) -> void:
 					if p.distance_squared_to(q) < bd:
 						bd = p.distance_squared_to(q)
 						best = q
-				vs[v] = p.lerp(best, (1.0 - ARM_THIN) * w)
-				cols[v] = Color.WHITE.lerp(Color(ARM_DARK, ARM_DARK * 0.95, ARM_DARK * 0.9), w)
+				vs[v] = p.lerp(best, (1.0 - thin) * w)
+				cols[v] = Color.WHITE.lerp(Color(dark, dark * 0.95, dark * 0.9), w)
 		arr[Mesh.ARRAY_VERTEX] = vs
 		arr[Mesh.ARRAY_COLOR] = cols
 		var flags := src.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS

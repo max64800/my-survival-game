@@ -478,8 +478,8 @@ func _fit_shapes(sk: Skeleton3D) -> void:
 	var sk_world := sk.global_transform
 	var cells := {}  # Vector3i -> [bone, sum of points (world), count, points]
 	for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", false, false):
-		if not mi.visible or mi.skin == null or mi.mesh == null:
-			continue
+		if not mi.visible or mi.skin == null or mi.mesh == null or mi.has_meta("keep_skip"):
+			continue  # (keep_skip: thick plate over the skin, counted by keep_extra instead: the King's Guard, round 4)
 		var skin := mi.skin
 		var bind_bone := []
 		var bind_x := []
