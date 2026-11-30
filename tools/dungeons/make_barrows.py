@@ -583,6 +583,39 @@ for l in LEVELS:
 			for n in NOT_ROOMS)
 	props += [j for j in _new if _ok(j)]
 
+# --- 4d. "Older each floor" (F906 step 4): tree roots through the walls on level 2; earth spilling in and deep fluffy
+# moss on level 3. Placed after the junk (so nothing else moves); the junk they would cover is taken away.
+POLISH = [
+	("barrow_wall_roots", "keepers_barrow", W("dungeon/barrow_wall_roots.glb", "w", 56, 14.4)),
+	("barrow_wall_roots", "sunken_barrow", W("dungeon/barrow_wall_roots.glb", "w", 42, 10.0)),
+	("barrow_wall_roots", "sunken_barrow", W("dungeon/barrow_wall_roots.glb", "s", 16, 50.6)),
+	("barrow_earth_spill", "hall_of_bones", W("dungeon/barrow_earth_spill.glb", "w", 34, 32.2)),
+	("barrow_earth_spill", "kings_barrow", W("dungeon/barrow_earth_spill.glb", "n", 44, 25.6)),
+	("barrow_moss_bed", "hall_of_bones", W("dungeon/barrow_moss_bed.glb", "s", 34, 40.0)),
+	("barrow_moss_bed", "kings_barrow", decor.corner("dungeon/barrow_moss_bed.glb", "s", 56, "w", 14)),
+	("barrow_moss_bed", "kings_grave", decor.corner("dungeon/barrow_moss_bed.glb", "s", 56, "e", 38)),
+]
+_pol = {l: [] for l in LEVELS}
+for n, room, at in POLISH:
+	_pol[level(room)].append(("dungeon/%s.glb" % n, at[0], at[1], at[2], room))
+for l in LEVELS:
+	if not _pol[l]:
+		continue
+	_obst = [(p["pos"][0], p["pos"][2], max(junk.size(p["model"])[:2]) / 2, 0.0, decor.height(p["model"])) for p in props
+		if p["role"] in ("decor", "heal") and p["model"] not in _flatj and _plvl(p) == l]
+	_obst += [(p["pos"][0], p["pos"][2], 0.4, 1.0, 2.4) for p in props if p["role"] == "light" and _plvl(p) == l]
+	_obst += [(c["pos"][0], c["pos"][2], 0.5, 0.0, 1.5) for c in creatures if _plvl(c) == l]
+	_pr, _ = decor.check(_pol[l], _cells_l[l], junk.walk_lines(_spaces_l[l], _group, _cells_l[l], _doorways(l)),
+		doors=_doors(l), things=_things(l), traps=_traps(l), obstacles=_obst)
+	if _pr:
+		sys.exit("roots/earth/moss break the placement rules: " + "; ".join(_pr))
+	_feet = [decor.footprint(m, x, z, yaw) for m, x, z, yaw, room in _pol[l]]
+	props = [p for p in props if not (p["role"] == "junk" and _plvl(p) == l
+		and any(decor.rect_dist(f, (p["pos"][0], p["pos"][2])) < 0.3 for f in _feet))]
+	for q in decor.props(_pol[l], lambda g: SP[g][5]):
+		q["cat"] = False   # (not from the decor catalogue)
+		props.append(q)
+
 # --- Write it out. ---
 missing = sorted({p["model"] for p in props if not (ROOT / "assets/models" / p["model"]).exists()} |
 	{c["model"] for c in creatures if not (ROOT / "assets/models" / c["model"]).exists()} |

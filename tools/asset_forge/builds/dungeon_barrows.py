@@ -48,8 +48,9 @@ MOSS = lambda v="a": tinted("straw", v, (0.42, 0.72, 0.26), "moss")  # noqa: E73
 SOIL = lambda v=None: T("soil", v or rng.choice("abc"))  # noqa: E731
 
 
-def blob(c, r, m, sub=2, jit=0.08, cut=None, seed=1):
-	"""A lumpy ball (icosphere, big soft bumps, not spiky). r = (x, y, z) radii. cut = flatten below that z."""
+def blob(c, r, m, sub=2, jit=0.08, cut=None, seed=1, back=None):
+	"""A lumpy ball (icosphere, big soft bumps, not spiky). r = (x, y, z) radii. cut = flatten below that z;
+	back = flatten behind that y (a wall piece's flat back)."""
 	import random
 	rr = random.Random(seed)
 	bumps = [(Vector3((rr.uniform(-1, 1), rr.uniform(-1, 1), rr.uniform(-1, 1))).normalized(), rr.uniform(-1, 1)) for _ in range(7)]
@@ -62,6 +63,8 @@ def blob(c, r, m, sub=2, jit=0.08, cut=None, seed=1):
 		p = (c[0] + n.x * r[0] * k, c[1] + n.y * r[1] * k, c[2] + n.z * r[2] * k)
 		if cut is not None:
 			p = (p[0], p[1], max(cut, p[2]))
+		if back is not None:
+			p = (p[0], min(back, p[1]), p[2])
 		verts.append(p)
 	faces = [tuple(vv.index for vv in f.verts) for f in bm.faces]
 	bm.free()
@@ -191,8 +194,112 @@ def barrow_soft_heap():
 	slim(small=0.03, fine=0.005)
 
 
+# ================= "older each floor" (step 4): roots, earth, moss =================
+BARK = lambda: T("bark", "a")  # noqa: E731
+
+
+def root(pts, r0, r1, m=None):
+	"""One root: a bent line of rods through pts, thick (r0) at the start, thin (r1) at the tip, a knuckle at each bend."""
+	m = m or BARK()
+	n = len(pts) - 1
+	for i in range(n):
+		ra = r0 + (r1 - r0) * i / n
+		rb = r0 + (r1 - r0) * (i + 1) / n
+		# (every other piece a little thinner: two nearly straight pieces would otherwise overlap face on face at the knuckle)
+		rod(pts[i], pts[i + 1], (ra + rb) / 2 * (1.0 if i % 2 == 0 else 0.86), m, seg=7)
+		if i:
+			sphere(pts[i], ra * 1.04, m, seg=8, rings=5)
+
+
+def barrow_wall_roots():
+	"""Level 2: tree roots have pushed through a crack high in the wall and crawl down it onto the floor.
+	Flat back at y 0 (against the wall), front = -y."""
+	dark = tinted("soil", "a", (0.6, 0.52, 0.46), "dark")
+	# the crack they come out of: a dark earth lump stuck in the wall, high up, with a smaller one beside it
+	kit.soft(blob((0.0, -0.06, 2.35), (0.5, 0.18, 0.28), dark, sub=2, jit=0.16, seed=5, back=0.0), 1)
+	kit.soft(blob((0.42, -0.04, 2.5), (0.2, 0.1, 0.14), dark, sub=2, jit=0.16, seed=6, back=0.0), 1)
+	# three thick roots that wander down the wall (just off it), each splitting in two at the floor
+	for k, (x0, x1, ph, r0) in enumerate(((-0.22, -0.75, 0.3, 0.085), (0.0, 0.1, 2.1, 0.1), (0.25, 0.8, 4.0, 0.08))):
+		d = r0 + 0.015   # (its back just clear of the wall)
+		pts = []
+		for i in range(7):
+			t = i / 6
+			x = x0 + (x1 - x0) * t * t + math.sin(t * 7.0 + ph) * 0.09 * t
+			pts.append((x, -d - 0.04 * (1 - t), 2.3 - 2.0 * t))
+		pts[0] = (x0, -0.1, 2.3)
+		root(pts, r0, r0 * 0.65)
+		end = pts[-1]
+		for side in (-1, 1):   # the two feet: out across the floor, getting thin
+			root([end, (end[0] + side * 0.18, -d - 0.2, 0.12), (end[0] + side * 0.32, -d - 0.5 - 0.1 * k, 0.05),
+				(end[0] + side * 0.5, -d - 0.75, 0.03)], r0 * 0.6, r0 * 0.2)
+		# a thin side shoot off its middle, out to the wall
+		mid = pts[3]
+		sx = 0.2 if k != 1 else -0.2
+		root([mid, (mid[0] + sx, -d * 0.7, mid[2] - 0.3), (mid[0] + sx * 1.4, -0.03, mid[2] - 0.62)], r0 * 0.4, r0 * 0.18)
+	# where the roots reach the floor, a low mound of earth they dragged down
+	kit.soft(blob((0.0, -0.3, -0.02), (0.85, 0.42, 0.17), tinted("soil", "b", (0.6, 0.52, 0.46), "dark"), sub=2, jit=0.2, seed=7, back=0.0), 1)
+	slim(small=0.03, fine=0.005)
+
+
+# the earth spill: three lumps, high at the wall and running out low across the floor
+SPILL = (((0.0, -0.2, 0.0), (1.1, 0.5, 1.45)), ((0.05, -0.6, 0.0), (1.15, 0.65, 0.85)), ((-0.05, -1.0, 0.0), (1.2, 0.6, 0.36)))
+
+
+def _spill_h(x, y):
+	return max(r[2] * math.sqrt(max(0.0, 1 - ((x - c[0]) / r[0]) ** 2 - ((y - c[1]) / r[1]) ** 2)) for c, r in SPILL)
+
+
+def barrow_earth_spill():
+	"""Level 3: the wall has given way and earth has slumped into the room, with fallen blocks and a few roots.
+	Flat back at y 0, front = -y."""
+	m = tinted("soil", "a", (0.66, 0.56, 0.48), "spill")
+	for k, (c, r) in enumerate(SPILL):
+		kit.soft(blob(c, r, m, sub=3, jit=0.14, seed=11 + k, back=0.0), 1)
+	stone = lambda: T("greystone", rng.choice("bc"))  # noqa: E731
+	# fallen wall blocks: chunky, half sunk in the earth, two tumbled out onto the floor
+	for k, (x, y, sx, sy, sz, tilt) in enumerate(((-0.55, -0.45, 0.34, 0.24, 0.2, 18), (0.5, -0.7, 0.3, 0.22, 0.18, -24),
+			(0.1, -0.3, 0.28, 0.2, 0.17, 35), (-0.7, -1.3, 0.3, 0.22, 0.17, 8), (0.75, -1.2, 0.26, 0.2, 0.16, -12))):
+		z = _spill_h(x, y) - sz * 0.35 if k < 3 else sz * 0.6
+		o = blob((0, 0, 0), (sx, sy, sz), stone(), sub=2, jit=0.06, seed=30 + k)
+		o.location = (x, y, z)
+		o.rotation_euler = (math.radians(tilt * 0.4), math.radians(tilt * 0.6), math.radians(tilt * 2))
+	# moss starting on its top and its slope
+	for k, (x, y) in enumerate(((-0.3, -0.25), (0.35, -0.3), (-0.6, -0.8), (0.15, -0.85), (0.7, -0.45))):
+		kit.soft(blob((x, y, _spill_h(x, y) - 0.07), (0.28, 0.22, 0.1), MOSS("a" if k % 2 else "b"), sub=2, jit=0.18, seed=50 + k, back=-0.02), 1)
+	# roots that came down with the earth, sticking out of it and diving back in
+	for x0, y0, x1, y1 in ((-0.85, -0.35, -1.0, -0.95), (0.8, -0.3, 1.05, -0.9)):
+		p0 = (x0, y0, _spill_h(x0, y0) - 0.06)
+		p2 = (x1, y1, max(0.02, _spill_h(x1, y1) - 0.06))
+		p1 = ((x0 + x1) / 2, (y0 + y1) / 2, _spill_h((x0 + x1) / 2, (y0 + y1) / 2) + 0.12)
+		root([p0, p1, p2], 0.055, 0.03)
+	slim(small=0.03, fine=0.005)
+
+
+def barrow_moss_bed():
+	"""Level 3: a deep bed of fluffy moss in a corner of the floor: big soft cushions with smaller puffs on them.
+	Sits on the floor (sinks a little into it)."""
+	spots = ((0.0, 0.0, 0.55, 0.45, 0.32), (0.62, 0.18, 0.42, 0.36, 0.27), (-0.6, 0.15, 0.45, 0.38, 0.26),
+		(0.25, -0.45, 0.4, 0.32, 0.24), (-0.3, -0.42, 0.36, 0.3, 0.21), (0.95, -0.25, 0.28, 0.25, 0.16), (-0.95, -0.2, 0.3, 0.26, 0.16))
+	for k, (x, y, rx, ry, rz) in enumerate(spots):
+		zc = -0.02 - 0.012 * k
+		kit.soft(blob((x, y, zc), (rx, ry, rz), MOSS("a" if k % 2 else "b"), sub=2, jit=0.22, seed=60 + k), 1)
+		# little puffs on top of each cushion: the "fluffy" part
+		for t in range(3 + k % 2):
+			a = t * 2.1 + k
+			px, py = x + math.cos(a) * rx * 0.42, y + math.sin(a) * ry * 0.42
+			pz = zc + rz * 0.78 + 0.013 * t
+			kit.soft(blob((px, py, pz), (rx * 0.34, ry * 0.34, rz * 0.4), MOSS("b" if (k + t) % 2 else "a"), sub=2, jit=0.25, seed=80 + 4 * k + t), 1)
+	# a few pale little cap mushrooms poking up out of the moss
+	for k, (x, y) in enumerate(((0.3, 0.1), (-0.45, -0.2), (0.6, 0.15))):
+		z0 = 0.27
+		rod((x, y, z0 - 0.22), (x, y, z0 + 0.1), 0.018, T("straw", "a"), seg=6)
+		kit.soft(blob((x, y, z0 + 0.11), (0.06, 0.06, 0.03), tinted("clay", "a", (1.0, 0.95, 0.85), "cap"), sub=1, jit=0.05, seed=90 + k), 1)
+	slim(small=0.03, fine=0.005)
+
+
 MODELS = {"trap_roll_boulder": trap_roll_boulder, "barrow_boulder_hole": barrow_boulder_hole,
-	"barrow_groove": barrow_groove, "barrow_groove_loose": barrow_groove_loose, "barrow_soft_heap": barrow_soft_heap}
+	"barrow_groove": barrow_groove, "barrow_groove_loose": barrow_groove_loose, "barrow_soft_heap": barrow_soft_heap,
+	"barrow_wall_roots": barrow_wall_roots, "barrow_earth_spill": barrow_earth_spill, "barrow_moss_bed": barrow_moss_bed}
 
 if __name__ == "__main__":
 	args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
