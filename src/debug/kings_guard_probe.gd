@@ -55,6 +55,7 @@ static func probe(g: KingsGuard) -> Dictionary:
 	var hn := 0
 	var hand_near := INF
 	var grid := {}  # Vector3i cell -> [[point, normal, plate?], ...]
+	var helm: Array[Vector3] = []  # (round 7: his helmet's points, for helm_in)
 	for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", false, false):
 		if not mi.is_visible_in_tree() or mi.skin == null or mi.mesh == null:
 			continue
@@ -86,6 +87,8 @@ static func probe(g: KingsGuard) -> Dictionary:
 					hn += 1
 					hand_near = minf(hand_near, _off_axis(to_own * p).x)
 				else:
+					if String(mi.name).begins_with("armor_head_plate"):
+						helm.append(p)
 					var c := Vector3i((p / CELL).floor())
 					if not grid.has(c):
 						grid[c] = []
@@ -114,6 +117,35 @@ static func probe(g: KingsGuard) -> Dictionary:
 			if into > deep[bb[2]]:
 				deep[bb[2]] = into
 				where[bb[2]] = "%s@%.2f" % [bb[3], wys[wi]]
+	# (round 7, owner Nov 30: "the axe handle goes through the middle of his helmet") helm_in: how deep (m) the weapon
+	# goes into his helmet, the helmet taken as the egg that fits its points in his head bone's space. ball_gap: the
+	# weapon's nearest distance to the hand guard's own head balls (DwarfFist._shapes; below 0 = inside them).
+	out.helm_in = 0.0
+	var hb := sk.find_bone("Head")
+	if hb < 0:
+		hb = sk.find_bone("head")
+	if hb >= 0 and helm.size() > 10:
+		var hx := sk_world * sk.get_bone_global_pose(hb)
+		var hinv := hx.affine_inverse()
+		var hbox := AABB(hinv * helm[0], Vector3.ZERO)
+		for hp in helm:
+			hbox = hbox.expand(hinv * hp)
+		var half := hbox.size * 0.5
+		var hmin := minf(half.x, minf(half.y, half.z))
+		for wp in wpts:
+			var q := (hinv * wp - hbox.get_center()) / half
+			var r := q.length()
+			if r < 1.0:
+				out.helm_in = maxf(out.helm_in, (1.0 - r) * hmin)
+		var gap := INF
+		var hbe := sk.find_bone("Head_even")  # (his head's keep-out balls hang on the even-head twin bone)
+		for shape: Array in rig.fist._shapes:
+			if int(shape[0]) != hbe:
+				continue
+			var c: Vector3 = sk_world * sk.get_bone_global_pose(hbe) * (shape[1] as Vector3)
+			for wp in wpts:
+				gap = minf(gap, wp.distance_to(c) - float(shape[2]))
+		out.ball_gap = gap if gap < INF else -9.0
 	out.inside_skin = deep[false]
 	out.inside_plate = deep[true]
 	out.skin_where = where[false]

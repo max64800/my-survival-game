@@ -281,6 +281,10 @@ var _one_from: Dictionary = {}
 var _one_from_w := 0.0
 var _one_started := -1.0
 var _one_clock := 0.0
+## Share of the next one-handed swing to skip, starting it part way in (the King's Guard page's sword combo, F985
+## round 7, owner Nov 30: hit 2's low wind-up cut through his body after hit 1 ended with the sword raised). Used once.
+var one_skip := 0.0
+var _one_skip_now := 0.0
 var _carry_arm := 0.0  ## how far the right arm is lifted into the shoulder carry  ## how much the spear is turned to point straight ahead (the thrust)
 
 
@@ -899,7 +903,9 @@ func one_pose(delta: float) -> Dictionary:
 			_one_started = _upper_start
 			_one_from = one
 			_one_from_w = one_weight
-			_one_clock = 0.0
+			_one_clock = _one_skip_now * tree.get_animation(clip).length / maxf(_upper_scale, 0.01)
+			if _one_skip_now > 0.0:  # (its first frame already moves: the same pose twice stood still in the air)
+				_one_clock += delta * swing_rate
 		else:
 			_one_clock += delta * swing_rate  # (game time, frame by frame)
 		one_move = clip.trim_prefix("o/")
@@ -907,7 +913,7 @@ func one_pose(delta: float) -> Dictionary:
 		var blend_in := DwarfOneSwing.BLEND_IN
 		if one_move.begins_with("Ual"):  # (chat 15: UAL 2's half-second hits eased in over 3 frames: a snap; owner: "he's losing his sword at the start")
 			blend_in = maxf(blend_in, UAL_BLEND_IN / maxf(tree.get_animation(clip).length / _upper_scale, 0.01))
-		var k := smoothstep(0.0, blend_in, one_t)
+		var k := smoothstep(_one_skip_now, _one_skip_now + blend_in, one_t)
 		var now := DwarfOneSwing.swing(one_move, one_t)
 		one = DwarfGreatSwing.blend(_one_from, now, k) if _one_from_w > 0.0 else now
 		one_weight = lerpf(_one_from_w, 1.0, k)
@@ -1108,6 +1114,14 @@ func _play(layer: String, what: String, duration: float) -> void:
 		_upper_clip = anim_name
 		_upper_start = Time.get_ticks_msec() / 1000.0
 		_upper_scale = tree.get_animation(anim_name).length / duration if duration > 0.0 else 1.0
+		# (one_skip: the clip starts that share of the way in, and ends as it would have)
+		_one_skip_now = clampf(one_skip, 0.0, 0.9) if anim_name.begins_with("o/") else 0.0
+		one_skip = 0.0
+		var full := tree.get_animation(anim_name).length
+		node.use_custom_timeline = _one_skip_now > 0.0
+		node.start_offset = full * _one_skip_now
+		node.timeline_length = full * (1.0 - _one_skip_now)
+		node.stretch_time_scale = false
 	else:
 		_full_clip = anim_name
 		_full_start = Time.get_ticks_msec() / 1000.0
