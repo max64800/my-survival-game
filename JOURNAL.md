@@ -17174,3 +17174,78 @@ Saved in Claude's memory.
 - After committing with my private list, the shared list (git's "index") still showed my new files as "to be deleted". Another chat's commit could have deleted them. Fix: I reset only my own files in the shared list.
 - hud.gd and FEEDBACK.md hold other chats' unsaved work. I committed a copy of the latest committed file plus only my lines.
 - Not mine, still open: `test_sfx` fails on a missing `hit_sword` sound used by the Iron King code (F981 chat).
+
+
+## Nov 30, 2026: Breadcrumbs along the old path (F752)
+
+**What we did.** The owner wanted something small that glows about every 30 seconds of walking, so you always know
+you're still on the old road. Claude asked three questions; the owner picked: a **mix** (mostly glowing runes on the
+wall, sometimes a crystal), **about every 40 m**, along the **whole old path**.
+
+- New file `src/world/breadcrumbs.gd`. It walks along the old path. About every 34 m (in a straight line, which is
+  about 40 m of winding path), it looks for a cave wall beside the path that faces it, and carves a rune there.
+  The rune is a "decal": a picture projected onto the rock, like a sticker. There are two layers: a dark groove and
+  a thin glowing gold line inside it.
+- 6 runes of our own, drawn in code from straight lines (some are arrows pointing onward). No new model was needed.
+- Every fourth breadcrumb is a little amber crystal cluster on the floor in a carved glowing ring instead (the
+  cave crystal model, tinted gold). The pickaxe leaves it alone. Each breadcrumb has a tiny light that fades out
+  beyond 45 m.
+- They keep clear of the path itself, ruins, dungeons, mineshafts, the Fire Bowls (16 m) and the wayposts (6 m).
+  Nothing may grow on them. Three new automatic tests check all of this.
+- The beacon robot got a `crumbs` mode that takes close-up pictures of breadcrumbs.
+
+**Mistakes and hurdles (including Claude's).**
+1. **Mostly crystals instead of mostly runes.** In the first try only 35 of 119 were runes, because the path often
+   crosses wide caves with no wall close by. Changing the mix (every 3rd to every 4th crystal) barely helped. The
+   real fix: when there's no wall, walk up to about 13 m further along the path to look for one before falling back
+   to a crystal. That gave about 70% runes.
+2. **Two breadcrumbs too close.** Spacing was measured from the path spot, but a breadcrumb sits off to the side.
+   Fixed by also measuring from the breadcrumb itself.
+3. **A rune inside a dungeon's stone.** The check looked in front of and behind the wall, but not at the rune spot
+   itself. Added that check.
+4. **The whole square glowed, not just the rune lines.** The glow picture was white everywhere and only
+   see-through outside the lines, but a decal's glow ignores see-through. Fixed by making the glow picture black
+   outside the lines.
+5. **The crystals glowed almost white.** The glow was too strong. Turned it down from 0.9 to 0.55.
+6. **The first pictures showed only the dwarf's back.** The camera is behind the dwarf. The robot now hides the
+   dwarf for its pictures and looks from 3.5 m instead of 6 m.
+7. Claude tried to clear the old pictures with `rm` on a folder held in a shell variable, and the safety check
+   blocked it. It saved the new pictures in a fresh folder instead.
+
+
+## 2026-11-30: Iron King, the owner's play-test list (F981)
+
+**What we did:** fixed all 11 things the owner found while play-testing the Iron King's moves:
+- hammer shows a handle below his fist;
+- the Shield Charge shield faces forward;
+- the Shield Bash steps instead of jumping at the end;
+- the Axe Chop hands sit apart;
+- the Axe Spin's blades stay flat at the end;
+- a much bigger sword;
+- an upright Sword Lunge;
+- the 2nd slash no longer goes through his head;
+- no floor warnings;
+- the phase changes and the Fade and Rush now break him into tiny green ghost dots, which fly to the new spot and gather into him again, and the Rush brings him back BEHIND you.
+
+The 3D moves page was recorded again (v4) and now shows the dots too.
+
+**Mistakes and hurdles (and fixes):**
+- **The whole-body lunge clip bent him into a kneel.**
+  - The next try, another clip, turned out to be a jumping spin.
+  - Fix: a plain punch-thrust on his upper body while his legs walk, with the sword turned to point at a dwarf's chest where he lands.
+  - At first the blade was level at his shoulder and missed every dwarf. Aiming low at chest height fixed it.
+- **The dots were invisible, for two reasons:**
+  - The body spots were read before the hit shapes were updated, so every dot started at the world's middle (fix: `sync()` first).
+  - The dots' "draw me" box sat round the world's middle, so the game skipped drawing dots 400 m away in the test (fix: the box sits round the King).
+  - The ghosts (ghost.gd) have the same box. That is now a question for the owner.
+- **The axe flipped at the end of the spin.** Pictures taken every 0.12 s showed the clip rolls the axe head a quarter turn while the haft lies level, so the blades stood on edge.
+  - Fix: `_flat_axe` rolls the head back flat while the haft is level, then lets go.
+- **Smaller hurdles:**
+  - A Python edit silently didn't run, because a grep earlier in the same `&&` chain failed.
+  - Robot pictures came out too close because I forgot the `ironmovie` word.
+  - The output filter folded away my debug lines (fix: ran the raw program into a file).
+- **The page:**
+  - A local web server to check the page was blocked, so I published first and checked the live page in the browser.
+  - On the page the Rush's dots fly 18 m, out of the Front camera's view. The phase change shows them well.
+  - The dots looked chunky, so I set them to the game's size.
+- **New tool:** `tools/art/iron_king_page/prep_page.py` turns a recording into the page's files. It drops unused data: 36.5 MB down to 29.5 MB.
