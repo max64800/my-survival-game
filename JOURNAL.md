@@ -17469,3 +17469,31 @@ the first part (F752: the runes and crystals). This chat added the last two:
   my own lines with a temp index.
 - Seen, not mine: 4 "material is null" lines when his weapons swap (also there with the old code), and a headless
   "t is null" texture line from dungeon_build.gd.
+
+
+## Nov 30: Brassgate Vault step 4, the brass (F975)
+
+**What we did.** The last step of Dungeon 7. Five new hand-built models (`tools/asset_forge/builds/dungeon_brassgate.py`):
+a brass ring that hugs the round doorway (13 riveted segments each side, a keystone with crossed keys), a brass lock plate
+shaped like a grumpy dwarf face (iron eyes, moustache, keyhole in his mouth plate, brass-bar beard), a riveted brass wall
+band with a scales boss, a spilled coin purse, and a wavy trail of coins. All pass the model checks (5 of 5 ok).
+Then `make_brassgate.py` got a section 4d that places, after the junk (so nothing already there moves): 26 rings on the open
+doorways, 4 lock faces (over the way in, both sides of the locked vault door, over the boss room's door), 21 bands high on
+the grand halls' walls, 7 coin piles, and 41 `bv_` catalogue pieces (24 of the 31 kinds that were waiting; the rest didn't fit their rooms' rules or open in a doorway) (counting tables, tellers' counters,
+the great balance, ledger desks, mint furnaces, guard posts, two lit wall lanterns that also add a light). The brass and
+coins are in `NO_BODY` (you walk through the doorway and over the coins). Two new tests in `tests/test_brassgate.gd`.
+
+**Mistakes and hurdles.**
+- `git pull` stopped: other chats had unsaved changes in the same files. I did not stash (that hides their work); I checked
+  origin for an F975 claim instead and worked locally.
+- My first idea carved the keystone's back too, with mirrored cutters: messy for nothing (the back faces the wall). Fixed:
+  carve the front only.
+- The placement check stopped me 3 times: a ledger shelf touched a wall torch, and two wall lanterns stood on the walk line
+  into the side stair of the guard corridor. Moved the shelf, dropped the lanterns on that side.
+- The decor test (`test_dungeon_decor`) uses one more walk line than the placing check: from a one-door room's door to its
+  middle. The counting table stood right on it. Moved it to the side. (Lesson: rooms with one door need their middle
+  kept free too.)
+- The Clerks' Hoard (4 by 4 m) can't fit its coin niche 1.5 m from its chest, so it has none.
+- Two headless test runs from 11:54 were still open 5 hours later (stuck); I closed them before running tests.
+
+**Fit check.** One Blender picture of the 1.5x doorway with the ring and lock face: the ring sits right on the stone arch.
