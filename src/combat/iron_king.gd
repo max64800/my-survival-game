@@ -412,7 +412,7 @@ func _land() -> void:
 	match what:
 		"slam": Sfx.play("hit_warhammer", at, 4.0, 0.7); Sfx.play("dig_rock", at, 2.0, 0.6)
 		"bash", "charge": Sfx.play("shell_clank", at, 2.0, 0.7)
-		"slash", "lunge", "rush": Sfx.play("hit_sword", at, 3.0, 0.75)
+		"slash", "lunge", "rush": Sfx.play("hit", at, 3.0, 0.75)  # (the plain "hit" is the sword landing)
 		_: Sfx.play("hit_axe_2h", at, 3.0, 0.75)
 	struck.emit(_o)
 	if _o.get("rings", false):
