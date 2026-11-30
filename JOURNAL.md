@@ -17941,3 +17941,21 @@ the sword goes into his head in the lunge's wind-up and after it. All logged und
   (stiff 0.14, drag 0.2, bend 7°, wind share 0.25).
 - The `verbose=1` test run didn't show my check numbers, so I used a short print for a moment (removed after).
 - The first read of the 3D page failed with a server error. The same read a moment later worked.
+
+
+## 2026-11-30 — King's Guard round 9 (F985): capes hang straight down
+
+**What we did**
+- The owner checked page v17: "still needs work on capes". Their green lines on guards 3 and 4 (side view) showed
+  the cape still following the shape of the back: in at the waist, out at the bottom. Claude asked (multiple
+  choice); the owner picked "it should drop straight down from the shoulders like a heavy cloth", guards 3 and 4 only.
+- Fix in `tools/asset_forge/builds/kings_guard.py` `hug_cloak`: each bit of cape used to sit just behind the widest
+  part of his back only 8 cm above it, so it dipped in at the waist. Now it sits behind the widest part anywhere from
+  its own height up to his shoulder blades (`HUG_HANG_FROM` = 0.95 m), so it falls in a straight line. The puff
+  (5 cm, 10 cm at the hem) stays on top of that.
+- Guards 3 and 4 rebuilt; side pictures checked (clear space behind the waist); `test_kings_guard` passes;
+  page re-recorded and republished as v18 (guards 3 and 4).
+
+**Mistakes and hurdles**
+- In round 8 I copied guard 1's gap (how far the cape sits off his back) but still let the cape follow the back's
+  curve. A gap alone was not enough: the owner wanted the cape's shape to change, not just its distance.

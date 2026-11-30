@@ -442,6 +442,7 @@ HUG_PUFF = 0.05  ## m behind his back from HUG_PUFF_LOW down (round 8: puffed of
 HUG_PUFF_TOP = 0.92  ## m: above this the cape lies HUG_GAP off (on his shoulders)...
 HUG_PUFF_LOW = 0.78  ## ...growing to HUG_PUFF by here
 HUG_ABOVE = 0.08  ## m: it drapes from the widest point this far above
+HUG_HANG_FROM = 0.95  ## m: ...and from the widest point up to here, his shoulder blades (round 9: hangs straight down)
 HUG_SMOOTH = 0.05  ## m: moves are averaged over this much cloth
 HUG_TOP = 1.05  ## m: above this the cloak stays as it was (at the collar)
 HUG_WRAP = 0.85  ## past his side the cloth turns forward this much per m out...
@@ -471,7 +472,15 @@ def hug_cloak(n="armor_chest_cloak"):
 	def back(x, z):
 		"""How far back (+y) his body reaches at (x, z): the most of a little patch above it."""
 		best = None
-		for zz in (z, z + HUG_ABOVE * 0.5, z + HUG_ABOVE):
+		# (round 9, owner Nov 30: "still needs work on capes": it followed his back, in at the waist, out at the
+		# bottom. It now drops straight down from the widest point anywhere between here and HUG_HANG_FROM, his
+		# shoulder blades, like a heavy cloth)
+		zs = [z, z + HUG_ABOVE * 0.5, z + HUG_ABOVE]
+		zz = z + 0.02
+		while zz < HUG_HANG_FROM:
+			zs.append(zz)
+			zz += 0.02
+		for zz in zs:
 			for xx in (x - 0.025, x, x + 0.025):
 				hit = bvh.ray_cast(Vector((xx, 1.0, zz)), Vector((0, -1, 0)), 2.0)
 				if hit[0] is not None and (best is None or hit[0].y > best):
