@@ -548,6 +548,8 @@ const EMBERDEEP := {
 	best = 140.0,
 	chase_out = true,
 	deadly = ["crucible_pit", "quench_channel"],
+	bites = {"slag_trough": 12.0},  # (the hot slag the push wall shoves you into: 12 every 2 s, never deadly; F982)
+	bite_say = "The hot slag burns!",
 	no_raising = true,
 	spaces = [
 		["entry", 36, 82, 40, 90, 0, 3.5],                 # the way in

@@ -105,6 +105,10 @@ const SWINGS := {
 		hit = 0.8, damage = 30.0, drop = 0.66, throw = 9.0, shoot = [Vector3(0, 2.75, 0), Vector3(0.3, 1.9, 0.3)]},
 	"dungeon/trap_pendulum_blade.glb": {pivot = Vector3(0, 5.35, 0), ball = Vector3(0, 0.85, 0), period = 4.2, max = 45.0,
 		hit = 0.55, half = 0.8, damage = 30.0, drop = 0.45, throw = 10.0, shoot = [Vector3(0, 3.1, 0), Vector3(0.3, 4.2, 0.3)]},
+	# Emberdeep's swinging crucible (F982): brim-full of glowing metal, across the Crucible Bridge, out over the pit.
+	# Shot, it drops onto the bridge (its bottom 0.78 m up: it lands flat).
+	"dungeon/trap_swing_crucible.glb": {pivot = Vector3(0, 5.35, 0), ball = Vector3(0, 1.15, 0), period = 4.4, max = 45.0,
+		hit = 0.75, damage = 30.0, drop = 0.76, throw = 10.0, shoot = [Vector3(0, 3.7, 0), Vector3(0.3, 3.0, 0.3)]},
 }
 ## The spiked flail (F984): its arm turns round the post, the spiked ball on its chain sweeps a ring round it.
 const FLAIL_PERIOD := 2.4     ## seconds for one turn
@@ -156,15 +160,16 @@ static func kind_of(p: Dictionary) -> String:
 	match String(p.model):
 		"dungeon/mine_lamp.glb":
 			return "lamp"
-		"dungeon/trap_cart.glb", "dungeon/trap_roll_boulder.glb", "dungeon/trap_roll_bell.glb":
+		"dungeon/trap_cart.glb", "dungeon/trap_roll_boulder.glb", "dungeon/trap_roll_bell.glb", "dungeon/trap_roll_anvil.glb":
 			return "cart" if p.has("path") else ""
 		"dungeon/rail_wedge.glb":
 			return "wedge" if String(p.get("role", "")) == "trap" else ""
-		"dungeon/trap_swing_boulder.glb", "dungeon/trap_swing_anvil.glb", "dungeon/trap_pendulum_blade.glb":
+		"dungeon/trap_swing_boulder.glb", "dungeon/trap_swing_anvil.glb", "dungeon/trap_pendulum_blade.glb", \
+				"dungeon/trap_swing_crucible.glb":
 			return "swing"
 		"dungeon/trap_spiked_flail.glb":
 			return "flail"
-		"dungeon/trap_tipping_brazier.glb":
+		"dungeon/trap_tipping_brazier.glb", "dungeon/trap_tipping_brazier_low.glb":
 			return "brazier"
 		"dungeon/trap_plank_drop.glb":
 			return "drop_bridge"
@@ -501,6 +506,9 @@ func _run_cart(id: int, th: Dictionary, delta: float, auth: GameAuthority) -> vo
 		Sfx.play("thud", th.pos, 6.0, 0.6)
 		if th.model == "dungeon/trap_roll_bell.glb":  # (Orrin's bell: it rings as it hits the landing's wall)
 			Sfx.play("parry_ring", th.pos, 6.0, 0.35, 60.0)
+		elif th.model == "dungeon/trap_roll_anvil.glb":  # (Emberdeep's anvil: iron on stone, a smith's clang)
+			Sfx.play("parry_ring", th.pos, 4.0, 0.5, 30.0)
+			Sfx.play("shell_clank", th.pos, 3.0, 0.5)
 		elif float(th.get("roll", 0.0)) <= 0.0:
 			Sfx.play("shell_clank", th.pos, 2.0, 0.6)
 		else:

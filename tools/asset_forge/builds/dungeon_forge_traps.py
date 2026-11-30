@@ -318,8 +318,7 @@ def coal_heap(c, r, n, mat_hot, mat_dark, seed):
 		o.location.z += (c[1] - 0.01) - (o.location.z + min(v.co.z for v in o.data.vertices))
 
 
-def trap_tipping_brazier():
-	ceil = 6.75
+def trap_tipping_brazier(ceil=6.75):
 	pin = BRAZIER_PIN
 	r = 0.58
 	f0 = meshes()
@@ -448,9 +447,179 @@ def trough_gear_teeth():
 		gear_piece((x, 0.0, z), r, a0, a1, yaw, J(8))
 
 
+# ================================================================ Emberdeep Forge (F982 step 2, Nov 30)
+#   trap_tipping_brazier_low  the brazier for a 4.5 m room (Soot Corridor): its chains 2.5 m shorter, the same pin
+#   trap_swing_crucible  (Crucible Bridge, 6 m high) the blade's ceiling yoke, a chain, an iron bail and a big clay
+#                        crucible brimming with glowing metal. Swings ACROSS (z) round CRUCIBLE_PIVOT, out over the pit.
+#                        Parts: "frame", "swing", "scrape" (a scorched stripe and cold splashes on the bridge under it)
+#   trap_roll_anvil      (Ingot Ramp) a giant anvil chained onto a heavy iron-banded oak trolley on four 0.15 m wheels
+#                        (MineTraps "cart": wheel0..3 spin round their own axles). Front (+z) = the horn.
+#   ember_anvil_ruts     two dark wheel ruts 1.32 m apart, 2 m long (along z), the clue down the ramp. One part
+#   molten_pool          a 2 x 2 m tile of glowing molten metal with dark cooling crust (the pit, the channel)
+#   slag_bed             a 2 x 2 m bed of hot slag lumps with glowing cracks (the Bellows Walk's trough: it burns)
+CRUCIBLE_PIVOT = (0.0, 5.35, 0.0)
+CRUCIBLE_MID = (0.0, 1.15, 0.0)
+ANVIL_GAUGE = 0.66
+
+
+def trap_tipping_brazier_low():
+	return trap_tipping_brazier(4.25)
+
+
+def trap_swing_crucible():
+	f0 = meshes()
+	py = CRUCIBLE_PIVOT[1]
+	ceil = 5.75
+	iron((0, ceil - 0.03, 0), (0.7, 0.08, 0.5), "dark")
+	for sx in (-1, 1):
+		for sz in (-1, 1):
+			rivet((sx * 0.28, ceil - 0.075, sz * 0.18), 0.022)
+		iron((sx * 0.17, (ceil - 0.06 + py - 0.08) / 2, 0), (0.06, ceil - 0.06 - py + 0.08 + 0.02, 0.18), "a")
+	kit.cylinder(0.04, 0.44, K.G((0, py, 0)), T("iron", "b"), rot=(0, 90, 0), verts=12)
+	for sx in (-1, 1):
+		kit.cylinder(0.065, 0.03, K.G((sx * 0.215, py, 0)), T("iron", "dark"), rot=(0, 90, 0), verts=10)
+	frame = meshes() - f0
+	s0 = meshes()
+	kit.ring(0.058, 0.02, K.G((0, py, 0)), T("iron", "dark"), rot=(0, 90, 0), seg=14)
+	bar_y = 2.05
+	vchain(0.0, 0.0, py - 0.05, bar_y + 0.02, major=0.07, minor=0.018)   # its last link round the bail's bar
+	r, rim = 0.46, 1.5
+	clay = T("brick", "dark")
+	bowl((0, rim, 0), r, 0.72, clay)                                     # the crucible (thick fired clay)
+	kit.ring(r + 0.01, 0.045, K.G((0, rim, 0)), T("brick", "a"), seg=24)   # its thick lip
+	kit.ring(r * 0.93, 0.03, K.G((0, rim - 0.34, 0)), T("iron", "dark"), seg=22)  # an iron band round its belly
+	K.blk((0, rim + 0.02, r + 0.06), (0.16, 0.07, 0.2), clay, bevel=0.02)   # the pouring spout (front, +z)
+	hot = kit.mat("fire_core", 0.0, rough=0.4, glow=3.0)
+	melt = S.boulder((0, rim - 0.08, 0), r - 0.05, 0.05, r - 0.05, m=hot, floor=-10.0)   # the molten metal, brim-full
+	melt["role"] = "glow"
+	for (x, z, s) in ((0.12, -0.1, 0.11), (-0.15, 0.12, 0.09), (0.05, 0.2, 0.07)):   # cooling crust floating on it
+		kit.gem(K.G((x, rim - 0.04, z)), (s, s, s * 0.35), kit.mat("charcoal", 0.1, rough=0.9), seed=int(s * 100))
+	for sx in (-1, 1):   # the bail: two iron straps from pins on its sides up to the bar
+		kit.cylinder(0.04, 0.1, K.G((sx * (r + 0.04), rim - 0.12, 0)), T("iron", "dark"), rot=(0, 90, 0), verts=8)
+		iron((sx * (r + 0.07), (rim - 0.16 + bar_y + 0.03) / 2, 0), (0.035, bar_y + 0.03 - rim + 0.16, 0.055), "a")
+	iron((0, bar_y, 0), (2 * (r + 0.09), 0.06, 0.07), "dark")   # the bar across the top
+	swing = meshes() - s0
+	c0 = meshes()
+	# the clue: a scorched stripe across the bridge under its path, and cold splashes of metal (1 cm up)
+	n = 18
+	verts, faces = [], []
+	for i in range(n + 1):
+		z = -2.0 + 4.0 * i / n
+		w = 0.55 + J(0.08)
+		verts += [(-w, 0.01, z), (w, 0.01, z)]
+	for i in range(n):
+		a = 2 * i
+		faces.append((a, a + 2, a + 3, a + 1))
+	sc = K.mesh(verts, faces, kit.mat("charcoal", 0.25, rough=0.95))
+	K.fix_normals(sc)
+	for (x, z, s) in ((0.3, -1.2, 0.12), (-0.25, 0.4, 0.15), (0.1, 1.5, 0.1), (-0.4, -0.5, 0.09)):
+		S.boulder((x, 0.02, z), s, 0.012, s * 0.8, m=T("iron", "b"), floor=0.011)["role"] = "slag"
+	scrape = meshes() - c0
+	return {"frame": frame, "swing": swing, "scrape": scrape}
+
+
+def trap_roll_anvil():
+	b0 = meshes()
+	dy0, dy1 = 0.3, 0.4
+	hx, hz = 0.58, 0.85
+	xs = [-hx + i * (2 * hx / 5) for i in range(6)]
+	for i in range(5):   # the deck: five thick oak boards along z
+		S.rough_board(xs[i] + 0.006, xs[i + 1] - 0.006, -hz, hz, dy0, dy1, chips=1)
+	for sz in (-1, 1):   # cross beams under it, iron-capped bumper logs front and back
+		K.blk((0, dy0 - 0.05, sz * 0.55), (2 * hx - 0.04, 0.1, 0.16), T("wood", "dark"), bevel=0.012)
+		S.hewn((-hx + 0.02, dy0 + 0.04, sz * (hz + 0.07)), (hx - 0.02, dy0 + 0.04 + J(0.004), sz * (hz + 0.07)), 0.075)
+		iron((0, dy0 + 0.04, sz * (hz + 0.145)), (2 * hx - 0.2, 0.1, 0.02), "dark")
+		kit.cylinder(0.03, 2 * ANVIL_GAUGE + 0.06, K.G((0.0, 0.15, sz * 0.55)), T("iron", "dark"), rot=(0, 90, 0), verts=10)
+		for sx in (-1, 1):
+			K.blk((sx * 0.45, 0.2, sz * 0.55), (0.1, 0.12, 0.14), T("wood", "dark"), bevel=0.01)   # the bearings
+	for sx in (-1, 1):   # iron bands round the deck's sides
+		iron((sx * (hx + 0.005), dy0 + 0.05, 0), (0.02, 0.07, 2 * hz + 0.02), "dark")
+	top = anvil((0, dy1 + 0.55 * 2.0 / 2 - 0.005, 0), 2.0)   # the giant anvil (its feet 0.5 cm into the deck)
+	for sz in (-1, 1):   # chained down at both ends: an iron strap over its feet into the deck
+		iron((0, dy1 + 0.1, sz * 0.36), (1.06, 0.05, 0.08), "dark")
+		for sx in (-1, 1):
+			iron((sx * 0.53, dy1 + 0.04, sz * 0.36), (0.05, 0.13, 0.08), "dark")
+			rivet((sx * 0.53, dy1 + 0.02, sz * 0.36 + sz * 0.045), 0.016)
+	body = meshes() - b0
+	groups = {"body": body}
+	k = 0
+	for z in (-0.55, 0.55):
+		for x in (-ANVIL_GAUGE, ANVIL_GAUGE):
+			before = meshes()
+			kit.cylinder(0.15, 0.08, K.G((x, 0.15, z)), T("iron", "dark"), rot=(0, 90, 0), verts=16, bevel=0.008)
+			kit.cylinder(0.07, 0.11, K.G((x, 0.15, z)), T("iron", "a"), rot=(0, 90, 0), verts=10, bevel=0.004)  # the hub
+			for s in range(4):
+				a = s * math.pi / 4
+				K.blk((x + math.copysign(0.043, x), 0.15, z), (0.012, 0.25, 0.03), T("iron", "a"), bevel=0.003, rx=math.degrees(a))
+			groups[f"wheel{k}"] = meshes() - before
+			k += 1
+	return groups
+
+
+def ember_anvil_ruts():
+	for sx in (-1, 1):
+		x = sx * ANVIL_GAUGE
+		n = 10
+		verts, faces = [], []
+		for i in range(n + 1):
+			z = -1.0 + 2.0 * i / n
+			w = 0.07 + J(0.015)
+			verts += [(x - w + J(0.01), 0.01, z), (x + w + J(0.01), 0.01, z)]
+		for i in range(n):
+			a = 2 * i
+			faces.append((a, a + 2, a + 3, a + 1))
+		o = K.mesh(verts, faces, kit.mat("charcoal", 0.1, rough=0.95))
+		K.fix_normals(o)
+		for k in range(3):   # bright scratches in the rut (2 mm higher)
+			z0 = -0.9 + k * 0.65 + J(0.1)
+			K.blk((x + J(0.03), 0.013, z0 + 0.15), (0.012, 0.004, 0.3), T("iron", "b"), bevel=0.0)
+
+
+def molten_pool():
+	n = 8
+	verts, faces = [], []
+	for j in range(n + 1):
+		for i in range(n + 1):
+			x, z = -1.0 + 2.0 * i / n, -1.0 + 2.0 * j / n
+			edge = i in (0, n) or j in (0, n)
+			verts.append((x, 0.05 + (0.0 if edge else J(0.025)), z))
+	for j in range(n):
+		for i in range(n):
+			a = j * (n + 1) + i
+			faces.append((a, a + n + 1, a + n + 2, a + 1))
+	o = K.mesh(verts, faces, kit.mat("fire_core", 0.0, rough=0.35, glow=3.0))
+	K.fix_normals(o)
+	o["role"] = "glow"
+	K.rng.seed(5)
+	for _ in range(7):   # dark crust plates drifting on it (each well inside the tile)
+		x, z = K.rng.uniform(-0.7, 0.7), K.rng.uniform(-0.7, 0.7)
+		s = K.rng.uniform(0.12, 0.25)
+		S.boulder((x, 0.06, z), s, 0.03, s * K.rng.uniform(0.6, 1.0), m=kit.mat("charcoal", 0.05, rough=0.9), floor=0.03)["role"] = "slag"
+	for _ in range(5):   # orange-hot ones, just cooling
+		x, z = K.rng.uniform(-0.75, 0.75), K.rng.uniform(-0.75, 0.75)
+		s = K.rng.uniform(0.07, 0.12)
+		S.boulder((x, 0.065, z), s, 0.025, s, m=kit.mat("ember", 0.0, rough=0.6, glow=2.0), floor=0.035)["role"] = "slag"
+
+
+def slag_bed():
+	hot = kit.mat("ember", 0.1, rough=0.6, glow=2.2)
+	for i in range(9):   # the slag lumps, black and glassy, each with glowing bits sunk into its top
+		x, z = -0.66 + (i % 3) * 0.66 + J(0.1), -0.66 + (i // 3) * 0.66 + J(0.1)
+		o = S.boulder((x, 0.05, z), K.rng.uniform(0.26, 0.34), K.rng.uniform(0.06, 0.1), K.rng.uniform(0.26, 0.34),
+			m=kit.mat("charcoal", K.rng.uniform(-0.05, 0.1), rough=0.5), floor=0.0)
+		o["role"] = "slag"
+		top = o.location.z + max(v.co.z for v in o.data.vertices)
+		for k in range(2):
+			s_ = K.rng.uniform(0.04, 0.06)
+			kit.gem(K.G((x + J(0.06), top - 0.035, z + J(0.06))), (s_, s_, s_ * 0.6), hot, seed=13 + 2 * i + k)
+
+
 BUILDS = {"trap_swing_anvil": trap_swing_anvil, "trap_pendulum_blade": trap_pendulum_blade,
 	"trap_spiked_flail": trap_spiked_flail, "trap_tipping_brazier": trap_tipping_brazier,
-	"trap_plank_drop": trap_plank_drop, "trough_gear_teeth": trough_gear_teeth}
+	"trap_plank_drop": trap_plank_drop, "trough_gear_teeth": trough_gear_teeth,
+	"trap_tipping_brazier_low": trap_tipping_brazier_low, "trap_swing_crucible": trap_swing_crucible,
+	"trap_roll_anvil": trap_roll_anvil, "ember_anvil_ruts": ember_anvil_ruts, "molten_pool": molten_pool,
+	"slag_bed": slag_bed}
 
 if __name__ == "__main__":
 	for name, fn in BUILDS.items():

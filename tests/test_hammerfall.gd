@@ -507,7 +507,7 @@ func test_the_drop_plank_becomes_the_bridge() -> void:
 	check(not _blocked(db, over), "standing up: no way across yet")
 	db.request_hit(1, id, true)
 	check(db.is_broken(id), "a bolt in its chain lets it go")
-	db.mine._drop_plank(db.things[id], 1.0)
+	await tree.create_timer(MineTraps.PLANK_FALL + 0.2).timeout  # (the fall takes 0.8 s)
 	await tree.physics_frame
 	await tree.physics_frame
 	check(_blocked(db, over), "fallen, it is the bridge over the channel")

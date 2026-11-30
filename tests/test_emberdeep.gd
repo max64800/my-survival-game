@@ -281,7 +281,200 @@ func test_only_the_pit_and_the_channel_kill() -> void:
 	await tree.physics_frame
 	check(_blocked(db, DungeonMap.to_world(d, Vector3(37.0, 0.05, 28.0))), "the bridge has a floor")
 	check(not _blocked(db, DungeonMap.to_world(d, Vector3(37.0, -0.5, 23.0))), "no floor beside the bridge (the pit)")
-	check(_blocked(db, DungeonMap.to_world(d, Vector3(21.0, DungeonMap.COOL + 0.05, 49.0))), "the plank bridge over the channel")
+	check(not _blocked(db, DungeonMap.to_world(d, Vector3(21.0, DungeonMap.COOL + 0.05, 49.0))), "no plank across until you shoot it down")
 	check(not _blocked(db, DungeonMap.to_world(d, Vector3(21.0, DungeonMap.COOL - 0.5, 45.0))), "the channel is open beside it")
+	r.root.free()
+
+
+# ---------------------------------------------------------------- step 2: the forge traps (F982)
+
+func _all(db: DungeonBuild, model: String) -> Array:
+	return db.things.keys().filter(func(id): return String(db.things[id].model) == "dungeon/" + model + ".glb")
+
+
+## The forge traps are all in the plan, each in its own room.
+func test_the_forge_traps_are_placed() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	for want in [["trap_roll_anvil", 1, "ingot_ramp"], ["trap_swing_crucible", 1, "crucible_bridge"],
+			["trap_swing_anvil", 3, "hammer_row"], ["trap_tipping_brazier_low", 3, "soot_corridor"],
+			["trap_tipping_brazier", 2, "furnace_gallery"], ["trap_plank_drop", 1, "quench_hall"],
+			["trap_push_wall_stone", 2, "bellows_walk"]]:
+		var ids := _all(db, want[0])
+		check_eq(ids.size(), want[1], "%d %s" % [want[1], want[0]])
+		for id in ids:
+			var o: Vector3 = (db.things[id].xform as Transform3D).origin
+			var inward := Vector3(1, 0, 0) * 0.6 if want[0] == "trap_push_wall_stone" else Vector3.ZERO
+			check_eq(DungeonMap.space_at(d, o + inward + Vector3.UP * 0.5), want[2], "a %s in the %s" % [want[0], want[2]])
+	for id in _all(db, "trap_push_wall_stone"):
+		check_eq(String(db.things[id].kind), "push", "the Bellows Walk's push walls shove")
+	for id in _all(db, "trap_tipping_brazier_low"):
+		check_eq(String(db.things[id].kind), "brazier", "the Soot Corridor's low braziers tip")
+	var props: Array = DungeonBuild.load_plan(ID).props
+	var count := func(model: String) -> int: return props.filter(func(p): return String(p.model) == model).size()
+	check_eq(count.call("dungeon/slag_bed.glb"), 5, "hot slag all along the trough")
+	check_eq(count.call("dungeon/ember_anvil_ruts.glb"), 5, "wheel ruts down the ramp (the clue)")
+	check_eq(count.call("dungeon/trap_spikes.glb"), 0, "no stand-in spikes left in the pit")
+	check(count.call("dungeon/molten_pool.glb") >= 20, "glowing metal in the pit and the channel")
+	for m in ["slag_bed", "molten_pool", "ember_anvil_ruts"]:
+		check("dungeon/%s.glb" % m in DungeonBuild.NO_BODY, "%s has no body" % m)
+	r.root.free()
+
+
+## A swinging thing hits whoever stands where it swings; a bolt in its chain drops it for good.
+func _swing_hits_and_drops(model: String) -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var ps: GameAuthority.PlayerState = r.ps
+	var ids := _all(db, model)
+	check(ids.size() >= 1, "a %s" % model)
+	if ids.is_empty():
+		r.root.free()
+		return
+	if ids.size() >= 2:
+		check(float(db.things[ids[0]].phase) != float(db.things[ids[1]].phase), "they swing out of step")
+	var id: int = ids[0]
+	var th: Dictionary = db.things[id]
+	var mid := db.mine.ball_at(th, 0.0)
+	check(db.mine.swing_touches(th, 0.0, mid), "hanging straight down it fills its own middle")
+	check(not db.mine.swing_touches(th, float(th.sw.max), mid), "swung out, the middle is clear (time your run)")
+	var ball := db.mine.ball_at(th, MineTraps.swing_angle_of(th, Time.get_unix_time_from_system()))
+	(r.player as Node3D).global_position = ball + Vector3.DOWN * 0.9
+	var hp0: float = ps.vitals.health
+	db.mine.step(0.0)
+	check(ps.vitals.health < hp0, "standing where it swings: it hits you (%.0f)" % (hp0 - ps.vitals.health))
+	db.request_hit(1, id, true)
+	check(db.is_broken(id), "a bolt in its chain drops it")
+	ps.vitals.health = hp0
+	db.mine._swing_hit.clear()
+	db.mine.step(0.5)
+	check_eq(ps.vitals.health, hp0, "fallen, it hurts nobody")
+	r.root.free()
+
+
+func test_the_hammer_row_anvils() -> void:
+	_swing_hits_and_drops("trap_swing_anvil")
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	for id in _all(db, "trap_swing_anvil"):
+		var th: Dictionary = db.things[id]
+		var up := DungeonMap.to_local(r.d, db.mine.ball_at(th, 0.0)).y - DungeonMap.COOL
+		check(up > 0.7 and up < 1.7, "an anvil swings chest high (%.2f)" % up)
+		for side in [-1.0, 1.0]:
+			var out := db.mine.ball_at(th, side * float(th.sw.max))
+			check_eq(DungeonMap.space_at(r.d, out), "hammer_row", "swung out it stays in the row (%s)" % DungeonMap.to_local(r.d, out))
+	r.root.free()
+
+
+## The crucible swings across the bridge and out over the pit on both sides.
+func test_the_crucible_sweeps_the_bridge() -> void:
+	_swing_hits_and_drops("trap_swing_crucible")
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var th: Dictionary = db.things[_all(db, "trap_swing_crucible")[0]]
+	var on_bridge := DungeonMap.to_world(r.d, Vector3(37.0, 0.25 + 0.9, 28.0))
+	check(db.mine.swing_touches(th, 0.0, on_bridge), "it sweeps a dwarf on the bridge")
+	for side in [-1.0, 1.0]:
+		var out := DungeonMap.to_local(r.d, db.mine.ball_at(th, side * float(th.sw.max)))
+		check(out.z < 26.2 or out.z > 29.8, "swung out it hangs over the pit (z %.1f)" % out.z)
+	r.root.free()
+
+
+## Step onto the Ingot Ramp: the anvil rolls west down it and flattens you; in the alcove it rolls past.
+func test_the_anvil_rolls_down_the_ramp() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var id: int = _all(db, "trap_roll_anvil")[0]
+	check_eq(MineTraps.kind_of(db.things[id]), "cart", "it rolls like a cart")
+	var F := 0.25
+	db.mine.host_check(r.auth, 1, DungeonMap.to_world(d, Vector3(22.0, F, 32.0)), 0.1)
+	check(not db.is_broken(id), "in the alcove: it stays")
+	var hp0: float = r.ps.vitals.health
+	(r.player as Node3D).global_position = DungeonMap.to_world(d, Vector3(21.0, F, 28.0))
+	db.mine.host_check(r.auth, 1, (r.player as Node3D).global_position, 0.1)
+	check(db.is_broken(id), "on the ramp: it comes")
+	for i in 60:
+		db.mine.step(0.1)
+	check(r.ps.vitals.health < hp0, "it flattens you on the ramp (%.0f -> %.0f)" % [hp0, r.ps.vitals.health])
+	var q := DungeonMap.to_local(d, db.things[id].pos)
+	check(absf(q.x - 18.2) < 0.2 and absf(q.z - 28.0) < 0.2, "it stops at the ramp's west end (%s)" % q)
+	r.root.free()
+
+
+func test_the_alcove_is_safe_from_the_anvil() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var F := 0.25
+	var hp0: float = r.ps.vitals.health
+	db.mine.host_check(r.auth, 1, DungeonMap.to_world(d, Vector3(21.0, F, 28.0)), 0.1)
+	(r.player as Node3D).global_position = DungeonMap.to_world(d, Vector3(22.0, F, 31.5))  # ducked into the alcove
+	for i in 60:
+		db.mine.step(0.1)
+	check_eq(r.ps.vitals.health, hp0, "in the alcove it rolls past you")
+	r.root.free()
+
+
+## Walk under a low brazier: it creaks, then tips its coals into the corridor; standing in them burns.
+func test_the_low_braziers_tip() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var ps: GameAuthority.PlayerState = r.ps
+	var id: int = _all(db, "trap_tipping_brazier_low")[0]
+	var th: Dictionary = db.things[id]
+	var under: Vector3 = (th.xform as Transform3D).origin
+	var far := under + Vector3(5, 0, 5)
+	db.mine.host_check(r.auth, 1, far, 0.1)
+	check(float(th.tip_at) < 0.0, "far off: it stays still")
+	db.mine.host_check(r.auth, 1, under, 0.1)
+	check(float(th.tip_at) >= 0.0 and not db.is_broken(id), "under it: it creaks first (the warning)")
+	db.mine.step(MineTraps.BRAZIER_WAIT + 0.05)
+	db.mine.host_check(r.auth, 1, far, 0.1)
+	check(db.is_broken(id), "then it tips")
+	var spill := db.mine.brazier_spill(th)
+	check_eq(DungeonMap.space_at(r.d, spill + Vector3.UP * 0.5), "soot_corridor", "the coals land in the corridor")
+	var hp0: float = ps.vitals.health
+	db.mine.step(0.6)
+	db.mine.host_check(r.auth, 1, spill, 0.1)
+	check(ps.vitals.health < hp0, "standing in the coals burns (%.0f)" % (hp0 - ps.vitals.health))
+	r.root.free()
+
+
+## The plank stands on the west bank of the molten channel; a bolt in its chain drops it across as the bridge.
+func test_the_drop_plank_becomes_the_bridge() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var id: int = _all(db, "trap_plank_drop")[0]
+	var over := DungeonMap.to_world(d, Vector3(21.5, DungeonMap.COOL + 0.05, 49.0))
+	await tree.physics_frame
+	await tree.physics_frame
+	check(not _blocked(db, over), "standing up: no way across yet")
+	db.request_hit(1, id, true)
+	check(db.is_broken(id), "a bolt in its chain lets it go")
+	await tree.create_timer(MineTraps.PLANK_FALL + 0.2).timeout  # (the fall takes 0.8 s)
+	await tree.physics_frame
+	await tree.physics_frame
+	check(_blocked(db, over), "fallen, it is the bridge over the channel")
+	r.root.free()
+
+
+## The Bellows Walk's trough: the hot slag burns (12, every 2 s), never kills; the walk beside it is safe.
+func test_the_slag_trough_burns() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var ps: GameAuthority.PlayerState = r.ps
+	var inside := DungeonMap.to_world(d, Vector3(5.0, -1.0 + 0.25, 53.0))
+	check_eq(DungeonBuild.biting_space(d, inside), "slag_trough", "the trough floor burns")
+	check_eq(DungeonBuild.biting_space(d, DungeonMap.to_world(d, Vector3(2.0, 0.25, 53.0))), "", "the walk beside it does not")
+	check_eq(DungeonBuild.deadly_space(d, inside), "", "it never kills")
+	var hp0: float = ps.vitals.health
+	db._check_bites(r.auth, 1, inside)
+	check_eq(ps.vitals.health, hp0 - 12.0, "a burn: 12")
+	db._check_bites(r.auth, 1, inside)
+	check_eq(ps.vitals.health, hp0 - 12.0, "not again straight away")
 	r.root.free()
 

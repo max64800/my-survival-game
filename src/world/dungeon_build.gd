@@ -99,6 +99,9 @@ const BOXES := {
 	"dungeon/trap_spiked_flail.glb": [[Vector3(0, 1.0, 0), Vector3(0.5, 2.0, 0.5)], [Vector3(0, 0.09, 0), Vector3(0.9, 0.22, 0.9)]],
 	"dungeon/trap_tipping_brazier.glb": [[Vector3(0, 4.65, 0), Vector3(1.5, 4.2, 1.3)]],
 	"dungeon/trap_plank_drop.glb": [[Vector3(0, 5.0, -1.35), Vector3(0.3, 1.4, 1.4)]],
+	# Emberdeep's (F982): the low brazier's chains and bowl (2.55-4.25 m up), the crucible's ceiling yoke.
+	"dungeon/trap_tipping_brazier_low.glb": [[Vector3(0, 3.4, 0), Vector3(1.5, 1.7, 1.3)]],
+	"dungeon/trap_swing_crucible.glb": [[Vector3(0, 5.55, 0), Vector3(0.7, 0.4, 0.5)]],
 	"dungeon/trap_chest_spikes.glb": [[Vector3(0, 0.125, 0), Vector3(2, 0.25, 4)]],
 	"dungeon/mine_lamp.glb": [[Vector3(0, 0.2, 0.25), Vector3(0.3, 0.45, 0.45)]],  # (E aims at it)
 	# Old Pell's working dart plate (thin: you walk onto it; a bolt can hit it). Mossgate's plates have no body.
@@ -142,6 +145,7 @@ const BOXES := {
 ## Things you walk through (small, up high, or traps whose moves come later).
 const NO_BODY := ["decor/furn_wall_torch_iron.glb", "dungeon/trap_dart_plate.glb", "dungeon/chain_hanging.glb",
 	"dungeon/trough_gear_teeth.glb",  # (Hammerfall's gear trough: you walk over the broken teeth, and they bite)
+	"dungeon/slag_bed.glb", "dungeon/molten_pool.glb", "dungeon/ember_anvil_ruts.glb",  # (Emberdeep: hot floors, ruts)
 	"dungeon/recipe_scroll.glb", "treasure/tr_coins_wide.glb", "treasure/tr_chalice.glb",
 	"decor/fossil_plaque.glb", "decor/rune_shield.glb",
 	"build/ruin_rubble__cut_stone.glb", "dungeon/recipe_stand.glb", "dungeon/recipe_stand_stone.glb", "dungeon/rail_wedge.glb",
@@ -1178,7 +1182,7 @@ func _check_bites(auth: GameAuthority, pid: int, p: Vector3) -> void:
 			_bit_at[pid] = _clock
 			print("DUNGEON %s: player %d bitten in the %s" % [d.id, pid, where])
 			auth.hurt(pid, float(d.map.bites[where]))
-			auth.tell(pid, "The broken gear teeth bite!")
+			auth.tell(pid, String(d.map.get("bite_say", "The broken gear teeth bite!")))
 			return
 
 
