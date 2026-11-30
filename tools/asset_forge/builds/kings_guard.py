@@ -514,6 +514,41 @@ def hug_cloak(n="armor_chest_cloak"):
 	log("hug cloak: most moved", round(moved, 3))
 
 
+CAPE_MOVE = {"thigh_r": "pelvis", "thigh_l": "pelvis", "calf_r": "pelvis", "calf_l": "pelvis",
+	"upperarm_r": "clavicle_r", "upperarm_l": "clavicle_l", "lowerarm_r": "clavicle_r", "lowerarm_l": "clavicle_l"}
+
+
+def cape_free(n="armor_chest_cloak"):
+	"""Round 5 (owner, Nov 30): guard 4's cape "sticks to his right leg at the back" and guard 3's pokes out at his
+	shoulder. The king's cloak follows his thighs (about a sixth of its lower half) and a little of his upper arms, so
+	when a guard runs or swings, the cloth is dragged along with the leg or lifted off the shoulder. Its leg and arm
+	pull goes to his hips and collar bones instead: it hangs from his back and sways with his body only."""
+	o = A.get(n)
+	if o is None:
+		return
+	g = {vg.index: vg.name for vg in o.vertex_groups}
+	for to in set(CAPE_MOVE.values()):
+		if o.vertex_groups.get(to) is None:
+			o.vertex_groups.new(name=to)
+	moved = 0
+	for v in o.data.vertices:
+		shift = {}
+		for e in v.groups:
+			to = CAPE_MOVE.get(g.get(e.group, ""))
+			if to and e.weight > 0.0:
+				shift[to] = shift.get(to, 0.0) + e.weight
+				e.weight = 0.0
+		for to, w in shift.items():
+			vg = o.vertex_groups[to]
+			try:
+				w += vg.weight(v.index)
+			except RuntimeError:
+				pass
+			vg.add([v.index], w, "REPLACE")
+			moved += 1
+	log("cape free: points moved off legs/arms", moved)
+
+
 def crest(seed):
 	"""Guard 4's tall fan crest: seven chunky iron fins fanned front-to-back on the helmet's top, set 1 cm into it."""
 	o = A["armor_head_plate"]
@@ -611,6 +646,7 @@ elif G == 3:  # two-handed axe: bare dried right arm
 	shorten_beard(0.88, 3)
 	tatter("armor_chest_cloak", 3, 7, 0.2, 0.08, 0.025)  # (round 2, owner: his cape looked broken; gentler rips)
 	hug_cloak()  # (round 4, owner: it stood off his back in stiff steps, with gaps)
+	cape_free()  # (round 5, owner: it followed his leg and stuck out at his shoulder)
 	tatter("armor_chest_banner", 3, 30, 0.45, 0.08, 0.06)
 	rust_patches(3, 0.04)
 else:  # spear: tall fan crest, a side hole in the helmet
@@ -623,6 +659,7 @@ else:  # spear: tall fan crest, a side hole in the helmet
 	shorten_beard(0.66, 4)
 	tatter("armor_chest_cloak", 4, 11, 0.15, 0.1, 0.07)
 	hug_cloak()  # (round 4, owner: it stood off his back in stiff steps, with gaps)
+	cape_free()  # (round 5, owner: it followed his leg and stuck out at his shoulder)
 	tatter("armor_legs_apron", 4, 12, 0.1, 0.05, 0.04)
 	tatter("armor_chest_banner", 4, 20, 0.4, 0.06, 0.05)
 	rust_patches(4, 0.06)

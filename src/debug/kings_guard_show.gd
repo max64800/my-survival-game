@@ -130,8 +130,18 @@ func _save_moves() -> void:
 				dm.attack(_secs(g, false, step), false, step))
 	# the sword guard's hits as one combo: each hit starts the moment the one before it ends
 	var done := {}
+	_wait.clear()
 	var combo := func(dm: DwarfModel, g: int) -> void:
-		if not _moves(g).get("combo", false) or dm.swinging or done.get(g, 0) >= _lights(g):
+		if not _moves(g).get("combo", false) or done.get(g, 0) >= _lights(g):
+			return
+		if dm.swinging:
+			var pause: Array = _moves(g).get("pause", [])
+			var i: int = done.get(g, 0) - 1
+			_wait[g] = float(pause[i]) if i >= 0 and i < pause.size() else 0.0
+			return
+		if _wait.get(g, 0.0) > 0.0:
+			_wait[g] = float(_wait[g]) - get_process_delta_time()
+			dm.set_motion(0.0, true, false)
 			return
 		dm.attack(_secs(g, false, done.get(g, 0)), false, done.get(g, 0))
 		done[g] = done.get(g, 0) + 1
@@ -222,6 +232,7 @@ func _secs(g: int, heavy: bool, step: int) -> float:
 var _last := {}
 var _held := {}  # guard -> {held mesh -> its place on its hand bone this frame} (the grip moves every frame)
 var _recw := {}  # guard -> {move name -> [those, per frame]}
+var _wait := {}  # guard -> seconds still to wait before his next combo hit (KingsGuard.MOVES pause): still recording
 
 
 func _keep_bones(g: KingsGuard) -> void:
@@ -283,7 +294,7 @@ func _record(move: String, secs: float, start: Callable, each := false) -> void:
 	while true:
 		var busy := false
 		for g in who:
-			if secs > 0.0 or g.dm.swinging:
+			if secs > 0.0 or g.dm.swinging or _wait.get(g.guard, 0.0) > 0.0:
 				busy = true
 		if (secs > 0.0 and t > secs) or (secs <= 0.0 and (not busy or t > 8.0)):
 			break

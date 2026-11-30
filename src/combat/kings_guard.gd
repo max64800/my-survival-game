@@ -23,22 +23,27 @@ const ARMS := {
 }
 
 ## (round 4, owner Nov 30: round 3's 0.5 rad / 7 cm left it "much too far off his arm": back in snug to the forearm)
-const SHIELD_TILT := 0.4  ## rad, the shield's top tipped out from his forearm (round its bottom-centre)
-const SHIELD_OUT := 0.03  ## m, the shield pushed out off his forearm
+const SHIELD_TILT := 0.16  ## rad, the shield's top tipped out from his forearm (round his hand, SHIELD_PIVOT up it)
+const SHIELD_PIVOT := 0.34  ## m up the shield from its bottom rim: where his hand holds it
+const SHIELD_OUT := 0.0  ## m, the shield pushed out off his forearm
 
 ## Each guard's own moves (round 3, owner Nov 29, on the 3D page). attacks: weapon -> [[light hits, in combo order],
 ## heavy] (DwarfRig.ATTACKS names, read before the player's); walks: false = he only runs; blocks: raises his shield;
-## combo: his light hits always come as one 1-2-3 chain; stance: his great-weapon stance (DwarfRig.great_stance);
+## combo: his light hits always come as one 1-2-3 chain; pause: seconds he waits after combo hit 1, 2..; stance: his great-weapon stance (DwarfRig.great_stance);
 ## keep: extra room between his handle and his skin (his plate is thick: DwarfFist.keep_extra).
 const MOVES := {
 	# shield + mace: only Attack 1 and Attack 3 of the mace's four, as one combo (round 4), and his shield up to block
 	1: {attacks = {"mace": [["mace_1", "mace_3"], "smash"]}, walks = false, blocks = true, combo = true},
 	# sword: the sword's three hits as one combo, never blocks
-	2: {attacks = {"sword": [["ual_1", "ual_2", "ual_3"], "ual_heavy"]}, walks = false, blocks = false, combo = true},
-	# two-handed axe: a real two-handed ready hold (both fists on the handle across his front, the head up by his right
-	# shoulder, the blade forward), then the overhead chop, the side cleave and the heavy spin
-	3: {attacks = {"axe_2h": [["great_chop", "great_slice"], "great_spin"]}, walks = true, blocks = false,
-		stance = {pose = ["Stance", 0.0], handle = Vector3(-0.45, 0.8, 0.4)}, keep = 0.06},
+	# (round 5, owner Nov 30: straight from hit 1 into hit 2 his sword passed through his head and body: a short
+	# pause after hit 1, so hit 2 starts from his ready pose)
+	2: {attacks = {"sword": [["ual_1", "ual_2", "ual_3"], "ual_heavy"]}, walks = false, blocks = false, combo = true,
+		pause = [0.35]},
+	# two-handed axe: exactly the player's great axe (round 5, owner Nov 30: "we already have this animation on the
+	# playable dwarf, just copy it"): his ready hold, the chop, and the spin for the heavy. Round 3's own stance, the
+	# maul's side swing and 6 cm of extra handle room lifted his hands to his shoulders and 15-27 cm behind his chest
+	# in the wind-up (measured against a bare dwarf with the player's moves); the player's keep their hands in front.
+	3: {attacks = {"axe_2h": [["great_chop"], "great_spin"]}, walks = true, blocks = false},
 	# spear: exactly the player's spear (round 4, owner Nov 30): one hand, two thrusts and the spin (DwarfRig.ATTACKS)
 	4: {attacks = {"spear": [["stab", "stab", "ual_heavy"], "stab"]}, walks = true, blocks = false},
 }
@@ -103,7 +108,7 @@ func _dress() -> void:
 			elif nm.contains("torso") and guard == 2:
 				# (round 4, owner Nov 30: with no beard, "the pale dried neck lump under his skull doesn't join his head
 				# and is too big for the skeleton": the dwarf's thick neck filled his open collar. Dried thin and dark.)
-				_thin_arm(mi, rig.skeleton, NECK_BONES, NECK_THIN, NECK_DARK)
+				_thin_neck(mi, NECK_THIN, NECK_DARK)
 				mi.material_override = _skin_mat(GT + "dried_torso_col.jpg")
 				mi.material_override.vertex_color_use_as_albedo = true
 			elif nm.contains("torso"):
@@ -142,8 +147,12 @@ func _swap_model(g: Node3D, id: String) -> void:
 		own.transform = (old as Node3D).transform
 		if id == "kingsguard_shield":
 			# (round 2, owner Nov 29: its top rim sat inside his shoulder plate, the Iron King's old problem: the
-			# shield's top tips out away from his arm, and the whole shield sits a little further out)
-			own.transform *= Transform3D(Basis(Vector3.RIGHT, SHIELD_TILT), Vector3(0, 0, SHIELD_OUT))
+			# shield's top tips out away from his arm. Round 5, owner Nov 30: "too far from his hand": tipped round
+			# its bottom rim by 0.4 and pushed 3 cm out, it stood 27 cm off his hand (the player's sits 6 cm off).
+			# Now it tips a little round his hand, so it stays on his forearm and only the top leans out.)
+			var up := Vector3(0, SHIELD_PIVOT, 0)
+			own.transform *= Transform3D(Basis.IDENTITY, up + Vector3(0, 0, SHIELD_OUT)) \
+				* Transform3D(Basis(Vector3.RIGHT, SHIELD_TILT), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -up)
 		own.set_meta("guard_own", true)
 		old.get_parent().add_child(own)
 		for mi: MeshInstance3D in own.find_children("*", "MeshInstance3D", true, false):
@@ -155,9 +164,14 @@ func _swap_model(g: Node3D, id: String) -> void:
 const ARM_BONES := ["upperarm_r", "lowerarm_r", "hand_r"]
 const ARM_THIN := 0.62  ## the bare arm's skin pulled in to this much of its thickness (dried to the bone)
 const ARM_DARK := 0.55  ## and painted this much darker
-const NECK_BONES := ["neck_01", "Head"]  ## guard 2's neck line, up to his skull (round 4)
-const NECK_THIN := 0.45  ## his neck pulled in to this much of the dwarf's
-const NECK_DARK := 0.45  ## and darker, like his skull
+const NECK_THIN := 0.35  ## his neck pulled in to this much of the dwarf's
+const NECK_DARK := 0.3  ## and darker, like his skull
+## (round 5, owner Nov 30: "his neck still needs work". Round 4 thinned the points that follow his neck bones, but the
+## pale lump under his jaw is the top of the dwarf's torso, which follows only his chest: nothing changed. Now the
+## torso's top is found by height instead.)
+const NECK_CUT := 0.08  ## the top this much of the torso's height is his neck stub
+const NECK_BLEND := 0.03  ## and the squeeze fades in over this much below it (no step at the collar)
+const NECK_WIDE := 0.2  ## points further out than this much of the torso's width are his shoulders: left alone
 
 
 ## Guard 3's bare right arm (his shoulder plate and glove are gone), and guard 2's neck: pull its skin in toward the
@@ -212,6 +226,50 @@ static func _thin_arm(mi: MeshInstance3D, sk: Skeleton3D, bone_names: Array, thi
 						bd = p.distance_squared_to(q)
 						best = q
 				vs[v] = p.lerp(best, (1.0 - thin) * w)
+				cols[v] = Color.WHITE.lerp(Color(dark, dark * 0.95, dark * 0.9), w)
+		arr[Mesh.ARRAY_VERTEX] = vs
+		arr[Mesh.ARRAY_COLOR] = cols
+		var flags := src.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+		out.add_surface_from_arrays(src.surface_get_primitive_type(s), arr, src.surface_get_blend_shape_arrays(s), {}, flags)
+		out.surface_set_material(s, src.surface_get_material(s))
+	mi.mesh = out
+
+
+## Guard 2's neck: the top NECK_CUT of the torso (the dwarf's thick neck stub) squeezed toward its middle line to
+## `thin` of its width and darkened to `dark`, fading in over NECK_BLEND so it joins his chest smoothly.
+static func _thin_neck(mi: MeshInstance3D, thin: float, dark: float) -> void:
+	var src := mi.mesh as ArrayMesh
+	if src == null:
+		return
+	var box := src.get_aabb()
+	var y1 := box.end.y - NECK_CUT * box.size.y  # (the squeeze is full from here up)
+	var y0 := y1 - NECK_BLEND * box.size.y
+	var out := ArrayMesh.new()
+	out.blend_shape_mode = src.blend_shape_mode
+	for i in src.get_blend_shape_count():
+		out.add_blend_shape(src.get_blend_shape_name(i))
+	for s in src.get_surface_count():
+		var arr := src.surface_get_arrays(s)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var cols := PackedColorArray()
+		cols.resize(vs.size())
+		cols.fill(Color.WHITE)
+		var reach := NECK_WIDE * box.size.x
+		var mid := Vector2.ZERO  # (the stub's middle line, x and z)
+		var n := 0
+		for p in vs:
+			if p.y > y1:
+				mid += Vector2(p.x, p.z)
+				n += 1
+		if n > 0:
+			mid /= n
+			for v in vs.size():
+				var p := vs[v]
+				if p.y <= y0:
+					continue
+				var w := smoothstep(y0, y1, p.y) * (1.0 - smoothstep(0.65, 1.0, absf(p.x - mid.x) / reach))
+				var k := 1.0 - (1.0 - thin) * w
+				vs[v] = Vector3(mid.x + (p.x - mid.x) * k, p.y, mid.y + (p.z - mid.y) * k)
 				cols[v] = Color.WHITE.lerp(Color(dark, dark * 0.95, dark * 0.9), w)
 		arr[Mesh.ARRAY_VERTEX] = vs
 		arr[Mesh.ARRAY_COLOR] = cols

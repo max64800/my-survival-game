@@ -244,6 +244,7 @@ def spear():
 	kit.gem((0.115, -0.006, zb - 0.09), (0.03, 0.012, 0.03), kit.tex_mat("bronze", "a"), seed=42)
 
 
+HANDLE_AT_ORIGIN = ("kingsguard_greataxe", "kingsguard_spear")  ## one-sided heads: origin on the handle, not mid-outline
 BUILD = {"kingsguard_mace": mace, "kingsguard_shield": shield, "kingsguard_sword": sword,
 	"kingsguard_greataxe": greataxe, "kingsguard_spear": spear}
 ids = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -255,6 +256,17 @@ for item_id in ids:
 	BUILD[item_id]()
 	out = OUT / f"{item_id}.glb"
 	# (bottom-centre origin, like the dwarf's own weapons: the game puts these exactly where the stand-in sat)
-	kit.save(str(out), str(JOUR / f"{item_id}.png"))
+	if item_id in HANDLE_AT_ORIGIN:
+		# (round 5, owner Nov 30: guard 4's spear "leaves his hand and floats in front of him". Centring the whole
+		# outline put the banner's and the blade's side into the middle: the handle sat 10 cm (spear) and 6 cm (axe)
+		# beside his palm in every move. The handle stays where it was built, on the line through the origin.)
+		low = min((o.matrix_world @ Vector(c)).z for o in bpy.context.scene.objects if o.type == "MESH"
+			for c in o.bound_box)
+		for o in bpy.context.scene.objects:
+			if o.parent is None:
+				o.location.z -= low
+		kit.save(str(out), str(JOUR / f"{item_id}.png"), recenter=False)
+	else:
+		kit.save(str(out), str(JOUR / f"{item_id}.png"))
 	shutil.copy(out, JOUR / f"{item_id}.glb")
 	print("KGW", item_id, "->", out.relative_to(GAME))
