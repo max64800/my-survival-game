@@ -104,10 +104,10 @@ def prop(model, x, y, z, yaw=0.0, scale=1.0, role="decor", label="", tilt=0.0, *
 		**({"tilt": tilt} if tilt else {}), **extra})
 
 
-# (The Rune Callers, the Rune Elder and the Bell-Ringer wear the miners' bodies for now: their looks are step 2.)
+# (Step 4, Nov 30: the Rune Callers, the Rune Elder and the Bell-Ringer have their own looks: kaykit_miners.py.)
 CREATURE_MODEL = {"lost_miner": "creatures/lost_miner_frost.glb", "tunnel_rat": "creatures/tunnel_rat_soot.glb",
-	"rune_caller": "creatures/lost_miner_ghost.glb", "rune_elder": "creatures/prop_warden.glb",
-	"bell_ringer": "creatures/foreman.glb"}
+	"rune_caller": "creatures/rune_caller.glb", "rune_elder": "creatures/rune_elder.glb",
+	"bell_ringer": "creatures/bell_ringer.glb"}
 
 
 def creature(kind, x, z, yaw=0.0, floor=0.0, wake=None, up=0.25):
@@ -580,6 +580,80 @@ for l in LEVELS:
 		return not any(SP[n][1] - 0.8 < x < SP[n][3] + 0.8 and SP[n][2] - 0.8 < z < SP[n][4] + 0.8 and level(n) == l
 			for n in NOT_ROOMS)
 	props += [j for j in _new if _ok(j)]
+
+# --- 4d. The temple look (F980 step 4): glowing rune bands high on the old halls' walls, bronze bells hung on the walls
+# where the Bell-Ringer's bells still call, the acolytes' robes on their peg rails, lit candles where someone still keeps
+# the vigil, and rune circles laid in the floors where the Rune Callers pray. Placed after the junk (so nothing else
+# moves); the junk they would cover is taken away. No dice here: every spot is chosen by hand.
+W = decor.wall
+_M = lambda n: "dungeon/orrin_%s.glb" % n
+RUNE_UP = 2.4    # (a rune band's bottom over the floor: over your head, under the old ceilings)
+BELL_UP = 1.6    # (a wall bell's bottom: its top about 2.15)
+HUNG_OUT = -0.084   # (its plate 1.2 cm off a wall's face)
+WALK_OVER = {_M("candles_lit"), _M("rune_circle")}   # (flat: you walk over them; DungeonBuild.NO_BODY)
+
+
+def _band(room, side, line, along):
+	return ("rune_band", room, W(_M("rune_band"), side, line, along, HUNG_OUT), RUNE_UP)
+
+
+def _bell(room, side, line, along):
+	return ("wall_bell", room, W(_M("wall_bell"), side, line, along, HUNG_OUT), BELL_UP)
+
+
+TEMPLE = [
+	# The rune bands: the old halls (Pilgrims' Door, the Hall of Pillars, the Rune Gallery, the Rune Hall, the Sanctum)
+	# and the Vigil. (Kept 2 m and more from the dart walls: hall_of_pillars w 47, rune_gallery w 45.)
+	_band("pilgrims_door", "w", 40, 55.0), _band("pilgrims_door", "w", 40, 59.0),
+	_band("hall_of_pillars", "n", 38, 43.0), _band("hall_of_pillars", "n", 38, 49.0), _band("hall_of_pillars", "w", 40, 42.0),
+	_band("rune_gallery", "n", 36, 19.5), _band("rune_gallery", "n", 36, 24.5), _band("rune_gallery", "w", 16, 39.5),
+	_band("rune_hall", "w", 4, 24.5), _band("rune_hall", "w", 4, 27.5), _band("rune_hall", "e", 12, 26.0),
+	_band("acolytes_sanctum", "w", 4, 14.0), _band("acolytes_sanctum", "w", 4, 18.0),
+	_band("orrins_vigil", "n", 56, 37.0), _band("orrins_vigil", "n", 56, 43.0), _band("orrins_vigil", "w", 34, 60.0),
+	# The wall bells: the Bell Walk, the landing over the chasm, the Antechamber, and both sides of the Vigil.
+	_bell("bell_walk", "w", 2, 46.0), _bell("bell_walk", "e", 10, 46.0),
+	_bell("broken_bridge", "w", 4, 66.0),
+	_bell("antechamber", "n", 62, 28.0),
+	_bell("orrins_vigil", "s", 70, 38.0), _bell("orrins_vigil", "s", 70, 44.0),
+	# The acolytes' robes on their peg rails.
+	("robe_pegs", "robing_room", W(_M("robe_pegs"), "s", 48, 57.0)), ("robe_pegs", "robing_room", W(_M("robe_pegs"), "n", 40, 58.0)),
+	# Lit candles: the quiet shrine and the tower top (kept: someone still keeps the vigil).
+	("candles_lit", "quiet_shrine", decor.corner(_M("candles_lit"), "n", 2, "w", 4)),
+	("candles_lit", "quiet_shrine", decor.corner(_M("candles_lit"), "n", 2, "e", 12)),
+	("candles_lit", "orrins_vigil", decor.corner(_M("candles_lit"), "n", 56, "w", 34)),
+	("candles_lit", "orrins_vigil", decor.corner(_M("candles_lit"), "n", 56, "e", 46)),
+	("candles_lit", "orrins_rest", decor.corner(_M("candles_lit"), "s", 66, "w", 48)),
+	("candles_lit", "antechamber", decor.corner(_M("candles_lit"), "n", 62, "w", 24)),
+	# The rune circles in the floor where the Rune Callers pray.
+	("rune_circle", "rune_gallery", decor.mid(_M("rune_circle"), 22.0, 41.0, 0.0)),
+	("rune_circle", "acolytes_sanctum", decor.mid(_M("rune_circle"), 8.6, 16.0, 0.0)),
+]
+_tem = {l: [] for l in LEVELS}
+for n, room, at, *up in TEMPLE:
+	_tem[level(room)].append((_M(n), at[0], at[1], at[2], room) + tuple(up))
+for l in LEVELS:
+	_obst = [(p["pos"][0], p["pos"][2], max(junk.size(p["model"])[:2]) / 2, 0.0, decor.height(p["model"])) for p in props
+		if p["role"] in ("decor", "heal") and p["model"] not in _flatj and _plvl(p) == l]
+	_obst += [(p["pos"][0], p["pos"][2], 0.4, 1.0, 2.4) for p in props if p["role"] == "light" and _plvl(p) == l]
+	_obst += [(c["pos"][0], c["pos"][2], 0.5, 0.0, 1.5) for c in creatures if _plvl(c) == l]
+	_obst += [(x, z, r, 0.0, 6.0) for x, z, r in _cols(l)]
+	_lines = junk.walk_lines(_spaces_l[l], _group, _cells_l[l], _doorways(l))
+	_stand = [it for it in _tem[l] if it[0] not in WALK_OVER]
+	_flat = [it for it in _tem[l] if it[0] in WALK_OVER]   # (walked over: no walk-line check, but off doors, traps, chests)
+	for _its, _ln in ((_stand, _lines), (_flat, {})):
+		_pr, _ = decor.check(_its, _cells_l[l], _ln, doors=_doors(l), things=_things(l), traps=_traps(l), obstacles=_obst)
+		_problems += _pr
+if _problems:
+	sys.exit("the temple look breaks the placement rules:\n  " + "\n  ".join(_problems))
+for l in LEVELS:
+	_feet = [decor.footprint(m, x, z, yaw) for m, x, z, yaw, room, *up in _tem[l] if not up]
+	props = [p for p in props if not (p["role"] == "junk" and _plvl(p) == l
+		and any(decor.rect_dist(f, (p["pos"][0], p["pos"][2])) < 0.3 for f in _feet))]
+	for q in decor.props(_tem[l], lambda g: SP[g][5]):
+		q["cat"] = False
+		props.append(q)
+		if q["model"] == _M("candles_lit"):   # (their glow, just over the flames)
+			lights.append([round(q["mid"][0], 2), round(q["pos"][1] + 0.6, 2), round(q["mid"][1], 2)])
 
 # --- Write it out. ---
 missing = sorted({p["model"] for p in props if not (ROOT / "assets/models" / p["model"]).exists()} |

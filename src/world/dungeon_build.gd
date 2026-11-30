@@ -148,7 +148,8 @@ const NO_BODY := ["decor/furn_wall_torch_iron.glb", "dungeon/trap_dart_plate.glb
 	"dungeon/rubble_ore.glb", "dungeon/lift_platform.glb", "dungeon/brace_old.glb",
 	"dungeon/barrow_groove.glb", "dungeon/barrow_groove_loose.glb", "dungeon/barrow_moss_bed.glb",
 	"dungeon/brass_door_ring.glb", "dungeon/brass_lock_face.glb", "dungeon/brass_wall_band.glb", "dungeon/coin_spill.glb",
-	"dungeon/coin_trail.glb", "dungeon/orrin_bell_scrapes.glb", "dungeon/trap_topple_wall.glb"]  # (the Barrows' groove tiles and moss beds: walked over, F906. Brassgate's brass trim on doorways and walls, its coins on the floor, F975. Lampwick's low rubble: you walk over it to the healing basin, owner Nov 20)
+	"dungeon/coin_trail.glb", "dungeon/orrin_bell_scrapes.glb", "dungeon/trap_topple_wall.glb", "dungeon/orrin_rune_band.glb",
+	"dungeon/orrin_candles_lit.glb", "dungeon/orrin_rune_circle.glb"]  # (the Barrows' groove tiles and moss beds: walked over, F906. Brassgate's brass trim on doorways and walls, its coins on the floor, F975. Lampwick's low rubble: you walk over it to the healing basin, owner Nov 20)
 
 ## Furniture you can smash (owner, decisions round 2: "a little root wood + small finds").
 const SMASH := ["decor/crate_stack.glb", "decor/keg.glb", "props/barrel.glb", "decor/furn_barrel_rack.glb",

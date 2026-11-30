@@ -166,8 +166,167 @@ def orrin_bell_scrapes():
 			CF.prism(pts, 0.0, 0.005, pale, axis="z")
 
 
+# ================= step 4 (Nov 30): the temple look =================
+# Built like the decor pieces (Blender space: z up, front faces -Y = the game's +z, flat back at y = 0 against the wall).
+#  orrin_rune_band    a carved stone strip set along a wall, its runes and Orrin's sign glowing amber (hung: make_orrin RUNE_UP)
+#  orrin_wall_bell    a small bronze hand bell under an iron wall bracket, its pull rope hanging (hung: BELL_UP)
+#  orrin_robe_pegs    a peg rail with two old acolyte robes, a hood and a dangling cord (stands on the floor)
+#  orrin_candles_lit  a cluster of lit candles in a pool of old wax (walked over, the tended rooms only)
+#  orrin_rune_circle  a ring of curved floor stones round a centre stone, a glowing rune on each (walked over)
+def _th():
+	import decor_nov21_th as TH
+	return TH
+
+
+def rune_glow():
+	from night_materials import C
+	return C((1.0, 0.5, 0.12), 0.4, glow=1.6)
+
+
+def lit_cuts(cuts):
+	"""The cut walls take the cutter's paint: give the cutters the amber glow so the grooves shine."""
+	g = rune_glow()
+	for c in cuts:
+		c.data.materials.clear()
+		c.data.materials.append(g)
+	return cuts
+
+
+def orrin_rune_band():
+	TH = _th()
+	import decor_nov21_vo as VO
+	W, H, D = 1.7, 0.3, 0.09
+	body = TH.B((W, D, H - 0.08), (0, -D / 2, H / 2), TH.S("b"), bevel=0.018)   # (its top and bottom hide inside the lips)
+	for zz in (0.03, H - 0.03):   # a moulded lip top and bottom, a little proud
+		TH.B((W + 0.04, D + 0.02, 0.06), (0, -D / 2 - 0.01, zz), TH.S("a"), bevel=0.014)
+	yf = -D
+	cuts = TH.runes(-W / 2 + 0.08, -0.16, H / 2 + 0.01, yf, h=0.11, w=0.016, gap=0.085, depth=0.012, under=False)
+	cuts += TH.runes(0.16, W / 2 - 0.08, H / 2 + 0.01, yf, h=0.11, w=0.016, gap=0.085, depth=0.012, under=False)
+	cuts += VO.eye_sign(0.0, H / 2, 0.13, yf, w=0.017, depth=0.013)
+	TH.carve(body, lit_cuts(cuts))
+	TH.flat_back(0.0)
+
+
+def orrin_wall_bell():
+	TH = _th()
+	import decor_nov21_cf as CF
+	H = 0.3
+	z_bell = 0.06
+	arm_y = -0.34
+	z_arm = z_bell + H + 0.09
+	TH.B((0.16, 0.03, 0.34), (0, -0.015, z_arm - 0.06), TH.IRON("dark"), bevel=0.008)   # the wall plate
+	for z in (z_arm - 0.2, z_arm + 0.08):
+		kit.rivet((0, -0.033, z), TH.IRON("a"), r=0.014)
+	TH.rod((0, -0.02, z_arm), (0, arm_y - 0.03, z_arm), 0.018, TH.IRON("dark"))   # the arm
+	TH.rod((0, -0.02, z_arm - 0.18), (0, arm_y * 0.65, z_arm - 0.012), 0.012, TH.IRON("dark"))   # its brace
+	kit.cylinder(0.024, 0.04, (0, arm_y - 0.045, z_arm), TH.IRON("a"), rot=(90, 0, 0), verts=8, bevel=0.004)   # end knob
+	CF.bell_big(0, arm_y, z_bell, H, kit.tex_mat("bronze", "a"), crown=False, rune_band=True, seed=4)
+	R = H * 0.62
+	kit.cylinder(0.34 * R, 0.022, (0, arm_y, z_bell + H + 0.006), CF.BRONZE_D(), verts=16, bevel=0.004)   # crown cap
+	TH.rod((0, arm_y, z_bell + H + 0.012), (0, arm_y, z_arm - 0.012), 0.012, TH.IRON("dark"))   # the hanger
+	rope = kit.tex_mat("rope", "a")
+	TH.rod((0.0, arm_y, z_bell + 0.08), (0.0, arm_y, z_bell - 0.04), 0.008, TH.IRON("dark"))   # clapper
+	kit.rivet((0.0, arm_y, z_bell - 0.04), TH.IRON("dark"), r=0.02)
+	TH.rod((0.0, arm_y, z_bell - 0.055), (0.03, arm_y - 0.02, 0.0), 0.011, rope)   # its pull rope, frayed end
+	kit.rivet((0.03, arm_y - 0.02, 0.005), rope, r=0.017)
+	TH.flat_back(0.0)
+
+
+def _robe(x, top, bottom, w0, w1, m, hood=False):
+	"""One robe hanging from a peg by its neck: sloped shoulders, two empty sleeves hanging down its sides, deep folds,
+	a ragged sagging hem, a cord belt, and (hood=True) its hood flopped down over the peg."""
+	TH = _th()
+	from decor_nov21_a import prism
+	r = K.rng
+	d = 0.1
+	y0 = -0.07
+	sh = top - 0.16   # the shoulder line
+	pts = [(x - 0.07, top), (x + 0.07, top), (x + w0 / 2, sh), (x + w0 / 2 + 0.02, sh - 0.25), (x + w1 / 2, bottom + 0.04),
+		(x + w1 * 0.25, bottom - 0.005), (x + w1 * 0.05, bottom + 0.03), (x - w1 * 0.2, bottom), (x - w1 / 2, bottom + 0.025),
+		(x - w0 / 2 - 0.02, sh - 0.25), (x - w0 / 2, sh)]
+	prism(pts, y0 - d, y0, m)
+	for k in range(3):   # fold ridges down the front
+		f = (k + 0.5) / 3 - 0.5
+		xt, xb = x + f * w0 * 0.6, x + f * w1 * 0.8 + r.uniform(-0.02, 0.02)
+		prism([(xt - 0.02, sh - 0.02), (xt + 0.02, sh - 0.02), (xb + 0.035, bottom + 0.06), (xb - 0.035, bottom + 0.06)],
+			y0 - d - 0.024, y0 - d + 0.012, m)
+	for s in (-1, 1):   # the sleeves: wide at the cuff, hanging straight down the sides
+		xs = x + s * (w0 / 2 + 0.005)
+		prism([(xs - 0.05, sh + 0.01), (xs + 0.05, sh + 0.01), (xs + s * 0.03 + 0.07, sh - 0.62), (xs + s * 0.03 - 0.07, sh - 0.62)],
+			y0 - d - 0.05, y0 - d + 0.035, m)
+	if hood:   # the hood, its point drooping down the front
+		prism([(x - 0.13, top + 0.03), (x + 0.13, top + 0.03), (x + 0.11, top - 0.2), (x + 0.02, top - 0.34), (x - 0.11, top - 0.2)],
+			y0 - d - 0.065, y0 - d + 0.02, m)
+	rope = kit.tex_mat("rope", "a")
+	zb = bottom + (top - bottom) * 0.52
+	TH.B((w0 + 0.03, d + 0.05, 0.03), (x, y0 - d / 2 - 0.012, zb), rope, bevel=0.012)
+	TH.rod((x + 0.05, y0 - d - 0.03, zb), (x + 0.07, y0 - d - 0.04, zb - 0.28), 0.011, rope)   # its loose end
+
+
+def orrin_robe_pegs():
+	TH = _th()
+	wood = TH.WOOD()
+	z_rail = 1.72
+	TH.B((1.5, 0.05, 0.11), (0, -0.025, z_rail), wood, bevel=0.014)   # the rail on the wall
+	for x in (-0.68, 0.68):
+		kit.rivet((x, -0.052, z_rail), TH.IRON("dark"), r=0.014)
+	for x in (-0.45, 0.0, 0.45):   # pegs, tipped up
+		TH.rod((x, -0.04, z_rail - 0.01), (x, -0.16, z_rail + 0.03), 0.018, wood)
+	_robe(-0.45, z_rail + 0.02, 0.06, 0.34, 0.5, kit.tex_mat("bannercloth", "dark"), hood=True)
+	_robe(0.45, z_rail + 0.02, 0.35, 0.3, 0.42, kit.tex_mat("bannercloth", "a"))
+	rope = kit.tex_mat("rope", "a")   # the middle peg: only a cord left dangling
+	TH.rod((0.0, -0.15, z_rail + 0.02), (0.02, -0.15, z_rail - 0.5), 0.012, rope)
+	TH.rod((0.0, -0.15, z_rail + 0.02), (-0.04, -0.15, z_rail - 0.36), 0.012, rope)
+	TH.flat_back(0.0)
+
+
+def orrin_candles_lit():
+	TH = _th()
+	r = K.rng
+	pool = TH.sphere((0, 0, 0.0), 0.16, TH.C((0.42, 0.34, 0.22), 0.7), scale=(1.3, 1.05, 0.12), seg=14, rings=6)   # the old wax pool
+	for v in pool.data.vertices:
+		v.co.z = max(v.co.z, 0.0)
+	for x, y, h in ((0.0, 0.0, 0.3), (0.1, 0.05, 0.2), (-0.09, 0.07, 0.16), (0.05, -0.09, 0.12), (-0.12, -0.05, 0.09),
+			(0.15, -0.05, 0.06)):
+		TH.candle(x, y, 0.012, r.uniform(0.022, 0.03), h + r.uniform(-0.015, 0.015), lit=True)
+	TH.candle(-0.17, 0.08, 0.012, 0.024, 0.025, lit=False)   # a burnt-down stub
+
+
+def orrin_rune_circle():
+	TH = _th()
+	from decor_nov21_a import prism
+	import decor_nov21_vo as VO
+	r = K.rng
+	R0, R1, T = 0.52, 0.86, 0.016
+	n = 10
+	gap = 0.03
+	for k in range(n):
+		a0 = 2 * math.pi * k / n + gap / R1
+		a1 = 2 * math.pi * (k + 1) / n - gap / R1
+		outer = [(math.cos(a0 + (a1 - a0) * t / 4) * R1, math.sin(a0 + (a1 - a0) * t / 4) * R1) for t in range(5)]
+		g0, g1 = a0 + gap * 0.6 / R0, a1 - gap * 0.6 / R0
+		inner = [(math.cos(g1 - (g1 - g0) * t / 2) * R0, math.sin(g1 - (g1 - g0) * t / 2) * R0) for t in range(3)]
+		s = prism(outer + inner, 0.0, T, TH.S("abc"[k % 3]))
+		am = (a0 + a1) / 2
+		cuts = TH.runes(-0.045, 0.045, 0.0, 0.0, h=0.13, w=0.018, gap=0.09, depth=0.008, under=False)
+		M = Matrix.Translation((math.cos(am) * (R0 + R1) / 2, 0, math.sin(am) * (R0 + R1) / 2)) @ Matrix.Rotation(-am + math.pi / 2, 4, "Y")
+		for c in cuts:
+			c.matrix_world = M @ c.matrix_world
+		TH.carve(s, lit_cuts(cuts))
+	centre = prism([(math.cos(2 * math.pi * k / 12) * (R0 - 0.05) * (1 + r.uniform(-0.02, 0.02)),
+		math.sin(2 * math.pi * k / 12) * (R0 - 0.05)) for k in range(12)], 0.0, T, TH.S("b"))
+	TH.carve(centre, lit_cuts(VO.eye_sign(0.0, 0.0, 0.2, 0.0, w=0.024, depth=0.009)))
+	for o in meshes():   # lay it down: the carved front (y = 0) faces up
+		TH.apply_mods(o)
+		o.data.transform(o.matrix_world)
+		o.matrix_world = Matrix.Identity(4)
+		o.data.transform(Matrix.Translation((0, 0, T)) @ Matrix.Rotation(math.radians(-90), 4, "X"))
+
+
 MODELS = {"floor_crumbling_brick": floor_crumbling_brick, "trap_topple_wall": trap_topple_wall,
-	"trap_roll_bell": trap_roll_bell, "orrin_bell_scrapes": orrin_bell_scrapes}
+	"trap_roll_bell": trap_roll_bell, "orrin_bell_scrapes": orrin_bell_scrapes,
+	"orrin_rune_band": orrin_rune_band, "orrin_wall_bell": orrin_wall_bell, "orrin_robe_pegs": orrin_robe_pegs,
+	"orrin_candles_lit": orrin_candles_lit, "orrin_rune_circle": orrin_rune_circle}
 HEARTHBRICK = {"floor_crumbling_brick", "trap_topple_wall"}
 
 if __name__ == "__main__":
@@ -179,6 +338,8 @@ if __name__ == "__main__":
 	for name in [a for a in args if a in MODELS] or list(MODELS):
 		K.rng.seed(sum(map(ord, name + "orrin")))
 		kit.reset()
+		if "night_materials" in sys.modules:   # (its paint cache would hand out the last model's deleted paints)
+			sys.modules["night_materials"]._cm.clear()
 		try:
 			MODELS[name]()
 			if name in HEARTHBRICK:
@@ -186,6 +347,9 @@ if __name__ == "__main__":
 				HBW.paint()
 				kit.save(str(outdir / f"{name}.glb"), str(jdir / f"{name}.png"), recenter=False, tex_size=512)
 			else:
+				for o in meshes():
+					if not o.data.uv_layers:
+						o.data.uv_layers.new(name="UVMap")
 				kit.save(str(outdir / f"{name}.glb"), str(jdir / f"{name}.png"), tex_size=256)
 			print(f"MODEL_OK {name}")
 		except Exception as e:

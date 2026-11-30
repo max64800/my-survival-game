@@ -104,6 +104,15 @@ PAINT = {
 	"leather_vault": ("leather_dark", (0.22, 0.15, 0.10), 0.7, 0.0),
 	"beard_ash": ("ropev_a", (0.31, 0.30, 0.28), 1.0, 0.0),
 	"oak_dark": ("wood_b", (0.20, 0.14, 0.09), 1.0, 0.0),
+	# the Vigil of Orrin Stonejaw (F980 step 4): the temple's acolytes in old red robes, their elder in dark ash-red, the
+	# Bell-Ringer in dull bell bronze with a faded red coat
+	"robe_red": ("sack_b", (0.31, 0.07, 0.05), 0.9, 0.0),
+	"robe_deep": ("sack_b", (0.17, 0.05, 0.05), 0.9, 0.0),
+	"bone_temple": ("limestone_b", (0.50, 0.45, 0.36), 0.55, 0.0),
+	"leather_temple": ("leather_dark", (0.17, 0.12, 0.09), 0.7, 0.0),
+	"beard_white": ("ropev_a", (0.52, 0.50, 0.47), 1.0, 0.0),
+	"bronze_bell": ("bronze_b", (0.55, 0.38, 0.18), 0.8, 0.0),
+	"bronze_dark": ("bronze_dark", (0.33, 0.22, 0.10), 0.8, 0.0),
 }
 TILE = {"bone": 0.7, "bone_ghost": 0.7, "bone_grime": 0.7, "wool": 0.6, "wool_ghost": 0.6, "wool_dark": 0.6,
 	"iron": 0.45, "iron_black": 0.45, "leather": 0.5, "beard": 0.25, "beard_ghost": 0.25, "beard_red": 0.25, "wood": 0.5, "copper": 0.4, "brass": 0.45, "brass_dark": 0.45}
@@ -147,6 +156,27 @@ CREATURES = {
 		eyes=(1.0, 0.78, 0.3), eye_glow=3.0, beard="beard_ash", beard_len=0.66, beard_w=0.62,
 		pose={"spine": (0, 0, 0), "chest": (-6, 0, 0), "head": (4, 0, 0)}, chest_scale=(1.4, 1.15, 1.3),
 		helmet="captain", tool="felling_axe", shield="brass", tache_in=0.02, head_k=0.86, looks={"": {}}),
+	# The Vigil of Orrin Stonejaw (F980 step 4). The Rune Caller: a lean acolyte in a red robe, the pack's own hood kept
+	# up (no helmet), a tall rune staff with an amber stone that glows like its bolts.
+	"rune_caller": dict(src="Skeleton_Rogue", height=1.45, drop=[], head_k=0.82,
+		paint={"bone": "bone_temple", "cloth": "robe_red", "metal": "bronze_dark", "leather": "leather_temple", "shirt": "robe_red"},
+		eyes=(1.0, 0.6, 0.18), eye_glow=2.8, beard="beard_white", beard_len=0.66, beard_w=0.46,
+		pose={"spine": (12, 0, 0), "chest": (6, 0, 0), "head": (-12, 0, 0)}, chest_scale=(1.1, 1.0, 1.05),
+		helmet="hood", tool="rune_staff", looks={"": {}}),
+	# The Rune Elder (the Sanctum's leader, the Last Acolyte): a big acolyte in deep red, a tall pointed acolyte's cap
+	# with a glowing rune on its front, the same rune staff.
+	"rune_elder": dict(src="Skeleton_Warrior", height=1.85, drop=["Skeleton_Warrior_Helmet"], head_k=0.86,
+		paint={"bone": "bone_temple", "cloth": "robe_deep", "metal": "bronze_dark", "leather": "leather_temple", "shirt": "robe_deep"},
+		eyes=(1.0, 0.6, 0.18), eye_glow=3.0, beard="beard_white", beard_len=0.72, beard_w=0.6,
+		pose={"spine": (6, 0, 0), "chest": (0, 0, 0), "head": (-4, 0, 0)}, chest_scale=(1.25, 1.1, 1.2),
+		helmet="acolyte", tool="rune_staff", looks={"": {}}),
+	# The Bell-Ringer (Orrin's Vigil's boss): broad, armour painted dull bell bronze, a bronze helm with a bell's crown
+	# loop on top, and the great bell hammer (Hammer Whirl, Hammer Crack, Bell Strike).
+	"bell_ringer": dict(src="Skeleton_Warrior", height=1.9, drop=["Skeleton_Warrior_Helmet"], head_k=0.86,
+		paint={"bone": "bone_temple", "cloth": "robe_red", "metal": "bronze_bell", "leather": "leather_temple", "shirt": "robe_red"},
+		eyes=(1.0, 0.7, 0.25), eye_glow=3.0, beard="beard_ash", beard_len=0.66, beard_w=0.64,
+		pose={"spine": (0, 0, 0), "chest": (-6, 0, 0), "head": (4, 0, 0)}, chest_scale=(1.4, 1.15, 1.3),
+		helmet="ringer", tool="bell_hammer", tache_in=0.02, looks={"": {}}),
 }
 
 # owner, Nov 21 (F527): "the heads are too big, make them normal size": every head is this much of the pack's
@@ -536,14 +566,16 @@ def beard(jaw_lo, jaw_hi, chest_front, cfg):
 
 def helmet(head_lo, head_hi, kind):
 	"""A miner's helmet like the sheet's: a chunky dome, a brim, an iron band with rivets; a lamp in front."""
+	if kind == "hood":   # (the Rune Caller keeps the pack's hood up: nothing on the head)
+		return None, None
 	before = set(bpy.data.objects)
 	cx, cy = (head_lo.x + head_hi.x) / 2, (head_lo.y + head_hi.y) / 2 - 0.01 * HK
 	rx = (head_hi.x - head_lo.x) / 2 * 1.24
 	ry = (head_hi.y - head_lo.y) / 2 * 1.3  # (F527: the smaller skull's back poked through the dome)
 	z0 = head_hi.z - (0.42 if kind != "cap" else 0.36) * HK
 	tall = head_hi.z + (0.07 if kind != "foreman" else 0.12) * HK - z0  # the dome's top clears the skull
-	shell = paint_mat("plank_rot" if kind == "warden" else "brass" if kind == "captain" else "iron_black")  # (round 3: black helmets, the Rat's cap too)
-	band = paint_mat("brass_dark" if kind == "captain" else "iron_black")
+	shell = paint_mat({"warden": "plank_rot", "captain": "brass", "acolyte": "robe_deep", "ringer": "bronze_bell"}.get(kind, "iron_black"))  # (round 3: black helmets, the Rat's cap too)
+	band = paint_mat({"captain": "brass_dark", "acolyte": "bronze_dark", "ringer": "bronze_dark"}.get(kind, "iron_black"))
 	# dome: a squashed low-poly half ball, a bit dented
 	bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=1.0, location=(cx, cy, z0))
 	d = bpy.context.object
@@ -577,7 +609,7 @@ def helmet(head_lo, head_hi, kind):
 	for k in range(8):
 		a = 2 * math.pi * k / 8 + 0.2
 		kit.rivet((cx + math.cos(a) * rx * 1.04, cy + math.sin(a) * ry * 1.04, z0 + 0.065 * HK), band, r=0.02 * HK)
-	if kind != "cap":  # the ridge over the top (the sheet's strap)
+	if kind not in ("cap", "acolyte"):  # the ridge over the top (the sheet's strap)
 		bpy.ops.mesh.primitive_torus_add(major_radius=1.0, minor_radius=0.035 * HK, major_segments=16, minor_segments=4,
 			location=(cx, cy, z0), rotation=(0, math.radians(90), 0))
 		st = bpy.context.object  # the strap over the top, following the dome
@@ -626,6 +658,22 @@ def helmet(head_lo, head_hi, kind):
 		kit.box((0.06 * k, 0.05 * k, 0.2 * k), (cx, cy - ry * 1.08, z0 - 0.04 * k), dk, bevel=0.012 * k, wobble=0.005 * k)  # nose guard
 		kit.rivet((cx, cy - ry * 1.13, z0 + 0.03 * k), dk, r=0.018 * k)
 		parts += new_objs(before2)
+	if kind == "acolyte":  # the Rune Elder's cap: a tall soft cone rising out of the dome, tip bent back; a glowing rune in front
+		before2 = set(bpy.data.objects)
+		k = HK
+		kit.cone(rx * 0.82, rx * 0.5, 0.2 * k, (cx, cy, z0 + tall * 0.75 + 0.1 * k), shell, verts=10, bevel=0.01 * k)
+		kit.cone(rx * 0.54, 0.03 * k, 0.24 * k, (cx, cy + 0.04 * k, z0 + tall * 0.75 + 0.3 * k), shell, rot=(-14, 0, 0), verts=10, bevel=0.01 * k)
+		parts += new_objs(before2)
+		before2 = set(bpy.data.objects)
+		kit.gem((cx, cy - ry * 1.07, z0 + 0.065 * k), (0.035 * k, 0.02 * k, 0.05 * k), glow_mat("rune_glow", (1.0, 0.55, 0.15), 4.0), seed=3)
+		glow = new_objs(before2)[0]
+		glow.name = "rune_glow"
+	if kind == "ringer":  # the Bell-Ringer's bronze helm: no lamp; a bell's crown loop on top
+		before2 = set(bpy.data.objects)
+		k = HK
+		kit.cylinder(rx * 0.35, 0.05 * k, (cx, cy, z0 + tall + 0.0 * k), band, verts=12, bevel=0.01 * k)
+		kit.ring(0.06 * k, 0.018 * k, (cx, cy, z0 + tall + 0.07 * k), band, rot=(90, 0, 0), seg=12)
+		parts += new_objs(before2)
 	if kind == "warden":  # the Prop Warden's timber helm: no lamp, moss growing over the top and spilling on the brim
 		before2 = set(bpy.data.objects)
 		k = HK
@@ -642,6 +690,12 @@ def helmet(head_lo, head_hi, kind):
 # picture (a crack on the forehead doesn't repeat on the back of the head). Cracks are drawn round the skull in
 # "around" degrees (0 = the face, 90 = his left side) and "up" (0 = the eyes, 1 = the helmet's brim, -1 = below).
 CRACKS = {
+	"rune_caller": [("c", -14, 1.1, -34, -0.8, 1.0), ("c", 30, 0.3, 50, -0.6, 0.7), ("s", 50, 1.0, 66, -0.4, 0.6),
+		("s", 60, 1.0, 76, -0.35, 0.6)],
+	"rune_elder": [("c", 18, 1.1, 40, -0.8, 1.1), ("c", -28, 0.5, -50, -0.9, 0.8), ("s", -56, 1.0, -72, -0.4, 0.65),
+		("c", 160, 1.1, 185, -0.9, 1.0)],
+	"bell_ringer": [("c", -20, 1.1, -44, -0.8, 1.1), ("c", 28, 0.9, 50, -0.9, 0.9), ("s", 58, 1.0, 74, -0.4, 0.65),
+		("s", 68, 1.0, 84, -0.35, 0.65), ("c", 170, 1.1, 192, -0.9, 1.0)],
 	# (kind, around0, up0, around1, up1, width): "c" = a zigzag crack, "s" = a straight pick scratch
 	"tunnel_rat": [("c", 14, 1.1, 34, -0.9, 1.0), ("c", 24, 0.2, 58, -0.2, 0.6), ("s", -30, 1.0, -46, -0.5, 0.6),
 		("s", -40, 1.0, -56, -0.45, 0.6), ("s", -50, 1.0, -66, -0.4, 0.6), ("c", 170, 1.1, 150, -1.0, 0.9)],
@@ -828,6 +882,35 @@ def tool(kind):
 				v.co.x *= 1.0 - 0.75 * t
 		for k in range(2):
 			kit.ring(r * 1.15, 0.012, (0, hy - 0.13 - k * 0.06, 0), ir, rot=(90, 0, 0), seg=10)
+	elif kind == "rune_staff":  # the acolytes': a tall dark staff, bronze bands, an iron claw cage holding an amber rune stone
+		L, r = 1.55, 0.032
+		kit.cylinder(r, L, (0, L / 2 - 0.45, 0), wood, rot=(90, 0, 0), verts=7, bevel=0.005)
+		top = L - 0.45
+		bz = paint_mat("bronze_dark")
+		for y in (top - 0.42, top - 0.06):
+			kit.ring(r * 1.2, 0.012, (0, y, 0), bz, rot=(90, 0, 0), seg=10)
+		for k in range(4):  # the claws: bent prongs from the staff's head round the stone
+			a = math.pi / 2 * k + 0.4
+			p0 = (math.cos(a) * r * 0.7, top - 0.02, math.sin(a) * r * 0.7)
+			p1 = (math.cos(a) * 0.065, top + 0.09, math.sin(a) * 0.065)
+			p2 = (math.cos(a) * 0.025, top + 0.2, math.sin(a) * 0.025)
+			for q0, q1 in ((p0, p1), (p1, p2)):
+				d = Vector(q1) - Vector(q0)
+				c = (Vector(q0) + Vector(q1)) / 2
+				e = d.to_track_quat("Z", "Y").to_euler()
+				kit.cylinder(0.011, d.length + 0.012, tuple(c), ir, rot=tuple(math.degrees(v) for v in e), verts=6, bevel=0.0)
+		kit.gem((0, top + 0.11, 0), (0.05, 0.075, 0.05), glow_mat("rune_glow", (1.0, 0.55, 0.15), 3.5), seed=7)
+	elif kind == "bell_hammer":  # the Bell-Ringer's: a long iron-bound handle, a great bronze maul head (its face leads the swing)
+		L, r = 1.3, 0.05
+		kit.cylinder(r, L, (0, L / 2 - 0.2, 0), wood, rot=(90, 0, 0), verts=7, bevel=0.006)
+		hy = L - 0.28
+		bz, bd = paint_mat("bronze_bell"), paint_mat("bronze_dark")
+		kit.cylinder(0.13, 0.36, (0, hy, 0), bz, rot=(0, 90, 0), verts=12, bevel=0.02)  # the head, across the swing
+		for x in (-0.19, 0.19):  # dark rims round both faces, a little wider (the faces wear bright)
+			kit.cylinder(0.142, 0.05, (x, hy, 0), bd, rot=(0, 90, 0), verts=12, bevel=0.012)
+		kit.ring(0.135, 0.014, (0, hy, 0), bd, rot=(0, 90, 0), seg=14)  # a band round its middle
+		for k in range(3):
+			kit.ring(r * 1.15, 0.012, (0, hy - 0.2 - k * 0.07, 0), ir, rot=(90, 0, 0), seg=10)
 	o = group(new_objs(before), "tool")
 	if kind in ("pickaxe", "big_pick", "felling_axe"):  # owner, Nov 20 (F465): the point leads the swing (it hit with the flat side)
 		o.data.transform(Matrix.Rotation(math.radians(90), 4, "Y"))
@@ -1021,7 +1104,8 @@ def build(name, look):
 	eyes = next((o for o in meshes if o.name.endswith("_Eyes")), None)
 	crack_skull(head, eyes, cfg, name, hhi.z - (0.42 if cfg["helmet"] != "cap" else 0.36) * HK)
 	hm, glow = helmet(hlo, hhi, cfg["helmet"])
-	skin_to(hm, arm, "head")
+	if hm:
+		skin_to(hm, arm, "head")
 	if glow:
 		skin_to(glow, arm, "head")
 	t = tool(cfg["tool"])

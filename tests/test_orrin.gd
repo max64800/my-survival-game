@@ -416,3 +416,34 @@ func test_a_bolt_knocks_the_leaning_wall_over() -> void:
 	db.request_hit(1, id, true)
 	check(db.is_broken(id), "a bolt drops it early (from a safe spot)")
 	r.root.free()
+
+
+## The temple look (F980 step 4): rune bands high on the walls, bells on the walls, robes on peg rails, lit candles,
+## rune circles in the floor; the Rune Callers, their Elder and the Bell-Ringer in their own looks.
+func test_the_temple_look() -> void:
+	var plan := DungeonBuild.load_plan(ID)
+	var n := {}
+	for p in plan.props:
+		var m := String(p.model).get_file().get_basename()
+		if not m in ["orrin_rune_band", "orrin_wall_bell", "orrin_robe_pegs", "orrin_candles_lit", "orrin_rune_circle"]:
+			continue
+		n[m] = int(n.get(m, 0)) + 1
+		if m in ["orrin_rune_band", "orrin_candles_lit", "orrin_rune_circle"]:
+			check(String(p.model) in DungeonBuild.NO_BODY, "%s doesn't block your way" % m)
+		if m == "orrin_rune_band":
+			check(float(p.get("hung", 0.0)) > 2.0, "a rune band hangs over your head (%.2f)" % float(p.get("hung", 0.0)))
+		if m == "orrin_wall_bell":
+			check(float(p.get("hung", 0.0)) > 1.4, "a wall bell hangs on the wall (%.2f)" % float(p.get("hung", 0.0)))
+	check(int(n.get("orrin_rune_band", 0)) >= 12, "rune bands on the old halls' walls (%d)" % int(n.get("orrin_rune_band", 0)))
+	check(int(n.get("orrin_wall_bell", 0)) >= 5, "bells on the walls (%d)" % int(n.get("orrin_wall_bell", 0)))
+	check(int(n.get("orrin_robe_pegs", 0)) >= 2, "robes in the Robing Room")
+	check(int(n.get("orrin_candles_lit", 0)) >= 5, "lit candles where the vigil is kept")
+	check(int(n.get("orrin_rune_circle", 0)) >= 2, "rune circles in the floor")
+	for f in ["orrin_rune_band", "orrin_wall_bell", "orrin_robe_pegs", "orrin_candles_lit", "orrin_rune_circle"]:
+		check(ResourceLoader.exists("res://assets/models/dungeon/%s.glb" % f), "%s model exists" % f)
+	for k in ["rune_caller", "rune_elder", "bell_ringer"]:
+		check(ResourceLoader.exists("res://assets/models/creatures/%s.glb" % k), "%s has its own look" % k)
+		check_eq(MonsterModel.RIG_LOOKS.get(k, []), [k], "%s wears its own look" % k)
+	for c in plan.creatures:
+		if String(c.kind) in ["rune_caller", "rune_elder", "bell_ringer"]:
+			check_eq(String(c.model), "creatures/%s.glb" % String(c.kind), "%s uses its own model" % String(c.kind))
