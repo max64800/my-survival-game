@@ -26,6 +26,7 @@ var authority: GameAuthority
 ## The dev "Test the dungeon" start (owner, Nov 19): only what the dungeon needs. No crystals, plants, pebbles, trees,
 ## ruins or cave creatures are planned (much faster), and you start (and wake after dying) at the dungeon's door.
 var dungeon_test := false
+var photo_mode := false  ## `photo` robot (src/debug/photo.gd): test worlds keep their plants for the Steam shots
 var dungeon_test_layout := CaveMaker.DUNGEON_ONLY  ## which dungeon test world (DUNGEON_ONLY_2 = Lampwick Drift)
 ## The dev "Ruins" test worlds (owner, Nov 21; RuinTests): dungeon_test is on too (nothing else is planned), the cave
 ## holds only this ruin, and opening its Rebuilding Chest rebuilds it at once (in wood if ruin_test_wood).
@@ -179,6 +180,12 @@ func _ready() -> void:
 				mode = "solo"
 		elif arg == "ironking":  # the Iron King's moves test (F981): src/debug/iron_king_show.gd
 			debug_script = "res://src/debug/iron_king_show.gd"
+			dungeon_test = true
+			_saving = false
+			if mode == "menu":
+				mode = "solo"
+		elif arg == "kingsguard":  # the King's Guard looks show (F985): src/debug/kings_guard_show.gd
+			debug_script = "res://src/debug/kings_guard_show.gd"
 			dungeon_test = true
 			_saving = false
 			if mode == "menu":
@@ -337,6 +344,8 @@ func _ready() -> void:
 			_monsters = false
 			if mode == "menu":
 				mode = "solo"
+		elif arg == "photo":  # Steam photographer on top of any start robot: src/debug/photo.gd
+			photo_mode = true
 		elif arg.begins_with("savecheck"):
 			debug_script = "res://src/debug/savecheck.gd"
 	# (startcheck is a robot too, but it plays the real new-game start on purpose.)
@@ -361,6 +370,8 @@ func _ready() -> void:
 		var dbg: Node = load(debug_script).new()
 		dbg.name = "Debug"
 		add_child(dbg)
+	if photo_mode:
+		add_child(load("res://src/debug/photo.gd").new())
 
 	match mode:
 		"menu":
@@ -654,8 +665,9 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	add_child(glow)
 	glow.rock = CaveLife.Rock.new(world.maker)  # crystals sit on the rock as it's drawn (F195)
 	FreezeWatch.doing = "placing crystals and roots"
+	var bare := dungeon_test and not photo_mode  # (Steam photos: test worlds grow their plants too)
 	var spots: Array[Dictionary] = []
-	if not dungeon_test:
+	if not bare:
 		spots = GlowPlacer.place(world.maker)  # (~6 s: worked out once, the plants below get a copy)
 	glow.build(spots)
 
@@ -667,43 +679,43 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	_clutter = Clutter.new()  # pebbles, rocks, bones, twigs on the floors (only looks)
 	_clutter.name = "Clutter"
 	add_child(_clutter)
-	if not dungeon_test: _clutter.build(world.maker, world)  # worked out on a helper thread while the rock loads
+	if not bare: _clutter.build(world.maker, world)  # worked out on a helper thread while the rock loads
 	var trail_decor := TrailDecor.new()  # old stones, broken track and fallen torches along the old dirt path (F870)
 	trail_decor.name = "TrailDecor"
 	add_child(trail_decor)
-	if not dungeon_test: trail_decor.build(world.maker, world)
+	if not bare: trail_decor.build(world.maker, world)
 
 	FreezeWatch.doing = "hanging root curtains"
 	_curtains = RootCurtains.new()  # thin roots hanging across some tunnel mouths, parting as you walk through (F189)
 	_curtains.name = "RootCurtains"
 	add_child(_curtains)
-	if not dungeon_test: _curtains.build(world.maker, world)
+	if not bare: _curtains.build(world.maker, world)
 	FreezeWatch.doing = "growing root pillars"
 	_pillars = RootPillars.new()  # giant root pillars in some big caverns, chop them for wood (F189)
 	_pillars.name = "RootPillars"
 	add_child(_pillars)
-	if not dungeon_test: _pillars.build(world.maker)
+	if not bare: _pillars.build(world.maker)
 	FreezeWatch.doing = "growing glow groves"
 	var groves := GlowGroves.new()
 	_groves = groves  # glowing forests in 1-2 big caverns per biome, their main light (owner, Nov 19)
 	groves.name = "GlowGroves"
 	add_child(groves)
-	if not dungeon_test: groves.build(world.maker, _pillars.near)
+	if not bare: groves.build(world.maker, _pillars.near)
 	FreezeWatch.doing = "placing boulders"
 	_boulders = Boulders.new()  # breakable boulders for stone (owner, Nov 18)
 	_boulders.name = "Boulders"
 	add_child(_boulders)
-	if not dungeon_test: _boulders.build(world.maker, func(p: Vector3, r: float) -> bool: return _pillars.near(p, r) or groves.near(p, r))
+	if not bare: _boulders.build(world.maker, func(p: Vector3, r: float) -> bool: return _pillars.near(p, r) or groves.near(p, r))
 	FreezeWatch.doing = "growing mushroom grass"
 	var mush := MushroomGrass.new()  # tiny mushroom grass over most of the first cave's floor (owner, Nov 18)
 	mush.name = "MushroomGrass"
 	add_child(mush)
-	if not dungeon_test: mush.build(world.maker, world, _pillars.trunks)
+	if not bare: mush.build(world.maker, world, _pillars.trunks)
 	FreezeWatch.doing = "puddles and mist"
 	var water := CaveWater.new()  # puddles (rings under the drips) and low mist (F190)
 	water.name = "CaveWater"
 	add_child(water)
-	if not dungeon_test: water.build(world.maker, spots)
+	if not bare: water.build(world.maker, spots)
 	FreezeWatch.doing = "cave critters"
 	var critters := CaveCritters.new()  # glowing beetles, moths, crickets near you (only looks, F190)
 	critters.name = "CaveCritters"
@@ -713,13 +725,13 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	var swarms := GlowSwarms.new()  # packs of glowing motes drifting through the caves (owner, Nov 18)
 	swarms.name = "GlowSwarms"
 	add_child(swarms)
-	if not dungeon_test: swarms.build(world.maker, _pillars.trunks())
+	if not bare: swarms.build(world.maker, _pillars.trunks())
 
 	FreezeWatch.doing = "planting moss and ferns"
 	cave_life = CaveLife.new()  # moss, grass, small roots, lichen, ferns in patches (only looks; F188)
 	cave_life.name = "CaveLife"
 	add_child(cave_life)
-	if not dungeon_test: cave_life.build(world.maker, spots.duplicate(true), world, true)  # placed in the background while the cave loads
+	if not bare: cave_life.build(world.maker, spots.duplicate(true), world, true)  # placed in the background while the cave loads
 
 	FreezeWatch.doing = "placing the cave's places"
 	var pf := PoiField.new()

@@ -17516,3 +17516,306 @@ King's weapon or shield really touches him, counted from the start of the blow. 
 **Owner's look at v6:** the legs still don't walk in the Bash, Charge and Lunge (3rd time); the beard, crown and the
 new weapon change colour at the end of each phase change; hands and axe in his body in the Chop and Spin wind-up;
 the sword goes into his head in the lunge's wind-up and after it. All logged under F981 for the next chat.
+## Nov 30 — The King's Guard, round 5 (F985)
+
+**What we did**
+- **Hands behind the body (guards 3 and 4):** the owner said "we already have this animation on the playable dwarf,
+  just copy it". We measured where the hands go, on a guard and on a bare dwarf doing the player's moves.
+  - Guard 3 (two-handed axe) had his own stance, an extra side swing and 6 cm of extra handle room. Those lifted his
+    hands to his shoulders and up to 27 cm behind his chest. Now he only uses the player's great-axe moves: the
+    ready hold, the chop, and the spin for the heavy. His hands stay in front.
+  - Guard 4 (spear) already used the player's moves. The real problem was his spear model: its "hold here" point was
+    in the middle of the whole outline. The one-sided spear head pulled that point sideways, so the shaft sat 6 cm
+    beside his palm (the axe was 10 cm off). The weapon script now puts the hold point on the handle for the
+    one-sided heads (`HANDLE_AT_ORIGIN` in `kings_guard_weapons.py`). That also fixes the spear floating in front of him
+    when he runs.
+- **Guard 1's shield:** it tipped round its bottom rim and was pushed 3 cm out, so the part his hand holds stood 27 cm
+  from his hand (the player's shield: 6 cm). Now it tips a little round the spot his hand holds (`SHIELD_PIVOT`),
+  so it lies along his forearm. It is now about 10 cm off his hand, lying flat against his arm.
+- **Guard 2:** a short 0.35 s pause after hit 1 of his combo, so hit 2 starts from his ready pose instead of passing
+  his sword through his own head. His neck: see the mistakes below.
+- **Capes on guards 3 and 4:** the cape followed the leg and arm bones, so it stuck to guard 4's right leg and stuck
+  out at guard 3's shoulder. A new step, `cape_free` in `kings_guard.py`, moves the cape's leg and arm pull onto his
+  hips and collarbones, so it hangs from his shoulders and swings with his body.
+- Page republished with all four guards.
+
+**Mistakes and hurdles**
+- **Guard 2's neck fix in round 4 did nothing.** It thinned the points that follow his neck bones. But the pale lump
+  under his jaw is the top of the dwarf's *torso* piece, which follows only his chest. Zero points were moved. I found
+  it by hiding his skull on the page, then hiding each piece one at a time and checking one pixel under his jaw:
+  only hiding the torso made it go dark. Fix: a new `_thin_neck` finds the neck stub by height (the top 8% of
+  the torso, middle part only) and squeezes and darkens it. Lesson: before thinning "the neck", check that the lump is
+  really tied to those bones.
+- **Weapon models off-centre:** the model saver puts the hold point in the middle of the outline. That is fine for
+  a sword, but wrong for an axe or spear with the head on one side. It looked like "hands behind the body" until I
+  measured palm-to-shaft distances.
+- **Shield maths:** turning something "round its own point" means moving it there, turning, then moving back.
+  Round 4 turned round the bottom rim, which swung the held part far off his hand.
+- A Python text-replace wrote `\\` plus a newline and glued two code lines together. Fixed by hand with the editor.
+- My page helpers live in the page's own script, so after a reload they must be added again. A trick to grab the
+  3D scene from outside failed, because the page's script names (`scene`, `shown`) are reachable directly.
+- Local main has split from GitHub, so a plain `git diff` showed my files as "all deleted". I compared against
+  GitHub's copies directly instead, and committed through a private index (only my own files).
+
+## 2026-11-30 — King's Guard round 6 (F985): measured every hold, found the page's own fault
+
+**What we did**
+- **Guard 1:** his whole left shoulder plate is gone (it poked through his shield). The rebuild drops every left
+  shoulder lame and its rivets, plus the arm-side bits of the breastplate (`kings_guard.py`, `drop_islands`).
+- **Page:** a **Stop** button freezes the move where it is ("Go on" starts it again). Picking another move or guard
+  starts it playing. Guard 3's move names now match his moves (one chop + the spin).
+- **Guard 2:** no more 0.35 s pause and no ease back to his ready pose between combo hits. The next hit starts when
+  97% of the last one has played, so hit 2 starts from where hit 1 ends. His neck: the top of the dwarf's torso was
+  squeezed thin but left tall, so it stood up under his skull like a pale spike. Now it is also pressed down to 30%
+  of its height and painted darker: a short dark stub.
+- **Guard 3:** his axe sat 7–14 cm inside his breastplate. His axe's keep-out guard now also counts his breastplate
+  (not his helmet, shoulders or cape: round 4 showed those push his hands behind him). His dried-thin arm no longer
+  pulls in the points of his hand.
+- **Guards 3 and 4, "the hand floats off the handle":** see the big find below.
+- A new measuring tool, `src/debug/kings_guard_probe.gd` (`guardprobe=1`). For each move it measures how far his
+  fist is from the handle, how tilted the handle is in the fist, and how deep the weapon goes into his skin or plate.
+  A small Blender script measured the same thing on the page's file.
+
+**Mistakes and hurdles**
+- **The big find: the game was right, the page was wrong.** In the game, the spear and axe sat in the fist
+  (2 mm off, 0° tilt) in every frame. On the page, the same spear was 6–7 cm off his fist in the thrusts, and guard 3's
+  right hand was 7 cm off his axe handle. The page file pinned the weapon to his hand bone. Blender, which packs the
+  page file, pins things to the *far end* of a bone, so when his hand bone stretched, the weapon slid away. Fix: the
+  page file now stores each held weapon's real place in the world for every frame, not pinned to a bone. Lesson:
+  when the page and the game disagree, measure both before changing the hold.
+- **My first page measurement was wrong too.** In Blender 5 one move holds a track for the body AND a track for the
+  weapon (two "slots"). I only switched the body's track, so the weapon played the wrong move and I saw fake gaps.
+  Fixed by setting the weapon's slot too.
+- **The first measuring run took 15+ minutes:** it bent all 500,000 armour points every frame and checked every
+  weapon point against every body point. Killed it. The rewrite picks the points once, sorts them into 6 cm boxes,
+  and only measures every 4th frame. Now it takes a few minutes.
+- A text replace missed one line (wrong number of tabs), so a list was shorter than the loop that read it and the
+  run printed hundreds of "out of bounds" errors. I fixed the tabs and ran it again.
+- I guessed guard 3's floating hand came from his dried-thin arm squeezing his hand. Fixing that changed nothing in
+  the numbers. The real cause was the page fault above. I kept the fix anyway, because it is still right.
+- The live page had newer move names than my local copy, so I rebuilt my copy from the live page before adding the
+  Stop button.
+- **Guard 3's "axe 11 cm inside his plate" was a false number.** Counting his breastplate in the keep-out changed
+  almost nothing, so I also printed how far the keep-out pushed the handle: only 6 mm in Idle, so the handle was
+  already clear. The probe's inside/outside test looks at the single nearest plate point and its facing; near the
+  plate's edges the nearest point is often on the plate's *inner* side, which faces into his body, so a point in front
+  of the plate reads as "inside". The game's own mid-move pictures showed the axe in front of him in Idle, the chop
+  and the spin. Lesson: check a surprising number with a picture before building more on it.
+
+
+# The King's Guard: looks, round 1 (F985)
+
+**What the owner asked:** the Iron King's old guards. They are dwarves our own size, in the king's armour, but rusted, dented and broken after thousands of years, with a dried-out dwarf inside. There are 4 types: shield + mace, sword, two-handed axe and spear. This round is looks only: no fighting and no dungeon placing.
+
+## What we did
+- **Pictures** (`tools/art/make_kings_guard_tex.py`):
+  - The king's own iron, bronze and red cloth pictures, aged: rust, dull green bronze, faded cloth with mould spots.
+  - Our dwarf's own skin pictures, dried into grey-brown leather with cracks.
+- **Armour** (`tools/asset_forge/builds/kings_guard.py`): built from the Iron King's armour, shrunk to dwarf size, with holes and breaks. Each guard has his own damage:
+  - Guard 1 has rust holes.
+  - Guard 2's face-guard is half broken off, so his dried face shows.
+  - Guard 3 has lost a shoulder plate, so his bare dried arm shows.
+  - Guard 4 has a tall crest.
+- **Weapons** (`tools/asset_forge/builds/kings_guard_weapons.py`): rusty mace, round shield, sword, two-handed axe and spear, with notched edges and old wood.
+- **In the game:**
+  - `src/combat/kings_guard.gd` dresses our dwarf's body in a guard's armour, swaps in his weapon, and dries out the skin that shows through the holes.
+  - The `kingsguard` start word (`src/debug/kings_guard_show.gd`) puts all 4 in a row with signs, with you standing beside them.
+- **3D page:**
+  - The owner asked for one after the first look.
+  - The full export was 350 MB, so I squeezed it to 28 MB: Draco shape packing in Blender, pictures shrunk to 1024 JPEG, tangents dropped.
+  - The page ships its own Draco decoder files, because the page's safety rules block downloading them.
+
+## Mistakes and hurdles (and fixes)
+1. The guards first stood facing away. Our dwarf model looks down its -Z, so I turned them round (PI).
+2. The weapon signs over their heads overlapped each other. Fix: smaller font, two lines.
+3. **Trim, rivets and beard came out beige and white in Godot.** I had typed screen colours, but the 3D file stores "linear" colours (a different colour scale). Fix: a `lin()` helper converts them. The beard still looked white under the bright show lights (I checked: it was 0.36 bright), so I darkened it to dusty grey.
+4. The rust glowed bright orange in the game. Fix: darker, browner colour ramps in the picture maker.
+5. The shield failed the SHIMMER check: a back bar ended exactly on the bitten-off edge. Fix: shortened that bar.
+6. The SCRIPT check failed for the 4 armours: their file names never appeared in a build script. Fix: a comment naming them.
+7. Some FLOAT and SHIMMER warnings remain, and they come from the Iron King's own armour file. I told the Iron King chat instead of editing his files. Guard 3's hand plate floats 1.6 cm: his glove was cut away on purpose, and the bare arm links it in the game.
+8. The first 3D export was far too big for a page (87 MB of shapes plus 265 MB of pictures). I squeezed it as described above.
+9. The first page had the camera too close (guard 4 and our dwarf were cut off). Fix: the camera now steps back until the whole row fits the screen's width. My second screenshot looked wrong too, but that tab had been zoomed; a fresh load was right.
+
+## Left to do
+- The owner's verdict on the 3D page.
+- Moves and fighting, then placing them in the dungeons (new chats).
+
+
+# The King's Guard: looks, round 2 (F985)
+
+**What the owner asked:**
+- Guard 2's helmet nearly touching his skull (it looked like it floated), and no beard on him.
+- Guard 3's bare right arm smaller and not white, and his cape less broken.
+- Guard 1's shield out of his shoulder (the Iron King's old problem).
+- Then a page with drop-downs: pick each guard and watch his moves.
+
+## What we did
+- **Guard 2** (`tools/asset_forge/builds/kings_guard.py`, `snug_helmet`): the helmet is shrunk toward his head until its inside is 1 cm from his skull, measured with rays shot out from the middle of his head. It came out at 87% of its old size. His beard is cut off.
+- **Guard 3:**
+  - His cape's rips are gentler: fewer, shorter and softer.
+  - His bare right arm is pulled in toward its bones and painted darker in the game (`src/combat/kings_guard.gd`, `_thin_arm`), like a dried-out arm.
+- **Guard 1:** the shield's top is tipped out from his arm and the whole shield sits 4 cm further out (`SHIELD_TILT`, `SHIELD_OUT`). Robot pictures show it clear of the shoulder now.
+- **Page with moves:**
+  - The show (`kingsguard guardexport=<dir>`) now records every move bone by bone: idle, walk, run, the attacks, heavy attack, block, and shield bash for guard 1. It saves each guard as his own 3D file with his moves inside.
+  - The page has two drop-downs, Guard and Move, plus Slow, views, cave light and spin.
+
+## Mistakes and hurdles (and fixes)
+- **The first helmet gap measure was negative.** "Nearest point" distances don't work on a thin shell. Fixed by shooting rays out from the head's middle and taking the near end of the gaps.
+- **The model checker said "nothing called …".** It needs full `.glb` paths, not names.
+- **A tiny local web server for testing was blocked.** I tested by publishing the page and opening it in Chrome instead.
+- **The body came out stretched and the wrong size.** A skeleton's own size is lost in a 3D file. Fixed by putting a "Body" holder around the skeleton that carries the size.
+- **The floor was light grey, not dark.** The 3D page needs colours converted to its light maths (`convertSRGBToLinear`).
+- **One export crashed once** (a Godot copy error after guard 1). The rerun worked.
+- **On the page, guard 1 had no head and floated in the air.** This took several tries:
+  1. I added a readout to the page that listed where each part ended up. The legs sat half a metre too high, and the head was sunk inside the chest.
+  2. Saving every bone's place, not only the ones that moved, didn't fix it.
+  3. Reshaping the meshes to the skeleton's default pose didn't fix it either (the Godot file writer rebuilds every skin from that pose). It stays in as a harmless safety.
+  4. The real cause: the dwarf's short legs, even head, fist and shield arm are helpers that run *last*, after the moves. I was reading the bones before the helpers ran, so I saved a tall human skeleton. Fix: read the bones when the skeleton says the helpers are done (`skeleton_updated`), just as `hit_shapes.gd` and `dwarf_ragdoll.gd` already do. **Lesson: any code that reads the dwarf's bones must wait for `skeleton_updated`.**
+- **A type error in the new export code** ("Cannot infer the type of flags") meant two exports never ran at all, and the game window stayed open. I didn't notice at first because the old files were still there. Fixed the type, and the script now passes `--check-only` before running.
+- **Closing my hung test games was blocked** by the safety check, so the owner may need to close the leftover "CLAUDE TEST" windows.
+- **Godot prints "Parameter material is null" errors** (56 of them) when the guards load. They're harmless, but the cause isn't pinned down yet.
+
+## What the owner said next (handed to a new chat)
+- Guard 1: only run, Attack 1 and Attack 3, block, and a little more shield adjustment.
+- Guard 2: a 1-2-3 combo, no block, only run.
+- Guard 3: hands sink into his body in every attack, and the axe isn't held right even in idle.
+- Guard 4: holds the spear like a sword and swings sword attacks. He needs a real spear hold and thrusts.
+- The chat was long and this is new work (new moves), so it goes to a fresh chat. It's in F985 as "Round 3 asks".
+
+
+# King's Guard round 3: each guard his own moves (F985)
+
+**What we did**
+- Guard 1 (shield + mace): runs only, uses only the mace's Attack 1 and Attack 3, can block. His shield is tipped a bit further out (0.5 rad) and pushed 7 cm off his arm, away from the red line the owner drew.
+- Guard 2 (sword): runs only, never blocks, his three sword hits come as one 1-2-3 combo.
+- Guard 3 (two-handed axe): his own ready hold (both fists on the handle across his front, the head up by his right shoulder), then an overhead chop, a side cleave and a heavy spin. His hands are kept 6 cm further off his skin so they don't sink into his thick plate.
+- Guard 4 (spear): holds the spear in both hands like the great maul, point forward. He has two thrusts and a sweep all round.
+- A list of each guard's moves (`KingsGuard.MOVES`). The dwarf rig can now take someone's own moves and stance; the player is unchanged.
+- The page recorder only records each guard's own moves and records the weapon in his hands. The page shows each guard's own move names ("Thrust 1", "Attack 1: overhead chop"...).
+
+**Mistakes and hurdles**
+- In the game photos guards 3 and 4 held their weapons right, but on the page they held them upright in one hand. I added a test probe and compared arm numbers. In the recorder the guards were told "stand still" only once after the Run. The rig then kept them in the "carrying" pose (one hand, weapon on the shoulder) for every swing after it. Fix: tell them to stand still every frame between moves, as the game does.
+- The Chrome tools in the chat timed out, and Chrome's own screenshot mode stopped at "Building guard…". Fix: a small node script that drives Chrome and waits 45 s before taking the picture.
+- I started the little web server in the wrong folder (404). Fix: `--directory`.
+- The shared rig file also held the Iron King chat's unsaved changes (swing_rate). I built a copy of GitHub's file with only my lines added and committed that, so their work stays theirs.
+- In the quick test run, `test_ember_sword_burns` fails (0 burns in 40 hits). It's about gems and creatures, not my change. I left it for whoever works on gems. The full run hit the 10-minute limit.
+
+
+## Nov 30 — The King's Guard, round 4 (F985)
+
+**What we did**
+- **Guard 1 (shield + mace):** his Attack 1 and Attack 3 are now one combo. His shield is back snug on his forearm
+  (tilt 0.4 instead of 0.5, 3 cm out instead of 7).
+- **Guard 4 (spear):** holds the bronze spear in one hand, exactly like the player, with the player's spear moves.
+  Round 3's two-handed hold, the "slide the spear back" trick and the special stance are gone.
+- **Guard 3 (two-handed axe):** his hands no longer go behind him in his big swings. Why they did: the game keeps the
+  axe handle from passing through the body, using little invisible balls fitted over everything on the skeleton.
+  On a guard that meant his helmet, shoulder plates and cape too, plus an extra 6 cm on top "for the armour". So the
+  handle was pushed far out and round behind his neck. Now only his own dried body and his helmet count.
+- **Capes on guards 3 and 4:** the cape was copied from the Iron King, who is much bigger. It hung 5 cm off the widest
+  point above it, like a board, so on a guard it stood off his back in stiff steps with gaps under it (the owner's red
+  lines). A new step in the model script, `hug_cloak`, looks at each guard from behind, finds his back, and lays the
+  cape 1.5 cm off it (4 cm near the hem so his legs don't poke through). The side edges wrap forward round his sides.
+- **Guard 2 (sword):** the pale lump under his skull was the dwarf's own thick neck showing through his open collar.
+  In the game it is now pulled in thinner and darker, like his skull.
+- Page republished with all four guards.
+
+**Mistakes and hurdles**
+- `git pull` failed because the pull tries to tuck away local changes (autostash), and other chats had files open.
+  Nothing broke. Fix: only `git fetch`, never pull or stash while other chats work.
+- Two of my edit scripts stopped on their safety checks: once I guessed the indentation wrong (two tabs instead of
+  one), once the text I searched for was in the file twice. The checks did their job and nothing was half-changed.
+  Fix: copy the exact text from the file, and pick a longer, unique piece.
+- My first cape try only pulled the cape in toward his back. The side photos still showed a flap at the top and the
+  flat side edges sticking out. Second try: hug the top too and wrap the sides forward. That fixed it.
+- Other chats had changed the dwarf body and Iron King armour files on disk without committing them. Building the
+  guards from those would have mixed their unfinished work into mine. Fix: a new `from=<dir>` option builds from
+  GitHub's copies.
+- Found that this PC's local `main` and GitHub's `main` have split (local is 57 ahead, 8 behind). The King's Guard
+  chats push straight to GitHub, the other chats commit locally. Asked the owner instead of merging alone.
+- Guard 2's model file came out slightly different after a check rebuild (same look, different bytes). I put
+  GitHub's copy back so only real changes get committed.
+- New model lines had different line endings from the rest of the file. Committed clean copies.
+- The first quick test run was cut off when the chat was compacted, and the second needed over 10 minutes, so it
+  ran in the background. 24 checks failed with other chats' unfinished work on disk. Re-running the ones near my
+  code: combat, equipment and model rules pass. `test_dwarf_fist` fails on the player's spin, and
+  `test_skeleton_miners` fails on the Foreman. Neither is from this work (my one fist line only skips meshes marked
+  on the guards), but the fist one should be checked again once the Iron King chat commits its fist changes.
+- Checking guard 2's neck in Blender didn't work: Blender ignores the vertex colours that darken it, so it still
+  looked pale. A headless-Chrome photo of the real page showed it right (thin and dark).
+
+
+# Steam page screenshots: epic shots, dungeons, sharper pictures and forests (Steam page)
+
+**What we did**
+- Built a "photo robot" (`src/debug/photo.gd`, started with `-- photo` on top of a ruin or dungeon test world). It places the dwarf, adds a creature (beetle, snail, King's Guard), and takes 4 shots of each ruin: wide, low corner, over the shoulder, and the dwarf facing us.
+- Dungeon shots: the robot spawns the dungeon's creatures, wakes the skeletons, holds everyone still, and finds a camera spot that is not inside a wall. Shots of the Brassgate traps (crossbow, crushers, push walls, darts), the Mossgate bridge and lever gate, and the tomb.
+- Made a picture gallery page for the owner to pick from (113 shots, then 27, then 17 grouped by what they show).
+- The owner's second round ("blurry when zoomed, no trees, no glowing trees, no mushrooms"):
+  - **Sharper:** each picture is now drawn at twice the detail, then shrunk to 2560x1440, with smoothed edges (MSAA).
+  - **Plants:** test worlds used to skip every plant grower. In photo runs they now grow mushroom grass, moss, bushes and the rest (`main.gd`: `photo_mode`).
+  - **Glowing forest:** the photo robot plants a glowing grove (teal and blue glowing trees plus dark trees) at the left and right sides of the wide shot, never on the ruin: it looks straight down at 9 points round each tree, and if anything built is there, it skips that spot.
+  - A ruin test cave keeps its ruin's ground reserved, so plants keep off it (placement rule).
+
+**Mistakes and hurdles**
+- First shots had a floating lantern, a box-like Rebuilding Chest, the Iron King, and a floating dwarf and snail. Fix: lantern slot cleared, chest hidden, no Iron King, dwarf physics on, and a 1 s wait to let him land.
+- I first typed the text into the wrong box on the Steam page, and my file upload didn't work there. Fix: the owner drags the pictures in by hand.
+- First dungeon shots had the camera inside walls with no creatures in view. Fix: ray checks for a clear spot, aim at the nearest creature.
+- Skeletons lay as bone piles. Fix: wake them (`show_rise`) and wait.
+- I told the owner shots 1 and 24 were twins. They were not: 24 is the cliff houses. Corrected.
+- Pictures were blurry when zoomed. Cause: they were drawn at normal game size, and the gallery showed shrunk copies.
+- No plants. Cause: test worlds switch off all plant growers (`dungeon_test`).
+- Big floor-to-ceiling root trees can't grow in ruin test caves: they only fit ceilings up to 22 m, and these caves are much taller. So the forest is glowing trees instead.
+- My first grove trees landed outside the pictures, then too close and neon lime, and the "keep off the ruin" circle was much bigger than the ruin, so only 3 trees fit. Fix: aim the trees into the wide shot's sides, use teal and blue, and check for built things exactly by looking down.
+- One test run stalled for 10 minutes for no clear reason; the same run then worked in 70 s.
+- `cave_maker.gd` and `ruin_tower.gd` hold local stand-in lines from another chat's work: not committed.
+- Mossgate and tomb shots first came from the old dungeon-check views and were missing in the sharp batch. Fix: fixed camera spots for them in the photo robot.
+- On the spiral tower and outpost, a glowing tree grew right in front of the camera. Fix: trees keep 6 m away from where the dwarf stands.
+- When saving, GitHub had newer work from other chats in the same files. Fix: my local stand-in lines were set aside in a git stash (not deleted), then only my photo changes went back on top. The real versions of the stand-ins are now on GitHub.
+- The cave-maker checks fail (17 of 18) on the newest GitHub version even without my changes: an "Out of bounds" error in `CaveMaker._init`. That's another chat's work in progress, so I left it alone.
+
+
+## 2026-11-30 — King's Guard round 6 (F985): measured every hold, found the page's own fault
+
+**What we did**
+- **Guard 1:** his whole left shoulder plate is gone (it poked through his shield). The rebuild drops every left
+  shoulder lame and its rivets, plus the arm-side bits of the breastplate (`kings_guard.py`, `drop_islands`).
+- **Page:** a **Stop** button freezes the move where it is ("Go on" starts it again). Picking another move or guard
+  starts it playing. Guard 3's move names now match his moves (one chop + the spin).
+- **Guard 2:** no more 0.35 s pause and no ease back to his ready pose between combo hits. The next hit starts when
+  97% of the last one has played, so hit 2 starts from where hit 1 ends. His neck: the top of the dwarf's torso was
+  squeezed thin but left tall, so it stood up under his skull like a pale spike. Now it is also pressed down to 30%
+  of its height and painted darker: a short dark stub.
+- **Guard 3:** his axe sat 7–14 cm inside his breastplate. His axe's keep-out guard now also counts his breastplate
+  (not his helmet, shoulders or cape: round 4 showed those push his hands behind him). His dried-thin arm no longer
+  pulls in the points of his hand.
+- **Guards 3 and 4, "the hand floats off the handle":** see the big find below.
+- A new measuring tool, `src/debug/kings_guard_probe.gd` (`guardprobe=1`). For each move it measures how far his
+  fist is from the handle, how tilted the handle is in the fist, and how deep the weapon goes into his skin or plate.
+  A small Blender script measured the same thing on the page's file.
+
+**Mistakes and hurdles**
+- **The big find: the game was right, the page was wrong.** In the game, the spear and axe sat in the fist
+  (2 mm off, 0° tilt) in every frame. On the page, the same spear was 6–7 cm off his fist in the thrusts, and guard 3's
+  right hand was 7 cm off his axe handle. The page file pinned the weapon to his hand bone. Blender, which packs the
+  page file, pins things to the *far end* of a bone, so when his hand bone stretched, the weapon slid away. Fix: the
+  page file now stores each held weapon's real place in the world for every frame, not pinned to a bone. Lesson:
+  when the page and the game disagree, measure both before changing the hold.
+- **My first page measurement was wrong too.** In Blender 5 one move holds a track for the body AND a track for the
+  weapon (two "slots"). I only switched the body's track, so the weapon played the wrong move and I saw fake gaps.
+  Fixed by setting the weapon's slot too.
+- **The first measuring run took 15+ minutes:** it bent all 500,000 armour points every frame and checked every
+  weapon point against every body point. Killed it. The rewrite picks the points once, sorts them into 6 cm boxes,
+  and only measures every 4th frame. Now it takes a few minutes.
+- A text replace missed one line (wrong number of tabs), so a list was shorter than the loop that read it and the
+  run printed hundreds of "out of bounds" errors. I fixed the tabs and ran it again.
+- I guessed guard 3's floating hand came from his dried-thin arm squeezing his hand. Fixing that changed nothing in
+  the numbers. The real cause was the page fault above. I kept the fix anyway, because it is still right.
+- The live page had newer move names than my local copy, so I rebuilt my copy from the live page before adding the
+  Stop button.
+- **Guard 3's "axe 11 cm inside his plate" was a false number.** Counting his breastplate in the keep-out changed
+  almost nothing, so I also printed how far the keep-out pushed the handle: only 6 mm in Idle, so the handle was
+  already clear. The probe's inside/outside test looks at the single nearest plate point and its facing; near the
+  plate's edges the nearest point is often on the plate's *inner* side, which faces into his body, so a point in front
+  of the plate reads as "inside". The game's own mid-move pictures showed the axe in front of him in Idle, the chop
+  and the spin. Lesson: check a surprising number with a picture before building more on it.

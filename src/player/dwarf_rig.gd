@@ -254,6 +254,11 @@ var _upper_scale := 1.0
 var great: Dictionary = {}
 var _great_from: Dictionary = {}  ## the pose the swing playing now started from
 var great_fixed: Dictionary = {}  ## tools only: hold this great-weapon pose still
+## Someone with his own great-weapon stance (the King's Guard, F985): [clip, second] of a baked DwarfGreatSwing clip
+## he stands in (breathing a little round it); empty = the Foreman's stance, as the player.
+var great_stance: Dictionary = {}
+## Someone with his own moves (the King's Guard, F985): weapon -> [[light hits...], heavy], read before ATTACKS.
+var attacks: Dictionary = {}
 var _great_started := -1.0  ## _upper_start of that swing
 var _stance_clock := 0.0  ## s into the stance's slow loop
 var great_move := ""  ## the great swing playing now ("" = none)
@@ -859,9 +864,25 @@ func great_pose(delta: float) -> Dictionary:
 		great = DwarfGreatSwing.blend(_great_from, DwarfGreatSwing.swing(great_move, great_t), k)
 	else:
 		great_move = ""
-		var st := DwarfGreatSwing.stance(_stance_clock)
+		var st := DwarfGreatSwing.stance(_stance_clock) if great_stance.is_empty() else own_stance(great_stance, _stance_clock)
 		great = st if great.is_empty() else DwarfGreatSwing.blend(great, st, 1.0 - exp(-DwarfGreatSwing.RETURN * delta))
 	return great
+
+
+## An own stance (great_stance): {pose = [clip, s], to = [clip, s] (optional), k = share of `to`, handle = the
+## handle's way in skeleton space (optional, the blade turned to face forward along it)}, breathing a little round it.
+static func own_stance(st: Dictionary, clock: float) -> Dictionary:
+	var b := 0.03 * sin(clock * 2.2)
+	var p := DwarfGreatSwing.clip_pose(st.pose[0], float(st.pose[1]) + b)
+	if st.has("to"):
+		p = DwarfGreatSwing.blend(p, DwarfGreatSwing.clip_pose(st.to[0], float(st.to[1]) + b), float(st.get("k", 0.5)))
+	if st.has("handle"):
+		var h := (st.handle as Vector3).normalized()
+		var e := Vector3(0, 0, 1) - h * h.z  # (the blade's edge: forward, square to the handle)
+		p = p.duplicate()
+		p.handle = h
+		p.edge = e.normalized()
+	return p
 
 
 ## The sword's / mace's swing pose this frame (DwarfFist lays the weapon by it): the "o/" swing playing now, eased
@@ -1050,10 +1071,10 @@ static func ual_slow(_weapon: String) -> float:
 	return UAL_SLOW
 
 
-static func attack_seconds(weapon: String, heavy: bool, step: int, fallback: float) -> float:
+static func attack_seconds(weapon: String, heavy: bool, step: int, fallback: float, own: Dictionary = {}) -> float:
 	if not weapon in ["sword", "mace", "spear"]:
 		return fallback
-	var moves: Array = ATTACKS[weapon]
+	var moves: Array = own.get(weapon, ATTACKS[weapon])  # (own: someone's own moves, see `attacks`)
 	var what: String = moves[1] if heavy else (moves[0] as Array)[maxi(step, 0) % (moves[0] as Array).size()]
 	var clip: String = String(ANIMS.get(what, what)).trim_prefix("o/")
 	if not DwarfOneSwing.has_move(clip):
@@ -1064,7 +1085,7 @@ static func attack_seconds(weapon: String, heavy: bool, step: int, fallback: flo
 
 
 func attack(duration: float, heavy: bool, weapon: String = "sword", step: int = -1) -> void:
-	var moves: Array = ATTACKS.get(weapon, ATTACKS[""])
+	var moves: Array = attacks.get(weapon, ATTACKS.get(weapon, ATTACKS[""]))
 	var light: Array = moves[0]
 	_attack_flip = not _attack_flip
 	var i := step if step >= 0 else (0 if _attack_flip else 1)
