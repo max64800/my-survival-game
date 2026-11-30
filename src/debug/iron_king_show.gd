@@ -84,6 +84,7 @@ func _run() -> void:
 	_king = IronKing.new()
 	add_child(_king)
 	_king.global_position = ORIGIN + Vector3(0.0, 0.0, 1.0)
+	_king.twists = not "ironplain" in OS.get_cmdline_user_args()
 	_king.struck.connect(_on_struck)
 	_king.hit.connect(_on_hit)
 	_sign = Label3D.new()

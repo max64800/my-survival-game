@@ -559,7 +559,7 @@ func _keep_out(sk: Skeleton3D, L: Vector3, D: Vector3, arm: Array, right: Array)
 		var a := L - D * (fist_half + STUB * grip_scale)
 		for ball: Array in balls:
 			var c: Vector3 = ball[0]
-			var along := clampf((c - a).dot(D), 0.0, HANDLE_ROOM)
+			var along := clampf((c - a).dot(D), 0.0, HANDLE_ROOM * grip_scale)
 			var q := a + D * along
 			var need: float = float(ball[1]) + KEEP_OUT - q.distance_to(c)
 			if need <= 0.0:
@@ -655,7 +655,7 @@ func _clearance(sk: Skeleton3D, end: Vector3, dir: Vector3) -> void:
 				if skipped:
 					continue
 				var wp := sk_world * p
-				var along := clampf((wp - end).dot(dir), 0.0, HANDLE_ROOM)
+				var along := clampf((wp - end).dot(dir), 0.0, HANDLE_ROOM * grip_scale)
 				var dist := wp.distance_to(end + dir * along)
 				if bname.begins_with("hair"):
 					clearance_hair = minf(clearance_hair, dist)

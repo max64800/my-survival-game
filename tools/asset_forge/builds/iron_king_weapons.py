@@ -192,29 +192,32 @@ def greataxe():
 
 
 def sword():
-	# Phase 3 (owner, Nov 29): "a one-handed sword, but quite large". A long leather grip with an iron pommel, a heavy
-	# iron cross-guard with bronze bands and knobbed ends, and a broad blade with a raised middle ridge, lighter worn
-	# edges and a strong point. Same layout as the dwarf's sword: grip end at the origin, blade along +Z, flat side -Y.
-	r = 0.03
-	kit.cone(r, r * 0.9, 0.34, (0, 0, 0.17), kit.tex_mat("wood", "dark"), verts=10, bevel=0.004)
-	kit.rope_wrap((0, 0, 0), r + 0.003, 0.05, 0.3, 12, thick=0.009, material=kit.tex_mat("leather", "dark"))
-	kit.gem((0, 0, 0.02), (0.06, 0.06, 0.05), iron(), seed=50)  # the pommel
-	kit.ring(r + 0.006, 0.01, (0, 0, 0.045), trim(), seg=10)
+	# Phase 3 (owner, Nov 29): "a one-handed sword, but quite large". A leather grip with an iron pommel, a heavy iron
+	# cross-guard with bronze bands and knobbed ends, and a long blade with a raised middle ridge, lighter worn edges
+	# and a strong point. Same layout as the dwarf's sword: grip end at the origin, blade along +Z, flat side -Y.
+	# Nov 30 (owner's look at page v4): "he holds it at the very end of the grip; narrower and longer". Things held
+	# keep their own size (his 2x fist is as long as the dwarf's grip is), so the grip is the dwarf sword's length
+	# again (0.2 m: his fist covers it right up to the guard), and the blade is longer (1.75 m) and narrower (16 cm).
+	r = 0.033
+	kit.cone(r, r * 0.92, 0.22, (0, 0, 0.11), kit.tex_mat("wood", "dark"), verts=10, bevel=0.004)
+	kit.rope_wrap((0, 0, 0), r + 0.003, 0.045, 0.205, 9, thick=0.009, material=kit.tex_mat("leather", "dark"))
+	kit.gem((0, 0, 0.015), (0.085, 0.085, 0.07), iron(), seed=50)  # the pommel
+	kit.ring(r + 0.007, 0.011, (0, 0, 0.05), trim(), seg=10)
 	# the guard: a thick iron bar, a bronze band round its middle, knobs on its ends
-	slab("x", -0.24, 0.24, (0, 0.345), (0, 0.345), (0.07, 0.06), (0.07, 0.06), iron(), chip=0.006, seed=51)
-	kit.box((0.1, 0.085, 0.075), (0, 0, 0.345), trim(), bevel=0.01, wobble=0.003)
+	gz = 0.25
+	slab("x", -0.3, 0.3, (0, gz), (0, gz), (0.09, 0.075), (0.09, 0.075), iron(), chip=0.007, seed=51)
+	kit.box((0.14, 0.11, 0.1), (0, 0, gz), trim(), bevel=0.012, wobble=0.003)
 	for sx in (-1, 1):
-		kit.gem((sx * 0.25, 0, 0.335), (0.06, 0.06, 0.06), iron("b"), seed=52 + sx)
-		kit.rivet((sx * 0.13, -0.036, 0.345), trim(), r=0.011)
-	# the blade: broad near the guard, a little narrower toward the point
-	slab("z", 0.37, 1.12, (0, 0), (0, 0), (0.17, 0.042), (0.13, 0.032), iron(), chip=0.006, seed=55)
-	slab("z", 1.11, 1.38, (0, 0), (0, 0), (0.132, 0.033), (0.012, 0.008), iron(), chip=0.004, seed=56)
+		kit.gem((sx * 0.315, 0, gz - 0.012), (0.085, 0.085, 0.085), iron("b"), seed=52 + sx)
+		kit.rivet((sx * 0.17, -0.046, gz), trim(), r=0.014)
+	# the blade: a little narrower toward the point, then the point
+	z0, z1, z2 = gz + 0.035, 1.72, 2.07
+	slab("z", z0, z1, (0, 0), (0, 0), (0.16, 0.05), (0.125, 0.04), iron(), chip=0.007, seed=55)
+	slab("z", z1 - 0.01, z2, (0, 0), (0, 0), (0.127, 0.041), (0.014, 0.01), iron(), chip=0.004, seed=56)
 	for sx in (-1, 1):  # the sharpened edges: lighter, thinner, along both sides
-		slab("z", 0.39, 1.12, (sx * 0.078, 0), (sx * 0.059, 0), (0.024, 0.022), (0.02, 0.016), iron("c"), chip=0.002, seed=57 + sx)
-	slab("z", 0.39, 1.25, (0, 0), (0, 0), (0.028, 0.056), (0.012, 0.04), iron("b"), chip=0.003, seed=60)  # the ridge
-	kit.box((0.19, 0.06, 0.05), (0, 0, 0.4), trim(), bevel=0.01, wobble=0.003)  # (a bronze collar where it meets the guard)
-	# Nov 30 (owner, play test): "his sword definitely needs to be a lot bigger": the whole sword 1.6x.
-	scale_all(1.6)
+		slab("z", z0 + 0.03, z1, (sx * 0.074, 0), (sx * 0.058, 0), (0.022, 0.026), (0.018, 0.02), iron("c"), chip=0.002, seed=57 + sx)
+	slab("z", z0 + 0.03, z1 + 0.2, (0, 0), (0, 0), (0.03, 0.066), (0.012, 0.046), iron("b"), chip=0.003, seed=60)  # the ridge
+	kit.box((0.18, 0.07, 0.06), (0, 0, z0 + 0.02), trim(), bevel=0.012, wobble=0.003)  # (a bronze collar where it meets the guard)
 
 
 BUILD = {"ironking_warhammer": warhammer, "ironking_shield": shield, "ironking_greataxe": greataxe, "ironking_sword": sword}

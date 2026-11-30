@@ -40,9 +40,11 @@ const SHIELD_ON_GRIP := Transform3D(Basis(Vector3.BACK, -PI / 2.0), DwarfFist.SH
 const SHIELD_TURN := 0.38  ## rad (about 22 degrees), round his forearm
 const SHIELD_TILT := 0.45  ## rad (about 26 degrees), round the grip bar
 ## The Greataxe Spin is the dwarf's own spin, and at his size it swept 1.1-1.9 m up: right over a dwarf's head
-## (a dwarf's head is about 0.9 m up). So through the sweep he tips the axe this far down round his hand (rad, 12 deg: the sweep then passes about 0.9 m up).
+## (a dwarf's head is about 0.9 m up). So through the sweep he leans his chest this far into it (rad, 12 deg: the axe
+## then passes about 0.9 m up; IronKingArms: the axe stays in both fists, page v4).
 const SPIN_DIP := 0.21
-const HAMMER_STUB := 0.12  ## m more of the warhammer's handle below his fist (over the dwarf's stub x his size)
+const HAMMER_STUB := 0.37  ## m more of the warhammer's handle below his fist (over the dwarf's stub x his size;
+	## page v4, Nov 30, owner: his hand ~25 cm further down the handle)
 const PADDED := "res://assets/textures/armor/kingapron_col.png"  ## his padded leather under the armour
 const MAIL := "res://assets/textures/armor/kingmail_col.png"  ## his chainmail skirt under the thigh plates (tools/art/make_king_mail.py)
 const MAIL_NRM := "res://assets/textures/armor/kingmail_nrm.png"
@@ -79,6 +81,7 @@ var _run_from := Vector3.ZERO  ## the Shield Charge's / the lunge's start
 var _blow := 0  ## which blow of the combo is swinging (0 = the first)
 var _judge := 0.0  ## s his weapon still hurts this swing
 var _hit_now := {}  ## HitShapes already hit by this swing (once each)
+var twists := true  ## the weapon turns on top of the clips (_dip_axe); `ironplain` (moves test) switches them off
 
 
 func _init() -> void:
@@ -103,6 +106,10 @@ func _dress() -> void:
 	dm.dwarf_rig.set_wear(WEAR)
 	if dm.dwarf_rig.fist:  # (his hands are 2x a dwarf's: the room on the handles too)
 		dm.dwarf_rig.fist.grip_scale = SIZE
+		arms = IronKingArms.new()
+		arms.name = "KingArms"
+		arms.king = self
+		dm.dwarf_rig.fist.get_parent().add_child(arms)  # (after the fists: it moves the arm they already closed)
 	var ghost := _ghost_mat(0.2)
 	for mi: MeshInstance3D in dm.find_children("*", "MeshInstance3D", true, false):
 		if dm.dwarf_rig.grip.is_ancestor_of(mi) or dm.dwarf_rig.shield_grip.is_ancestor_of(mi) or not mi.visible:
@@ -392,10 +399,10 @@ func _start_move(anim: String) -> void:
 		"smash": rig.attack(BASE, true, "mace")
 		"great_chop": rig.attack(BASE, false, "axe_2h", 0)
 		"great_spin": rig.attack(BASE, true, "axe_2h")
-		"dash": rig.play_full("b/Shield_Dash", BASE)
+		"dash": rig.play_upper("b/Shield_Dash", BASE)  # (upper body only: his legs run it, walk(); owner Nov 30)
 		"slash": rig.attack(BASE, false, "sword", _blow)  # (the dwarf's own sword combo: hit 1, then hit 2)
 		# (the lunge: an upright one-arm thrust on his upper body, his legs stepping it forward (walk()), the blade
-		# aimed at a dwarf's chest where he lands (_aim_sword); owner Nov 30: Sword_Dash "bends too much, kneeling,
+		# aimed at a dwarf's chest where he lands (IronKingArms bends his wrist); owner Nov 30: Sword_Dash "bends too much, kneeling,
 		# you can't see his hands, his feet are weird")
 		"sword_dash": rig.play_upper("stab", BASE)
 
@@ -477,7 +484,8 @@ func revive() -> void:
 
 func _process(delta: float) -> void:
 	busy = maxf(0.0, busy - delta)
-	_dip_axe()
+	if twists:
+		_dip_axe()
 	_face_shield()
 	_keep_feet_up(delta)
 	if _glow and _glow.is_inside_tree() and dm.dwarf_rig:
@@ -614,199 +622,114 @@ func _face_shield() -> void:
 
 var _dip_node: Node3D
 var _dip_base := Transform3D.IDENTITY
+var arms: IronKingArms  ## his sword arm keeps the blade out of his body, and turns the wrist for the lunge
 
 
-## The Spin's low sweep (SPIN_DIP): every frame the axe starts from where the clip holds it, then tips down round his
-## hand (eases in through the first part of the blow, back up through the recovery).
+## The weapon turns on top of the dwarf's clips. Owner's look at page v4 (Nov 30): "it was better before ... now
+## they're all broken": every turn of the weapon round his hand pulled it out of his other fist, or spun the sword in
+## his hand. So now the weapon never turns in his hands: the clips move it, and his ARMS keep it clear (the two-handed
+## hold's own keep-out guard for the greataxe, IronKingArms for the sword). Only one turn is left: at the Spin's end
+## the axe head rolls round its own haft to keep the blades flat (the haft stays in both fists).
 func _dip_axe() -> void:
 	var what := String(_o.get("what", ""))
-	var anim: String = IronKingBrain.MOVES.get(what, {}).get("anim", "")
-	var sword := anim in ["slash", "sword_dash"]
-	var axe: bool = stage != Stage.NONE and (anim in ["great_chop", "great_spin"] or sword)
-	var k := 0.0
-	if what == "spin":
-		match stage:
-			Stage.STRIKE: k = clampf(1.0 - _left / maxf(float(_o.strike), 0.01), 0.0, 1.0) * 2.0
-			Stage.RECOVER: k = clampf(_left / maxf(float(_o.recover), 0.01), 0.0, 1.0) * 2.0 - 1.0
-	k = clampf(k, 0.0, 1.0)
-	if not axe:
+	if arms:
+		arms.sword = weapons == "sword"
+		arms.aim_w = _lunge_weight() if what in ["lunge", "rush"] else 0.0
+		if arms.aim_w > 0.0:
+			arms.aim_at = _thrust_spot()
+		var k := 0.0
+		if what == "spin":
+			match stage:
+				Stage.STRIKE: k = clampf(1.0 - _left / maxf(float(_o.strike), 0.01), 0.0, 1.0) * 2.0
+				Stage.RECOVER: k = clampf(_left / maxf(float(_o.recover), 0.01), 0.0, 1.0) * 2.0 - 1.0
+		arms.lean = SPIN_DIP * ease(clampf(k, 0.0, 1.0), -2.0)
+	var on := what == "spin" and stage == Stage.RECOVER
+	if not on:
 		if _dip_node:
 			if is_instance_valid(_dip_node):
 				_dip_node.transform = _dip_base
 			_dip_node = null
 		return
-	var g := dm.dwarf_rig.grip
 	if _dip_node == null:
-		for n: Node in g.find_children("*", "Node3D", true, false):
-			if n.has_meta("king_own") and (n as Node3D).visible:
-				_dip_node = n
-				_dip_base = _dip_node.transform
-				break
+		_dip_node = held_model()
 		if _dip_node == null:
 			return
+		_dip_base = _dip_node.transform
 	_dip_node.transform = _dip_base
-	var wp := dm.hit_shapes.get_part("weapon") if dm.hit_shapes else null
-	var hand := g.global_position
-	if k > 0.0:
-		var d := (_axe_tip(wp) - hand).normalized()
-		var axis := d.cross(Vector3.UP)
-		if axis.length() > 0.1:
-			_turn_axe(axis.normalized(), -SPIN_DIP * ease(k, -2.0), hand)
-	if what == "spin" and stage == Stage.RECOVER:
-		_flat_blades(wp, hand)
-	if what == "spin" and stage == Stage.RECOVER:
-		_flat_axe(wp, hand)
-	if anim == "sword_dash":
-		_aim_sword(wp, hand)
-	_clear_head(wp, hand, sword)
+	_flat_axe()
 
 
-## The Spin's end (owner Nov 30: "at the very end, for a brief moment, his axe is facing the wrong way"): coming out
-## of the sweep the clip turns the head a quarter round the haft while the haft still lies level in front of him, so
-## the blades stood on end, edges up and down. So while the haft is low, the head rolls round it to keep its blades
-## flat (edges out the way it swept); as he lifts the haft the clip's own turn comes back, and it is gone at the end.
-func _flat_blades(wp: HitShapes.Part, hand: Vector3) -> void:
-	var haft := _axe_tip(wp) - hand
-	if haft.length() < 0.1:
-		return
-	haft = haft.normalized()
-	var w := (1.0 - absf(haft.y)) * clampf(_left / maxf(float(_o.recover) * 0.4, 0.01), 0.0, 1.0)
-	var face := _dip_node.global_basis.z  # (the blades' flat side: the model's +Z; haft +Y, blades out along X)
-	face = (face - haft * face.dot(haft)).normalized()
-	var up := Vector3.UP - haft * haft.y
-	if up.length() < 0.05 or w <= 0.0:
-		return
-	up = up.normalized() * signf(face.dot(Vector3.UP) + 0.0001)
-	_turn_axe(haft, face.signed_angle_to(up, haft) * w, hand)
+## His own weapon model in his right hand (the stand-in is hidden).
+func held_model() -> Node3D:
+	if dm.dwarf_rig == null:
+		return null
+	for n: Node in dm.dwarf_rig.grip.find_children("*", "Node3D", true, false):
+		if n.has_meta("king_own") and (n as Node3D).visible:
+			return n
+	return null
 
 
 ## The Spin's follow-through (owner Nov 30: "at the very end of the spin, for a brief moment, his axe is facing the
 ## wrong way"): the clip turns the head a quarter round the haft while the haft still lies level in front of him, so
-## the blades stood on edge, pointing up and down. Now, while the haft is level, the head rolls round it to keep its
-## blades flat (edges out front), letting go as he lifts the haft again and through the end of the recovery.
-func _flat_axe(wp: HitShapes.Part, hand: Vector3) -> void:
-	var h := _axe_tip(wp) - hand
-	if h.length() < 0.1:
-		return
-	h = h.normalized()
+## the blades stood on edge, pointing up and down. While the haft is level, the head rolls round the haft itself
+## (its own line: both fists stay on it) to keep the blades flat, letting go as he lifts it and through the recovery.
+func _flat_axe() -> void:
+	var b := _dip_node.global_basis.orthonormalized()
+	var h := b.y  # (the haft: the model's +Y; the blades out along X, their flat face Z)
 	var w := clampf((1.0 - absf(h.y)) * 1.5, 0.0, 1.0) * clampf(_left / maxf(float(_o.recover) * 0.4, 0.01), 0.0, 1.0)
 	if w <= 0.0:
 		return
-	# (the model: blades along its X; of the other two, the one along the haft is the haft, the last is the blades' face)
-	var b := _dip_node.global_basis.orthonormalized()
-	var face := b.z if absf(b.y.dot(h)) > absf(b.z.dot(h)) else b.y
-	face = (face - h * face.dot(h)).normalized()
+	var face := b.z
 	var up := Vector3.UP - h * h.y
 	if up.length() < 0.05:
 		return
 	up = up.normalized()
 	if face.dot(up) < 0.0:  # (a double-bit head looks the same either way up)
 		up = -up
-	_turn_axe(h, face.signed_angle_to(up, h) * w, hand)
+	var pivot := _dip_node.global_position  # (the haft's end: on its own line)
+	var turn := Transform3D(Basis(h, face.signed_angle_to(up, h) * w), Vector3.ZERO)
+	_dip_node.global_transform = Transform3D(Basis.IDENTITY, pivot) * turn * Transform3D(Basis.IDENTITY, -pivot) * _dip_node.global_transform
 
 
-## The Lunge (owner Nov 30: in the whole-body dash "he bends too much, kneeling, you can't see his hands, his feet are
-## weird"): now a straight punch (the spear's thrust) on his upper body, his legs stepping it, and the blade turned
-## round his hand to point at where the blow lands, at a dwarf's chest height (he is twice as tall: he stabs down):
-## in through the wind-up, held through the blow, back after.
+## The Lunge (and the Rush's stab): an upright one-arm thrust on his upper body, his legs stepping it, the blade
+## pointing where the blow lands, at a dwarf's chest (he is twice as tall: he stabs down). IronKingArms bends his wrist
+## for it: in through the wind-up, held through the blow, back after.
 const THRUST_AT := 0.9  ## m above the floor: a dwarf's chest
 
 
-func _aim_sword(wp: HitShapes.Part, hand: Vector3) -> void:
+func _lunge_weight() -> float:
 	var k := 0.0
 	match stage:
 		Stage.WINDUP: k = 1.0 - _left / maxf(float(_o.windup), 0.01)
 		Stage.HOLD, Stage.STRIKE: k = 1.0
 		Stage.RECOVER: k = _left / maxf(float(_o.recover), 0.01)
-	k = ease(clampf(k, 0.0, 1.0), -2.0)
-	if k <= 0.0:
-		return
-	var d := (_axe_tip(wp) - hand).normalized()
+	return ease(clampf(k, 0.0, 1.0), -2.0)
+
+
+func _thrust_spot() -> Vector3:
 	var aim := IronKingBrain.aim(_o)
 	var spot: Vector3 = (_o.pos as Vector3) + (aim.dir as Vector3) * float(aim.far)
 	spot.y = global_position.y + THRUST_AT
-	var flat := (spot - hand) * Vector3(1, 0, 1)
 	var ahead := IronKingBrain.forward(_o)
-	if flat.dot(ahead) < 0.8:  # (he is already on it: point ahead and down)
-		spot = hand + ahead * 0.8 + Vector3.DOWN * maxf(0.0, hand.y - spot.y)
-	var want := (spot - hand).normalized()
-	var turn := Quaternion(d, want).slerp(Quaternion.IDENTITY, 1.0 - k)
-	var axis := turn.get_axis()
-	if axis.is_finite() and absf(turn.get_angle()) > 0.001:
-		_turn_axe(axis.normalized(), turn.get_angle(), hand)
-
-
-## Where the axe's head is now (world).
-func _axe_tip(wp: HitShapes.Part) -> Vector3:
-	return wp.node.global_transform * wp.local.origin if wp else _dip_node.global_transform * Vector3(0, 1, 0)
-
-
-func _turn_axe(axis: Vector3, angle: float, hand: Vector3) -> void:
-	var turn := Transform3D(Basis(axis, angle), Vector3.ZERO)
-	_dip_node.global_transform = Transform3D(Basis.IDENTITY, hand) * turn * Transform3D(Basis.IDENTITY, -hand) * _dip_node.global_transform
-
-
-## The great swings were made for a human: on him the haft went right through his neck in the Chop's wind-up (owner
-## Nov 29). So where the haft (hand to axe head) passes through his neck or head, it tips out round
-## his hand just enough to pass beside them (his head bubble, HAFT outside it).
-const HAFT := 0.12  ## m (world): half the haft's thickness and a little room, outside his head bubble
-
-
-## The sword (owner Nov 30: "on the second slash his sword is literally in his body, the tip shows behind his head"):
-## the dwarf's backhand brings the blade back across his own chest, and his big sword is long enough to go through
-## him. So for the sword the whole blade (hand to point) keeps out of his head, neck and body too.
-const BLADE := 0.1  ## m (world): half the blade's width and a little room, outside his body bubble
-
-
-func _clear_head(wp: HitShapes.Part, hand: Vector3, sword := false) -> void:
-	var hp := dm.hit_shapes.get_part("head") if dm.hit_shapes else null
-	var bp := dm.hit_shapes.get_part("body") if dm.hit_shapes else null
-	if hp == null or bp == null or not hp.read or not bp.read:
-		return
-	# (the head ball and the neck between it and the top of the body; the bubbles read the shaped dwarf's bones)
-	var head_at := hp.pa + (hp.pb - hp.pa) * hp.ta
-	var chest_top := bp.pa + (bp.pb - bp.pa) * bp.tb
-	var spots := [head_at, head_at.lerp(chest_top, 0.5)]
-	var clear := [hp.r + HAFT, hp.r * 0.8 + HAFT]
-	if sword:
-		var hips := bp.pa + (bp.pb - bp.pa) * bp.ta
-		for i in 4:
-			spots.append(hips.lerp(chest_top, (i + 0.5) / 4.0))
-			clear.append(bp.r + BLADE)
-	for _try in (4 if sword else 2):  # (once more: after tipping away from the neck it may still be near the head)
-		var tip := _axe_tip(wp)
-		if sword:  # (the hit box's middle: the point is as far again)
-			tip = hand + (tip - hand) * 2.0
-		var d := tip - hand
-		var length := d.length()
-		if length < 0.1:
-			return
-		d /= length
-		var worst := 0.0
-		var away := Vector3.ZERO
-		var along := 0.0
-		for n in spots.size():
-			var p: Vector3 = spots[n]
-			var t := clampf((p - hand).dot(d), 0.0, length)
-			var off := hand + d * t - p
-			var need := float(clear[n]) - off.length()
-			if need > worst and t > 0.05:
-				worst = need
-				away = off.normalized() if off.length() > 0.01 else Vector3.UP.cross(d).normalized()
-				along = t
-		if worst <= 0.0:
-			return
-		var axis := d.cross(away)
-		if axis.length() < 0.01:
-			return
-		_turn_axe(axis.normalized(), minf(worst / along, 0.7), hand)
+	var flat := (spot - global_position) * Vector3(1, 0, 1)
+	if flat.dot(ahead) < 1.2:  # (he is already on it: point ahead and down)
+		spot = global_position + ahead * 1.6 + Vector3.UP * THRUST_AT
+	return spot
 
 
 ## Walking and standing (the dwarf's own walk, played at his speed: m/s in the world).
 func walk(speed: float) -> void:
-	if stage in [Stage.STRIKE, Stage.RECOVER] and _o.has("run") and String(_o.what) in ["lunge", "rush"]:
-		# (the lunge's legs step him forward through the blow, then settle)
-		speed = float(_o.run) / maxf(float(_o.strike), 0.01) if stage == Stage.STRIKE else 0.0
+	if stage in [Stage.STRIKE, Stage.RECOVER] and _o.has("run"):
+		# (his legs step every move that carries him: page v4, Nov 30, owner: the Shield Bash "slides then pops
+		# forward, legs don't walk", the Shield Charge "legs must walk/run")
+		var strike := float(_o.strike)
+		if String(_o.what) == "bash":  # (the step's speed: it slows to a stop, see _process)
+			var whole := strike + BASH_STEP_ON
+			var t := strike - _left if stage == Stage.STRIKE else strike + float(_o.recover) - _left
+			var u := clampf(t / whole, 0.0, 1.0)
+			speed = float(_o.run) * 3.0 * (1.0 - u) * (1.0 - u) / whole
+		else:
+			speed = float(_o.run) / maxf(strike, 0.01) if stage == Stage.STRIKE else 0.0
 	if dm.dwarf_rig:
 		dm.set_motion(speed / SIZE, true, false)
 		dm.set_pose(false, false, weapons == "shield" and busy <= 0.0)
