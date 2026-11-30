@@ -771,6 +771,10 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	wayposts.name = "Signposts"
 	add_child(wayposts)
 	wayposts.build(world.maker)
+	var crumbs := Breadcrumbs.new()  # the glowing runes and crystals along the old path (F752)
+	crumbs.name = "Breadcrumbs"
+	add_child(crumbs)
+	crumbs.build(world.maker)
 	beacons.set_found(authority.world_state.get("found", []))
 	var stations_root := Node3D.new()
 	stations_root.name = "Stations"

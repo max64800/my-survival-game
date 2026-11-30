@@ -280,6 +280,7 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 		_plan_trail()  # after everything built is known, so it keeps off it (uses no dice: nothing moves)
 		_plan_landmarks()  # (layout 20, F970: the beacons beside the path; nothing may grow on them)
 		_plan_signposts()  # (F970 part 2: the old wayposts at the path's forks; after the beacons, so they keep apart)
+		_plan_breadcrumbs()  # (F752: a glowing rune or crystal about every 40 m of path; after beacons and wayposts)
 
 
 ## One biome's rooms and the tunnels that join them, in this cave's layout.
@@ -449,6 +450,13 @@ var _trail_grid := {}  ## Vector2i (4 m square) -> PackedInt32Array of spots
 
 var landmarks: Array[Dictionary] = []  ## layout 20 (F970): the landmark beacons beside the old path (Landmarks.plan)
 var signposts: Array[Dictionary] = []  ## F970 part 2: the old wayposts at the forks (Signposts.plan)
+var breadcrumbs: Array[Dictionary] = []  ## F752: the glowing runes and crystals along the old path (Breadcrumbs.plan)
+
+
+func _plan_breadcrumbs() -> void:
+	breadcrumbs = Breadcrumbs.plan(self)
+	for c in breadcrumbs:  # (nothing grows on them: a rune's bit of wall, a crystal's spot)
+		reserve(c.pos - Vector3.UP * (0.8 if c.kind == "rune" else 0.0), Breadcrumbs.CRYSTAL_R + 0.15, 1.6)
 
 
 func _plan_signposts() -> void:

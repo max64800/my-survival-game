@@ -203,3 +203,82 @@ func test_compass_puts_things_on_the_right_side() -> void:
 	check(is_nan(Compass.strip_x(Compass.bearing(me, Vector3(0, 0, 10)), 0.0)), "south (behind you) is off the strip")
 	# turned to face east (a dwarf facing +x has yaw -PI/2): east is in the middle now
 	check(absf(Compass.strip_x(Compass.bearing(me, Vector3(10, 0, 0)), -PI * 0.5) - mid) < 0.5, "facing east: east in the middle")
+
+
+## Breadcrumbs (F752, owner Nov 30): a glowing rune or crystal about every 40 m along the whole old path, a mix.
+func test_breadcrumbs_line_the_old_path() -> void:
+	for sd in SEEDS:
+		var m := _maker(sd)
+		if m == null:
+			return
+		var runes := 0
+		for c in m.breadcrumbs:
+			runes += 1 if c.kind == "rune" else 0
+		var lights: Array[Vector3] = []
+		for c in m.breadcrumbs:
+			lights.append(c.pos)
+		for s in m.landmarks:
+			lights.append(s.pos)
+		var far := 0
+		var tried := 0
+		for i in range(0, m.trail.size(), 10):
+			tried += 1
+			var best := INF
+			for q in lights:
+				best = minf(best, q.distance_to(m.trail[i]))
+			far += 1 if best > 40.0 else 0
+		print("        seed %d: %d breadcrumbs (%d runes), %d of %d path spots over 40 m from a light" % [sd, m.breadcrumbs.size(), runes, far, tried])
+		check(m.breadcrumbs.size() >= 20, "seed %d: the path has breadcrumbs (got %d)" % [sd, m.breadcrumbs.size()])
+		check(runes > m.breadcrumbs.size() / 2 and runes < m.breadcrumbs.size(), "seed %d: a mix, mostly runes (%d of %d)" % [sd, runes, m.breadcrumbs.size()])
+		check(far < tried / 10, "seed %d: nearly every bit of path has a light within 40 m (%d of %d not)" % [sd, far, tried])
+		for a in m.breadcrumbs:
+			for b in m.breadcrumbs:
+				if a.id < b.id:
+					check((a.pos as Vector3).distance_to(b.pos) > Breadcrumbs.APART - 1.0, "seed %d: breadcrumbs %d and %d apart" % [sd, a.id, b.id])
+
+
+## Placement rule: never on the path, in anything built, in a dungeon's stone, or crowding a beacon or waypost.
+func test_breadcrumbs_keep_clear() -> void:
+	for sd in SEEDS:
+		var m := _maker(sd)
+		if m == null:
+			return
+		var built: Array = []  # (the kept-clear ground, without the breadcrumbs' own)
+		for z in m.reserved:
+			var own := false
+			for c in m.breadcrumbs:
+				own = own or Vector2(z.pos.x - c.pos.x, z.pos.z - c.pos.z).length() < 0.01
+			if not own:
+				built.append(z)
+		for c in m.breadcrumbs:
+			var p: Vector3 = c.pos
+			if c.kind == "crystal":
+				check(not m.on_trail(p, 0.3), "seed %d: crystal %d at %s keeps off the path" % [sd, c.id, p])
+			check(not m.in_dungeon_stone(p) and not m.in_mineshaft(p, 0.5), "seed %d: breadcrumb %d not in a dungeon or mineshaft" % [sd, c.id])
+			for z in built:
+				var zc: Vector3 = z.pos
+				var inside: bool = p.y > zc.y - 1.5 and p.y < zc.y + float(z.h) + 6.0 and Vector2(p.x - zc.x, p.z - zc.z).length() < float(z.r)
+				check(not inside, "seed %d: breadcrumb %d at %s not in anything built (%s)" % [sd, c.id, p, zc])
+			for s in m.landmarks:
+				check(p.distance_to(s.pos) > Breadcrumbs.NEAR_BEACON - 3.0, "seed %d: breadcrumb %d clear of beacon %d" % [sd, c.id, s.id])
+			for s in m.signposts:
+				check(p.distance_to(s.pos) > Breadcrumbs.NEAR_POST - 2.0, "seed %d: breadcrumb %d clear of waypost %d" % [sd, c.id, s.id])
+
+
+func test_nothing_grows_in_a_breadcrumb() -> void:
+	for sd in SEEDS:
+		var m := _maker(sd)
+		if m == null:
+			return
+		var bad := 0
+		for g in GlowPlacer.place(m):
+			if g.get("hidden", false):
+				continue
+			var p: Vector3 = g.pos
+			for c in m.breadcrumbs:
+				var b: Vector3 = c.pos
+				if Vector2(p.x - b.x, p.z - b.z).length() < Breadcrumbs.CRYSTAL_R and absf(p.y - b.y) < 1.0:
+					bad += 1
+					if bad < 4:
+						check(false, "seed %d: %s at %s grows in breadcrumb %d (%s)" % [sd, g.kind, p, c.id, c.kind])
+		check_eq(bad, 0, "seed %d: nothing grows in a breadcrumb" % sd)

@@ -50,6 +50,10 @@ func _run() -> void:
 	var maker: CaveMaker = _main.world.maker
 	var dwarf: Dwarf = _main.dwarf
 	Controls.set_captured(true)
+	if "crumbs" in OS.get_cmdline_user_args():
+		await _crumbs(maker, dwarf)
+		get_tree().quit()
+		return
 	var lm := Landmarks.instance
 	print("BEACONCHECK %d beacons" % (lm.spots.size() if lm else -1))
 	if lm == null or lm.spots.is_empty():
@@ -132,3 +136,31 @@ func _run() -> void:
 	await _shot("map")
 	print("BEACONCHECK done")
 	get_tree().quit()
+
+
+## F752 (add `crumbs`): pictures of three runes and two crystals, each from the old path about 3.5 m back.
+func _crumbs(maker: CaveMaker, dwarf: Dwarf) -> void:
+	var bc := get_parent().get_node_or_null("Breadcrumbs") as Breadcrumbs
+	print("BEACONCHECK %d breadcrumbs" % (bc.crumbs.size() if bc else -1))
+	if bc == null:
+		return
+	dwarf.model.visible = false  # (out of the photo)
+	var want := {rune = 3, crystal = 2}
+	for c in bc.crumbs:
+		if int(want.get(c.kind, 0)) <= 0 or int(c.id) % 5 != 1:
+			continue
+		var b: Vector3 = c.pos
+		var from := Vector3.INF
+		var best := INF
+		for t in maker.trail:
+			var d := Vector2(t.x - b.x, t.z - b.z).length()
+			var score := absf(d - 3.5) + absf(t.y - b.y) * 2.0
+			if score < best and maker.sdf_at((t + b) * 0.5 + Vector3.UP * 1.2) > 0.4:
+				best = score
+				from = t
+		if from == Vector3.INF:
+			continue
+		want[c.kind] = int(want[c.kind]) - 1
+		await _go(dwarf, from, b - from)
+		await _shot("crumb_%s_%d" % [c.kind, c.id])
+		print("BEACONCHECK crumb %s %d at %s, looked from %s" % [c.kind, c.id, b.snappedf(0.1), from.snappedf(0.1)])
