@@ -65,7 +65,7 @@ static func plan(maker: CaveMaker, avoid: Callable = Callable()) -> Array[Dictio
 	var rng := RandomNumberGenerator.new()
 	rng.seed = maker.seed + 7733
 	var by_biome := {}  # biome -> its big caverns (never the first cave, where you arrive)
-	for ri in range(1, maker.rooms.size()):
+	for ri in range(mini(1, maker.rooms.size() - 1), maker.rooms.size()):  # (a one-cave test world: that cave)
 		var room: Dictionary = maker.rooms[ri]
 		if room.big and not room.get("sealed", false):
 			var b: String = room.get("biome", "mossy")

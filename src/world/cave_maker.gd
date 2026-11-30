@@ -393,6 +393,7 @@ func _make_ruin_only(e: Dictionary) -> void:
 			low = minf(low, find_floor(mid.x + (sx - 2) * h / 2.0, mid.z + (sz - 2) * h / 2.0, c.y).y)
 	var spot := {room = 0, pos = Vector3(mid.x, low - 0.05, mid.z), turn = 0}
 	set(String(e.key) + "_spot", spot)
+	reserve(spot.pos - Vector3(0.0, 6.0, 0.0), float(e.half) + 3.0, float(e.cave.y) * 2.0 + 6.0)  # plants keep off it (photo runs grow them)
 	var front := find_floor(0.0, float(e.cave.z) * 0.55, c.y)
 	spawn_point = front + Vector3.UP * 1.0
 	cavern_spawn = spawn_point
