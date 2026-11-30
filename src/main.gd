@@ -38,6 +38,7 @@ var session: Session
 var players_root: Node3D
 var _ready_to_play := false
 var _look_warmup: LookWarmup  ## F748: the last loading step (draws every look once)
+var _ruin_preload: RuinPreload  ## F748 part 2: builds a new world's ruins behind the loading screen
 var _away := false  ## Alt+Tabbed out with the mouse in the game (F228)
 var _menu: Node
 var world_file := ""  ## the save file of the world being played (F87)
@@ -804,38 +805,40 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	elif authority.is_host():
 		authority.seed_poi_loot()
 		DungeonBuild.add_chests(authority, world.maker)  # the dungeons' chests with their loot and recipe stands
+		# F748: `allruins` gives a robot run (like perfcheck) every ruin, to time building them during loading.
+		var all_ruins := not _robot_run or OS.get_cmdline_user_args().has("allruins")
 		# The ruined Stone Watchtower in the first cave (owner F254). Robot runs only with "ruin" (keeps their tests steady).
-		if not dungeon_test and (not _robot_run or OS.get_cmdline_user_args().has("ruin=1") or OS.get_cmdline_user_args().has("towercheck")):
+		if not dungeon_test and (all_ruins or OS.get_cmdline_user_args().has("ruin=1") or OS.get_cmdline_user_args().has("towercheck")):
 			authority.add_child(RuinTower.new(authority))
 		# The Fallen Outpost, built when someone first comes near (owner, Nov 17). Robots: only with outpostcheck.
-		if not dungeon_test and (not _robot_run or OS.get_cmdline_user_args().has("outpostcheck")):
+		if not dungeon_test and (all_ruins or OS.get_cmdline_user_args().has("outpostcheck")):
 			authority.world_state["outpost"] = "pending"
 		# The Brewhall (owner, Nov 20, F479), the same way. Robots: only with brewhallcheck.
-		if not dungeon_test and (not _robot_run or OS.get_cmdline_user_args().has("brewhallcheck")):
+		if not dungeon_test and (all_ruins or OS.get_cmdline_user_args().has("brewhallcheck")):
 			authority.world_state["brewhall"] = "pending"
 		# The Lantern Spire (owner, Nov 20, F479), the same way. Robots: only with spirecheck.
-		if not dungeon_test and (not _robot_run or OS.get_cmdline_user_args().has("spirecheck")):
+		if not dungeon_test and (all_ruins or OS.get_cmdline_user_args().has("spirecheck")):
 			authority.world_state["spire"] = "pending"
 		# The Hearth Manor (owner, Nov 22, F479), the same way. Robots: only with manorcheck.
-		if not dungeon_test and (not _robot_run or OS.get_cmdline_user_args().has("manorcheck")):
+		if not dungeon_test and (all_ruins or OS.get_cmdline_user_args().has("manorcheck")):
 			authority.world_state["manor"] = "pending"
 		# The Prow Hall (owner, Nov 22, F656 + F657), the same way. Robots: only with prowcheck.
-		if not dungeon_test and (not _robot_run or OS.get_cmdline_user_args().has("prowcheck")):
+		if not dungeon_test and (all_ruins or OS.get_cmdline_user_args().has("prowcheck")):
 			authority.world_state["prow_hall"] = "pending"
 		# The Twin Gate (owner, Nov 22, F479 + F656 + F657), the same way. Robots: only with twincheck.
-		if not dungeon_test and (not _robot_run or OS.get_cmdline_user_args().has("twincheck")):
+		if not dungeon_test and (all_ruins or OS.get_cmdline_user_args().has("twincheck")):
 			authority.world_state["twin_gate"] = "pending"
 		# The Smeltery Terraces (owner, Nov 25, F845), the same way. Robots: only with smeltcheck.
-		if not dungeon_test and (not _robot_run or OS.get_cmdline_user_args().has("smeltcheck")):
+		if not dungeon_test and (all_ruins or OS.get_cmdline_user_args().has("smeltcheck")):
 			authority.world_state["smeltery"] = "pending"
 		# The Mine-head Works (owner, Nov 25, F899), the same way. Robots: only with minecheck.
-		if not dungeon_test and (not _robot_run or OS.get_cmdline_user_args().has("minecheck")):
+		if not dungeon_test and (all_ruins or OS.get_cmdline_user_args().has("minecheck")):
 			authority.world_state["minehead"] = "pending"
 		# The Cliff Galleries (owner, Nov 26, F913), the same way. Robots: only with cliffcheck.
-		if not dungeon_test and (not _robot_run or OS.get_cmdline_user_args().has("cliffcheck")):
+		if not dungeon_test and (all_ruins or OS.get_cmdline_user_args().has("cliffcheck")):
 			authority.world_state["cliff_galleries"] = "pending"
 		# The Pillar Spiral (owner, Nov 28, F942), the same way. Robots: only with pillarcheck.
-		if not dungeon_test and (not _robot_run or OS.get_cmdline_user_args().has("pillarcheck")):
+		if not dungeon_test and (all_ruins or OS.get_cmdline_user_args().has("pillarcheck")):
 			authority.world_state["pillar_spiral"] = "pending"
 		if ruin_test == "tower":  # a ruin test world: only its ruin (RuinTests)
 			authority.add_child(RuinTower.new(authority))
@@ -863,6 +866,11 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 		authority.add_child(RuinCliffGalleries.new(authority))
 	if authority.is_host() and authority.world_state.has("pillar_spiral"):
 		authority.add_child(RuinPillarSpiral.new(authority))
+	# F748 part 2 (owner, Nov 29): a new world's ruins and tower are built behind the loading screen, so nothing pops
+	# in after you spawn. Older worlds: their ruins still build when someone comes near (owner: new worlds only).
+	if fresh and authority.is_host() and not dungeon_test and not OS.get_cmdline_user_args().has("noruinload"):
+		_ruin_preload = RuinPreload.new(authority)
+		authority.add_child(_ruin_preload)
 	if _jungle_kit:
 		# Test kit: what you'd have after beating Orrumhal and Brask.
 		var kit := authority.get_player(me).inventory
@@ -1112,7 +1120,16 @@ func _process(delta: float) -> void:
 	for r in [2.0, 3.0, 4.0, 5.0, 6.0]:
 		if world.terrain.is_area_meshed(AABB(p - Vector3.ONE * r, Vector3.ONE * r * 2.0)):
 			rings_ready += 1
-	hud.set_loading_progress(0.15 + 0.85 * rings_ready / 5.0)
+	var ready_part := rings_ready / 5.0
+	if _ruin_preload:
+		ready_part = (ready_part + _ruin_preload.progress()) * 0.5  # (F748: and how many ruins stand)
+	hud.set_loading_progress(0.15 + 0.85 * ready_part)
+	if _ruin_preload:
+		if not _ruin_preload.done:
+			FreezeWatch.doing = "building the ruins"
+			return
+		_ruin_preload.queue_free()
+		_ruin_preload = null
 	if world.terrain.is_area_meshed(area) and (dungeon_test or ((cave_life == null or cave_life.is_built()) and (_clutter == null or _clutter.is_built()))):
 		# F748: still behind the loading screen, every different look is drawn once in each kind of light, so the
 		# graphics card never stops to make one during play (`nowarm`: skip it, to compare).

@@ -226,12 +226,18 @@ var _checks := 0             ## how many of _warm have had their model check sta
 var _next_piece := 0          ## the next plan piece _build places
 var _hidden: Array[int] = []  ## the pieces placed so far, hidden until the whole ruin stands
 var _build_ms := 0.0
+static var _building = null  ## the ruin placing its pieces right now (untyped: it may have been freed)
 
 
 ## Places the ruin's pieces a few at a time (F417): BUILD_MS a frame, hidden until the last one is in, then the chests
 ## and torches. Call it every frame until it returns true (done). The Builder stays in its batch the whole time, so the
 ## strength check and the gap beams are worked out once, at the end.
 func _build() -> bool:
+	# F748 part 2: one ruin builds at a time. They share the Builder's batch, so when the first of several finished,
+	# its end_batch did all the others' gap touch-ups at once, unbudgeted (12 ruins at loading: one 53.7 s frame).
+	if _building != null and _building != self and is_instance_valid(_building) and not _building.is_queued_for_deletion():
+		return false
+	_building = self
 	if not is_in_group(BUILDING_GROUP):
 		add_to_group(BUILDING_GROUP)  # (autosave waits for this, main.gd)
 	var basis := Basis(Vector3.UP, turn * PI / 2.0)
@@ -316,6 +322,7 @@ func _build() -> bool:
 		auth._next_station_id += 1
 		auth._ev_place_station.rpc(sid, "crystal_torch", tp, turn * PI / 2.0)
 	remove_from_group(BUILDING_GROUP)
+	_building = null
 	_build_ms += (Time.get_ticks_usec() - t0) / 1000.0
 	print("RUIN_TOWER built at %s (turn %d): %d pieces, %d chests, %.0f ms of building" % [origin, turn, pieces.size(), plan.get("chests", []).size(), _build_ms])
 	return true

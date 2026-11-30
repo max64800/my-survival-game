@@ -587,6 +587,34 @@ func reanchor_near(center: Vector3, radius: float) -> void:
 		_queue_shaky()
 
 
+## F748 (Nov 29): reanchor_near for a whole patch of digs at once (a ruin clearing its room). One pass over the
+## pieces instead of one per ball: with every ruin built behind the loading screen, 1000s of balls x 1000s of pieces
+## made frames of 1-4 s. Same result: each piece within radius + 4 m of any ball is checked once, after the dig.
+func reanchor_near_many(centers: PackedVector3Array, radius: float) -> void:
+	if centers.is_empty():
+		return
+	var reach := radius + 4.0
+	var box := AABB(centers[0], Vector3.ZERO)
+	for c in centers:
+		box = box.expand(c)
+	box = box.grow(reach)
+	var changed := false
+	for uid in structure.pieces:
+		var p: Dictionary = structure.pieces[uid]
+		if not p.anchored or not box.has_point(p.pos):
+			continue
+		var near := false
+		for c in centers:
+			if p.pos.distance_to(c) <= reach:
+				near = true
+				break
+		if near and not Pieces.touches_rock(p.piece, p.pos, p.rot, auth.world.sdf_at, p.family):
+			p.anchored = false
+			changed = true
+	if changed:
+		_queue_shaky()
+
+
 func _process(delta: float) -> void:
 	_clock += delta
 	if not _pending_falls.is_empty():

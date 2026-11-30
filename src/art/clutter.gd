@@ -619,20 +619,78 @@ func _on_rock_changed(center: Vector3, radius: float) -> void:
 	if not _built:
 		_pending_digs.append([center, radius])
 		return
-	var r2 := (radius + DIG_MARGIN) * (radius + DIG_MARGIN)
-	var rd := (radius + 1.2) * (radius + 1.2)  # dripstone hangs from a wider chunk of rock
+	if _dig_queue.is_empty():
+		_hide_dug.call_deferred()
+	_dig_queue.append([center, radius])
+
+
+## F748 (Nov 29): a ruin carves its ground with 1,000-1,900 balls at once, and checking every dripstone and pebble in
+## the world once per ball took 2.2 s a carve (12 ruins at the loading screen: ~2 min of it). Now the balls of one
+## frame are gathered and checked together: only things inside the dug box are looked at, each against the balls in
+## its own few cells (a "cell" = a box of the grid the balls are sorted into). Same result, a few ms.
+var _dig_queue := []  ## [center, radius] of the balls dug this frame
+var _drip_box := {}   ## MultiMeshInstance3D -> AABB around its dripstones' roots (worked out the first time)
+
+
+func _hide_dug() -> void:
+	var digs := _dig_queue
+	_dig_queue = []
+	if digs.is_empty():
+		return
+	var rmax := 0.0
+	var box := AABB(digs[0][0], Vector3.ZERO)
+	for d in digs:
+		rmax = maxf(rmax, d[1])
+		box = box.expand(d[0])
+	var cell := rmax + maxf(DIG_MARGIN, 1.2)
+	box = box.grow(cell)
+	var grid := {}  # Vector3i -> Array of [center, radius]
+	for d in digs:
+		var k := Vector3i(((d[0] as Vector3) / cell).floor())
+		if not grid.has(k):
+			grid[k] = []
+		grid[k].append(d)
 	for kind in _drip_cells:
 		for mmi: MultiMeshInstance3D in _drip_cells[kind]:
 			var mm := mmi.multimesh
+			if not _drip_box.has(mmi):
+				_drip_box[mmi] = _roots_box(mm)
+			if not box.intersects(_drip_box[mmi]):
+				continue
 			for i in mm.instance_count:
 				var o := mm.get_instance_transform(i).origin
-				if o.distance_squared_to(center) < rd:
+				if box.has_point(o) and _dug_near(grid, cell, o, 1.2):  # dripstone hangs from a wider chunk of rock
 					mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), o))
 	for kind in _sets:
 		var where: PackedVector3Array = _where[kind]
 		var mm: MultiMesh = (_sets[kind] as MultiMeshInstance3D).multimesh
 		for i in where.size():
-			if where[i].distance_squared_to(center) < r2:
+			if box.has_point(where[i]) and _dug_near(grid, cell, where[i], DIG_MARGIN):
 				mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), where[i]))
 				where[i] = Vector3.INF
 		_where[kind] = where
+
+
+static func _roots_box(mm: MultiMesh) -> AABB:
+	if mm.instance_count == 0:
+		return AABB()
+	var b := AABB(mm.get_instance_transform(0).origin, Vector3.ZERO)
+	for i in mm.instance_count:
+		b = b.expand(mm.get_instance_transform(i).origin)
+	return b
+
+
+## Is `o` within (a ball's radius + `extra`) of any ball sorted into the 3x3x3 cells around it?
+static func _dug_near(grid: Dictionary, cell: float, o: Vector3, extra: float) -> bool:
+	var k := Vector3i((o / cell).floor())
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			for z in range(-1, 2):
+				var near = grid.get(k + Vector3i(x, y, z))
+				if near == null:
+					continue
+				for d in near:
+					var r: float = d[1] + extra
+					if o.distance_squared_to(d[0]) < r * r:
+						return true
+	return false

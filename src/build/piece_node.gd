@@ -256,6 +256,15 @@ func set_legs(drops: Array) -> void:
 			add_child(cs)
 
 
+## F748 part 2 (owner, Nov 29: "hide far ruins"): every ruin now stands from the start, so a built piece isn't drawn
+## past the distance the rock itself is drawn (World.VIEW_DISTANCE): you can't see it there anyway, and it comes back
+## long before you get close. No fade (a fade draws see-through: slow; see clutter.gd).
+static func hide_when_far(gi: GeometryInstance3D) -> void:
+	gi.visibility_range_end = float(World.VIEW_DISTANCE)
+	gi.visibility_range_end_margin = 8.0
+	gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+
+
 static func _part_mesh(model: String) -> Mesh:
 	if not _forged_meshes.has(model):
 		var m: Mesh = null
@@ -461,6 +470,8 @@ func _build() -> void:
 	mi.material_override = _ghost_mat if ghost else (null if made else _mat(family))
 	if ghost:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	else:
+		hide_when_far(mi)
 	add_child(mi)
 	# The solid shape: a smooth ramp for steps (nice to walk up), the plain outline for the rest.
 	if not ghost:

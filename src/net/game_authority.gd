@@ -3068,10 +3068,10 @@ func host_world_digs(centers: PackedVector3Array, radius: float) -> void:
 	world.apply_world_digs(centers, radius)
 	var edits := PackedVector4Array()
 	var box := AABB(centers[0], Vector3.ZERO)
+	if builder:
+		builder.reanchor_near_many(centers, radius)  # (one pass over the pieces for the whole patch, F748)
 	for c in centers:
 		box = box.expand(c)
-		if builder:
-			builder.reanchor_near(c, radius)
 		var edit := Vector4(c.x, c.y, c.z, pack_dig(9, radius))
 		edit_log.append(edit)
 		edits.append(edit)

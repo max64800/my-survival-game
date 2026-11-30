@@ -31,6 +31,7 @@ func setup(p_id: int, p_piece: String, p_family: String, start: Transform3D, end
 	var made := PieceNode.forged_mesh(piece, family)
 	mi.mesh = made if made else PieceMesh.visual(piece, family)
 	mi.material_override = null if made else PieceNode._mat(family)
+	PieceNode.hide_when_far(mi)  # (F748: like the pieces)
 	add_child(mi)
 	global_transform = end
 	if animate:
