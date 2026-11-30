@@ -11,6 +11,8 @@
 #  trap_roll_bell         an old bronze bell (the foundry's bell shape, decor_nov21_cf.bell_big) lying on its side, its
 #                         axis across (x), rolling on its lip: origin bottom centre, the axis BELL_R up (MineTraps "cart"
 #                         with "roll").
+#  trap_push_wall_brick   Emberdeep's push wall (F982 step 4): the brick wall with a 1.4 m block of its own bricks in it,
+#                         a dark gap round it, 2 m deep (parts "frame", "block"; same opening as trap_push_wall_stone)
 #  orrin_bell_scrapes     pale scrape streaks the bell's lip left down the Bell Run floor (flat, walked over).
 import math
 import sys
@@ -136,6 +138,141 @@ def trap_topple_wall():
 	pivot = Vector(K.G((0.0, 0.0, front)))
 	for o in meshes():
 		o.matrix_world = Matrix.Translation(pivot) @ M @ Matrix.Translation(-pivot) @ o.matrix_world
+
+
+# ================= the brick push wall (Emberdeep, F982 step 4) =================
+PUSH_HW = 0.69      # = dungeon_pell.PUSH_HOLE half width (MineTraps.in_push: 1 m either side)
+PUSH_DEPTH = 2.0    # = dungeon_pell.PUSH_DEPTH: it slams out 1.8 m, its back stays in the rock
+PUSH_GAP = 0.022    # the dark finger-wide gap round the block (the only clue, like the stone one)
+
+
+def _clip(o, axis, val, keep_greater):
+	"""Cut object o (world space) by the plane axis = val (0 = x, 2 = Blender z = the game's y), keeping one side,
+	and close the cut with a flat face. Returns False when nothing is left."""
+	import bmesh
+	bm = bmesh.new()
+	bm.from_mesh(o.data)
+	co = [0.0, 0.0, 0.0]
+	co[axis] = val
+	no = [0.0, 0.0, 0.0]
+	no[axis] = 1.0
+	geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+	res = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, clear_inner=keep_greater,
+		clear_outer=not keep_greater)
+	edges = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
+	if edges:
+		new = bmesh.ops.holes_fill(bm, edges=edges, sides=0)["faces"]
+		bmesh.ops.recalc_face_normals(bm, faces=new)
+	left = len(bm.faces)
+	bm.to_mesh(o.data)
+	bm.free()
+	o.data.update()
+	return left > 0
+
+
+def _bake(o):
+	"""Apply o's modifiers and its transform, so its mesh is in world space."""
+	bpy.ops.object.select_all(action="DESELECT")
+	o.select_set(True)
+	bpy.context.view_layer.objects.active = o
+	for m in list(o.modifiers):
+		bpy.ops.object.modifier_apply(modifier=m.name)
+	o.data.transform(o.matrix_world)
+	o.matrix_world = Matrix.Identity(4)
+
+
+def trap_push_wall_brick():
+	"""Owner's plan (Nov 28): the Bellows Walk's push wall, in the forge's own brick (it was the vault's stone one).
+	The real Hearthbrick wall (HB.wall_body), its bricks cut along a 1.4 m opening from the base row to the 11th
+	course; every brick inside it is the block (parts "frame" and "block", the same opening as the stone one, so
+	MineTraps slams it out the same way). The block's bricks stop PUSH_GAP short all round (a dark gap, the clue),
+	a sooty brick core runs 2 m back into the rock behind them."""
+	HB.wall_body()
+	bpy.context.view_layer.update()
+	ch = (HB.FIELD_TOP - HB.BASE_H) / HB.COURSES
+	hw, b0, b1, g = PUSH_HW, HB.BASE_H, HB.BASE_H + 11 * ch, PUSH_GAP
+	d = 0.3
+	for o in meshes():
+		if o.get("role") == "mortar":
+			bpy.data.objects.remove(o)
+	block = []
+	for o in meshes():
+		x0, x1, y0, y1, z0, z1 = gbox(o)
+		cy = (y0 + y1) / 2
+		if not (b0 < cy < b1) or x1 <= -hw or x0 >= hw:
+			continue
+		_bake(o)
+		dup = o.copy()
+		dup.data = o.data.copy()
+		bpy.context.scene.collection.objects.link(dup)
+		if x0 < -hw:
+			_clip(o, 0, -hw, False)
+		elif x1 > hw:
+			_clip(o, 0, hw, True)
+		else:
+			bpy.data.objects.remove(o)
+		ok = _clip(dup, 0, -hw + g, True) and _clip(dup, 0, hw - g, False)
+		ok = ok and _clip(dup, 2, b0 + g / 2, True) and _clip(dup, 2, b1 - g / 2, False)
+		if ok:
+			dup["part"] = "block"
+			block.append(dup)
+		else:
+			bpy.data.objects.remove(dup)
+	x0w, x1w = -1.0 + HB.E, 1.0 - HB.E
+	SV.backing(K.Frame(oz=0.0), x0w, x1w, HB.E, 2.0 - HB.E, d * 1.13, hole=(-hw - 0.01, hw + 0.01, b0 - 0.01, b1 + 0.01))
+	for sgn in (-1, 1):   # dark runners down the opening's sides, set back (what the block slides on)
+		K.blk((sgn * (hw - 0.012), (b0 + b1) / 2, -0.35), (0.024, b1 - b0 - 0.004, 0.6), kit.mat("charcoal", -0.6), bevel=0.002)
+	before = set(bpy.data.objects)
+	# the block's own dark sheet between its bricks (the joints stay dark, like the wall's) and its core
+	K.Frame(oz=0.0).box((0.0, (b0 + b1) / 2, 0.0), (2 * (hw - g) - 0.02, b1 - b0 - g - 0.02, d * 1.13 * 0.62), SV.mortar_m(), bevel=0)
+	front = d / 2
+	zb, zf = front - PUSH_DEPTH, -d / 2 + 0.02
+	sheet = set(HB.since(before))
+	K.blk((0.0, (b0 + b1) / 2, (zb + zf) / 2), (2 * (hw - g) - 0.01, b1 - b0 - g - 0.01, zf - zb), HB.m_brick(), bevel=0.01)
+	for o in HB.since(before):
+		o["part"] = "block"
+		if o in sheet:
+			o["role"] = "mortar"
+		else:   # the core: dark sooty brick (seen only when it slams out)
+			o["role"], o["dark"] = "brick", True
+	print("PUSH_BRICK block bricks %d" % len(block))
+
+
+def save_frame_block(out):
+	"""Join into the two parts the game moves ("frame", "block"), both with their origin at the model's (0, 0, 0)."""
+	objs = meshes()
+	for o in objs:
+		if not o.data.uv_layers:
+			o.data.uv_layers.new(name="UVMap")
+		bpy.ops.object.select_all(action="DESELECT")
+		o.select_set(True)
+		bpy.context.view_layer.objects.active = o
+		for m in list(o.modifiers):
+			bpy.ops.object.modifier_apply(modifier=m.name)
+	parts = []
+	groups = {"frame": [o for o in objs if o.get("part") != "block"], "block": [o for o in objs if o.get("part") == "block"]}
+	for part, members in groups.items():
+		bpy.ops.object.select_all(action="DESELECT")
+		for o in members:
+			o.select_set(True)
+		bpy.context.view_layer.objects.active = members[0]
+		bpy.ops.object.join()
+		ob = bpy.context.object
+		ob.name = part
+		bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+		parts.append(ob)
+	for img in bpy.data.images:
+		if img.size[0] > 512:
+			img.scale(512, 512)
+	bpy.ops.object.select_all(action="DESELECT")
+	for o in parts:
+		o.select_set(True)
+	bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_yup=True,
+		export_image_format="JPEG", export_image_quality=85)
+	sys.path.insert(0, str(Path(kit.__file__).resolve().parent))
+	import glb_jpeg_fix
+	glb_jpeg_fix.fix(out)
+	print("PUSH_BRICK_SAVED %s parts %s" % (out, [o.name for o in parts]))
 
 
 # ================= the rolling bell =================
@@ -326,8 +463,10 @@ def orrin_rune_circle():
 MODELS = {"floor_crumbling_brick": floor_crumbling_brick, "trap_topple_wall": trap_topple_wall,
 	"trap_roll_bell": trap_roll_bell, "orrin_bell_scrapes": orrin_bell_scrapes,
 	"orrin_rune_band": orrin_rune_band, "orrin_wall_bell": orrin_wall_bell, "orrin_robe_pegs": orrin_robe_pegs,
-	"orrin_candles_lit": orrin_candles_lit, "orrin_rune_circle": orrin_rune_circle}
-HEARTHBRICK = {"floor_crumbling_brick", "trap_topple_wall"}
+	"orrin_candles_lit": orrin_candles_lit, "orrin_rune_circle": orrin_rune_circle,
+	"trap_push_wall_brick": trap_push_wall_brick}
+HEARTHBRICK = {"floor_crumbling_brick", "trap_topple_wall", "trap_push_wall_brick"}
+TWO_PARTS = {"trap_push_wall_brick"}   # (saved as "frame" + "block")
 
 if __name__ == "__main__":
 	args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -345,6 +484,10 @@ if __name__ == "__main__":
 			if name in HEARTHBRICK:
 				HB.split_big_faces()
 				HBW.paint()
+				if name in TWO_PARTS:
+					save_frame_block(str(outdir / f"{name}.glb"))
+					print(f"MODEL_OK {name}")
+					continue
 				kit.save(str(outdir / f"{name}.glb"), str(jdir / f"{name}.png"), recenter=False, tex_size=512)
 			else:
 				for o in meshes():

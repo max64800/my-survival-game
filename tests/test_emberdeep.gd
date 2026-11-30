@@ -300,14 +300,14 @@ func test_the_forge_traps_are_placed() -> void:
 	for want in [["trap_roll_anvil", 1, "ingot_ramp"], ["trap_swing_crucible", 1, "crucible_bridge"],
 			["trap_swing_anvil", 3, "hammer_row"], ["trap_tipping_brazier_low", 3, "soot_corridor"],
 			["trap_tipping_brazier", 2, "furnace_gallery"], ["trap_plank_drop", 1, "quench_hall"],
-			["trap_push_wall_stone", 2, "bellows_walk"]]:
+			["trap_push_wall_brick", 2, "bellows_walk"]]:
 		var ids := _all(db, want[0])
 		check_eq(ids.size(), want[1], "%d %s" % [want[1], want[0]])
 		for id in ids:
 			var o: Vector3 = (db.things[id].xform as Transform3D).origin
-			var inward := Vector3(1, 0, 0) * 0.6 if want[0] == "trap_push_wall_stone" else Vector3.ZERO
+			var inward := Vector3(1, 0, 0) * 0.6 if want[0] == "trap_push_wall_brick" else Vector3.ZERO
 			check_eq(DungeonMap.space_at(d, o + inward + Vector3.UP * 0.5), want[2], "a %s in the %s" % [want[0], want[2]])
-	for id in _all(db, "trap_push_wall_stone"):
+	for id in _all(db, "trap_push_wall_brick"):
 		check_eq(String(db.things[id].kind), "push", "the Bellows Walk's push walls shove")
 	for id in _all(db, "trap_tipping_brazier_low"):
 		check_eq(String(db.things[id].kind), "brazier", "the Soot Corridor's low braziers tip")
@@ -605,3 +605,24 @@ func test_the_molten_pour() -> void:
 	check_eq(burnt, [1], "it burns the dwarf on the floor")
 	check(r.ps.vitals.health < hp, "he loses health")
 	r.root.free()
+
+
+## Step 4, the forge look: cold hearths, each with its copper hood sitting on it (both backs to the wall), anvils down the Hall of Anvils, and the
+## rest of the Emberdeep decor set spread through the rooms (decor.check already keeps them off the paths).
+func test_the_forge_look() -> void:
+	var props: Array = DungeonBuild.load_plan(ID).props
+	var of := func(name: String) -> Array: return props.filter(func(p): return String(p.model) == "decor/%s.glb" % name)
+	var hearths: Array = of.call("ef_forge_hearth")
+	var hoods: Array = of.call("ef_chimney_hood")
+	check_eq(hearths.size(), 6, "six cold hearths (Hall of Anvils 2, Smithy, Furnace Gallery 2, the great furnace)")
+	check_eq(hoods.size(), hearths.size(), "a hood for every hearth")
+	for h in hearths:
+		var on_top := hoods.filter(func(o): return Vector2(o.pos[0], o.pos[2]).distance_to(Vector2(h.pos[0], h.pos[2])) < 0.3 \
+				and absf(float(o.pos[1]) - float(h.pos[1]) - 0.88) < 0.01)
+		check_eq(on_top.size(), 1, "the hood sits on the hearth at %s" % [h.pos])
+	check_eq(of.call("ef_blade_on_anvil").size(), 4, "four anvils with dropped blades")
+	var kinds := {}
+	for p in props:
+		if String(p.model).begins_with("decor/ef_"):
+			kinds[p.model] = true
+	check(kinds.size() >= 25, "most of the Emberdeep set is used (%d kinds)" % kinds.size())

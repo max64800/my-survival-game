@@ -249,7 +249,7 @@ for g, side, line, along, rot, key in rock_edges:
 		if r == 0 and (g, side, line, along) in DART:
 			prop("dungeon/trap_tripwire_wall.glb", x, y, z, yaw, role="trap", label="Dart hole (green stain under it)")
 		elif r == 0 and (g, side, line, along) in PUSH:
-			prop("dungeon/trap_push_wall_stone.glb", x, y, z, yaw, role="trap",
+			prop("dungeon/trap_push_wall_brick.glb", x, y, z, yaw, role="trap",
 				label="Push wall (it shoves you into the slag)" if along == 51.0 else "")
 		else:
 			wall_piece(x, y, z, rot)
@@ -522,6 +522,7 @@ for x, z, yaw in [(61.5, 64.0, 120.0), (74.5, 76.0, 300.0)]:
 # hauls it: MonsterManager.pour_info finds the prop with pour_chain). The whole floor floods with glowing metal, so four
 # raised brick blocks (1 m high: jump up) stand round the room: on a block you are safe (MonsterManager.pour_catches).
 prop("decor/ef_forge_hearth.glb", 68.0, H, 77.0, 180.0, role="decor", label="The great furnace")
+prop("decor/ef_chimney_hood.glb", 68.0, H + 0.88, 77.0, 180.0, role="decor")   # (step 4: its copper hood on top)
 prop("dungeon/chain_hanging.glb", 68.0, H + 3.0, 75.6, 180.0, role="trap", label="The furnace's pour chain", pour_chain=True)
 for k in range(1, 5):
 	prop("dungeon/chain_hanging.glb", 68.0, H + 3.0 + 1.5 * k, 75.6, 180.0)
@@ -541,7 +542,9 @@ chest("chest_copper", 54.0, 77.0, 0.0, "The Foreman's chest (always)", True, "bi
 LS = SP["lift_shaft"]
 LIFT = {"pos": [(LS[1] + LS[3]) / 2.0, LS[5], (LS[2] + LS[4]) / 2.0], "rise": float(LIFT_SHAFT_H), "size": LS[3] - LS[1]}
 
-# --- 4b. Decor from the catalogue: none yet (the forge look is step 4). The checks still run on what is there. ---
+# --- 4b. The forge look (F982 step 4): the Emberdeep decor set (docs/art/DECOR-CATALOG.md, prefix ef_) at the spots
+# the catalogue gives, cold hearths with their hoods, troughs and coal, anvils down the Hall of Anvils, racks of tongs,
+# hammers and blades. decor.check keeps every piece off the walk lines, doors, chests, traps and creatures. ---
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import decor  # noqa: E402
 import junk  # noqa: E402
@@ -553,7 +556,102 @@ def _d(n):
 	return "decor/%s.glb" % n
 
 
-DECOR = []
+W = decor.wall
+HOOD_UP = 0.88   # the chimney hood sits on its hearth (ef_forge_hearth is 0.87 m high)
+
+
+def _hearth(room, side, line, along, scuttle=True, trough=True):
+	"""A cold forge hearth against a wall, its copper hood on top, the quench trough on its left, the coal scuttle on
+	its right (the catalogue's group). Left/right as you face the hearth."""
+	out = [("ef_forge_hearth", room, W(_d("ef_forge_hearth"), side, line, along)),
+		("ef_chimney_hood", room, W(_d("ef_chimney_hood"), side, line, along), HOOD_UP)]
+	sgn = {"n": -1, "s": 1, "w": 1, "e": -1}[side]   # (which way "left" runs along this wall)
+	if trough:
+		out.append(("ef_quench_trough", room, W(_d("ef_quench_trough"), side, line, along + sgn * 1.75)))
+	if scuttle:
+		out.append(("ef_coal_scuttle", room, W(_d("ef_coal_scuttle"), side, line, along - sgn * 1.35)))
+	return out
+
+
+DECOR = [
+	# 2 Ash Hall (x 30-46, z 60-72): the smashed chandelier in the middle, a torn-down hood by the west wall, an ember pan.
+	("chandelier_fallen", "ash_hall", decor.mid(_d("chandelier_fallen"), 35.5, 62.6, 15.0)),
+	("ef_fallen_hood", "ash_hall", W(_d("ef_fallen_hood"), "w", 30, 70.4)),
+	("ef_ember_pan", "ash_hall", decor.mid(_d("ef_ember_pan"), 44.2, 70.4, 40.0)),
+	# 9 Coal Store (x 48-56, z 60-68): a brick coal bunker along the south wall.
+	("ef_coal_bunker", "coal_store", W(_d("ef_coal_bunker"), "s", 68, 51.2)),
+	# 4 Tool Hall (x 0-16, z 60-72): tongs and hammers on the long north wall, the whetstone table with its file board
+	# over it, the bar stock and the mould shelf, the treadle grinding wheel in the middle.
+	("ef_tong_rack", "tool_hall", W(_d("ef_tong_rack"), "n", 60, 6.6)),
+	("ef_hammer_rack", "tool_hall", W(_d("ef_hammer_rack"), "n", 60, 11.4)),
+	("ef_whetstone_table", "tool_hall", W(_d("ef_whetstone_table"), "s", 72, 12.0)),
+	("ef_file_board", "tool_hall", W(_d("ef_file_board"), "s", 72, 12.0), 1.0),
+	("ef_bar_stock_rack", "tool_hall", W(_d("ef_bar_stock_rack"), "w", 0, 67.6)),
+	("ef_mould_shelf", "tool_hall", W(_d("ef_mould_shelf"), "e", 16, 61.4)),
+	("ef_grinding_wheel", "tool_hall", decor.mid(_d("ef_grinding_wheel"), 9.0, 66.0, 20.0)),
+	# 7 Apprentices' Dorm (x 0-8, z 74-82): the bent blade in the vise on the end wall, a tidy bench.
+	("ef_bent_blade_vise", "dorm", W(_d("ef_bent_blade_vise"), "s", 82, 2.0)),
+	("ef_apprentice_bench", "dorm", W(_d("ef_apprentice_bench"), "w", 0, 79.0)),
+	# 8 Hidden Smithy (x 8-16, z 74-82): the little forge on the back wall (hood, scuttle), the bellows beside it, the
+	# cracked anvil in front, the apprentice's bench and the ring mandrel.
+	*_hearth("hidden_smithy", "s", 82, 12.4, trough=False),
+	("forge_bellows_broken", "hidden_smithy", W(_d("forge_bellows_broken"), "s", 82, 14.6)),
+	("forge_anvil_cracked", "hidden_smithy", decor.mid(_d("forge_anvil_cracked"), 12.4, 79.4, 0.0)),
+	("ef_apprentice_bench", "hidden_smithy", W(_d("ef_apprentice_bench"), "n", 74, 13.0)),
+	("ef_ring_mandrel", "hidden_smithy", decor.mid(_d("ef_ring_mandrel"), 10.0, 75.4, 0.0)),
+	# 6 Great Door (x 0-12, z 38-46): torn banners either side of the way on into the Hall of Anvils.
+	("banner_torn_faded", "great_door", W(_d("banner_torn_faded"), "n", 38, 2.2)),
+	("banner_torn_faded", "great_door", W(_d("banner_torn_faded"), "n", 38, 9.8)),
+	# 20 Hall of Anvils (x 0-16, z 24-36): two cold hearths 4 m apart on the back (north) wall, each with its hood,
+	# trough and scuttle; anvils with dropped hammers in two rows down the hall, swage blocks between, the tong rack
+	# on the west wall, a scrap bin in the back corner, the smiths' lintel over the way in.
+	*_hearth("hall_of_anvils", "n", 24, 2.8),
+	*_hearth("hall_of_anvils", "n", 24, 11.0),
+	("ef_blade_on_anvil", "hall_of_anvils", decor.mid(_d("ef_blade_on_anvil"), 2.6, 30.5, 0.0)),
+	("ef_blade_on_anvil", "hall_of_anvils", decor.mid(_d("ef_blade_on_anvil"), 7.5, 28.0, 180.0)),
+	("ef_blade_on_anvil", "hall_of_anvils", decor.mid(_d("ef_blade_on_anvil"), 8.0, 31.0, 10.0)),
+	("ef_blade_on_anvil", "hall_of_anvils", decor.mid(_d("ef_blade_on_anvil"), 2.6, 33.6, 170.0)),
+	("ef_swage_block", "hall_of_anvils", decor.mid(_d("ef_swage_block"), 5.3, 30.8, 0.0)),
+	("ef_swage_block", "hall_of_anvils", decor.mid(_d("ef_swage_block"), 10.2, 27.6, 0.0)),
+	("ef_tong_rack", "hall_of_anvils", W(_d("ef_tong_rack"), "w", 0, 30.0)),
+	("ef_scrap_bin", "hall_of_anvils", decor.corner(_d("ef_scrap_bin"), "n", 24, "e", 16)),
+	("ef_smiths_lintel", "hall_of_anvils", W(_d("ef_smiths_lintel"), "s", 36, 6.0), 2.3),
+	# 11 Coal Cellar (x 52-60, z 48-56, dark): a coal bunker on the east wall, an iron cage hanging in a dark corner.
+	("ef_coal_bunker", "coal_cellar", W(_d("ef_coal_bunker"), "e", 60, 50.4)),
+	("hanging_cage", "coal_cellar", decor.corner(_d("hanging_cage"), "n", 48, "w", 52), 2.27),
+	# 12 Cooling Room (x 42-50, z 48-56): the blade rack on the back (south) wall, racks of finished blades, a broken
+	# grindstone in the front corner.
+	("ef_blade_rack", "cooling_room", W(_d("ef_blade_rack"), "s", 56, 44.4)),
+	("ef_cooling_rack", "cooling_room", decor.mid(_d("ef_cooling_rack"), 47.8, 54.5, 0.0)),
+	("ef_broken_grindstone", "cooling_room", decor.corner(_d("ef_broken_grindstone"), "n", 48, "e", 50)),
+	# 18 Ore Sorting (x 42-50, z 38-46): the ingot cabinet on the back (north) wall, the bar stock on the west wall.
+	("ef_ingot_wall", "ore_sorting", W(_d("ef_ingot_wall"), "n", 38, 45.0)),
+	("ef_bar_stock_rack", "ore_sorting", W(_d("ef_bar_stock_rack"), "w", 42, 44.0)),
+	# 14 Quench Hall (x 14-30, z 44-56): the cracked tub and a quench trough well east of the molten channel (x 20-24).
+	("ef_cracked_quench", "quench_hall", W(_d("ef_cracked_quench"), "n", 44, 27.6)),
+	("ef_quench_trough", "quench_hall", W(_d("ef_quench_trough"), "s", 56, 27.6)),
+	# 15 Foreman's Office (x 14-22, z 58-66): the board of order tablets by the door.
+	("ef_commission_board", "foremans_office", W(_d("ef_commission_board"), "n", 58, 21.0), 0.6),
+	# 25 Furnace Gallery (x 66-82, z 34-46): two cold furnaces (hearths and hoods) on the west wall with the mould shelf
+	# between, a torn-down hood on the east wall, a burst crucible and an ember pan in the middle.
+	*_hearth("furnace_gallery", "w", 66, 35.6, scuttle=False, trough=False),
+	("ef_mould_shelf", "furnace_gallery", W(_d("ef_mould_shelf"), "w", 66, 40.0)),
+	*_hearth("furnace_gallery", "w", 66, 42.6, scuttle=False, trough=False),
+	("ef_fallen_hood", "furnace_gallery", W(_d("ef_fallen_hood"), "e", 82, 40.0)),
+	("ef_burst_crucible", "furnace_gallery", decor.mid(_d("ef_burst_crucible"), 70.5, 40.0, 30.0)),
+	("ef_ember_pan", "furnace_gallery", decor.mid(_d("ef_ember_pan"), 77.5, 42.0, 0.0)),
+	# 26 Slag Pits (x 66-82, z 48-60): a burst crucible at a pit's edge, a scrap bin in the south-west corner.
+	("ef_burst_crucible", "slag_pits", decor.mid(_d("ef_burst_crucible"), 79.0, 58.0, 200.0)),
+	("ef_scrap_bin", "slag_pits", decor.corner(_d("ef_scrap_bin"), "s", 60, "w", 66)),
+	# 27 Master's Study (x 84-92, z 50-58): the master's wall on the south wall, the axe in six steps and the ring
+	# mandrel on the north wall (away from the chest on the spike holes).
+	("ef_master_display", "masters_study", W(_d("ef_master_display"), "s", 58, 88.0)),
+	("ef_axe_progression", "masters_study", W(_d("ef_axe_progression"), "n", 50, 88.0)),
+	("ef_ring_mandrel", "masters_study", decor.mid(_d("ef_ring_mandrel"), 90.6, 51.0, 0.0)),
+	# 31 Forge Treasury (x 50-58, z 70-78): the ingot cabinet and the blade rack, clear of the stand and the chest.
+	("ef_ingot_wall", "forge_treasury", W(_d("ef_ingot_wall"), "n", 70, 51.4)),
+	("ef_blade_rack", "forge_treasury", W(_d("ef_blade_rack"), "s", 78, 56.6)),
+]
 
 
 def _plvl(p):

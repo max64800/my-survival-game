@@ -185,7 +185,7 @@ static func kind_of(p: Dictionary) -> String:
 			return "chest_spikes"
 		"dungeon/trap_spear_wall.glb":
 			return "spears"
-		"dungeon/trap_push_wall.glb", "dungeon/trap_push_wall_stone.glb":
+		"dungeon/trap_push_wall.glb", "dungeon/trap_push_wall_stone.glb", "dungeon/trap_push_wall_brick.glb":
 			return "push"
 		"dungeon/lift_platform.glb":
 			return "lift" if p.has("travel") else ""
