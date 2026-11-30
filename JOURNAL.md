@@ -17912,3 +17912,32 @@ the sword goes into his head in the lunge's wind-up and after it. All logged und
   Lesson: edit shared files in Python with binary mode (`rb`/`wb`), never plain text mode on Windows.
 - **JOURNAL.md merge conflict:** another chat added an entry at the end at the same time as mine. Kept both entries and finished the merge.
 - **Page server not ready:** the first page load right after starting the little web server failed ("connection refused"). Trying again a second later worked.
+
+
+## 2026-11-30 — King's Guard round 8 (F985): capes and beards that swing
+
+**What we did**
+- The owner asked: every guard's cape and beard should fly a little as he moves and attacks. Guard 4's (spear) cape
+  was glued flat to his back; guard 1's cape, puffed off his back, is the least every guard should have.
+- **Guard 4 (and guard 3) get guard 1's puff.** I measured guard 1's cape: about 1 cm off his back at the shoulders,
+  5 cm lower down, 8-14 cm at the hem. The "hug the back" step in `tools/asset_forge/builds/kings_guard.py`
+  (`hug_cloak`, `gap`) now leaves the same room: 1.5 cm at the collar, 5 cm from the shoulder blades down, 10 cm at the hem.
+- **Capes swing.** Each guard's cape now has 5 chains of 5 bones (`cloth_cape_<c>_<k>`, made in `cape_swing()`),
+  from the shoulder blades down to the hem. In the game the same spring code that swings the player's braids
+  (`HairSwing`) swings them, with a new calmer "cape" setting. His back carries every joint and the cape never sinks
+  into him. Only his back and hips carry it, never his legs (round 5: it stuck to his leg). Code: `src/combat/kings_guard.gd` `_swing_cape`.
+- **Beards swing.** Each beard strand now follows the dwarf's own swinging braid bones from under the chin down
+  (`beard_swing()`), and the beard rings move with their strand. No new game code was needed for that.
+- New check `tests/test_kings_guard.gd`: guards 1 and 4 run for 0.7 s and stop. The cape must swing, the hem must
+  lift 2-30 cm (it lifts about 20 cm), it must never fold over, and the legs must never carry it.
+- Page re-recorded (all 4 guards) and republished.
+
+**Mistakes and hurdles**
+- A bash "heredoc" holding Python code with triple quotes broke ("unexpected end of file"). Fix: I wrote the patch
+  scripts as files and ran them.
+- My first cape setting was much too wild: the hem trailed 45 cm and folded 17-19°. Part of that was my test's
+  fault: it moved the guard 8 cm every frame, and the test frames are very short, so he was running far too fast.
+  Fix: the test now moves him by real time at his real running speed, and the cape got stiffer and calmer settings
+  (stiff 0.14, drag 0.2, bend 7°, wind share 0.25).
+- The `verbose=1` test run didn't show my check numbers, so I used a short print for a moment (removed after).
+- The first read of the 3D page failed with a server error. The same read a moment later worked.
