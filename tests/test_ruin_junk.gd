@@ -30,6 +30,11 @@ const MORE_PATHS := {"cliff_galleries": [[Vector2(-18.0, 9.0), Vector2(-18.0, 16
 	"minehead": [[Vector2(-12.0, 6.0), Vector2(-12.0, 13.0)], [Vector2(-22.0, 2.0), Vector2(-22.0, 10.0)]]}
 ## The ruins whose catalogue pieces are their own set (prefix); the grand ruins (F976) use the shared catalogue.
 const OWN_SET := {"tower": "rt_", "outpost": "ro_", "brewhall": "rb_", "spire": "rs_"}
+## F986 (Nov 30): the shared yard pieces the thin Watchtower and Spire got outside (the grand ruins share them too).
+const YARD_SHARED := {"tower": ["hs_shield_pell", "lw_cart_jammed", "firewood_rack", "mg_water_butt", "mg_wheelbarrow",
+	"barrel_smashed", "mg_crate_pried_open", "bone_pile", "th_door_fallen"],
+	"spire": ["lw_lamp_barrow", "lw_lamp_fallen_spill", "firewood_rack", "mg_water_butt", "mg_wheelbarrow",
+	"lw_leaking_oil_cask", "lw_oil_can_crate", "lw_chimney_crate"]}
 ## Each ruin's game class (its Rebuilding Chest spots).
 static func _kind(n: String) -> RuinTower:
 	match n:
@@ -83,6 +88,8 @@ func test_ruins_have_junk() -> void:
 	for r in _ruins():
 		var junk: Array = r[2]
 		check(junk.size() >= 10, "%s: some junk (got %d)" % [r[0], junk.size()])
+		if r[0] in ["tower", "spire"]:   # (F986, Nov 30: they were thin, 31 and 37)
+			check(junk.size() >= 40, "%s: not thin (got %d)" % [r[0], junk.size()])
 		check(junk.any(func(j): return not j.inside), "%s: junk outside the walls" % r[0])
 		check(junk.any(func(j): return j.inside and not j.ground), "%s: junk inside, on its floors" % r[0])
 		for j in junk:
@@ -203,7 +210,8 @@ func test_ruins_have_their_catalogue_decor() -> void:
 		check(cat.size() >= 10, "%s: catalogue decor (got %d)" % [n, cat.size()])
 		var floors := {}
 		for j in cat:
-			if OWN_SET.has(n):
+			var yard_piece: bool = j.ground and String(j.model).get_file().get_basename() in YARD_SHARED.get(n, [])
+			if OWN_SET.has(n) and not yard_piece:
 				check(String(j.model).get_file().begins_with(OWN_SET[n]), "%s: %s is its own catalogue piece" % [n, j.model])
 			else:
 				check(String(j.model).begins_with("decor/"), "%s: %s is a catalogue piece" % [n, j.model])

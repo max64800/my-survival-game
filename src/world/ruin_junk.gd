@@ -19,7 +19,8 @@ const PLANS := {"tower": RuinTower.PLAN, "outpost": RuinOutpost.OUTPOST_PLAN, "b
 	"prow_hall": RuinProwHall.PLAN_PATH, "twin_gate": RuinTwinGate.PLAN_PATH,
 	"minehead": RuinMinehead.PLAN_PATH}
 ## 2 (Nov 21): the catalogue decor joined the lists; a ruin whose junk is older is made again.
-const JUNK_V := 2
+## 3 (F986, Nov 30): the Watchtower and the Spire got more (their yards), so saved worlds get it too.
+const JUNK_V := 3
 const CHECK_EVERY := 1.0
 const MAX_STEP := 1.0  ## outside junk whose ground is more than this above/below the ruin's base is left out (a ledge)
 

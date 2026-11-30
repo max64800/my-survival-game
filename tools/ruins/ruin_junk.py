@@ -50,16 +50,17 @@ RUINS = {
 	"watchtower_ruin": {
 		"seed": 254,
 		"yard": False,                           # its ground floor is all foundations
-		"out_reach": 9.0,                        # outside junk: this close to the middle
+		"out_reach": 12.0,                       # outside junk: this close to the middle (F986: 9 -> 12, more room)
 		"camp_reach": 13.0,                      # the camp: this close (it needs room past the walls)
-		"out_want": (5, 7),
+		"out_want": (12, 15),                    # (F986, Nov 30: it was thin, 31 pieces; inside is full)
 		# The path out of the door and the Rebuilding Chest's spots (RuinTower._chest_spots, rad 4.2)
 		"paths": [[(0.0, 3.0), (0.0, 12.0)]],
 		"keep": [(3.4, 5.8), (-3.4, 5.8), (3.4, 7.2), (-3.4, 7.2), (4.6, 4.6), (-4.6, 4.6)],
 		"pool": ["helmet", "shield_wood", "spear_broken", "sword_snapped", "axe_head", "rags", "lantern", "meal",
 			"candles", "grain_sacks", "bones", "scrap", "armour_pile", "bedroll_rotten", "torch_dropped", "cookpot_tipped"],
 		"out_pool": ["rubble_wood", "beam_snapped", "rags", "shield_wood", "spear_broken", "bones", "crate_stack",
-			"timber_stack", "keg", "helmet", "torch_dropped"],
+			"timber_stack", "keg", "helmet", "torch_dropped", "sword_snapped", "axe_head", "armour_pile", "grain_sacks",
+			"scrap", "lantern", "rubble_brick"],
 	},
 	"outpost_ruin": {
 		"seed": 478,
@@ -95,15 +96,16 @@ RUINS = {
 	"spire_ruin": {
 		"seed": 612,
 		"yard": False,
-		"out_reach": 10.0,
+		"out_reach": 13.0,                       # (F986, Nov 30: 10 -> 13 and more junk: it was thin, 37 pieces)
 		"camp_reach": 15.0,
-		"out_want": (5, 7),
+		"out_want": (12, 15),
 		"paths": [[(0.0, 3.0), (0.0, 12.0)]],
 		"keep": [(-3.4, 5.8), (-3.4, 7.2), (-4.6, 5.0), (-2.8, 8.4), (3.4, 5.8), (3.4, 7.2)],
 		"pool": ["helmet", "rags", "lantern", "meal", "candles", "bones", "scrap", "spear_broken", "torch_dropped",
 			"cookpot_tipped", "grain_sacks", "bedroll_rotten", "shield_wood"],
 		"out_pool": ["rubble_wood", "beam_snapped", "rags", "bones", "crate_stack", "timber_stack", "torch_dropped",
-			"helmet"],
+			"helmet", "rubble_brick", "keg", "grain_sacks", "lantern", "scrap", "cookpot_tipped", "furn_bucket_wood",
+			"urn_broken"],
 	},
 	# The grand ruins (F976, owner Nov 28: "go through all of the ruins and see if they have garbage and other assets
 	# laying around"). Built into cave shapes: "ground" is their cave floor in their box (the plan's "floor"), outside
@@ -254,6 +256,16 @@ DECOR = {
 		("rt_lookout_brazier", 7.75, "mid", 0.0, 1.4, {"yaw": 0}),
 		("rt_signal_mirror_stand", 7.75, "mid", -1.2, 2.6, {"yaw": 0}),
 		("rt_fallen_bell", 0.0, "ground", 0.6, -5.6, {"yaw": 20}),
+		# F986 (Nov 30): the guards' yard round the tower (it was thin): a shield post, a stuck cart, a woodpile...
+		("hs_shield_pell", 0.0, "ground", 6.8, -1.0, {"yaw": 250}),
+		("lw_cart_jammed", 0.0, "ground", -7.2, 1.5, {"yaw": 80}),
+		("firewood_rack", 0.0, "ground", -5.6, -6.6, {"yaw": 35}),
+		("mg_water_butt", 0.0, "ground", 5.6, -5.4, {"yaw": 0}),
+		("mg_wheelbarrow", 0.0, "ground", 7.4, 3.6, {"yaw": 120}),
+		("barrel_smashed", 0.0, "ground", -6.4, -2.4, {"yaw": 0}),
+		("mg_crate_pried_open", 0.0, "ground", 4.0, -7.4, {"yaw": 160}),
+		("bone_pile", 0.0, "ground", -8.0, 5.6, {"yaw": 0}),
+		("th_door_fallen", 0.0, "ground", 8.4, 0.8, {"yaw": 70}),
 	],
 	"outpost_ruin": [
 		("ro_gate_bar_brackets", 0.0, "gap", -14.0, 1.0, {"yaw": 90}),
@@ -298,6 +310,15 @@ DECOR = {
 		("rs_signal_shutters", 0.0, "ground", 7.0, 9.6, {"yaw": 200}),
 		("rs_lantern_cage_fallen", 0.0, "ground", 13.4, 9.4, {"yaw": 30}),
 		("rs_lens_shattered", 0.0, "ground", 14.6, 3.4, {"yaw": 0}),
+		# F986 (Nov 30): the lamp-keeper's yard (it was thin): his lamp barrow, a spilt lamp, firewood, a water butt
+		("lw_lamp_barrow", 0.0, "ground", 6.2, -2.6, {"yaw": 200}),
+		("lw_lamp_fallen_spill", 0.0, "ground", -6.4, 3.8, {"yaw": 60}),
+		("firewood_rack", 0.0, "ground", -2.2, -7.0, {"yaw": 10}),
+		("mg_water_butt", 0.0, "ground", -6.2, -4.2, {"yaw": 0}),
+		("mg_wheelbarrow", 0.0, "ground", 7.6, 4.2, {"yaw": 290}),
+		("lw_leaking_oil_cask", 0.0, "ground", -7.6, 0.2, {"yaw": 0}),
+		("lw_oil_can_crate", 0.0, "ground", 8.0, -0.6, {"yaw": 250}),
+		("lw_chimney_crate", 0.0, "ground", -4.0, -8.4, {"yaw": 20}),
 	],
 	# Dwarf homes up a cliff: house things in every home, a watchman's corner up in the tower, a cart in the yard.
 	"cliff_galleries_ruin": [
