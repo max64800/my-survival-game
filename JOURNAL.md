@@ -17497,3 +17497,22 @@ coins are in `NO_BODY` (you walk through the doorway and over the coins). Two ne
 - Two headless test runs from 11:54 were still open 5 hours later (stuck); I closed them before running tests.
 
 **Fit check.** One Blender picture of the 1.5x doorway with the ring and lock face: the ring sits right on the stone arch.
+
+
+## 2026-11-30 — Iron King moves page v6 (dwarf stand-in that turns red)
+
+**What we did:** updated the 3D moves page (https://claude.ai/artifact/USUsKXmbgSgxYzZQe2k9QQ, v6) with the new
+recording (lunge hits, clean ghost fade) and a grey stand-in dwarf you can switch on and off. He turns red when the
+King's weapon or shield really touches him, counted from the start of the blow. Every attack touches him on the page.
+
+**Mistakes and hurdles:**
+- Claude's first red flash used a guessed time (near the end of the "Blow" part of the bar). On the lunge the dwarf
+  went red while the sword was still far away: the King is still stepping forward then, and the stab lands a moment
+  later. Fixed: the page checks the King's weapon and shield points against the dwarf every frame.
+- Then the Shield Bash showed red during the wind-up (the shield already brushes him there). Fixed: a touch only
+  counts from the blow on, the way the game judges hits.
+- A test link `?at=lunge,...` seemed to open the wrong attack: the page had not finished loading yet.
+
+**Owner's look at v6:** the legs still don't walk in the Bash, Charge and Lunge (3rd time); the beard, crown and the
+new weapon change colour at the end of each phase change; hands and axe in his body in the Chop and Spin wind-up;
+the sword goes into his head in the lunge's wind-up and after it. All logged under F981 for the next chat.
