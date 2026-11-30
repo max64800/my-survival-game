@@ -1530,6 +1530,8 @@ func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null) -> 
 		get_tree().create_timer(seconds).timeout.connect(_spit_fx.bind(aim))
 		return
 		Sfx.play(atk.warn_sound, global_position, 0.0, _voice())
+	if atk.has("bolt"):
+		_bolt_glow(seconds)  # the clue: a rune lights and grows in his hand (MonsterManager.throw_bolt throws it at the end)
 	if atk.has("land_sound"):
 		get_tree().create_timer(seconds).timeout.connect(_land_sound.bind(atk.land_sound))
 	if atk.get("dive", false):
@@ -1591,6 +1593,30 @@ func _spit_fx(aim: Node3D) -> void:
 		if is_instance_valid(world):
 			Fx.burst(world, to, Color(0.55, 0.62, 0.2), 8, 2.0)
 		gob.queue_free())
+
+
+## A rune bolt's wind-up (the Barrow Keeper, F906): a rune glows in his throwing hand, growing until he throws, with
+## a ghostly wail. Only looks (the bolt itself: RuneBolt).
+func _bolt_glow(seconds: float) -> void:
+	Sfx.play("warn_ghost", global_position, 0.0, _voice())
+	var hand: Node3D = null
+	if rig != null and rig.get("dm") != null and rig.dm.dwarf_rig != null:
+		hand = rig.dm.dwarf_rig.grip
+	var glow := RuneBolt.new()  # (only its looks: no setup, so it never flies)
+	glow.color = data.get("color", RuneBolt.COLOR)
+	glow.set_physics_process(false)
+	glow._build()
+	# Not a child of the hand (HitShapes would take it for part of the mace): it only follows the hand.
+	add_child(glow)
+	glow.top_level = true
+	var held: WeakRef = weakref(hand) if hand != null else null
+	var fallback := Vector3.UP * float(data.get("height", 1.6)) * 0.8
+	var t := glow.create_tween()
+	t.tween_method(func(k: float) -> void:
+		var h: Node3D = held.get_ref() as Node3D if held != null else null
+		glow.global_position = h.global_position if h != null and h.is_inside_tree() else global_position + fallback
+		glow.scale = Vector3.ONE * lerpf(0.2, 1.2, k), 0.0, 1.0, maxf(0.05, seconds))
+	t.tween_callback(glow.queue_free)
 
 
 func _land_sound(sound: String) -> void:

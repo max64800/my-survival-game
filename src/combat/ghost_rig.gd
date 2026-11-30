@@ -13,6 +13,7 @@ var _open := 0.0  ## s his shield still hangs down after a swing (F850: your cha
 var _charging := 0.0  ## s his Shield Charge still runs (shield up, leaning in, no swing)
 var _sag := 0.0  ## 0..1: how far it sinks while dazed
 var stars := 0  ## how many parry stars it has shown (the tests count them; the test computer draws none)
+const THROW_AT := 0.45  ## how far into the dwarf's OverhandThrow clip the hand lets go (the rune bolt leaves then)
 const OPEN_AFTER := 1.7  ## s the shield stays down after his blow lands (his recover time, Monsters.LIST shield_brother)
 
 
@@ -76,6 +77,14 @@ func attack(clip: String, tell: float, _red := false, _again := false) -> void:
 		# is the red outline (only a shield stops it: sidestep and he runs on past, his back open).
 		_charging = tell
 		_busy = tell
+		_busy_kind = "attack"
+		return
+	if clip == "throw":
+		# The Barrow Keeper's rune bolt (F906): the dwarf's overhand throw, its arm coming over as the wind-up ends.
+		# No mace star (the bolt is parried when it arrives, not at the throw).
+		var throw_len := maxf(tell, 0.1) / THROW_AT
+		dm.dwarf_rig.play_upper("throw", throw_len)
+		_busy = throw_len
 		_busy_kind = "attack"
 		return
 	var duration := maxf(tell, 0.1) / DwarfOneSwing.HIT_AT

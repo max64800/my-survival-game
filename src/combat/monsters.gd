@@ -168,7 +168,10 @@ static var LIST := {
 			{name = "Grave Smash", anim = "mace_4", warn_sound = "beetle_rumble", tell = 1.1, damage = 20, type = "blunt", reach = 3.2, parry = "any", lunge = true, small_lunge = true, lunge_speed = 3.4, rest = 6.0}],
 		drops = []},
 	# The end boss: the Barrow Keeper, a rune ghost (owner). He holds the Barrow Key (DungeonKeys.KEYS.key_barrow) to
-	# the King's Grave. Step 1: he fights with the ghost boss's mace moves; his glowing rune bolts come next (step 2).
+	# the King's Grave. Up close he fights with the ghost boss's mace moves. Step 2 (Nov 30): from 4.5 to 14 m away he
+	# throws glowing rune bolts (RuneBolt): a rune lights in his hand, he throws, and it really flies. Step aside or
+	# roll and it misses; a pillar or wall stops it; a shield stops it completely; a perfect parry bats it away. So
+	# standing far off is the worst place: close in and he has to use his mace.
 	"barrow_keeper": {name = "The Barrow Keeper", dungeon_only = true, sleeps = true, no_variant = true, ragdoll = false, ghost = true, rise_near = 7.0, boss = true,
 		no_push = true, key = "key_barrow", size = 1.45, height = 2.15, hp = 600, armor = 30, stun = 340, slash = 0.8, blunt = 0.9, pierce = 0.6,
 		fire = 1.25, frost = 0.25, poison = 0.0, walk = 1.6, run = 4.3, pack = [1, 1], xp = 110,
@@ -176,7 +179,9 @@ static var LIST := {
 		attacks = [{name = "Keeper's Combo", anim = "mace_1", warn_sound = "beetle_rumble", tell = 0.9, damage = 16, type = "blunt", reach = 2.6, parry = "any", rest = 4.0, chain = true,
 				follow = {anim = "mace_2", tell = 0.6, damage = 16, warn_sound = null, follow = {anim = "mace_3", tell = 0.6, damage = 18,
 					follow = {anim = "mace_4", tell = 0.75, damage = 26, knockdown = true}}}},
-			{name = "Grave Smash", anim = "mace_4", warn_sound = "beetle_rumble", tell = 1.0, damage = 24, type = "blunt", reach = 3.4, parry = "any", lunge = true, small_lunge = true, lunge_speed = 4.6, rest = 3.5}],
+			{name = "Grave Smash", anim = "mace_4", warn_sound = "beetle_rumble", tell = 1.0, damage = 24, type = "blunt", reach = 3.4, parry = "any", lunge = true, small_lunge = true, lunge_speed = 4.6, rest = 3.5},
+			{name = "Rune Bolt", anim = "throw", tell = 0.85, damage = 14, type = "blunt", reach = 14.0, min_reach = 4.5, parry = "any", shield_stops = true, rest = 2.4,
+				bolt = 10.0, buildup = {chill = 35}}],  # (bolt = its speed in m/s: about 1 s to fly 10 m, time to step aside)
 		drops = []},
 	# The end boss with his Lost Miners (F467): only the spinning whirl (only a shield parries it, the last turn
 	# knocks you down: step back out of it). F645 (owner, Nov 22): the Great Chop removed — it was readable and

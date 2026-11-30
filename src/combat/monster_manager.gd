@@ -515,7 +515,7 @@ func send_tell(m: Monster, atk: Dictionary) -> void:
 	# (F111: it was hitting from 9 m away): at the end it counts as touching range.
 	var reach: float = atk.reach if not atk.get("lunge", false) else float(atk.get("lunge_reach", m.data.get("size", 1.0) * 0.6 + 0.8))
 	_ev_tell.rpc(m.uid, m.target_peer, atk.tell, dmg, reach, crushing, atk.get("knockdown", false), atk.name, buildup,
-		is_charge(atk), atk.get("shield_stops", false), atk.get("knock", 1.5))
+		is_charge(atk), atk.get("shield_stops", false), atk.get("knock", 1.5), float(atk.get("bolt", 0.0)))
 
 
 ## A charge (a beetle running into you) knocks you down and shoves you (F234). A spider's pounce is a lunge too, but
@@ -999,13 +999,23 @@ func _kill(m: Monster, peer: int) -> void:
 
 ## Everyone: a monster starts an attack. Only the target's own computer judges it.
 @rpc("authority", "call_local", "reliable")
-func _ev_tell(uid: int, target: int, tell: float, dmg: float, reach: float, crushing: bool, kd: bool, attack_name: String, buildup: Dictionary = {}, charge: bool = false, shield_stops: bool = false, knock: float = 1.5) -> void:
+func _ev_tell(uid: int, target: int, tell: float, dmg: float, reach: float, crushing: bool, kd: bool, attack_name: String, buildup: Dictionary = {}, charge: bool = false, shield_stops: bool = false, knock: float = 1.5, bolt: float = 0.0) -> void:
 	var m: Monster = monsters.get(uid)
 	if m:
 		m.show_tell(tell, attack_name, player_node(target))
 	if auth.is_host():
 		_parry_ok[uid] = target  # only this player may parry this swing, once
 		_block_ok[uid] = target
+	if bolt > 0.0 and dmg > 0.0:
+		# A thrown bolt (the Barrow Keeper's rune bolt, F906): no hit now. When the wind-up ends every computer throws
+		# its own copy at the target; each computer judges only its own dwarf, when the bolt really reaches him.
+		var hit := {uid = uid, damage = dmg, reach = 0.0, crushing = crushing, kd = kd, name = attack_name, buildup = buildup,
+			charge = false, shield_stops = shield_stops, knock = knock, ranged = true}
+		if tell <= 0.0:
+			throw_bolt(uid, target, bolt, hit)
+		else:
+			get_tree().create_timer(tell, false, true).timeout.connect(throw_bolt.bind(uid, target, bolt, hit))
+		return
 	if target == auth.local_peer_id() and dmg > 0.0:
 		_incoming.append({uid = uid, at = _clock + tell, damage = dmg, reach = reach, crushing = crushing, kd = kd, name = attack_name, buildup = buildup, charge = charge,
 			shield_stops = shield_stops, knock = knock, run_from = _clock + tell * (1.0 - Monster.CHARGE_RUN_PART)})
@@ -1131,7 +1141,7 @@ func _judge_incoming() -> void:
 		var m: Monster = monsters.get(hit.uid)
 		var dwarf := me.node
 		var result := {result = "miss", damage = 0.0, stun = 0.0}
-		if m and m.is_alive() and not m.stun.is_stunned() and _in_reach(m, dwarf, hit.reach):
+		if m and (hit.get("ranged", false) or (m.is_alive() and not m.stun.is_stunned() and _in_reach(m, dwarf, hit.reach))):  # (a bolt already reached you)
 			if dwarf.has_method("is_invulnerable") and dwarf.is_invulnerable():
 				result = {result = "dodge", damage = 0.0, stun = 0.0}
 			else:
@@ -1194,9 +1204,41 @@ func _judge_incoming() -> void:
 				if snd != "":
 					Sfx.ui(snd, -2.0)  # a beast's bite: only the dwarf's "oof" (F925)
 		defended.emit(result)
-		if result.result == "parry":
+		if result.result == "parry" and not hit.get("ranged", false):  # (batting a bolt away doesn't stagger the thrower far off)
 			ask_parried(hit.uid, result.stun)
 	_incoming = still
+
+
+# ================================================================== thrown bolts
+
+## Everyone: the monster's wind-up is over, it throws (RuneBolt flies on its own and calls bolt_hit when it reaches
+## this computer's dwarf). Nothing if it was stunned, knocked down or killed during the wind-up.
+func throw_bolt(uid: int, target: int, speed: float, hit: Dictionary) -> RuneBolt:
+	var m: Monster = monsters.get(uid)
+	if m == null or not m.is_alive() or not m.is_inside_tree() or m.stun.is_stunned() or (m.rig != null and m.rig.knocked_down):
+		return null
+	var size := float(m.data.get("size", 1.0))
+	var fwd := -m.model.global_transform.basis.z * Vector3(1, 0, 1)
+	var tgt := player_node(target)
+	if tgt != null:
+		var to := (tgt.global_position - m.global_position) * Vector3(1, 0, 1)
+		if to.length() > 0.1:
+			fwd = to
+	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
+	var from := m.global_position + fwd * 0.55 * size + Vector3.UP * float(m.data.get("height", 1.6)) * 0.72
+	var at := tgt.global_position + Vector3.UP * 1.0 if tgt != null else from + fwd * 10.0
+	var b := RuneBolt.new()
+	b.setup(self, hit, from, (at - from).normalized() * speed, m.data.get("color", RuneBolt.COLOR))
+	m.get_parent().add_child(b)
+	b.global_position = from
+	return b
+
+
+## This computer's dwarf was hit by a bolt: judged at once like any blow (block, parry, dodge roll, armour).
+func bolt_hit(hit: Dictionary) -> void:
+	var h := hit.duplicate()
+	h.at = _clock
+	_incoming.append(h)
 
 
 const BLOCK_SHARE := {"burn": 1.0, "chill": 0.5, "poison": 0.0}  ## how much of each effect gets through a block
