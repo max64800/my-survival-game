@@ -471,6 +471,9 @@ func _arms(sk: Skeleton3D, D: Vector3) -> Dictionary:
 ## where his arm can't reach that far, the handle tips away round the left fist.
 const KEEP_OUT := 0.055  ## m (2 cm more than the rules ask: the balls sit a little inside the skin between their points,
 	## and the hands start each frame from where they were)
+## More room for someone in thick armour over the skin the balls sit on (the King's Guard, F985 round 3, owner Nov 29:
+## "in every attack his hands go deep into his body": the handle kept 5 cm off his skin, inside his plate).
+var keep_extra := 0.0
 const KEEP_CELL := 0.07  ## m, the patch each ball covers
 const KEEP_ROUNDS := 20  ## pushes per frame at most (the Foreman's lift over the right shoulder needs 10+ round his head)
 const KEEP_SKIP := ["arm", "hand", "index", "middle", "ring", "pinky", "thumb", "clavicle", "hair", "foot", "ball", "calf"]
@@ -480,8 +483,8 @@ func _fit_shapes(sk: Skeleton3D) -> void:
 	var sk_world := sk.global_transform
 	var cells := {}  # Vector3i -> [bone, sum of points (world), count, points]
 	for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", false, false):
-		if not mi.visible or mi.skin == null or mi.mesh == null:
-			continue
+		if not mi.visible or mi.skin == null or mi.mesh == null or mi.has_meta("keep_skip"):
+			continue  # (keep_skip: thick plate over the skin, counted by keep_extra instead: the King's Guard, round 4)
 		var skin := mi.skin
 		var bind_bone := []
 		var bind_x := []
@@ -561,7 +564,7 @@ func _keep_out(sk: Skeleton3D, L: Vector3, D: Vector3, arm: Array, right: Array)
 			var c: Vector3 = ball[0]
 			var along := clampf((c - a).dot(D), 0.0, HANDLE_ROOM)
 			var q := a + D * along
-			var need: float = float(ball[1]) + KEEP_OUT - q.distance_to(c)
+			var need: float = float(ball[1]) + KEEP_OUT + keep_extra - q.distance_to(c)
 			if need <= 0.0:
 				continue
 			var out := (q - c).normalized() if q.distance_to(c) > 1e-3 else -rig.global_basis.z

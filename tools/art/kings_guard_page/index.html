@@ -1,0 +1,227 @@
+<title>The King's Guard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;600&display=swap">
+<style>
+/* One guard at a time, filling the screen; pick him and his move from two drop-downs in the iron strip at the bottom.
+   Same dark look as round 1 (and the Iron King's page), rust accent. */
+:root {
+  color-scheme: dark;
+  --bg: #0e1012;
+  --panel: rgba(22, 26, 30, 0.9);
+  --line: #3a424a;
+  --fg: #e4e2dc;
+  --dim: #9aa19c;
+  --rust: #d98a4e;
+  --display: "Cinzel", Georgia, serif;
+  --body: "Inter", system-ui, sans-serif;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); overflow: hidden; }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.top { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); pointer-events: none; }
+h1 { font-family: var(--display); font-size: clamp(1.2rem, 3.5vw, 1.8rem); margin: 0; letter-spacing: 0.05em; }
+h1 span { color: var(--rust); }
+.hint { color: var(--dim); font-size: 0.85rem; margin-top: 4px; max-width: 46ch; }
+.bar { position: fixed; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+.grp { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: center; }
+.grp + .grp { border-left: 1px solid var(--line); padding-left: 8px; }
+label { font: 600 0.78rem var(--body); color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+select, button { font: 600 0.88rem var(--body); color: var(--fg); background: #2a3036; border: 1px solid var(--line); border-radius: 5px; padding: 7px 12px; cursor: pointer; }
+select { padding-right: 8px; }
+select:hover, button:hover { border-color: var(--dim); }
+select:focus-visible, button:focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }
+button.on { background: var(--rust); color: #1a0f08; border-color: var(--rust); }
+#load { position: fixed; inset: 0; display: grid; place-items: center; color: var(--dim); font-size: 1rem; pointer-events: none; padding-inline: 16px; text-align: center; }
+#load[hidden] { display: none; }
+</style>
+
+<canvas id="c"></canvas>
+<div class="top">
+  <h1>The King's <span>Guard</span></h1>
+  <div class="hint">Pick a guard and one of his moves below. Drag to turn · scroll or pinch to zoom · right-drag (or two fingers) to slide</div>
+</div>
+<div id="load">Loading guard 1…</div>
+<div class="bar">
+  <div class="grp">
+    <label for="who">Guard</label>
+    <select id="who">
+      <option value="1">1 · Shield + Mace</option>
+      <option value="2">2 · Sword</option>
+      <option value="3">3 · Two-handed Axe</option>
+      <option value="4">4 · Spear</option>
+    </select>
+  </div>
+  <div class="grp">
+    <label for="move">Move</label>
+    <select id="move"></select>
+    <button id="slow">Slow</button>
+  </div>
+  <div class="grp">
+    <button data-view="front" class="on">Front</button>
+    <button data-view="side">Side</button>
+    <button data-view="back">Back</button>
+  </div>
+  <div class="grp">
+    <button id="cave">Dark cave light</button>
+    <button id="spin">Spin</button>
+  </div>
+</div>
+
+<script>
+// any error shows on screen instead of a forever "Loading…"
+const said = m => { const l = document.getElementById("load"); l.hidden = false; l.textContent = "Something went wrong: " + m; };
+window.addEventListener("error", e => said(e.message || "a file didn't load"));
+window.addEventListener("unhandledrejection", e => said(e.reason && e.reason.message || e.reason));
+</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/DRACOLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const canvas = document.getElementById("c");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x15181b);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 100);
+const controls = new THREE.OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 0.3;
+controls.maxDistance = 10;
+
+const hemi = new THREE.HemisphereLight(0xdfe6ee, 0x3a3228, 0.9);
+const key = new THREE.DirectionalLight(0xfff1dc, 2.2);
+key.position.set(2, 5, 4); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2.5, bottom: -1, near: 0.5, far: 15 });
+const rim = new THREE.DirectionalLight(0xb8d8ff, 1.0);
+rim.position.set(-3, 3, -4);
+scene.add(hemi, key, rim);
+
+const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 64), new THREE.MeshStandardMaterial({ color: new THREE.Color(0x2a2520).convertSRGBToLinear(), roughness: 0.95 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
+scene.add(floor);
+
+// views of one guard (about 1.3 m tall, standing at the middle, facing you)
+const AT = new THREE.Vector3(0, 0.7, 0);
+const views = {
+  front: new THREE.Vector3(0.35, 1.0, 3.4),
+  side: new THREE.Vector3(3.3, 1.0, 0.6),
+  back: new THREE.Vector3(-0.35, 1.0, -3.4),
+};
+function setView(name) {
+  document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === name));
+  camera.position.copy(views[name]); controls.target.copy(AT); controls.update();
+}
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => setView(b.dataset.view));
+
+let cave = false;
+document.getElementById("cave").onclick = e => {
+  cave = !cave; e.currentTarget.classList.toggle("on", cave);
+  hemi.intensity = cave ? 0.12 : 0.9; key.intensity = cave ? 0.5 : 2.2; rim.intensity = cave ? 0.5 : 1.0;
+  scene.background.set(cave ? 0x07090a : 0x15181b);
+};
+document.getElementById("spin").onclick = e => {
+  controls.autoRotate = !controls.autoRotate; controls.autoRotateSpeed = 1.5;
+  e.currentTarget.classList.toggle("on", controls.autoRotate);
+};
+let speed = 1;
+document.getElementById("slow").onclick = e => {
+  speed = speed === 1 ? 0.35 : 1; e.currentTarget.classList.toggle("on", speed !== 1);
+  if (mixer) mixer.timeScale = speed;
+};
+
+// his moves in a sensible order (the file lists them A to Z)
+const ORDER = ["Idle", "Walk", "Run", "Attack 1", "Attack 2", "Attack 3", "Combo 1-2-3", "Heavy attack", "Block", "Shield bash"];
+// each guard's own names for his moves (round 3: guard 1's second hit is the mace's Attack 3)
+const LABELS = {
+  1: {"Attack 2": "Attack 3"},
+  3: {"Attack 1": "Attack 1: overhead chop", "Attack 2": "Attack 2: side cleave", "Heavy attack": "Heavy: spin"},
+  4: {"Attack 1": "Thrust 1", "Attack 2": "Thrust 2", "Heavy attack": "Heavy: sweep"},
+};
+const draco = new THREE.DRACOLoader();
+draco.setDecoderPath(new URL("draco/", location.href).href);
+const loader = new THREE.GLTFLoader();
+loader.setDRACOLoader(draco);
+const cache = {};
+const load = document.getElementById("load"), who = document.getElementById("who"), move = document.getElementById("move");
+let shown = null, mixer = null, clips = [], action = null;
+
+// each guard's 3D file comes as one text piece (base64): turn it back into the binary file
+async function fetchGuard(n) {
+  if (cache[n]) return cache[n];
+  const r = await fetch("guard" + n + ".txt");
+  if (!r.ok) throw new Error("download " + r.status);
+  const t = await r.text();
+  load.textContent = "Unpacking guard " + n + "…";
+  const raw = atob(t.trim()), u = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
+  load.textContent = "Building guard " + n + "…";
+  cache[n] = await new Promise((ok, bad) => loader.parse(u.buffer, "", ok, bad));
+  cache[n].scene.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      const ms = Array.isArray(o.material) ? o.material : [o.material];
+      ms.forEach(m => { if (m.transparent) { m.depthWrite = false; o.castShadow = false; } });
+    }
+  });
+  return cache[n];
+}
+
+function play(name) {
+  const clip = clips.find(c => c.name === name);
+  if (!clip || !mixer) return;
+  const next = mixer.clipAction(clip);
+  next.reset().setLoop(THREE.LoopRepeat, Infinity).play();
+  if (action && action !== next) next.crossFadeFrom(action, 0.25, false);
+  action = next;
+}
+move.onchange = () => play(move.value);
+
+let token = 0;
+async function showGuard(n) {
+  const mine = ++token;
+  load.textContent = "Loading guard " + n + "…"; load.hidden = false;
+  who.disabled = true;
+  try {
+    const gltf = await fetchGuard(n);
+    if (mine !== token) return;
+    if (shown) scene.remove(shown);
+    shown = gltf.scene; shown.rotation.y = Math.PI; scene.add(shown);  // (saved looking away: turned to face you)
+    mixer = new THREE.AnimationMixer(shown); mixer.timeScale = speed; action = null;
+    clips = gltf.animations.slice().sort((a, b) => ORDER.indexOf(a.name) - ORDER.indexOf(b.name));
+    const keep = move.value;
+    move.innerHTML = "";
+    clips.forEach(c => move.add(new Option((LABELS[n] || {})[c.name] || c.name, c.name)));
+    move.value = clips.some(c => c.name === keep) ? keep : "Idle";
+    play(move.value);
+    load.hidden = true;
+
+  } catch (err) {
+    load.textContent = "Guard " + n + "'s 3D file didn't load (" + (err && err.message || err) + "). Reload the page to try again."; console.error(err);
+  } finally { who.disabled = false; }
+}
+who.onchange = () => showGuard(who.value);
+
+setView("front");
+showGuard(1);
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", resize); resize();
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  if (mixer) mixer.update(dt);
+  controls.update(); renderer.render(scene, camera);
+});
+</script>

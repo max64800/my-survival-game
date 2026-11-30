@@ -1,0 +1,245 @@
+class_name KingsGuard
+extends Node3D
+## The King's Guard (F985, owner Nov 29; concept assets/concepts/kings_guard/kings_guard_v1.png). LOOKS ONLY for now:
+## no fight brain, no dungeon placing yet. The Iron King's old guards: dwarves our own size (DwarfModel: the dwarf's
+## own body, skeleton and moves), in the king's armour, rusted and broken through thousands of years, a dried-out
+## dwarf inside (dark leathery skin seen through the holes). Each guard has his own damage and his own weapon:
+##   1 shield + mace   2 sword   3 two-handed axe   4 spear
+## Armour: tools/asset_forge/builds/kings_guard.py (assets/characters/dwarf/armor_kingsguard<N>_plate.glb).
+## Weapons: tools/asset_forge/builds/kings_guard_weapons.py (assets/models/items/kingsguard_<weapon>.glb), swapped in
+## over the dwarf's bronze stand-ins (same layout), which give the moves their hand poses, like the Iron King's.
+
+const PLATE := "res://assets/characters/dwarf/armor_kingsguard%d_plate.glb"
+const SLOTS := ["head", "chest", "legs", "feet"]
+const GT := "res://assets/textures/kings_guard/"
+## guard -> [held stand-in, shield stand-in, own held model, own shield model]
+const ARMS := {
+	1: ["mace_bronze", "shield_bronze", "kingsguard_mace", "kingsguard_shield"],
+	2: ["sword_bronze", "", "kingsguard_sword", ""],
+	3: ["axe_2h_bronze", "", "kingsguard_greataxe", ""],
+	# (round 4, owner Nov 30: "hold it exactly like the player, in one hand": the player's spear, not round 3's
+	# two-handed great-maul hold, which wiggled)
+	4: ["spear_bronze", "", "kingsguard_spear", ""],
+}
+
+## (round 4, owner Nov 30: round 3's 0.5 rad / 7 cm left it "much too far off his arm": back in snug to the forearm)
+const SHIELD_TILT := 0.4  ## rad, the shield's top tipped out from his forearm (round its bottom-centre)
+const SHIELD_OUT := 0.03  ## m, the shield pushed out off his forearm
+
+## Each guard's own moves (round 3, owner Nov 29, on the 3D page). attacks: weapon -> [[light hits, in combo order],
+## heavy] (DwarfRig.ATTACKS names, read before the player's); walks: false = he only runs; blocks: raises his shield;
+## combo: his light hits always come as one 1-2-3 chain; stance: his great-weapon stance (DwarfRig.great_stance);
+## keep: extra room between his handle and his skin (his plate is thick: DwarfFist.keep_extra).
+const MOVES := {
+	# shield + mace: only Attack 1 and Attack 3 of the mace's four, as one combo (round 4), and his shield up to block
+	1: {attacks = {"mace": [["mace_1", "mace_3"], "smash"]}, walks = false, blocks = true, combo = true},
+	# sword: the sword's three hits as one combo, never blocks
+	2: {attacks = {"sword": [["ual_1", "ual_2", "ual_3"], "ual_heavy"]}, walks = false, blocks = false, combo = true},
+	# two-handed axe: a real two-handed ready hold (both fists on the handle across his front, the head up by his right
+	# shoulder, the blade forward), then the overhead chop, the side cleave and the heavy spin
+	3: {attacks = {"axe_2h": [["great_chop", "great_slice"], "great_spin"]}, walks = true, blocks = false,
+		stance = {pose = ["Stance", 0.0], handle = Vector3(-0.45, 0.8, 0.4)}, keep = 0.06},
+	# spear: exactly the player's spear (round 4, owner Nov 30): one hand, two thrusts and the spin (DwarfRig.ATTACKS)
+	4: {attacks = {"spear": [["stab", "stab", "ual_heavy"], "stab"]}, walks = true, blocks = false},
+}
+
+var guard := 1
+var dm: DwarfModel
+
+
+func _init(which := 1) -> void:
+	guard = clampi(which, 1, 4)
+	name = "KingsGuard%d" % guard
+	dm = DwarfModel.new()
+	dm.name = "Guard"
+	add_child(dm)
+	dm.ready.connect(_dress, CONNECT_ONE_SHOT)
+
+
+func _dress() -> void:
+	var rig := dm.dwarf_rig
+	if rig == null or not ResourceLoader.exists(PLATE % guard):
+		return
+	var before := {}  # (the armour's meshes are moved onto the skeleton when he puts it on: the new ones are the armour)
+	for mi: MeshInstance3D in dm.find_children("*", "MeshInstance3D", true, false):
+		before[mi] = true
+	# His own armour file (all four pieces in one), put on like a hand-built set; set_wear then does the rest the
+	# usual way: hides the bare head under the helmet's head, the bare hands under the gauntlets, and stands him on
+	# his boot soles. (No new item: the guards' armour is never the player's.)
+	var ids := []
+	for slot: String in SLOTS:
+		var made: Node3D = rig._wear_built_armor(slot, PLATE % guard)
+		if made:
+			var id := "armor_%s_kingsguard" % slot
+			rig._worn[id] = made
+			ids.append(id)
+	rig.set_wear(ids)
+	var dry := _skin_mat(GT + "dried_torso_col.jpg")
+	var dry_tile := _tile_mat(GT + "dried_skin_tile_col.png", 3.0)
+	var rag := _tile_mat(GT + "guard_apron_col.png", 2.0)
+	for mi: MeshInstance3D in dm.find_children("*", "MeshInstance3D", true, false):
+		if rig.grip.is_ancestor_of(mi) or rig.shield_grip.is_ancestor_of(mi) or not mi.visible:
+			continue
+		var nm := String(mi.name)
+		if not before.has(mi):
+			# (round 4, owner Nov 30: "his hands go behind him": the handle's keep-out guard counted his helmet, shoulder
+			# plates and cape as body AND added MOVES.keep for the plate on top, so the lift over his shoulder was shoved
+			# round behind his neck. It keeps clear of his own dried body and his helmet only (the bare head is hidden
+			# under it); keep is the plate's thickness.)
+			if not nm.begins_with("armor_head"):
+				mi.set_meta("keep_skip", true)
+		if before.has(mi):
+			# the dwarf's own body: only seen through the holes. His beard, brows and beard rings are under the helmet's
+			# thin grey beard; his feet are inside the iron sabatons.
+			if nm.contains("beard") or nm.contains("ring") or nm.contains("brow") or nm.contains("foot") or nm.contains("hair"):
+				mi.visible = false
+			elif guard == 3 and (nm.contains("torso") or nm.contains("shirt") or nm.contains("hand")):
+				# (round 2, owner Nov 29: his bare right arm "looks just white, like a white hand": dried thin and dark)
+				_thin_arm(mi, rig.skeleton, ARM_BONES, ARM_THIN, ARM_DARK)
+				mi.material_override = _skin_mat(GT + "dried_torso_col.jpg") if not nm.contains("shirt") else _tile_mat(GT + "dried_skin_tile_col.png", 3.0)
+				mi.material_override.vertex_color_use_as_albedo = true
+			elif nm.contains("eye"):
+				mi.material_override = _flat(Color(0.02, 0.016, 0.012))  # (dried-out: dark hollows)
+			elif nm.contains("torso") and guard == 2:
+				# (round 4, owner Nov 30: with no beard, "the pale dried neck lump under his skull doesn't join his head
+				# and is too big for the skeleton": the dwarf's thick neck filled his open collar. Dried thin and dark.)
+				_thin_arm(mi, rig.skeleton, NECK_BONES, NECK_THIN, NECK_DARK)
+				mi.material_override = _skin_mat(GT + "dried_torso_col.jpg")
+				mi.material_override.vertex_color_use_as_albedo = true
+			elif nm.contains("torso"):
+				mi.material_override = dry
+			elif nm.contains("shirt"):
+				mi.material_override = dry_tile  # (his shirt rotted away long ago: skin where it was)
+			elif nm.contains("pants") or nm.contains("shorts"):
+				mi.material_override = rag
+		elif nm.begins_with("armor_head_hair"):
+			mi.material_override = _skin_mat(GT + "dried_head_col.jpg")  # (his face, seen where the helmet broke)
+	_arm.call_deferred()
+
+
+func _arm() -> void:
+	var a: Array = ARMS[guard]
+	var m: Dictionary = MOVES[guard]
+	dm.dwarf_rig.attacks = m.attacks
+	dm.dwarf_rig.great_stance = m.get("stance", {})
+	dm.dwarf_rig.fist.keep_extra = m.get("keep", 0.0)
+	dm.set_held(a[0])
+	dm.set_shield(a[1])
+	await get_tree().process_frame
+	_swap_model(dm.dwarf_rig.grip, a[2])
+	if a[3] != "":
+		_swap_model(dm.dwarf_rig.shield_grip, a[3])
+
+
+## Like the Iron King's: his own model goes exactly where the stand-in's model sits (same layout), the stand-in hidden.
+func _swap_model(g: Node3D, id: String) -> void:
+	for old: Node in g.find_children("*", "Node3D", true, false):
+		if not old.scene_file_path.ends_with(".glb") or old.has_meta("guard_own") or not (old as Node3D).visible:
+			continue
+		var own := Look.forged("items", id)
+		if own == null:
+			return
+		own.transform = (old as Node3D).transform
+		if id == "kingsguard_shield":
+			# (round 2, owner Nov 29: its top rim sat inside his shoulder plate, the Iron King's old problem: the
+			# shield's top tips out away from his arm, and the whole shield sits a little further out)
+			own.transform *= Transform3D(Basis(Vector3.RIGHT, SHIELD_TILT), Vector3(0, 0, SHIELD_OUT))
+		own.set_meta("guard_own", true)
+		old.get_parent().add_child(own)
+		for mi: MeshInstance3D in own.find_children("*", "MeshInstance3D", true, false):
+			mi.layers = DwarfModel.VISUAL_LAYER
+		(old as Node3D).visible = false  # (hidden, not freed: freeing it mid-frame left the renderer null materials)
+		return
+
+
+const ARM_BONES := ["upperarm_r", "lowerarm_r", "hand_r"]
+const ARM_THIN := 0.62  ## the bare arm's skin pulled in to this much of its thickness (dried to the bone)
+const ARM_DARK := 0.55  ## and painted this much darker
+const NECK_BONES := ["neck_01", "Head"]  ## guard 2's neck line, up to his skull (round 4)
+const NECK_THIN := 0.45  ## his neck pulled in to this much of the dwarf's
+const NECK_DARK := 0.45  ## and darker, like his skull
+
+
+## Guard 3's bare right arm (his shoulder plate and glove are gone), and guard 2's neck: pull its skin in toward the
+## line of `bone_names` (to `thin` of its thickness) and darken it (`dark`), dried out, thinner than a living dwarf's.
+## Works on the mesh's own copy, weighted by how much each point follows those bones (so it blends smoothly into the
+## body).
+static func _thin_arm(mi: MeshInstance3D, sk: Skeleton3D, bone_names: Array, thin: float, dark: float) -> void:
+	var src := mi.mesh as ArrayMesh
+	if src == null or mi.skin == null or sk == null:
+		return
+	var skin := mi.skin
+	var bind_arm := {}  # skin bind index -> true for the arm bones
+	var line: Array[Vector3] = []  # the arm's bone line, shoulder to hand, in the mesh's own space
+	for bn: String in bone_names:
+		for b in skin.get_bind_count():
+			var nm := skin.get_bind_name(b)
+			if nm == &"" and skin.get_bind_bone(b) >= 0:
+				nm = sk.get_bone_name(skin.get_bind_bone(b))
+			if nm == bn:
+				bind_arm[b] = true
+				line.append(skin.get_bind_pose(b).affine_inverse().origin)
+				break
+	if line.size() < 2:
+		return
+	var out := ArrayMesh.new()
+	out.blend_shape_mode = src.blend_shape_mode
+	for i in src.get_blend_shape_count():
+		out.add_blend_shape(src.get_blend_shape_name(i))
+	for s in src.get_surface_count():
+		var arr := src.surface_get_arrays(s)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+		var wts: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var cols := PackedColorArray()
+		cols.resize(vs.size())
+		cols.fill(Color.WHITE)
+		if vs.size() > 0 and bones.size() >= vs.size():
+			var per := bones.size() / vs.size()
+			for v in vs.size():
+				var w := 0.0
+				for k in per:
+					if bind_arm.has(bones[v * per + k]):
+						w += wts[v * per + k]
+				if w <= 0.01:
+					continue
+				var p := vs[v]
+				var best := p
+				var bd := INF
+				for j in line.size() - 1:
+					var q := Geometry3D.get_closest_point_to_segment(p, line[j], line[j + 1])
+					if p.distance_squared_to(q) < bd:
+						bd = p.distance_squared_to(q)
+						best = q
+				vs[v] = p.lerp(best, (1.0 - thin) * w)
+				cols[v] = Color.WHITE.lerp(Color(dark, dark * 0.95, dark * 0.9), w)
+		arr[Mesh.ARRAY_VERTEX] = vs
+		arr[Mesh.ARRAY_COLOR] = cols
+		var flags := src.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+		out.add_surface_from_arrays(src.surface_get_primitive_type(s), arr, src.surface_get_blend_shape_arrays(s), {}, flags)
+		out.surface_set_material(s, src.surface_get_material(s))
+	mi.mesh = out
+
+
+## Dried skin painted on with the body's own picture map (the textures are the dwarf's own skin pictures, dried out).
+static func _skin_mat(path: String) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	if ResourceLoader.exists(path):
+		m.albedo_texture = load(path)
+	m.roughness = 0.95
+	return m
+
+
+## A repeating picture wrapped on from three sides (for parts whose own picture map doesn't fit it).
+static func _tile_mat(path: String, per_m: float) -> StandardMaterial3D:
+	var m := _skin_mat(path)
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * per_m
+	return m
+
+
+static func _flat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 1.0
+	return m
