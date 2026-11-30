@@ -467,7 +467,9 @@ func _rage() -> void:
 	Ghost._dots(get_parent(), global_position, global_position, dm, false)
 	Sfx.play("boss_notice", global_position + Vector3.UP * 2.0, 4.0, 0.7)
 	var t := create_tween()
-	t.tween_property(_body_glow, "light_energy", 6.0, 0.6)
+	# (was 6.0: page v6, Nov 30, owner: "at the very end the beard, crown and sword turn pale mint": the green
+	# burst washed them out, like the 4.5 weapon glow once did his hands)
+	t.tween_property(_body_glow, "light_energy", 2.6, 0.6)
 	t.tween_property(_body_glow, "light_energy", 1.8, 1.2)
 
 
@@ -501,6 +503,7 @@ func _process(delta: float) -> void:
 				l.light_energy = move_toward(l.light_energy, 0.0, delta * 8.0)
 	if rage and _body_glow and stage != Stage.NONE:
 		_body_glow.light_energy = 1.8 + 0.4 * sin(Time.get_ticks_msec() * 0.006)
+	_step_legs(delta)  # (last frame's move: he steps the ground he really covered)
 	if stage == Stage.NONE:
 		return
 	_left -= delta
@@ -720,19 +723,41 @@ func _thrust_spot() -> Vector3:
 	return spot
 
 
-## Walking and standing (the dwarf's own walk, played at his speed: m/s in the world).
+## Walking and standing (the dwarf's own walk, played at his speed: m/s in the world). While a move carries him
+## (Bash, Charge, Lunge) his legs follow how fast he really goes instead: _step_legs.
 func walk(speed: float) -> void:
-	if stage in [Stage.STRIKE, Stage.RECOVER] and _o.has("run"):
-		# (his legs step every move that carries him: page v4, Nov 30, owner: the Shield Bash "slides then pops
-		# forward, legs don't walk", the Shield Charge "legs must walk/run")
-		var strike := float(_o.strike)
-		if String(_o.what) == "bash":  # (the step's speed: it slows to a stop, see _process)
-			var whole := strike + BASH_STEP_ON
-			var t := strike - _left if stage == Stage.STRIKE else strike + float(_o.recover) - _left
-			var u := clampf(t / whole, 0.0, 1.0)
-			speed = float(_o.run) * 3.0 * (1.0 - u) * (1.0 - u) / whole
-		else:
-			speed = float(_o.run) / maxf(strike, 0.01) if stage == Stage.STRIKE else 0.0
 	if dm.dwarf_rig:
-		dm.set_motion(speed / SIZE, true, false)
+		if not _carried():
+			dm.set_motion(speed / SIZE, true, false)
 		dm.set_pose(false, false, weapons == "shield" and busy <= 0.0)
+
+
+## A move that carries him across the floor is playing (its order has `run`).
+func _carried() -> bool:
+	return stage in [Stage.STRIKE, Stage.RECOVER] and _o.has("run")
+
+
+## His legs step every move that carries him (owner, 3 times: the Shield Bash "teleports", the Charge "slides",
+## the Lunge "slides along the ground"). The last try fed the legs a speed worked out from the order, but only when
+## someone called walk() during the move: the 3D page's recorder never did, so his legs stood still (measured Nov 30:
+## walk speed 0.00 the whole charge while he went 8 m). Now he measures how far he really moved this frame and feeds
+## that to his walk/run legs himself, smoothed a little, so the steps always match the ground he covers.
+var _last_spot := Vector3.INF
+var _leg_speed := 0.0
+
+
+func _step_legs(delta: float) -> void:
+	var p := global_position
+	var moved := 0.0
+	if _last_spot != Vector3.INF and delta > 0.0:
+		moved = ((p - _last_spot) * Vector3(1, 0, 1)).length() / delta
+	_last_spot = p
+	if not _carried():
+		_leg_speed = 0.0
+		return
+	if moved > 30.0:  # (a jump to another spot, not a step: the rush gathering behind you)
+		moved = _leg_speed
+	# (quick to speed up, a little slower to stop: the last steps settle instead of freezing mid-stride)
+	_leg_speed = move_toward(_leg_speed, moved, delta * (40.0 if moved > _leg_speed else 35.0))
+	if dm.dwarf_rig:
+		dm.set_motion(_leg_speed / SIZE, true, false)

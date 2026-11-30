@@ -151,8 +151,15 @@ func _clear(sk: Skeleton3D, in_hand: Transform3D) -> void:
 		var pa := _world(sk, p.a).origin
 		var pb := _world(sk, p.b).origin
 		caps.append([pa + (pb - pa) * p.ta, pa + (pb - pa) * p.tb, p.r + ROOM])
-	if caps.is_empty():
+	var boxes := head_boxes(sk, ROOM / IronKing.SIZE)  # (the arm doesn't move his head: once per frame)
+	if caps.is_empty() and boxes.is_empty():
 		return
+	# (out of his head the arm swings out to his sword side: the nearest box side was often his chest or face,
+	# so the blade stayed upright through his face in the Lunge's recovery, page v6)
+	var head := _world(sk, _bone(sk, "Head")).origin
+	var side := king.global_basis.x
+	if (_world(sk, _bone(sk, "hand_r")).origin - head).dot(side) < 0.0:
+		side = -side
 	var ua := _bone(sk, "upperarm_r")
 	var made := Quaternion.IDENTITY.slerp(_carry, EASE)
 	if made.get_angle() > 1e-3:
@@ -172,6 +179,14 @@ func _clear(sk: Skeleton3D, in_hand: Transform3D) -> void:
 				worst = need
 				at = near[0]
 				away = off.normalized() if off.length() > 1e-3 else -king.global_basis.z
+		for i in 9:
+			var p: Vector3 = (bl[0] as Vector3).lerp(bl[1], i / 8.0)
+			for b: Array in boxes:
+				var dep := box_depth(b[0], b[1], p)
+				if float(dep[0]) > worst:
+					worst = dep[0]
+					at = p
+					away = side
 		if worst <= 0.005:
 			break
 		var shoulder := _world(sk, ua).origin
@@ -182,6 +197,48 @@ func _clear(sk: Skeleton3D, in_hand: Transform3D) -> void:
 		made = _turn(sk, ua, axis.normalized(), minf(worst / maxf(arm.length(), 0.3), STEP_MOST)) * made
 	_carry = made
 	push = made.get_angle()
+
+
+## His head pieces as boxes, where they are now: [world transform, box in the piece's own space, ROOM grown].
+## Page v6, Nov 30, owner: "the sword goes into his head" (Lunge wind-up, Fade and Rush): the head bubble (HitShapes)
+## is a dwarf's skull ball, so the blade passed through his beard, face plate and crown. Each piece is skinned to his
+## head bone; its box follows that bone (skin bind pose: the same way the GPU places it).
+static func head_boxes(sk: Skeleton3D, grow := 0.0) -> Array:
+	var out := []
+	for mi: MeshInstance3D in sk.get_parent().find_children("*", "MeshInstance3D", true, false):
+		var nm := String(mi.name)
+		if not mi.visible or mi.mesh == null or mi.skin == null or not (nm.contains("armor_head") or nm.contains("beard")):
+			continue
+		for i in mi.skin.get_bind_count():
+			var bn := String(mi.skin.get_bind_name(i))  # ("Head_even": DwarfRig's unskewed twin of his Head bone)
+			if bn == "Head" or bn == "Head_even":
+				var b := sk.find_bone(bn)
+				if b >= 0:
+					out.append([sk.global_transform * sk.get_bone_global_pose(b) * mi.skin.get_bind_pose(i),
+							mi.get_aabb().abs().grow(grow), nm])
+				break
+	return out
+
+
+## How deep point p (world) is inside a box from head_boxes, and the way out (world): [depth, away].
+static func box_depth(xf: Transform3D, bb: AABB, p: Vector3) -> Array:
+	var q := xf.affine_inverse() * p
+	if not bb.has_point(q):
+		return [0.0, Vector3.ZERO]
+	var c := bb.get_center()
+	var best := INF
+	var out := Vector3.ZERO
+	for ax in 3:
+		var lo := q[ax] - bb.position[ax]
+		var hi := bb.end[ax] - q[ax]
+		var n := Vector3.ZERO
+		n[ax] = 1.0 if q[ax] > c[ax] else -1.0
+		var d := minf(lo, hi)
+		if d < best:
+			best = d
+			out = n
+	var w := xf.basis * out  # (his model is scaled: the box's units are not metres)
+	return [best * w.length(), w.normalized()]
 
 
 ## The closest points of two segments (a0-a1, b0-b1): [on a, on b].

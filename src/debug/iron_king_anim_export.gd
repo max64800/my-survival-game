@@ -32,9 +32,49 @@ var _skels := {}  ## instance id -> {name, sk (the Skeleton3D), bones: [names], 
 var _clips := []  ## recorded clips: {name, label, frames: [{sk: {id: [xf, poses]}, rigid: {id: xf}, vis: {name: bool}, lights}], order, marker}
 
 
+var _only := []  ## `ironclips=bash,charge`: record only these (quick checks; the page needs all)
+var _legs := false  ## `ironlegs`: print, each frame, his stage, the walk speed his legs get and his knee bend
+var _sword := false  ## `ironsword`: print each frame the held weapon's line goes into his head or chest pieces
+
+
+## How deep the held weapon's middle line (hand end to tip) goes into his helmet, crown and beard (each piece's own
+## box: IronKingArms.head_boxes). Page v6, owner: "the sword goes into his head".
+func _sword_probe(clip: String, f: int) -> void:
+	var model := king.held_model()
+	var sk := king.dm.dwarf_rig.skeleton
+	if model == null:
+		return
+	var tip := IronKingArms._length(model)
+	var pts := []
+	for i in 13:
+		pts.append(model.global_transform * Vector3(0, tip * (0.13 + 0.87 * i / 12.0), 0))
+	var worst := 0.0
+	var who := ""
+	if f == 0:
+		print("IRON_SWORD %s head pieces: %d" % [clip, IronKingArms.head_boxes(sk).size()])
+	for bx: Array in IronKingArms.head_boxes(sk):
+		for p: Vector3 in pts:
+			var d: float = IronKingArms.box_depth(bx[0], bx[1], p)[0]
+			if d > worst:
+				worst = d
+				who = bx[2]
+	if worst > 0.0:
+		print("IRON_SWORD %s f%d st=%d aim=%.2f push=%.2f in=%s by %.2f m" % [clip, f, king.stage, king.arms.aim_w if king.arms else 0.0,
+			king.arms.push if king.arms else 0.0, who, worst])
+
+
 func run() -> void:
 	_k0 = Transform3D(Basis(), king.global_position)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("ironclips="):
+			_only = a.trim_prefix("ironclips=").split(",")
+		if a == "ironlegs":
+			_legs = true
+		if a == "ironsword":
+			_sword = true
 	for c: Array in CLIPS:
+		if not _only.is_empty() and not c[0] in _only:
+			continue
 		await _settle()
 		_clips.append(await _record(c))
 		print("IRON_ANIM recorded ", c[0], " ", _clips[-1].frames.size(), " frames")
@@ -74,6 +114,20 @@ func _record(c: Array) -> Dictionary:
 		if king.busy <= 0.0:
 			king.walk(0.0)
 		frames.append(_sample())
+		if _legs:
+			var rig := king.dm.dwarf_rig
+			var sk := rig.skeleton
+			var kl := sk.find_bone("shin_l")
+			var kr := sk.find_bone("shin_r")
+			var tl := sk.find_bone("thigh_l")
+			print("IRON_LEGS %s f%d st=%d move=%.2f oneshot=%s pos=%.2f thighL=%.2f shinL=%.2f shinR=%.2f" % [c[0], f, king.stage,
+				float(rig.tree.get("parameters/move/blend_position")), str(rig.tree.get("parameters/upper/active")),
+				(king.global_position - _k0.origin).length(),
+				sk.get_bone_pose_rotation(tl).get_angle() if tl >= 0 else -1.0,
+				sk.get_bone_pose_rotation(kl).get_angle() if kl >= 0 else -1.0,
+				sk.get_bone_pose_rotation(kr).get_angle() if kr >= 0 else -1.0])
+		if _sword:
+			_sword_probe(c[0], f)
 		var fd: IronKingFade = king.fading if is_instance_valid(king.fading) else null
 		fades.append(snappedf(fd.fade, 0.01) if fd else 0.0)
 		if fd and dissolve.is_empty():
