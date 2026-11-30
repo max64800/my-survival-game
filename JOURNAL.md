@@ -17261,3 +17261,6 @@ The 3D moves page was recorded again (v4) and now shows the dots too.
 - ghost.gd and FEEDBACK.md have other chats' uncommitted work. I committed only my lines: HEAD plus my change, written into a temp index.
 - `test_ghost.test_the_mace_eases_back_without_a_jump` failed (5.8x at 128%). That's the mace animation, not the dots' draw box, so it likely comes from the other chat's uncommitted ghost.gd work. I left it for them.
 - The full quick suite was still running when I committed this.
+
+
+**Later:** the full quick suite found my mistake. The King's sword played a sound named `hit_sword`, which doesn't exist (no file), so his sword blows were silent. Fixed: it now plays the plain `hit`, which is the sword-landing sound. The other 23 FAILs are in other chats' areas (rune pages, save robots, skeleton foreman, stairs, ghost mace), so I left them alone.
