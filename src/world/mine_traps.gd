@@ -35,6 +35,8 @@ extends Node
 ##                 A bolt in its chain (or ball) stops it for good: the ball sags to the floor.
 ##   brazier       the Hammerfall tipping brazier: walk under it, it creaks and tips its coals in front of it (they burn
 ##                 BRAZIER_BURN s). A bolt tips it early.
+##   topple        the Vigil's leaning brick wall (F980): walk past in front of it, it creaks, then falls flat across
+##                 the corridor (TOPPLE_DAMAGE). It stays lying there: you walk over it. A bolt drops it early.
 ##   drop_bridge   the Hammerfall drop plank: stands on its hinge, held by a chain; a bolt drops it across the channel.
 ##   chest_spikes  the vault's spike floor: stand on it a moment (to open the chest) and the spikes slam up. Shoot the
 ##                 chest (or the floor) first: they slam up harmlessly and stay down.
@@ -121,6 +123,16 @@ const BRAZIER_SPILL := Vector3(0.0, 0.0, 0.55)  ## the middle of the spilled coa
 const BRAZIER_SPILL_R := 1.3
 const BRAZIER_BURN := 10.0    ## seconds the spilled coals burn
 const BRAZIER_DAMAGE := 8.0   ## each second you stand in them (and they set you burning)
+## The Vigil's toppling wall (F980): a cracked brick wall leaning out over the Cells Way. Step in front of it and it
+## creaks and sheds dust for TOPPLE_WAIT s, then falls flat across the corridor round its bottom front edge.
+const TOPPLE_PIN := Vector3(0.0, 0.0, 0.143)  ## its hinge, in the model (dungeon_orrin.py TOPPLE_FRONT)
+const TOPPLE_LEAN := 7.0      ## degrees it already leans out (dungeon_orrin.py TOPPLE_LEAN)
+const TOPPLE_NEAR := Vector2(1.3, 2.6)  ## you set it off: this far to its side (x), and out in front (z)
+const TOPPLE_WAIT := 0.9      ## seconds of creaking before it goes (run!)
+const TOPPLE_FALL := 0.6      ## seconds to fall
+const TOPPLE_ZONE := Vector2(1.1, 3.7)  ## where it lands on you: x to each side, out to z (it is 3.5 m tall)
+const TOPPLE_DAMAGE := 35.0
+const TOPPLE_LIFT := 0.265    ## it lies on the floor (0.25 thick) with 1.5 cm to spare: no shimmer
 ## The Molten Hall's drop plank (F984): a long plank stands on its hinge, held up by a chain; shoot the chain and it
 ## falls across the channel as a bridge.
 const PLANK_LEAN := 8.0       ## degrees it leans back from upright (dungeon_forge_traps.py PLANK_LEAN)
@@ -136,6 +148,7 @@ var _spear_hit := {}  ## host: "wall id:peer" -> the stab that last hurt them (o
 var _push_hit := {}   ## "wall id:peer" -> the push that last hit them (one shove per push)
 var _flail_hit := {}  ## host: "flail id:peer" (or "id:m<uid>") -> _clock when its ball last hit them
 var _burn_hit := {}   ## host: "brazier id:peer" -> _clock when its coals last burnt them
+var _topple_hit := {} ## host: "topple id:peer" -> true (the wall lands on you once)
 var _clock := 0.0
 
 
@@ -143,7 +156,7 @@ static func kind_of(p: Dictionary) -> String:
 	match String(p.model):
 		"dungeon/mine_lamp.glb":
 			return "lamp"
-		"dungeon/trap_cart.glb", "dungeon/trap_roll_boulder.glb":
+		"dungeon/trap_cart.glb", "dungeon/trap_roll_boulder.glb", "dungeon/trap_roll_bell.glb":
 			return "cart" if p.has("path") else ""
 		"dungeon/rail_wedge.glb":
 			return "wedge" if String(p.get("role", "")) == "trap" else ""
@@ -155,6 +168,8 @@ static func kind_of(p: Dictionary) -> String:
 			return "brazier"
 		"dungeon/trap_plank_drop.glb":
 			return "drop_bridge"
+		"dungeon/trap_topple_wall.glb":
+			return "topple"
 		"dungeon/trap_bear_jaws.glb":
 			return "jaws"
 		"dungeon/tripwire.glb", "dungeon/tripwire_iron.glb":
@@ -179,7 +194,8 @@ static func kind_of(p: Dictionary) -> String:
 
 
 ## Kinds whose body melee hits do nothing to (the tripwire can be cut; bolts are handled in on_hit).
-const NO_MELEE := ["lamp", "cart", "wedge", "swing", "dart_wall", "chest_spikes", "slide", "flail", "brazier", "drop_bridge"]
+const NO_MELEE := ["lamp", "cart", "wedge", "swing", "dart_wall", "chest_spikes", "slide", "flail", "brazier", "drop_bridge",
+	"topple"]
 ## Mossprop Workings' rope slide (owner, Nov 21: "a way to get down that rope back to the first level"), in the
 ## model's own metres: where you grab the rope at the top post, and where you let go before the bottom post.
 const SLIDE_GRAB := Vector3(0, 1.85, 0.55)
@@ -243,6 +259,24 @@ func setup(id: int) -> void:
 				(th.embers as Node3D).visible = false
 			th.tip_at = -1.0
 			th.burn_until = -1.0
+		"topple":
+			th.tip_at = -1.0
+			th.fell_at = -1.0
+			# its own body (the static one has none: NO_BODY), leaning with it and falling with it
+			var lean := Basis(Vector3.RIGHT, deg_to_rad(TOPPLE_LEAN))
+			var tbody := AnimatableBody3D.new()
+			tbody.sync_to_physics = false
+			tbody.collision_layer = World.TERRAIN_LAYER
+			tbody.collision_mask = 0
+			tbody.set_meta("dungeon_thing", id)
+			tbody.transform = Transform3D(lean, TOPPLE_PIN - lean * TOPPLE_PIN)
+			var tcs := CollisionShape3D.new()
+			var tsh := BoxShape3D.new()
+			tsh.size = Vector3(1.96, 3.45, 0.28)
+			tcs.shape = tsh
+			tcs.position = Vector3(0.0, 1.73, 0.0)
+			tbody.add_child(tcs)
+			inst.add_child(tbody)
 		"drop_bridge":
 			th.plank = inst.find_child("plank", true, false)
 			if th.plank:
@@ -329,6 +363,9 @@ func show_spent(id: int) -> bool:
 		"brazier":
 			th.gone = true
 			_tip_brazier(th, 1.0)
+		"topple":
+			th.gone = true
+			_topple_pose(th, 1.0)
 		"drop_bridge":
 			th.gone = true
 			_drop_plank(th, 1.0)
@@ -462,7 +499,9 @@ func _run_cart(id: int, th: Dictionary, delta: float, auth: GameAuthority) -> vo
 	if s >= float(th.length):
 		th.run_t = -1.0
 		Sfx.play("thud", th.pos, 6.0, 0.6)
-		if float(th.get("roll", 0.0)) <= 0.0:
+		if th.model == "dungeon/trap_roll_bell.glb":  # (Orrin's bell: it rings as it hits the landing's wall)
+			Sfx.play("parry_ring", th.pos, 6.0, 0.35, 60.0)
+		elif float(th.get("roll", 0.0)) <= 0.0:
 			Sfx.play("shell_clank", th.pos, 2.0, 0.6)
 		else:
 			Sfx.play("thud", th.pos, 4.0, 0.45)  # (stone on stone: a deeper second thump)
@@ -530,6 +569,10 @@ func on_broke(id: int) -> bool:
 		"drop_bridge":
 			th.gone = true
 			_drop_plank(th, 0.0)
+		"topple":
+			th.gone = true
+			th.fell_at = _clock + TOPPLE_FALL  # (host: it lands on whoever is under it then)
+			_topple_wall(th)
 		"tripwire":
 			th.gone = true
 			Sfx.play("clink", th.centre, -2.0, 1.8)
@@ -807,6 +850,77 @@ func _check_brazier(auth: GameAuthority, id: int, th: Dictionary, pid: int, p: V
 		_ev_creak.rpc(id)
 
 
+# ------------------------------------------------------------------ the Vigil's toppling wall
+
+## Its pose `f` of the way through its fall (0 leaning, 1 lying flat on the floor in front of it).
+func _topple_pose(th: Dictionary, f: float) -> void:
+	var r := Basis(Vector3.RIGHT, deg_to_rad((90.0 - TOPPLE_LEAN) * f))
+	var lie := Transform3D(r, TOPPLE_PIN - r * TOPPLE_PIN + Vector3.UP * TOPPLE_LIFT * clampf(f, 0.0, 1.0))
+	(th.inst as Node3D).transform = (th.xform as Transform3D) * lie
+
+
+## Everyone: it creaks, rocks and sheds dust (the warning before it falls).
+@rpc("authority", "call_local", "reliable")
+func _ev_wobble(id: int) -> void:
+	var th: Dictionary = db.things.get(id, {})
+	if th.is_empty():
+		return
+	Sfx.play("dig_rock", th.centre, 0.0, 0.5)
+	Sfx.play("clink", th.centre, -2.0, 0.6)
+	var top := (th.xform as Transform3D) * Vector3(0.0, 3.2, 0.6)
+	Fx.burst(db.get_parent(), top, DungeonBuild.STONE, 10, 1.5, Vector3.DOWN)
+	var tw := db.create_tween()
+	tw.tween_method(func(f: float) -> void: _topple_pose(th, sin(f * TAU * 2.5) * 0.025 * f), 0.0, 1.0, TOPPLE_WAIT)
+
+
+## Everyone: it falls flat (f*f: slow, then fast) and smashes down in a cloud of brick dust.
+func _topple_wall(th: Dictionary) -> void:
+	Sfx.play("dig_break", th.centre, 2.0, 0.5)
+	var tw := db.create_tween()
+	tw.tween_method(func(f: float) -> void: _topple_pose(th, f * f), 0.0, 1.0, TOPPLE_FALL)
+	tw.tween_callback(func() -> void:
+		var x := th.xform as Transform3D
+		Sfx.play("thud", x * Vector3(0, 0.3, 2.0), 8.0, 0.45)
+		Sfx.play("dig_break", x * Vector3(0, 0.3, 2.0), 4.0, 0.6)
+		for z: float in [1.0, 2.2, 3.4]:
+			Fx.burst(db.get_parent(), x * Vector3(0, 0.4, z), Color(0.62, 0.36, 0.24), 14, 3.0))
+
+
+## Is a point (feet) where it lands? (In its own metres: within TOPPLE_ZONE in front of it, about floor high.)
+static func topple_catches(xform: Transform3D, p: Vector3) -> bool:
+	var q := xform.affine_inverse() * p
+	return absf(q.x) < TOPPLE_ZONE.x and q.z > 0.2 and q.z < TOPPLE_ZONE.y and q.y > -0.6 and q.y < 1.5
+
+
+## Host, every trap tick: player `pid` (feet `p`) steps in front of leaning wall `id` (it creaks, then falls), or is
+## under it as it lands.
+func _check_topple(auth: GameAuthority, id: int, th: Dictionary, pid: int, p: Vector3) -> void:
+	if db.is_broken(id):
+		var at := float(th.get("fell_at", -1.0))
+		var key := "%d:%d" % [id, pid]
+		if at < 0.0 or _clock < at or _clock > at + 0.3 or _topple_hit.has(key):
+			return
+		if topple_catches(th.xform, p):
+			_topple_hit[key] = true
+			print("MINE: player %d is under the falling wall" % pid)
+			auth.hurt(pid, TOPPLE_DAMAGE, {pierce = true})
+			var node: Node3D = auth.players[pid].node
+			if node and node.has_method("big_hit"):
+				var fwd := (th.xform as Transform3D).basis.z.normalized()
+				node.big_hit(fwd * 5.0 + Vector3.UP * 2.0)
+		return
+	if float(th.tip_at) >= 0.0:
+		if _clock >= float(th.tip_at):
+			print("MINE: the leaning wall falls")
+			db._break(id)
+		return
+	var q := (th.xform as Transform3D).affine_inverse() * p
+	if absf(q.x) < TOPPLE_NEAR.x and q.z > 0.0 and q.z < TOPPLE_NEAR.y and absf(q.y) < 1.0:
+		print("MINE: player %d walked in front of the leaning wall" % pid)
+		th.tip_at = _clock + TOPPLE_WAIT
+		_ev_wobble.rpc(id)
+
+
 # ------------------------------------------------------------------ the Hammerfall drop plank
 
 func _plank_fall(th: Dictionary, f: float) -> void:
@@ -1045,6 +1159,9 @@ func on_hit(peer_id: int, id: int, by_bolt: bool) -> bool:
 			"swing", "flail", "brazier", "drop_bridge":
 				print("MINE: the chain of %s is shot" % String(th.model).get_file().get_basename())
 				db._break(id)
+			"topple":
+				print("MINE: a bolt knocks the leaning wall over")
+				db._break(id)
 			"chest_spikes":
 				_fire_spikes(id, auth)
 			"tripwire":
@@ -1141,6 +1258,9 @@ func host_check(auth: GameAuthority, pid: int, p: Vector3, step: float) -> void:
 		var th: Dictionary = db.things[id]
 		if th.kind == "brazier":  # (its spilled coals still burn after it has gone off)
 			_check_brazier(auth, id, th, pid, p)
+			continue
+		if th.kind == "topple":  # (it still lands on you after it has gone)
+			_check_topple(auth, id, th, pid, p)
 			continue
 		if th.get("gone", false) or db.is_broken(id):
 			continue

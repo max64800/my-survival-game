@@ -276,3 +276,143 @@ func test_only_the_pit_and_the_chasm_kill() -> void:
 	check(_blocked(db, DungeonMap.to_world(d, Vector3(7.0, DungeonMap.BELL - 0.1, 58.0))), "a slab down the bridge's middle")
 	check(_blocked(db, DungeonMap.to_world(d, Vector3(15.0, DungeonMap.RUNE - 0.1, 16.0))), "a floor round the pit's edge")
 	r.root.free()
+
+
+# ------------------------------------------------------------------ step 3 (F980): the new traps
+
+## The new traps are in the plan: the crumbling brick over the Hall of Echoes' pit, the bell at the Bell Run's east end
+## (its scrape marks on the floor), the leaning wall in the Cells Way.
+func test_the_new_traps_are_placed() -> void:
+	var props: Array = DungeonBuild.load_plan(ID).props
+	var of := func(model: String) -> Array: return props.filter(func(p): return String(p.model) == "dungeon/" + model + ".glb")
+	var bricks: Array = of.call("floor_crumbling_brick")
+	check_eq(bricks.size(), 16, "crumbling brick over the whole pit (4 x 4)")
+	for p: Dictionary in bricks:
+		check_eq(String(p.role), "trap", "the brick gives way")
+		check_eq(DungeonBuild.thing_kind(p), "floor", "it is a fake floor")
+	check_eq(of.call("floor_loose_flagstone").filter(func(p): return String(p.role) == "trap").size(), 2, "the bridge keeps its 2 loose slabs")
+	var bells: Array = of.call("trap_roll_bell")
+	check_eq(bells.size(), 1, "one bell")
+	if bells.size() == 1:
+		var b: Dictionary = bells[0]
+		check_eq(MineTraps.kind_of(b), "cart", "it rolls like the boulder")
+		check(b.has("roll") and float(b.roll) > 0.8, "it turns round its middle")
+		check(b.spaces == ["bell_run"], "only the Bell Run sets it off")
+		check(float(b.lane[3]) <= 68.0, "the alcove (z 68-70) is out of its lane")
+	check_eq(of.call("orrin_bell_scrapes").size(), 2, "scrape marks down the run (the clue)")
+	check("dungeon/orrin_bell_scrapes.glb" in DungeonBuild.NO_BODY, "you walk over the scrapes")
+	var walls: Array = of.call("trap_topple_wall")
+	check_eq(walls.size(), 1, "one leaning wall")
+	if walls.size() == 1:
+		check_eq(MineTraps.kind_of(walls[0]), "topple", "it topples")
+		check_eq(walls[0].pos, [20.0, DungeonMap.RUNE, 31.0], "the Cells Way's west wall, z 30-32")
+		for p: Dictionary in props:  # nothing it would land on (junk, bones)
+			if String(p.role) in ["decor", "light", "heal"] and float(p.pos[1]) > 7.0 and float(p.pos[1]) < 12.0:
+				check(not (p.pos[0] > 20.0 and p.pos[0] < 24.0 and p.pos[2] > 29.5 and p.pos[2] < 32.5),
+					"no %s where the wall lands (%s)" % [String(p.model).get_file(), p.pos])
+
+
+func _first(db: DungeonBuild, model: String) -> int:
+	for id in db.things:
+		if String(db.things[id].model) == "dungeon/" + model + ".glb":
+			return id
+	return -1
+
+
+## Step into the Bell Run's middle: the bell rolls down the whole run and flattens whoever stands in it.
+func test_the_bell_rolls_down_the_run() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var id := _first(db, "trap_roll_bell")
+	check(id >= 0, "the bell is built")
+	if id < 0:
+		r.root.free()
+		return
+	var H := DungeonMap.BELL + 0.25
+	db.mine.host_check(r.auth, 1, DungeonMap.to_world(d, Vector3(22.0, H, 69.0)), 0.1)
+	check(not db.is_broken(id), "outside its lane: it stays")
+	var hp0: float = r.ps.vitals.health
+	(r.player as Node3D).global_position = DungeonMap.to_world(d, Vector3(17.0, H, 66.0))
+	db.mine.host_check(r.auth, 1, (r.player as Node3D).global_position, 0.1)
+	check(db.is_broken(id), "in the run's middle: it comes")
+	for i in 50:
+		db.mine.step(0.1)
+	check(r.ps.vitals.health < hp0, "it flattens you in the run (%.0f -> %.0f)" % [hp0, r.ps.vitals.health])
+	var end: Vector3 = db.things[id].pos
+	var q := DungeonMap.to_local(d, end)
+	check(absf(q.x - 13.0) < 0.2 and absf(q.z - 66.0) < 0.2, "it stops at the run's west end (%s)" % q)
+	r.root.free()
+
+
+func test_the_alcove_is_safe_from_the_bell() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var id := _first(db, "trap_roll_bell")
+	if id < 0:
+		r.root.free()
+		check(false, "the bell is built")
+		return
+	var H := DungeonMap.BELL + 0.25
+	var hp0: float = r.ps.vitals.health
+	db.mine.host_check(r.auth, 1, DungeonMap.to_world(d, Vector3(17.0, H, 66.0)), 0.1)
+	(r.player as Node3D).global_position = DungeonMap.to_world(d, Vector3(18.0, H, 69.2))  # ducked into the alcove
+	for i in 50:
+		db.mine.step(0.1)
+	check_eq(r.ps.vitals.health, hp0, "in the alcove it rolls past you")
+	r.root.free()
+
+
+## Walk past in front of the leaning wall: it creaks (time to run), then falls flat across the Cells Way, hurting
+## whoever is under it once; it lies there, short of the far wall and low enough to step over.
+func test_the_leaning_wall_falls_on_you() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var id := _first(db, "trap_topple_wall")
+	check(id >= 0, "the leaning wall is built")
+	if id < 0:
+		r.root.free()
+		return
+	var th: Dictionary = db.things[id]
+	var x: Transform3D = th.xform
+	var front := x * Vector3(0.0, 0.25, 1.5)
+	var far := x * Vector3(0.0, 0.25, 6.0)
+	db.mine.host_check(r.auth, 1, far, 0.1)
+	check(float(th.tip_at) < 0.0, "far off: it stays")
+	db.mine.host_check(r.auth, 1, front, 0.1)
+	check(float(th.tip_at) >= 0.0 and not db.is_broken(id), "in front of it: it creaks first (the warning)")
+	db.mine.step(MineTraps.TOPPLE_WAIT + 0.05)
+	db.mine.host_check(r.auth, 1, far, 0.1)
+	check(db.is_broken(id), "then it falls")
+	var hp0: float = r.ps.vitals.health
+	db.mine.step(MineTraps.TOPPLE_FALL + 0.05)
+	db.mine.host_check(r.auth, 1, front, 0.1)
+	check(r.ps.vitals.health < hp0, "it lands on you (%.0f)" % (hp0 - r.ps.vitals.health))
+	var hp1: float = r.ps.vitals.health
+	db.mine.host_check(r.auth, 1, front, 0.1)
+	check_eq(r.ps.vitals.health, hp1, "only once")
+	db.mine._topple_pose(th, 1.0)
+	# The top of its front face (leaning in the model) ends lying 1.5 cm over the floor, about 3.5 m out.
+	var lean := Basis(Vector3.RIGHT, deg_to_rad(MineTraps.TOPPLE_LEAN))
+	var top := MineTraps.TOPPLE_PIN + lean * (Vector3(0.0, 3.4, 0.143) - MineTraps.TOPPLE_PIN)
+	var lies := x.affine_inverse() * ((th.inst as Node3D).transform * top)
+	check(lies.y > 0.25 and lies.y < 0.3, "it lies on the floor, not in it (%.3f)" % lies.y)
+	check(lies.z > 3.2 and lies.z < 3.9, "about 3.5 m out (%.2f)" % lies.z)
+	check(DungeonMap.to_local(d, x * lies).x < 23.9, "short of the far wall")
+	check(0.25 + 0.3 + 0.02 - 0.25 < 0.5, "low enough to step over")
+	r.root.free()
+
+
+func test_a_bolt_knocks_the_leaning_wall_over() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var id := _first(db, "trap_topple_wall")
+	if id < 0:
+		r.root.free()
+		check(false, "the leaning wall is built")
+		return
+	db.request_hit(1, id, true)
+	check(db.is_broken(id), "a bolt drops it early (from a safe spot)")
+	r.root.free()

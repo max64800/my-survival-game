@@ -149,7 +149,8 @@ CHASM = SP["chasm"]
 OPEN = {(x, z, 3) for z in range(int(CHASM[2]), int(CHASM[4]), 2) for x in (4, 10)}
 # Loose slabs that give way under you (instant death): two staggered ones on the bridge (a careful dwarf crosses on the
 # sound ones), and the middle of the Hall of Echoes over its spikes (keep to the solid edge along the walls). The tell:
-# the slab sits loose and odd among the others. (Step 3 turns the Hall of Echoes' into crumbling brick.)
+# the slab sits loose and odd among the others. Step 3 (F980): the Hall of Echoes' are crumbling brick (bricks fallen out
+# of it in patches: the tell), the bridge's stay loose stone.
 TRAP_RNG = random.Random(912)
 PIT = SP["echo_pit"]
 FAKE_FLOOR = {(6, 56, 3), (8, 60, 3)} | {(x, z, 2) for x in range(int(PIT[1]), int(PIT[3]), 2)
@@ -166,8 +167,9 @@ for key, g in cells.items():
 	elif key in OPEN:
 		pass   # (the chasm's open strips)
 	elif key in FAKE_FLOOR:
-		prop("dungeon/floor_loose_flagstone.glb", cx, fy, cz, TRAP_RNG.choice([0, 90, 180, 270]), role="trap",
-			label="Fake floor (it gives way: spikes below)")
+		prop("dungeon/floor_crumbling_brick.glb" if lvl == 2 else "dungeon/floor_loose_flagstone.glb", cx, fy, cz,
+			TRAP_RNG.choice([0, 90, 180, 270]), role="trap",
+			label="Crumbling brick floor (it gives way: spikes below)" if lvl == 2 else "Fake floor (it gives way: spikes below)")
 	elif key in SPECIAL_FLOOR:
 		prop("dungeon/%s.glb" % SPECIAL_FLOOR[key], cx, fy, cz, 0.0, role="secret", label="Loose stone")
 	else:
@@ -239,6 +241,10 @@ def wall_piece(x, y, z, rot, top_row, g):
 # the Bell Run's west end, out of step (go when they pull back).
 DART = {("hall_of_pillars", "w", 40, 47.0), ("rune_gallery", "w", 16, 45.0)}
 SPEARS = {("bell_run", "n", 64, 15.0): 0.0, ("bell_run", "s", 68, 13.0): 1.0}
+# Step 3 (F980): the Cells Way's leaning wall (west side, z 30-32): walk past in front of it and it falls flat across the
+# corridor (MineTraps "topple"). It stands in for both rows of that wall; the rock shows behind it once it has fallen.
+TOPPLE = ("cells_way", "w", 20, 31.0)
+TOPPLE_ZONE = (20.0, 29.5, 24.0, 32.5)   # where it lands: no junk there
 torch_every = {}
 for g, side, line, along, rot, key in rock_edges:
 	x, z = wall_pos(rot, line, along)
@@ -252,6 +258,10 @@ for g, side, line, along, rot, key in rock_edges:
 		y = fy + 2.0 * r
 		if r == 0 and (g, side, line, along) in DART:
 			prop("dungeon/trap_tripwire_wall_stone.glb", x, y, z, yaw, role="trap", label="Dart hole (green stain under it)")
+		elif (g, side, line, along) == TOPPLE:
+			if r == 0:
+				prop("dungeon/trap_topple_wall.glb", x, y, z, yaw, role="trap",
+					label="Leaning wall (cracked, bricks missing: it falls on you)")
 		elif r == 0 and (g, side, line, along) in SPEARS:
 			prop("dungeon/trap_spear_wall.glb", x, y, z, yaw, role="trap", label="Rows of holes (a rusty tip shows)",
 				phase=SPEARS[(g, side, line, along)])
@@ -420,6 +430,14 @@ for x in range(int(CHASM[1]), int(CHASM[3]), 2):
 for x, z, yaw in [(7.4, 66.6, 150.0), (10.6, 65.4, 210.0)]:
 	creature("tunnel_rat", x, z, yaw, floor=B)
 
+# 16 the Bell Run, step 3 (F980): an old bronze bell lies at its east end. Step into the run's middle (x 15-19.5) and
+# it rolls west down the whole run to the doorway (the spears' end). Dodge into the alcove on the south side (z 68-70).
+# The tell: pale scrapes down the floor where it rolled before.
+BELL_R = 0.899   # dungeon_orrin.py BELL_R: it rolls round this height
+prop("dungeon/trap_roll_bell.glb", 22.6, H, 66.0, 270.0, role="trap", label="Old bell on its side (it rolls down the run)",
+	path=[[22.6, H, 66.0], [13.0, H, 66.0]], lane=[15.0, 64.0, 19.5, 68.0], spaces=["bell_run"], roll=BELL_R, hit=2.0)
+for sx in (19.6, 15.8):
+	prop("dungeon/orrin_bell_scrapes.glb", sx, H + 0.01, 66.0, 90.0, role="decor", label="Scrape marks (something big rolled here)")
 # 17 Bellringer's Loft: the hidden boulder at the landing's west end, the spiked chest in the niche behind it.
 prop("cave/boulder_round.glb", 4.4, B, 65.0, 30.0, scale=2.4, role="secret", label="Hidden boulder (hit it)")
 prop("dungeon/trap_chest_spikes_stone.glb", 3.0, B, 65.0, 90.0, role="trap", label="Spike holes round the chest")
@@ -464,7 +482,8 @@ def _plvl_at(p):
 
 
 _plvl = _plvl_at
-_flatj = {"dungeon/wall_cracked_stone.glb", "dungeon/floor_loose_flagstone.glb"}
+_flatj = {"dungeon/wall_cracked_stone.glb", "dungeon/floor_loose_flagstone.glb", "dungeon/floor_crumbling_brick.glb",
+	"dungeon/orrin_bell_scrapes.glb"}
 _dxz = lambda p: (p["pos"][0], p["pos"][2])
 _cells_l = {l: {(k[0], k[1]): v for k, v in cells.items() if k[2] == l and k not in NO_PIECES} for l in LEVELS}
 _spaces_l = {l: [s for s in SPACES if s[0] not in NOT_ROOMS and level(s[0]) == l] for l in LEVELS}
@@ -554,6 +573,10 @@ for l in LEVELS:
 			return False
 		if l == 1 and 49.0 < x < 52.0 and 53.5 < z < 58.5:
 			return False
+		if l == 2 and TOPPLE_ZONE[0] < x < TOPPLE_ZONE[2] and TOPPLE_ZONE[1] < z < TOPPLE_ZONE[3]:
+			return False   # (the leaning wall lands there)
+		if l == 3 and 12.0 < x < 24.0 and 64.5 < z < 67.5:
+			return False   # (the bell's lane)
 		return not any(SP[n][1] - 0.8 < x < SP[n][3] + 0.8 and SP[n][2] - 0.8 < z < SP[n][4] + 0.8 and level(n) == l
 			for n in NOT_ROOMS)
 	props += [j for j in _new if _ok(j)]

@@ -27,6 +27,7 @@ const BOXES := {
 	"dungeon/floor_loose_stone.glb": [[Vector3(0, 0.12, 0), Vector3(2, 0.24, 2)]],
 	"dungeon/floor_loose_flagstone.glb": [[Vector3(0, 0.12, 0), Vector3(2, 0.24, 2)]],  # (Hald's stone twin, F856)
 	"dungeon/trap_floor_break.glb": [[Vector3(0, 0.12, 0), Vector3(2, 0.24, 2)]],
+	"dungeon/floor_crumbling_brick.glb": [[Vector3(0, 0.12, 0), Vector3(2, 0.24, 2)]],  # (Orrin's Hall of Echoes, F980)
 	"build/wall__plank_root.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],
 	"dungeon/wall_old.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],
 	"dungeon/trap_dart_wall.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],
@@ -147,7 +148,7 @@ const NO_BODY := ["decor/furn_wall_torch_iron.glb", "dungeon/trap_dart_plate.glb
 	"dungeon/rubble_ore.glb", "dungeon/lift_platform.glb", "dungeon/brace_old.glb",
 	"dungeon/barrow_groove.glb", "dungeon/barrow_groove_loose.glb", "dungeon/barrow_moss_bed.glb",
 	"dungeon/brass_door_ring.glb", "dungeon/brass_lock_face.glb", "dungeon/brass_wall_band.glb", "dungeon/coin_spill.glb",
-	"dungeon/coin_trail.glb"]  # (the Barrows' groove tiles and moss beds: walked over, F906. Brassgate's brass trim on doorways and walls, its coins on the floor, F975. Lampwick's low rubble: you walk over it to the healing basin, owner Nov 20)
+	"dungeon/coin_trail.glb", "dungeon/orrin_bell_scrapes.glb", "dungeon/trap_topple_wall.glb"]  # (the Barrows' groove tiles and moss beds: walked over, F906. Brassgate's brass trim on doorways and walls, its coins on the floor, F975. Lampwick's low rubble: you walk over it to the healing basin, owner Nov 20)
 
 ## Furniture you can smash (owner, decisions round 2: "a little root wood + small finds").
 const SMASH := ["decor/crate_stack.glb", "decor/keg.glb", "props/barrel.glb", "decor/furn_barrel_rack.glb",
@@ -274,7 +275,7 @@ static func thing_kind(p: Dictionary) -> String:
 		return "smash"
 	if model in DRIPS:
 		return "drip"
-	if model == "dungeon/trap_floor_break.glb" or (model == "dungeon/floor_loose_flagstone.glb" and p.get("role", "") == "trap"):
+	if model == "dungeon/trap_floor_break.glb" or (model in ["dungeon/floor_loose_flagstone.glb", "dungeon/floor_crumbling_brick.glb"] and p.get("role", "") == "trap"):
 		return "floor"  # (Hald's fake floor: a loose stone slab over a spike pit, owner Nov 25)
 	if model in ["dungeon/wall_broken.glb", "dungeon/wall_cracked.glb", "dungeon/wall_cracked_stone.glb"]:
 		return "rubble"  # (the cracked wall in front of the hidden vault breaks like the rubble: owner, Nov 20)
@@ -830,7 +831,9 @@ func _ev_broke(id: int) -> void:
 			RockShatter.burst(get_parent(), th.centre, Vector3.UP, STONE, Mat.STONE)
 		"floor":  # (owner, Nov 20: "no break animation"): the boards snap and tumble down into the spike pit
 			var stone := String(th.prop.model) == "dungeon/floor_loose_flagstone.glb"  # (Hald's slab cracks like stone)
-			Fx.burst(get_parent(), th.centre, STONE if stone else WOOD, 24, 3.0, Vector3.DOWN)
+			var brick := String(th.prop.model) == "dungeon/floor_crumbling_brick.glb"  # (Orrin's: brick dust, F980)
+			Fx.burst(get_parent(), th.centre, Color(0.62, 0.36, 0.24) if brick else (STONE if stone else WOOD), 24, 3.0, Vector3.DOWN)
+			stone = stone or brick
 			Sfx.play("dig_break" if stone else "chop", th.centre, 2.0, 0.6)
 			_tumble(id, 4.4, FLOOR_FALL)
 			return
