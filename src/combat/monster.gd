@@ -1529,6 +1529,7 @@ func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null) -> 
 		model.set_meta("spit_len", seconds)
 		get_tree().create_timer(seconds).timeout.connect(_spit_fx.bind(aim))
 		return
+	if atk.has("warn_sound"):  # (it sat after the spit's return since Nov 17, so no monster warned: fixed Nov 30)
 		Sfx.play(atk.warn_sound, global_position, 0.0, _voice())
 	if atk.has("bolt"):
 		_bolt_glow(seconds)  # the clue: a rune lights and grows in his hand (MonsterManager.throw_bolt throws it at the end)
