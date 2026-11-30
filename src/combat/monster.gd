@@ -145,7 +145,8 @@ func _ready() -> void:
 		if data.get("shield_drops", false):
 			rig.shield_rest = float(data.get("recover", RECOVER_TIME))  # (the Vault Captain lowers it after each swing)
 	if rig and state == State.SLEEP and data.get("rises", false):
-		model.rotation.y = fposmod(float(uid) * 2.39996, TAU)  # (each lies its own way: owner, Nov 20, "all the same direction")
+		if not data.get("statue", false):  # (a King's Guard statue faces the way the dungeon set him up: its yaw)
+			model.rotation.y = fposmod(float(uid) * 2.39996, TAU)  # (each lies its own way: owner, Nov 20, "all the same direction")
 		rig.lie()  # scattered on the floor until someone comes near (F462)
 	if variant != "":
 		# Crystal variants: glowing crystals on the back that light up the cave around them
@@ -262,6 +263,9 @@ func die_visual(statue := -1) -> void:
 		_bars.visible = false
 	if rig is GhostRig and is_inside_tree():
 		Ghost.vanish(self)  # a ghost fades into mist (no bones, no stone); it is gone when the mist is
+		return
+	if rig is KingsGuardRig and is_inside_tree():
+		KingsGuardRig.fall(self, model, rig)  # F985: he falls in a heap of armour and sinks away (his scrap lies loose)
 		return
 	if rig and is_inside_tree():
 		# A skeleton falls apart into a pile of bones, then the bones turn to stone (owner F463).

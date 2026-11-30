@@ -60,3 +60,181 @@ func _binds(mi: MeshInstance3D, prefix: String) -> bool:
 		if String(mi.skin.get_bind_name(b)).begins_with(prefix):
 			return true
 	return false
+
+
+# --- F985 step 2 (Nov 30): the guards as dungeon enemies: old armour on display that wakes when you come near ---
+
+var world: World
+var auth: GameAuthority
+var player: Node3D
+
+const KINDS := ["kings_guard_1", "kings_guard_2", "kings_guard_3", "kings_guard_4"]
+
+
+func _setup() -> void:
+	var root := Node3D.new()
+	tree.root.add_child(root)
+	world = World.new()
+	root.add_child(world)
+	world.setup(42)
+	var drops := Node3D.new()
+	root.add_child(drops)
+	var stations := Node3D.new()
+	root.add_child(stations)
+	auth = GameAuthority.new()
+	auth.world = world
+	auth.drops_root = drops
+	auth.stations_root = stations
+	root.add_child(auth)
+	player = Node3D.new()
+	root.add_child(player)
+	player.global_position = world.maker.cavern_spawn
+	var viewer := VoxelViewer.new()
+	viewer.view_distance = 48
+	viewer.requires_visuals = false
+	player.add_child(viewer)
+	auth.add_player(1, player)
+	for i in 900:
+		if world.terrain.is_area_meshed(AABB(player.global_position - Vector3.ONE * 8, Vector3.ONE * 16)):
+			break
+		await tree.physics_frame
+
+
+func _teardown() -> void:
+	for mi: MeshInstance3D in auth.get_parent().find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = null  # (as test_ghost does: else the dummy renderer's error lands in the next test)
+		mi.material_overlay = null
+	auth.get_parent().queue_free()
+
+
+func _spawn(kind: String, offset: Vector3) -> Monster:
+	var uid: int = auth.monsters._next_uid
+	var p := world.maker.find_floor(player.global_position.x + offset.x, player.global_position.z + offset.z, player.global_position.y + 2.0)
+	auth.monsters._ev_spawn(uid, kind, p + Vector3.UP * 0.3, false, 0, "")
+	return auth.monsters.get_monster(uid)
+
+
+func test_four_guard_kinds_a_bit_tougher_than_a_skeleton() -> void:
+	for kind in KINDS:
+		check(Monsters.LIST.has(kind), "%s is in the creature list" % kind)
+		if not Monsters.LIST.has(kind):
+			continue
+		var d: Dictionary = Monsters.LIST[kind]
+		check(d.shape == "kings_guard" and d.get("statue", false) and d.get("rises", false), "%s stands as a statue that wakes" % kind)
+		check(d.hp >= 120 and d.hp <= 200, "%s is a strong skeleton, not a boss (%d hp)" % [kind, d.hp])
+		check(not d.get("boss", false), "%s is no boss (you can fight a few at once)" % kind)
+		var scrap := false
+		for dr: Array in d.drops:
+			scrap = scrap or dr[0] == "copper_scrap"
+		check(scrap, "%s drops copper scrap" % kind)
+
+
+func test_copper_scrap_is_an_item_you_can_smelt() -> void:
+	check(Items.DATA.has("copper_scrap"), "Copper Scrap is an item")
+	check(FileAccess.file_exists("res://assets/icons/copper_scrap.png"), "it has its own icon")
+	check(ResourceLoader.exists("res://assets/models/items/copper_scrap.glb"), "and its own model")
+	var r: Dictionary = Recipes.LIST.get("copper_from_guard_scrap", {})
+	check(r.get("output", "") == "copper_ingot" and r.get("station", "") == "smelter", "the smelter melts it into copper")
+
+
+func test_he_wears_his_own_looks_and_moves() -> void:
+	for kind in KINDS:
+		var model := MonsterModel.build("kings_guard", Color.WHITE, 1.0, false, kind, 1)
+		tree.root.add_child(model)
+		var rig := CreatureRig.find(model)
+		check(rig is KingsGuardRig, "%s moves by his own rig" % kind)
+		if rig is KingsGuardRig:
+			check((rig as KingsGuardRig).guard == Monsters.LIST[kind].guard, "%s is guard %d" % [kind, Monsters.LIST[kind].guard])
+		model.free()
+
+
+func test_a_statue_until_you_come_near_then_he_wakes() -> void:
+	await _setup()
+	var m := _spawn("kings_guard_2", Vector3(12, 0, 0))
+	check(m != null, "a guard appears")
+	if m == null:
+		_teardown()
+		return
+	var rig := m.rig as KingsGuardRig
+	check(rig != null, "with his King's Guard rig")
+	check_eq(m.state, Monster.State.SLEEP, "he starts as a statue")
+	await tree.create_timer(0.5).timeout
+	check(rig.dm.process_mode == Node.PROCESS_MODE_DISABLED, "stock still: his rig stops moving")
+	for i in 10:
+		m.think(0.1, auth.monsters)
+	check_eq(m.state, Monster.State.SLEEP, "12 m away: he stays still")
+	m.global_position = player.global_position + Vector3(3.5, 0.3, 0)
+	for i in 4:
+		m.think(0.1, auth.monsters)
+	check_eq(m.state, Monster.State.ALERT, "3.5 m away: he wakes")
+	check(not rig.lying and rig.dust_puffs == 1, "dust shakes off him as he creaks awake")
+	await tree.create_timer(KingsGuardRig.SHUDDER + 0.3).timeout
+	check(rig.dm.process_mode != Node.PROCESS_MODE_DISABLED, "after the shudder he moves again")
+	for i in 30:
+		m.think(0.1, auth.monsters)
+	check(m.state in [Monster.State.CHASE, Monster.State.ATTACK, Monster.State.RECOVER], "then he comes at you (state %d)" % m.state)
+	_teardown()
+
+
+func test_he_swings_his_own_moves() -> void:
+	var model := MonsterModel.build("kings_guard", Color.WHITE, 1.0, false, "kings_guard_3", 1)
+	tree.root.add_child(model)
+	for i in 3:
+		await tree.process_frame
+	var rig := CreatureRig.find(model) as KingsGuardRig
+	check(rig != null, "he has his rig")
+	if rig:
+		rig.attack("kg_light_0", 1.0)
+		check(rig._busy_kind == "attack" and rig.shield_lowered(), "busy swinging")
+		await tree.create_timer(0.6).timeout
+		check(rig.dm.swinging, "his swing plays")
+	model.free()
+
+
+func test_beaten_he_falls_and_drops_loose_scrap_no_statue() -> void:
+	await _setup()
+	var m := _spawn("kings_guard_1", Vector3(4, 0, 2))
+	check(m != null, "a guard appears")
+	if m == null:
+		_teardown()
+		return
+	m.show_rise()
+	await tree.create_timer(Monster.RISE_TIME + 0.3).timeout
+	var at := m.global_position
+	var before := auth.drops_root.get_child_count()
+	seed(3)
+	auth.monsters._kill(m, 1)
+	await tree.process_frame
+	var scrap := 0
+	for d in auth.drops_root.get_children():
+		if "item_id" in d and d.item_id == "copper_scrap":
+			scrap += 1
+	check(auth.drops_root.get_child_count() > before and scrap >= 1, "copper scrap falls loose where he stood (%d)" % scrap)
+	var stone := false
+	for id in Statue.nodes:
+		if is_instance_valid(Statue.nodes[id]) and (Statue.nodes[id] as Node3D).global_position.distance_to(at) < 0.8:
+			stone = true
+	check(not stone, "no stone body to mine")
+	_teardown()
+
+
+## Dungeons 10 and 11: a few guards in the big rooms and halls (owner, Nov 30), every one in a room, standing
+## clear of stairs and doorways (so none blocks the way: placement rule).
+func test_guards_stand_in_dungeons_10_and_11_off_the_ways() -> void:
+	for id in ["emberdeep", "hammerfall"]:
+		var plan := DungeonBuild.load_plan(id)
+		var ways: Array = plan.pieces.filter(func(p): return String(p.id) in ["stairs", "doorway"])
+		var kinds := {}
+		var count := 0
+		for c in plan.creatures:
+			if not String(c.kind).begins_with("kings_guard"):
+				continue
+			count += 1
+			kinds[c.kind] = true
+			var near := 99.0
+			for p in ways:
+				if absf(float(p.pos[1]) - float(c.pos[1])) < 3.0:
+					near = minf(near, Vector2(p.pos[0], p.pos[2]).distance_to(Vector2(c.pos[0], c.pos[2])))
+			check(near > 3.0, "%s's %s at %s stands clear of stairs and doorways (%.1f m)" % [id, c.kind, c.pos, near])
+		check(count >= 4 and count <= 8, "%s has a few King's Guards (%d)" % [id, count])
+		check(kinds.size() >= 3, "%s mixes the guards (%d kinds)" % [id, kinds.size()])

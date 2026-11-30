@@ -195,6 +195,23 @@ def rusty_scrap():
 	kit.cylinder(0.028, 0.02, (-0.1, 0.08, 0.02), kit.tex_mat("iron", "dark"), rot=(0, 90, 20), verts=6, bevel=0.002)
 
 
+def copper_scrap():
+	"""F985: what a beaten King's Guard leaves: a dented bit of his copper plate (a broken shoulder guard with its
+	rivets), a bent strip torn off it and a green patina in the dents. Chunky, every part touching."""
+	plate = sphere((0, 0, 0.0), 0.11, kit.tex_mat("copper", "b"), scale=(1.0, 0.75, 0.42), seg=12, rings=7, cut=0.0)
+	kit.roughen(plate, 0.0035, 1, seed=11)
+	rim = kit.tex_mat("copper", "a")
+	for k in range(7):  # (its rolled rim: chunky bits round the edge, sunk into the plate)
+		a = math.pi * (0.15 + 0.7 * k / 6)
+		B((0.034, 0.02, 0.018), (math.cos(a) * 0.104, math.sin(a) * 0.078, 0.01), rim, bevel=0.004, rot=(0, 0, math.degrees(a) + 90))
+	for x, y in ((-0.04, 0.02), (0.0, 0.035), (0.04, 0.02)):  # rivet heads, half sunk into the dome
+		sphere((x, y, 0.041), 0.012, kit.tex_mat("copper", "dark"), seg=8, rings=4)
+	B((0.15, 0.03, 0.01), (0.03, -0.085, 0.012), kit.tex_mat("copper", "c"), bevel=0.003, rot=(14, 0, -18))  # the torn strip
+	moss = C((0.22, 0.42, 0.34), 0.85)
+	for k, (x, y, z) in enumerate(((-0.055, -0.02, 0.034), (0.03, -0.035, 0.036), (0.065, 0.025, 0.03))):  # green patina in the dents
+		sphere((x, y, z - 0.004), 0.024, moss, scale=(1.0, 0.7, 0.22), seg=10, rings=5)
+
+
 # ---------------- creature parts (materials_3) ----------------
 def critter_hide():
 	"""A rolled-up furry hide: a fur roll with the spiral showing at both ends and a loose flap."""
@@ -360,7 +377,7 @@ MODELS = {
 	"clay_brick": clay_brick, "cut_stone": lambda: block("stone"), "cut_marble": lambda: block("marble"), "lantern_lens": lantern_lens,
 	"stone": lambda: rock("stone"), "clay": clay, "marble": lambda: rock("marble"), "basalt": lambda: rock("basalt", seed=4),
 	"copper_ore": lambda: rock("brownrock", veins=kit.tex_mat("copper", "a")), "silver_ore": lambda: rock("stone", seed=7, veins=kit.tex_mat("silver", "a")),
-	"rusty_scrap": rusty_scrap, "coal": coal, "fiber": fiber, "moss": moss, "dirt": dirt, "amberrock": amberrock,
+	"rusty_scrap": rusty_scrap, "copper_scrap": copper_scrap, "coal": coal, "fiber": fiber, "moss": moss, "dirt": dirt, "amberrock": amberrock,
 	"critter_hide": critter_hide, "chitin_plate": chitin_plate, "shell_piece": shell_piece, "wing_leather": lambda: wing((0.45, 0.25, 0.2)),
 	"wingskin": wing, "bat_fang": bat_fang, "needle": needle, "glow_gland": glow_gland, "spitter_gill": spitter_gill,
 	"ironshell_plate": ironshell_plate, "sivix_silk": sivix_silk, "spore_powder": spore_powder, "venom_sac": venom_sac,

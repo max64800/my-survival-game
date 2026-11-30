@@ -201,7 +201,7 @@ func _dungeon_groups() -> Array:
 			var room := DungeonMap.space_at(d, DungeonMap.to_world(d, Vector3(local.x, fl + 1.0, local.z)))
 			if not by.has(room):
 				by[room] = []
-			by[room].append([String(c.kind), local, fl, c.get("wake", [])])
+			by[room].append([String(c.kind), local, fl, c.get("wake", []), float(c.get("yaw", 0.0))])
 		var gi := 0
 		for room in by:
 			var mid := Vector3.ZERO
@@ -240,6 +240,10 @@ func _spawn_dungeon_group(_room: Dictionary, g: Dictionary) -> Array:
 			mon.dungeon = g.d
 			mon.dungeon_room = String(g.room)
 			mon.dungeon_wake = c[3] if c.size() > 3 else []
+			if mon.data.get("statue", false) and c.size() > 4:
+				# a King's Guard statue faces the way the plan stands him (a prop's turn; a monster's model faces -Z:
+				# + PI). The host's model yaw reaches everyone in _ev_poses.
+				mon.model.rotation.y = float(g.d.turn) * PI / 2.0 + deg_to_rad(float(c[4])) + PI
 		uids.append(uid)
 	print("DUNGEON_MONSTERS %s: %d in the %s" % [g.d.id, uids.size(), g.room])
 	return uids
@@ -988,7 +992,7 @@ func _kill(m: Monster, peer: int) -> void:
 		room.alive.erase(m.uid)
 		if room.alive.is_empty():
 			room.cleared_at = _clock
-	if m.data.get("ghost", false):  # a ghost fades into mist: no stone body, its loot falls where it was (Ghost)
+	if m.data.get("ghost", false) or m.data.get("loose_loot", false):  # a ghost fades into mist / a King's Guard sinks away (F985): no stone body, its loot falls where it was
 		for d in loot:
 			auth.spawn_drop(d[0], d[1], m.global_position + Vector3.UP * 0.5)
 		_ev_remove.rpc(m.uid, -1)

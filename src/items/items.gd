@@ -32,6 +32,7 @@ const DATA := {
 	"crystal_white": {name = "White Glow Crystal", color = Color(0.95, 0.95, 1.0), short = "Cw", kind = "fuel", fuel = 600.0},
 	"crystal_red": {name = "Red Glow Crystal", color = Color(1.0, 0.35, 0.3), short = "Cr", kind = "fuel", fuel = 240.0},
 	"rusty_scrap": {name = "Rusty Scrap", color = Color(0.55, 0.35, 0.25), short = "Rs"},
+	"copper_scrap": {name = "Copper Scrap", color = Color(0.78, 0.47, 0.27), short = "Cs"},  # (F985: from the King's Guards)
 	# --- wood, plants, mushrooms
 	"rootwood": {name = "Rootwood", color = Color(0.5, 0.35, 0.2), short = "Rw", kind = "fuel", fuel = 60.0},
 	"coal": {name = "Coal", color = Color(0.16, 0.15, 0.15), short = "Co", kind = "fuel", fuel = 120.0},  # from the Charcoal Kiln (id "kiln", F32/F409)

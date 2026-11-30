@@ -50,9 +50,30 @@ const MOVES := {
 	4: {attacks = {"spear": [["stab", "stab", "ual_heavy"], "stab"]}, walks = true, blocks = false},
 }
 
+const COMBO_SKIP := 0.3  ## share of combo hit 2 skipped (its low wind-up through his body; the page's COMBO_SKIP_2)
+
 var guard := 1
 var dm: DwarfModel
 var cape: HairSwing  ## his cape's swing (round 8), for checks: cape.biggest_swing
+
+
+## How long one of his moves lasts at its own speed (the page's timing): step = his combo hit, heavy = his heavy.
+static func move_seconds(g: int, heavy: bool, step: int) -> float:
+	var w := Combat.weapon_of(ARMS[g][0])
+	var wd: Dictionary = Combat.WEAPONS.get(w, Combat.WEAPONS.fists)
+	return DwarfRig.attack_seconds(w, heavy, step, wd.get("heavy_speed" if heavy else "light_speed", 0.6), MOVES[g].attacks)
+
+
+## The enemy's body (MonsterModel.build, shape "kings_guard"): a holder facing -Z like every monster, the guard inside.
+static func build_model(kind: String, size: float) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "Model"
+	holder.set_meta("kings_guard_model", true)
+	holder.set_meta("eye_mat", StandardMaterial3D.new())
+	holder.scale = Vector3.ONE * size
+	var g := KingsGuard.new(Monsters.LIST.get(kind, {}).get("guard", 1))
+	holder.add_child(g)
+	return holder
 
 
 func _init(which := 1) -> void:
@@ -179,7 +200,12 @@ func _arm() -> void:
 	dm.dwarf_rig.fist.keep_room_more = m.get("room", 0.0)
 	dm.set_held(a[0])
 	dm.set_shield(a[1])
-	await get_tree().process_frame
+	# (next frame, once his held things are built; a signal, not an await: a guard freed at once just drops it)
+	get_tree().process_frame.connect(_arm_models, CONNECT_ONE_SHOT)
+
+
+func _arm_models() -> void:
+	var a: Array = ARMS[guard]
 	_swap_model(dm.dwarf_rig.grip, a[2])
 	if a[3] != "":
 		_swap_model(dm.dwarf_rig.shield_grip, a[3])

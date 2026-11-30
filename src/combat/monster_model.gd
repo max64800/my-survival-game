@@ -35,6 +35,8 @@ static func build(shape: String, color: Color, size: float, leader: bool, kind: 
 	# (front +Z, feet at the bottom, ~1 m = size 1). 3. Else simple shapes made here.
 	if shape == "ghost":
 		return Ghost.build_model(kind, color, size)  # (the dwarf's skeleton under a ghost body: Ghost)
+	if shape == "kings_guard":
+		return KingsGuard.build_model(kind, size)  # (F985: the King's Guard, his own armour and moves)
 	var forged: Node3D = null
 	var art_look := false
 	if RIG_LOOKS.has(kind):

@@ -113,6 +113,8 @@ def prop(model, x, y, z, yaw=0.0, scale=1.0, role="decor", label="", tilt=0.0, *
 CREATURE_MODEL = {"lost_miner": "creatures/lost_miner_frost.glb", "tunnel_rat": "creatures/tunnel_rat_soot.glb",
 	"slag_thrower": "creatures/lost_miner_rime.glb", "forge_guard": "creatures/foreman.glb",
 	"forge_foreman": "creatures/foreman.glb"}
+for n in (1, 2, 3, 4):  # the King's Guards (F985): the game dresses them itself (KingsGuard); the plan's stand-in model
+	CREATURE_MODEL["kings_guard_%d" % n] = "creatures/foreman.glb"
 
 
 def creature(kind, x, z, yaw=0.0, floor=0.0, wake=None, up=0.25):
@@ -385,6 +387,12 @@ for x, z, yaw in [(4.0, 28.0, 30.0), (12.0, 32.0, 210.0)]:
 	creature("lost_miner", x, z, yaw)
 for x, z, yaw in [(8.0, 26.0, 90.0), (6.0, 33.0, 300.0), (13.0, 27.0, 180.0)]:
 	creature("tunnel_rat", x, z, yaw)
+# The King's Guards (F985, owner Nov 30): old armour on display along the big halls' walls, facing into the room, off
+# the doorways and the ways through. They stand still until you come close (Monsters.LIST kings_guard_*).
+creature("kings_guard_1", 1.2, 26.6, 90.0)      # Hall of Anvils, west wall (the east wall's gap at z 26-30 is the ramp)
+creature("kings_guard_3", 14.8, 33.6, 270.0)    #   and the east wall's far end
+creature("kings_guard_2", 45.0, 61.2, 315.0)    # Ash Hall, its north-east corner (the chest is in the north-west one)
+
 
 # 22 Deep Alcove: a chest at the back.
 chest("chest_small", 26.0, 19.0, 0.0, "Alcove chest")
@@ -436,10 +444,15 @@ lights.append([5.6, C + 1.6, 64.0])
 # Deep furnace (level 3). 25 Furnace Gallery: Slag Throwers among the cold furnaces.
 for x, z, yaw in [(70.0, 38.0, 30.0), (78.0, 40.0, 210.0), (74.0, 44.0, 180.0)]:
 	creature("slag_thrower", x, z, yaw, floor=D)
+# King's Guards among the cold furnaces (the doors are in the middle of the north and south walls: x 72-76).
+creature("kings_guard_4", 67.2, 44.8, 135.0, floor=D)   # Furnace Gallery, south-west corner
+creature("kings_guard_1", 80.8, 35.2, 315.0, floor=D)   #   north-east corner
+
 
 # 26 Slag Pits: Bone Rots.
 for x, z, yaw in [(69.0, 51.0, 60.0), (79.0, 53.0, 240.0), (74.0, 58.0, 0.0)]:
 	creature("tunnel_rat", x, z, yaw, floor=D)
+creature("kings_guard_2", 80.8, 58.8, 225.0, floor=D)   # King's Guard: the Slag Pits' south-east corner (the study door: z 52-56)
 
 # 27 Master's Study: the master's chest on the spike holes (the clue: holes in the floor; shoot it first).
 prop("dungeon/trap_chest_spikes.glb", 90.6, D, 54.0, 270.0, role="trap", label="Spike holes round the chest")

@@ -49,6 +49,8 @@ var _lowered := 0.0  ## seconds left with the shield down
 static func find(model: Node3D) -> CreatureRig:
 	if model.has_meta("ghost_model"):
 		return GhostRig.make(model)  # (a dungeon ghost: the dwarf's skeleton and moves, Ghost)
+	if model.has_meta("kings_guard_model"):
+		return KingsGuardRig.make(model)  # (a King's Guard, F985: his own moves on the dwarf's skeleton)
 	var forged: Node3D = model.get_meta("forged_root", null)
 	if forged == null:
 		return null

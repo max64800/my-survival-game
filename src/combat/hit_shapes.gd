@@ -151,6 +151,13 @@ func _build_monster(model: Node3D, kind: String, data: Dictionary) -> void:
 			if data.get("front_shield", false) and dm.dwarf_rig.shield_grip:
 				weapon_box(dm.dwarf_rig.shield_grip, "shield", "charge")  # F850: the Shield-Brother's Shield Charge
 		return
+	if model.has_meta("kings_guard_model"):
+		# a King's Guard (F985): the dwarf's skeleton in his plate, his own weapon (and guard 1's shield)
+		for g in model.get_children():
+			if g is KingsGuard and g.dm.dwarf_rig:
+				add_humanoid(g.dm.dwarf_rig.skeleton, STOUT.dwarf, 1)
+				weapon_box(g.dm.dwarf_rig.grip, Combat.weapon_of(KingsGuard.ARMS[g.guard][0]), "weapon")
+		return
 	var forged: Node3D = model.get_meta("forged_root", null)
 	var sks := (forged if forged else model).find_children("*", "Skeleton3D", true, false)
 	if not sks.is_empty():

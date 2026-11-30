@@ -120,6 +120,8 @@ CREATURE_MODEL = {"lost_miner": "creatures/lost_miner_frost.glb", "tunnel_rat": 
 	"rune_caller": "creatures/lost_miner_ghost.glb", "ghost_a": "creatures/ghost_a.glb", "ghost_b": "creatures/ghost_b.glb",
 	"ghost_c": "creatures/ghost_c.glb", "gearmaster": "creatures/prop_warden.glb", "smeltwarden": "creatures/foreman.glb",
 	"master_of_works": "creatures/foreman.glb"}
+for n in (1, 2, 3, 4):  # the King's Guards (F985): the game dresses them itself (KingsGuard); the plan's stand-in model
+	CREATURE_MODEL["kings_guard_%d" % n] = "creatures/foreman.glb"
 
 
 def creature(kind, x, z, yaw=0.0, floor=0.0, wake=None, up=0.25):
@@ -402,6 +404,11 @@ for x, z, yaw in [(54.0, 40.0, 30.0), (66.0, 40.0, 210.0), (60.0, 51.0, 180.0)]:
 for x, z, yaw in [(56.0, 46.0, 120.0), (64.0, 46.0, 240.0)]:
 	creature("slag_thrower", x, z, yaw)
 
+# The King's Guards (F985, owner Nov 30): old armour on display, standing still until you come close. Two flank the
+# round gate to the Press Hall (gate: x 58-62 on the north wall), facing into the hall, off the way through.
+creature("kings_guard_1", 55.4, 35.2, 0.0)
+creature("kings_guard_4", 64.6, 35.2, 0.0)
+
 # 20 Press Hall: the great press across the middle (step 3); the crusher stands in for it. 23 its alcove: a chest.
 for i, x in enumerate((58.0, 60.0, 62.0)):
 	prop("dungeon/trap_crusher.glb", x, 1.25, 26.0, 0.0, role="trap", floor=0.0,
@@ -457,6 +464,7 @@ creature("gearmaster", 39.0, 16.0, 270.0, floor=UP)
 # The undercroft (level 2). 14 Furnace Undercroft: Drifting Shades among the cold furnaces.
 for x, z, yaw in [(92.0, 40.0, 30.0), (97.0, 44.0, 210.0), (93.0, 49.0, 150.0)]:
 	creature("ghost_a", x, z, yaw, floor=U)
+creature("kings_guard_3", 98.8, 37.2, 315.0, floor=U)  # a King's Guard in the north-east corner (the channel door: x 92-96)
 # Tipping braziers hang over the way through: walk under one and it creaks, then tips its burning coals in front of
 # it (step back!). A bolt tips it early.
 for x, z, yaw in [(90.5, 46.0, 90.0), (94.0, 40.0, 0.0), (97.5, 48.5, 270.0)]:
@@ -470,6 +478,7 @@ lights.append([94.0, U + 1.6, 60.4])
 # 15 Molten Hall: the channel across the middle (falling in kills); Wrathful Shades on the far (north) side.
 for x, z, yaw in [(90.0, 20.0, 180.0), (99.0, 21.0, 180.0)]:
 	creature("ghost_b", x, z, yaw, floor=U)
+creature("kings_guard_2", 100.8, 32.8, 315.0, floor=U)  # a King's Guard on the near (south) bank's east end
 # The drop plank stands on the far bank, held up by a chain: shoot the chain and it falls across as the bridge.
 prop("dungeon/trap_plank_drop.glb", 95.0, H, 23.9, 0.0, role="trap", label="Plank on a chain (shoot the chain)")
 
