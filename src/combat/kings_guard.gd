@@ -30,7 +30,8 @@ const SHIELD_OUT := 0.0  ## m, the shield pushed out off his forearm
 ## Each guard's own moves (round 3, owner Nov 29, on the 3D page). attacks: weapon -> [[light hits, in combo order],
 ## heavy] (DwarfRig.ATTACKS names, read before the player's); walks: false = he only runs; blocks: raises his shield;
 ## combo: his light hits always come as one 1-2-3 chain; pause: seconds he waits after combo hit 1, 2..; stance: his great-weapon stance (DwarfRig.great_stance);
-## keep: extra room between his handle and his skin (his plate is thick: DwarfFist.keep_extra).
+## keep: extra room between his handle and his skin (his plate is thick: DwarfFist.keep_extra); room: m more of the
+## handle kept off him (DwarfFist.keep_room_more).
 const MOVES := {
 	# shield + mace: only Attack 1 and Attack 3 of the mace's four, as one combo (round 4), and his shield up to block
 	1: {attacks = {"mace": [["mace_1", "mace_3"], "smash"]}, walks = false, blocks = true, combo = true},
@@ -42,7 +43,9 @@ const MOVES := {
 	# playable dwarf, just copy it"): his ready hold, the chop, and the spin for the heavy. Round 3's own stance, the
 	# maul's side swing and 6 cm of extra handle room lifted his hands to his shoulders and 15-27 cm behind his chest
 	# in the wind-up (measured against a bare dwarf with the player's moves); the player's keep their hands in front.
-	3: {attacks = {"axe_2h": [["great_chop"], "great_spin"]}, walks = true, blocks = false},
+	# (round 7, owner Nov 30: "the axe handle goes through his helmet" in the wind-up and the spin charge: the axe
+	# stands up behind his head, and only the handle's lower 75 cm was kept off his body. room: 50 cm more of it.)
+	3: {attacks = {"axe_2h": [["great_chop"], "great_spin"]}, walks = true, blocks = false, room = 0.5},
 	# spear: exactly the player's spear (round 4, owner Nov 30): one hand, two thrusts and the spin (DwarfRig.ATTACKS)
 	4: {attacks = {"spear": [["stab", "stab", "ual_heavy"], "stab"]}, walks = true, blocks = false},
 }
@@ -92,7 +95,9 @@ func _dress() -> void:
 			# under it); keep is the plate's thickness.)
 			# (round 6, owner Nov 30: guard 3's axe "goes into his body" in his swings and the spin: measured, the handle
 			# sat 7-14 cm inside his breastplate. His breastplate counts too; his shoulders and cape still don't.)
-			if not nm.begins_with("armor_head") and not (guard == 3 and nm.begins_with("armor_chest_plate")):
+			# (round 7, owner Nov 30: "got WORSE, hands back inside his body": counting the breastplate pushed his hands
+			# behind him again, as in round 4. Undone: only his dried body and his helmet count.)
+			if not nm.begins_with("armor_head"):
 				mi.set_meta("keep_skip", true)
 		if before.has(mi):
 			# the dwarf's own body: only seen through the holes. His beard, brows and beard rings are under the helmet's
@@ -129,6 +134,7 @@ func _arm() -> void:
 	dm.dwarf_rig.attacks = m.attacks
 	dm.dwarf_rig.great_stance = m.get("stance", {})
 	dm.dwarf_rig.fist.keep_extra = m.get("keep", 0.0)
+	dm.dwarf_rig.fist.keep_room_more = m.get("room", 0.0)
 	dm.set_held(a[0])
 	dm.set_shield(a[1])
 	await get_tree().process_frame
@@ -171,8 +177,9 @@ const ARM_DARK := 0.55  ## and painted this much darker
 const NECK_THIN := 0.35  ## his neck pulled in to this much of the dwarf's
 const NECK_DARK := 0.18  ## and darker, like his skull
 ## (round 6, owner Nov 30: squeezed thin but left as tall, it stood up under his skull as "a pale neck spike": it is
-## pressed down too, to this much of its height, a short dark stub)
-const NECK_SHORT := 0.3
+## pressed down too, to this much of its height, a short dark stub. Round 7, owner Nov 30: 0.3 pressed it so short he
+## had "no neck", an empty pale gap under his skull: 0.6)
+const NECK_SHORT := 0.6
 ## (round 5, owner Nov 30: "his neck still needs work". Round 4 thinned the points that follow his neck bones, but the
 ## pale lump under his jaw is the top of the dwarf's torso, which follows only his chest: nothing changed. Now the
 ## torso's top is found by height instead.)

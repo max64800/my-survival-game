@@ -81,6 +81,7 @@ const MIN_GAP := 0.07  ## m: the closest the fists come (the slam: the right han
 ## and a one-handed handle shows `stub_more` m more below his fist.
 var grip_scale := 1.0
 var stub_more := 0.0
+var keep_room_more := 0.0  ## m more handle (past HANDLE_ROOM) kept off his body: the King's Guard's tall helmet (F985 round 7)
 var two_hand := 0.0  ## 1 = both hands on a great weapon this frame
 var left_gap := 0.0  ## m between the fists' middles this frame
 var left_miss := 0.0  ## how far the left fist ended from its key-pose spot this frame (m)
@@ -562,7 +563,7 @@ func _keep_out(sk: Skeleton3D, L: Vector3, D: Vector3, arm: Array, right: Array)
 		var a := L - D * (fist_half + STUB * grip_scale)
 		for ball: Array in balls:
 			var c: Vector3 = ball[0]
-			var along := clampf((c - a).dot(D), 0.0, HANDLE_ROOM * grip_scale)
+			var along := clampf((c - a).dot(D), 0.0, HANDLE_ROOM * grip_scale + keep_room_more)
 			var q := a + D * along
 			var need: float = float(ball[1]) + KEEP_OUT + keep_extra - q.distance_to(c)
 			if need <= 0.0:

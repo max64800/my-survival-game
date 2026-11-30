@@ -17831,3 +17831,39 @@ the sword goes into his head in the lunge's wind-up and after it. All logged und
 - New uploads came in with no category, so Steam still counted only the old 5 as gameplay. Fix: set each to Gameplay and saved.
 - I fired two delete clicks on top of each other while removing the old shots, and Steam deleted one new picture too (the spiral tower wide). Fix: found it by the file fingerprint (Steam names screenshots after the file's SHA-1) and uploaded it again. Lesson: delete one at a time and wait for each to finish.
 - Moving rows by script to change the order did not save, and it left an empty ghost row. A normal save removed the ghost. Lesson: change the order only by real dragging (or let the owner drag).
+
+## 2026-11-30 — King's Guard round 7 (F985): the axe over the shoulder, a clean second sword hit
+
+**What we did**
+- **Guard 3 (great axe):** first undid round 6's change. His breastplate no longer counts in his axe's keep-out
+  guard; counting it pushed his hands back inside his body, as round 4 had already found. Then the helmet: the
+  keep-out guard only checked the first 0.75 m of the handle, measured from its end. In the wind-up and the spin
+  charge the axe stands upright behind his head, and the part of the handle that went through his tall helmet was
+  past those 0.75 m, so nothing stopped it. His guard now checks 0.5 m more of the handle (`KingsGuard.MOVES[3].room`
+  → `DwarfFist.keep_room_more`; the player's own moves are unchanged, since it is 0 for them). In the pictures the
+  axe now passes over his right shoulder, behind the helmet, with his hands in front of him.
+- **Guard 2 (sword):** the neck is less squeezed (`NECK_SHORT` 0.3 → 0.6), so the empty pale gap is gone. Before
+  hit 2 the sword was in his body: hit 2's own low wind-up (5–6 cm into his skin) ran right after hit 1 ended with
+  the sword up high. The page's combo now starts hit 2 30% of the way in, past that wind-up (`DwarfRig.one_skip`,
+  `COMBO_SKIP_2`), and starts the next hit at 85% instead of 97%. The "sword floats for a frame" was the same
+  pose shown twice at hit 2's start; the skipped start now moves on its very first frame. Probe: 0 cm in his skin.
+- **Guard 1:** dropped just the two bits that showed through his shield: the back-of-hand plates and rivets of his
+  left gauntlet (the round lump on the shield's face) and the plate cap on top of his left shoulder (the edge
+  behind it). A new tool, `src/debug/kings_guard_shield_probe.gd` (`kingsguard guardshield=1`), lists every armour
+  point inside or in front of the shield, with its place in the Blender build, so the right bits could be named.
+- **Guard 4:** not touched (the combo change only runs for the sword guard).
+- Page v16: new files for guards 1–3.
+
+**Mistakes and hurdles**
+- **The measuring tool said "-9" for the axe's distance to his head balls.** I thought the head had no keep-out
+  balls at all. In fact they hang on the dwarf's "even head" twin bone (`Head_even`), not on `Head`; my probe was
+  looking at the wrong bone. Fixed in the probe. The real cause was the 0.75 m handle check above.
+- `quiet_run.py` folds repeated lines into one ("x52"), which also folded my frame-by-frame probe lines. For those
+  logs I ran Godot directly.
+- Several of my text edits failed: the file used tabs and my search text used spaces, and some files are CRLF while
+  others are LF. Fix: an edit script that checks the text appears exactly once and keeps each file's line endings.
+- dwarf_fist.gd on disk also holds another chat's unfinished `grip_scale` change. I committed a clean copy instead:
+  GitHub's version plus only my two lines.
+- The page step wrote its text files into the project folder (`tools/art/kings_guard_page/web/`); I moved them to my
+  scratch folder so they never get committed.
+- The quick test run took longer than the 10-minute limit, so I ran it again in the background.

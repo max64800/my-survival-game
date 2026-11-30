@@ -619,6 +619,13 @@ if G == 1:  # shield + mace
 		drop_islands("armor_chest_shoulderrivet", lambda p: p.x > 0.24)
 	drop_islands("armor_chest_plate", lambda p: p.x > 0.36 and p.z > 0.76)
 	drop_islands("armor_chest_plate", lambda p: 0.13 < p.x < 0.31 and 0.32 < p.z < 0.42 and p.y < 0.1)
+	# (round 7, owner Nov 30, with pictures: "a round lump pokes through the shield's face": his left gauntlet's two
+	# back-of-hand plates and their rivets, on top of his hand under the shield; "a shoulder plate edge sticks through
+	# behind it": the plate cap still on top of his left shoulder (round 6 only took the ones further out the arm))
+	drop_islands("armor_chest_gauntlet_plate", lambda p: 0.70 < p.x < 0.84 and p.z > 0.795)
+	if "armor_chest_gauntlet_rivet" in A:
+		drop_islands("armor_chest_gauntlet_rivet", lambda p: 0.70 < p.x < 0.84 and p.z > 0.79)
+	drop_islands("armor_chest_plate", lambda p: 0.30 < p.x < 0.36 and p.z > 0.86)
 	shorten_beard(0.8, 1)
 	tatter("armor_chest_cloak", 1, 9, 0.2, 0.12, 0.05)
 	tatter("armor_chest_banner", 1, 30, 0.38, 0.06, 0.04)

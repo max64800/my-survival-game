@@ -18,6 +18,8 @@ var _poses := ""  ## guardposes=<dir>: robots' pictures of each guard in the mid
 var _probe := false  ## guardprobe=1 (with guardexport): measure each hold (KingsGuardProbe), print it, save nothing
 var _probe_now := {}  # guard -> the move to measure him in at his next skeleton update
 var _probed := {}  # "guard move" -> [probe, ...]
+const ShieldProbe := preload("res://src/debug/kings_guard_shield_probe.gd")
+var _shield := false  ## guardshield=1: print guard 1's armour inside his shield (KingsGuardShieldProbe), then quit
 
 
 func _ready() -> void:
@@ -31,6 +33,8 @@ func _ready() -> void:
 			_probe = true
 		if a.begins_with("guardposes="):
 			_poses = a.trim_prefix("guardposes=")
+		if a == "guardshield=1":
+			_shield = true
 	_run.call_deferred()
 
 
@@ -75,6 +79,18 @@ func _run() -> void:
 		_save_moves.call_deferred()
 	elif _poses != "":
 		_pose_shots.call_deferred()
+	elif _shield:
+		_shield_probe.call_deferred()
+
+
+## guardshield=1 (round 7): guard 1's armour inside or in front of his shield, standing and blocking.
+func _shield_probe() -> void:
+	await get_tree().create_timer(3.0).timeout
+	ShieldProbe.probe(_guards[0], "idle")
+	_guards[0].dm.set_pose(true, false, true)
+	await get_tree().create_timer(1.5).timeout
+	ShieldProbe.probe(_guards[0], "block")
+	get_tree().quit()
 
 
 func _cam(from: Vector3, at: Vector3, fov := 40.0) -> void:
@@ -152,6 +168,8 @@ func _save_moves() -> void:
 		if n > 0 and _wait[g] > 0.0 and not (age[g] > 0.15 and rig.one_move != "" and rig.one_t >= COMBO_NEXT_AT):
 			return
 		var secs := _secs(g, false, n)
+		if n == 1:  # (round 7, owner Nov 30: "his sword is in his body before hit 2": hit 2's own low wind-up, after hit 1
+			rig.one_skip = COMBO_SKIP_2  # ended with the sword raised. Hit 2 starts from its raised part instead.)
 		dm.attack(secs, false, n)
 		_wait[g] = secs
 		age[g] = 0.0
@@ -180,10 +198,10 @@ func _print_probes() -> void:
 	for key: String in _probed:
 		var rs: Array = _probed[key]
 		var line := "PROBE %s n=%d" % [key, rs.size()]
-		for m: String in ["fist_r", "fist_l", "tilt", "hand_r", "hand_near", "inside_skin", "inside_plate", "keep_push"]:
+		for m: String in ["fist_r", "fist_l", "tilt", "hand_r", "hand_near", "inside_skin", "inside_plate", "keep_push", "helm_in", "ball_gap"]:
 			var vals: Array[float] = []
 			for r: Dictionary in rs:
-				var v: Variant = r[m]
+				var v: Variant = r.get(m, 0.0)
 				vals.append((v as Vector2).x if v is Vector2 else float(v))
 			vals.sort()
 			line += "  %s %.3f/%.3f" % [m, vals[vals.size() / 2], vals[-1]]
@@ -268,7 +286,8 @@ func _secs(g: int, heavy: bool, step: int) -> float:
 var _last := {}
 var _held := {}  # guard -> {held mesh -> its place on its hand bone this frame} (the grip moves every frame)
 var _recw := {}  # guard -> {move name -> [those, per frame]}
-const COMBO_NEXT_AT := 0.97  ## share of a combo hit played when the next one starts (before he eases back)
+const COMBO_NEXT_AT := 0.85  ## share of a combo hit played when the next one starts (before he eases back)
+const COMBO_SKIP_2 := 0.3  ## share of combo hit 2 skipped (its low wind-up through his body)
 var _wait := {}  # guard -> seconds still to wait before his next combo hit (KingsGuard.MOVES pause): still recording
 
 
