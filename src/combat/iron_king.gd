@@ -44,6 +44,7 @@ const SHIELD_TILT := 0.45  ## rad (about 26 degrees), round the grip bar
 ## (a dwarf's head is about 0.9 m up). So through the sweep he leans his chest this far into it (rad, 12 deg: the axe
 ## then passes about 0.9 m up; IronKingArms: the axe stays in both fists, page v4).
 const SPIN_DIP := 0.21
+const SPIN_LEAN_IN := 0.12  ## share of the Spin's swing by which he is fully leaned in (its first pass is at 0.3)
 const HAMMER_STUB := 0.37  ## m more of the warhammer's handle below his fist (over the dwarf's stub x his size;
 	## page v4, Nov 30, owner: his hand ~25 cm further down the handle)
 const PADDED := "res://assets/textures/armor/kingapron_col.png"  ## his padded leather under the armour
@@ -532,6 +533,8 @@ func _process(delta: float) -> void:
 	if _judge > 0.0:
 		_judge -= delta
 		_judge_blow()
+	if _REACH and String(_o.get("what", "")) == "spin" and stage in [Stage.HOLD, Stage.STRIKE, Stage.RECOVER]:
+		_reach_probe()
 	if _left > 0.0:
 		return
 	match stage:
@@ -652,7 +655,10 @@ func _dip_axe() -> void:
 		var k := 0.0
 		if what == "spin":
 			match stage:
-				Stage.STRIKE: k = clampf(1.0 - _left / maxf(float(_o.strike), 0.01), 0.0, 1.0) * 2.0
+				# (fully leaned in by SPIN_LEAN_IN of the swing: page v9, owner Nov 30: "the very first axe spin
+				# doesn't actually hit the dwarf". Leaning in by half the swing, its first pass in front of him went
+				# 1.34 m up, over a dwarf's head; `ironreach` prints it)
+				Stage.STRIKE: k = clampf(1.0 - _left / maxf(float(_o.strike), 0.01), 0.0, 1.0) / SPIN_LEAN_IN
 				Stage.RECOVER: k = clampf(_left / maxf(float(_o.recover), 0.01), 0.0, 1.0) * 2.0 - 1.0
 		arms.lean = SPIN_DIP * ease(clampf(k, 0.0, 1.0), -2.0)
 	var on := what == "spin" and stage == Stage.RECOVER
@@ -669,6 +675,30 @@ func _dip_axe() -> void:
 		_dip_base = _dip_node.transform
 	_dip_node.transform = _dip_base
 	_flat_axe()
+
+
+## `ironreach` (dev): each frame of the Spin, how far out (m, flat) and how high his axe's far end is, and which way
+## (degrees from where he faces), to see whether its first pass reaches a dwarf in front of him (F981, Nov 30).
+static var _REACH := "ironreach" in OS.get_cmdline_user_args()
+
+
+func _reach_probe() -> void:
+	var model := held_model()
+	if model == null:
+		return
+	var tip := IronKingArms._length(model)
+	var fwd := IronKingBrain.forward(_o).normalized()
+	var best := Vector3.ZERO
+	var far := -1.0
+	for i in 7:
+		var p := model.global_transform * Vector3(0, tip * (0.55 + 0.45 * i / 6.0), 0) - global_position
+		var flat := Vector2(p.x, p.z).length()
+		if flat > far:
+			far = flat
+			best = p
+	var ang := rad_to_deg(Vector2(fwd.x, fwd.z).angle_to(Vector2(best.x, best.z)))
+	var into := float(_o.strike) - _left if stage == Stage.STRIKE else (-_left if stage == Stage.HOLD else float(_o.strike) + float(_o.recover) - _left)
+	print("IRON_REACH t=%.2f out=%.2f up=%.2f ang=%d lean=%.2f" % [into, far, best.y, roundi(ang), arms.lean if arms else 0.0])
 
 
 ## His own weapon model in his right hand (the stand-in is hidden).

@@ -222,7 +222,7 @@ func _on_hit(o: Dictionary, who: HitShapes) -> void:
 	else:
 		text = "HIT! %d %s%s" % [int(m.damage), m.type, " (can't be blocked)" if IronKingBrain.unblockable(o.what) else ""]
 	_main.hud.show_toast("%s  (%s)" % [text, m.name], 2.5)
-	print("IRON_STRUCK %s %s" % [o.what, text])
+	print("IRON_STRUCK %s %s (%.2f s into the blow)" % [o.what, text, float(o.strike) - _king._left])
 
 
 func _on_struck(o: Dictionary) -> void:
