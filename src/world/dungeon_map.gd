@@ -724,7 +724,98 @@ const HAMMERFALL := {
 	],
 }
 
-const MAPS := [MOSSGATE, LAMPWICK, PELL, MOSSPROP, HALD, BARROWS, BRASSGATE, SHIELDBEARERS, ORRIN, EMBERDEEP, HAMMERFALL]
+## Cinderhold Foundry (owner, Nov 30, F988): zone 1's grand finale, the Iron King's old foundry and throne hall, on
+## three levels: the docks at 0, the crucible halls at CRUCIBLE = +10 over the great chasm, the King's halls at CROWN =
+## +20. The front door is SEALED (an empty socket: the item that opens it comes from zone 1's progression; in the test
+## world E opens it). The Crucible Captain holds the Foundry Key, the Watch Captain the Crown Key; both open the Throne
+## Door. The treasury's portcullis lifts when the Iron King falls; the Ash Slide runs down from it to a ledge high in the
+## Cinder Gate. Built by tools/dungeons/make_cinderhold.py (docs/design/zone1-dungeons/2026-11-30-cinderhold-decisions.md).
+## `since = 99`: only its test world has it for now.
+const CRUCIBLE := 10.0
+const CROWN := 20.0
+const CINDERHOLD := {
+	id = "cinderhold",
+	name = "Cinderhold Foundry",
+	mouth = Vector2(60, 112),
+	since = 99,
+	mood = "tomb",
+	torch_energy = 0.9,
+	torch_range = 6.5,
+	best = 160.0,
+	chase_out = true,
+	deadly = ["chasm", "casting_moulds"],
+	no_raising = true,
+	spaces = [
+		["entry", 58, 104, 62, 112, 0, 3.5],               # the way in
+		["cinder_gate", 52, 92, 68, 104, 0, 10],           # 1 the sealed round door (the socket); the soft heap under the ledge
+		["exit_ledge", 68, 94, 72, 98, 6, 3.5],            # 28 the Ash Slide comes out here: jump down onto the soft heap
+		["dock_door", 58, 90, 62, 92, 0, 3.5],
+		["ore_dock", 50, 76, 70, 90, 0, 7],                # 2 dead ore carts; Bone Rots, 2 Guard statues
+		["sort_door", 48, 80, 50, 84, 0, 3.5],
+		["ore_sorters", 38, 78, 48, 88, 0, 5],             # 3 sorting tables; Hollow Miners
+		["crib_door", 70, 84, 72, 88, 0, 3.5],
+		["tool_crib", 72, 84, 78, 90, 0, 3],               # 4 a chest
+		["cart_tunnel", 70, 76, 84, 80, 0, 4.5],           # 5 parked carts; Bone Rots
+		["weigh_door", 76, 74, 80, 76, 0, 3.5],
+		["weighmasters_room", 74, 66, 82, 74, 0, 4.5],     # 6 a chest; the loose stone (buried chest)
+		["smelter_row", 84, 70, 100, 84, 0, 7],            # 7 smelters; tipping braziers; Slag Throwers + Bone Rots
+		["slag_door", 100, 74, 102, 78, 0, 3.5],
+		["slag_heap", 102, 72, 110, 82, 0, 5],             # 8 bear jaws in the slag; Hollow Miners
+		["slag_nook", 110, 74, 114, 78, 0, 3],             #   behind the hidden boulder: a chest
+		["ash_door", 94, 68, 98, 70, 0, 3.5],
+		["ash_a", 94, 66, 98, 68, 0, 6],                   # 9 the Ash Stair: 10 m up north in five steps
+		["ash_b", 94, 64, 98, 66, 2, 6],
+		["ash_c", 94, 62, 98, 64, 4, 6],
+		["ash_d", 94, 60, 98, 62, 6, 6],
+		["ash_e", 94, 58, 98, 60, 8, 6],
+		["chasm_ledge", 76, 52, 100, 58, CRUCIBLE, 6],     # 10 open over the chasm (railing); 2 spear Guards
+		["chasm", 30, 40, 90, 52, -10, 40],                #   60 m long, 12 m wide (no jumping it); falling in kills
+		["first_bridge", 78, 40, 82, 52, CRUCIBLE, 6],     # 11 the swinging crucible (step 2)
+		["far_landing", 72, 30, 88, 40, CRUCIBLE, 6],      # 12 the hub; Bone Rots + a Guard
+		["pattern_door", 78, 28, 82, 30, CRUCIBLE, 3.5],
+		["pattern_store", 74, 18, 86, 28, CRUCIBLE, 5],    # 14 casting patterns; Rune Callers; a chest; the cracked east wall
+		["pattern_vault", 86, 20, 90, 24, CRUCIBLE, 3],    # 15 the vault chest
+		["west_door", 70, 32, 72, 36, CRUCIBLE, 3.5],
+		["casting_floor", 50, 22, 70, 38, CRUCIBLE, 7],    # 17 the moulds, the iron walkway across; Slag Throwers
+		["casting_moulds", 52, 24, 68, 36, CRUCIBLE - 2.0, 2],  # 2 m deep under the floor (the walkway across stays solid); falling in kills
+		["rest_door", 58, 20, 62, 22, CRUCIBLE, 3.5],
+		["rest_shrine", 56, 12, 64, 20, CRUCIBLE, 4.5],    # 13 the healing shrine
+		["crucible_door", 48, 28, 50, 32, CRUCIBLE, 3.5],  #   a round door + the portcullis that drops behind you
+		["crucible_hall", 32, 22, 48, 38, CRUCIBLE, 7],    # 16 the Crucible Captain + 2 Guards: Foundry Key
+		["lift_door", 88, 32, 90, 36, CRUCIBLE, 3.5],
+		["lift_gate", 90, 30, 98, 40, CRUCIBLE, 5],        # 18 the old lift gate; 2 Guards
+		["lift_top", 98, 32, 102, 36, CROWN, 3.5],         #    (inside the shaft's top; listed first so it wins)
+		["lift_shaft", 98, 32, 102, 36, CRUCIBLE, 13.5],   # 19 the lift rises 10 m to lift_top
+		["upper_gantry", 82, 30, 98, 40, CROWN, 9],        # 21 railing on the chasm side
+		["gantry_alcove", 78, 32, 82, 36, CROWN, 3],       # 20 the loose panel: a chest
+		["bellows_door", 90, 28, 94, 30, CROWN, 3.5],
+		["bellows_hall", 84, 14, 100, 28, CROWN, 7],       # 22 giant bellows; the spiked flail; Rune Callers + a Guard
+		["coal_door", 100, 18, 102, 22, CROWN, 3.5],
+		["coal_bunker", 102, 16, 110, 24, CROWN, 4.5],     # 23 the chest on spike holes
+		["watch_door", 82, 18, 84, 22, CROWN, 3.5],        #   a round door (boss room rule)
+		["captains_watch", 66, 12, 82, 28, CROWN, 7],      # 30 the Watch Captain + 2 Guards: Crown Key
+		["chain_bridge", 84, 40, 88, 52, CROWN, 6],        # 24 the dropping section (step 2)
+		["tapping_hall", 76, 52, 96, 68, CROWN, 7],        # 25 6 Guard statues in two rows + 2 Slag Throwers; tipping braziers
+		["shrine_door", 96, 58, 98, 62, CROWN, 3.5],
+		["ash_shrine", 98, 56, 106, 64, CROWN, 4.5],       # 26 the healing shrine before the King
+		["throne_door", 82, 68, 86, 70, CROWN, 3.5],       #   the round door with two locks (Foundry Key + Crown Key)
+		["throne_hall", 72, 70, 94, 92, CROWN, 12],        # 27 the Iron King; keep the middle clear
+		["treasury_gate", 94, 80, 98, 84, CROWN, 3.5],     #   the portcullis: lifts when the King falls
+		["foundry_treasury", 98, 76, 108, 90, CROWN, 4.5], # 29 the recipe stand, the big chest
+		["slide_door", 98, 90, 102, 94, CROWN, 3.5],
+		["slide_top", 98, 94, 102, 98, CROWN, 4],          # 28 the Ash Slide: 14 m down west in seven steps
+		["slide_a", 96, 94, 98, 98, CROWN - 2.0, 6],
+		["slide_b", 94, 94, 96, 98, CROWN - 4.0, 6],
+		["slide_c", 92, 94, 94, 98, CROWN - 6.0, 6],
+		["slide_d", 90, 94, 92, 98, CROWN - 8.0, 6],
+		["slide_e", 88, 94, 90, 98, CROWN - 10.0, 6],
+		["slide_f", 86, 94, 88, 98, CROWN - 12.0, 6],
+		["slide_g", 84, 94, 86, 98, CROWN - 14.0, 6],
+		["slide_run", 72, 94, 84, 98, 6, 4],               #    the slide's foot runs west to the ledge
+	],
+}
+
+const MAPS := [MOSSGATE, LAMPWICK, PELL, MOSSPROP, HALD, BARROWS, BRASSGATE, SHIELDBEARERS, ORRIN, EMBERDEEP, HAMMERFALL, CINDERHOLD]
 
 
 ## One placed dungeon: where its mouth is in the world, which way it faces, and its boxes in world terms.

@@ -30,7 +30,7 @@ func _teardown() -> void:
 func test_one_key_per_medium_and_big_dungeon() -> void:
 	for d in DungeonList.LIST:
 		var n := DungeonKeys.keys_of(d.id).size()
-		check_eq(n, 0 if d.size == "small" else (2 if d.id == "the_hammerfall_works" else 1), "%s has the right number of keys" % d.name)
+		check_eq(n, 0 if d.size == "small" else (2 if d.id in ["the_hammerfall_works", "cinderhold_foundry"] else 1), "%s has the right number of keys" % d.name)
 	for k in DungeonKeys.KEYS:
 		check(Items.exists(k) and Items.kind(k) == "key", "%s is an item" % k)
 		check(Items.icon(k) != null, "%s has a picture" % k)

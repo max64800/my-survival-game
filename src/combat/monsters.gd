@@ -282,6 +282,35 @@ static var LIST := {
 		attacks = [{name = "Guard's Thrusts", anim = "kg_light_0", warn_sound = "warn_bones", tell = 0.75, damage = 10, type = "pierce", reach = 2.8, parry = "any", rest = 3.0,
 				follow = {anim = "kg_light_1", tell = 0.5, damage = 10, warn_sound = null}},
 			{name = "Guard's Sweep", anim = "kg_light_2", warn_sound = "warn_bones", tell = 0.9, damage = 12, type = "blunt", reach = 2.4, parry = "any", rest = 5.0}]},
+	# Cinderhold Foundry (owner, Nov 30, F988). The two King's Captains: step 1 stand-ins = big King's Guards (1.3x) with
+	# the guards' normal moves (their own look and one special move each are build step 4). The Crucible Captain (shield +
+	# mace) holds the Foundry Key, the Watch Captain (great axe) the Crown Key: both open the Throne Door. Not bosses.
+	"kings_captain_1": {name = "The Crucible Captain", guard = 1, key = "key_foundry", hp = 360, front_shield = true, dungeon_only = true, rises = true, sleeps = true, rise_near = 10.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
+		size = 1.3, height = 1.9, armor = 35, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
+		fire = 0.5, frost = 0.5, poison = 0.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 70,
+		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.4,
+		drops = [["gold_coin", 6, 1.0]],
+		attacks = [{name = "Captain's Mace", anim = "kg_light_0", warn_sound = "warn_bones", tell = 0.8, damage = 14, type = "blunt", reach = 2.6, parry = "any", rest = 3.0,
+				follow = {anim = "kg_light_1", tell = 0.6, damage = 16, warn_sound = null}},
+			{name = "Captain's Smash", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.05, damage = 22, type = "blunt", reach = 2.8, parry = "any", knock = 3.0, rest = 6.0}]},
+	"kings_captain_2": {name = "The Watch Captain", guard = 3, key = "key_crown", hp = 380, dungeon_only = true, rises = true, sleeps = true, rise_near = 10.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
+		size = 1.3, height = 1.9, armor = 30, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
+		fire = 0.5, frost = 0.5, poison = 0.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 70,
+		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.4,
+		drops = [["gold_coin", 6, 1.0]],
+		attacks = [{name = "Captain's Chop", anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.05, damage = 24, type = "slash", reach = 3.0, parry = "any", knock = 3.0, rest = 3.5},
+			{name = "Captain's Spin", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.15, damage = 20, type = "slash", reach = 3.1, parry = "any", rest = 6.0}]},
+	# The Iron King (F981/F988): Cinderhold's boss. Step 1 stand-in: a huge King's Guard (hammer + shield) with the
+	# guards' moves, so the Throne Hall, the treasury portcullis and the Throne Door can be played. His own body and fight
+	# brain (src/combat/iron_king.gd, iron_king_brain.gd: phases, telegraphed blows) take over in build step 3.
+	"iron_king": {name = "The Iron King", guard = 1, boss = true, statue_hits = 5, hp = 900, front_shield = true, dungeon_only = true, rises = true, sleeps = true, rise_near = 12.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
+		size = 1.7, height = 2.5, armor = 60, stun = 480, slash = 0.9, blunt = 1.1, pierce = 0.75,
+		fire = 0.0, frost = 0.5, poison = 0.0, walk = 1.2, run = 3.2, pack = [1, 1], xp = 200,
+		color = Color(0.5, 0.42, 0.36), shape = "kings_guard", recover = 1.6,
+		drops = [],
+		attacks = [{name = "King's Hammer", anim = "kg_light_0", warn_sound = "beetle_rumble", tell = 1.0, damage = 18, type = "blunt", reach = 3.0, parry = "any", rest = 3.5,
+				follow = {anim = "kg_light_1", tell = 0.9, damage = 20, warn_sound = null}},
+			{name = "King's Smash", anim = "kg_heavy", warn_sound = "beetle_rumble", tell = 1.2, damage = 28, type = "blunt", reach = 3.2, parry = "shield", knock = 3.5, rest = 7.0}]},
 	# Sergeant Halfhelm (owner, Nov 28, F977): the Hall of the Shieldbearers' boss, a shield-bash skeleton sergeant.
 	# For now he fights like the Vault Captain (shield in front, charge); his own bash and soldier look are step 2.
 	# He holds the Armoury Key (DungeonKeys.KEYS.key_armoury) to the Captain's Armoury.

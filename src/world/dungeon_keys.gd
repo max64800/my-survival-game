@@ -20,6 +20,7 @@ extends Node
 
 signal door_changed(dungeon_id: String, open: bool)
 signal gate_changed(dungeon_id: String, open: bool)
+signal seal_changed(dungeon_id: String, open: bool)
 
 ## Medium dungeons get the iron key picture, big ones the copper one (both our own models, recoloured later).
 const KEYS := {
@@ -31,8 +32,13 @@ const KEYS := {
 	key_forge = {name = "Forge Key", dungeon = "emberdeep_forge", boss = "The Forge Foreman"},
 	key_gear = {name = "Gear Key", dungeon = "the_hammerfall_works", boss = "The Gearmaster"},
 	key_hammer = {name = "Hammer Key", dungeon = "the_hammerfall_works", boss = "The Smeltwarden"},
-	key_foundry = {name = "Foundry Key", dungeon = "cinderhold_foundry", boss = "The Cinder Warden"},
+	key_foundry = {name = "Foundry Key", dungeon = "cinderhold_foundry", boss = "The Crucible Captain"},
+	key_crown = {name = "Crown Key", dungeon = "cinderhold_foundry", boss = "The Watch Captain"},
 }
+## Sealed front doors (owner, Nov 30, F988: Cinderhold Foundry, zone 1's last dungeon). No key opens them: an empty
+## socket takes the item zone 1's progression gives you (its id here is a placeholder until that item is made). Once
+## opened a seal stays open for good, for everyone (it never refills). In a dungeon test world E opens it (dev switch).
+const SEALS := {cinderhold_foundry = "seal_cinderhold"}
 ## Locks that no key opens: the host opens them when something happens in the dungeon (owner, Nov 20: Mossgate Hold's
 ## loot door opens when the Pack Hall's pack is dead: DungeonBuild calls set_lock).
 const EVENT_LOCKS := {mossgate_hold = ["pack"]}
@@ -44,6 +50,7 @@ const KEEP_AWAY := 60.0
 var auth: GameAuthority
 var doors := {}  ## dungeon id -> door position (registered each time a dungeon is built; not saved)
 var gates := {}  ## dungeon id -> the exit gate's lever position (inside, behind the gate)
+var seals := {}  ## dungeon id -> its sealed front door's position (SEALS)
 var _timer := 0.0
 
 
@@ -71,6 +78,9 @@ static func item_data() -> Dictionary:
 		var big: bool = DungeonList.get_dungeon(KEYS[k].dungeon).size == "big"
 		out[k] = {name = KEYS[k].name, stack = 1, kind = "key", short = "Ky", icon_of = "key_copper" if big else "key_iron",
 			color = Color(0.85, 0.5, 0.3) if big else Color(0.55, 0.55, 0.6)}
+	for d in SEALS:  # the sealed front door's item (a placeholder until zone 2 gives it out; F988)
+		out[SEALS[d]] = {name = "%s Seal" % DungeonList.get_dungeon(d).name, stack = 1, kind = "key", short = "Sl",
+			icon_of = "key_copper", color = Color(0.9, 0.42, 0.22)}
 	return out
 
 
@@ -219,6 +229,64 @@ func _ev_gate(dungeon_id: String, opened_at: float) -> void:
 		all[dungeon_id] = opened_at
 	auth.world_state.dungeon_gates = all
 	gate_changed.emit(dungeon_id, opened_at >= 0.0)
+
+
+# ================================================================== the sealed front door (SEALS)
+
+func add_seal(dungeon_id: String, pos: Vector3) -> void:
+	seals[dungeon_id] = pos
+
+
+func seal_open(dungeon_id: String) -> bool:
+	return auth.world_state.get("dungeon_seals", {}).has(dungeon_id)
+
+
+## A dungeon test world (the dev menu's "Dungeon N"): there E opens a seal without its item.
+func _test_world() -> bool:
+	return auth.world != null and auth.world.maker != null and CaveMaker.DUNGEON_TESTS.has(auth.world.maker.made_layout)
+
+
+func ask_unseal(dungeon_id: String) -> void:
+	if auth.is_host():
+		auth.tell(auth.local_peer_id(), request_unseal(auth.local_peer_id(), dungeon_id))
+	else:
+		_rpc_unseal.rpc_id(1, dungeon_id)
+
+
+@rpc("any_peer", "reliable")
+func _rpc_unseal(dungeon_id: String) -> void:
+	if auth.is_host():
+		var peer := multiplayer.get_remote_sender_id()
+		auth.tell(peer, request_unseal(peer, dungeon_id))
+
+
+## Host: the item in the socket opens the seal for good. Returns the line for their screen.
+func request_unseal(peer_id: int, dungeon_id: String, test_switch := true) -> String:
+	var ps := auth.get_player(peer_id)
+	if ps == null or not seals.has(dungeon_id) or not SEALS.has(dungeon_id):
+		return ""
+	if ps.node.global_position.distance_to(seals[dungeon_id]) > REACH + 1.0:
+		return "Too far away."
+	if seal_open(dungeon_id):
+		return "It's open."
+	var item: String = SEALS[dungeon_id]
+	var has := ps.inventory.count_of(item) > 0
+	if not has and not (test_switch and _test_world()):
+		return "A great sealed door. Its empty socket waits for something you don't have yet."
+	if has:
+		ps.inventory.remove(item, 1)
+	_ev_seal.rpc(dungeon_id)
+	return "The seal grinds open." if has else "The seal grinds open (test world switch)."
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_seal(dungeon_id: String) -> void:
+	var all: Dictionary = auth.world_state.get("dungeon_seals", {}).duplicate()
+	all[dungeon_id] = true
+	auth.world_state.dungeon_seals = all
+	if seals.has(dungeon_id):
+		Sfx.play("key_unlock", seals[dungeon_id])
+	seal_changed.emit(dungeon_id, true)
 
 
 # ================================================================== the key goes back to its boss, the gate closes

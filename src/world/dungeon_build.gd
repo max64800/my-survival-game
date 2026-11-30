@@ -18,7 +18,7 @@ const PLANS := {"mossgate": "res://blueprints/dungeons/mossgate_hold.json", "lam
 	"hald": "res://blueprints/dungeons/tomb_of_hald_ironbrow.json", "barrows": "res://blueprints/dungeons/the_quiet_barrows.json",
 	"brassgate": "res://blueprints/dungeons/brassgate_vault.json", "shieldbearers": "res://blueprints/dungeons/hall_of_the_shieldbearers.json",
 	"orrin": "res://blueprints/dungeons/vigil_of_orrin_stonejaw.json", "emberdeep": "res://blueprints/dungeons/emberdeep_forge.json",
-	"hammerfall": "res://blueprints/dungeons/the_hammerfall_works.json"}
+	"hammerfall": "res://blueprints/dungeons/the_hammerfall_works.json", "cinderhold": "res://blueprints/dungeons/cinderhold_foundry.json"}
 ## What you bump into, in each model's own metres: [centre, size] boxes. Models not listed and not in NO_BODY get
 ## the box round the whole model.
 const BOXES := {
@@ -208,7 +208,7 @@ const HEAL_RATE := 8.0        ## health a second
 const HEAL_POOL := 30.0       ## owner, Nov 20: it heals 30 health in all, then it is dry until the dungeon refills
 ## The loot door opens when the Pack Hall's pack is dead (owner, Nov 20). It is a lock of DungeonKeys (the same saved,
 ## sent-to-everyone door state as the bigger dungeons' key doors); it shuts again when the pack moves back in.
-const LIST_ID := {"mossgate": "mossgate_hold", "lampwick": "lampwick_drift", "pell": "old_pells_diggings", "mossprop": "mossprop_workings", "hald": "tomb_of_hald_ironbrow", "barrows": "the_quiet_barrows", "brassgate": "brassgate_vault", "shieldbearers": "hall_of_the_shieldbearers", "orrin": "vigil_of_orrin_stonejaw", "emberdeep": "emberdeep_forge", "hammerfall": "the_hammerfall_works"}  ## the dungeon's id in DungeonList / DungeonKeys
+const LIST_ID := {"mossgate": "mossgate_hold", "lampwick": "lampwick_drift", "pell": "old_pells_diggings", "mossprop": "mossprop_workings", "hald": "tomb_of_hald_ironbrow", "barrows": "the_quiet_barrows", "brassgate": "brassgate_vault", "shieldbearers": "hall_of_the_shieldbearers", "orrin": "vigil_of_orrin_stonejaw", "emberdeep": "emberdeep_forge", "hammerfall": "the_hammerfall_works", "cinderhold": "cinderhold_foundry"}  ## the dungeon's id in DungeonList / DungeonKeys
 const PACK_LOCK := "pack"
 const PACK_ROOM := "pack_hall"
 const KILL := 1000000.0       ## instant death (more than any health and armour)
@@ -291,7 +291,8 @@ static func thing_kind(p: Dictionary) -> String:
 	if model == "dungeon/trap_crusher.glb":
 		return "crusher"
 	if model == "dungeon/door_loot.glb":
-		return "hand_door" if String(p.get("opens", "")) == "hand" else "door"
+		var opens := String(p.get("opens", ""))
+		return "hand_door" if opens == "hand" else "seal" if opens == "seal" else "door"  # (seal: DungeonKeys.SEALS, F988)
 	if model == "dungeon/gate_round.glb" or model == "dungeon/gate_iron.glb":
 		return "gate"  # (the way out's one-way gate: the lever behind it opens it, DungeonKeys)
 	if model == "dungeon/lever.glb" or model == "dungeon/lever_iron.glb":
@@ -364,6 +365,7 @@ func _hook() -> void:
 	hooked = true
 	auth.keys.door_changed.connect(_on_door_changed)
 	auth.keys.gate_changed.connect(_on_gate_changed)
+	auth.keys.seal_changed.connect(_on_seal_changed)
 	auth.monsters.dungeon_room.connect(_on_dungeon_room)
 	auth.learned_recipe.connect(func(_r: String): update_signs())
 	update_signs()
@@ -375,6 +377,8 @@ func _hook() -> void:
 		var t: Transform3D = th.xform
 		if th.kind == "door":
 			auth.keys.add_door(list_id(th.d), t.origin)
+		elif th.kind == "seal":
+			auth.keys.add_seal(list_id(th.d), t.origin)
 		elif th.kind == "lever" and not is_secret_lever(id):
 			auth.keys.add_gate(list_id(th.d), t * Vector3(0, 1.05, 0.1))
 	print("DUNGEON_BUILD hooked into the game (doors, gate lever, pack)")
@@ -586,7 +590,7 @@ func _build_things(di: int, d: Dictionary, plan: Dictionary) -> void:
 			mine.setup(id)
 		if kind == "crusher":
 			_make_crusher(id)
-		elif kind == "door" and is_door_open(d):
+		elif (kind == "door" and is_door_open(d)) or (kind == "seal" and is_seal_open(d)):
 			_open_door(id, false)
 	_apply_broken()
 
@@ -718,7 +722,7 @@ func request_hit(peer_id: int, id: int, by_bolt := false) -> void:
 		if by_bolt:
 			_fall(id)
 		return
-	if by_bolt or th.kind in ["floor", "crusher", "door", "hand_door", "gate", "lever", "portcullis"]:
+	if by_bolt or th.kind in ["floor", "crusher", "door", "hand_door", "seal", "gate", "lever", "portcullis"]:
 		return
 	var chest := ps.node.global_position + Vector3.UP * 1.1
 	if chest.distance_to(at) > GameAuthority.REACH + float(th.radius) + 0.5:
@@ -757,7 +761,7 @@ func request_hit(peer_id: int, id: int, by_bolt := false) -> void:
 ## F603: a monster's attack lands — break nearby smash/rubble props without a player distance check.
 func request_monster_hit(id: int) -> void:
 	var th: Dictionary = things.get(id, {})
-	if th.is_empty() or is_broken(id) or th.kind in ["floor", "crusher", "door", "hand_door", "gate", "lever", "portcullis", "drip", "boulder"]:
+	if th.is_empty() or is_broken(id) or th.kind in ["floor", "crusher", "door", "hand_door", "seal", "gate", "lever", "portcullis", "drip", "boulder"]:
 		return
 	var auth := GameAuthority.instance
 	var at: Vector3 = th.centre
@@ -1481,6 +1485,12 @@ func is_door_open(d: Dictionary) -> bool:
 	return auth != null and auth.keys != null and auth.keys.is_open(list_id(d))
 
 
+## The sealed front door (DungeonKeys.SEALS, F988) has been opened (for good).
+func is_seal_open(d: Dictionary) -> bool:
+	var auth := GameAuthority.instance
+	return auth != null and auth.keys != null and auth.keys.seal_open(list_id(d))
+
+
 ## Host: a dungeon room's creatures came, or were all killed (MonsterManager). The Pack Hall's pack dead = the loot door
 ## opens; the pack moving back in (an hour later) = it shuts again.
 func _on_dungeon_room(dungeon_id: String, room: String, cleared: bool) -> void:
@@ -1510,6 +1520,8 @@ func _sync_doors(id: int) -> void:
 			want = is_door_open(th.d)
 		"hand_door":
 			want = opened_by_hand(id) != 0
+		"seal":
+			want = is_seal_open(th.d)
 		"gate":
 			want = is_gate_open(th.d)
 		"portcullis":
@@ -1567,6 +1579,10 @@ func use_info(id: int) -> Dictionary:
 				return {}
 			var names: Array = keys.map(func(k): return String(DungeonKeys.KEYS[k].name))
 			return {name = "Locked door (the %s) · E to unlock" % " and the ".join(names), use = id}
+		"seal":  # (F988: the empty socket; in a dungeon test world E opens it)
+			if is_seal_open(th.d):
+				return {}
+			return {name = "Sealed door: an empty socket · E", use = id}
 	return {}
 
 
@@ -1581,6 +1597,9 @@ func ask_use(id: int) -> void:
 		return
 	if th.kind == "door":
 		auth.keys.ask_unlock(list_id(th.d))  # (F848: nothing called it, so the Bronze door never opened, key or not)
+		return
+	if th.kind == "seal":
+		auth.keys.ask_unseal(list_id(th.d))
 		return
 	if auth.is_host():
 		request_use(auth.local_peer_id(), id)
@@ -1829,6 +1848,14 @@ func _pull_lever(id: int, down: bool) -> void:
 			handle.transform = Transform3D(r * rest.basis, LEVER_PIVOT + r * (rest.origin - LEVER_PIVOT))
 	Sfx.play("chop", (th.xform as Transform3D) * LEVER_PIVOT, -2.0, 0.5)
 	create_tween().tween_method(turn, deg_to_rad(110.0) - to, to, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Everyone: a sealed front door opened (with a creak).
+func _on_seal_changed(dungeon_id: String, open: bool) -> void:
+	for id in things:
+		var th: Dictionary = things[id]
+		if th.kind == "seal" and list_id(th.d) == dungeon_id and open and not bool(th.get("open", false)):
+			_open_door(id, true)
 
 
 ## Everyone: a dungeon door opened or shut.

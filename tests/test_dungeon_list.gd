@@ -32,7 +32,7 @@ func test_each_dungeon_teaches_its_own_recipe() -> void:
 ## F844 step 5: every dungeon the game really builds has a stand whose scroll teaches that dungeon's bronze recipe.
 ## The same in every world: what a stand holds comes from the dungeon's plan, never from the seed.
 func test_every_built_dungeon_teaches_a_bronze_recipe() -> void:
-	check_eq(DungeonBuild.PLANS.size(), 11, "11 dungeons are built so far (the 12th comes later, F742)")
+	check_eq(DungeonBuild.PLANS.size(), 12, "all 12 dungeons of zone 1 are built (the 12th, Cinderhold Foundry: F988)")
 	for key in DungeonBuild.PLANS:
 		var lid := String(DungeonBuild.LIST_ID.get(key, ""))
 		check(DungeonList.get_dungeon(lid).size() > 0, "%s is in the dungeon list" % key)

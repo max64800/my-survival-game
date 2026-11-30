@@ -21,6 +21,7 @@ signal test_dungeon8  ## dev builds only: the same at the eighth dungeon, the Ha
 signal test_dungeon9  ## dev builds only: the same at the ninth dungeon, the Vigil of Orrin Stonejaw
 signal test_dungeon10  ## dev builds only: the same at the tenth dungeon, Emberdeep Forge
 signal test_dungeon11  ## dev builds only: the same at the eleventh dungeon, the Hammerfall Works
+signal test_dungeon12  ## dev builds only: the same at the twelfth dungeon, Cinderhold Foundry
 signal test_ruin(key: String, wood: bool)  ## dev builds only: a cave with just that ruin (RuinTests), at its chest
 
 var _status: Label
@@ -135,7 +136,7 @@ func _ready() -> void:
 				["Dungeon 5, Tomb of Hald Ironbrow", test_dungeon5], ["Dungeon 6, The Quiet Barrows", test_dungeon6],
 				["Dungeon 7, Brassgate Vault", test_dungeon7], ["Dungeon 8, Hall of the Shieldbearers", test_dungeon8],
 				["Dungeon 9, Vigil of Orrin Stonejaw", test_dungeon9], ["Dungeon 10, Emberdeep Forge", test_dungeon10],
-				["Dungeon 11, The Hammerfall Works", test_dungeon11]]:
+				["Dungeon 11, The Hammerfall Works", test_dungeon11], ["Dungeon 12, Cinderhold Foundry", test_dungeon12]]:
 			var sig: Signal = d[1]
 			_button(dcol, d[0], func(): sig.emit()).add_theme_stylebox_override("normal", purple)
 		# Ruins (owner, Nov 21): a cave with just that ruin; opening its Rebuilding Chest rebuilds it at once, in

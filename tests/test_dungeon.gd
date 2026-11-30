@@ -461,7 +461,8 @@ func test_the_dungeon_test_world_has_no_caves() -> void:
 ## you never see the boss from outside. (A way on that you only reach through his room doesn't count: BOSS_WAY_ON.)
 const BOSS_WAY_ON := {"lampwick": Vector2(42.0, 28.0),  # (the Back Rails, down to the way out)
 	"barrows": Vector2(28.0, 50.0),  # (the Grave Gate behind the Barrow Keeper, locked by his key)
-	"hammerfall": Vector2(30.0, 72.0)}  # (the treasury portcullis behind the Master of the Works: it lifts when he falls)
+	"hammerfall": Vector2(30.0, 72.0),  # (the treasury portcullis behind the Master of the Works: it lifts when he falls)
+	"cinderhold": Vector2(94.0, 82.0)}  # (the treasury portcullis behind the Iron King: it lifts when he falls)
 func test_every_boss_room_has_a_door() -> void:
 	var rooms := 0
 	for map: Dictionary in DungeonMap.MAPS:
