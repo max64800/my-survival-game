@@ -515,7 +515,8 @@ func send_tell(m: Monster, atk: Dictionary) -> void:
 	# (F111: it was hitting from 9 m away): at the end it counts as touching range.
 	var reach: float = atk.reach if not atk.get("lunge", false) else float(atk.get("lunge_reach", m.data.get("size", 1.0) * 0.6 + 0.8))
 	_ev_tell.rpc(m.uid, m.target_peer, atk.tell, dmg, reach, crushing, atk.get("knockdown", false), atk.name, buildup,
-		is_charge(atk), atk.get("shield_stops", false), atk.get("knock", 1.5), float(atk.get("bolt", 0.0)))
+		is_charge(atk), atk.get("shield_stops", false), atk.get("knock", 1.5), float(atk.get("bolt", 0.0)), float(atk.get("ring", 0.0)),
+		float(atk.get("daze_after", 0.0)))
 
 
 ## A charge (a beetle running into you) knocks you down and shoves you (F234). A spider's pounce is a lunge too, but
@@ -999,13 +1000,23 @@ func _kill(m: Monster, peer: int) -> void:
 
 ## Everyone: a monster starts an attack. Only the target's own computer judges it.
 @rpc("authority", "call_local", "reliable")
-func _ev_tell(uid: int, target: int, tell: float, dmg: float, reach: float, crushing: bool, kd: bool, attack_name: String, buildup: Dictionary = {}, charge: bool = false, shield_stops: bool = false, knock: float = 1.5, bolt: float = 0.0) -> void:
+func _ev_tell(uid: int, target: int, tell: float, dmg: float, reach: float, crushing: bool, kd: bool, attack_name: String, buildup: Dictionary = {}, charge: bool = false, shield_stops: bool = false, knock: float = 1.5, bolt: float = 0.0, ring: float = 0.0, daze_after: float = 0.0) -> void:
 	var m: Monster = monsters.get(uid)
 	if m:
 		m.show_tell(tell, attack_name, player_node(target))
 	if auth.is_host():
 		_parry_ok[uid] = target  # only this player may parry this swing, once
 		_block_ok[uid] = target
+	if ring > 0.0:
+		# The Bell-Ringer's bell strike (F980): no hit now. When the wind-up ends the bell rings on every computer; a
+		# wave goes out all round, and each computer checks only its own dwarf (anyone near, not only the target).
+		var wave := {uid = uid, damage = dmg, reach = 0.0, crushing = true, kd = true, name = attack_name, buildup = buildup,
+			charge = false, shield_stops = false, knock = knock, ranged = true, wave = true}
+		if tell <= 0.0:
+			ring_wave(uid, ring, wave, daze_after)
+		else:
+			get_tree().create_timer(tell, false, true).timeout.connect(ring_wave.bind(uid, ring, wave, daze_after))
+		return
 	if bolt > 0.0 and dmg > 0.0:
 		# A thrown bolt (the Barrow Keeper's rune bolt, F906): no hit now. When the wind-up ends every computer throws
 		# its own copy at the target; each computer judges only its own dwarf, when the bolt really reaches him.
@@ -1156,6 +1167,8 @@ func _judge_incoming() -> void:
 					sb = sb.duplicate()
 				sb["parry_mult"] = me.progress.parry_mult(def.weapon, def.shield) * (1.0 + sb.get("parry_window", 0.0))  # Sword ★50, Shield ★100, Edge Quartz
 				result = Combat.defend(hit.damage, def.pressed_ago, def.holding, def.weapon, def.shield, def.tier, hit.crushing, sb)
+				if hit.get("wave", false):
+					result = {result = "hit", damage = hit.damage, stun = 0.0, stamina = 0.0}  # a bell's ring goes through any shield (F980)
 				if result.result == "hit" and dwarf.get("running") and me.progress.has_star("running", 75) and randf() < 0.2:
 					result = {result = "dodge", damage = 0.0, stun = 0.0, stamina = 0.0}  # Running ★75: they miss you on the run
 				var swinging: bool = dwarf.get("fight") != null and dwarf.fight._busy > 0.0
@@ -1228,10 +1241,81 @@ func throw_bolt(uid: int, target: int, speed: float, hit: Dictionary) -> RuneBol
 	var from := m.global_position + fwd * 0.55 * size + Vector3.UP * float(m.data.get("height", 1.6)) * 0.72
 	var at := tgt.global_position + Vector3.UP * 1.0 if tgt != null else from + fwd * 10.0
 	var b := RuneBolt.new()
-	b.setup(self, hit, from, (at - from).normalized() * speed, m.data.get("color", RuneBolt.COLOR))
+	b.setup(self, hit, from, (at - from).normalized() * speed, m.bolt_color())
 	m.get_parent().add_child(b)
 	b.global_position = from
 	return b
+
+
+const RING_UP := 1.0  ## m above the floor the ring's "is a pillar in the way?" line runs (a dwarf's chest)
+
+## Everyone: the Bell-Ringer strikes the great bell (F980, owner Nov 28: "a ring wave knocks you flat unless you are
+## behind a pillar. Hit him while the bell still hums"). A deep bell note and a bronze ring of light rolls out to
+## `radius` m. This computer's own dwarf, if he is within it, on about the same floor and no rock or built piece (a
+## pillar) stands between him and the Bell-Ringer, is knocked flat (MonsterManager.bolt_hit; shields don't help, a
+## dodge roll does). The host then dazes the Bell-Ringer for `daze` s (stars): your chance to hit him.
+## Returns true if this computer's dwarf was caught (tests).
+func ring_wave(uid: int, radius: float, hit: Dictionary, daze: float = 0.0) -> bool:
+	var m: Monster = monsters.get(uid)
+	if m == null or not m.is_alive() or not m.is_inside_tree() or m.stun.is_stunned() or (m.rig != null and m.rig.knocked_down):
+		return false
+	_ring_fx(m, radius)
+	var caught := false
+	var tgt := player_node(auth.local_peer_id())
+	if tgt != null and tgt.is_inside_tree() and ring_catches(m, tgt, radius):
+		bolt_hit(hit)
+		caught = true
+	if auth.is_host() and daze > 0.0:
+		m.stun.value = 0.0
+		m.stun.stunned_left = daze
+		m.state = Monster.State.STUNNED
+		monster_changed(m)
+	return caught
+
+
+## Is `dwarf` caught by a ring from `m`: within `radius`, on about the same floor (a floor above or below is safe), and
+## nothing solid (rock, a pillar, a wall) on the line between them.
+func ring_catches(m: Node3D, dwarf: Node3D, radius: float) -> bool:
+	var to := dwarf.global_position - m.global_position
+	if absf(to.y) > 3.0 or (to * Vector3(1, 0, 1)).length() > radius:
+		return false
+	var up := Vector3.UP * RING_UP
+	var q := PhysicsRayQueryParameters3D.create(m.global_position + up, dwarf.global_position + up,
+		World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
+	return m.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Only looks: the bell's boom, a bronze ring of light rolling out along the floor, and dust.
+func _ring_fx(m: Monster, radius: float) -> void:
+	var at := m.global_position + Vector3.UP * 0.15
+	Sfx.play(Sfx.pick("bell_toll", "parry_ring"), at, 6.0, 0.42 if not Sfx.has("bell_toll") else 1.0, 60.0)
+	Sfx.play("beetle_rumble", at, 0.0, 0.7)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.92
+	tm.outer_radius = 1.0
+	tm.rings = 48
+	tm.ring_segments = 6
+	ring.mesh = tm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = RING_COLOR
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ring.material_override = mat
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.get_parent().add_child(ring)
+	ring.global_position = at
+	ring.scale = Vector3(0.3, 2.0, 0.3)
+	var t := ring.create_tween().set_parallel()
+	t.tween_property(ring, "scale", Vector3(radius, 3.0, radius), RING_TIME).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	t.tween_property(mat, "albedo_color:a", 0.0, RING_TIME).set_ease(Tween.EASE_IN)
+	t.chain().tween_callback(ring.queue_free)
+	Fx.burst(m.get_parent(), at, Color(0.75, 0.62, 0.42), 18, 3.5)
+
+const RING_COLOR := Color(1.0, 0.78, 0.4, 0.85)
+const RING_TIME := 0.6
 
 
 ## This computer's dwarf was hit by a bolt: judged at once like any blow (block, parry, dodge roll, armour).

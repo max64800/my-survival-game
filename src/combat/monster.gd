@@ -1533,6 +1533,8 @@ func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null) -> 
 		Sfx.play(atk.warn_sound, global_position, 0.0, _voice())
 	if atk.has("bolt"):
 		_bolt_glow(seconds)  # the clue: a rune lights and grows in his hand (MonsterManager.throw_bolt throws it at the end)
+	if atk.has("ring"):
+		_ring_warning(seconds, float(atk.ring))  # the clue: a faint bronze ring on the floor, as far as the wave will go
 	if atk.has("land_sound"):
 		get_tree().create_timer(seconds).timeout.connect(_land_sound.bind(atk.land_sound))
 	if atk.get("dive", false):
@@ -1603,8 +1605,16 @@ func _bolt_glow(seconds: float) -> void:
 	var hand: Node3D = null
 	if rig != null and rig.get("dm") != null and rig.dm.dwarf_rig != null:
 		hand = rig.dm.dwarf_rig.grip
+	# A skeleton (the Rune Callers, F980) has no dwarf rig: the rune glows at its right hand's bone instead.
+	var skel: Skeleton3D = null
+	var bone := -1
+	if hand == null and model != null:
+		var found := model.find_children("*", "Skeleton3D", true, false)
+		if not found.is_empty():
+			skel = found[0]
+			bone = skel.find_bone("handslot.r")
 	var glow := RuneBolt.new()  # (only its looks: no setup, so it never flies)
-	glow.color = data.get("color", RuneBolt.COLOR)
+	glow.color = bolt_color()
 	glow.set_physics_process(false)
 	glow._build()
 	# Not a child of the hand (HitShapes would take it for part of the mace): it only follows the hand.
@@ -1615,9 +1625,45 @@ func _bolt_glow(seconds: float) -> void:
 	var t := glow.create_tween()
 	t.tween_method(func(k: float) -> void:
 		var h: Node3D = held.get_ref() as Node3D if held != null else null
-		glow.global_position = h.global_position if h != null and h.is_inside_tree() else global_position + fallback
+		if h != null and h.is_inside_tree():
+			glow.global_position = h.global_position
+		elif bone >= 0 and is_instance_valid(skel) and skel.is_inside_tree():
+			glow.global_position = skel.global_transform * skel.get_bone_global_pose(bone).origin
+		else:
+			glow.global_position = global_position + fallback
 		glow.scale = Vector3.ONE * lerpf(0.2, 1.2, k), 0.0, 1.0, maxf(0.05, seconds))
 	t.tween_callback(glow.queue_free)
+
+
+## The Bell-Ringer's bell strike wind-up (F980): a faint bronze ring lights on the floor round him, exactly as far as the
+## wave will reach, brightening until the bell rings (MonsterManager.ring_wave). Only looks: get behind a pillar.
+func _ring_warning(seconds: float, radius: float) -> void:
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = radius - 0.12
+	tm.outer_radius = radius
+	tm.rings = 64
+	tm.ring_segments = 4
+	ring.mesh = tm
+	ring.scale = Vector3(1.0, 0.15, 1.0)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = Color(1.0, 0.72, 0.35, 0.0)
+	ring.material_override = mat
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ring)
+	ring.top_level = true
+	ring.global_position = global_position + Vector3.UP * 0.08
+	var t := ring.create_tween()
+	t.tween_property(mat, "albedo_color:a", 0.55, maxf(0.05, seconds)).set_ease(Tween.EASE_IN)
+	t.tween_callback(ring.queue_free)
+
+
+## The colour of its rune bolts: `bolt_color` if it has one (the Vigil's amber runes), else its own colour.
+func bolt_color() -> Color:
+	return data.get("bolt_color", data.get("color", RuneBolt.COLOR))
 
 
 func _land_sound(sound: String) -> void:
