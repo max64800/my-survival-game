@@ -47,6 +47,9 @@ const KINDS := {
 	# (back hair: livelier again, owner Nov 17 evening: "it barely moves"; it lies on the shirt now, so it sways, no visor)
 	"back": {"stiff": 0.14, "drag": 0.24, "radius": 0.035, "bend": 11.0, "air": 0.0},  # (radius: the hair layer's half-thickness)
 	"cloth": {"stiff": 0.22, "drag": 0.3, "radius": 0.02, "bend": 14.0, "air": 0.35},  # (the shirt hem: a light sway and bounce, Nov 18)
+	# (the King's Guard capes, F985 round 8, owner Nov 30: "capes should fly a little": heavier and slower than the
+	# hem, and more of the drag works against the air, so running lifts the cape back off him a little)
+	"cape": {"stiff": 0.14, "drag": 0.2, "radius": 0.02, "bend": 7.0, "air": 0.25},
 }
 ## Where the back hair goes from riding on the head to lying on the shirt (metres above the floor as built: the same
 ## heights dwarf_body.py blends the beard and hair over, LOW..HIGH). Joints above HIGH sit on the skull: pinned.
@@ -101,7 +104,7 @@ func setup(chains: Dictionary, colliders: Array, head: int, head_rest: Transform
 			var x := clampf((h - ON_BACK_LOW) / (ON_BACK_HIGH - ON_BACK_LOW), 0.0, 1.0)
 			on_back.append(1.0 - x * x * (3.0 - 2.0 * x) if is_back else 0.0)
 			pinned.append(i == 0 or (is_back and h >= ON_BACK_HIGH))
-		var kind: Dictionary = KINDS["cloth"] if name.begins_with("cloth_") else (KINDS["back"] if name.begins_with("hair_back") else KINDS["braid"])
+		var kind: Dictionary = KINDS["cape"] if name.begins_with("cloth_cape") else KINDS["cloth"] if name.begins_with("cloth_") else (KINDS["back"] if name.begins_with("hair_back") else KINDS["braid"])
 		# does each bone point along its own Y (then it can stretch along its length, like skin at the nape)
 		var along_y := []
 		for i in bones.size():

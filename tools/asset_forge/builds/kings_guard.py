@@ -437,8 +437,12 @@ def tatter(n, seed, strips, hem_z, hem_amp, holes):
 
 HUG_SKIP = ("cloak", "banner", "beard", "hair", "gauntlet", "crest", "apron", "rivet", "ring")
 HUG_GAP = 0.015  ## m behind his back (1 cm is the no-shimmer least)
-HUG_GAP_HEM = 0.04  ## m at the hem (his thighs swing back when he runs)
+HUG_GAP_HEM = 0.10  ## m at the hem (his thighs swing back when he runs; round 8: 0.04 looked glued on)
+HUG_PUFF = 0.05  ## m behind his back from HUG_PUFF_LOW down (round 8: puffed off his back like guard 1's)
+HUG_PUFF_TOP = 0.92  ## m: above this the cape lies HUG_GAP off (on his shoulders)...
+HUG_PUFF_LOW = 0.78  ## ...growing to HUG_PUFF by here
 HUG_ABOVE = 0.08  ## m: it drapes from the widest point this far above
+HUG_HANG_FROM = 0.95  ## m: ...and from the widest point up to here, his shoulder blades (round 9: hangs straight down)
 HUG_SMOOTH = 0.05  ## m: moves are averaged over this much cloth
 HUG_TOP = 1.05  ## m: above this the cloak stays as it was (at the collar)
 HUG_WRAP = 0.85  ## past his side the cloth turns forward this much per m out...
@@ -468,7 +472,15 @@ def hug_cloak(n="armor_chest_cloak"):
 	def back(x, z):
 		"""How far back (+y) his body reaches at (x, z): the most of a little patch above it."""
 		best = None
-		for zz in (z, z + HUG_ABOVE * 0.5, z + HUG_ABOVE):
+		# (round 9, owner Nov 30: "still needs work on capes": it followed his back, in at the waist, out at the
+		# bottom. It now drops straight down from the widest point anywhere between here and HUG_HANG_FROM, his
+		# shoulder blades, like a heavy cloth)
+		zs = [z, z + HUG_ABOVE * 0.5, z + HUG_ABOVE]
+		zz = z + 0.02
+		while zz < HUG_HANG_FROM:
+			zs.append(zz)
+			zz += 0.02
+		for zz in zs:
 			for xx in (x - 0.025, x, x + 0.025):
 				hit = bvh.ray_cast(Vector((xx, 1.0, zz)), Vector((0, -1, 0)), 2.0)
 				if hit[0] is not None and (best is None or hit[0].y > best):
@@ -476,7 +488,14 @@ def hug_cloak(n="armor_chest_cloak"):
 		return best
 
 	def gap(z):
-		return HUG_GAP + max(0.0, 0.5 - z) / 0.3 * (HUG_GAP_HEM - HUG_GAP)
+		# (round 8, owner Nov 30: guard 4's cape "glued flat to his back"; guard 1's, puffed off his back, is the least
+		# for all: round 4's 1.5 cm now only at the collar, 5 cm from the shoulder blades down, 10 cm at the hem, like
+		# guard 1's king's cloak, measured: 0.8 cm at 0.9 m, 5 cm at 0.7-0.8 m, 8-14 cm at the hem)
+		if z >= HUG_PUFF_TOP:
+			return HUG_GAP
+		if z >= HUG_PUFF_LOW:
+			return HUG_GAP + (HUG_PUFF_TOP - z) / (HUG_PUFF_TOP - HUG_PUFF_LOW) * (HUG_PUFF - HUG_GAP)
+		return HUG_PUFF + max(0.0, 0.5 - z) / 0.3 * (HUG_GAP_HEM - HUG_PUFF)
 
 	mw = o.matrix_world
 	inv = mw.inverted()
@@ -547,6 +566,149 @@ def cape_free(n="armor_chest_cloak"):
 			vg.add([v.index], w, "REPLACE")
 			moved += 1
 	log("cape free: points moved off legs/arms", moved)
+
+
+# ---------------------------------------------------------------- round 8: capes and beards that swing
+# (owner, Nov 30: "the capes and beards should fly a little, swinging as they move"). The game swings chains of
+# bones the way it swings the player's braids (HairSwing): each joint trails behind as he moves, then is pulled back.
+# Cape: CAPE_COLS chains of CAPE_BONES bones ("cloth_cape_<c>_<k>") from his shoulder blades down to the hem, laid
+# in the cloth; the cloth below CAPE_TOP follows them, blended into its old body weights over the top bone.
+# Beard: each strand follows the dwarf's own braid bones (hair_braid_a/b/m, already swinging in the game) from under
+# his chin down; above that it stays on his head and chest as before. The beard rings ride their strand whole.
+CAPE_TOP = 0.84  ## m: the chains start here (below 0.865 the game carries every joint with his back: HairSwing)
+CAPE_COLS = 5
+CAPE_BONES = 5
+
+
+def _blend_weights(o, v, new, share):
+	"""Point v of o: its old weights times (1 - share), plus new {group: weight} (summing to share); 4 biggest kept."""
+	g = {vg.index: vg.name for vg in o.vertex_groups}
+	ws = {}
+	for e in v.groups:
+		if e.weight > 0.0:
+			ws[g[e.group]] = ws.get(g[e.group], 0.0) + e.weight * (1.0 - share)
+	for k, w in new.items():
+		ws[k] = ws.get(k, 0.0) + w
+	keep = sorted(ws.items(), key=lambda kv: -kv[1])[:4]
+	tot = sum(w for _, w in keep) or 1.0
+	for e in list(v.groups):
+		o.vertex_groups[g[e.group]].remove([v.index])
+	for k, w in keep:
+		if o.vertex_groups.get(k) is None:
+			o.vertex_groups.new(name=k)
+		o.vertex_groups[k].add([v.index], w / tot, "REPLACE")
+
+
+def _hat(s, n):
+	"""How much each of a chain's n bones (from the top: bone k from joint k to k+1) carries a point at s (in bones
+	down from the first joint). Returns ({k: w}, share): share < 1 above the first bone's middle (the rest stays on
+	the old weights), and everything past the last bone's middle goes to the last bone."""
+	out = {}
+	for k in range(n):
+		c = k + 0.5
+		w = 1.0 if (k == n - 1 and s > c) else max(0.0, 1.0 - abs(s - c))
+		if w > 0.0:
+			out[k] = w
+	return out, min(1.0, sum(out.values()))
+
+
+def _add_chain(name, pts):
+	"""Bones name_1..n from point to point (world), the last one as long as the one before."""
+	bpy.context.view_layer.objects.active = ARM
+	bpy.ops.object.mode_set(mode="EDIT")
+	inv = ARM.matrix_world.inverted()
+	tips = list(pts) + [pts[-1] + (pts[-1] - pts[-2])]
+	prev = ARM.data.edit_bones.get("spine_03")
+	for k in range(len(pts)):
+		eb = ARM.data.edit_bones.new(f"{name}_{k + 1}")
+		eb.head = inv @ tips[k]
+		eb.tail = inv @ tips[k + 1]
+		eb.parent = prev
+		eb.use_deform = True
+		prev = eb
+	bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def cape_swing(n="armor_chest_cloak"):
+	o = A.get(n)
+	if o is None:
+		return
+	mw = o.matrix_world
+	P = [mw @ v.co for v in o.data.vertices]
+	zs = sorted(p.z for p in P)
+	hem = zs[len(zs) // 50]  # (the lowest bits of a ragged hem don't count)
+	mid = sorted(p.x for p in P if 0.45 < p.z < 0.7 and p.y > 0.0)
+	lo, hi = mid[len(mid) // 20] * 0.8, mid[-len(mid) // 20 - 1] * 0.8
+	cols = [lo + (hi - lo) * c / (CAPE_COLS - 1) for c in range(CAPE_COLS)]
+	seg = (CAPE_TOP - hem) / CAPE_BONES
+
+	def at(x, z):
+		for r in (0.04, 0.07, 0.12, 0.2):
+			near = [p for p in P if abs(p.x - x) < r and abs(p.z - z) < r and p.y > -0.05]
+			if near:
+				return Vector((x, sum(p.y for p in near) / len(near), z))
+		return Vector((x, 0.2, z))
+	for c, x in enumerate(cols):
+		_add_chain(f"cloth_cape_{c}", [at(x, CAPE_TOP - k * seg) for k in range(CAPE_BONES)])
+	for v, p in zip(o.data.vertices, P):
+		s = (CAPE_TOP - p.z) / seg
+		if s < -0.5:
+			continue
+		f = min(max((p.x - cols[0]) / (cols[1] - cols[0]), 0.0), CAPE_COLS - 1.0)
+		c0 = min(int(f), CAPE_COLS - 2)
+		t = f - c0
+		ks, share = _hat(s, CAPE_BONES)
+		tot = max(sum(ks.values()), 1e-6)
+		new = {}
+		for k, w in ks.items():
+			new[f"cloth_cape_{c0}_{k + 1}"] = w * (1.0 - t) * share / tot
+			new[f"cloth_cape_{c0 + 1}_{k + 1}"] = w * t * share / tot
+		_blend_weights(o, v, {k: w for k, w in new.items() if w > 1e-4}, share)
+	log("cape swing: chains at x", [round(x, 2) for x in cols], "hem", round(hem, 2), "bone", round(seg, 3))
+
+
+def beard_swing():
+	bones = {b.name: ARM.matrix_world @ b.head_local for b in ARM.data.bones if b.name.startswith("hair_braid_")}
+	chains = {}
+	for nm in sorted(bones, key=lambda s: int(s.rsplit("_", 1)[1])):
+		chains.setdefault(nm.rsplit("_", 1)[0], []).append(bones[nm])
+	if not chains:
+		return
+	log("braids", {c: [round(p.z, 2) for p in js] for c, js in chains.items()})
+
+	def place(c, z):
+		"""How many bones down chain c height z is (joints going down), and the chain's point there."""
+		js = chains[c]
+		if z >= js[0].z:
+			return (js[0].z - z) / max(js[0].z - js[1].z, 1e-3), js[0]
+		for k in range(len(js) - 1):
+			if js[k + 1].z <= z:
+				f = (js[k].z - z) / max(js[k].z - js[k + 1].z, 1e-3)
+				return k + f, js[k].lerp(js[k + 1], f)
+		return len(js) - 1 + (js[-1].z - z) / max(js[-2].z - js[-1].z, 1e-3), js[-1]
+	for n in ("armor_head_beard", "armor_head_beardring"):
+		o = A.get(n)
+		if o is None or not o.data.vertices:
+			continue
+		mw = o.matrix_world
+		bm = bmesh.new()
+		bm.from_mesh(o.data)
+		groups = [[v.index for v in g] for g in islands(bm)]
+		bm.free()
+		far = 0.0
+		for g in groups:
+			pts = [mw @ o.data.vertices[i].co for i in g]
+			cen = sum(pts, Vector()) / len(pts)
+			c = min(chains, key=lambda c: (place(c, cen.z)[1].xy - cen.xy).length)  # (its nearest braid)
+			far = max(far, (place(c, cen.z)[1].xy - cen.xy).length)
+			for i, p in zip(g, pts):
+				s = place(c, (cen if n.endswith("ring") else p).z)[0] - 0.5  # (no swing above the first bone's middle)
+				if s < -0.5:
+					continue
+				ks, share = _hat(s, len(chains[c]))
+				tot = max(sum(ks.values()), 1e-6)
+				_blend_weights(o, o.data.vertices[i], {f"{c}_{k + 1}": w * share / tot for k, w in ks.items()}, share)
+		log("beard swing:", n, len(groups), "strands, farthest from its braid", round(far, 3))
 
 
 def crest(seed):
@@ -676,6 +838,8 @@ else:  # spear: tall fan crest, a side hole in the helmet
 	tatter("armor_chest_banner", 4, 20, 0.4, 0.06, 0.05)
 	rust_patches(4, 0.06)
 clean_floaters()
+cape_swing()  # (round 8, owner Nov 30: capes and beards swing a little as he moves)
+beard_swing()
 
 # ---------------------------------------------------------------- photos (review=<pic.png>): arms down like the game
 REVIEW = OPT.get("review")

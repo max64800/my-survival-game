@@ -52,6 +52,7 @@ const MOVES := {
 
 var guard := 1
 var dm: DwarfModel
+var cape: HairSwing  ## his cape's swing (round 8), for checks: cape.biggest_swing
 
 
 func _init(which := 1) -> void:
@@ -73,6 +74,7 @@ func _dress() -> void:
 	# His own armour file (all four pieces in one), put on like a hand-built set; set_wear then does the rest the
 	# usual way: hides the bare head under the helmet's head, the bare hands under the gauntlets, and stands him on
 	# his boot soles. (No new item: the guards' armour is never the player's.)
+	cape = _swing_cape(rig)  # (before the cape is put on: it binds to these bones)
 	var ids := []
 	for slot: String in SLOTS:
 		var made: Node3D = rig._wear_built_armor(slot, PLATE % guard)
@@ -126,6 +128,46 @@ func _dress() -> void:
 		elif nm.begins_with("armor_head_hair"):
 			mi.material_override = _skin_mat(GT + "dried_head_col.jpg")  # (his face, seen where the helmet broke)
 	_arm.call_deferred()
+
+
+## Round 8 (owner, Nov 30: "the capes and beards should fly a little, swinging as they move"). His cape has its own
+## chains of swing bones (kings_guard.py cape_swing: "cloth_cape_<c>_<k>", shoulder blades to hem). They join his
+## skeleton like the body's hair bones, and swing like the player's back hair (HairSwing, kind "cape"): each joint
+## rides the part of his back under it (spine and hips; never his legs or arms, round 5) and trails behind as he moves,
+## lifting off but never sinking into him. His beard needs nothing new: it rides the dwarf's own braid bones, which
+## already swing. Returns the swing (null if his armour has no cape bones).
+func _swing_cape(rig: DwarfRig) -> HairSwing:
+	var src: Node = (load(PLATE % guard) as PackedScene).instantiate()
+	var built := {}
+	var chains := rig._add_swing_bones(src, rig._bind_poses, rig._model_to_skel, built)
+	src.free()
+	if chains.is_empty():
+		return null
+	var body: Node = (load(rig.body_path()) as PackedScene).instantiate()
+	var under := rig._hair_on_shirt(body, built, rig._model_to_skel)  # (the body point under each joint: what carries it)
+	body.free()
+	var sk := rig.skeleton
+	var hips := sk.find_bone("pelvis")
+	var rests := {}
+	for chain: String in under:
+		for spot: Dictionary in under[chain]:
+			var ws := {}
+			for b: int in spot.weights:
+				var bn := sk.get_bone_name(b)
+				var to := hips if bn.begins_with("thigh") or bn.begins_with("calf") or bn.begins_with("foot") or bn.begins_with("ball") else b
+				ws[to] = float(ws.get(to, 0.0)) + float(spot.weights[b])
+			spot.weights = ws
+			for b: int in ws:
+				rests[b] = rig._bind_poses[b]
+	var heights := {}
+	for chain: String in built:
+		heights[chain] = (built[chain] as Array).map(func(at: Vector3) -> float: return at.y)
+	var head := sk.find_bone(rig._even.get("Head", "Head"))
+	var swing := HairSwing.new()
+	swing.name = "CapeSwing"
+	sk.add_child(swing)
+	swing.setup(chains, [], head, rig._bind_poses[head], heights, under, rests)
+	return swing
 
 
 func _arm() -> void:
