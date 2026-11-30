@@ -164,3 +164,8 @@ func _crumbs(maker: CaveMaker, dwarf: Dwarf) -> void:
 		await _go(dwarf, from, b - from)
 		await _shot("crumb_%s_%d" % [c.kind, c.id])
 		print("BEACONCHECK crumb %s %d at %s, looked from %s" % [c.kind, c.id, b.snappedf(0.1), from.snappedf(0.1)])
+		# F987: which way its arrow should point in the photo (toward the nearest place not found yet)
+		var aim := Breadcrumbs.aim_of(c, func(id: int) -> bool: return Landmarks.instance != null and Landmarks.instance.is_found(id))
+		var look := Vector3(b.x - from.x, 0.0, b.z - from.z).normalized()
+		var right := look.cross(Vector3.UP)
+		print("BEACONCHECK crumb %d should point %s (to place %d, bright %s)" % [c.id, "RIGHT" if (aim.dir as Vector3).dot(right) > 0.0 else "LEFT", aim.id, aim.bright])

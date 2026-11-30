@@ -248,6 +248,8 @@ func set_found(ids: Array) -> void:
 		_show(i)
 	if Signposts.instance:
 		Signposts.instance.refresh()  # (F970 part 2: the wayposts point on to the next place not found yet)
+	if Breadcrumbs.instance:
+		Breadcrumbs.instance.refresh()  # (F987: and so do the breadcrumbs' arrows; dim once nothing new lies that way)
 
 
 func is_found(id: int) -> bool:

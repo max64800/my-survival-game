@@ -282,3 +282,85 @@ func test_nothing_grows_in_a_breadcrumb() -> void:
 					if bad < 4:
 						check(false, "seed %d: %s at %s grows in breadcrumb %d (%s)" % [sd, g.kind, p, c.id, c.kind])
 		check_eq(bad, 0, "seed %d: nothing grows in a breadcrumb" % sd)
+
+
+## F987 (owner, Nov 30): each breadcrumb's arrow points along the old path toward the nearest place not found yet,
+## and a breadcrumb glows dim once every place it leads to is found.
+func test_breadcrumbs_point_the_way() -> void:
+	for sd in SEEDS:
+		var m := _maker(sd)
+		if m == null:
+			return
+		var aimed := 0
+		var along := 0
+		var ids := {}
+		for s in m.landmarks:
+			ids[int(s.id)] = s.pos
+		for c in m.breadcrumbs:
+			var ways: Array = c.get("ways", [])
+			if ways.is_empty():
+				continue
+			aimed += 1
+			for w: Array in ways:
+				check(ids.has(int(w[1])), "seed %d: breadcrumb %d leads to a real place" % [sd, c.id])
+				var straight: float = Vector2((ids[int(w[1])] as Vector3).x - c.path.x, (ids[int(w[1])] as Vector3).z - c.path.z).length()
+				check(float(w[0]) > straight - 8.0, "seed %d: breadcrumb %d's way to %d is no shorter than a straight line" % [sd, c.id, w[1]])
+			for k in range(1, ways.size()):
+				check(float(ways[k][0]) >= float(ways[k - 1][0]), "seed %d: breadcrumb %d's places nearest first" % [sd, c.id])
+			# the arrow runs along the path there (not across it, not into the rock)
+			var best := 0
+			for i in m.trail.size():
+				if m.trail[i].distance_to(c.path) < m.trail[best].distance_to(c.path):
+					best = i
+			var run: Vector3 = m.trail_along[best] if best < m.trail_along.size() else Vector3.ZERO
+			run.y = 0.0
+			if run.length() > 0.1 and absf(run.normalized().dot(ways[0][2])) > 0.5:
+				along += 1
+			# the arrow's +x lies along that way, on the wall or the floor
+			var n: Vector3 = c.normal if c.kind == "rune" else Vector3.UP
+			var b := Breadcrumbs._frame(n, ways[0][2])
+			check(absf(b.y.dot(n) - 1.0) < 0.01, "seed %d: breadcrumb %d's rune lies flat on its rock" % [sd, c.id])
+			if c.kind == "crystal":
+				check(b.x.dot(ways[0][2]) > 0.99, "seed %d: crystal %d's ring arrow points its way" % [sd, c.id])
+			else:
+				var flat := Vector3(b.x.x, 0.0, b.x.z)
+				check(flat.dot(ways[0][2]) >= 0.0, "seed %d: rune %d's arrow points its way, not back" % [sd, c.id])
+		print("        seed %d: %d of %d breadcrumbs point somewhere, %d of those along the path" % [sd, aimed, m.breadcrumbs.size(), along])
+		check(aimed >= m.breadcrumbs.size() * 9 / 10, "seed %d: nearly every breadcrumb points to a place (%d of %d)" % [sd, aimed, m.breadcrumbs.size()])
+		check(along >= aimed * 3 / 4, "seed %d: the arrows run along the path (%d of %d)" % [sd, along, aimed])
+
+
+## F987: the nearest place not found yet wins; once all are found the breadcrumb goes dim, and the world updates.
+func test_breadcrumbs_dim_once_found() -> void:
+	var c := {ways = [[10.0, 3, Vector3.RIGHT], [30.0, 5, Vector3.LEFT]]}
+	var none := func(_id: int) -> bool: return false
+	var three := func(id: int) -> bool: return id == 3
+	var both := func(_id: int) -> bool: return true
+	check_eq(Breadcrumbs.aim_of(c, none).id, 3, "nothing found: points at the nearest place")
+	check(Breadcrumbs.aim_of(c, none).bright, "nothing found: bright")
+	check_eq(Breadcrumbs.aim_of(c, three).id, 5, "nearest found: points on to the next one")
+	check(Breadcrumbs.aim_of(c, three).dir == Vector3.LEFT, "nearest found: turns toward the next one")
+	check(not Breadcrumbs.aim_of(c, both).bright, "everything found: dim")
+	var m := _maker(SEEDS[0])
+	if m == null or m.breadcrumbs.is_empty():
+		return
+	var lm := Landmarks.new()
+	var bc := Breadcrumbs.new()
+	bc.build(m)
+	lm.set_found([])
+	var bright := 0
+	for p: Dictionary in bc._parts:
+		bright += 1 if (p.glow as Decal).emission_energy > 1.0 else 0
+	var all: Array = []
+	for s in m.landmarks:
+		all.append(int(s.id))
+	lm.set_found(all)
+	var dim := 0
+	for p: Dictionary in bc._parts:
+		dim += 1 if (p.glow as Decal).emission_energy < 1.0 else 0
+	check_eq(bc._parts.size(), m.breadcrumbs.size(), "every breadcrumb built")
+	check_eq(bright, bc._parts.size(), "nothing found: every breadcrumb bright")
+	var leads := m.breadcrumbs.filter(func(c: Dictionary) -> bool: return not (c.ways as Array).is_empty()).size()
+	check_eq(dim, leads, "everything found: every breadcrumb that leads somewhere goes dim")
+	bc.free()
+	lm.free()

@@ -68,10 +68,89 @@ static func plan(maker: CaveMaker) -> Array[Dictionary]:
 		waited = 0
 		c.id = out.size()
 		c.glyph = (i * 7 + out.size()) % GLYPHS.size()
+		c.path = t
 		if _near(c.pos, beacons, NEAR_BEACON - 2.0) or _near(c.pos, posts, NEAR_POST - 1.0) 				or _near(c.pos, out.map(func(o: Dictionary) -> Vector3: return o.pos), APART):
 			continue
 		out.append(c)
+	_aim(maker, out)
 	return out
+
+
+const AIM_WALK := 6.0  ## an arrow aims at the path this far on (m, along the path) toward its place
+
+## F987 (owner, Nov 30: "arrow rune pointing the way, dim once found"): for each breadcrumb, every place it can reach
+## along the old path, nearest first, and which way to walk for it: c.ways = [[metres, beacon id, flat dir], ...].
+## One walk out from each beacon over the path's web (the same web the wayposts use) gives its distance to every
+## path spot; an arrow then follows the falling distance a few metres on, so it points along the path, not through rock.
+static func _aim(maker: CaveMaker, crumbs: Array[Dictionary]) -> void:
+	for c in crumbs:
+		c.ways = []
+	if crumbs.is_empty() or maker.trail_roads.is_empty() or maker.landmarks.is_empty():
+		return
+	var web := Signposts.road_web(maker.trail_roads, func(a: Vector3, b: Vector3) -> bool: return maker.sdf_at((a + b) * 0.5) > 0.3)
+	var pts: PackedVector3Array = web.pts
+	var adj: Array = web.adj
+	var at := PackedInt32Array()  # each breadcrumb's spot on the web
+	for c in crumbs:
+		at.append(Signposts._nearest(pts, c.path))
+	for s in maker.landmarks:
+		var dist := _walk_all(pts, adj, Signposts._nearest(pts, s.pos))
+		for k in crumbs.size():
+			var a := at[k]
+			if a < 0 or dist[a] == INF:
+				continue
+			var cur := a  # (downhill toward the place, AIM_WALK metres)
+			var walked := 0.0
+			while walked < AIM_WALK:
+				var nxt := cur
+				for v: int in adj[cur]:
+					if dist[v] < dist[nxt]:
+						nxt = v
+				if nxt == cur:
+					break
+				walked += pts[cur].distance_to(pts[nxt])
+				cur = nxt
+			var d := pts[cur] - pts[a]
+			d.y = 0.0
+			if d.length() < 0.5:
+				continue  # (the place is right here: nothing to point at)
+			(crumbs[k].ways as Array).append([dist[a], int(s.id), d.normalized()])
+	for c in crumbs:
+		(c.ways as Array).sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+
+
+## How far along the path from spot a to every spot (INF = not joined).
+static func _walk_all(pts: PackedVector3Array, adj: Array, a: int) -> PackedFloat64Array:
+	var dist := PackedFloat64Array()
+	dist.resize(pts.size())
+	dist.fill(INF)
+	if a < 0:
+		return dist
+	dist[a] = 0.0
+	var heap: Array = [[0.0, a]]
+	while not heap.is_empty():
+		var top: Array = OldTrail._pop(heap)
+		var u: int = top[1]
+		if float(top[0]) > dist[u]:
+			continue
+		for v: int in adj[u]:
+			var w := dist[u] + pts[u].distance_to(pts[v])
+			if w < dist[v]:
+				dist[v] = w
+				OldTrail._push(heap, [w, v])
+	return dist
+
+
+## Which way breadcrumb c points now, and whether it glows bright: toward the nearest place not found yet (bright),
+## or, once every place it reaches is found, toward the nearest one (dim). {dir (Vector3.ZERO = no way), bright}
+static func aim_of(c: Dictionary, found: Callable) -> Dictionary:
+	var ways: Array = c.get("ways", [])
+	for w: Array in ways:
+		if not found.call(int(w[1])):
+			return {dir = w[2], bright = true, id = int(w[1])}
+	if ways.is_empty():
+		return {dir = Vector3.ZERO, bright = true, id = -1}
+	return {dir = ways[0][2], bright = false, id = int(ways[0][1])}
 
 
 static func _near(p: Vector3, list: Array, r: float) -> bool:
@@ -155,8 +234,52 @@ static func _crystal_spot(maker: CaveMaker, t: Vector3, side: Vector3) -> Dictio
 
 # ---------------------------------------------------------------- in the world (every computer)
 
+static var instance: Breadcrumbs
+var _parts: Array = []  ## per breadcrumb: {holder (the rune's frame), glow (Decal), light (OmniLight3D)}
+const DIM_GLOW := 0.3  ## a breadcrumb whose places are all found glows this much as bright (F987)
+
+
+func _init() -> void:
+	instance = self
+
+
+func _exit_tree() -> void:
+	if instance == self:
+		instance = null
+
+
+## F987: point every arrow on toward the nearest place not found yet; dim the ones with nothing new down their way.
+## Called by Landmarks.set_found (on every computer, from the group's found places).
+func refresh() -> void:
+	var lm := Landmarks.instance
+	var found := func(id: int) -> bool: return lm != null and lm.is_found(id)
+	for k in mini(crumbs.size(), _parts.size()):
+		var c := crumbs[k]
+		var p: Dictionary = _parts[k]
+		var aim := aim_of(c, found)
+		var n: Vector3 = c.normal if c.kind == "rune" else Vector3.UP
+		(p.holder as Node3D).basis = _frame(n, aim.dir)
+		var f := 1.0 if aim.bright else DIM_GLOW
+		(p.glow as Decal).emission_energy = 1.6 * f
+		(p.glow as Decal).modulate = COLOR if aim.bright else COLOR.darkened(0.35)
+		(p.light as OmniLight3D).light_energy = float(p.energy) * f
+
+
+## A rune's frame on a surface facing n: its arrow (the picture's +x) along `point` where it can, its -Y into the rock.
+static func _frame(n: Vector3, point: Vector3) -> Basis:
+	var x := point - n * point.dot(n)
+	if x.length() < 0.2:  # (the way runs straight into the wall: point along it, the side nearer the way)
+		x = (Vector3.FORWARD if absf(n.y) > 0.9 else Vector3.UP).cross(n)
+		if x.dot(point) < 0.0:
+			x = -x
+	x = x.normalized()
+	var z := x.cross(n).normalized()
+	return Basis(x, n, z)
+
+
 func build(maker: CaveMaker) -> void:
 	crumbs = maker.breadcrumbs
+	_parts.clear()
 	if crumbs.is_empty():
 		return
 	var body := StaticBody3D.new()
@@ -169,13 +292,17 @@ func build(maker: CaveMaker) -> void:
 		var at: Vector3 = c.pos
 		var n: Vector3 = c.normal
 		if c.kind == "rune":
-			_rune(at, n, int(c.glyph), RUNE_SIZE)
-			_light(at + n * 0.45, 3.2, 0.55)
+			var p := _rune(at, n, int(c.glyph), RUNE_SIZE)
+			p.light = _light(at + n * 0.45, 3.2, 0.55)
+			p.energy = 0.55
+			_parts.append(p)
 		else:
-			_rune(at, Vector3.UP, RING, 1.25)  # (the carved ring the crystals stand in)
+			var p := _rune(at, Vector3.UP, RING, RING_SIZE)  # (the carved ring the crystals stand in, its arrow cut beside it)
 			if crystal:
 				_crystals(crystal, at, int(c.id))
-			_light(at + Vector3.UP * 0.6, 3.8, 0.7)
+			p.light = _light(at + Vector3.UP * 0.6, 3.8, 0.7)
+			p.energy = 0.7
+			_parts.append(p)
 			var cs := CollisionShape3D.new()
 			var cyl := CylinderShape3D.new()
 			cyl.radius = CRYSTAL_R * 0.7
@@ -188,12 +315,11 @@ func build(maker: CaveMaker) -> void:
 
 
 ## A carved rune: a dark groove, and inside it a thinner line that glows.
-func _rune(at: Vector3, n: Vector3, glyph: int, size: float) -> void:
-	var x := (Vector3.FORWARD if absf(n.y) > 0.9 else Vector3.UP).cross(n).normalized()
-	var z := x.cross(n).normalized()
+func _rune(at: Vector3, n: Vector3, glyph: int, size: float) -> Dictionary:
 	var holder := Node3D.new()
-	holder.transform = Transform3D(Basis(x, n, z), at)  # (a decal shines along its own -Y: into the rock)
+	holder.transform = Transform3D(_frame(n, Vector3.ZERO), at)  # (a decal shines along its own -Y: into the rock)
 	add_child(holder)
+	var out := {holder = holder}
 	for groove in [true, false]:
 		var d := Decal.new()
 		d.texture_albedo = _glyph_tex(glyph, groove)
@@ -213,6 +339,9 @@ func _rune(at: Vector3, n: Vector3, glyph: int, size: float) -> void:
 		d.distance_fade_begin = SEE_LIGHT
 		d.distance_fade_length = 10.0
 		holder.add_child(d)
+		if not groove:
+			out.glow = d
+	return out
 
 
 ## Three crystals leaning out of one spot (all touching at the foot), tinted warm gold.
@@ -251,7 +380,7 @@ static func _glow_mat(m: StandardMaterial3D) -> StandardMaterial3D:
 	return _mats[m]
 
 
-func _light(at: Vector3, r: float, energy: float) -> void:
+func _light(at: Vector3, r: float, energy: float) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	GraphicsSettings.cheap_light(l, SEE_LIGHT)
 	l.light_color = COLOR
@@ -259,20 +388,22 @@ func _light(at: Vector3, r: float, energy: float) -> void:
 	l.light_energy = energy
 	l.position = at
 	add_child(l)
+	return l
 
 
 # ---------------------------------------------------------------- the rune pictures (made once, in code)
 
-## Our own dwarf runes: straight cuts, like they were chiselled (lines in a 0..1 square). Several point "onward".
+## Our own dwarf arrow runes: straight cuts, like they were chiselled (lines in a 0..1 square). Every one points to
+## the picture's +x (F987: the frame turns it along the path toward the next place not found yet).
 const GLYPHS := [
-	[[0.5, 0.1, 0.5, 0.9], [0.5, 0.1, 0.25, 0.35], [0.5, 0.1, 0.75, 0.35]],  # a stave with an arrowhead
-	[[0.5, 0.1, 0.8, 0.5], [0.8, 0.5, 0.5, 0.9], [0.5, 0.9, 0.2, 0.5], [0.2, 0.5, 0.5, 0.1], [0.5, 0.25, 0.5, 0.75]],  # a diamond, cut through
-	[[0.3, 0.1, 0.3, 0.9], [0.7, 0.1, 0.7, 0.9], [0.3, 0.3, 0.7, 0.6], [0.7, 0.3, 0.3, 0.6]],  # two staves, crossed
-	[[0.5, 0.1, 0.5, 0.9], [0.5, 0.3, 0.8, 0.2], [0.5, 0.5, 0.2, 0.4], [0.5, 0.7, 0.8, 0.6]],  # a stave with three ticks
-	[[0.25, 0.15, 0.55, 0.5], [0.55, 0.5, 0.25, 0.85], [0.5, 0.15, 0.8, 0.5], [0.8, 0.5, 0.5, 0.85]],  # two chevrons: onward
-	[[0.2, 0.85, 0.5, 0.15], [0.5, 0.15, 0.8, 0.85], [0.2, 0.85, 0.8, 0.85], [0.5, 0.45, 0.5, 0.7]],  # a peak over a mark
+	[[0.1, 0.5, 0.88, 0.5], [0.88, 0.5, 0.62, 0.24], [0.88, 0.5, 0.62, 0.76]],  # a stave with an arrowhead
+	[[0.15, 0.15, 0.5, 0.5], [0.5, 0.5, 0.15, 0.85], [0.5, 0.15, 0.85, 0.5], [0.85, 0.5, 0.5, 0.85]],  # two chevrons
+	[[0.12, 0.5, 0.88, 0.5], [0.88, 0.5, 0.64, 0.26], [0.88, 0.5, 0.64, 0.74], [0.12, 0.3, 0.28, 0.5], [0.12, 0.7, 0.28, 0.5]],  # a fletched arrow
+	[[0.2, 0.18, 0.2, 0.82], [0.42, 0.18, 0.84, 0.5], [0.84, 0.5, 0.42, 0.82]],  # a stave and a chevron
+	[[0.1, 0.5, 0.6, 0.5], [0.6, 0.2, 0.9, 0.5], [0.9, 0.5, 0.6, 0.8], [0.6, 0.2, 0.6, 0.8], [0.3, 0.32, 0.3, 0.68]],  # a cut arrowhead on a ticked stave
 ]
 const RING := -1  ## the ring the crystals stand in
+const RING_SIZE := 1.6  ## its decal's width (m): the ring itself ~1 m across, the arrowhead just outside it
 const TEX := 128
 
 
@@ -284,13 +415,14 @@ static func _glyph_tex(glyph: int, groove: bool) -> Texture2D:
 	img.fill(Color(1, 1, 1, 0) if groove else Color(0, 0, 0, 0))
 	var lines: Array = []
 	if glyph == RING:
-		for k in 12:  # a ring of short cuts, and four little marks round it
+		for k in 12:  # a ring of short cuts, four little marks round it, and an arrowhead cut on its +x side (F987)
 			var a0 := TAU * k / 12.0
 			var a1 := TAU * (k + 0.6) / 12.0
-			lines.append([0.5 + cos(a0) * 0.36, 0.5 + sin(a0) * 0.36, 0.5 + cos(a1) * 0.36, 0.5 + sin(a1) * 0.36])
+			lines.append([0.5 + cos(a0) * 0.29, 0.5 + sin(a0) * 0.29, 0.5 + cos(a1) * 0.29, 0.5 + sin(a1) * 0.29])
 		for k in 4:
 			var a := TAU * (k + 0.5) / 4.0
-			lines.append([0.5 + cos(a) * 0.4, 0.5 + sin(a) * 0.4, 0.5 + cos(a) * 0.47, 0.5 + sin(a) * 0.47])
+			lines.append([0.5 + cos(a) * 0.33, 0.5 + sin(a) * 0.33, 0.5 + cos(a) * 0.39, 0.5 + sin(a) * 0.39])
+		lines.append_array([[0.82, 0.36, 0.95, 0.5], [0.95, 0.5, 0.82, 0.64], [0.84, 0.5, 0.9, 0.5]])
 	else:
 		lines = GLYPHS[glyph]
 	var r := 6.0 if groove else 2.6
