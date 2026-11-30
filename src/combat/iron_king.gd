@@ -11,6 +11,7 @@ extends Node3D
 ## orders, and play() shows them (wind-up, hold, blow, recovery; the floor warnings are IronKingMarks).
 
 const SIZE := 2.0  ## x the dwarf (1.3 m with a helmet) = about 2.6 m (owner's pick)
+const AXE_ROOM := 0.5  ## m (dwarf size) more greataxe handle kept off him: DwarfFist.keep_room_more (King's Guard round 7)
 const WEAR := ["armor_head_ironking", "armor_chest_ironking", "armor_legs_ironking", "armor_feet_ironking"]
 const IRON := Color(0.42, 0.43, 0.46)  ## multiplies the bronze pictures: dark, cold iron
 const GLOW := Color(0.55, 1.0, 0.72)  ## his ghost light
@@ -135,6 +136,11 @@ func _dress() -> void:
 			mi.material_override = _mail_mat()  # (round 9, Nov 29, owner: "a piece of chainmail just missing" under the thigh plates)
 		elif nm.begins_with("armor_head_hair"):
 			mi.material_override = ghost
+		if not before.has(mi) and not nm.begins_with("armor_head"):
+			# (page v7, owner's pick Nov 30: the King's Guard's axe fix. "In the Axe Chop and the Spin wind-up his hands
+			# and the axe sit in the middle of his body", said twice: the handle's keep-out guard counts only his own
+			# body and his helmet, not his big breastplate, shoulders and cape, as the King's Guard round 7)
+			mi.set_meta("keep_skip", true)
 		elif nm.begins_with("armor_head_beard") and not nm.contains("ring"):
 			mi.material_override = _ghost_mat(0.45, 0.42)  # (the mist beard: pale green, see-through; round 2: 1.1 unshaded looked like paint)
 	# (the glows are his own children, moved to the hands every frame: a weapon swap frees what the hands hold)
@@ -269,6 +275,9 @@ func arm(which: String) -> void:
 	dm.set_held(ARMS[which][0])
 	if dm.dwarf_rig.fist:  # (owner Nov 30: "he's holding it by the tip": a bit of the handle shows below his fist)
 		dm.dwarf_rig.fist.stub_more = HAMMER_STUB if which == "shield" else 0.0
+		# (the greataxe: more of its long handle kept off him, so it passes over his shoulder behind his tall helmet,
+		# not through it: the King's Guard's round 7 fix, his 2x size)
+		dm.dwarf_rig.fist.keep_room_more = AXE_ROOM * SIZE if which == "axe" else 0.0
 	dm.set_shield(SHIELD if which == "shield" else "")
 	_iron_weapons.call_deferred()
 
