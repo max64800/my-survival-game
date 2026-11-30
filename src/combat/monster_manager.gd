@@ -520,7 +520,7 @@ func send_tell(m: Monster, atk: Dictionary) -> void:
 	var reach: float = atk.reach if not atk.get("lunge", false) else float(atk.get("lunge_reach", m.data.get("size", 1.0) * 0.6 + 0.8))
 	_ev_tell.rpc(m.uid, m.target_peer, atk.tell, dmg, reach, crushing, atk.get("knockdown", false), atk.name, buildup,
 		is_charge(atk), atk.get("shield_stops", false), atk.get("knock", 1.5), float(atk.get("bolt", 0.0)), float(atk.get("ring", 0.0)),
-		float(atk.get("daze_after", 0.0)))
+		float(atk.get("daze_after", 0.0)), float(atk.get("pour", 0.0)))
 
 
 ## A charge (a beetle running into you) knocks you down and shoves you (F234). A spider's pounce is a lunge too, but
@@ -1004,13 +1004,21 @@ func _kill(m: Monster, peer: int) -> void:
 
 ## Everyone: a monster starts an attack. Only the target's own computer judges it.
 @rpc("authority", "call_local", "reliable")
-func _ev_tell(uid: int, target: int, tell: float, dmg: float, reach: float, crushing: bool, kd: bool, attack_name: String, buildup: Dictionary = {}, charge: bool = false, shield_stops: bool = false, knock: float = 1.5, bolt: float = 0.0, ring: float = 0.0, daze_after: float = 0.0) -> void:
+func _ev_tell(uid: int, target: int, tell: float, dmg: float, reach: float, crushing: bool, kd: bool, attack_name: String, buildup: Dictionary = {}, charge: bool = false, shield_stops: bool = false, knock: float = 1.5, bolt: float = 0.0, ring: float = 0.0, daze_after: float = 0.0, pour: float = 0.0) -> void:
 	var m: Monster = monsters.get(uid)
 	if m:
 		m.show_tell(tell, attack_name, player_node(target))
 	if auth.is_host():
 		_parry_ok[uid] = target  # only this player may parry this swing, once
 		_block_ok[uid] = target
+	if pour > 0.0:
+		# The Forge Foreman's Molten Pour (F982): no hit now. When the wind-up ends the Heart's floor floods on every
+		# computer; the host burns whoever stands on that floor while it glows (the raised blocks are safe).
+		if tell <= 0.0:
+			molten_pour(uid, pour, dmg, buildup, daze_after)
+		else:
+			get_tree().create_timer(tell, false, true).timeout.connect(molten_pour.bind(uid, pour, dmg, buildup, daze_after))
+		return
 	if ring > 0.0:
 		# The Bell-Ringer's bell strike (F980): no hit now. When the wind-up ends the bell rings on every computer; a
 		# wave goes out all round, and each computer checks only its own dwarf (anyone near, not only the target).
@@ -1245,10 +1253,162 @@ func throw_bolt(uid: int, target: int, speed: float, hit: Dictionary) -> RuneBol
 	var from := m.global_position + fwd * 0.55 * size + Vector3.UP * float(m.data.get("height", 1.6)) * 0.72
 	var at := tgt.global_position + Vector3.UP * 1.0 if tgt != null else from + fwd * 10.0
 	var b := RuneBolt.new()
-	b.setup(self, hit, from, (at - from).normalized() * speed, m.bolt_color())
+	b.look = m.bolt_look()
+	var v := (at - from).normalized() * speed
+	if b.look == "slag":
+		v = lob(from, at, speed)
+		b.gravity = RuneBolt.SLAG_GRAVITY
+	b.setup(self, hit, from, v, m.bolt_color())
 	m.get_parent().add_child(b)
 	b.global_position = from
 	return b
+
+
+# ================================================================== the Molten Pour (Emberdeep's Forge Foreman, F982)
+
+const POUR_EVERY := 1.0  ## seconds between burns while the metal glows
+const POUR_HIGH := 0.8  ## feet this far over the room's floor level (the floor top is +0.25) = on the floor; a raised block's top is +1.25
+const POUR_COOL := 1.6  ## seconds it takes to cool dark after the glow
+const POUR_COLOR := Color(1.0, 0.45, 0.1)
+
+## Where monster `m` pours from: {spot (where he stands), chain (the great furnace's chain), room (its space)} or {}.
+## The chain is a plan prop with `pour_chain` in his dungeon (DungeonBuild); he stands 1.2 m in front of it.
+func pour_info(m: Monster) -> Dictionary:
+	if m.has_meta("pour_info"):
+		return m.get_meta("pour_info")
+	var out := {}
+	if DungeonBuild.instance != null and not m.dungeon.is_empty():
+		for id: int in DungeonBuild.instance.things.keys():
+			var th: Dictionary = DungeonBuild.instance.things[id]
+			if bool(th.prop.get("pour_chain", false)) and String(th.d.id) == String(m.dungeon.id):
+				var t: Transform3D = th.xform
+				var fwd := t.basis.z * Vector3(1, 0, 1)
+				out = {chain = t.origin, spot = t.origin + fwd.normalized() * 1.2, room = DungeonMap.space_at(m.dungeon, t.origin + Vector3.UP + fwd.normalized() * 1.2)}
+				break
+	m.set_meta("pour_info", out)
+	return out
+
+
+## Is a dwarf at `p` on the flooded floor of `room` (inside it, feet on its floor, not up on a raised block)?
+static func pour_catches(d: Dictionary, room: String, p: Vector3) -> bool:
+	if d.is_empty() or room == "" or not DungeonMap.near_box(d, p, 1.0):
+		return false
+	var q := DungeonMap.to_local(d, p)
+	for s in d.map.spaces:
+		if String(s[0]) == room:
+			return q.x > float(s[1]) and q.x < float(s[3]) and q.z > float(s[2]) and q.z < float(s[4]) \
+				and q.y < float(s[5]) + POUR_HIGH and q.y > float(s[5]) - 0.5
+	return false
+
+
+## Everyone: the Foreman hauls the chain and the Heart floods (looks on every computer). The host burns whoever stands
+## on the floor every POUR_EVERY s while it glows, then dazes him `daze` s. Nothing if he was stunned, knocked down
+## or killed during the wind-up. Returns whether it poured.
+func molten_pour(uid: int, seconds: float, dmg: float, buildup: Dictionary, daze: float = 0.0) -> bool:
+	var m: Monster = monsters.get(uid)
+	if m == null or not m.is_alive() or not m.is_inside_tree() or m.stun.is_stunned() or (m.rig != null and m.rig.knocked_down):
+		return false
+	var at := pour_info(m)
+	var d: Dictionary = m.dungeon
+	var room := String(at.get("room", ""))
+	if room == "":
+		room = DungeonMap.space_at(d, m.global_position + Vector3.UP) if not d.is_empty() else ""
+	_pour_fx(m, d, room, seconds, at.get("chain", m.global_position))
+	if auth.is_host():
+		if daze > 0.0:
+			m.stun.value = 0.0
+			m.stun.stunned_left = seconds + daze  # (he stands spent while it glows, and `daze` s after it cools: hit him then)
+			m.state = Monster.State.STUNNED
+			monster_changed(m)
+		_pour_burns(d, room, seconds, dmg, buildup)
+	return true
+
+
+## Host: while the metal glows, every POUR_EVERY s each dwarf on the flooded floor burns.
+func _pour_burns(d: Dictionary, room: String, seconds: float, dmg: float, buildup: Dictionary) -> void:
+	var left := seconds
+	while left > 0.0 and is_inside_tree():
+		pour_burn_once(d, room, dmg, buildup)
+		await get_tree().create_timer(POUR_EVERY, false, true).timeout
+		left -= POUR_EVERY
+
+
+## Host: one burn of the molten floor (tests call it straight). Returns the peers it burnt.
+func pour_burn_once(d: Dictionary, room: String, dmg: float, buildup: Dictionary) -> Array:
+	var burnt := []
+	for pid in auth.players:
+		var node: Node3D = auth.players[pid].node
+		if node != null and is_instance_valid(node) and node.is_inside_tree() and pour_catches(d, room, node.global_position):
+			auth.hurt(pid, dmg, buildup)
+			burnt.append(pid)
+	if not burnt.is_empty():
+		print("MONSTERS: the molten pour burns %s" % [burnt])
+	return burnt
+
+
+## Only looks: clanks and a hiss at the chain, then glowing metal spreads over the room's floor from the furnace,
+## glows, and cools dark.
+func _pour_fx(m: Monster, d: Dictionary, room: String, seconds: float, chain: Vector3) -> void:
+	Sfx.play("shell_clank", chain, 4.0, 0.6)
+	Sfx.play("beetle_hiss", chain, 4.0, 0.7)
+	Sfx.play("beetle_rumble", chain, 0.0, 0.8)
+	var s: Array = []
+	for sp in (d.map.spaces if not d.is_empty() else []):
+		if String(sp[0]) == room:
+			s = sp
+	if s.is_empty():
+		return
+	var lo := Vector3(float(s[1]), float(s[5]) + 0.3, float(s[2]))
+	var hi := Vector3(float(s[3]), float(s[5]) + 0.3, float(s[4]))
+	var mid := (lo + hi) * 0.5
+	var size := hi - lo
+	var node := Node3D.new()
+	m.get_parent().add_child(node)
+	var o := DungeonMap.to_world(d, mid)
+	node.global_transform = Transform3D(d.basis as Basis, o)
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(size.x - 0.2, size.z - 0.2)
+	pm.subdivide_width = 8
+	pm.subdivide_depth = 8
+	mi.mesh = pm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.25, 0.1, 0.04)
+	mat.roughness = 0.6
+	mat.emission_enabled = true
+	mat.emission = POUR_COLOR
+	mat.emission_energy_multiplier = 2.6
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(mi)
+	var light := OmniLight3D.new()
+	light.light_color = POUR_COLOR
+	light.light_energy = 3.0
+	light.omni_range = maxf(size.x, size.z) * 0.8
+	light.position = Vector3.UP * 1.5
+	node.add_child(light)
+	# It runs out from the furnace's side of the room (the chain's side) across the floor.
+	var local_chain := (d.inv as Basis) * (chain - o) if not d.is_empty() else Vector3.ZERO
+	var from_back := 1.0 if local_chain.z > 0.0 else -1.0
+	mi.scale = Vector3(1.0, 1.0, 0.02)
+	mi.position = Vector3(0, 0, from_back * size.z * 0.49)
+	var t := node.create_tween()
+	t.set_parallel()
+	t.tween_property(mi, "scale", Vector3.ONE, 0.9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	t.tween_property(mi, "position", Vector3.ZERO, 0.9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	t.chain().tween_interval(maxf(0.1, seconds - 0.9))
+	t.chain().tween_property(mat, "emission_energy_multiplier", 0.0, POUR_COOL)
+	t.parallel().tween_property(light, "light_energy", 0.0, POUR_COOL)
+	t.chain().tween_callback(node.queue_free)
+
+
+## A slag lump's start speed: `speed` m/s along the ground toward `at`, and enough up to fall onto `at` (gravity
+## RuneBolt.SLAG_GRAVITY), so it flies in a low arc and lands where the dwarf stood.
+static func lob(from: Vector3, at: Vector3, speed: float) -> Vector3:
+	var flat := (at - from) * Vector3(1, 0, 1)
+	var t := maxf(0.15, flat.length() / maxf(0.1, speed))
+	var up := ((at.y - from.y) + 0.5 * RuneBolt.SLAG_GRAVITY * t * t) / t
+	return flat.normalized() * speed + Vector3.UP * up
 
 
 const RING_UP := 1.0  ## m above the floor the ring's "is a pillar in the way?" line runs (a dwarf's chest)

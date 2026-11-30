@@ -276,6 +276,8 @@ static func thing_kind(p: Dictionary) -> String:
 	var mk := MineTraps.kind_of(p)
 	if mk != "":
 		return mk
+	if bool(p.get("pour_chain", false)):
+		return "pour_chain"  # (Emberdeep's great furnace chain: the Forge Foreman hauls it for his Molten Pour, F982)
 	if model in SMASH:
 		return "smash"
 	if model in DRIPS:
@@ -373,7 +375,7 @@ func _hook() -> void:
 		var t: Transform3D = th.xform
 		if th.kind == "door":
 			auth.keys.add_door(list_id(th.d), t.origin)
-		elif th.kind == "lever":
+		elif th.kind == "lever" and not is_secret_lever(id):
 			auth.keys.add_gate(list_id(th.d), t * Vector3(0, 1.05, 0.1))
 	print("DUNGEON_BUILD hooked into the game (doors, gate lever, pack)")
 
@@ -1514,9 +1516,10 @@ func _sync_doors(id: int) -> void:
 			if not th.has("open") or bool(th.open) == is_portcullis_shut(id):
 				_move_portcullis(id, not is_portcullis_shut(id), false)
 			return
-		"lever":  # (its handle follows the gate: down while the gate is open)
-			if bool(th.get("open", false)) != is_gate_open(th.d):
-				th.open = is_gate_open(th.d)
+		"lever":  # (its handle follows the gate: down while the gate is open; a secret lever's follows its door)
+			var down := is_gate_open(th.d) if not is_secret_lever(id) else opened_by_hand(lever_door(id)) != 0
+			if bool(th.get("open", false)) != down:
+				th.open = down
 				_pull_lever(id, th.open)
 			return
 		_:
@@ -1549,8 +1552,14 @@ func use_info(id: int) -> Dictionary:
 		return mine.use_info(id)
 	match String(th.kind):
 		"hand_door":
-			return {} if opened_by_hand(id) != 0 else {name = "Round door · E to open", use = id}
+			if opened_by_hand(id) != 0:
+				return {}
+			if String(th.prop.get("lever", "")) != "":  # (the Master's Study: no handle; a hidden lever opens it, F982)
+				return {name = "Round door: shut fast, no handle on this side"}
+			return {name = "Round door · E to open", use = id}
 		"lever":
+			if is_secret_lever(id):
+				return {name = "Sooty lever · E to pull" if opened_by_hand(lever_door(id)) == 0 else "Sooty lever (pulled)", use = id}
 			return {name = "Old lever · E to pull" if not is_gate_open(th.d) else "Old lever (pulled)", use = id}
 		"door":  # F848 (owner, Nov 25): a key door (Hald's Bronze door) opens with E while you carry its key
 			var keys := DungeonKeys.keys_of(list_id(th.d))
@@ -1567,7 +1576,7 @@ func ask_use(id: int) -> void:
 	var th: Dictionary = things.get(id, {})
 	if auth == null or th.is_empty():
 		return
-	if th.kind == "lever":
+	if th.kind == "lever" and not is_secret_lever(id):
 		auth.keys.ask_pull_lever(list_id(th.d))  # (DungeonKeys: request -> host -> everyone; it says what happened)
 		return
 	if th.kind == "door":
@@ -1594,7 +1603,10 @@ func request_use(peer_id: int, id: int) -> void:
 	var th: Dictionary = things.get(id, {})
 	if mine.request_use(peer_id, id):
 		return
-	if ps == null or th.is_empty() or th.kind != "hand_door" or opened_by_hand(id) != 0:
+	if ps != null and not th.is_empty() and th.kind == "lever" and is_secret_lever(id):
+		_pull_secret_lever(auth, ps, peer_id, id)
+		return
+	if ps == null or th.is_empty() or th.kind != "hand_door" or opened_by_hand(id) != 0 or String(th.prop.get("lever", "")) != "":
 		return
 	var t: Transform3D = th.xform
 	var at := ps.node.global_position
@@ -1616,6 +1628,51 @@ func _ev_hand_door(id: int, way: int) -> void:
 		auth.world_state["dungeon_opened"] = all
 	if things.has(id):
 		_open_door(id, true, way)
+
+
+# ================================================================== the secret lever (Emberdeep's Master's Study, F982)
+# A lever prop with `opens_door = "<tag>"` opens the round door with `lever = "<tag>"` in the same dungeon (that door has
+# no handle). Its open state is the door's hand-door state (world_state.dungeon_opened: saved, sent to everyone).
+
+func is_secret_lever(id: int) -> bool:
+	var th: Dictionary = things.get(id, {})
+	return not th.is_empty() and th.kind == "lever" and String(th.prop.get("opens_door", "")) != ""
+
+
+## The thing id of the door secret lever `id` opens (-1: none).
+func lever_door(id: int) -> int:
+	var th: Dictionary = things.get(id, {})
+	var tag := String(th.prop.get("opens_door", "")) if not th.is_empty() else ""
+	for other in things:
+		var o: Dictionary = things[other]
+		if o.kind == "hand_door" and String(o.prop.get("lever", "")) == tag and tag != "" and String(o.d.id) == String(th.d.id):
+			return other
+	return -1
+
+
+## Host: a player pulls a secret lever: its door swings open, away from the room the lever is in.
+func _pull_secret_lever(auth: GameAuthority, ps, peer_id: int, id: int) -> void:
+	var door := lever_door(id)
+	var th: Dictionary = things[id]
+	if door < 0 or opened_by_hand(door) != 0:
+		return
+	if ps.node.global_position.distance_to((th.xform as Transform3D).origin) > USE_REACH + 1.5:
+		return
+	var t: Transform3D = things[door].xform
+	var way := 1 if (t.affine_inverse() * (th.xform as Transform3D).origin).z < 0.0 else -1  # (toward the lever's side)
+	var all: Dictionary = auth.world_state.get("dungeon_opened", {}).duplicate()
+	all[str(door)] = way
+	auth.world_state["dungeon_opened"] = all
+	auth.tell(peer_id, "Somewhere close, a heavy door grinds open.")
+	_ev_hand_door.rpc(door, way)
+	_ev_secret_lever.rpc(id)
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_secret_lever(id: int) -> void:
+	if things.has(id) and not bool(things[id].get("open", false)):
+		things[id].open = true
+		_pull_lever(id, true)
 
 
 ## Everyone: the way out's gate opened (the lever was pulled) or shut again (the dungeon refilled).

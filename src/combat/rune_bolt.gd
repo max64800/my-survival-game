@@ -11,17 +11,24 @@ extends Node3D
 ##
 ## Its look is drawn in code (no model): a pulsing dwarf rune (the breadcrumbs' rune lines, Breadcrumbs._glyph_tex),
 ## a soft glow round it, a small light, and a short trail of fading sparks.
+##
+## look = "slag" (Emberdeep's Slag Thrower, F982 step 2b): a tumbling lump of glowing slag with a dark crust instead of
+## the rune, thrown in a low arc (`gravity`) so it lands where you stood; a miss splashes and hisses on the floor.
 
 const COLOR := Color(0.7, 0.85, 1.0)  ## (the thrower's colour is used when it has one)
 const RANGE := 20.0  ## it flies this far, then fades
 const TOUCH := 0.5  ## it hits a dwarf this close to his body's middle line (feet + 0.3 to + 1.5 m)
 const SIZE := 0.42  ## the rune's width (m)
 const SPARK_EVERY := 0.04
+const SLAG_GRAVITY := 7.0  ## m/s² pulling a slag lump down (an arc, not a straight line)
+const SLAG_SIZE := 0.15  ## the lump's radius (m)
 
 var mgr: Node  ## the MonsterManager that judges a hit on this computer's dwarf
 var hit: Dictionary = {}
 var vel := Vector3.ZERO
 var color := COLOR
+var look := "rune"  ## "rune" or "slag" (set before setup / _build)
+var gravity := 0.0  ## m/s² down (a slag lump's arc)
 var _left := 1.0
 var _spark_t := 0.0
 var _rune: MeshInstance3D
@@ -39,9 +46,12 @@ func setup(manager: Node, blow: Dictionary, from: Vector3, velocity: Vector3, ti
 
 
 func _build() -> void:
-	_rune = _quad(SIZE, Breadcrumbs._glyph_tex(randi() % Breadcrumbs.GLYPHS.size(), false), 3.0)
+	if look == "slag":
+		_rune = _slag_lump()
+	else:
+		_rune = _quad(SIZE, Breadcrumbs._glyph_tex(randi() % Breadcrumbs.GLYPHS.size(), false), 3.0)
 	add_child(_rune)
-	var glow := _quad(SIZE * 1.9, _soft_dot(), 1.2)
+	var glow := _quad(SIZE * 1.9, _soft_dot(), 1.2 if look != "slag" else 0.9)
 	add_child(glow)
 	var light := OmniLight3D.new()
 	light.light_color = color
@@ -49,6 +59,30 @@ func _build() -> void:
 	light.omni_range = 3.5
 	light.shadow_enabled = false
 	add_child(light)
+
+
+## A lump of hot slag: a squashed, lopsided ball, its glowing orange heart showing through a dark crust.
+func _slag_lump() -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = SLAG_SIZE
+	sm.height = SLAG_SIZE * 1.7
+	sm.radial_segments = 7  # (chunky, no perfect ball)
+	sm.rings = 4
+	mi.mesh = sm
+	mi.scale = Vector3(1.15, 0.85, 1.0)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.22, 0.1, 0.05)
+	m.roughness = 0.9
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = 2.2
+	m.rim_enabled = true  # (the crust's dark edge round the glow)
+	m.rim = 0.6
+	m.rim_tint = 0.0
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 
 func _quad(width: float, tex: Texture2D, energy: float) -> MeshInstance3D:
@@ -96,6 +130,7 @@ func step(delta: float) -> bool:
 		return false
 	_left -= delta
 	var from := global_position
+	vel.y -= gravity * delta
 	var to := from + vel * delta
 	# 1. This computer's dwarf in the way?
 	var me := _my_dwarf()
@@ -114,7 +149,9 @@ func step(delta: float) -> bool:
 			_burst(wall.position)
 			return false
 	global_position = to
-	if _rune:
+	if _rune and look == "slag":
+		_rune.rotate(Vector3(0.6, 1.0, 0.3).normalized(), delta * 9.0)  # (it tumbles as it flies)
+	elif _rune:
 		var pulse := 1.0 + sin(_left * 30.0) * 0.12
 		_rune.scale = Vector3(pulse, pulse, pulse)
 	_spark_t -= delta
@@ -154,7 +191,12 @@ func _spark(at: Vector3) -> void:
 
 ## It shatters: a puff of pale sparks, the crystal ring, then it's gone.
 func _burst(at: Vector3) -> void:
-	if is_inside_tree():
+	if is_inside_tree() and look == "slag":  # (a splash of glowing drops, a thud and a hiss)
+		Fx.burst(get_parent(), at, color, 18, 3.5)
+		Fx.burst(get_parent(), at, Color(0.2, 0.18, 0.16), 6, 1.2)
+		Sfx.play("thud", at, -2.0, 0.9)
+		Sfx.play("beetle_hiss", at, -4.0, 1.4)
+	elif is_inside_tree():
 		Fx.burst(get_parent(), at, color, 14, 3.0)
 		Sfx.play("crystal", at, -2.0, 0.8)
 	queue_free()

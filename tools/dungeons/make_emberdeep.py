@@ -312,7 +312,10 @@ for (a, b, along_z, line, lvl), j in junctions.items():
 		sys.exit("junction %s/%s is %.0f m wide (doorways need 4 m)" % (a, b, hi - lo))
 	x, z = p(mid)
 	piece("doorway", x, y, z, rot, DOOR_SCALE)
-	if kind == "hand_door":
+	if kind == "hand_door" and "masters_study" in (a, b):   # (no handle: the secret lever in the Slag Pits opens it, F982)
+		prop("dungeon/door_loot.glb", x, y, z, 90.0 if along_z else 0.0, DOOR_SCALE, role="door", label="Round door: shut fast (a lever somewhere?)",
+			opens="hand", lever="study")
+	elif kind == "hand_door":
 		prop("dungeon/door_loot.glb", x, y, z, 90.0 if along_z else 0.0, DOOR_SCALE, role="door", label="Round door: E to open", opens="hand")
 	if kind == "locked":   # (DungeonKeys: the Forge Key opens it; the Forge Foreman holds the key)
 		prop("dungeon/door_loot.glb", x, y, z, 90.0 if along_z else 0.0, DOOR_SCALE, role="door", label="Forge door (locked: the Forge Key)")
@@ -496,6 +499,12 @@ for x, z, yaw in [(69.0, 51.0, 60.0), (79.0, 53.0, 240.0), (74.0, 58.0, 0.0)]:
 	creature("tunnel_rat", x, z, yaw, floor=D)
 creature("kings_guard_2", 80.8, 58.8, 225.0, floor=D)   # King's Guard: the Slag Pits' south-east corner (the study door: z 52-56)
 
+# The secret lever (step 2b): the Study's round door has no handle. A sooty lever hides in the Slag Pits' dark north-west
+# corner, far from the door, its back on the north wall (DungeonBuild: opens_door "study" opens the door with lever "study").
+STUDY_LEVER = (67.3, SP["slag_pits"][2] + 0.15)
+prop("dungeon/lever_iron.glb", STUDY_LEVER[0], H, STUDY_LEVER[1], 0.0, role="secret", label="Sooty lever, hidden in the corner: E to pull",
+	opens_door="study")
+
 # 27 Master's Study: the master's chest on the spike holes (the clue: holes in the floor; shoot it first).
 prop("dungeon/trap_chest_spikes.glb", 90.6, D, 54.0, 270.0, role="trap", label="Spike holes round the chest")
 chest("chest_small", 91.0, 54.0, 270.0, "The master's chest (always): shoot it first", True, "buried", y=D + 0.24)
@@ -506,8 +515,20 @@ lights.append([60.0, D + 1.6, 56.4])
 
 # 29 Heart of Emberdeep: the Forge Foreman (the Forge Key on him) and two Forge Guards.
 creature("forge_foreman", 68.0, 72.0, 0.0, floor=D)
-for x, z, yaw in [(63.0, 66.0, 120.0), (73.0, 75.0, 300.0)]:
+for x, z, yaw in [(61.5, 64.0, 120.0), (74.5, 76.0, 300.0)]:
 	creature("forge_guard", x, z, yaw, floor=D)
+
+# The Molten Pour (step 2b): the great furnace on the south wall, its pour chain hanging in front of it (the Foreman
+# hauls it: MonsterManager.pour_info finds the prop with pour_chain). The whole floor floods with glowing metal, so four
+# raised brick blocks (1 m high: jump up) stand round the room: on a block you are safe (MonsterManager.pour_catches).
+prop("decor/ef_forge_hearth.glb", 68.0, H, 77.0, 180.0, role="decor", label="The great furnace")
+prop("dungeon/chain_hanging.glb", 68.0, H + 3.0, 75.6, 180.0, role="trap", label="The furnace's pour chain", pour_chain=True)
+for k in range(1, 5):
+	prop("dungeon/chain_hanging.glb", 68.0, H + 3.0 + 1.5 * k, 75.6, 180.0)
+lights.append([68.0, D + 2.0, 76.0])
+POUR_BLOCKS = [(64.0, 66.5), (72.0, 66.5), (64.0, 73.5), (72.0, 73.5)]
+for x, z in POUR_BLOCKS:
+	piece("foundation", x, H, z, 0)
 
 # 31 Forge Treasury: the recipe stand on the north wall, the big chest by the south wall.
 RECIPE_STAND = {"pos": [54.0, H, 70.6], "yaw": 180.0, "page": "scroll_emberdeep", "kind": "recipe_stand"}

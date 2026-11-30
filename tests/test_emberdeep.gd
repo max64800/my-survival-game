@@ -257,9 +257,9 @@ func test_the_ember_lift() -> void:
 	check_eq(DungeonMap.space_at(d, top + Vector3.UP * 1.0), "lift_top", "the lift room behind the gate")
 	var props: Array = DungeonBuild.load_plan(ID).props
 	var gates: Array = props.filter(func(p): return String(p.model) == "dungeon/gate_iron.glb")
-	var levers: Array = props.filter(func(p): return String(p.model) == "dungeon/lever_iron.glb")
+	var levers: Array = props.filter(func(p): return String(p.model) == "dungeon/lever_iron.glb" and not p.has("opens_door"))
 	check_eq(gates.size(), 1, "one barred gate")
-	check_eq(levers.size(), 1, "one lever")
+	check_eq(levers.size(), 1, "one gate lever (the Study's secret lever is the other)")
 	if levers.size() == 1:
 		var at := DungeonMap.to_world(d, Vector3(levers[0].pos[0], 1.0, levers[0].pos[2]))
 		check_eq(DungeonMap.space_at(d, at), "lift_top", "the lever is in the lift room")
@@ -478,3 +478,130 @@ func test_the_slag_trough_burns() -> void:
 	check_eq(ps.vitals.health, hp0 - 12.0, "not again straight away")
 	r.root.free()
 
+
+## Step 2b: the Master's Study's round door has no handle; a sooty lever hidden in the Slag Pits' corner opens it
+## (and the exit gate's lever still only opens the gate).
+func test_the_secret_lever_opens_the_study() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var doors: Array = db.things.keys().filter(func(id): return String(db.things[id].prop.get("lever", "")) == "study")
+	var levers: Array = db.things.keys().filter(func(id): return db.is_secret_lever(id))
+	check_eq(doors.size(), 1, "one round door that waits for a lever")
+	check_eq(levers.size(), 1, "one secret lever")
+	if doors.size() != 1 or levers.size() != 1:
+		r.root.free()
+		return
+	var door: int = doors[0]
+	var lever: int = levers[0]
+	check_eq(db.lever_door(lever), door, "the lever belongs to the Study door")
+	var dt: Transform3D = db.things[door].xform
+	var lt: Transform3D = db.things[lever].xform
+	check_eq(DungeonMap.space_at(d, lt.origin + Vector3.UP), "slag_pits", "the lever hides in the Slag Pits")
+	check(lt.origin.distance_to(dt.origin) > 10.0, "far from the door (%.1f m)" % lt.origin.distance_to(dt.origin))
+	check(not db.use_info(door).has("use"), "the door has no handle")
+	check_eq(String(db.use_info(lever).get("name", "")), "Sooty lever · E to pull", "E on the lever")
+	(r.player as Node3D).global_position = dt.origin + dt.basis.z * 1.5
+	db.request_use(1, door)
+	check_eq(db.opened_by_hand(door), 0, "pushing the door does nothing")
+	(r.player as Node3D).global_position = lt.origin + lt.basis.z * 1.2
+	db.request_use(1, lever)
+	check(db.opened_by_hand(door) != 0, "the lever opens the Study door")
+	check(not db.is_gate_open(d), "the exit gate stays shut")
+	await tree.process_frame
+	check(bool(db.things[door].get("open", false)), "the door swung open")
+	check_eq(String(db.use_info(lever).get("name", "")), "Sooty lever (pulled)", "the lever stays down")
+	r.root.free()
+
+
+## Step 2b: the Slag Thrower throws hot slag from afar (not only a close fighter): a lump that burns, a shield stops it.
+func test_the_slag_thrower_lobs_slag() -> void:
+	var st: Dictionary = Monsters.LIST["slag_thrower"]
+	check_eq(String(st.get("bolt_look", "")), "slag", "it throws slag, not runes")
+	var lob := {}
+	for a: Dictionary in st.attacks:
+		if a.has("bolt"):
+			lob = a
+	check(not lob.is_empty(), "it has a throw")
+	if lob.is_empty():
+		return
+	check(float(lob.get("min_reach", 0.0)) >= 4.0, "it throws only from afar")
+	check(float(lob.reach) >= 10.0, "from far away (%.0f m)" % float(lob.reach))
+	check(bool(lob.get("shield_stops", false)), "a shield stops the lump")
+	check(float((lob.get("buildup", {}) as Dictionary).get("burn", 0.0)) > 0.0, "a hit burns")
+	check(st.attacks.size() >= 2, "it still swipes up close")
+
+
+## The lump flies in an arc (up, then down) and lands where the dwarf stood.
+func test_a_slag_lump_arcs_onto_the_spot() -> void:
+	for at: Vector3 in [Vector3(10, 0, 0), Vector3(4, -2, 5), Vector3(-6, 1.5, -8)]:
+		var from := Vector3(0, 1.4, 0)
+		var v := MonsterManager.lob(from, at, 9.0)
+		var level := at.y > from.y - 1.0  # (far below him it is simply thrown down onto you)
+		if level:
+			check(v.y > 0.0, "it is thrown upward first (%s)" % at)
+		var p := from
+		var top := from.y
+		var best := INF
+		var dt := 1.0 / 120.0
+		for i in 600:
+			v.y -= RuneBolt.SLAG_GRAVITY * dt
+			p += v * dt
+			top = maxf(top, p.y)
+			best = minf(best, p.distance_to(at))
+		if level:
+			check(top > maxf(from.y, at.y) + 0.3, "it flies over in an arc (top %.2f)" % top)
+		check(best < 0.2, "it lands where he stood (%s: %.2f m off)" % [at, best])
+
+
+## Step 2b: the Forge Foreman's Molten Pour: he hauls the furnace chain, the Heart's floor floods and burns whoever
+## stands on it; four raised brick blocks (1 m: jump up) keep you safe; outside the Heart it never reaches you.
+func test_the_molten_pour() -> void:
+	var fm: Dictionary = Monsters.LIST["forge_foreman"]
+	var pour := {}
+	for a: Dictionary in fm.attacks:
+		if a.has("pour"):
+			pour = a
+	check(not pour.is_empty(), "the Foreman has the Molten Pour")
+	if pour.is_empty():
+		return
+	check(float(pour.tell) >= 2.0, "a long wind-up you can see (%.1f s)" % float(pour.tell))
+	check(float(pour.get("daze_after", 0.0)) > 0.0, "he stands spent after it: hit him then")
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	await tree.physics_frame
+	await tree.physics_frame
+	var chains: Array = db.things.keys().filter(func(id): return db.things[id].kind == "pour_chain")
+	check_eq(chains.size(), 1, "one pour chain")
+	var m := Monster.new()
+	m.dungeon = d
+	var info: Dictionary = r.auth.monsters.pour_info(m)
+	m.free()
+	check_eq(String(info.get("room", "")), "heart_of_emberdeep", "the chain hangs in the Heart")
+	if chains.size() != 1 or String(info.get("room", "")) != "heart_of_emberdeep":
+		r.root.free()
+		return
+	var heart: Array = []
+	for sp in d.map.spaces:
+		if String(sp[0]) == "heart_of_emberdeep":
+			heart = sp
+	var floor_y := float(heart[5]) + 0.25
+	var on_floor := DungeonMap.to_world(d, Vector3(68.0, floor_y, 64.0))
+	check(MonsterManager.pour_catches(d, "heart_of_emberdeep", on_floor), "the floor floods")
+	check(not MonsterManager.pour_catches(d, "slag_pits", on_floor), "only the Heart's floor")
+	check(not MonsterManager.pour_catches(d, "heart_of_emberdeep", DungeonMap.to_world(d, Vector3(50.0, floor_y, 64.0))), "not outside the Heart")
+	var space := db.get_world_3d().direct_space_state
+	for xz: Vector2 in [Vector2(64, 66.5), Vector2(72, 66.5), Vector2(64, 73.5), Vector2(72, 73.5)]:
+		var above := DungeonMap.to_world(d, Vector3(xz.x, floor_y + 2.5, xz.y))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(above, above + Vector3.DOWN * 4.0, World.TERRAIN_LAYER))
+		var top: float = (hit.position as Vector3).y if not hit.is_empty() else -INF
+		var want := DungeonMap.to_world(d, Vector3(xz.x, floor_y + 1.0, xz.y)).y
+		check(absf(top - want) < 0.15, "a block at %s is 1 m high (top %.2f, want %.2f)" % [xz, top, want])
+		check(not MonsterManager.pour_catches(d, "heart_of_emberdeep", Vector3(above.x, top, above.z)), "safe on the block at %s" % xz)
+	(r.player as Node3D).global_position = on_floor
+	var hp: float = r.ps.vitals.health
+	var burnt: Array = r.auth.monsters.pour_burn_once(d, "heart_of_emberdeep", float(pour.damage), pour.get("buildup", {}))
+	check_eq(burnt, [1], "it burns the dwarf on the floor")
+	check(r.ps.vitals.health < hp, "he loses health")
+	r.root.free()

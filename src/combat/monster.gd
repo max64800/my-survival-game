@@ -640,7 +640,7 @@ func think(delta: float, mgr: Node) -> void:
 		State.ATTACK:
 			if _attack.get("dive", false):
 				_dive_step(delta)
-			elif _charge_dir == Vector3.ZERO:
+			elif _charge_dir == Vector3.ZERO and not _attack.has("pour"):
 				_face(target)
 			if _timer <= 0.0 and _attack.has("cloud"):
 				var c: Dictionary = _attack.cloud
@@ -669,6 +669,17 @@ func think(delta: float, mgr: Node) -> void:
 					_move(delta, rush.normalized(), charge_speed)
 				else:
 					_move(delta, Vector3.ZERO, 0.0)
+			elif _attack.has("pour"):
+				# The Forge Foreman's Molten Pour (F982): he strides to the great furnace's chain, then hauls on it.
+				var at: Dictionary = mgr.pour_info(self)
+				var go: Vector3 = ((at.spot as Vector3) - global_position) * Vector3(1, 0, 1) if not at.is_empty() else Vector3.ZERO
+				if _timer > POUR_PULL and go.length() > 0.4:
+					_move(delta, go.normalized(), float(data.get("run", 3.0)) * POUR_STRIDE)
+					_face_way(go, delta)
+				else:
+					_move(delta, Vector3.ZERO, 0.0)
+					if not at.is_empty():
+						_face_way(((at.chain as Vector3) - global_position) * Vector3(1, 0, 1), delta)
 			elif _attack.has("whirl_speed") and target:
 				# The Foreman's whirl (owner, Nov 21: "he should move towards the player, you have to dodge that"):
 				# while it keeps spinning he slides after you at about your walking speed.
@@ -1605,7 +1616,7 @@ func _spit_fx(aim: Node3D) -> void:
 ## A rune bolt's wind-up (the Barrow Keeper, F906): a rune glows in his throwing hand, growing until he throws, with
 ## a ghostly wail. Only looks (the bolt itself: RuneBolt).
 func _bolt_glow(seconds: float) -> void:
-	Sfx.play("warn_ghost", global_position, 0.0, _voice())
+	Sfx.play("warn_ghost" if bolt_look() != "slag" else "beetle_hiss", global_position, 0.0, _voice())
 	var hand: Node3D = null
 	if rig != null and rig.get("dm") != null and rig.dm.dwarf_rig != null:
 		hand = rig.dm.dwarf_rig.grip
@@ -1619,6 +1630,7 @@ func _bolt_glow(seconds: float) -> void:
 			bone = skel.find_bone("handslot.r")
 	var glow := RuneBolt.new()  # (only its looks: no setup, so it never flies)
 	glow.color = bolt_color()
+	glow.look = bolt_look()
 	glow.set_physics_process(false)
 	glow._build()
 	# Not a child of the hand (HitShapes would take it for part of the mace): it only follows the hand.
@@ -1663,6 +1675,15 @@ func _ring_warning(seconds: float, radius: float) -> void:
 	var t := ring.create_tween()
 	t.tween_property(mat, "albedo_color:a", 0.55, maxf(0.05, seconds)).set_ease(Tween.EASE_IN)
 	t.tween_callback(ring.queue_free)
+
+
+const POUR_PULL := 1.1  ## the last seconds of the Molten Pour's wind-up: he hauls on the chain (before: he walks to it)
+const POUR_STRIDE := 1.4  ## his stride to the chain, times his run speed
+
+
+## What it throws: "rune" (a glowing rune bolt) or "slag" (the Slag Thrower's lump of hot slag, F982).
+func bolt_look() -> String:
+	return String(data.get("bolt_look", "rune"))
 
 
 ## The colour of its rune bolts: `bolt_color` if it has one (the Vigil's amber runes), else its own colour.

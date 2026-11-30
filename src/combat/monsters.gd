@@ -8,6 +8,7 @@ class_name Monsters
 ## cloud = a spore cloud left when the attack lands: at "self", "target" or "between" them,
 ## radius m, time s, rate = poison buildup per second inside, dps = damage per second inside.
 
+const BOLT_SLAG := Color(1.0, 0.42, 0.12)  ## Emberdeep's hot slag glows deep orange (F982)
 const BOLT_AMBER := Color(1.0, 0.66, 0.3)  ## the Vigil of Orrin Stonejaw's temple runes glow amber (the Barrow's are pale blue)
 
 static var LIST := {
@@ -341,12 +342,17 @@ static var LIST := {
 				ring = 10.0, daze_after = 3.5, rest = 13.0}],
 		drops = []},
 	# Emberdeep Forge (owner, Nov 28, F982). The Slag Thrower: a skeleton smith that lobs glowing lumps of hot slag from
-	# far away. Step 1: it fights up close like the Rune Caller in Orrin's step 1 (its slag throw and own look are step 3).
+	# far away. Step 2b (Nov 30): from 4.5 to 13 m away a lump of slag glows and hisses in its hand, it throws, and the
+	# lump flies in a low arc to where you stood (RuneBolt look "slag"): step aside, roll, hide behind a pillar or hold
+	# up a shield. A hit burns (fire, burn build-up). Up close it still swipes with its tongs, so close in to beat it.
 	"slag_thrower": {name = "Slag Thrower", dungeon_only = true, rises = true, rise_near = 11.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 2,
 		size = 1.0, height = 1.45, hp = 90, armor = 0, stun = 50, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = -0.5, frost = 0.75, poison = 1.0, walk = 1.0, run = 2.6, pack = [1, 2], xp = 16,
 		no_push = true, color = Color(0.8, 0.55, 0.4), shape = "lost_miner", recover = 1.2,
-		attacks = [{name = "Tongs Swipe", anim = "1H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 12, type = "blunt", reach = 3.0, parry = "any", lunge = true, small_lunge = true, lunge_speed = 2.6, rest = 4.0, quiet_after = 3.5}],
+		bolt_color = BOLT_SLAG, bolt_look = "slag",
+		attacks = [{name = "Tongs Swipe", anim = "1H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 12, type = "blunt", reach = 3.0, parry = "any", lunge = true, small_lunge = true, lunge_speed = 2.6, rest = 4.0, quiet_after = 3.5},
+			{name = "Slag Lob", anim = "1H_Melee_Attack_Stab", tell = 1.0, damage = 10, type = "fire", reach = 13.0, min_reach = 4.5, parry = "any", shield_stops = true, rest = 3.4,
+				bolt = 9.0, buildup = {burn = 30.0}}],  # (9 m/s along the ground: over a second to fly 10 m)
 		drops = []},
 	# The Forge Guard (owner, F982): leads the pack in the Foreman's Office, a big Hollow Miner like the Vault Guard (not a boss).
 	"forge_guard": {name = "Forge Guard", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false,
@@ -356,9 +362,11 @@ static var LIST := {
 		attacks = [{name = "Hammer Crack", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 16, type = "blunt", reach = 2.2, parry = "any", knock = 2.5, rest = 4.0}],
 		drops = []},
 	# The Forge Foreman (owner, Nov 28, F982): Emberdeep's boss, a huge skeleton smith with a smith's hammer, a bit bigger
-	# than the Bell-Ringer. Step 1: the Pit Boss's moves (his Molten Pour, the chain pull that floods the Heart's floor
-	# grooves while you stand on the raised anvil blocks, and his own look are step 3). He holds the Forge Key
-	# (DungeonKeys.KEYS.key_forge) to the Forge Treasury.
+	# than the Bell-Ringer. The Pit Boss's moves (hammer sweep, hammer chop) and (step 2b, Nov 30) the Molten Pour: he
+	# strides to the great furnace's chain and hauls on it (a long wind-up, clanks and a hiss); glowing metal floods the
+	# Heart's floor for 6 s (MonsterManager.molten_pour): it burns hard but never kills at once; up on one of the 4 raised
+	# brick blocks you are safe. Then he stands dazed 4 s: hit him then. His own look is a later step. He holds the Forge
+	# Key (DungeonKeys.KEYS.key_forge) to the Forge Treasury.
 	"forge_foreman": {name = "The Forge Foreman", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 5, boss = true,
 		no_push = true, key = "key_forge", size = 1.3, height = 2.45, hp = 480, armor = 50, stun = 380, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = -0.25, frost = 0.5, poison = 1.0, walk = 1.3, run = 3.4, pack = [1, 1], xp = 110,
@@ -366,7 +374,9 @@ static var LIST := {
 		attacks = [{name = "Hammer Sweep", anim = "2H_Melee_Attack_Spin", warn_sound = "beetle_rumble", tell = 0.97, damage = 12, type = "blunt", reach = 2.3, rest = 9.0, parry = "shield", knockdown = false, knock = 2.0,
 			follow = {tell = 0.9, damage = 12, whirl_speed = 1.5, warn_sound = null, knock = 2.5, follow = {tell = 0.9, damage = 12, knock = 2.5,
 				follow = {tell = 0.9, damage = 20, knockdown = true, knock = 3.5}}}},
-			{name = "Hammer Chop", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 20, type = "blunt", reach = 2.7, parry = "any", knock = 2.5, rest = 5.0}],
+			{name = "Hammer Chop", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 20, type = "blunt", reach = 2.7, parry = "any", knock = 2.5, rest = 5.0},
+			{name = "Molten Pour", anim = "2H_Melee_Attack_Chop", warn_sound = "shell_clank", tell = 2.8, damage = 10, type = "fire", reach = 16.0, min_reach = 3.5, parry = "any",
+				pour = 6.0, daze_after = 4.0, rest = 18.0, buildup = {burn = 15.0}}],  # (10 a second while it glows)
 		drops = []},
 	# The Hammerfall Works (owner, Nov 28, F984). The Gearmaster: the gear galleries' mini boss, a big Rune Caller who
 	# throws spinning gear bolts. Step 1: the Rune Elder's moves (his gear bolts and own look are step 4). He holds the
