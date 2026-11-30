@@ -66,9 +66,9 @@ const MOVES := {
 		windup = 0.5, hold = 0.3, strike = 0.3, recover = 1.0, run = 2.2, run_max = 3.2, hurts = ["weapon"],
 		hit = 0.215, lands = Vector2(0.3, 1.8), shape = "lane", reach = 0.6, wide = 1.3, damage = 35, type = "pierce",
 		parry = "any", want = [2.0, 5.0]},
-	# He breaks into ghost bubbles, gathers RUSH_FROM m from you, then lunges at once (a short tell).
+	# He breaks into ghost dots, gathers RUSH_FROM m behind you, then lunges at once (a short tell).
 	"rush": {name = "Fade and Rush", phase = [Phase.RAGE], arms = "sword", anim = "sword_dash", peak = 0.16,
-		windup = 0.35, hold = 0.25, strike = 0.3, recover = 1.0, fade = 1.0, run = 2.2, run_max = 3.2, hurts = ["weapon"],
+		windup = 0.35, hold = 0.25, strike = 0.3, recover = 1.0, fade = 1.2, run = 2.2, run_max = 3.2, hurts = ["weapon"],
 		hit = 0.215, lands = Vector2(0.3, 1.8), shape = "lane", reach = 0.6, wide = 1.3, damage = 35, type = "pierce",
 		parry = "any",
 		want = [0.0, 30.0]},
@@ -78,7 +78,7 @@ const AXE_AT := 0.75  ## health share where he vanishes and comes back with the 
 const RAGE_AT := 0.25  ## ... and with the sword, in ghost rage
 const MIN_TELL := 0.5  ## no tell is ever shorter (design 8.2)
 const RUSH_EVERY := 0.08  ## phase 3: a Fade and Rush after every 8% of his health
-const RUSH_FROM := 4.0  ## m from you he gathers again
+const RUSH_FROM := 3.2  ## m behind you he gathers again (his lunge reaches you from there)
 const WALK := 2.2  ## m/s (phase 3: RAGE_WALK)
 const RAGE_WALK := 2.8
 const REST := 0.9  ## s he stands between attacks (after the recovery)
@@ -188,11 +188,12 @@ func order(what: String, me: Vector3, target: Vector3) -> Dictionary:
 	var o := {uid = _uid, what = what, phase = phase, pos = me, yaw = 0.0,
 		windup = float(m.windup), hold = float(m.hold), strike = float(m.strike), recover = float(m.recover),
 		fade = float(m.get("fade", 0.0))}
-	if what == "rush":  # (he gathers RUSH_FROM m from you, on the side he came from)
-		var back := (me - target) * Vector3(1, 0, 1)
-		back = back.normalized() if back.length() > 0.1 else Vector3.BACK
+	if what == "rush":  # (he gathers RUSH_FROM m BEHIND you: past you, on the far side from where he was;
+		# owner Nov 30: "he should appear behind you")
+		var on := (target - me) * Vector3(1, 0, 1)
+		on = on.normalized() if on.length() > 0.1 else Vector3.FORWARD
 		o.from = me
-		o.pos = target + back * RUSH_FROM
+		o.pos = target + on * RUSH_FROM
 	var dist := (target - Vector3(o.pos)) * Vector3(1, 0, 1)
 	if what == "charge":  # (he runs right up to you and his shield goes 1 m past you, never more than run_max)
 		o.run = clampf(dist.length() + 1.0 - float(m.lands.y), 3.0, float(m.run_max))

@@ -213,6 +213,8 @@ def sword():
 		slab("z", 0.39, 1.12, (sx * 0.078, 0), (sx * 0.059, 0), (0.024, 0.022), (0.02, 0.016), iron("c"), chip=0.002, seed=57 + sx)
 	slab("z", 0.39, 1.25, (0, 0), (0, 0), (0.028, 0.056), (0.012, 0.04), iron("b"), chip=0.003, seed=60)  # the ridge
 	kit.box((0.19, 0.06, 0.05), (0, 0, 0.4), trim(), bevel=0.01, wobble=0.003)  # (a bronze collar where it meets the guard)
+	# Nov 30 (owner, play test): "his sword definitely needs to be a lot bigger": the whole sword 1.6x.
+	scale_all(1.6)
 
 
 BUILD = {"ironking_warhammer": warhammer, "ironking_shield": shield, "ironking_greataxe": greataxe, "ironking_sword": sword}

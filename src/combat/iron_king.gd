@@ -41,6 +41,7 @@ const SHIELD_TILT := 0.45  ## rad (about 26 degrees), round the grip bar
 ## The Greataxe Spin is the dwarf's own spin, and at his size it swept 1.1-1.9 m up: right over a dwarf's head
 ## (a dwarf's head is about 0.9 m up). So through the sweep he tips the axe this far down round his hand (rad, 12 deg: the sweep then passes about 0.9 m up).
 const SPIN_DIP := 0.21
+const HAMMER_STUB := 0.12  ## m more of the warhammer's handle below his fist (over the dwarf's stub x his size)
 const PADDED := "res://assets/textures/armor/kingapron_col.png"  ## his padded leather under the armour
 const MAIL := "res://assets/textures/armor/kingmail_col.png"  ## his chainmail skirt under the thigh plates (tools/art/make_king_mail.py)
 const MAIL_NRM := "res://assets/textures/armor/kingmail_nrm.png"
@@ -48,6 +49,7 @@ const PADDED_GLOW := 1.2  ## how much the padded leather lights itself (so it ne
 ## The moves' base length (s): IronKing.play sets each stage's speed from it (the move's progress 0..1 through
 ## the wind-up, the hold, the blow at 0.40 and the recovery, IronKingBrain.MOVES' seconds).
 const BASE := 1.0
+const BASH_STEP_ON := 0.35  ## s into the recovery the Shield Bash's step still slides on (eases to a stop)
 const HOLD_CREEP := 0.015  ## how far the move still creeps on while he holds the wind-up (so it never looks frozen)
 const TREMBLE := 0.012  ## m (x his size) he shakes while he holds it: the weight of the blow to come
 const SHIELD_MOVES := ["bash", "charge"]  ## the shield glows for these, the weapon for the rest
@@ -98,6 +100,8 @@ func _dress() -> void:
 	for mi: MeshInstance3D in dm.find_children("*", "MeshInstance3D", true, false):
 		before[mi] = true
 	dm.dwarf_rig.set_wear(WEAR)
+	if dm.dwarf_rig.fist:  # (his hands are 2x a dwarf's: the room on the handles too)
+		dm.dwarf_rig.fist.grip_scale = SIZE
 	var ghost := _ghost_mat(0.2)
 	for mi: MeshInstance3D in dm.find_children("*", "MeshInstance3D", true, false):
 		if dm.dwarf_rig.grip.is_ancestor_of(mi) or dm.dwarf_rig.shield_grip.is_ancestor_of(mi) or not mi.visible:
@@ -255,6 +259,8 @@ func arm(which: String) -> void:
 	if dm.dwarf_rig == null:
 		return
 	dm.set_held(ARMS[which][0])
+	if dm.dwarf_rig.fist:  # (owner Nov 30: "he's holding it by the tip": a bit of the handle shows below his fist)
+		dm.dwarf_rig.fist.stub_more = HAMMER_STUB if which == "shield" else 0.0
 	dm.set_shield(SHIELD if which == "shield" else "")
 	_iron_weapons.call_deferred()
 
@@ -313,7 +319,8 @@ func play(o: Dictionary) -> void:
 		return
 	_o = o
 	global_position = o.pos if o.what != "rush" else o.get("from", o.pos)
-	rotation.y = float(o.yaw)
+	if o.what != "rush":  # (the rush turns once he is gone: IronKingFade)
+		rotation.y = float(o.yaw)
 	busy = IronKingBrain.length(o)
 	if o.what == "phase":
 		_change_phase(o)
@@ -340,8 +347,7 @@ func _begin(s: Stage, seconds: float) -> void:
 			dm.swinging = true
 			_start_move(String(m.anim))
 			_rate(float(m.peak), seconds)
-			var tell := IronKingBrain.tell(_o)
-			marks.show_marker(IronKingBrain.marker(_o), tell + float(_o.strike))
+			var tell := IronKingBrain.tell(_o)  # (no floor shapes: owner Nov 30, "we can do without it")
 			_glow_t = tell + float(_o.strike)
 			_glow_len = _glow_t
 			Sfx.play("warn_ghost", global_position + Vector3.UP * 2.0, 2.0, 0.7)  # (lower: he is big)
@@ -364,7 +370,6 @@ func _begin(s: Stage, seconds: float) -> void:
 			_blow += 1
 			_start_move(String(m.anim))
 			_rate(float(m.peak) + HOLD_CREEP, seconds)
-			marks.show_marker(IronKingBrain.marker(_o), seconds + float(_o.strike))
 			_glow_t = seconds + float(_o.strike)
 			_glow_len = _glow_t
 			Sfx.play("warn_ghost_sting", global_position + Vector3.UP * 2.0, 0.0, 0.9)
@@ -386,7 +391,10 @@ func _start_move(anim: String) -> void:
 		"great_spin": rig.attack(BASE, true, "axe_2h")
 		"dash": rig.play_full("b/Shield_Dash", BASE)
 		"slash": rig.attack(BASE, false, "sword", _blow)  # (the dwarf's own sword combo: hit 1, then hit 2)
-		"sword_dash": rig.play_full("b/Sword_Dash", BASE)
+		# (the lunge: an upright one-arm thrust on his upper body, his legs stepping it forward (walk()), the blade
+		# aimed at a dwarf's chest where he lands (_aim_sword); owner Nov 30: Sword_Dash "bends too much, kneeling,
+		# you can't see his hands, his feet are weird")
+		"sword_dash": rig.play_upper("stab", BASE)
 
 
 ## This stage moves the clip on by `share` (of BASE) in `seconds`.
@@ -408,39 +416,36 @@ func _land() -> void:
 		marks.fire_ring(at, IronKingBrain.RING_RADIUS, IronKingBrain.RING_TIME)
 
 
-## The Fade and Rush (phase 3): he breaks into ghost dots, they fly to `to`, he gathers there (the dungeon ghosts' fade).
+## The Fade and Rush (phase 3): he dissolves into tiny ghost dots, they fly to `to` (behind you) and he gathers there
+## out of them (IronKingFade; owner Nov 30: "like ghosts").
+var fading: IronKingFade  ## the dissolve playing now (the 3D page records it)
+
+
 func _fade_to(to: Vector3, seconds: float) -> void:
-	Ghost._dots(get_parent(), global_position, to, dm, true)
 	Sfx.play("ghost_notice", global_position + Vector3.UP, 2.0, 0.7)
-	var t := create_tween()
-	t.tween_interval(seconds * 0.25)
-	t.tween_callback(func() -> void: dm.visible = false)
-	t.tween_interval(seconds * 0.5)
-	t.tween_callback(func() -> void:
+	var yaw := float(_o.yaw)
+	fading = IronKingFade.play(self, to, yaw, seconds, func() -> void:
 		global_position = to
-		dm.visible = true)
+		rotation.y = yaw)
 
 
-## The phase changes (no harm meanwhile; owner Nov 29): he melts into ghost bubbles, they fly off, and he gathers
-## again somewhere else (the order's `to`) holding his next weapon: 2 = the greataxe, 3 = the sword, in ghost rage.
+## The phase changes (no harm meanwhile; owner Nov 29): he dissolves into tiny ghost dots, they fly off, and he gathers
+## out of them somewhere else (the order's `to`) holding his next weapon: 2 = the greataxe, 3 = the sword, in ghost
+## rage (owner Nov 30: "he just disappears and appears, not like a ghost": IronKingFade).
 func _change_phase(o: Dictionary) -> void:
 	stage = Stage.NONE
 	var p := int(o.phase)
 	changed_phase.emit(p)
 	var to: Vector3 = o.get("to", global_position)
-	var secs := IronKingBrain.CHANGE_TIME * 0.7
-	Ghost._dots(get_parent(), global_position, to, dm, true)
+	var yaw := float(o.yaw)
 	Sfx.play("ghost_notice", global_position + Vector3.UP, 3.0, 0.6)
-	var t := create_tween()
-	t.tween_interval(secs * 0.25)
-	t.tween_callback(func() -> void:
-		dm.visible = false)
-	t.tween_interval(secs * 0.5)
-	t.tween_callback(func() -> void:
+	fading = IronKingFade.play(self, to, yaw, IronKingBrain.CHANGE_TIME * 0.75, func() -> void:
 		global_position = to
-		rotation.y = float(o.yaw)
-		dm.visible = true
-		arm("sword" if p == IronKingBrain.Phase.RAGE else "axe")  # (once seen: his hit box is measured on what shows)
+		rotation.y = yaw)
+	var t := create_tween()
+	t.tween_interval(IronKingBrain.CHANGE_TIME * 0.75 * (IronKingFade.OUT + IronKingFade.FLY) + 0.05)
+	t.tween_callback(func() -> void:  # (as he starts to show again: his hit box is measured on what shows)
+		arm("sword" if p == IronKingBrain.Phase.RAGE else "axe")
 		Sfx.play("clink", global_position + Vector3.UP * 2.0, 2.0, 0.6)
 		if p == IronKingBrain.Phase.RAGE:
 			_rage())
@@ -470,6 +475,7 @@ func revive() -> void:
 func _process(delta: float) -> void:
 	busy = maxf(0.0, busy - delta)
 	_dip_axe()
+	_face_shield()
 	_keep_feet_up(delta)
 	if _glow and _glow.is_inside_tree() and dm.dwarf_rig:
 		_glow.global_position = dm.dwarf_rig.grip.global_transform * Vector3(0, 0.6, 0)
@@ -490,9 +496,15 @@ func _process(delta: float) -> void:
 	match stage:
 		Stage.HOLD:  # shaking with the weight of the blow to come
 			dm.position = Vector3(randf_range(-1, 1) * TREMBLE, dm.position.y, randf_range(-1, 1) * TREMBLE)
-		Stage.STRIKE:
+		Stage.STRIKE, Stage.RECOVER:
 			if _o.has("run"):  # the charge, the lunge, the bash's step: straight on the way he faces
-				var k := clampf(1.0 - _left / maxf(float(_o.strike), 0.01), 0.0, 1.0)
+				var strike := float(_o.strike)
+				var t := strike - _left if stage == Stage.STRIKE else strike + float(_o.recover) - _left
+				var bash := String(_o.what) == "bash"
+				# (the bash's step: fast at first, then it slows and settles into the recovery; owner Nov 30: 1 m in
+				# 0.2 s "teleports, not walking")
+				var u := clampf(t / maxf(strike + (BASH_STEP_ON if bash else 0.0), 0.01), 0.0, 1.0)
+				var k := 1.0 - pow(1.0 - u, 3.0) if bash else u
 				global_position = _run_from + IronKingBrain.forward(_o) * float(_o.run) * k
 	if _judge > 0.0:
 		_judge -= delta
@@ -552,9 +564,49 @@ func _keep_feet_up(delta: float) -> void:
 	low -= global_position.y + dm.position.y * SIZE  # (where the foot would be without our lift)
 	if stage == Stage.NONE and busy <= 0.0:
 		_foot_rest = low if _foot_rest == INF else minf(low, _foot_rest + delta * 0.5)  # (down at once, up slowly: a step's raised foot never counts)
-	var whole: bool = stage != Stage.NONE and IronKingBrain.MOVES.get(_o.get("what", ""), {}).get("anim", "") in ["dash", "sword_dash"]
+	var whole: bool = stage != Stage.NONE and IronKingBrain.MOVES.get(_o.get("what", ""), {}).get("anim", "") == "dash"
 	var lift := maxf(0.0, _foot_rest - low) if _foot_rest < INF and whole else 0.0  # (the swings only tip a foot)
 	dm.position.y = lift / SIZE
+
+
+var _shield_node: Node3D
+var _shield_base := Transform3D.IDENTITY
+
+
+## The Shield Charge (owner Nov 30: "his shield is sideways when he's doing the charge"): the dash clip holds it out
+## to his side (where it hangs when he stands). Through the charge it turns round its grip bar until its face looks
+## the way he runs: in through the wind-up, held through the blow, back through the recovery. (Its hit box rides on
+## its model, so it turns too.)
+func _face_shield() -> void:
+	var k := 0.0
+	if String(_o.get("what", "")) == "charge":
+		match stage:
+			Stage.WINDUP: k = 1.0 - _left / maxf(float(_o.windup), 0.01)
+			Stage.HOLD, Stage.STRIKE: k = 1.0
+			Stage.RECOVER: k = _left / maxf(float(_o.recover), 0.01)
+	k = ease(clampf(k, 0.0, 1.0), -2.0)
+	if _shield_node and not is_instance_valid(_shield_node):
+		_shield_node = null
+	if k <= 0.0:
+		if _shield_node:
+			_shield_node.transform = _shield_base
+			_shield_node = null
+		return
+	if _shield_node == null:
+		for n: Node in dm.dwarf_rig.shield_grip.find_children("*", "Node3D", true, false):
+			if n.has_meta("king_own") and (n as Node3D).visible:
+				_shield_node = n
+				_shield_base = _shield_node.transform
+				break
+		if _shield_node == null:
+			return
+	_shield_node.transform = _shield_base
+	var g := _shield_node.global_transform
+	var face := g.basis.z.normalized()  # (his shield's painted front: +Z of its model)
+	var want := IronKingBrain.forward(_o)
+	var turn := Quaternion(face, want.normalized())
+	g.basis = Basis(Quaternion.IDENTITY.slerp(turn, k)) * g.basis
+	_shield_node.global_transform = g
 
 
 var _dip_node: Node3D
@@ -565,7 +617,9 @@ var _dip_base := Transform3D.IDENTITY
 ## hand (eases in through the first part of the blow, back up through the recovery).
 func _dip_axe() -> void:
 	var what := String(_o.get("what", ""))
-	var axe: bool = stage != Stage.NONE and IronKingBrain.MOVES.get(what, {}).get("anim", "") in ["great_chop", "great_spin"]
+	var anim: String = IronKingBrain.MOVES.get(what, {}).get("anim", "")
+	var sword := anim in ["slash", "sword_dash"]
+	var axe: bool = stage != Stage.NONE and (anim in ["great_chop", "great_spin"] or sword)
 	var k := 0.0
 	if what == "spin":
 		match stage:
@@ -595,7 +649,88 @@ func _dip_axe() -> void:
 		var axis := d.cross(Vector3.UP)
 		if axis.length() > 0.1:
 			_turn_axe(axis.normalized(), -SPIN_DIP * ease(k, -2.0), hand)
-	_clear_head(wp, hand)
+	if what == "spin" and stage == Stage.RECOVER:
+		_flat_blades(wp, hand)
+	if what == "spin" and stage == Stage.RECOVER:
+		_flat_axe(wp, hand)
+	if anim == "sword_dash":
+		_aim_sword(wp, hand)
+	_clear_head(wp, hand, sword)
+
+
+## The Spin's end (owner Nov 30: "at the very end, for a brief moment, his axe is facing the wrong way"): coming out
+## of the sweep the clip turns the head a quarter round the haft while the haft still lies level in front of him, so
+## the blades stood on end, edges up and down. So while the haft is low, the head rolls round it to keep its blades
+## flat (edges out the way it swept); as he lifts the haft the clip's own turn comes back, and it is gone at the end.
+func _flat_blades(wp: HitShapes.Part, hand: Vector3) -> void:
+	var haft := _axe_tip(wp) - hand
+	if haft.length() < 0.1:
+		return
+	haft = haft.normalized()
+	var w := (1.0 - absf(haft.y)) * clampf(_left / maxf(float(_o.recover) * 0.4, 0.01), 0.0, 1.0)
+	var face := _dip_node.global_basis.z  # (the blades' flat side: the model's +Z; haft +Y, blades out along X)
+	face = (face - haft * face.dot(haft)).normalized()
+	var up := Vector3.UP - haft * haft.y
+	if up.length() < 0.05 or w <= 0.0:
+		return
+	up = up.normalized() * signf(face.dot(Vector3.UP) + 0.0001)
+	_turn_axe(haft, face.signed_angle_to(up, haft) * w, hand)
+
+
+## The Spin's follow-through (owner Nov 30: "at the very end of the spin, for a brief moment, his axe is facing the
+## wrong way"): the clip turns the head a quarter round the haft while the haft still lies level in front of him, so
+## the blades stood on edge, pointing up and down. Now, while the haft is level, the head rolls round it to keep its
+## blades flat (edges out front), letting go as he lifts the haft again and through the end of the recovery.
+func _flat_axe(wp: HitShapes.Part, hand: Vector3) -> void:
+	var h := _axe_tip(wp) - hand
+	if h.length() < 0.1:
+		return
+	h = h.normalized()
+	var w := clampf((1.0 - absf(h.y)) * 1.5, 0.0, 1.0) * clampf(_left / maxf(float(_o.recover) * 0.4, 0.01), 0.0, 1.0)
+	if w <= 0.0:
+		return
+	# (the model: blades along its X; of the other two, the one along the haft is the haft, the last is the blades' face)
+	var b := _dip_node.global_basis.orthonormalized()
+	var face := b.z if absf(b.y.dot(h)) > absf(b.z.dot(h)) else b.y
+	face = (face - h * face.dot(h)).normalized()
+	var up := Vector3.UP - h * h.y
+	if up.length() < 0.05:
+		return
+	up = up.normalized()
+	if face.dot(up) < 0.0:  # (a double-bit head looks the same either way up)
+		up = -up
+	_turn_axe(h, face.signed_angle_to(up, h) * w, hand)
+
+
+## The Lunge (owner Nov 30: in the whole-body dash "he bends too much, kneeling, you can't see his hands, his feet are
+## weird"): now a straight punch (the spear's thrust) on his upper body, his legs stepping it, and the blade turned
+## round his hand to point at where the blow lands, at a dwarf's chest height (he is twice as tall: he stabs down):
+## in through the wind-up, held through the blow, back after.
+const THRUST_AT := 0.9  ## m above the floor: a dwarf's chest
+
+
+func _aim_sword(wp: HitShapes.Part, hand: Vector3) -> void:
+	var k := 0.0
+	match stage:
+		Stage.WINDUP: k = 1.0 - _left / maxf(float(_o.windup), 0.01)
+		Stage.HOLD, Stage.STRIKE: k = 1.0
+		Stage.RECOVER: k = _left / maxf(float(_o.recover), 0.01)
+	k = ease(clampf(k, 0.0, 1.0), -2.0)
+	if k <= 0.0:
+		return
+	var d := (_axe_tip(wp) - hand).normalized()
+	var aim := IronKingBrain.aim(_o)
+	var spot: Vector3 = (_o.pos as Vector3) + (aim.dir as Vector3) * float(aim.far)
+	spot.y = global_position.y + THRUST_AT
+	var flat := (spot - hand) * Vector3(1, 0, 1)
+	var ahead := IronKingBrain.forward(_o)
+	if flat.dot(ahead) < 0.8:  # (he is already on it: point ahead and down)
+		spot = hand + ahead * 0.8 + Vector3.DOWN * maxf(0.0, hand.y - spot.y)
+	var want := (spot - hand).normalized()
+	var turn := Quaternion(d, want).slerp(Quaternion.IDENTITY, 1.0 - k)
+	var axis := turn.get_axis()
+	if axis.is_finite() and absf(turn.get_angle()) > 0.001:
+		_turn_axe(axis.normalized(), turn.get_angle(), hand)
 
 
 ## Where the axe's head is now (world).
@@ -614,7 +749,13 @@ func _turn_axe(axis: Vector3, angle: float, hand: Vector3) -> void:
 const HAFT := 0.12  ## m (world): half the haft's thickness and a little room, outside his head bubble
 
 
-func _clear_head(wp: HitShapes.Part, hand: Vector3) -> void:
+## The sword (owner Nov 30: "on the second slash his sword is literally in his body, the tip shows behind his head"):
+## the dwarf's backhand brings the blade back across his own chest, and his big sword is long enough to go through
+## him. So for the sword the whole blade (hand to point) keeps out of his head, neck and body too.
+const BLADE := 0.1  ## m (world): half the blade's width and a little room, outside his body bubble
+
+
+func _clear_head(wp: HitShapes.Part, hand: Vector3, sword := false) -> void:
 	var hp := dm.hit_shapes.get_part("head") if dm.hit_shapes else null
 	var bp := dm.hit_shapes.get_part("body") if dm.hit_shapes else null
 	if hp == null or bp == null or not hp.read or not bp.read:
@@ -624,8 +765,15 @@ func _clear_head(wp: HitShapes.Part, hand: Vector3) -> void:
 	var chest_top := bp.pa + (bp.pb - bp.pa) * bp.tb
 	var spots := [head_at, head_at.lerp(chest_top, 0.5)]
 	var clear := [hp.r + HAFT, hp.r * 0.8 + HAFT]
-	for _try in 2:  # (once more: after tipping away from the neck it may still be near the head)
+	if sword:
+		var hips := bp.pa + (bp.pb - bp.pa) * bp.ta
+		for i in 4:
+			spots.append(hips.lerp(chest_top, (i + 0.5) / 4.0))
+			clear.append(bp.r + BLADE)
+	for _try in (4 if sword else 2):  # (once more: after tipping away from the neck it may still be near the head)
 		var tip := _axe_tip(wp)
+		if sword:  # (the hit box's middle: the point is as far again)
+			tip = hand + (tip - hand) * 2.0
 		var d := tip - hand
 		var length := d.length()
 		if length < 0.1:
@@ -653,6 +801,9 @@ func _clear_head(wp: HitShapes.Part, hand: Vector3) -> void:
 
 ## Walking and standing (the dwarf's own walk, played at his speed: m/s in the world).
 func walk(speed: float) -> void:
+	if stage in [Stage.STRIKE, Stage.RECOVER] and _o.has("run") and String(_o.what) in ["lunge", "rush"]:
+		# (the lunge's legs step him forward through the blow, then settle)
+		speed = float(_o.run) / maxf(float(_o.strike), 0.01) if stage == Stage.STRIKE else 0.0
 	if dm.dwarf_rig:
 		dm.set_motion(speed / SIZE, true, false)
 		dm.set_pose(false, false, weapons == "shield" and busy <= 0.0)

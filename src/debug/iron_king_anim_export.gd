@@ -4,7 +4,7 @@ extends Node
 ## ("I want to turn him around in 3D and press a button so he does any attack", Nov 29). Dev only:
 ##   ... -- claude=ironking_anim ironking ironanim=<folder>   (best with --fixed-fps 30: every frame = 1/30 s)
 ## Like tools/asset_forge/dwarf_moves_export.gd it records the real game frame by frame: every bone, every stiff
-## piece (weapons), when each piece shows, his glow lights and each blow's floor warning.
+## piece (weapons), when each piece shows, his glow lights, phase 3's fire ring and the ghost dissolve (fade + dots).
 ## Out: <folder>/iron_king_moves.gltf (+ .bin + textures) and <folder>/iron_king_moves.json (the page's extras).
 
 const FPS := 30.0
@@ -64,6 +64,8 @@ func _record(c: Array) -> Dictionary:
 	king.play(o)
 	var secs := IronKingBrain.length(o) + TAIL
 	var frames := []
+	var fades := []  # (the ghost dissolve: how see-through he is each frame, and its dots' plan: IronKingFade)
+	var dissolve := {}
 	var n := int(ceil(secs * FPS))
 	for f in n:
 		# (right after the skeleton's modifiers ran: outside that moment the bones read back without the foot
@@ -72,27 +74,37 @@ func _record(c: Array) -> Dictionary:
 		if king.busy <= 0.0:
 			king.walk(0.0)
 		frames.append(_sample())
-	var info := {name = c[0], label = c[3], frames = frames, length = n / FPS}
+		var fd: IronKingFade = king.fading if is_instance_valid(king.fading) else null
+		fades.append(snappedf(fd.fade, 0.01) if fd else 0.0)
+		if fd and dissolve.is_empty():
+			dissolve = _dissolve(fd, f)
+	var info := {name = c[0], label = c[3], frames = frames, length = n / FPS, fades = fades}
+	if not dissolve.is_empty():
+		info.dissolve = dissolve
 	var oo := {}
 	for k in ["what", "phase", "windup", "hold", "strike", "recover", "fade", "rings", "yaw", "combo", "gap", "run"]:
 		if o.has(k):
 			oo[k] = o[k]
 	info.order = oo
 	if c[1] != "phase":
-		var mk := IronKingBrain.marker(o)
-		var m2 := {}
-		for k in mk:
-			var v = mk[k]
-			if v is Vector3:
-				var l: Vector3 = _k0.affine_inverse() * v
-				v = [l.x, l.y, l.z]
-			elif v is Vector2:
-				v = [v.x, v.y]
-			m2[k] = v
-		info.marker = m2
 		var rs: Vector3 = _k0.affine_inverse() * IronKingBrain.ring_spot(o)
 		info.ring = [rs.x, rs.z, IronKingBrain.RING_RADIUS, IronKingBrain.RING_TIME]
 	return info
+
+
+## The dissolve's dots for the page (IronKingFade.plan, in the file's metres): it replays them with the same curves.
+## `frame` = the frame it was first seen (it started a moment before: `at` = its time then).
+func _dissolve(fd: IronKingFade, frame: int) -> Dictionary:
+	var o := _k0.origin
+	var dots := []
+	for d: Array in fd.plan.dots:
+		var e := d.duplicate()
+		for j in 4:
+			e[j * 3] = snappedf(float(e[j * 3]) - o.x, 0.001)
+			e[j * 3 + 1] = snappedf(float(e[j * 3 + 1]) - o.y, 0.001)
+			e[j * 3 + 2] = snappedf(float(e[j * 3 + 2]) - o.z, 0.001)
+		dots.append(e)
+	return {frame = frame, secs = fd.secs, dots = dots, color = [IronKingFade.COLOR.r, IronKingFade.COLOR.g, IronKingFade.COLOR.b]}
 
 
 ## One frame: every skeleton's place and bone poses, every stiff piece's place, what shows, the glow lights.
@@ -214,9 +226,10 @@ func _export() -> void:
 		var lights := []
 		for fr: Dictionary in c.frames:
 			lights.append(fr.lights)
-		var e := {name = c.name, label = c.label, length = c.length, order = c.order, vis = vis, lights = lights}
-		if c.has("marker"):
-			e.marker = c.marker
+		var e := {name = c.name, label = c.label, length = c.length, order = c.order, vis = vis, lights = lights, fades = c.fades}
+		if c.has("dissolve"):
+			e.dissolve = c.dissolve
+		if c.has("ring"):  # (no floor shapes any more, owner Nov 30: only phase 3's fire ring)
 			e.ring = c.ring
 		extras.clips.append(e)
 	var player := AnimationPlayer.new()

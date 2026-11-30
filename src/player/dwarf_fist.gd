@@ -76,6 +76,11 @@ const ELBOW_OUT := Vector3(0.8, 0.5, 0.2)  ## where the great weapons' elbows po
 const ELBOW_OWN := 0.6  ## share of the move's own elbow bend kept (the rest: ELBOW_OUT)
 const GAP_MOST := 0.75  ## m: the furthest up the handle the right fist goes (below the head)
 const MIN_GAP := 0.07  ## m: the closest the fists come (the slam: the right hand slides down to the left)
+## Someone bigger than a dwarf (the Iron King, 2x, F981 owner Nov 30: "he holds the hammer by the tip", "his hands
+## are too close on the axe"): STUB, GAP, MIN_GAP and GAP_MOST are a dwarf's metres, so they grow by this much,
+## and a one-handed handle shows `stub_more` m more below his fist.
+var grip_scale := 1.0
+var stub_more := 0.0
 var two_hand := 0.0  ## 1 = both hands on a great weapon this frame
 var left_gap := 0.0  ## m between the fists' middles this frame
 var left_miss := 0.0  ## how far the left fist ended from its key-pose spot this frame (m)
@@ -250,7 +255,7 @@ func _hold(sk: Skeleton3D) -> void:
 		if rig.tool_look == "spear":  # (the spear is held a third of the way up its shaft: ToolModels)
 			at = fist_center - want.basis * off
 		else:  # the handle's end a small stub past the little finger
-			at = fist_center - fist_axis * (fist_half + STUB) - want.basis * (off + ax * float(handle[1]))
+			at = fist_center - fist_axis * (fist_half + STUB * grip_scale + stub_more) - want.basis * (off + ax * float(handle[1]))
 	rig.grip.transform = (hand_world * socket.transform).affine_inverse() * Transform3D(want.basis, at)
 
 
@@ -294,7 +299,7 @@ func _great_hold(sk: Skeleton3D, delta: float) -> void:
 	var D := (sk_world.basis * (p.handle as Vector3)).normalized()
 	# the right collarbone reaches toward where the right fist will go (his arms are short)
 	_measure(sk, "_l")
-	_reach_shoulder(sk, "_r", left_center + D * DwarfGreatSwing.GAP)
+	_reach_shoulder(sk, "_r", left_center + D * DwarfGreatSwing.GAP * grip_scale)
 	# the hands turn first (the handle through each fist): then it's known where each wrist must go for its fist
 	var arms := _arms(sk, D)
 	var L := left_center
@@ -326,8 +331,8 @@ func _great_hold(sk: Skeleton3D, delta: float) -> void:
 	var w: Vector3 = L - ar[5] - ar[3]
 	var wd := w.dot(D)
 	var disc := wd * wd - w.length_squared() + float(ar[4]) * float(ar[4])
-	var s: float = clampf(DwarfGreatSwing.GAP, -wd - sqrt(disc), -wd + sqrt(disc)) if disc >= 0.0 else -wd
-	s = clampf(s, MIN_GAP, GAP_MOST)
+	var s: float = clampf(DwarfGreatSwing.GAP * grip_scale, -wd - sqrt(disc), -wd + sqrt(disc)) if disc >= 0.0 else -wd
+	s = clampf(s, MIN_GAP * grip_scale, GAP_MOST * grip_scale)
 	var R := L + D * s
 	for side in ["_r", "_l"]:
 		var arm: Array = arms[side]
@@ -348,7 +353,7 @@ func _great_hold(sk: Skeleton3D, delta: float) -> void:
 	target_l = L
 	target_r = R
 	wrist_turn = 0.0
-	_lay_weapon(sk, sk_world.basis * (p.edge as Vector3), dir, fist_half + STUB, -rb.z)
+	_lay_weapon(sk, sk_world.basis * (p.edge as Vector3), dir, fist_half + STUB * grip_scale, -rb.z)
 
 
 ## The move's bone turns (whole-skeleton space, parents first). `legs` 0..1: how much the legs and hips take theirs
@@ -551,7 +556,7 @@ func _keep_out(sk: Skeleton3D, L: Vector3, D: Vector3, arm: Array, right: Array)
 	for _r in KEEP_ROUNDS:
 		var worst := Vector3.ZERO
 		var worst_at := 0.0
-		var a := L - D * (fist_half + STUB)
+		var a := L - D * (fist_half + STUB * grip_scale)
 		for ball: Array in balls:
 			var c: Vector3 = ball[0]
 			var along := clampf((c - a).dot(D), 0.0, HANDLE_ROOM)
@@ -562,7 +567,7 @@ func _keep_out(sk: Skeleton3D, L: Vector3, D: Vector3, arm: Array, right: Array)
 			var out := (q - c).normalized() if q.distance_to(c) > 1e-3 else -rig.global_basis.z
 			if need > worst.length():
 				worst = out * (need + 0.005)
-				worst_at = along - (fist_half + STUB)  # (how far up the handle from the left fist)
+				worst_at = along - (fist_half + STUB * grip_scale)  # (how far up the handle from the left fist)
 		if worst == Vector3.ZERO:
 			break
 		var sh: Vector3 = arm[3]

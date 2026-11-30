@@ -47,6 +47,8 @@ func _ready() -> void:
 			_back = true
 		if a.begins_with("ironanim="):
 			_anim = a.trim_prefix("ironanim=")
+		if a.begins_with("ironhealth="):  # (robots: start lower down, e.g. ironhealth=0.4 = the sword phase)
+			_brain.health = float(a.trim_prefix("ironhealth="))
 	_run.call_deferred()
 
 
@@ -91,7 +93,7 @@ func _run() -> void:
 	_sign.modulate = Color(0.75, 1.0, 0.8)
 	_sign.no_depth_test = true
 	add_child(_sign)
-	_main.hud.show_toast("The Iron King's fight (no harm yet). Watch the green shape on the floor: when it fills up, the blow lands. Get out of it!", 9.0)
+	_main.hud.show_toast("The Iron King's fight (no harm yet). Watch his wind-up, then get out of the way before the blow lands!", 9.0)
 	print("IRON_KING_SHOW ready")
 	if _export != "":
 		_save_3d.call_deferred()
@@ -165,9 +167,9 @@ func _process(delta: float) -> void:
 	# (the moves test plays the host: in the real fight the host's brain sends these orders to everyone)
 	if _cam and _shots != "":
 		var k := _king.global_transform.basis.orthonormalized()
-		var side := (k.z * 4.5 + k.x * 1.2) if _back else (k.x * 4.5 - k.z * 1.5)
-		_cam.global_position = _king.global_position + side + Vector3.UP * 2.6
-		_cam.look_at(_king.global_position + Vector3.UP * 2.0)
+		var side := (k.z * 7.5 + k.x * 2.0) if _back else (k.x * 7.5 - k.z * 2.5)  # (he is twice a dwarf's size)
+		_cam.global_position = _king.global_position + side + Vector3.UP * 2.4
+		_cam.look_at(_king.global_position + Vector3.UP * 1.5)
 	var o := _brain.think(delta, _king.global_position, me)
 	if not o.is_empty():
 		_king.play(o)
@@ -178,6 +180,8 @@ func _process(delta: float) -> void:
 			_brain.health -= DROP[_brain.phase]  # (pretend you hit him back: the phases come round)
 			if _shots != "":
 				_snap(o)
+		elif _shots != "":
+			_snap_fade("%02d_phase" % _count, IronKingBrain.CHANGE_TIME * 0.75)
 		if _movie:
 			print("IRON_MOVIE %s %d" % [o.what, Engine.get_frames_drawn()])
 		return
@@ -237,12 +241,18 @@ func _face(dir: Vector3, delta: float) -> void:
 func _snap(o: Dictionary) -> void:
 	var n := _count
 	var f := float(o.get("fade", 0.0))
+	if f > 0.0:
+		_snap_fade("%02d_%s" % [n, o.what], f)
 	await get_tree().create_timer(f + float(o.windup) * 0.7).timeout
 	_save("%02d_%s_a_windup.png" % [n, o.what])
 	await get_tree().create_timer(float(o.windup) * 0.3 + float(o.hold) * 0.8).timeout
 	_save("%02d_%s_b_hold.png" % [n, o.what])
 	await get_tree().create_timer(float(o.hold) * 0.2 + float(o.strike)).timeout
 	_save("%02d_%s_c_blow.png" % [n, o.what])
+	if o.what == "spin":  # (owner Nov 30: "at the very end of the spin his axe faces the wrong way")
+		for i in 4:
+			await get_tree().create_timer(0.12).timeout
+			_save("%02d_%s_d_after%d.png" % [n, o.what, i])
 
 
 func _save(file: String) -> void:
@@ -277,3 +287,12 @@ func _build_floor() -> void:
 	body.add_child(sun)
 	add_child(body)
 	body.global_position = ORIGIN
+
+
+## Robots: the ghost dissolve (IronKingFade): going, gone (the dots flying), gathering again.
+func _snap_fade(file: String, secs: float) -> void:
+	var at := 0.0
+	for share: float in [0.22, 0.5, 0.82]:
+		await get_tree().create_timer(secs * share - at).timeout
+		at = secs * share
+		_save("%s_fade%d.png" % [file, roundi(share * 100.0)])
