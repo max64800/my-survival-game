@@ -17,6 +17,8 @@ const STEP_MOST := 0.35  ## rad one push may turn the arm
 const EASE := 0.85  ## share of last frame's push kept as this frame's start
 const ELBOW_SHARE := 0.4  ## of the lunge's bend: the elbow's part (the wrist does the rest)
 const WRIST_MOST := 1.6  ## rad the lunge bends his arm at most
+const SHOULDER_MOST := 0.9  ## rad the lunge lowers his arm at most (step 1)
+const WRIST_LAST := 0.6  ## rad of the lunge's last straightening turn at most (step 3)
 
 var king: IronKing
 var sword := false  ## the sword is in his hand: keep its blade out of him
@@ -91,9 +93,21 @@ func _turn(sk: Skeleton3D, b: int, axis: Vector3, angle: float) -> Quaternion:
 	return q
 
 
-## The lunge: the blade points at aim_at. The bend is in the plane of his forearm and the blade (a wrist bends that
-## way), and it keeps going the same way round as last frame (near half a turn the short way could flip sides).
+## The lunge: the blade points at aim_at. The stab clip punches straight out at his own chest height with the blade
+## standing up out of his fist, so on its own it passed 2-3 m up, over a dwarf's head (robots Nov 30: Lunge and Rush
+## always "Missed you!"). So, in three steps, each one small enough to stay a natural arm:
+##   1. the shoulder lowers the arm so the fist points at aim_at (he is twice as tall: he stabs down)
+##   2. the elbow and wrist bend the blade in the plane of his forearm and the blade (a wrist bends that way), the
+##      same way round as last frame (near half a turn the short way could flip sides)
+##   3. the wrist turns the last bit straight onto aim_at (short: steps 1-2 already did nearly all of it)
 func _aim(sk: Skeleton3D, in_hand: Transform3D) -> void:
+	var ua := _bone(sk, "upperarm_r")
+	var shoulder := _world(sk, ua).origin
+	var fist := _world(sk, _bone(sk, "hand_r")).origin - shoulder
+	var to := aim_at - shoulder
+	var lower := fist.cross(to)
+	if lower.length() > 1e-4:
+		_turn(sk, ua, lower.normalized(), minf(fist.angle_to(to), SHOULDER_MOST) * aim_w)
 	for part: Array in [["lowerarm_r", ELBOW_SHARE], ["hand_r", 1.0]]:
 		var b := _bone(sk, String(part[0]))
 		var hand := _world(sk, _bone(sk, "hand_r")).origin
@@ -102,12 +116,12 @@ func _aim(sk: Skeleton3D, in_hand: Transform3D) -> void:
 		var d := ((bl[1] as Vector3) - (bl[0] as Vector3)).normalized()
 		var axis := fore.cross(d)
 		if axis.length() < 1e-3:
-			return
+			break
 		axis = axis.normalized()
 		var want := aim_at - hand
 		want -= axis * want.dot(axis)
 		if want.length() < 0.05:
-			return
+			break
 		var bend := d.signed_angle_to(want.normalized(), axis)
 		if part[0] == "lowerarm_r":
 			if absf(bend - _last_bend) > PI:  # (the same way round as last frame)
@@ -115,6 +129,13 @@ func _aim(sk: Skeleton3D, in_hand: Transform3D) -> void:
 			_last_bend = bend
 			bend = clampf(bend, -WRIST_MOST, WRIST_MOST)
 		_turn(sk, b, axis, bend * float(part[1]) * aim_w)
+	var hand := _world(sk, _bone(sk, "hand_r")).origin
+	var bl := _blade(sk, in_hand)
+	var d := ((bl[1] as Vector3) - (bl[0] as Vector3)).normalized()
+	var want := (aim_at - hand).normalized()
+	var axis := d.cross(want)
+	if axis.length() > 1e-4:
+		_turn(sk, _bone(sk, "hand_r"), axis.normalized(), minf(d.angle_to(want), WRIST_LAST) * aim_w)
 
 
 ## The blade out of his body: the sword arm swings out round the shoulder.

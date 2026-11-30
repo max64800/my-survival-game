@@ -126,6 +126,10 @@ func test_he_aims_where_his_weapon_lands() -> void:
 	o = b.order("lunge", Vector3.ZERO, Vector3(0, 0, -4.5))
 	check_near(float(o.run) + float(IronKingBrain.MOVES.lunge.lands.y), 4.5, 0.05, "the lunge steps just far enough to reach you")
 	check(IronKingBrain.hit_at("lunge") < 0.3, "Sword_Dash's stab comes early in its clip")
+	# (robots Nov 30: from 2 m his old 0.8 m step took him past the blade's reach, and on a bump he stabbed over you)
+	o = b.order("lunge", Vector3(0, 0.4, 0), Vector3(0, 0, -2.0))
+	check(float(o.run) <= 0.5, "close by, the lunge takes only a short step")
+	check_near(float(o.floor_y), 0.0, 0.01, "the stab aims from your feet, not from his")
 
 
 ## The real weapon decides (owner, Nov 29: "every blow must use the real weapon hitbox"): a box touching a hurt

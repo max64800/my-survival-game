@@ -694,7 +694,7 @@ func _flat_axe() -> void:
 ## The Lunge (and the Rush's stab): an upright one-arm thrust on his upper body, his legs stepping it, the blade
 ## pointing where the blow lands, at a dwarf's chest (he is twice as tall: he stabs down). IronKingArms bends his wrist
 ## for it: in through the wind-up, held through the blow, back after.
-const THRUST_AT := 0.9  ## m above the floor: a dwarf's chest
+const THRUST_AT := 0.7  ## m above the dwarf's floor: a dwarf's chest
 
 
 func _lunge_weight() -> float:
@@ -709,11 +709,14 @@ func _lunge_weight() -> float:
 func _thrust_spot() -> Vector3:
 	var aim := IronKingBrain.aim(_o)
 	var spot: Vector3 = (_o.pos as Vector3) + (aim.dir as Vector3) * float(aim.far)
-	spot.y = global_position.y + THRUST_AT
+	# (from the dwarf's own feet: robots Nov 30, he stood on a 38 cm bump and the stab went over the dwarf's head)
+	var floor_y := float(_o.get("floor_y", global_position.y))
+	spot.y = floor_y + THRUST_AT
 	var ahead := IronKingBrain.forward(_o)
 	var flat := (spot - global_position) * Vector3(1, 0, 1)
 	if flat.dot(ahead) < 1.2:  # (he is already on it: point ahead and down)
-		spot = global_position + ahead * 1.6 + Vector3.UP * THRUST_AT
+		spot = global_position + ahead * 1.6
+		spot.y = floor_y + THRUST_AT
 	return spot
 
 

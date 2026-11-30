@@ -187,7 +187,7 @@ func order(what: String, me: Vector3, target: Vector3) -> Dictionary:
 	_uid += 1
 	var o := {uid = _uid, what = what, phase = phase, pos = me, yaw = 0.0,
 		windup = float(m.windup), hold = float(m.hold), strike = float(m.strike), recover = float(m.recover),
-		fade = float(m.get("fade", 0.0))}
+		fade = float(m.get("fade", 0.0)), floor_y = target.y}  # (floor_y: the dwarf's feet, the lunge aims from there)
 	if what == "rush":  # (he gathers RUSH_FROM m BEHIND you: past you, on the far side from where he was;
 		# owner Nov 30: "he should appear behind you")
 		var on := (target - me) * Vector3(1, 0, 1)
@@ -198,7 +198,9 @@ func order(what: String, me: Vector3, target: Vector3) -> Dictionary:
 	if what == "charge":  # (he runs right up to you and his shield goes 1 m past you, never more than run_max)
 		o.run = clampf(dist.length() + 1.0 - float(m.lands.y), 3.0, float(m.run_max))
 	elif m.has("run_max"):  # (the lunge: he steps just far enough that the stab lands on you)
-		o.run = clampf(dist.length() - float(m.lands.y), 0.8, float(m.run_max))
+		# (at least half a metre: robots Nov 30, from 2 m away his old 0.8 m step took him so close you stood inside
+		# the blade's near end, and it missed)
+		o.run = clampf(dist.length() - float(m.lands.y), 0.5, float(m.run_max))
 	elif m.has("run"):
 		o.run = float(m.run)
 	# He turns so the spot his weapon really lands on is on you (owner Nov 29: the real weapon hit box decides).

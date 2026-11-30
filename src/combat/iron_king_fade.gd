@@ -184,21 +184,46 @@ static func dot_at(d: Array, t: float, i: int, total: float) -> Array:
 	return [pos, a]
 
 
-## His whole body and weapons see-through by `f`, glowing green in between.
+## His whole body and weapons see-through by `f`, glowing green in between. See-through layers pile up: the helmet,
+## hair, ghost face and mist beard, or the apron, plates and chainmail, all blended over each other, so his head and
+## skirt stayed dark and solid while the rest was gone (owner, page v4, Nov 30). So first a pass that only marks how
+## near he is (depth, no colour) for every part, then the parts themselves: only the front layer shows (the 3D page's
+## fix, `depth-only copy drawn first`).
 func _see_through(f: float) -> void:
 	if king == null or not is_instance_valid(king):
 		return
 	king.dm.visible = f < 0.995
 	_glow.albedo_color = Color(COLOR, sin(f * PI) * 0.55)
+	var front := _front()
 	for n: Node in king.dm.find_children("*", "GeometryInstance3D", true, false):
 		var g := n as GeometryInstance3D
 		g.transparency = f
 		if g is MeshInstance3D:
 			var mi := g as MeshInstance3D
 			if f > 0.0 and mi.material_overlay == null:
-				mi.material_overlay = _glow
-			elif f <= 0.0 and mi.material_overlay == _glow:
+				mi.material_overlay = front
+			elif f <= 0.0 and mi.material_overlay == front:
 				mi.material_overlay = null
+
+
+## The depth-only pass (drawn before his see-through parts: lower render priority), with the green glow after it.
+const FRONT_SHADER := """
+shader_type spatial;
+render_mode unshaded, depth_draw_always, cull_back, shadows_disabled;
+void fragment() { ALBEDO = vec3(0.0); ALPHA = 0.0; }
+"""
+var _front_mat: ShaderMaterial
+
+
+func _front() -> ShaderMaterial:
+	if _front_mat == null:
+		var sh := Shader.new()
+		sh.code = FRONT_SHADER
+		_front_mat = ShaderMaterial.new()
+		_front_mat.shader = sh
+		_front_mat.render_priority = Material.RENDER_PRIORITY_MIN
+		_front_mat.next_pass = _glow
+	return _front_mat
 
 
 func _done() -> void:
