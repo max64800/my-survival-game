@@ -198,10 +198,13 @@ def wall_pos(rot, line, along):
 	return (line, along) if rot == 1 else (along, line)
 
 
-def wall_piece(x, y, z, rot, top_row, lvl):
+_rng_tall = random.Random(6906)
+
+
+def wall_piece(x, y, z, rot, top_row, lvl, rnd=None):
 	"""One 2 m stone wall piece: plain, worn, or (top row) broken off (more of them the older the level)."""
 	worn, broken, _ = RUIN[lvl]
-	r = rng.random()
+	r = (rnd or rng).random()
 	if top_row and r < broken:
 		piece("ruin_wall_collapsed", x, y, z, rot)
 	elif r < broken + worn:
@@ -228,7 +231,8 @@ for g, side, line, along, rot, key in rock_edges:
 			prop("dungeon/trap_spear_wall.glb", x, y, z, yaw, role="trap", label="Rows of holes (a stake tip shows)",
 				phase=SPEARS[(g, side, line, along)])
 		else:
-			wall_piece(x, y, z, rot, r == rows - 1 and rows >= 2, key[2])
+			# (the Long Barrow's 3rd row, added for the boulder's hole, rolls its own dice: the rest of the dungeon stays as it was)
+			wall_piece(x, y, z, rot, r == rows - 1 and rows >= 2, key[2], _rng_tall if r >= 2 and g == "long_barrow" else None)
 	if h % 2:
 		piece("half_wall", x, fy + 2.0 * rows, z, rot)
 	# A lamp on about every eighth wall of a lit room (the dark places get none: your lantern).
@@ -314,6 +318,25 @@ for x in (MOUTH_X - 1.0, MOUTH_X + 1.0):
 F = 0.25
 G = D2 + 0.25
 H = D3 + 0.25
+
+# 2 Long Barrow (x 38-42, z 42-54, 6 high): the rolling boulder (F906 step 3). It waits in a dark hole high over the
+# passage's north end; the worn groove down the floor is the clue; step on the wrong stone (the loose groove tile) and it
+# drops out and rolls south down the whole passage into the Barrow Door. Safe: the side alcoves, or out of its line in the
+# Barrow Door. (MineTraps "cart" with "roll": the same lane code as Lampwick's carts.)
+BOULDER_R = 1.18                  # (trap_roll_boulder is 2.36 m high: it turns round this height)
+HOLE_Y = 2.87                     # the hole block's bottom (2.6 m clear over the floor), its top 10 cm under the ceiling
+HOLE_Z = 43.375                   # its back on the passage's north end (z 42.05), its arch face at z 44.6
+BALL_Y = HOLE_Y + 0.14            # the dark floor inside the hole
+BOULDER_LANE = [38.2, 50.6, 41.8, 51.8]   # the wrong stone (step here, anywhere across the passage)
+prop("dungeon/barrow_boulder_hole.glb", 40.0, HOLE_Y, HOLE_Z, 0.0, label="A dark round hole high in the wall")
+_bpath = [(40.0, BALL_Y, 43.65), (40.0, BALL_Y, 44.9), (40.0, 2.4, 45.8), (40.0, 1.3, 46.6), (40.0, F, 47.4), (40.0, F, 56.8)]
+prop("dungeon/trap_roll_boulder.glb", *_bpath[0], 0.0, role="trap", label="Rolling boulder (step on the wrong stone)",
+	path=[r3(q) for q in _bpath], lane=BOULDER_LANE, spaces=["long_barrow"], roll=BOULDER_R, hit=1.7)
+for z in (47.2, 49.2, 51.2, 53.2, 55.2):  # the worn groove it rolls in, with the wrong stone in the third tile
+	prop("dungeon/barrow_groove_loose.glb" if z == 51.2 else "dungeon/barrow_groove.glb", 40.0, F, z, 0.0,
+		label="A loose stone in the groove" if z == 51.2 else ("A long worn groove in the floor" if z == 47.2 else ""))
+# 1 Barrow Door: the old earth heap under the exit ledge (you jump down onto it from the Air Shaft).
+prop("dungeon/barrow_soft_heap.glb", 37.3, F, 60.0, 0.0, label="An old earth heap (a soft landing)")
 
 # 3 First Ring: Drifting Shades among the family niches.
 for x, z, yaw in [(36.6, 33.0, 30.0), (43.4, 39.4, 220.0), (43.0, 32.4, 140.0)]:
@@ -422,7 +445,7 @@ DECOR = [
 	# 1 Barrow Door (x 36-44, z 54-62): the gravedigger's tools, the mourners' wash basin.
 	("qb_digger_tool_wall", "barrow_door", W(_d("qb_digger_tool_wall"), "e", 44, 57.4)),
 	("qb_wash_basin", "barrow_door", W(_d("qb_wash_basin"), "s", 62, 43.0)),
-	# 2 Long Barrow: too narrow for decor (the walk lines to its alcoves); the rolling boulder comes in step 3.
+	# 2 Long Barrow: too narrow for decor (the walk lines to its alcoves); its rolling boulder is placed with the rooms.
 	# 3 First Ring (x 34-46, z 30-42): the family niches, a bench, headstones, the bier.
 	("qb_loculus_wall", "first_ring", W(_d("qb_loculus_wall"), "n", 30, 36.4)),
 	("qb_loculus_wall", "first_ring", W(_d("qb_loculus_wall"), "n", 30, 39.8)),
@@ -466,7 +489,8 @@ DECOR = [
 	("sarcophagus_closed", "kings_grave", W(_d("sarcophagus_closed"), "n", 48, 33.6)),
 ]
 _plvl = lambda p: 1 if p["pos"][1] > -4.5 else 2 if p["pos"][1] > -12.5 else 3
-_flatj = {"dungeon/wall_cracked_stone.glb", "dungeon/floor_loose_flagstone.glb"}
+_flatj = {"dungeon/wall_cracked_stone.glb", "dungeon/floor_loose_flagstone.glb", "dungeon/barrow_groove.glb", "dungeon/barrow_groove_loose.glb",
+	"dungeon/barrow_boulder_hole.glb", "dungeon/trap_roll_boulder.glb"}  # (the hole hangs high, the ball waits in it: not on the floor)
 _dxz = lambda p: (p["pos"][0], p["pos"][2])
 _cells_l = {l: {(k[0], k[1]): v for k, v in cells.items() if k[2] == l and k not in NO_PIECES} for l in LEVELS}
 _spaces_l = {l: [s for s in SPACES if s[0] not in NOT_ROOMS and level(s[0]) == l] for l in LEVELS}
@@ -553,6 +577,8 @@ for l in LEVELS:
 		c = (*junk.cell_of(x, z), l)
 		if c not in cells or c in STAIRS or c in OPEN or (c[0], c[1]) == HOLE:
 			return False
+		if l == level("long_barrow") and 38.4 < x < 41.6 and 42.6 < z < 57.6:
+			return False   # (the boulder's lane: nothing on its way)
 		return not any(SP[n][1] - 0.8 < x < SP[n][3] + 0.8 and SP[n][2] - 0.8 < z < SP[n][4] + 0.8 and level(n) == l
 			for n in NOT_ROOMS)
 	props += [j for j in _new if _ok(j)]

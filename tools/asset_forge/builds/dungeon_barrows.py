@@ -1,0 +1,214 @@
+# The Quiet Barrows (F906 step 3, Nov 30): the rolling boulder trap and its soft landing.
+#   blender --background --factory-startup --python builds/dungeon_barrows.py -- [id ...]   (none = all)
+# Output: assets/models/dungeon/<id>.glb (origin bottom-centre, front faces -Y = the game's +Z).
+# Same stone family as the barrows decor (limestone, cut-in carvings, dark joints), built with the QB kit.
+#  trap_roll_boulder    a big cut-stone ball (2.4 m), a carved band and runes round its middle so you see it roll
+#  barrow_boulder_hole  the block high over the long passage's north end: a round-topped dark hole the ball waits in
+#  barrow_groove        a 2 m floor tile with a worn trough down its middle (the clue: something heavy rolls here)
+#  barrow_groove_loose  the same tile with the "wrong stone": sunk, tilted and cracked (the trigger)
+#  barrow_soft_heap     an old earth heap under the exit ledge: moss, roots and rotten sacks on top (a soft landing)
+import math
+import sys
+from pathlib import Path
+
+import bmesh
+import bpy
+from mathutils import Vector as Vector3
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from night_stations import B, GAME, J, T, kit, rng  # noqa: E402
+from night_materials import C, sphere, _cm  # noqa: E402
+from decor_nov21_a import bar, circ, prism, rod, slim  # noqa: E402
+from decor_nov21_th import GROOVE, carve, group, runes  # noqa: E402
+from decor_nov21_qb import MORT, S, VOID, YF, ashlar, crest, sb, spandrel, voussoirs  # noqa: E402
+
+
+def tinted(kind, v, rgb, tag):
+	"""A kit texture with its colours multiplied by rgb (same as dungeon_junk.tinted)."""
+	import numpy as np
+	name = f"{kind}_{v}_{tag}"
+	if name in bpy.data.materials:
+		return bpy.data.materials[name]
+	base = kit.tex_mat(kind, v)
+	m = base.copy()
+	m.name = name
+	m["tile"] = base["tile"]
+	tex = [nd for nd in m.node_tree.nodes if nd.type == "TEX_IMAGE"][0]
+	img = tex.image.copy()
+	img.name = name
+	px = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)
+	px[:, :3] = np.clip(px[:, :3] * np.array(rgb, dtype=np.float32), 0, 1)
+	img.pixels.foreach_set(px.ravel())
+	img.pack()
+	tex.image = img
+	return m
+
+
+MOSS = lambda v="a": tinted("straw", v, (0.42, 0.72, 0.26), "moss")  # noqa: E731
+SOIL = lambda v=None: T("soil", v or rng.choice("abc"))  # noqa: E731
+
+
+def blob(c, r, m, sub=2, jit=0.08, cut=None, seed=1):
+	"""A lumpy ball (icosphere, big soft bumps, not spiky). r = (x, y, z) radii. cut = flatten below that z."""
+	import random
+	rr = random.Random(seed)
+	bumps = [(Vector3((rr.uniform(-1, 1), rr.uniform(-1, 1), rr.uniform(-1, 1))).normalized(), rr.uniform(-1, 1)) for _ in range(7)]
+	bm = bmesh.new()
+	bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1.0)
+	verts = []
+	for vt in bm.verts:
+		n = vt.co.normalized()
+		k = 1 + sum(a * max(0.0, n.dot(d)) ** 3 for d, a in bumps) * jit + J(jit * 0.15)
+		p = (c[0] + n.x * r[0] * k, c[1] + n.y * r[1] * k, c[2] + n.z * r[2] * k)
+		if cut is not None:
+			p = (p[0], p[1], max(cut, p[2]))
+		verts.append(p)
+	faces = [tuple(vv.index for vv in f.verts) for f in bm.faces]
+	bm.free()
+	return kit._mesh_obj("blob", verts, faces, m, smooth=False)
+
+
+# ================= the ball =================
+BALL_R = 1.2
+
+
+def trap_roll_boulder():
+	R = BALL_R
+	ball = blob((0, 0, R), (R, R, R), S("b"), sub=3, jit=0.05, seed=7)
+	# a carved band round the middle (the roll line) and two grooves either side of it: they turn as it rolls
+	cuts = []
+	for dz, w in ((0.0, 0.12), (-0.22, 0.04), (0.22, 0.04)):
+		bpy.ops.mesh.primitive_torus_add(major_radius=R * math.cos(math.asin(dz / R)) + 0.02, minor_radius=w / 2 + 0.03,
+			major_segments=40, minor_segments=6, location=(0, 0, R + dz), rotation=(0, math.pi / 2, 0))
+		t = bpy.context.object
+		t.data.materials.append(GROOVE())
+		cuts.append(t)
+	carve(ball, cuts)
+	slim(small=0.03, fine=0.005)
+
+
+# ================= the hole =================
+HOLE_W, HOLE_H, HOLE_D = 3.96, 3.0, 2.3
+ARCH_CZ, ARCH_R, FLOOR_Z = 1.33, 1.28, 0.1
+
+
+def _hole_outline(r, cz, z0, n=24):
+	pts = [(r, z0)] + [(math.cos(math.pi * k / n) * r, cz + math.sin(math.pi * k / n) * r) for k in range(n + 1)] + [(-r, z0)]
+	return pts
+
+
+def barrow_boulder_hole():
+	w, h, d = HOLE_W, HOLE_H, HOLE_D
+	ro = 1.5
+	# the stone body behind the face, the hole cut right through to a back cap
+	body = B((w - 0.02, d, h - 0.02), (0, d / 2, h / 2), S("c"), bevel=0.02)
+	carve(body, [prism(_hole_outline(ARCH_R, ARCH_CZ, FLOOR_Z), -0.4, d - 0.22, VOID())])
+	# front face: cut-stone courses round the arch, spandrels, jambs, voussoirs with a carved keystone
+	rows = [0.1, 0.4, 0.72, 1.04, 1.33, 1.7, 2.06, 2.42, 2.9]
+	ashlar(-w / 2 + 0.03, w / 2 - 0.03, rows, holes=[(-ro, ro, 0.0, 2.9)])
+	for s_ in (-1, 1):
+		spandrel(0, ARCH_CZ, ro, s_ * ro, ARCH_CZ, 2.88, s_)
+		sb((ro - ARCH_R - 0.02, 0.17, ARCH_CZ - FLOOR_Z - 0.02), (s_ * (ARCH_R + ro) / 2, YF + 0.05, (ARCH_CZ + FLOOR_Z) / 2), "a", bevel=0.012)
+	vs = voussoirs(0, ARCH_CZ, ARCH_R, ro, 0, math.pi, 11, YF - 0.05, key=5)
+	vs[5].location.y -= 0.008  # the raised keystone sits a hair forward: its back must not lie on the spandrels' (shimmer)
+	carve(vs[5], crest("mountain", 0, ARCH_CZ + 1.4, 0.09, YF - 0.05, w=0.012))
+	sb((w + 0.04, 0.22, 0.1), (0, YF - 0.01, 0.05), "c", bevel=0.015)  # the sill the ball sits on
+	corn = sb((w + 0.06, 0.26, 0.1), (0, YF + 0.02, h - 0.05), "a", bevel=0.015)
+	carve(corn, runes(-1.4, 1.4, h - 0.05, YF - 0.11, h=0.05, w=0.011, gap=0.07, depth=0.007, under=False))
+	# the dark inside: a black floor just above the cut floor so the ball looks swallowed by the dark
+	B((ARCH_R * 2 - 0.06, d - 0.5, 0.01), (0, (d - 0.5) / 2 + 0.1, FLOOR_Z + 0.006), VOID(), bevel=0.002)
+	# back face (seen from the first ring): plain courses, turned round
+	group(lambda: ashlar(-w / 2 + 0.03, w / 2 - 0.03, [0.0, 0.36, 0.72, 1.08, 1.44, 1.8, 2.16, 2.52, 2.96]), at=(0, d, 0), rot=(0, 0, 180))
+	# underside: three cut slabs under the block (it hangs over the doorway like a lintel)
+	for k in range(3):
+		sb((w - 0.1, d / 3 - 0.03, 0.06), (0, d / 6 + k * d / 3, -0.03 + 0.031), "b", bevel=0.01)
+	slim(small=0.03, fine=0.005)
+
+
+# ================= the groove tiles =================
+TILE_L, TILE_W, TILE_H = 2.0, 1.3, 0.05
+
+
+def _tile(loose):
+	L, W, H = TILE_L, TILE_W, TILE_H
+	stones = []
+	n = 3
+	for k in range(n):
+		y0 = -L / 2 + k * L / n
+		for s_ in (-1, 1):  # the two side stones, the middle row is the trough
+			stones.append(sb((W / 2 - 0.3 - 0.014, L / n - 0.014, H), (s_ * (W / 4 + 0.15), y0 + L / n / 2, H / 2), bevel=0.01))
+		mid = sb((0.6 - 0.014, L / n - 0.014, H * 0.45), (0, y0 + L / n / 2, H * 0.225), bevel=0.012)
+		if loose and k == 1:
+			bpy.data.objects.remove(mid, do_unlink=True)
+			ws = sb((0.5, L / n - 0.1, H * 0.35), (0, y0 + L / n / 2, 0.01 + H * 0.175), "c", bevel=0.012, rot=(2.5, -3.0, 4))
+			carve(ws, [prism(bar((-0.2, -0.25), (0.05, 0.1), 0.012), 0.0, 0.2, GROOVE(), axis="z"),
+				 prism(bar((0.05, 0.1), (0.18, 0.28), 0.01), 0.0, 0.2, GROOVE(), axis="z")])
+		else:
+			# the trough: worn smooth, two long scuff lines down it
+			carve(mid, [prism(bar((-0.12, y0 + 0.04), (-0.12, y0 + L / n - 0.04), 0.03), H * 0.4, 0.2, GROOVE(), axis="z"),
+				prism(bar((0.13, y0 + 0.04), (0.13, y0 + L / n - 0.04), 0.025), H * 0.4, 0.2, GROOVE(), axis="z")])
+	B((W - 0.02, L - 0.02, 0.01), (0, 0, 0.008), MORT(), bevel=0.002)  # dark joints under everything
+	slim(small=0.02, fine=0.004)
+
+
+def barrow_groove():
+	_tile(False)
+
+
+def barrow_groove_loose():
+	_tile(True)
+
+
+# ================= the soft heap =================
+def barrow_soft_heap():
+	heap = blob((0, 0, 0), (1.1, 1.45, 0.62), tinted("soil", "a", (0.72, 0.62, 0.55), "dark"), sub=3, jit=0.12, cut=0.0, seed=3)
+	kit.soft(heap, 1)
+	# moss on its top, in soft cushions that sit into the earth
+	for k in range(7):
+		a = k * 0.9 + J(0.3)
+		rr = 0.25 + 0.5 * (k % 3) / 2
+		x, y = math.cos(a) * rr * 0.9, math.sin(a) * rr * 1.2
+		z = 0.62 * math.sqrt(max(0.05, 1 - (x / 1.1) ** 2 - (y / 1.45) ** 2)) - 0.1
+		o = blob((x, y, z), (0.28 + J(0.06), 0.34 + J(0.06), 0.13), MOSS("a" if k % 2 else "b"), sub=2, jit=0.15, seed=20 + k)
+		kit.soft(o, 1)
+	# old roots poking out of the earth and diving back in
+	surf = lambda x, y: 0.62 * math.sqrt(max(0.0, 1 - (x / 1.1) ** 2 - (y / 1.45) ** 2))  # noqa: E731
+	for a0, a1 in ((3.6, 4.5), (0.4, 1.3), (1.9, 2.5)):  # each root comes out of the floor, arches over, dives back
+		e0 = (math.cos(a0) * 1.08, math.sin(a0) * 1.42, 0.0)
+		e1 = (math.cos(a1) * 1.08, math.sin(a1) * 1.42, 0.0)
+		am = (a0 + a1) / 2
+		mx, my = math.cos(am) * 0.75, math.sin(am) * 1.0
+		mid = (mx, my, surf(mx, my) * 0.92)
+		rod(e0, mid, 0.045, T("bark", "a"), seg=7)
+		rod(mid, e1, 0.035, T("bark", "a"), seg=7)
+		sphere(mid, 0.046, T("bark", "a"), seg=8, rings=5)
+	# two slumped rotten sacks, half sunk into the heap
+	for k, (x, y, yaw) in enumerate(((0.55, -0.7, 20), (-0.6, 0.45, -35))):
+		zt = 0.62 * math.sqrt(max(0.05, 1 - (x / 1.1) ** 2 - (y / 1.45) ** 2)) - 0.2
+		o = blob((x, y, zt), (0.32, 0.22, 0.2), T("sack", "a"), sub=2, jit=0.2, seed=40 + k)
+		o.rotation_euler = (0, 0, math.radians(yaw))
+		kit.soft(o, 1)
+	slim(small=0.03, fine=0.005)
+
+
+MODELS = {"trap_roll_boulder": trap_roll_boulder, "barrow_boulder_hole": barrow_boulder_hole,
+	"barrow_groove": barrow_groove, "barrow_groove_loose": barrow_groove_loose, "barrow_soft_heap": barrow_soft_heap}
+
+if __name__ == "__main__":
+	args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+	outdir = GAME / "assets" / "models" / "dungeon"
+	jdir = GAME / "journey" / "3d" / "v2_hand_built" / "dungeon"
+	outdir.mkdir(parents=True, exist_ok=True)
+	jdir.mkdir(parents=True, exist_ok=True)
+	for name in args or list(MODELS):
+		rng.seed(sum(map(ord, name)))
+		kit.reset()
+		_cm.clear()
+		try:
+			MODELS[name]()
+			kit.save(str(outdir / f"{name}.glb"), str(jdir / f"{name}.png"), tex_size=256)
+			print(f"MODEL_OK {name}")
+		except Exception as e:
+			import traceback
+			traceback.print_exc()
+			print(f"MODEL_FAILED {name}: {e!r}")

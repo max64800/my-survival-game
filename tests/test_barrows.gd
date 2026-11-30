@@ -249,3 +249,88 @@ func test_one_spear_wall_and_a_spike_trench_you_can_see() -> void:
 	for p in spikes:
 		var rock: String = load("res://tests/test_hald.gd").open_over_spikes(m, d, p.pos)
 		check(rock == "", "the trench over the spikes at %s is open up to the bridge%s" % [p.pos, rock])
+
+
+## F906 step 3: the rolling boulder waits in the dark hole over the Long Barrow's north end. The wrong stone sets it
+## off, it drops out, rolls (turning) down the whole passage into the Barrow Door, and stays there.
+func _boulder(db: DungeonBuild) -> int:
+	for id in db.things:
+		if db.things[id].kind == "cart" and String(db.things[id].model).ends_with("trap_roll_boulder.glb"):
+			return id
+	return -1
+
+
+func _roll(db: DungeonBuild, secs: float) -> void:
+	var t := 0.0
+	while t < secs:
+		db.mine.step(1.0 / 60.0)
+		t += 1.0 / 60.0
+
+
+func test_the_boulder_comes_when_you_step_on_the_wrong_stone() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var ps: GameAuthority.PlayerState = r.ps
+	var id := _boulder(db)
+	check(id >= 0, "the rolling boulder is built as a rolling trap")
+	if id < 0:
+		r.root.free()
+		return
+	var th: Dictionary = db.things[id]
+	var safe := DungeonMap.to_world(r.d, Vector3(40.0, 0.25, 45.0))  # under the hole, off the wrong stone
+	db.mine.host_check(r.auth, 1, safe, 0.1)
+	check(not db.is_broken(id), "walking under the hole doesn't set it off")
+	var stone := DungeonMap.to_world(r.d, Vector3(40.0, 0.25, 51.2))
+	(r.player as Node3D).global_position = DungeonMap.to_world(r.d, Vector3(40.0, 0.25, 53.0))  # ran on south, still in its line
+	var hp0: float = ps.vitals.health
+	db.mine.host_check(r.auth, 1, stone, 0.1)
+	check(db.is_broken(id), "the wrong stone sets it off")
+	var rest := (th.inst as Node3D).global_transform.basis
+	_roll(db, 1.6)
+	check((th.inst as Node3D).global_transform.basis.y.dot(rest.y) < 0.98, "it turns as it rolls")
+	_roll(db, 4.0)
+	check(ps.vitals.health < hp0 - 20.0, "it flattens a dwarf in the passage (%.0f)" % (hp0 - ps.vitals.health))
+	var stop: Vector3 = th.path[th.path.size() - 1]
+	check((th.pos as Vector3).distance_to(stop) < 0.05, "it ends in the Barrow Door")
+	check_eq(DungeonMap.space_at(r.d, stop + Vector3.UP), "barrow_door", "its stop")
+	r.root.free()
+
+
+func test_the_alcoves_are_safe_from_the_boulder() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var ps: GameAuthority.PlayerState = r.ps
+	var id := _boulder(db)
+	(r.player as Node3D).global_position = DungeonMap.to_world(r.d, Vector3(37.0, 0.25, 48.0))  # in the west alcove
+	var hp0: float = ps.vitals.health
+	db.mine.host_check(r.auth, 1, DungeonMap.to_world(r.d, Vector3(39.0, 0.25, 51.2)), 0.1)
+	_roll(db, 6.0)
+	check_eq(ps.vitals.health, hp0, "the west alcove is safe")
+	db.mine.host_check(r.auth, 1, DungeonMap.to_world(r.d, Vector3(39.0, 0.25, 51.2)), 0.1)
+	check(db.is_broken(id), "it stays spent")
+	r.root.free()
+
+
+## Its path keeps it clear of everything: the hole holds it, the passage (4 m) and its 6 m ceiling let it through, no
+## junk lies in its line, and the soft heap stands under the exit ledge where you jump down.
+func test_the_boulder_has_room_to_roll() -> void:
+	var plan := DungeonBuild.load_plan("barrows")
+	var b: Array = plan.props.filter(func(p): return String(p.model) == "dungeon/trap_roll_boulder.glb")
+	check_eq(b.size(), 1, "one rolling boulder")
+	var lb: Array = DungeonMap.BARROWS.spaces.filter(func(s): return s[0] == "long_barrow")[0]
+	check(float(lb[6]) >= 6.0, "the Long Barrow is tall enough for the hole over its end")
+	for q in b[0].path:
+		check(float(q[0]) - 1.2 > float(lb[1]) - 0.05 and float(q[0]) + 1.2 < float(lb[3]) + 0.05, "the ball fits the passage at %s" % [q])
+	var path: Array = b[0].path
+	for p in plan.props:
+		if String(p.role) != "junk":
+			continue
+		var x := float(p.pos[0])
+		var z := float(p.pos[2])
+		check(not (absf(x - 40.0) < 1.6 and z > 44.0 and z < float(path[path.size() - 1][2]) + 1.0 and absf(float(p.pos[1]) - 0.25) < 0.5),
+			"no junk in the boulder's line (%s at %s)" % [p.model, p.pos])
+	var heap: Array = plan.props.filter(func(p): return String(p.model) == "dungeon/barrow_soft_heap.glb")
+	check_eq(heap.size(), 1, "the soft heap")
+	var ledge: Array = DungeonMap.BARROWS.spaces.filter(func(s): return s[0] == "exit_ledge")[0]
+	check(float(heap[0].pos[0]) - 1.1 < float(ledge[3]) + 1.5 and float(heap[0].pos[2]) > float(ledge[2]) and float(heap[0].pos[2]) < float(ledge[4]),
+		"it lies under the exit ledge")

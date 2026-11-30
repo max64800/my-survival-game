@@ -10,6 +10,8 @@ extends Node
 ##   cart          a cart held at the top of its lane by a rotten wedge: step into the lane and the wedge snaps, the
 ##                 cart rattles, then rolls down faster and faster and crashes into the stopper (it stays there).
 ##                 Hit by it: a rag doll tumble and CART_DAMAGE. (the wedge is its own "wedge" thing: it bursts.)
+##                 The Quiet Barrows' rolling boulder is a cart too (prop "roll" = its radius: it turns as it rolls;
+##                 "spaces" = the rooms its lane counts in; "hit" = how near its middle it hits you).
 ##   swing         the boulder on its chain swings along the plank walk (every computer off the same clock); hit by
 ##                 it: a rag doll tumble and SWING_DAMAGE. A bolt in its chain drops it for good.
 ##   jaws          bear jaws in the dust: a player stepping on them is bitten (JAWS_DAMAGE) and held JAWS_HOLD s;
@@ -141,7 +143,7 @@ static func kind_of(p: Dictionary) -> String:
 	match String(p.model):
 		"dungeon/mine_lamp.glb":
 			return "lamp"
-		"dungeon/trap_cart.glb":
+		"dungeon/trap_cart.glb", "dungeon/trap_roll_boulder.glb":
 			return "cart" if p.has("path") else ""
 		"dungeon/rail_wedge.glb":
 			return "wedge" if String(p.get("role", "")) == "trap" else ""
@@ -212,6 +214,8 @@ func setup(id: int) -> void:
 			th.wheels = inst.find_children("wheel*", "MeshInstance3D", true, false)
 			th.wheel_rest = th.wheels.map(func(w): return (w as Node3D).transform)
 			th.run_t = -1.0
+			th.roll = float(th.prop.get("roll", 0.0))  # (a boulder: it turns round its middle as it goes)
+			th.hit = float(th.prop.get("hit", CART_HIT))
 			var lane: Array = th.prop.lane
 			th.lane = Rect2(Vector2(lane[0], lane[1]), Vector2(float(lane[2]) - float(lane[0]), float(lane[3]) - float(lane[1])))
 		"swing":
@@ -439,6 +443,10 @@ func _place_cart(th: Dictionary, s: float) -> void:
 		var w := wheels[k] as Node3D
 		var rest: Transform3D = th.wheel_rest[k]
 		w.transform = Transform3D(rest.basis * Basis(Vector3.RIGHT, s / 0.15), rest.origin)
+	var r := float(th.get("roll", 0.0))
+	if r > 0.0 and th.get("inst") is Node3D:  # the boulder turns round its own middle (r up from its bottom)
+		var c := Vector3(0.0, r, 0.0)
+		(th.inst as Node3D).transform = (th.xform as Transform3D) * Transform3D(Basis(Vector3.RIGHT, s / r), Vector3.ZERO).translated_local(-c).translated(c)
 
 
 ## How far a cart has gone `t` seconds after its wedge snapped.
@@ -454,7 +462,10 @@ func _run_cart(id: int, th: Dictionary, delta: float, auth: GameAuthority) -> vo
 	if s >= float(th.length):
 		th.run_t = -1.0
 		Sfx.play("thud", th.pos, 6.0, 0.6)
-		Sfx.play("shell_clank", th.pos, 2.0, 0.6)
+		if float(th.get("roll", 0.0)) <= 0.0:
+			Sfx.play("shell_clank", th.pos, 2.0, 0.6)
+		else:
+			Sfx.play("thud", th.pos, 4.0, 0.45)  # (stone on stone: a deeper second thump)
 		Fx.burst(db.get_parent(), th.pos + Vector3.UP * 0.6, DungeonBuild.STONE, 18, 3.0)
 		return
 	if auth == null or not auth.is_host() or s <= 0.0:
@@ -470,7 +481,7 @@ func _run_cart(id: int, th: Dictionary, delta: float, auth: GameAuthority) -> vo
 			continue
 		var p := node.global_position
 		var c: Vector3 = th.pos
-		if Vector2(p.x - c.x, p.z - c.z).length() < CART_HIT and absf(p.y + 0.6 - c.y) < 1.3:
+		if Vector2(p.x - c.x, p.z - c.z).length() < float(th.get("hit", CART_HIT)) and absf(p.y + 0.6 - c.y) < 1.3:
 			_cart_hit[key] = true
 			print("MINE: player %d hit by a cart" % pid)
 			auth.hurt(pid, CART_DAMAGE, {pierce = true})
@@ -495,8 +506,9 @@ func on_broke(id: int) -> bool:
 		"cart":
 			th.gone = true
 			th.run_t = 0.0
-			Sfx.play("shell_clank", th.centre, 0.0, 0.5)  # the rattle before it comes
-			Sfx.play("beetle_rumble", th.centre, -2.0, 0.6)
+			if float(th.get("roll", 0.0)) <= 0.0:
+				Sfx.play("shell_clank", th.centre, 0.0, 0.5)  # the rattle before it comes
+			Sfx.play("beetle_rumble", th.centre, -2.0, 0.6 if float(th.get("roll", 0.0)) <= 0.0 else 0.4)  # (a boulder: deeper)
 		"wedge":
 			th.gone = true
 			Fx.burst(db.get_parent(), th.centre, DungeonBuild.WOOD, 14, 2.5)
@@ -1135,7 +1147,7 @@ func host_check(auth: GameAuthority, pid: int, p: Vector3, step: float) -> void:
 		match String(th.kind):
 			"cart":
 				var q := DungeonMap.to_local(th.d, p)
-				if (th.lane as Rect2).has_point(Vector2(q.x, q.z)) and DungeonMap.space_at(th.d, p + Vector3.UP) in ["cart_junction", "junction_top"]:
+				if (th.lane as Rect2).has_point(Vector2(q.x, q.z)) and DungeonMap.space_at(th.d, p + Vector3.UP) in th.prop.get("spaces", ["cart_junction", "junction_top"]):
 					_release_cart(id)
 			"jaws":
 				var c: Vector3 = (th.xform as Transform3D).origin

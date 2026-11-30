@@ -278,7 +278,7 @@ const BARROWS := {
 		["entry", 38, 62, 42, 70, 0, 3.5],                 # the way in
 		["barrow_door", 36, 54, 44, 62, 0, 9],             # 1 the exit ledge's dark hole high in its west wall
 		["exit_ledge", 30, 58, 36, 62, 6, 3.5],            #   the Air Shaft comes up here; jump down onto the soft heap
-		["long_barrow", 38, 42, 42, 54, 0, 4.5],           # 2 the rolling boulder
+		["long_barrow", 38, 42, 42, 54, 0, 6],             # 2 the rolling boulder (6 high: its hole sits over the north end)
 		["alcove_w", 36, 46, 38, 50, 0, 3],                #   the side alcoves (safe from the boulder)
 		["alcove_e", 42, 46, 44, 50, 0, 3],
 		["first_ring", 34, 30, 46, 42, 0, 5],              # 3 Drifting Shades; a chest
