@@ -623,35 +623,104 @@ def orrin_wall_bell():
 	TH.flat_back(0.0)
 
 
-def _robe(x, top, bottom, w0, w1, m, hood=False):
-	"""One robe hanging from a peg by its neck: sloped shoulders, two empty sleeves hanging down its sides, deep folds,
-	a ragged sagging hem, a cord belt, and (hood=True) its hood flopped down over the peg."""
-	TH = _th()
-	from decor_nov21_a import prism
+def _cloth(fn, NA, NB, m, thick=0.012, wrap=False):
+	"""A soft sheet of cloth: fn(s, t) -> a Blender point (s across, t down, both 0..1), smooth shaded, thickened.
+	(F1033, owner Dec 1: the robes were flat cut-out slabs, "very blocky". Cloth is a bent sheet, not a prism.)"""
+	cols = NA if wrap else NA + 1
+	verts = [fn(k / NA, i / NB) for i in range(NB + 1) for k in range(cols)]
+	faces = [(i * cols + k, i * cols + ((k + 1) % cols if wrap else k + 1), (i + 1) * cols + ((k + 1) % cols if wrap else k + 1),
+		(i + 1) * cols + k) for i in range(NB) for k in range(NA)]
+	o = kit._mesh_obj("cloth", verts, faces, m, smooth=True)
+	sol = o.modifiers.new("thick", "SOLIDIFY")
+	sol.thickness, sol.offset = thick, 0.0
+	return o
+
+
+def _cord(pts, r, m, sides=6):
+	"""A soft rope along a line of points (the belt round the waist, its hanging ends)."""
+	P = [Vector(p) for p in pts]
+	verts, faces = [], []
+	for i, p in enumerate(P):
+		d = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+		u = d.cross(Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((1, 0, 0))).normalized()
+		v = d.cross(u)
+		verts += [tuple(p + (u * math.cos(2 * math.pi * k / sides) + v * math.sin(2 * math.pi * k / sides)) * r) for k in range(sides)]
+	faces = [(i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k)
+		for i in range(len(P) - 1) for k in range(sides)]
+	faces += [tuple(range(sides - 1, -1, -1)), tuple((len(P) - 1) * sides + k for k in range(sides))]
+	return kit._mesh_obj("cord", verts, faces, m, smooth=True)
+
+
+def _robe(x, top, bottom, w0, w1, m, hood=False, nf=4.5):
+	"""One robe hanging from a peg by its neck: gathered at the peg, sloping shoulders, soft folds fanning out and
+	deepening toward a wavy hem, pulled in by a cord belt, two empty sleeves hanging down its sides, and (hood=True)
+	its hood flopped over the peg with the point drooping down the front."""
 	r = K.rng
-	d = 0.1
-	y0 = -0.07
-	sh = top - 0.16   # the shoulder line
-	pts = [(x - 0.07, top), (x + 0.07, top), (x + w0 / 2, sh), (x + w0 / 2 + 0.02, sh - 0.25), (x + w1 / 2, bottom + 0.04),
-		(x + w1 * 0.25, bottom - 0.005), (x + w1 * 0.05, bottom + 0.03), (x - w1 * 0.2, bottom), (x - w1 / 2, bottom + 0.025),
-		(x - w0 / 2 - 0.02, sh - 0.25), (x - w0 / 2, sh)]
-	prism(pts, y0 - d, y0, m)
-	for k in range(3):   # fold ridges down the front
-		f = (k + 0.5) / 3 - 0.5
-		xt, xb = x + f * w0 * 0.6, x + f * w1 * 0.8 + r.uniform(-0.02, 0.02)
-		prism([(xt - 0.02, sh - 0.02), (xt + 0.02, sh - 0.02), (xb + 0.035, bottom + 0.06), (xb - 0.035, bottom + 0.06)],
-			y0 - d - 0.024, y0 - d + 0.012, m)
-	for s in (-1, 1):   # the sleeves: wide at the cuff, hanging straight down the sides
-		xs = x + s * (w0 / 2 + 0.005)
-		prism([(xs - 0.05, sh + 0.01), (xs + 0.05, sh + 0.01), (xs + s * 0.03 + 0.07, sh - 0.62), (xs + s * 0.03 - 0.07, sh - 0.62)],
-			y0 - d - 0.05, y0 - d + 0.035, m)
-	if hood:   # the hood, its point drooping down the front
-		prism([(x - 0.13, top + 0.03), (x + 0.13, top + 0.03), (x + 0.11, top - 0.2), (x + 0.02, top - 0.34), (x - 0.11, top - 0.2)],
-			y0 - d - 0.065, y0 - d + 0.02, m)
-	rope = kit.tex_mat("rope", "a")
-	zb = bottom + (top - bottom) * 0.52
-	TH.B((w0 + 0.03, d + 0.05, 0.03), (x, y0 - d / 2 - 0.012, zb), rope, bevel=0.012)
-	TH.rod((x + 0.05, y0 - d - 0.03, zb), (x + 0.07, y0 - d - 0.04, zb - 0.28), 0.011, rope)   # its loose end
+	ph = r.uniform(0, 6.28)
+	sh = top - 0.15   # the shoulder line
+	zb = bottom + (top - bottom) * 0.55   # the belt
+	L = top - bottom
+
+	def smooth(a):
+		a = min(max(a, 0.0), 1.0)
+		return a * a * (3 - 2 * a)
+
+	def body(s, t):
+		u = 2 * s - 1
+		fold = math.sin(2 * math.pi * nf * s + ph)
+		hem = bottom + 0.035 * math.cos(2 * math.pi * nf * s + ph) + 0.02 * math.sin(11 * s + ph)
+		z = top - t * (top - hem)
+		k = smooth((top - z) / (top - sh))   # neck (0) to shoulder (1)
+		hw = 0.06 + (w0 / 2 - 0.06) * k ** 0.7 + (w1 - w0) / 2 * max(0.0, (sh - z) / (sh - bottom))
+		cinch = 1 - 0.16 * math.exp(-((z - zb) / 0.07) ** 2)   # the belt pulls the waist in
+		amp = (0.004 + 0.028 * t ** 1.3) * (0.4 + 0.6 * k)
+		X = x + u * hw * cinch + 0.25 * amp * math.cos(2 * math.pi * nf * s + ph)
+		D = (0.11 - 0.03 * t) * cinch   # how far it stands off the wall: held out by the peg, hanging back below
+		Y = -0.02 - D * math.sqrt(max(0.0, 1 - u * u)) - amp * fold
+		return (X, min(Y, -0.012), z)
+
+	_cloth(body, 26, 30, m)
+	for sd in (-1, 1):   # the sleeves: soft tubes hanging down the sides, wider at the open cuff, a little bunched
+		x0 = x + sd * (w0 / 2 - 0.035)
+		x1 = x + sd * (w0 / 2 + 0.03)
+		zc = sh - 0.62 - r.uniform(0, 0.05)
+
+		def sleeve(s, t, x0=x0, x1=x1, zc=zc, sd=sd):
+			a = 2 * math.pi * s
+			rr = (0.042 + 0.03 * t) * (1 + 0.08 * math.sin(t * 17 + sd)) * (1 + 0.04 * math.sin(3 * a + t * 5))
+			cz = sh + 0.02 - t * (sh + 0.02 - zc) - 0.02 * math.cos(a) * t
+			cx = x0 + (x1 - x0) * smooth(t * 1.6) + sd * 0.012 * math.sin(t * 3)
+			cy = -0.075 - 0.01 * t
+			return (cx + rr * math.cos(a), min(cy + 0.62 * rr * math.sin(a), -0.012), cz)
+
+		_cloth(sleeve, 12, 14, m, thick=0.01, wrap=True)
+	if hood:   # the hood over the peg: up from the back, over the top, the point drooping down the front
+		def hood_pt(s, t):
+			u = 2 * s - 1
+			p0, p1, p2 = Vector((-0.04, top + 0.02)), Vector((-0.24, top + 0.1)), Vector((-0.2, top - 0.3))
+			c = p0 * (1 - t) ** 2 + p1 * 2 * t * (1 - t) + p2 * t * t
+			d = (p1 - p0) * 2 * (1 - t) + (p2 - p1) * 2 * t
+			n = Vector((d.y, -d.x)).normalized()
+			if n.dot(c - Vector((-0.08, top - 0.1))) < 0:
+				n = -n
+			hw = 0.14 * (1 - t ** 1.6) + 0.012
+			bulge = 0.07 * (1 - t) * (1 - u * u) + 0.012 * math.sin(2 * math.pi * 3 * s + ph) * t
+			q = c + n * bulge
+			return (x + u * hw, min(q.x, -0.012), q.y)
+
+		_cloth(hood_pt, 16, 14, m)
+	rope = kit.tex_mat("rope", "a")   # the cord belt round the front, knotted, both ends hanging
+	tb = (top - zb) / (top - bottom)
+	belt = []
+	for k in range(15):
+		X, Y, Z = body(0.03 + 0.94 * k / 14, tb)
+		belt.append((X, Y - 0.011, zb + 0.004 * math.sin(k)))
+	_cord(belt, 0.011, rope)
+	kx = belt[9]
+	kit.rivet((kx[0], kx[1] - 0.008, kx[2]), rope, r=0.019)   # the knot
+	for dx, ln in ((0.015, 0.3), (-0.02, 0.22)):
+		_cord([(kx[0], kx[1] - 0.01, kx[2]), (kx[0] + dx * 0.5, kx[1] - 0.02, kx[2] - ln * 0.4),
+			(kx[0] + dx, kx[1] - 0.025, kx[2] - ln * 0.75), (kx[0] + dx * 1.3, kx[1] - 0.02, kx[2] - ln)], 0.009, rope)
 
 
 def orrin_robe_pegs():
