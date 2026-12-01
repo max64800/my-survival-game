@@ -1,0 +1,296 @@
+<title>Orrin's Creatures</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;600&display=swap">
+<style>
+/* One creature filling the screen, the controls in a dark strip at the bottom; the grip sliders in a panel on the right.
+   Dark temple look, bell-bronze accent (same layout as the King's Guard page). */
+:root {
+  color-scheme: dark;
+  --bg: #100e0d;
+  --panel: rgba(26, 22, 20, 0.92);
+  --line: #463c34;
+  --fg: #e8e2da;
+  --dim: #a39a90;
+  --bronze: #d6a35a;
+  --display: "Cinzel", Georgia, serif;
+  --body: "Inter", system-ui, sans-serif;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); overflow: hidden; }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.top { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); pointer-events: none; }
+h1 { font-family: var(--display); font-size: clamp(1.2rem, 3.5vw, 1.8rem); margin: 0; letter-spacing: 0.05em; }
+h1 span { color: var(--bronze); }
+.hint { color: var(--dim); font-size: 0.85rem; margin-top: 4px; max-width: 46ch; }
+.bar { position: fixed; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+.grp { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: center; }
+.grp + .grp { border-left: 1px solid var(--line); padding-left: 8px; }
+label, .lbl { font: 600 0.78rem var(--body); color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+select, button { font: 600 0.88rem var(--body); color: var(--fg); background: #322a24; border: 1px solid var(--line); border-radius: 5px; padding: 7px 12px; cursor: pointer; }
+select:hover, button:hover { border-color: var(--dim); }
+select:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--bronze); outline-offset: 2px; }
+button.on { background: var(--bronze); color: #1c1208; border-color: var(--bronze); }
+.grip { position: fixed; top: calc(90px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); width: min(270px, calc(100% - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: grid; gap: 10px; }
+.grip h2 { font: 700 0.95rem var(--display); margin: 0; color: var(--bronze); letter-spacing: 0.04em; }
+.grip p { margin: 0; font-size: 0.8rem; color: var(--dim); line-height: 1.4; }
+.row { display: grid; gap: 3px; }
+.row .top2 { display: flex; justify-content: space-between; font-size: 0.82rem; }
+.row output { font-variant-numeric: tabular-nums; color: var(--bronze); font-weight: 600; }
+input[type=range] { width: 100%; accent-color: var(--bronze); }
+.code { font: 600 0.8rem ui-monospace, Consolas, monospace; background: #1a1513; border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; user-select: all; word-break: break-all; }
+.btns { display: flex; gap: 6px; flex-wrap: wrap; }
+#load[hidden] { display: none; }
+#load { position: fixed; inset: 0; display: grid; place-items: center; color: var(--dim); font-size: 1rem; pointer-events: none; padding-inline: 16px; text-align: center; }
+@media (max-width: 640px) { .grip { top: auto; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); max-height: 40vh; overflow: auto; } }
+</style>
+
+<canvas id="c"></canvas>
+<div class="top">
+  <h1>Orrin's <span id="title">Bell-Ringer</span></h1>
+  <div class="hint">Drag to turn · scroll or pinch to zoom · right-drag (or two fingers) to slide</div>
+</div>
+<div id="load">Loading…</div>
+
+<div class="grip" id="grip">
+  <h2 id="gripTitle">His hammer grip</h2>
+  <p>Move it in his hand. The orange balls show where his two hands are. If you want it different, tell me the line at the bottom.</p>
+  <div class="row"><div class="top2"><label for="gy">Hand along the handle</label><output id="gyo"></output></div>
+    <input id="gy" type="range" min="-0.8" max="0.6" step="0.01" value="0"></div>
+  <div class="row"><div class="top2"><label for="rx">Tip forward / back</label><output id="rxo"></output></div>
+    <input id="rx" type="range" min="-180" max="180" step="1" value="0"></div>
+  <div class="row"><div class="top2"><label for="rz">Lean left / right</label><output id="rzo"></output></div>
+    <input id="rz" type="range" min="-180" max="180" step="1" value="0"></div>
+  <div class="row"><div class="top2"><label for="ry">Turn the head</label><output id="ryo"></output></div>
+    <input id="ry" type="range" min="-180" max="180" step="1" value="0"></div>
+  <div class="btns" id="presets"></div>
+  <div class="code" id="code"></div>
+  <div class="btns"><button id="copy">Copy</button><button id="reset">Back to the start</button><button id="balls" class="on">Hand balls</button></div>
+</div>
+
+<div class="bar">
+  <div class="grp">
+    <label for="who">Creature</label>
+    <select id="who">
+      <option value="bell_ringer">The Bell-Ringer (boss): fixed</option>
+      <option value="before_bell_ringer">The Bell-Ringer: before (in the game now)</option>
+      <option value="rune_caller">Rune Caller (red hood): fixed</option>
+      <option value="before_rune_caller">Rune Caller: before (in the game now)</option>
+      <option value="rune_elder">Rune Elder: fixed</option>
+    </select>
+  </div>
+  <div class="grp">
+    <label for="move">Move</label>
+    <select id="move"></select>
+    <button id="stop">Stop</button>
+    <button id="slow">Slow</button>
+  </div>
+  <div class="grp">
+    <button data-view="front" class="on">Front</button>
+    <button data-view="side">Side</button>
+    <button data-view="back">Back</button>
+  </div>
+  <div class="grp">
+    <button id="cave">Dark cave light</button>
+    <button id="spin">Spin</button>
+  </div>
+</div>
+
+<script>
+const said = m => { const l = document.getElementById("load"); l.hidden = false; l.textContent = "Something went wrong: " + m; };
+window.addEventListener("error", e => said(e.message || "a file didn't load"));
+window.addEventListener("unhandledrejection", e => said(e.reason && e.reason.message || e.reason));
+</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// ---- each creature: its name on the page, and the grip ideas to try (y = metres along the handle, angles in degrees)
+const CREATURES = {
+  bell_ringer: { title: "Bell-Ringer (your grip)", tool: "hammer", presets: [] },
+  before_bell_ringer: { title: "Bell-Ringer (before)", tool: "hammer", presets: [] },
+  rune_caller: { title: "Rune Caller (your grip)", tool: "staff", presets: [] },
+  before_rune_caller: { title: "Rune Caller (before)", tool: "staff", presets: [] },
+  rune_elder: { title: "Rune Elder (your grip)", tool: "staff", presets: [] },
+};
+// moves in the order the game uses them, with plain names
+const MOVES = [
+  ["Idle", "Standing (calm)"], ["Idle_Combat", "Standing (has seen you)"], ["Walking_A", "Walk (calm)"],
+  ["Walking_D_Skeletons", "Walk (hunting you)"], ["Running_A", "Run"], ["1H_Melee_Attack_Chop", "Staff Jab (one hand)"], ["1H_Melee_Attack_Stab", "Rune Bolt (ranged)"], ["2H_Melee_Attack_Chop", "Hammer Crack / Bell Strike / Staff Crack"],
+  ["2H_Melee_Attack_Spin", "Hammer Whirl (spin)"], ["2H_Melee_Idle", "Two-hand stance (not used yet)"],
+  ["Hit_A", "Gets hit"], ["Taunt", "Taunt"], ["Death_A", "Dies"],
+];
+
+const canvas = document.getElementById("c");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1614);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 100);
+const controls = new THREE.OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 0.3; controls.maxDistance = 12;
+const hemi = new THREE.HemisphereLight(0xeee6dc, 0x3a3228, 0.9);
+const key = new THREE.DirectionalLight(0xfff1dc, 2.2);
+key.position.set(2, 5, 4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -2.5, right: 2.5, top: 3, bottom: -1, near: 0.5, far: 15 });
+const rim = new THREE.DirectionalLight(0xffd8b0, 0.9); rim.position.set(-3, 3, -4);
+scene.add(hemi, key, rim);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(3.5, 64), new THREE.MeshStandardMaterial({ color: new THREE.Color(0x2c2520).convertSRGBToLinear(), roughness: 0.95 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+const AT = new THREE.Vector3(0, 1.0, 0);
+const views = { front: new THREE.Vector3(0.5, 1.4, 4.6), side: new THREE.Vector3(4.5, 1.4, 0.6), back: new THREE.Vector3(-0.5, 1.4, -4.6) };
+function setView(name) {
+  document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === name));
+  camera.position.copy(views[name]); controls.target.copy(AT); controls.update();
+}
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => setView(b.dataset.view));
+let cave = false;
+document.getElementById("cave").onclick = e => {
+  cave = !cave; e.currentTarget.classList.toggle("on", cave);
+  hemi.intensity = cave ? 0.12 : 0.9; key.intensity = cave ? 0.5 : 2.2; rim.intensity = cave ? 0.5 : 0.9;
+  scene.background.set(cave ? 0x080706 : 0x1a1614);
+};
+document.getElementById("spin").onclick = e => {
+  controls.autoRotate = !controls.autoRotate; controls.autoRotateSpeed = 1.5;
+  e.currentTarget.classList.toggle("on", controls.autoRotate);
+};
+let speed = 1, stopped = false, mixer = null, clips = [], action = null, shown = null;
+const stopBtn = document.getElementById("stop");
+function setStopped(s) { stopped = s; stopBtn.classList.toggle("on", s); stopBtn.textContent = s ? "Go on" : "Stop"; if (mixer) mixer.timeScale = s ? 0 : speed; }
+stopBtn.onclick = () => setStopped(!stopped);
+document.getElementById("slow").onclick = e => { speed = speed === 1 ? 0.35 : 1; e.currentTarget.classList.toggle("on", speed !== 1); if (mixer && !stopped) mixer.timeScale = speed; };
+
+// ---- the grip: the tool's pieces are stuck to the right hand's slot bone. We move their shape inside that bone's own
+// space (y = along the handle, like the game's build script), so the numbers go straight back into the script.
+let toolParts = [];  // {mesh, pos, nrm, S, Si}
+const handBalls = [];
+function findTool(root) {
+  toolParts = [];
+  root.traverse(o => {
+    if (!o.isSkinnedMesh) return;
+    const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight;
+    const slot = o.skeleton.bones.findIndex(b => b.name.replace(/[._]/g, "") === "handslotr");
+    if (slot < 0) return;
+    for (let i = 0; i < si.count; i++) {  // every corner fully on the right hand's slot = part of the tool
+      if (si.getX(i) !== slot || sw.getX(i) < 0.99) return;
+    }
+    const Si = o.skeleton.boneInverses[slot].clone().multiply(o.bindMatrix);  // mesh -> slot space
+    toolParts.push({ mesh: o, pos: o.geometry.attributes.position.array.slice(), nrm: o.geometry.attributes.normal.array.slice(), Si, S: Si.clone().invert() });
+  });
+  const box = new THREE.Box3(), v = new THREE.Vector3();
+  toolParts.forEach(p => { for (let i = 0; i < p.pos.length; i += 3) box.expandByPoint(v.fromArray(p.pos, i).applyMatrix4(p.Si)); });
+  console.log("tool parts", toolParts.length, "in slot space", box.min.toArray().map(n => n.toFixed(2)), box.max.toArray().map(n => n.toFixed(2)));
+}
+const gy = document.getElementById("gy"), rx = document.getElementById("rx"), ry = document.getElementById("ry"), rz = document.getElementById("rz");
+function grip() { return { y: +gy.value, x: +rx.value, yaw: +ry.value, z: +rz.value }; }
+function applyGrip() {
+  const g = grip();
+  document.getElementById("gyo").textContent = (g.y >= 0 ? "+" : "") + g.y.toFixed(2) + " m";
+  document.getElementById("rxo").textContent = g.x + "°";
+  document.getElementById("rzo").textContent = g.z + "°";
+  document.getElementById("ryo").textContent = g.yaw + "°";
+  document.getElementById("code").textContent = `grip y=${g.y.toFixed(2)} x=${g.x} z=${g.z} turn=${g.yaw}`;
+  // the hand slides up the handle by y = the tool moves down by y, then turns round the hand
+  const M = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(g.x), THREE.MathUtils.degToRad(g.yaw), THREE.MathUtils.degToRad(g.z), "XYZ"))
+    .multiply(new THREE.Matrix4().makeTranslation(0, -g.y, 0));
+  const v = new THREE.Vector3(), n = new THREE.Vector3();
+  toolParts.forEach(p => {
+    const T = p.S.clone().multiply(M).multiply(p.Si), N = new THREE.Matrix3().getNormalMatrix(T);
+    const pa = p.mesh.geometry.attributes.position, na = p.mesh.geometry.attributes.normal;
+    for (let i = 0; i < pa.count; i++) {
+      v.fromArray(p.pos, i * 3).applyMatrix4(T); pa.setXYZ(i, v.x, v.y, v.z);
+      n.fromArray(p.nrm, i * 3).applyMatrix3(N).normalize(); na.setXYZ(i, n.x, n.y, n.z);
+    }
+    pa.needsUpdate = true; na.needsUpdate = true; p.mesh.geometry.computeBoundingSphere();
+  });
+}
+[gy, rx, ry, rz].forEach(s => s.oninput = applyGrip);
+function setGrip(g) { gy.value = g.y; rx.value = g.x; rz.value = g.z; ry.value = g.yaw; applyGrip(); }
+document.getElementById("reset").onclick = () => setGrip(CREATURES[who.value].start || { y: 0, x: 0, z: 0, yaw: 0 });
+document.getElementById("copy").onclick = () => {
+  const t = document.getElementById("code").textContent;
+  navigator.clipboard.writeText(t).then(() => { document.getElementById("copy").textContent = "Copied"; setTimeout(() => document.getElementById("copy").textContent = "Copy", 1200); })
+    .catch(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById("code")); getSelection().removeAllRanges(); getSelection().addRange(r); });
+};
+let ballsOn = true;
+document.getElementById("balls").onclick = e => { ballsOn = !ballsOn; e.currentTarget.classList.toggle("on", ballsOn); handBalls.forEach(b => b.ball.visible = ballsOn); };
+
+function showPresets(list) {
+  const box = document.getElementById("presets"); box.innerHTML = "";
+  list.forEach(p => { const b = document.createElement("button"); b.textContent = p.name; b.onclick = () => setGrip(p); box.appendChild(b); });
+  box.hidden = list.length === 0;
+}
+
+// ---- loading (each creature's game file comes as one text piece: base64)
+const loader = new THREE.GLTFLoader();
+const cache = {};
+const load = document.getElementById("load"), who = document.getElementById("who"), move = document.getElementById("move");
+async function fetchOne(n) {
+  if (cache[n]) return cache[n];
+  const r = await fetch(n + ".txt");
+  if (!r.ok) throw new Error("download " + r.status);
+  const t = await r.text();
+  load.textContent = "Unpacking…";
+  const raw = atob(t.trim()), u = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
+  cache[n] = await new Promise((ok, bad) => loader.parse(u.buffer, "", ok, bad));
+  cache[n].scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+  return cache[n];
+}
+function play(name) {
+  const clip = clips.find(c => c.name === name);
+  if (!clip || !mixer) return;
+  const next = mixer.clipAction(clip);
+  next.reset().setLoop(THREE.LoopRepeat, Infinity).play();
+  if (action && action !== next) next.crossFadeFrom(action, 0.25, false);
+  action = next;
+}
+move.onchange = () => { setStopped(false); play(move.value); };
+let token = 0;
+async function show(n) {
+  const mine = ++token, c = CREATURES[n];
+  load.textContent = "Loading " + c.title + "…"; load.hidden = false;
+  try {
+    const gltf = await fetchOne(n);
+    if (mine !== token) return;
+    if (shown) scene.remove(shown);
+    handBalls.forEach(b => b.ball.removeFromParent()); handBalls.length = 0;
+    shown = gltf.scene; scene.add(shown);
+    document.getElementById("title").textContent = c.title;
+    document.getElementById("gripTitle").textContent = "His " + c.tool + " grip";
+    mixer = new THREE.AnimationMixer(shown); mixer.timeScale = stopped ? 0 : speed; action = null;
+    clips = gltf.animations;
+    move.innerHTML = "";
+    MOVES.filter(m => clips.some(c => c.name === m[0])).forEach(m => move.add(new Option(m[1], m[0])));
+    move.value = "Idle_Combat"; play(move.value);
+    findTool(shown);
+    shown.traverse(o => {  // the orange hand balls (each hand's own slot)
+      if (!o.isBone) return;
+      const k = o.name.replace(/[._]/g, "");
+      if (k !== "handslotr" && k !== "handslotl") return;
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), new THREE.MeshBasicMaterial({ color: k === "handslotr" ? 0xff8a2a : 0xffc04a, depthTest: false }));
+      ball.renderOrder = 10; ball.visible = ballsOn; scene.add(ball); handBalls.push({ bone: o, ball });
+    });
+    showPresets(c.presets);
+    setGrip(c.start || { y: 0, x: 0, z: 0, yaw: 0 });
+    load.hidden = true;
+  } catch (err) { load.textContent = c.title + "'s 3D file didn't load (" + (err && err.message || err) + "). Reload the page to try again."; console.error(err); }
+}
+who.onchange = () => { setStopped(false); show(who.value); };
+setView("front");
+show(who.value);
+
+function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+window.addEventListener("resize", resize); resize();
+const clock = new THREE.Clock(), tmp = new THREE.Vector3();
+renderer.setAnimationLoop(() => {
+  if (mixer) mixer.update(clock.getDelta()); else clock.getDelta();
+  handBalls.forEach(b => b.ball.position.copy(b.bone.getWorldPosition(tmp)));
+  controls.update(); renderer.render(scene, camera);
+});
+</script>

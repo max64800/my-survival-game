@@ -172,21 +172,21 @@ CREATURES = {
 		paint={"bone": "bone_temple", "cloth": "robe_red", "metal": "bronze_dark", "leather": "leather_temple", "shirt": "robe_red"},
 		eyes=(1.0, 0.6, 0.18), eye_glow=2.8, beard="beard_white", beard_len=0.66, beard_w=0.46,
 		pose={"spine": (12, 0, 0), "chest": (6, 0, 0), "head": (-12, 0, 0)}, chest_scale=(1.1, 1.0, 1.05),
-		helmet="hood", tool="rune_staff", looks={"": {}}),
+		helmet="hood", tool="rune_staff", grip=(0.07, -39, -6, 18), looks={"": {}}),  # (grip: owner, Dec 1 F1034)
 	# The Rune Elder (the Sanctum's leader, the Last Acolyte): a big acolyte in deep red, a tall pointed acolyte's cap
 	# with a glowing rune on its front, the same rune staff.
 	"rune_elder": dict(src="Skeleton_Warrior", height=1.85, drop=["Skeleton_Warrior_Helmet"], head_k=0.86,
 		paint={"bone": "bone_temple", "cloth": "robe_deep", "metal": "bronze_dark", "leather": "leather_temple", "shirt": "robe_deep"},
 		eyes=(1.0, 0.6, 0.18), eye_glow=3.0, beard="beard_white", beard_len=0.72, beard_w=0.6,
 		pose={"spine": (6, 0, 0), "chest": (0, 0, 0), "head": (-4, 0, 0)}, chest_scale=(1.25, 1.1, 1.2),
-		helmet="acolyte", tool="rune_staff", looks={"": {}}),
+		helmet="acolyte", tool="rune_staff", grip=(0.10, -15, 0, 7), looks={"": {}}),  # (grip: owner, Dec 1 F1034)
 	# The Bell-Ringer (Orrin's Vigil's boss): broad, armour painted dull bell bronze, a bronze helm with a bell's crown
 	# loop on top, and the great bell hammer (Hammer Whirl, Hammer Crack, Bell Strike).
 	"bell_ringer": dict(src="Skeleton_Warrior", height=1.9, drop=["Skeleton_Warrior_Helmet"], head_k=0.86,
 		paint={"bone": "bone_temple", "cloth": "robe_red", "metal": "bronze_bell", "leather": "leather_temple", "shirt": "robe_red"},
 		eyes=(1.0, 0.7, 0.25), eye_glow=3.0, beard="beard_ash", beard_len=0.66, beard_w=0.64,
 		pose={"spine": (0, 0, 0), "chest": (-6, 0, 0), "head": (4, 0, 0)}, chest_scale=(1.4, 1.15, 1.3),
-		helmet="ringer", tool="bell_hammer", tache_in=0.02, looks={"": {}}),
+		helmet="ringer", tool="bell_hammer", grip=(-0.03, 39, 0, -20), tache_in=0.02, looks={"": {}}),  # (grip: owner, Dec 1 F1040)
 	# Emberdeep Forge (F982 step 3, owner's picks Nov 30). The Slag Thrower: a lean sooty smith in a burnt leather
 	# apron and a soft leather cap, long iron tongs holding a glowing lump of slag, ember eyes, a short singed beard.
 	"slag_thrower": dict(src="Skeleton_Rogue", height=1.45, drop=["Skeleton_Rogue_Hood"], head_k=0.82,
@@ -573,6 +573,9 @@ def group(objs, name):
 	bpy.context.view_layer.objects.active = objs[0]
 	bpy.ops.object.join()
 	o = bpy.context.object
+	# the joined object keeps the first part's own place and turn; place() only moves the shape, so that leftover
+	# turn threw the Orrin tools a metre out of the hand (F1040, F1034: the handle cylinder was first). Bake it in.
+	bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 	o.name = name
 	return o
 
@@ -1462,6 +1465,10 @@ def build(name, look):
 	if glow:
 		skin_to(glow, arm, "head")
 	t = tool(cfg["tool"])
+	if cfg.get("grip"):  # the owner's grip from the Orrin page's sliders (F1040): hand y up the handle, then tip x, turn, lean z
+		gy, gx, gt, gz = cfg["grip"]
+		t.data.transform(Matrix.Rotation(math.radians(gx), 4, "X") @ Matrix.Rotation(math.radians(gt), 4, "Y")
+			@ Matrix.Rotation(math.radians(gz), 4, "Z") @ Matrix.Translation((0, -gy, 0)))
 	slot = arm.data.bones["handslot.r"]
 	place(t, arm.matrix_world @ slot.matrix_local)
 	skin_to(t, arm, "handslot.r")

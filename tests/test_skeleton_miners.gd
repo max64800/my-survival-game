@@ -333,6 +333,38 @@ func test_the_spark_sits_on_the_tool_points() -> void:
 		s.free()
 
 
+## Owner, Dec 1 (F1040, F1034): the Bell-Ringer's hammer and the Rune Callers' staffs floated a metre from the hand
+## (the build script kept the first part's turn when it glued the tool together). Every creature's tool touches its hand.
+func test_every_creature_holds_its_tool() -> void:
+	var seen := {}
+	for kind: String in MonsterModel.RIG_LOOKS:
+		for look: String in MonsterModel.RIG_LOOKS[kind]:
+			if seen.has(look):
+				continue
+			seen[look] = true
+			var s: Node = (load("res://assets/models/creatures/%s.glb" % look) as PackedScene).instantiate()
+			var sk: Skeleton3D = s.find_children("*", "Skeleton3D", true, false)[0]
+			var hb := sk.find_bone("handslot.r")
+			var near := INF  # the hand socket sits at 0 in its own space
+			for mi: MeshInstance3D in s.find_children("*", "MeshInstance3D", true, false):
+				if not String(mi.name).to_lower().begins_with("tool") or mi.skin == null:
+					continue
+				for i in mi.skin.get_bind_count():
+					if mi.skin.get_bind_name(i) == &"handslot.r" or mi.skin.get_bind_bone(i) == hb:
+						var bp := mi.skin.get_bind_pose(i)
+						for si in mi.mesh.get_surface_count():  # (to the edges: a handle only has corners at its two ends)
+							var arr := mi.mesh.surface_get_arrays(si)
+							var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+							var ids: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+							for k in range(0, ids.size(), 3):
+								for e in 3:
+									var p := Geometry3D.get_closest_point_to_segment(Vector3.ZERO, bp * vs[ids[k + e]], bp * vs[ids[k + (e + 1) % 3]])
+									near = minf(near, p.length())
+			if near < INF:  # (a creature with nothing in its hand has nothing to check)
+				check(near < 0.12, "%s: its tool is in its hand (nearest part %.2f m from the hand)" % [look, near])
+			s.free()
+
+
 ## The Prop Warden's Rally Slam (owner, Nov 21): his fallen Lost Miners' stone glows, then up to 2 get up; a hit on him
 ## during the slam calls it off; a statue mined away can't come back; never more than 3 miners up; he doesn't smash them.
 ## Owner, Nov 21 (F592): the Prop Warden doesn't raise his miners in Mossprop Workings (its map says no_raising);
