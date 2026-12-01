@@ -729,7 +729,11 @@ func request_hit(peer_id: int, id: int, by_bolt := false) -> void:
 	var auth := GameAuthority.instance
 	var ps := auth.get_player(peer_id) if auth else null
 	var th: Dictionary = things.get(id, {})
-	if ps == null or th.is_empty() or is_broken(id):
+	if ps == null or th.is_empty():
+		return
+	if not by_bolt and mine.mine_bell(peer_id, id):  # (Orrin's fallen bell: mined for copper, F1039)
+		return
+	if is_broken(id):
 		return
 	var at: Vector3 = th.centre
 	if mine.on_hit(peer_id, id, by_bolt):

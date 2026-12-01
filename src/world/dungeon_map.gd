@@ -515,6 +515,7 @@ const ORRIN := {
 		["loft_niche", 2, 64, 4, 66, BELL, 3],             # 17 the Bellringer's Loft: behind the hidden boulder
 		["bell_run", 12, 64, 24, 68, BELL, 4],             # 16 spears stab out of the walls
 		["bell_alcove", 16, 68, 20, 70, BELL, 3],          #    the side niche
+		["belfry", 20, 64, 24, 68, BELL + 4.0, 4],         #    the dark shaft over its east end: the bell waits up there (F1039)
 		["antechamber", 24, 62, 32, 70, BELL, 5],          # 18 a quiet room before the end
 		["vigil_door", 32, 64, 34, 68, BELL, 3.5],
 		["orrins_vigil", 34, 56, 46, 70, BELL, 8],         # 19 the Bell-Ringer (the Rune Key) and two Hollow Miners

@@ -319,8 +319,48 @@ func _first(db: DungeonBuild, model: String) -> int:
 	return -1
 
 
-## Step into the Bell Run's middle: the bell rolls down the whole run and flattens whoever stands in it.
-func test_the_bell_rolls_down_the_run() -> void:
+## The bell (owner, Dec 1, F1039): it waits up in a dark belfry shaft over the Bell Run's east end, out of sight as you
+## come in, held by two rotten beams.
+func test_the_bell_waits_up_in_its_belfry() -> void:
+	var props: Array = DungeonBuild.load_plan(ID).props
+	var bell: Dictionary = {}
+	var beams := 0
+	for p: Dictionary in props:
+		if String(p.model) == "dungeon/trap_roll_bell.glb":
+			bell = p
+		elif String(p.model) == "dungeon/beam_old.glb" and String(p.get("role", "")) == "trap":
+			beams += 1
+			check_eq(MineTraps.kind_of(p), "wedge", "a beam under the bell snaps like a cart's wedge")
+	check(not bell.is_empty(), "the bell is in the plan")
+	if bell.is_empty():
+		return
+	var B := DungeonMap.BELL
+	check(float(bell.pos[1]) >= B + 4.5, "it starts up high, over the run's ceiling (%.1f)" % float(bell.pos[1]))
+	check(float(bell.get("drop", 0.0)) >= 4.5, "it drops down first (%.1f m)" % float(bell.get("drop", 0.0)))
+	check_eq(beams, 2, "two rotten beams hold it")
+	var shaft: Array = []
+	for s: Array in DungeonMap.ORRIN.spaces:
+		if s[0] == "belfry":
+			shaft = s
+	check(not shaft.is_empty(), "a belfry shaft over the run")
+	if shaft.is_empty():
+		return
+	check(float(shaft[1]) <= float(bell.pos[0]) - 1.0 and float(shaft[3]) >= float(bell.pos[0]) + 1.0, "the bell is inside it")
+	check(absf(float(shaft[5]) - (B + 4.0)) < 0.01, "it opens out of the run's ceiling")
+	for p: Dictionary in DungeonBuild.load_plan(ID).pieces:  # no ceiling under the shaft
+		var q: Array = p.pos
+		if absf(float(q[1]) - (B + 4.0)) < 0.1 and q[0] > shaft[1] and q[0] < shaft[3] and q[2] > shaft[2] and q[2] < shaft[4]:
+			check(false, "a ceiling piece shuts the shaft (%s)" % [q])
+	# Out of sight from the run's west door: the line from your eyes over the shaft's west lip passes under it.
+	var eye := Vector2(12.5, B + 1.6)
+	var lip := Vector2(float(shaft[1]), B + 4.0)
+	var seen := eye.y + (lip.y - eye.y) / (lip.x - eye.x) * (float(bell.pos[0]) - 0.9 - eye.x)
+	check(float(bell.pos[1]) > seen, "hidden from the door (bell bottom %.2f, sight line %.2f)" % [float(bell.pos[1]), seen])
+
+
+## Step into the Bell Run's middle: the beams crack, the bell drops out of its shaft, rolls at you, flattens whoever is
+## in its way, stops short of the west doorway and falls over onto its shoulder (lip and waist on the floor).
+func test_the_bell_drops_rolls_and_falls_over() -> void:
 	var r := _rig()
 	var db: DungeonBuild = r.db
 	var d: Dictionary = r.d
@@ -336,13 +376,77 @@ func test_the_bell_rolls_down_the_run() -> void:
 	(r.player as Node3D).global_position = DungeonMap.to_world(d, Vector3(17.0, H, 66.0))
 	db.mine.host_check(r.auth, 1, (r.player as Node3D).global_position, 0.1)
 	check(db.is_broken(id), "in the run's middle: it comes")
-	for i in 50:
+	var low_at_1s := 99.0
+	for i in 100:
 		db.mine.step(0.1)
+		if i == 14:
+			low_at_1s = DungeonMap.to_local(d, db.things[id].pos).y
+	check(low_at_1s < H + 0.1, "it has dropped to the floor after about 1.5 s (%.2f)" % low_at_1s)
 	check(r.ps.vitals.health < hp0, "it flattens you in the run (%.0f -> %.0f)" % [hp0, r.ps.vitals.health])
-	var end: Vector3 = db.things[id].pos
-	var q := DungeonMap.to_local(d, end)
-	check(absf(q.x - 13.0) < 0.2 and absf(q.z - 66.0) < 0.2, "it stops at the run's west end (%s)" % q)
+	var q := DungeonMap.to_local(d, db.things[id].pos)
+	check(q.x > 14.0 and q.x < 15.5 and absf(q.z - 66.0) < 0.2, "it stops short of the west doorway (%s)" % q)
+	check(absf(q.y - H) < 0.05, "on the floor (%.2f)" % q.y)
+	# fallen over: its lowest point on the floor (not in it, not balanced on its lip), its crown end down
+	var inst := th_inst(db, id)
+	var lo := 99.0
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		var vs: PackedVector3Array = m.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for v in vs:
+			var w := DungeonMap.to_local(d, m.global_transform * v)
+			lo = minf(lo, w.y)
+	var x: Transform3D = inst.global_transform
+	var axis := x.basis.x.normalized()  # (lip at -x, crown at +x in the model)
+	check(lo > H - 0.04 and lo < H + 0.04, "it lies on the floor (lowest %.3f)" % lo)
+	check(rad_to_deg(asin(clampf(-axis.y, -1.0, 1.0))) > 12.0, "it has fallen over, crown down (%.0f deg)" % rad_to_deg(asin(clampf(-axis.y, -1.0, 1.0))))
 	r.root.free()
+
+
+func th_inst(db: DungeonBuild, id: int) -> Node3D:
+	return db.things[id].inst as Node3D
+
+
+## The fallen bell is old bronze: mine it with a pickaxe for copper. Before it has stopped it can't be mined; after
+## enough hits it is gone (for everyone, and after loading the world).
+func test_mine_the_fallen_bell_for_copper() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var id := _first(db, "trap_roll_bell")
+	if id < 0:
+		r.root.free()
+		check(false, "the bell is built")
+		return
+	var H := DungeonMap.BELL + 0.25
+	db.mine.host_check(r.auth, 1, DungeonMap.to_world(d, Vector3(17.0, H, 66.0)), 0.1)
+	db.mine.step(0.1)
+	db.request_hit(1, id)
+	check_eq(_copper(r.auth), 0, "while it falls: no copper")
+	for i in 100:
+		db.mine.step(0.1)
+	var at: Vector3 = db.things[id].pos
+	(r.player as Node3D).global_position = at + (DungeonMap.to_world(d, Vector3(13.0, H, 66.0)) - at).normalized() * 1.6
+	for i in MineTraps.BELL_HITS - 1:
+		db.request_hit(1, id)
+	check(_copper(r.auth) >= MineTraps.BELL_HITS - 1, "copper ore with every hit (%d)" % _copper(r.auth))
+	check(db.mine.bell_left(id), "still there before the last hit")
+	db.request_hit(1, id)
+	check(not db.mine.bell_left(id), "mined away")
+	check(_copper(r.auth) >= MineTraps.BELL_HITS + 1, "the last hit gives more (%d)" % _copper(r.auth))
+	check(id in r.auth.world_state.get("bell_mined", []), "remembered (saved)")
+	var shapes := (db.things[id].node as Node).find_children("*", "CollisionShape3D", true, false)
+	check(shapes.all(func(c): return (c as CollisionShape3D).disabled), "nothing left to bump into")
+	db.mine.show_spent(id)
+	check(not (th_inst(db, id)).visible, "still gone after loading")
+	r.root.free()
+
+
+func _copper(auth: GameAuthority) -> int:
+	var n := 0
+	for dr in auth.drops_root.get_children():
+		if String(dr.get("item_id")) == "copper_ore":
+			n += int(dr.get("count"))
+	return n
 
 
 func test_the_alcove_is_safe_from_the_bell() -> void:

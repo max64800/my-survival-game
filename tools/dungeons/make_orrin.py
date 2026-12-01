@@ -24,7 +24,8 @@ CAVE_Z = MOUTH_Z + 4.0  # the round door at the end of the way in (DungeonMap.FA
 GAP = 0.5               # DungeonMap.GAP: the rock stands this far behind the wall lines
 rng = random.Random(9021)
 
-NOT_ROOMS = {"chasm", "echo_pit"}   # spaces that are no floor cells of their own (you fall into them)
+NOT_ROOMS = {"chasm", "echo_pit", "belfry"}   # spaces that are no floor cells of their own (you fall into them; the
+# belfry is the bell's shaft up out of the Bell Run's ceiling, F1039)
 GROUP = {}
 for n in ("first_foot", "first_a", "first_b", "first_c", "first_d"):
 	GROUP[n] = "first_stair"
@@ -156,6 +157,7 @@ PIT = SP["echo_pit"]
 FAKE_FLOOR = {(6, 56, 3), (8, 60, 3)} | {(x, z, 2) for x in range(int(PIT[1]), int(PIT[3]), 2)
 	for z in range(int(PIT[2]), int(PIT[4]), 2)}
 holes = set()   # the cells whose ceiling fell in
+BELFRY = SP["belfry"]
 for key, g in cells.items():
 	if key in NO_PIECES:
 		continue
@@ -176,6 +178,8 @@ for key, g in cells.items():
 		piece("floor", cx, fy, cz, 0)
 	if g in NATURAL or g == "entry":
 		continue
+	if lvl == 3 and BELFRY[1] <= x < BELFRY[3] and BELFRY[2] <= z < BELFRY[4]:
+		continue   # (the belfry shaft opens out of the Bell Run's ceiling here: F1039)
 	if g not in FRESH and g not in DARK and rng.random() < NO_CEILING:
 		holes.add(key)
 		continue
@@ -430,12 +434,21 @@ for x in range(int(CHASM[1]), int(CHASM[3]), 2):
 for x, z, yaw in [(7.4, 66.6, 150.0), (10.6, 65.4, 210.0)]:
 	creature("tunnel_rat", x, z, yaw, floor=B)
 
-# 16 the Bell Run, step 3 (F980): an old bronze bell lies at its east end. Step into the run's middle (x 15-19.5) and
-# it rolls west down the whole run to the doorway (the spears' end). Dodge into the alcove on the south side (z 68-70).
-# The tell: pale scrapes down the floor where it rolled before.
+# 16 the Bell Run, step 3 (F980), redone Dec 1 (owner, F1039: "start up high where you can't see it and roll down towards
+# you, fall over at the end, minable for copper"). The bell waits up in the dark belfry shaft over the run's east end
+# (out of sight from the west door), on two rotten beams. Step into the run's middle (x 15-19.5): the beams crack, it
+# drops 5 m with a BONG, rolls west at you, slows, stops short of the west doorway and falls over onto its shoulder.
+# Dodge into the alcove on the south side (z 68-70). Then mine it for copper. The tell: pale scrapes down the floor.
 BELL_R = 0.899   # dungeon_orrin.py BELL_R: it rolls round this height
-prop("dungeon/trap_roll_bell.glb", 22.6, H, 66.0, 270.0, role="trap", label="Old bell on its side (it rolls down the run)",
-	path=[[22.6, H, 66.0], [13.0, H, 66.0]], lane=[15.0, 64.0, 19.5, 68.0], spaces=["bell_run"], roll=BELL_R, hit=2.0)
+BELL_DROP = 5.0
+prop("dungeon/trap_roll_bell.glb", 22.6, H + BELL_DROP, 66.0, 270.0, role="trap", label="Old bell up in the belfry (it drops and rolls down the run)",
+	path=[[22.6, H + BELL_DROP, 66.0], [22.6, H, 66.0], [14.6, H, 66.0]], lane=[15.0, 64.0, 19.5, 68.0], spaces=["bell_run"],
+	roll=BELL_R, hit=2.0, drop=BELL_DROP, ore="copper_ore")
+# the two rotten beams it sits on (across the shaft, their ends in the rock): their tops touch its lip 0.6 m either side
+BEAM_TOP = H + BELL_DROP + BELL_R - (BELL_R ** 2 - 0.6 ** 2) ** 0.5
+for bx in (22.0, 23.2):
+	prop("dungeon/beam_old.glb", bx, BEAM_TOP - 0.28, 66.0, 90.0, role="trap", stretch=2.5, fall=BELL_DROP,
+		label="Rotten beams holding the bell" if bx == 22.0 else "")
 for sx in (19.6, 15.8):
 	prop("dungeon/orrin_bell_scrapes.glb", sx, H + 0.01, 66.0, 90.0, role="decor", label="Scrape marks (something big rolled here)")
 # 17 Bellringer's Loft: the hidden boulder at the landing's west end, the spiked chest in the niche behind it.

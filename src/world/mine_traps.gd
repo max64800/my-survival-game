@@ -46,6 +46,16 @@ const CART_WAIT := 0.6        ## seconds of cracking and rattling after the wedg
 const CART_ACCEL := 4.0       ## m/s² down the lane (it reaches about 9 m/s at the foot)
 const CART_HIT := 1.0         ## m from the cart's middle that it hits you
 const CART_DAMAGE := 40.0     ## armour doesn't help (owner, Nov 20: "they need some damage")
+## Orrin's bell (owner, Dec 1, F1039: "start up high where you can't see it, roll down towards you, fall over properly at
+## the end, then minable for copper"). A cart with prop "drop": it falls that far first, then rolls, slowing so it stops
+## right at its path's end, and tips onto its shoulder. prop "ore": you mine the fallen bell for it.
+const BELL_WAIT := 0.3        ## seconds of the beams cracking before it drops
+const BELL_G := 9.8           ## it falls like a stone
+const BELL_ROLL_V := 6.5      ## m/s as it lands and rolls off (it slows to a stop at the end)
+const BELL_TIP := 17.5        ## degrees it tips over onto its shoulder (its waist touches the floor)
+const BELL_TIP_TIME := 0.7
+const BELL_TIP_PIVOT := Vector3(-0.804, 0.0, 0.0)  ## its lip's bottom edge, in the model (dungeon_orrin.py trap_roll_bell)
+const BELL_HITS := 6          ## hits to mine the fallen bell away
 const SWING_PERIOD := 3.2     ## seconds for a whole swing there and back (a 2.6 m chain)
 const SWING_MAX := 60.0       ## degrees out each way
 const SWING_PIVOT := Vector3(0.0, 3.5, 0.13)  ## the chain's top, in the model (dungeon_mine.py SWING_PIVOT)
@@ -180,7 +190,7 @@ static func kind_of(p: Dictionary) -> String:
 			return "lamp"
 		"dungeon/trap_cart.glb", "dungeon/trap_roll_boulder.glb", "dungeon/trap_roll_bell.glb", "dungeon/trap_roll_anvil.glb":
 			return "cart" if p.has("path") else ""
-		"dungeon/rail_wedge.glb":
+		"dungeon/rail_wedge.glb", "dungeon/beam_old.glb":  # (the beams under Orrin's bell, F1039)
 			return "wedge" if String(p.get("role", "")) == "trap" else ""
 		"dungeon/trap_swing_boulder.glb", "dungeon/trap_swing_boulder_big.glb", "dungeon/trap_swing_anvil.glb", "dungeon/trap_pendulum_blade.glb", \
 				"dungeon/trap_swing_crucible.glb":
@@ -257,6 +267,9 @@ func setup(id: int) -> void:
 			th.run_t = -1.0
 			th.roll = float(th.prop.get("roll", 0.0))  # (a boulder: it turns round its middle as it goes)
 			th.hit = float(th.prop.get("hit", CART_HIT))
+			th.drop = float(th.prop.get("drop", 0.0))  # (Orrin's bell: it falls this far first)
+			th.tip = 0.0
+			th.stopped = false
 			var lane: Array = th.prop.lane
 			th.lane = Rect2(Vector2(lane[0], lane[1]), Vector2(float(lane[2]) - float(lane[0]), float(lane[3]) - float(lane[1])))
 		"swing":
@@ -386,7 +399,12 @@ func show_spent(id: int) -> bool:
 		"cart":
 			th.gone = true
 			th.run_t = -1.0
+			th.landed = true
+			th.stopped = true
+			th.tip = 1.0 if float(th.get("drop", 0.0)) > 0.0 else 0.0  # (the bell lies fallen over)
 			_place_cart(th, float(th.length))
+			if th.prop.has("ore") and not bell_left(id):  # (mined away)
+				_bell_gone(th)
 		"jaws":
 			th.gone = true
 			_shut_jaws(th, 1.0)
@@ -503,10 +521,23 @@ func cart_xform(th: Dictionary, s: float) -> Transform3D:
 		var seg := a.distance_to(b)
 		if left <= seg or i == pts.size() - 1:
 			var dir := (b - a).normalized()
-			var basis := Basis.looking_at(-dir, Vector3.UP)  # (its +z, the front, down the lane)
+			var face := dir
+			if absf(dir.y) > 0.9:  # (falling straight down, the bell: it faces the way it will roll)
+				face = _flat_dir(pts, i)
+			var basis := Basis.looking_at(-face, Vector3.UP)  # (its +z, the front, down the lane)
 			return Transform3D(basis, a + dir * minf(left, seg))
 		left -= seg
 	return th.xform
+
+
+## The first sideways way along a path from segment i on (or back before it).
+static func _flat_dir(pts: Array, i: int) -> Vector3:
+	for k in range(i, pts.size()) + range(i - 1, 0, -1):
+		var v: Vector3 = (pts[k] as Vector3) - (pts[k - 1] as Vector3)
+		v.y = 0.0
+		if v.length() > 0.01:
+			return v.normalized()
+	return Vector3.BACK
 
 
 func _place_cart(th: Dictionary, s: float) -> void:
@@ -521,7 +552,13 @@ func _place_cart(th: Dictionary, s: float) -> void:
 	var r := float(th.get("roll", 0.0))
 	if r > 0.0 and th.get("inst") is Node3D:  # the boulder turns round its own middle (r up from its bottom)
 		var c := Vector3(0.0, r, 0.0)
-		(th.inst as Node3D).transform = (th.xform as Transform3D) * Transform3D(Basis(Vector3.RIGHT, s / r), Vector3.ZERO).translated_local(-c).translated(c)
+		var drop := float(th.get("drop", 0.0))
+		var turn := Transform3D(Basis(Vector3.RIGHT, maxf(0.0, s - drop) / r), Vector3.ZERO).translated_local(-c).translated(c)
+		var f := float(th.get("tip", 0.0))
+		if f > 0.0:  # (the bell falls over at the end: its crown end goes down, round its lip's bottom edge)
+			var tip := Transform3D(Basis(Vector3.BACK, -deg_to_rad(BELL_TIP) * f), Vector3.ZERO)
+			turn = tip.translated_local(-BELL_TIP_PIVOT).translated(BELL_TIP_PIVOT) * turn
+		(th.inst as Node3D).transform = (th.xform as Transform3D) * turn
 
 
 ## How far a cart has gone `t` seconds after its wedge snapped.
@@ -530,11 +567,49 @@ static func cart_distance(t: float) -> float:
 	return 0.5 * CART_ACCEL * go * go
 
 
+## A cart's way along its run and its speed (x, y), `t` seconds after its wedge snapped. The bell (prop "drop") first
+## falls, then rolls off at BELL_ROLL_V, slowing evenly so it stops right at the end.
+static func cart_motion(th: Dictionary, t: float) -> Vector2:
+	var drop := float(th.get("drop", 0.0))
+	if drop <= 0.0:
+		return Vector2(minf(cart_distance(t), float(th.length)), CART_ACCEL * maxf(0.0, t - CART_WAIT))
+	var go := maxf(0.0, t - BELL_WAIT)
+	var fall := sqrt(2.0 * drop / BELL_G)
+	if go < fall:
+		return Vector2(0.5 * BELL_G * go * go, BELL_G * go)
+	var run := maxf(0.01, float(th.length) - drop)
+	var slow := BELL_ROLL_V * BELL_ROLL_V / (2.0 * run)
+	var u := minf(go - fall, BELL_ROLL_V / slow)
+	return Vector2(minf(drop + BELL_ROLL_V * u - 0.5 * slow * u * u, float(th.length)), BELL_ROLL_V - slow * u)
+
+
 func _run_cart(id: int, th: Dictionary, delta: float, auth: GameAuthority) -> void:
 	th.run_t = float(th.run_t) + delta
-	var s := minf(cart_distance(float(th.run_t)), float(th.length))
+	var m := cart_motion(th, float(th.run_t))
+	var s := m.x
+	var drop := float(th.get("drop", 0.0))
+	if drop > 0.0 and s >= float(th.length) - 0.001:  # the bell has stopped: it wobbles and falls over
+		if not th.get("rolled", false):
+			th.rolled = true
+			Sfx.fade_out(_rumble.get(id))
+			_rumble.erase(id)
+		th.tip = minf(1.0, float(th.get("tip", 0.0)) + delta / BELL_TIP_TIME)
+		_place_cart(th, s)
+		if th.tip >= 1.0:
+			th.run_t = -1.0
+			th.stopped = true
+			Sfx.cut(Sfx.play("thud", th.pos, 6.0, 0.5), 0.6)
+			Sfx.play("parry_ring", th.pos, 2.0, 0.3, 60.0)  # (a last dull bong as its shoulder hits the floor)
+			Fx.burst(db.get_parent(), th.pos + Vector3.UP * 0.3, DungeonBuild.STONE, 12, 2.0)
+		return
+	if drop > 0.0 and s >= drop and not th.get("landed", false):  # it lands out of its shaft: BONG
+		th.landed = true
+		Sfx.play("parry_ring", th.pos, 8.0, 0.3, 60.0)
+		Sfx.cut(Sfx.play("thud", th.pos, 8.0, 0.5), 0.7)
+		Fx.burst(db.get_parent(), th.pos + Vector3.UP * 0.4, DungeonBuild.STONE, 24, 3.5)
+		_rumble[id] = Sfx.play("beetle_rumble", th.pos, -2.0, 0.35)
 	_place_cart(th, s)
-	if s >= float(th.length):
+	if drop <= 0.0 and s >= float(th.length):
 		th.run_t = -1.0
 		Sfx.fade_out(_rumble.get(id))  # (the roll stops when it lands: owner, Dec 1, F999)
 		_rumble.erase(id)
@@ -552,7 +627,7 @@ func _run_cart(id: int, th: Dictionary, delta: float, auth: GameAuthority) -> vo
 		return
 	if auth == null or not auth.is_host() or s <= 0.0:
 		return
-	var speed := CART_ACCEL * maxf(0.0, float(th.run_t) - CART_WAIT)
+	var speed := m.y
 	if speed < 2.0:
 		return
 	var fwd := cart_xform(th, s).basis.z.normalized()
@@ -588,6 +663,9 @@ func on_broke(id: int) -> bool:
 		"cart":
 			th.gone = true
 			th.run_t = 0.0
+			if float(th.get("drop", 0.0)) > 0.0:  # (the bell: the beams crack; its roll starts when it lands)
+				Sfx.play("dig_break", th.centre, 4.0, 0.6)
+				return true
 			if float(th.get("roll", 0.0)) <= 0.0:
 				Sfx.play("shell_clank", th.centre, 0.0, 0.5)  # the rattle before it comes
 			_rumble[id] = Sfx.play("beetle_rumble", th.centre, -2.0, 0.6 if float(th.get("roll", 0.0)) <= 0.0 else 0.4)  # (a boulder: deeper)
@@ -595,7 +673,8 @@ func on_broke(id: int) -> bool:
 			th.gone = true
 			Fx.burst(db.get_parent(), th.centre, DungeonBuild.WOOD, 14, 2.5)
 			Sfx.play("dig_break", th.centre, 2.0, 0.7)  # (the crack)
-			db._tumble(id, 0.4, 0.5)
+			var fall := float(th.prop.get("fall", 0.4))  # (the bell's beams fall all the way down the shaft)
+			db._tumble(id, fall, 0.5 if fall <= 0.5 else sqrt(2.0 * fall / BELL_G) + 0.2)
 		"jaws":
 			th.gone = true
 			_shut_jaws(th, 0.0)
@@ -1189,6 +1268,78 @@ func spikes_near(p: Vector3) -> int:
 # ================================================================== host: hits, uses, where you stand
 
 ## Host: a hit on one of our things. Returns true if it was ours (handled).
+# ------------------------------------------------------------------ the fallen bell (F1039)
+
+## Is Orrin's fallen bell (a cart with prop "ore") still there to mine?
+func bell_left(id: int) -> bool:
+	var auth := GameAuthority.instance
+	return auth == null or not id in auth.world_state.get("bell_mined", [])
+
+
+## Host: a hit on a thing. If it is a bell that has dropped, it's ours: once it lies still, every hit chips off ore
+## (more with a pickaxe); after BELL_HITS hits it is gone. Returns true if it was a dropped bell (DungeonBuild stops).
+func mine_bell(peer_id: int, id: int) -> bool:
+	var th: Dictionary = db.things.get(id, {})
+	if th.is_empty() or th.kind != "cart" or not th.prop.has("ore") or not db.is_broken(id):
+		return false
+	var auth := GameAuthority.instance
+	var ps := auth.get_player(peer_id) if auth else null
+	if ps == null or ps.node == null or not th.get("stopped", false) or not bell_left(id):
+		return true
+	var at: Vector3 = (th.pos as Vector3) + Vector3.UP * 0.8
+	var chest := (ps.node as Node3D).global_position + Vector3.UP * 1.1
+	if chest.distance_to(at) > GameAuthority.REACH + 1.2:
+		return true
+	var out := chest - at
+	out.y = 0.0
+	out = out.normalized()
+	var pick := Items.kind(ps.selected_item()) == "pickaxe"
+	var hits := int(th.get("mined", 0)) + 1
+	th.mined = hits
+	var n := (2 if pick else 1) + (GameAuthority.LAST_HIT_BONUS if hits >= BELL_HITS else 0)
+	auth.spawn_drop(String(th.prop.ore), n, at + out * 1.2)
+	auth.give_xp(peer_id, 1, "mining")
+	if hits >= BELL_HITS:
+		var list: Array = auth.world_state.get("bell_mined", []).duplicate()
+		list.append(id)
+		auth.world_state["bell_mined"] = list
+		auth._tell_feedback(peer_id, {state = "dug", hits = hits, needed = BELL_HITS, material = Mat.COPPER, point = at, normal = out})
+		_ev_bell_mined.rpc(id)
+		auth._ev_state.rpc(auth.world_state)
+	else:
+		auth._tell_feedback(peer_id, {state = "hit", hits = hits, needed = BELL_HITS, material = Mat.COPPER, point = at, normal = out})
+		_ev_bell_hit.rpc(id)
+	return true
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_bell_hit(id: int) -> void:
+	var th: Dictionary = db.things.get(id, {})
+	if th.is_empty():
+		return
+	var at: Vector3 = (th.pos as Vector3) + Vector3.UP * 0.8
+	Sfx.play("parry_ring", at, -2.0, randf_range(0.45, 0.55), 20.0)  # (old bronze: a dull clang)
+	Fx.burst(db.get_parent(), at, Color(0.75, 0.5, 0.3), 8, 2.0)
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_bell_mined(id: int) -> void:
+	var th: Dictionary = db.things.get(id, {})
+	if th.is_empty():
+		return
+	Fx.burst(db.get_parent(), (th.pos as Vector3) + Vector3.UP * 0.6, Color(0.75, 0.5, 0.3), 24, 3.0)
+	Sfx.play("dig_break", th.pos, 4.0, 0.6)
+	_bell_gone(th)
+
+
+func _bell_gone(th: Dictionary) -> void:
+	if th.get("inst") is Node3D:
+		(th.inst as Node3D).visible = false
+	if th.get("node") is Node:
+		for c in (th.node as Node).find_children("*", "CollisionShape3D", true, false):
+			(c as CollisionShape3D).disabled = true
+
+
 func on_hit(peer_id: int, id: int, by_bolt: bool) -> bool:
 	var th: Dictionary = db.things[id]
 	var kind := String(th.kind)
