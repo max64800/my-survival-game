@@ -50901,7 +50901,7 @@
 },
 {
 "kind":"gearmaster",
-"model":"creatures/prop_warden.glb",
+"model":"creatures/gearmaster.glb",
 "pos":[
 39.0,
 10.25,
@@ -51021,7 +51021,7 @@
 },
 {
 "kind":"smeltwarden",
-"model":"creatures/foreman.glb",
+"model":"creatures/smeltwarden.glb",
 "pos":[
 114.0,
 -9.75,

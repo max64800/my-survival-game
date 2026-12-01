@@ -1,0 +1,222 @@
+extends TestCase
+## The Hammerfall Works' two mini bosses (F984 step 4, owner's picks Dec 1): the Gearmaster throws a fan of 3 spinning
+## gears and rolls a big gear along the floor (jump it); the Smeltwarden's Ladle Splash leaves burning puddles. Real
+## cave and referee, like test_rune_bolt.
+
+var world: World
+var auth: GameAuthority
+var player: Node3D
+var ps: GameAuthority.PlayerState
+
+
+class FakeDwarf extends Node3D:
+	var defense := {holding = false, pressed_ago = -1.0, weapon = "sword", shield = false, tier = 0}
+
+	func defense_state() -> Dictionary:
+		return defense
+
+	func is_invulnerable() -> bool:
+		return false
+
+
+func _setup() -> void:
+	var root := Node3D.new()
+	tree.root.add_child(root)
+	world = World.new()
+	root.add_child(world)
+	world.setup(42)
+	var drops := Node3D.new()
+	root.add_child(drops)
+	var stations := Node3D.new()
+	root.add_child(stations)
+	auth = GameAuthority.new()
+	auth.world = world
+	auth.drops_root = drops
+	auth.stations_root = stations
+	root.add_child(auth)
+	player = FakeDwarf.new()
+	root.add_child(player)
+	player.global_position = world.maker.cavern_spawn
+	var viewer := VoxelViewer.new()
+	viewer.view_distance = 48
+	viewer.requires_visuals = false
+	player.add_child(viewer)
+	ps = auth.add_player(1, player)
+	for i in 900:
+		if world.terrain.is_area_meshed(AABB(player.global_position - Vector3.ONE * 10, Vector3.ONE * 20)):
+			break
+		await tree.physics_frame
+	await tree.physics_frame
+
+
+func _teardown() -> void:
+	auth.get_parent().queue_free()
+
+
+func _clear(a: Vector3, b: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(a, b, World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
+	return player.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## A `kind` `dist` m away on open floor, with a clear line to the player at knee and head height (a few ways round).
+## (Its thinking is paused: awake, he would throw his own gears at the test dwarf.)
+func _boss(kind: String, dist: float, low_line := false) -> Monster:
+	auth.monsters.set_physics_process(false)
+	for k in 72:
+		var a := TAU * k / 24.0
+		var r := dist + float(k / 24)
+		var p := world.maker.find_floor(player.global_position.x + cos(a) * r, player.global_position.z + sin(a) * r, player.global_position.y + 2.0)
+		if absf(p.y - player.global_position.y) > 0.3 or not _clear(p + Vector3.UP * 1.5, player.global_position + Vector3.UP * 1.0) \
+				or not _clear(p + Vector3.UP * 0.5, player.global_position + Vector3.UP * 0.5):
+			continue
+		var uid: int = auth.monsters._next_uid
+		auth.monsters._ev_spawn(uid, kind, p + Vector3.UP * 0.3, false, 0, "")
+		return auth.monsters.get_monster(uid)
+	return null
+
+
+func _attack(kind: String, attack_name: String) -> Dictionary:
+	for a: Dictionary in Monsters.LIST[kind].attacks:
+		if a.name == attack_name:
+			return a
+	return {}
+
+
+func _hit(m: Monster, atk: Dictionary) -> Dictionary:
+	return {uid = m.uid, damage = float(atk.damage), reach = 0.0, crushing = false, kd = false, name = atk.name, buildup = {},
+		charge = false, shield_stops = atk.get("shield_stops", false), knock = 1.5, ranged = true}
+
+
+## Lets the bolts fly until all are spent (at most `seconds`); the referee judges what they hit.
+func _fly(bolts: Array, seconds := 4.0) -> void:
+	var t := 0.0
+	while t < seconds and bolts.any(func(b: Variant) -> bool: return is_instance_valid(b) and not b._done):
+		await tree.physics_frame
+		t += 1.0 / Engine.physics_ticks_per_second
+	auth.monsters._judge_incoming()
+
+
+func _bolts_of(m: Monster, look: String) -> Array:
+	return m.get_parent().get_children().filter(func(n: Node) -> bool: return n is RuneBolt and n.look == look and not n._done)
+
+
+func test_their_moves() -> void:
+	var fan := _attack("gearmaster", "Gear Fan")
+	check(int(fan.get("fan", 0)) == 3 and fan.get("bolt_look", "") == "gear", "the Gearmaster throws a fan of 3 gears")
+	check(float(fan.get("min_reach", 0.0)) >= 4.0 and fan.get("shield_stops", false), "from afar; a shield stops a gear")
+	var roll := _attack("gearmaster", "Rolling Gear")
+	check(roll.get("bolt_look", "") == "roller" and not roll.get("shield_stops", false), "his rolling gear: no shield stops it, jump it")
+	check(not _attack("gearmaster", "Gear Staff Crack").is_empty(), "up close he still cracks his staff")
+	var splash := _attack("smeltwarden", "Ladle Splash")
+	check(float(splash.get("splash", 0.0)) >= 4.0, "the Smeltwarden's splash leaves puddles for a while (%.1f s)" % float(splash.get("splash", 0.0)))
+	check(float(splash.get("tell", 0.0)) >= 1.2, "a long wind-up to see the ladle glow and jump back (%.1f s)" % float(splash.get("tell", 0.0)))
+	check(float(splash.get("reach", 0.0)) >= 4.0, "a wide sweep (%.1f m)" % float(splash.get("reach", 0.0)))
+	check(not _attack("smeltwarden", "Ladle Crack").is_empty(), "up close he still cracks his ladle")
+
+
+func test_their_own_looks() -> void:
+	check_eq(MonsterModel.RIG_LOOKS.gearmaster, ["gearmaster"], "the Gearmaster wears his own body")
+	check_eq(MonsterModel.RIG_LOOKS.smeltwarden, ["smeltwarden"], "the Smeltwarden wears his own body")
+	for path in ["res://assets/models/creatures/gearmaster.glb", "res://assets/models/creatures/smeltwarden.glb",
+			"res://assets/models/dungeon/gear_bolt.glb", "res://assets/models/dungeon/gear_roller.glb"]:
+		check(load(path) is PackedScene, "%s loads" % path.get_file())
+	var ladle := false
+	var sw := (load("res://assets/models/creatures/smeltwarden.glb") as PackedScene).instantiate()
+	for mi: MeshInstance3D in sw.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(i)
+			if mat != null and String(mat.resource_name).begins_with("glow_ladle"):
+				ladle = true
+	sw.free()
+	check(ladle, "his ladle holds glowing metal (glow_ladle) that can brighten in the wind-up")
+
+
+func test_the_gear_fan_throws_three() -> void:
+	await _setup()
+	var m := _boss("gearmaster", 7.0)
+	check(m != null, "the Gearmaster stands 7 m away")
+	if m == null:
+		_teardown()
+		return
+	var atk := _attack("gearmaster", "Gear Fan")
+	auth.monsters.throw_bolt(m.uid, 1, float(atk.bolt), _hit(m, atk))
+	var bolts := _bolts_of(m, "gear")
+	check_eq(bolts.size(), 3, "three gears fly")
+	await _fly(bolts)
+	check_eq(ps.vitals.health, 100.0 - float(atk.damage), "only the middle gear hits (the others fly wide)")
+	_teardown()
+
+
+func test_jump_the_rolling_gear() -> void:
+	await _setup()
+	var m := _boss("gearmaster", 6.0, true)
+	check(m != null, "the Gearmaster stands 6 m away")
+	if m == null:
+		_teardown()
+		return
+	var atk := _attack("gearmaster", "Rolling Gear")
+	auth.monsters.throw_bolt(m.uid, 1, float(atk.bolt), _hit(m, atk))
+	var bolts := _bolts_of(m, "roller")
+	check_eq(bolts.size(), 1, "one big gear rolls")
+	if bolts.is_empty():
+		_teardown()
+		return
+	check(absf(bolts[0].global_position.y - (m.global_position.y - 0.3 + RuneBolt.ROLL_HIGH)) < 0.5, "it starts on the floor")
+	await _fly(bolts)
+	check_eq(ps.vitals.health, 100.0 - float(atk.damage), "standing still: it rolls over you")
+	ps.vitals.health = 100.0
+	var ground := player.global_position
+	auth.monsters.throw_bolt(m.uid, 1, float(atk.bolt), _hit(m, atk))
+	bolts = _bolts_of(m, "roller")
+	player.global_position = ground + Vector3.UP * 1.4  # the top of a jump (the dwarf's jump is ~1.5 m high; the test cave's floor is bumpy)
+	await _fly(bolts)
+	check_eq(ps.vitals.health, 100.0, "jumping: it rolls under you")
+	_teardown()
+
+
+func test_the_ladle_splash_leaves_burning_puddles() -> void:
+	await _setup()
+	var m := _boss("smeltwarden", 3.0)
+	check(m != null, "the Smeltwarden stands 3 m away")
+	if m == null:
+		_teardown()
+		return
+	var spots: Array = auth.monsters.ladle_splash(m.uid, "Ladle Splash", 1)
+	check_eq(spots.size(), MonsterManager.SPLASH_SPOTS.size(), "the hot metal lands in puddles")
+	var toward := (player.global_position - m.global_position) * Vector3(1, 0, 1)
+	for s: Vector3 in spots:
+		var off := (s - m.global_position) * Vector3(1, 0, 1)
+		check(off.length() > 1.2 and off.length() < 4.6 and off.angle_to(toward) < deg_to_rad(45.0), "a puddle in front of him, toward you")
+	var buildup: Dictionary = _attack("smeltwarden", "Ladle Splash").puddle_buildup
+	player.global_position = spots[0]
+	check_eq(auth.monsters.splash_burn_once(spots, 4.0, buildup), [1], "standing in a puddle burns")
+	check(ps.vitals.health < 100.0, "it hurt (%.0f)" % ps.vitals.health)
+	player.global_position = spots[0] + Vector3.UP * 1.0
+	check_eq(auth.monsters.splash_burn_once(spots, 4.0, buildup), [], "jumping over it does not")
+	player.global_position = m.global_position - toward.normalized() * 2.0
+	check_eq(auth.monsters.splash_burn_once(spots, 4.0, buildup), [], "behind him is safe")
+	_teardown()
+
+
+func test_the_ladle_glows_in_the_wind_up() -> void:
+	await _setup()
+	var m := _boss("smeltwarden", 3.0)
+	if m == null:
+		check(false, "no spot for the Smeltwarden")
+		_teardown()
+		return
+	var ladle: StandardMaterial3D = null
+	for g: StandardMaterial3D in m.model.get_meta("glow_mats", []):
+		if String(g.resource_name).begins_with("glow_ladle"):
+			ladle = g
+	check(ladle != null, "his ladle's metal glows")
+	if ladle == null:
+		_teardown()
+		return
+	var base := float(ladle.get_meta("base_energy", 1.0))
+	m.show_tell(0.6, "Ladle Splash")
+	await tree.create_timer(0.5).timeout
+	check(float(ladle.get_meta("base_energy", 1.0)) > base * 2.0, "it brightens before the splash")
+	await tree.create_timer(0.3).timeout
+	check_eq(float(ladle.get_meta("base_energy", 1.0)), base, "and calms after")
+	_teardown()

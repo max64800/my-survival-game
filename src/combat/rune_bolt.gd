@@ -14,6 +14,11 @@ extends Node3D
 ##
 ## look = "slag" (Emberdeep's Slag Thrower, F982 step 2b): a tumbling lump of glowing slag with a dark crust instead of
 ## the rune, thrown in a low arc (`gravity`) so it lands where you stood; a miss splashes and hisses on the floor.
+##
+## look = "gear" (the Hammerfall Works' Gearmaster, F984 step 4): a flat bronze gear spinning like a saw blade, its hub
+## glowing (assets/models/dungeon/gear_bolt.glb). look = "roller": a big upright gear that rolls along the floor
+## (gear_roller.glb, ROLL_HIGH up at its middle, following the floor): it hits a dwarf whose feet it rolls over, so
+## jumping clears it.
 
 const COLOR := Color(0.7, 0.85, 1.0)  ## (the thrower's colour is used when it has one)
 const RANGE := 20.0  ## it flies this far, then fades
@@ -22,16 +27,20 @@ const SIZE := 0.42  ## the rune's width (m)
 const SPARK_EVERY := 0.04
 const SLAG_GRAVITY := 7.0  ## m/s² pulling a slag lump down (an arc, not a straight line)
 const SLAG_SIZE := 0.15  ## the lump's radius (m)
+const ROLL_HIGH := 0.46  ## a rolling gear's middle over the floor (= its radius with the teeth)
+const ROLL_TOUCH := 0.55  ## it rolls over feet this close (sideways) to its path
+const ROLL_CLEAR := 0.55  ## feet this high over the floor are over it (a jump)
+const GEAR_MODELS := {"gear": "res://assets/models/dungeon/gear_bolt.glb", "roller": "res://assets/models/dungeon/gear_roller.glb"}
 
 var mgr: Node  ## the MonsterManager that judges a hit on this computer's dwarf
 var hit: Dictionary = {}
 var vel := Vector3.ZERO
 var color := COLOR
-var look := "rune"  ## "rune" or "slag" (set before setup / _build)
+var look := "rune"  ## "rune", "slag", "gear" or "roller" (set before setup / _build)
 var gravity := 0.0  ## m/s² down (a slag lump's arc)
 var _left := 1.0
 var _spark_t := 0.0
-var _rune: MeshInstance3D
+var _rune: Node3D
 var _done := false
 
 
@@ -43,22 +52,39 @@ func setup(manager: Node, blow: Dictionary, from: Vector3, velocity: Vector3, ti
 	_left = RANGE / maxf(0.1, velocity.length())
 	position = from
 	_build()
+	if look == "roller" and Vector2(vel.x, vel.z).length() > 0.01:
+		basis = Basis(Vector3.UP, atan2(vel.x, vel.z))  # (its axle across the way it rolls)
 
 
 func _build() -> void:
 	if look == "slag":
 		_rune = _slag_lump()
+	elif GEAR_MODELS.has(look):
+		_rune = _gear()
 	else:
 		_rune = _quad(SIZE, Breadcrumbs._glyph_tex(randi() % Breadcrumbs.GLYPHS.size(), false), 3.0)
 	add_child(_rune)
-	var glow := _quad(SIZE * 1.9, _soft_dot(), 1.2 if look != "slag" else 0.9)
-	add_child(glow)
+	if look != "roller":
+		var glow := _quad(SIZE * (1.9 if not GEAR_MODELS.has(look) else 1.2), _soft_dot(), 1.2 if look == "rune" else 0.9)
+		add_child(glow)
 	var light := OmniLight3D.new()
 	light.light_color = color
 	light.light_energy = 1.6
 	light.omni_range = 3.5
 	light.shadow_enabled = false
 	add_child(light)
+
+
+## A gear (F984): the built model; the flying one lies flat (its axle, the model's x, turned upright).
+func _gear() -> Node3D:
+	var holder := Node3D.new()
+	var ps := load(GEAR_MODELS[look]) as PackedScene
+	if ps != null:
+		var g := ps.instantiate() as Node3D
+		holder.add_child(g)
+		if look == "gear":
+			g.rotation.z = PI / 2
+	return holder
 
 
 ## A lump of hot slag: a squashed, lopsided ball, its glowing orange heart showing through a dark crust.
@@ -133,8 +159,13 @@ func step(delta: float) -> bool:
 	vel.y -= gravity * delta
 	var to := from + vel * delta
 	# 1. This computer's dwarf in the way?
+	if look == "roller" and is_inside_tree():  # it follows the floor (small steps, ramps), always ROLL_HIGH over it
+		var fq := PhysicsRayQueryParameters3D.create(to + Vector3.UP * 0.4, to + Vector3.DOWN * 1.0, World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
+		var fl := get_world_3d().direct_space_state.intersect_ray(fq)
+		if not fl.is_empty():
+			to.y = fl.position.y + ROLL_HIGH
 	var me := _my_dwarf()
-	if me != null and _touches(me, from, to):
+	if me != null and (_roll_touches(me, from, to) if look == "roller" else _touches(me, from, to)):
 		_done = true
 		if mgr != null and is_instance_valid(mgr):
 			mgr.bolt_hit(hit)
@@ -151,6 +182,10 @@ func step(delta: float) -> bool:
 	global_position = to
 	if _rune and look == "slag":
 		_rune.rotate(Vector3(0.6, 1.0, 0.3).normalized(), delta * 9.0)  # (it tumbles as it flies)
+	elif _rune and look == "gear":
+		_rune.rotate_y(delta * 20.0)  # (it spins like a saw)
+	elif _rune and look == "roller":
+		_rune.rotate_x(vel.length() / ROLL_HIGH * delta)  # (it rolls: its top goes forward)
 	elif _rune:
 		var pulse := 1.0 + sin(_left * 30.0) * 0.12
 		_rune.scale = Vector3(pulse, pulse, pulse)
@@ -189,9 +224,23 @@ func _spark(at: Vector3) -> void:
 	t.tween_callback(s.queue_free)
 
 
+## Does a rolling gear going from `a` to `b` roll over the dwarf's feet (near its path, feet not up in a jump)?
+static func _roll_touches(dwarf: Node3D, a: Vector3, b: Vector3) -> bool:
+	var feet := dwarf.global_position
+	var floor_y := a.y - ROLL_HIGH
+	if feet.y > floor_y + ROLL_CLEAR or feet.y < floor_y - 0.8:
+		return false
+	var f := Vector3(feet.x, 0.0, feet.z)
+	var p := Geometry3D.get_closest_point_to_segment(f, Vector3(a.x, 0.0, a.z), Vector3(b.x, 0.0, b.z))
+	return p.distance_to(f) <= ROLL_TOUCH
+
+
 ## It shatters: a puff of pale sparks, the crystal ring, then it's gone.
 func _burst(at: Vector3) -> void:
-	if is_inside_tree() and look == "slag":  # (a splash of glowing drops, a thud and a hiss)
+	if is_inside_tree() and GEAR_MODELS.has(look):  # (a clang and a spray of sparks)
+		Fx.burst(get_parent(), at, color, 12, 3.0)
+		Sfx.play("shell_clank", at, -2.0, 1.2 if look == "gear" else 0.8)
+	elif is_inside_tree() and look == "slag":  # (a splash of glowing drops, a thud and a hiss)
 		Fx.burst(get_parent(), at, color, 18, 3.5)
 		Fx.burst(get_parent(), at, Color(0.2, 0.18, 0.16), 6, 1.2)
 		Sfx.play("thud", at, -2.0, 0.9)

@@ -118,7 +118,7 @@ def prop(model, x, y, z, yaw=0.0, scale=1.0, role="decor", label="", tilt=0.0, *
 CREATURE_MODEL = {"lost_miner": "creatures/lost_miner_frost.glb", "tunnel_rat": "creatures/tunnel_rat_soot.glb",
 	"slag_thrower": "creatures/lost_miner_rime.glb", "forge_guard": "creatures/foreman.glb",
 	"rune_caller": "creatures/lost_miner_ghost.glb", "ghost_a": "creatures/ghost_a.glb", "ghost_b": "creatures/ghost_b.glb",
-	"ghost_c": "creatures/ghost_c.glb", "gearmaster": "creatures/prop_warden.glb", "smeltwarden": "creatures/foreman.glb",
+	"ghost_c": "creatures/ghost_c.glb", "gearmaster": "creatures/gearmaster.glb", "smeltwarden": "creatures/smeltwarden.glb",
 	"master_of_works": "creatures/foreman.glb"}
 for n in (1, 2, 3, 4):  # the King's Guards (F985): the game dresses them itself (KingsGuard); the plan's stand-in model
 	CREATURE_MODEL["kings_guard_%d" % n] = "creatures/foreman.glb"

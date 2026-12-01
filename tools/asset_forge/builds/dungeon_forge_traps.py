@@ -614,12 +614,80 @@ def slag_bed():
 			kit.gem(K.G((x + J(0.06), top - 0.035, z + J(0.06))), (s_, s_, s_ * 0.6), hot, seed=13 + 2 * i + k)
 
 
+
+# ================================================================ The Hammerfall Works' Gearmaster (F984 step 4, Dec 1)
+#   gear_bolt    a small bronze cog (0.42 m across, 10 teeth) with an iron hub and a glowing amber boss: the gears the
+#                Gearmaster throws three at a time (RuneBolt look "gear": it flies flat and spins like a saw blade)
+#   gear_roller  a big rusty iron cog (0.9 m across, 12 teeth, one snapped off) with two crossing spokes: the gear he
+#                bowls along the floor at you (RuneBolt look "roller": it rolls upright; jump it or step aside)
+# Both: the wheel's face toward +-x (it turns round x), centre at the origin. One part: "model".
+def cog(r, t, n, rim, tooth, m, broken=()):
+	"""A whole cog wheel round Godot x (faces toward +-x, half thickness t), centre at the origin: the rim band and
+	its n teeth in one solid (teeth in `broken` are stubs)."""
+	seg = n * 2
+	rows = (r - rim, r, r + tooth)
+	pts, quads = [], []
+	for i in range(seg):
+		a = 2 * math.pi * i / seg + J(0.01)
+		for k, rr in enumerate(rows):
+			if k == 2 and (i // 2) in broken:
+				rr = r + tooth * 0.3
+			pts.append((math.cos(a) * rr, math.sin(a) * rr))
+	for i in range(seg):
+		k, k2 = 3 * i, 3 * ((i + 1) % seg)
+		quads.append((k, k2, k2 + 1, k + 1))            # the rim band
+		if i % 2 == 0:
+			quads.append((k + 1, k2 + 1, k2 + 2, k + 2))  # a tooth
+	used = {}
+	for q in quads:
+		for e in zip(q, q[1:] + q[:1]):
+			key = tuple(sorted(e))
+			used[key] = used.get(key, 0) + 1
+	keep = sorted({v for q in quads for v in q})
+	idx = {v: j for j, v in enumerate(keep)}
+	verts = [(-t, pts[v][1], pts[v][0]) for v in keep] + [(t, pts[v][1], pts[v][0]) for v in keep]
+	nk = len(keep)
+	faces = [tuple(idx[v] for v in reversed(q)) for q in quads] + [tuple(idx[v] + nk for v in q) for q in quads]
+	for q in quads:
+		for e in zip(q, q[1:] + q[:1]):
+			if used[tuple(sorted(e))] == 1:
+				i0, i1 = idx[e[0]], idx[e[1]]
+				faces.append((i0, i1, i1 + nk, i0 + nk))
+	o = K.mesh(verts, faces, m)
+	return S._flat(o)
+
+
+def _spokes(r_in, t, w, m, m2, angles):
+	for k, a in enumerate(angles):  # each a bar right across (they cross inside the hub; two thicknesses: no shared face)
+		K.blk((0, 0, 0), (t * (1.5 if k % 2 else 1.3), 2 * r_in + 0.02, w), m if k % 2 else m2, bevel=0.004, rx=a)
+
+
+def gear_bolt():
+	r, t = 0.17, 0.022
+	cog(r, t, 10, 0.04, 0.04, T("bronze", "a"))
+	_spokes(r - 0.04, t, 0.032, T("bronze", "dark"), T("bronze", "b"), (20, 110))
+	kit.cylinder(0.048, t * 3.4, K.G((0, 0, 0)), T("iron", "dark"), rot=(0, 90, 0), verts=10, bevel=0.004)   # the hub
+	kit.cylinder(0.026, t * 4.4, K.G((0, 0, 0)), kit.mat("fire_core", 0.0, rough=0.4, glow=3.0), rot=(0, 90, 0), verts=8, bevel=0.003)  # the glowing boss
+
+
+def gear_roller():
+	r, t = 0.4, 0.06
+	cog(r, t, 12, 0.07, 0.05, T("iron", "dark"), broken=(4,))
+	_spokes(r - 0.07, t, 0.07, T("iron", "a"), T("iron", "b"), (35, 125))
+	kit.cylinder(0.1, t * 3.0, K.G((0, 0, 0)), T("iron", "dark"), rot=(0, 90, 0), verts=12, bevel=0.008)   # the hub
+	kit.cylinder(0.05, t * 3.6, K.G((0, 0, 0)), T("iron", "a"), rot=(0, 90, 0), verts=8, bevel=0.006)    # the axle stub
+	for k in range(6):  # rivets round the hub on both faces
+		a = 2 * math.pi * k / 6 + 0.3
+		for sx in (-1, 1):
+			rivet((sx * (t * 1.5 + 0.004), math.cos(a) * 0.075, math.sin(a) * 0.075), r=0.012)
+
+
 BUILDS = {"trap_swing_anvil": trap_swing_anvil, "trap_pendulum_blade": trap_pendulum_blade,
 	"trap_spiked_flail": trap_spiked_flail, "trap_tipping_brazier": trap_tipping_brazier,
 	"trap_plank_drop": trap_plank_drop, "trough_gear_teeth": trough_gear_teeth,
 	"trap_tipping_brazier_low": trap_tipping_brazier_low, "trap_swing_crucible": trap_swing_crucible,
 	"trap_roll_anvil": trap_roll_anvil, "ember_anvil_ruts": ember_anvil_ruts, "molten_pool": molten_pool,
-	"slag_bed": slag_bed}
+	"slag_bed": slag_bed, "gear_bolt": gear_bolt, "gear_roller": gear_roller}
 
 if __name__ == "__main__":
 	for name, fn in BUILDS.items():

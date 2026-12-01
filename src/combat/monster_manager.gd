@@ -1039,6 +1039,9 @@ func _ev_tell(uid: int, target: int, tell: float, dmg: float, reach: float, crus
 		else:
 			get_tree().create_timer(tell, false, true).timeout.connect(throw_bolt.bind(uid, target, bolt, hit))
 		return
+	var splash := float(attack_named(m, attack_name).get("splash", 0.0)) if m else 0.0
+	if splash > 0.0:  # the Smeltwarden's Ladle Splash (F984): the blow below, then burning puddles where it lands
+		get_tree().create_timer(maxf(0.01, tell), false, true).timeout.connect(ladle_splash.bind(uid, attack_name, target))
 	if target == auth.local_peer_id() and dmg > 0.0:
 		_incoming.append({uid = uid, at = _clock + tell, damage = dmg, reach = reach, crushing = crushing, kd = kd, name = attack_name, buildup = buildup, charge = charge,
 			shield_stops = shield_stops, knock = knock, run_from = _clock + tell * (1.0 - Monster.CHARGE_RUN_PART)})
@@ -1252,16 +1255,148 @@ func throw_bolt(uid: int, target: int, speed: float, hit: Dictionary) -> RuneBol
 	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
 	var from := m.global_position + fwd * 0.55 * size + Vector3.UP * float(m.data.get("height", 1.6)) * 0.72
 	var at := tgt.global_position + Vector3.UP * 1.0 if tgt != null else from + fwd * 10.0
-	var b := RuneBolt.new()
-	b.look = m.bolt_look()
-	var v := (at - from).normalized() * speed
-	if b.look == "slag":
-		v = lob(from, at, speed)
-		b.gravity = RuneBolt.SLAG_GRAVITY
-	b.setup(self, hit, from, v, m.bolt_color())
-	m.get_parent().add_child(b)
-	b.global_position = from
-	return b
+	# The attack's own bolt (F984 step 4): the Gearmaster's Gear Fan throws `fan` flat gears spread FAN_SPREAD° apart;
+	# his Rolling Gear starts on the floor in front of him and rolls straight along it (jump it).
+	var atk := attack_named(m, String(hit.get("name", "")))
+	var look := String(atk.get("bolt_look", m.bolt_look()))
+	if look == "roller":
+		from = m.global_position + fwd * (0.9 * size) + Vector3.UP * RuneBolt.ROLL_HIGH
+	var fan := maxi(1, int(atk.get("fan", 1)))
+	var first: RuneBolt = null
+	for i in fan:
+		var b := RuneBolt.new()
+		b.look = look
+		var dir := fwd if look == "roller" else (at - from).normalized()
+		if fan > 1:
+			dir = dir.rotated(Vector3.UP, deg_to_rad(FAN_SPREAD) * (i - (fan - 1) * 0.5))
+		var v := dir * speed
+		if look == "slag":
+			v = lob(from, at, speed)
+			b.gravity = RuneBolt.SLAG_GRAVITY
+		b.setup(self, hit, from, v, m.bolt_color())
+		m.get_parent().add_child(b)
+		b.global_position = from
+		if first == null:
+			first = b
+	return first
+
+
+const FAN_SPREAD := 15.0  ## degrees between the Gear Fan's gears
+
+
+## The attack called `attack_name` in monster m's data ({} if none).
+static func attack_named(m: Monster, attack_name: String) -> Dictionary:
+	if m == null:
+		return {}
+	for a: Dictionary in m.data.get("attacks", []):
+		if String(a.get("name", "")) == attack_name:
+			return a
+	return {}
+
+
+# ================================================================== the Ladle Splash (the Hammerfall Works' Smeltwarden, F984)
+
+const SPLASH_EVERY := 0.5  ## seconds between burns while the puddles glow
+const SPLASH_R := 0.8  ## a puddle burns feet this close to its middle
+const SPLASH_SPOTS := [[1.6, 0.0], [2.5, -30.0], [2.5, 30.0], [3.4, -12.0], [3.4, 14.0], [4.1, -38.0], [4.1, 36.0]]  ## [m ahead, degrees] of each puddle
+
+## Where the puddles land: a fan in front of monster `m`, turned toward `target` (if known), on his floor.
+func splash_spots(m: Monster, target: int = 0) -> Array:
+	var fwd := -m.model.global_transform.basis.z * Vector3(1, 0, 1) if m.model != null else Vector3.FORWARD
+	var tgt := player_node(target) if target != 0 else null
+	if tgt != null:
+		var to := (tgt.global_position - m.global_position) * Vector3(1, 0, 1)
+		if to.length() > 0.1:
+			fwd = to
+	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
+	var out := []
+	for s: Array in SPLASH_SPOTS:
+		out.append(m.global_position + fwd.rotated(Vector3.UP, deg_to_rad(float(s[1]))) * float(s[0]))
+	return out
+
+
+## Everyone: the wind-up is over, the Smeltwarden sweeps his ladle: hot metal splashes out in front of him and lies
+## in burning puddles for the attack's `splash` seconds (looks on every computer). The host burns whoever stands in a
+## puddle every SPLASH_EVERY s. Nothing if he was stunned, knocked down or killed during the wind-up. Returns the spots.
+func ladle_splash(uid: int, attack_name: String, target: int = 0) -> Array:
+	var m: Monster = monsters.get(uid)
+	if m == null or not m.is_alive() or not m.is_inside_tree() or m.stun.is_stunned() or (m.rig != null and m.rig.knocked_down):
+		return []
+	var atk := attack_named(m, attack_name)
+	var seconds := float(atk.get("splash", 5.0))
+	var spots := splash_spots(m, target)
+	_splash_fx(m, spots, seconds)
+	if auth.is_host():
+		_splash_burns(spots, seconds, float(atk.get("puddle_damage", 4.0)), atk.get("puddle_buildup", {}))
+	return spots
+
+
+func _splash_burns(spots: Array, seconds: float, dmg: float, buildup: Dictionary) -> void:
+	var left := seconds
+	while left > 0.0 and is_inside_tree():
+		await get_tree().create_timer(SPLASH_EVERY, false, true).timeout
+		splash_burn_once(spots, dmg, buildup)
+		left -= SPLASH_EVERY
+
+
+## Host: one burn of the puddles (tests call it straight). A dwarf burns once even standing in two. Returns the peers.
+func splash_burn_once(spots: Array, dmg: float, buildup: Dictionary) -> Array:
+	var burnt := []
+	for pid in auth.players:
+		var node: Node3D = auth.players[pid].node
+		if node == null or not is_instance_valid(node) or not node.is_inside_tree():
+			continue
+		var p := node.global_position
+		for s: Vector3 in spots:
+			if Vector2(p.x - s.x, p.z - s.z).length() <= SPLASH_R and absf(p.y - s.y) < 0.7:  # (a jump over one is safe)
+				auth.hurt(pid, dmg, buildup)
+				burnt.append(pid)
+				break
+	if not burnt.is_empty():
+		print("MONSTERS: the ladle's puddles burn %s" % [burnt])
+	return burnt
+
+
+## Only looks: a hiss and a splash of glowing drops, then lumpy glowing puddles on the floor that cool dark and go.
+func _splash_fx(m: Monster, spots: Array, seconds: float) -> void:
+	Sfx.play("beetle_hiss", m.global_position, 2.0, 0.8)
+	Sfx.play("thud", m.global_position, 0.0, 0.7)
+	var parent := m.get_parent()
+	for i in spots.size():
+		var s: Vector3 = spots[i]
+		var floor_y := s.y
+		if m.is_inside_tree():
+			var q := PhysicsRayQueryParameters3D.create(s + Vector3.UP * 0.8, s + Vector3.DOWN * 1.2, World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
+			var hit := m.get_world_3d().direct_space_state.intersect_ray(q)
+			if not hit.is_empty():
+				floor_y = hit.position.y
+		Fx.burst(parent, Vector3(s.x, floor_y + 0.5, s.z), POUR_COLOR, 8, 3.0)
+		var mi := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = SPLASH_R * 0.85
+		cm.bottom_radius = SPLASH_R * 0.95
+		cm.height = 0.05
+		cm.radial_segments = 9  # (lumpy, no perfect circle)
+		cm.rings = 1
+		mi.mesh = cm
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.25, 0.1, 0.04)
+		mat.emission_enabled = true
+		mat.emission = POUR_COLOR
+		mat.emission_energy_multiplier = 2.5
+		mat.roughness = 0.6
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi)
+		mi.global_position = Vector3(s.x, floor_y + 0.03, s.z)
+		mi.rotation.y = i * 1.7
+		mi.scale = Vector3(0.2, 1.0, 0.2)
+		var sx := 0.85 + 0.3 * fmod(i * 0.37, 1.0)
+		var t := mi.create_tween()
+		t.tween_property(mi, "scale", Vector3(sx, 1.0, 1.9 - sx), 0.15)
+		t.tween_interval(maxf(0.1, seconds - 0.6))
+		t.tween_property(mat, "emission_energy_multiplier", 0.0, 0.6)
+		t.tween_callback(mi.queue_free)
 
 
 # ================================================================== the Molten Pour (Emberdeep's Forge Foreman, F982)

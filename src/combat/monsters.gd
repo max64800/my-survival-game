@@ -408,22 +408,33 @@ static var LIST := {
 				pour = 6.0, daze_after = 4.0, rest = 18.0, buildup = {burn = 15.0}}],  # (10 a second while it glows)
 		drops = []},
 	# The Hammerfall Works (owner, Nov 28, F984). The Gearmaster: the gear galleries' mini boss, a big Rune Caller who
-	# throws spinning gear bolts. Step 1: the Rune Elder's moves (his gear bolts and own look are step 4). He holds the
-	# Gear Key (DungeonKeys.KEYS.key_gear), one of the two locks on the hub gate. Not a boss (the way-out lever waits
-	# only for the Master of the Works).
+	# throws spinning gear bolts. Step 4 (owner's picks, Dec 1): up close a staff crack; from afar the Gear Fan (3 flat
+	# spinning gears in a fan: step aside or hide behind a shield) and the Rolling Gear (a big gear rolls along the floor
+	# at you: JUMP over it, a shield won't stop it). His own look: a brass helm crowned with gear teeth, a cog staff.
+	# He holds the Gear Key (DungeonKeys.KEYS.key_gear), one of the two locks on the hub gate. Not a boss (the way-out
+	# lever waits only for the Master of the Works).
 	"gearmaster": {name = "The Gearmaster", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 3,
 		no_push = true, key = "key_gear", size = 1.2, height = 2.1, hp = 300, armor = 30, stun = 160, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = 0.0, frost = 0.5, poison = 1.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 60,
-		color = Color(0.66, 0.6, 0.5), shape = "foreman", recover = 1.4,
-		attacks = [{name = "Gear Staff Crack", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 18, type = "blunt", reach = 2.3, parry = "any", knock = 2.5, rest = 4.0}],
+		color = Color(0.66, 0.6, 0.5), shape = "foreman", recover = 1.4, bolt_color = BOLT_AMBER, bolt_look = "gear",
+		attacks = [{name = "Gear Staff Crack", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 18, type = "blunt", reach = 2.3, parry = "any", knock = 2.5, rest = 4.0},
+			{name = "Gear Fan", anim = "1H_Melee_Attack_Stab", warn_sound = "shell_clank", tell = 1.1, damage = 12, type = "slash", reach = 13.0, min_reach = 4.5, parry = "any", shield_stops = true, rest = 4.0,
+				bolt = 9.0, fan = 3, bolt_look = "gear", knock = 2.0},
+			{name = "Rolling Gear", anim = "2H_Melee_Attack_Chop", warn_sound = "shell_clank", tell = 1.3, damage = 16, type = "blunt", reach = 14.0, min_reach = 3.5, parry = "shield", rest = 6.0,
+				bolt = 6.0, bolt_look = "roller", knockdown = true, knock = 3.0}],  # (no shield_stops: jump it)
 		drops = []},
-	# The Smeltwarden (owner, F984): the undercroft's mini boss, a big skeleton smith with a long ladle. Step 1: a big
-	# Forge Guard (his ladle splash and own look are step 4). He holds the Hammer Key (key_hammer). Not a boss.
+	# The Smeltwarden (owner, F984): the undercroft's mini boss, a big skeleton smith with a long ladle. Step 4 (owner's
+	# picks, Dec 1): up close a ladle crack; the Ladle Splash: a long wind-up (the ladle's metal glows brighter and
+	# hisses), then a wide sweep of hot metal in front of him (4.5 m: jump BACK) that leaves burning puddles on the floor
+	# for 5 s (MonsterManager.ladle_splash). His own look: a hooded leather mask with glowing eye slits, a long ladle.
+	# He holds the Hammer Key (key_hammer). Not a boss.
 	"smeltwarden": {name = "The Smeltwarden", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 3,
 		no_push = true, key = "key_hammer", size = 1.25, height = 2.25, hp = 320, armor = 40, stun = 180, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = -0.5, frost = 0.5, poison = 1.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 60,
 		color = Color(0.6, 0.46, 0.36), shape = "foreman", recover = 1.4,
-		attacks = [{name = "Ladle Crack", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 18, type = "blunt", reach = 2.6, parry = "any", knock = 2.5, rest = 4.0}],
+		attacks = [{name = "Ladle Crack", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 18, type = "blunt", reach = 2.6, parry = "any", knock = 2.5, rest = 4.0},
+			{name = "Ladle Splash", anim = "2H_Melee_Attack_Chop", warn_sound = "beetle_hiss", tell = 1.5, damage = 20, type = "fire", reach = 4.5, parry = "shield", knock = 3.0, rest = 7.0,
+				buildup = {burn = 25.0}, splash = 5.0, puddle_damage = 4.0, puddle_buildup = {burn = 8.0}}],  # (puddles: 4 every half second)
 		drops = []},
 	# The Master of the Works (owner, F984): the Hammerfall Works' boss, a huge armoured skeleton smith with a giant
 	# hammer, bigger than the Forge Foreman. Step 1: the Forge Foreman's moves (Hammerfall, his leap and slam with the

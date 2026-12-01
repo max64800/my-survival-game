@@ -1546,8 +1546,10 @@ func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null) -> 
 		return
 	if atk.has("warn_sound"):  # (it sat after the spit's return since Nov 17, so no monster warned: fixed Nov 30)
 		Sfx.play(atk.warn_sound, global_position, 0.0, _voice())
+	if atk.has("splash"):
+		_ladle_glow(seconds)  # the clue: the metal in his ladle glows brighter and brighter (MonsterManager.ladle_splash)
 	if atk.has("bolt"):
-		_bolt_glow(seconds)  # the clue: a rune lights and grows in his hand (MonsterManager.throw_bolt throws it at the end)
+		_bolt_glow(seconds, String(atk.get("bolt_look", bolt_look())))  # the clue: a rune lights and grows in his hand (MonsterManager.throw_bolt throws it at the end)
 	if atk.has("ring"):
 		_ring_warning(seconds, float(atk.ring))  # the clue: a faint bronze ring on the floor, as far as the wave will go
 	if atk.has("land_sound"):
@@ -1615,8 +1617,13 @@ func _spit_fx(aim: Node3D) -> void:
 
 ## A rune bolt's wind-up (the Barrow Keeper, F906): a rune glows in his throwing hand, growing until he throws, with
 ## a ghostly wail. Only looks (the bolt itself: RuneBolt).
-func _bolt_glow(seconds: float) -> void:
-	Sfx.play("warn_ghost" if bolt_look() != "slag" else "beetle_hiss", global_position, 0.0, _voice())
+func _bolt_glow(seconds: float, look: String = "") -> void:
+	if look == "":
+		look = bolt_look()
+	if look in ["rune", ""]:
+		Sfx.play("warn_ghost", global_position, 0.0, _voice())
+	elif look == "slag":
+		Sfx.play("beetle_hiss", global_position, 0.0, _voice())
 	var hand: Node3D = null
 	if rig != null and rig.get("dm") != null and rig.dm.dwarf_rig != null:
 		hand = rig.dm.dwarf_rig.grip
@@ -1630,7 +1637,7 @@ func _bolt_glow(seconds: float) -> void:
 			bone = skel.find_bone("handslot.r")
 	var glow := RuneBolt.new()  # (only its looks: no setup, so it never flies)
 	glow.color = bolt_color()
-	glow.look = bolt_look()
+	glow.look = look
 	glow.set_physics_process(false)
 	glow._build()
 	# Not a child of the hand (HitShapes would take it for part of the mace): it only follows the hand.
@@ -1647,8 +1654,19 @@ func _bolt_glow(seconds: float) -> void:
 			glow.global_position = skel.global_transform * skel.get_bone_global_pose(bone).origin
 		else:
 			glow.global_position = global_position + fallback
-		glow.scale = Vector3.ONE * lerpf(0.2, 1.2, k), 0.0, 1.0, maxf(0.05, seconds))
+		glow.scale = Vector3.ONE * lerpf(0.2, 1.2 if look != "roller" else 0.7, k), 0.0, 1.0, maxf(0.05, seconds))
 	t.tween_callback(glow.queue_free)
+
+
+## The Smeltwarden's Ladle Splash wind-up (F984 step 4): the molten metal in his ladle (its "glow_ladle" material)
+## glows brighter and brighter until he sweeps it out, then calms again.
+func _ladle_glow(seconds: float) -> void:
+	for g: StandardMaterial3D in (model.get_meta("glow_mats", []) if model != null else []):
+		if String(g.resource_name).begins_with("glow_ladle"):
+			var base := float(g.get_meta("base_energy", 1.0))
+			var t := create_tween()
+			t.tween_method(func(k: float) -> void: g.set_meta("base_energy", base * (1.0 + 4.0 * k * k)), 0.0, 1.0, maxf(0.05, seconds))
+			t.tween_callback(g.set_meta.bind("base_energy", base))
 
 
 ## The Bell-Ringer's bell strike wind-up (F980): a faint bronze ring lights on the floor round him, exactly as far as the
