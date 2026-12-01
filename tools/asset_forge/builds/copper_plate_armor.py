@@ -957,7 +957,20 @@ def make(name, group, mats, thick=0.0038, bevel=0.0011, beard=False, outward=Non
 		b = o.modifiers.new("edge", "BEVEL")
 		b.width, b.segments, b.limit_method, b.angle_limit = bevel, 2, "ANGLE", math.radians(35)
 		b.harden_normals = False
+		sheet = BVHTree.FromPolygons([Vector(p) for p in P], F)
 		cs._apply_all(o)
+		# (F995, Dec 1: "two thin dark lines follow me everywhere". Even-thickness solidify on a tiny, sharply folded
+		# finger plate threw a few corner points up to 2.4 m away: long thin triangles from the finger across the floor.
+		# Any point now farther from its own sheet than a plate is thick goes back onto the sheet, a little inside it.)
+		lim = 4 * thick + bevel
+		pulled = 0
+		for v in o.data.vertices:
+			loc, nrm, _i, dist = sheet.find_nearest(v.co)
+			if loc is not None and dist > lim:
+				v.co = loc - nrm.normalized() * (thick * 0.5)
+				pulled += 1
+		if pulled:
+			log(name, "spike points pulled back onto their plate", pulled)
 	if RELIEF.get(group):
 		r = relief_object(name + "_knots", group, outward or (lambda c: c - torso_centre(c)))
 		log(name, "carving points", len(r.data.vertices))

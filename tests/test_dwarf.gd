@@ -240,6 +240,9 @@ func _armor_set_fits(look: String) -> void:
 		pieces[String(mi.name).split("_")[1]] = true
 		parts[String(mi.name).get_slice("_", 2)] = true
 		check(mi.skin != null, "%s has its bones" % mi.name)
+		var longest := _longest_edge(mi.mesh)
+		# (F995, Dec 1: stray finger-plate points made 2.4 m triangles: "two thin dark lines follow me everywhere")
+		check(longest < 0.3, "%s: no stretched triangles (longest edge %.2f m)" % [mi.name, longest])
 		for b in mi.skin.get_bind_count():
 			if rig.skeleton.find_bone(String(mi.skin.get_bind_name(b))) < 0:
 				bad.append(String(mi.skin.get_bind_name(b)))
@@ -255,6 +258,20 @@ func _armor_set_fits(look: String) -> void:
 	check(is_zero_approx(rig._body_root.position.y), "boots off: his bare feet are back on the floor")
 	await frames(1)
 	holder.free()
+
+
+func _longest_edge(mesh: Mesh) -> float:
+	var best := 0.0
+	for s in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(s)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		for i in range(0, idx.size() - 2, 3):
+			var a := v[idx[i]]
+			var b := v[idx[i + 1]]
+			var c := v[idx[i + 2]]
+			best = maxf(best, maxf(a.distance_squared_to(b), maxf(b.distance_squared_to(c), c.distance_squared_to(a))))
+	return sqrt(best)
 
 
 ## The braid tufts swing when the dwarf moves (F192): the swing bones arrive with the body and the spring moves them.
@@ -832,8 +849,10 @@ func test_your_own_stun_meter() -> void:
 	dwarf.fight.take_stun(20.0 * DwarfFight.STUN_PER_HIT)
 	check(dwarf.fight.stagger <= 0.0 and dwarf.fight.stun_meter.fraction() > 0.0, "a 20-damage hit fills it, no stun yet")
 	dwarf.fight.take_stun(25.0 * DwarfFight.STUN_PER_HIT)
-	check(is_equal_approx(dwarf.fight.stagger, DwarfFight.STUN_TIME), "the next big hit stuns you (%.1f s)" % dwarf.fight.stagger)
-	check("stunned" in said and dwarf.model.dwarf_rig.tree.has_animation(DwarfRig.ANIMS.stunned), "with the Shield broken move")
+	# (owner, Nov 22: a full stun knocks you down and you get back up (~1.2 s), not "just freezing" in the Shield
+	# broken move; the test still expected the old freeze until Dec 1)
+	check(dwarf.fight.stagger > 1.0, "the next big hit stuns you: down for a moment (%.1f s)" % dwarf.fight.stagger)
+	check("knock" in said and not "stunned" in said, "you fall down instead of freezing (moves: %s)" % [said])
 	var t := DwarfFight.STUN_TIME + 0.3
 	while t > 0.0:
 		await tree.physics_frame
@@ -842,7 +861,8 @@ func test_your_own_stun_meter() -> void:
 	dwarf.fight.take_stun(DwarfFight.STUN_MAX)
 	check(dwarf.fight.stagger <= 0.0, "not stunned again straight away (2 s rest)")
 	dwarf.fight.guard_break()
-	check(said.count("stunned") == 2, "a guard break plays the Shield broken move too")
+	check(said.count("stunned") == 1 and dwarf.model.dwarf_rig.tree.has_animation(DwarfRig.ANIMS.stunned),
+		"a guard break plays the Shield broken move")
 	root.queue_free()
 
 # ---------------------------------------------------------------- camera (F469, F766) and sprint feel (F775)
