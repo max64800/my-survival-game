@@ -89,22 +89,21 @@ func test_each_level_is_older_than_the_one_above() -> void:
 	check(share[0] < share[1] and share[1] < share[2], "more broken walls each level down: %s" % [share])
 
 
-func test_roots_on_level_2_earth_and_moss_on_level_3() -> void:
-	# F906 step 4 (owner, Nov 25: "older each floor"): roots through the walls on level 2, earth and fluffy moss on level 3.
+func test_roots_on_level_2_and_no_blobs() -> void:
+	# F906 step 4 (owner, Nov 25: "older each floor"): roots through the walls on level 2. Owner, Dec 1 (F1030 🔁): the earth
+	# spills, the moss beds and the red brick rubble are blobs: none of them anywhere in the Barrows.
 	var plan := DungeonBuild.load_plan("barrows")
 	var n := {}
 	for p in plan.props:
 		var m := String(p.model).get_file().get_basename()
-		if not m in ["barrow_wall_roots", "barrow_earth_spill", "barrow_moss_bed"]:
+		check(not m in ["barrow_earth_spill", "barrow_moss_bed", "junk_rubble_brick"], "no %s (at %s)" % [m, p.pos])
+		if m != "barrow_wall_roots":
 			continue
 		var y := float(p.pos[1])
 		var key := "%s@%d" % [m, 1 if y > -4.5 else 2 if y > -12.5 else 3]
 		n[key] = int(n.get(key, 0)) + 1
-	check(int(n.get("barrow_wall_roots@2", 0)) >= 3, "roots on level 2: %s" % [n])
-	check(int(n.get("barrow_earth_spill@3", 0)) >= 2 and int(n.get("barrow_moss_bed@3", 0)) >= 2, "earth and moss on level 3: %s" % [n])
-	check(n.size() == 3, "none of them anywhere else: %s" % [n])
-	for f in ["barrow_wall_roots", "barrow_earth_spill", "barrow_moss_bed"]:
-		check(ResourceLoader.exists("res://assets/models/dungeon/%s.glb" % f), "%s model exists" % f)
+	check(int(n.get("barrow_wall_roots@2", 0)) >= 3 and n.size() == 1, "roots on level 2 only: %s" % [n])
+	check(ResourceLoader.exists("res://assets/models/dungeon/barrow_wall_roots.glb"), "the roots model exists")
 
 
 func test_creatures_stand_in_their_rooms() -> void:

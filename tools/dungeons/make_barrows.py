@@ -544,26 +544,26 @@ for l in LEVELS:
 
 # --- 4c. Junk: the years' mess (tools/dungeons/junk.py; tests/test_dungeon_junk.gd), about 1.8 things per 10 m2
 # counting the decor; more fallen stone the deeper (older) you go.
-JUNK_THEMES = {
+JUNK_THEMES = {  # (no brick rubble: owner, Dec 1, F1030 "the flat red rubble patch")
 	"barrow_door": ["candles", "urn_broken", "rags", "tools", "lantern"],
 	"long_barrow": ["candles", "urn_broken", "rags", "bones"],
 	"first_ring": ["candles", "urns", "urn_broken", "rags", "bones", "meal"],
-	"smith_barrow": ["urns", "candles", "tools", "bones", "rubble_brick"],
+	"smith_barrow": ["urns", "candles", "tools", "bones"],
 	"hunter_barrow": ["urns", "urn_broken", "bones", "rags", "spear_broken"],
-	"second_ring": ["rubble_brick", "urn_broken", "urns", "bones", "candles", "coffin_piece", "rags"],
-	"twins": ["urns", "candles", "bones", "rubble_brick"],
+	"second_ring": ["urn_broken", "urns", "bones", "candles", "coffin_piece", "rags"],
+	"twins": ["urns", "candles", "bones"],
 	"twins_vault": ["urns", "bones"],
-	"keepers_corridor": ["rubble_brick", "bones", "rags", "torch_dropped"],
-	"keepers_barrow": ["tools", "candles", "rubble_brick", "bones", "urn_broken", "lantern"],
-	"sunken_barrow": ["rubble_brick", "coffin_piece", "bones", "urn_broken", "rags"],
+	"keepers_corridor": ["bones", "rags", "torch_dropped"],
+	"keepers_barrow": ["tools", "candles", "bones", "urn_broken", "lantern"],
+	"sunken_barrow": ["coffin_piece", "bones", "urn_broken", "rags"],
 	"shrine": ["candles", "urns", "rags"],
-	"hall_of_bones": ["bones", "rubble_brick", "coffin_piece", "urn_broken", "coffin_lid", "statue_head"],
-	"ash_bridge": ["rubble_brick", "bones"],
-	"spear_gate": ["rubble_brick", "bones", "helmet", "spear_broken"],
-	"kings_barrow": ["rubble_brick", "coffin_lid", "urn_broken", "bones", "candles", "statue_head", "helmet"],
-	"kings_grave": ["urns", "candles", "bones", "rubble_brick"],
-	"air_shaft": ["rubble_brick", "bones"],
-	"exit_ledge": ["rubble_brick"],
+	"hall_of_bones": ["bones", "coffin_piece", "urn_broken", "coffin_lid", "statue_head"],
+	"ash_bridge": ["bones"],
+	"spear_gate": ["bones", "helmet", "spear_broken"],
+	"kings_barrow": ["coffin_lid", "urn_broken", "bones", "candles", "statue_head", "helmet"],
+	"kings_grave": ["urns", "candles", "bones"],
+	"air_shaft": ["bones"],
+	"exit_ledge": ["bones"],
 }
 _jcounts = {}
 for g in JUNK_THEMES:
@@ -595,15 +595,10 @@ for l in LEVELS:
 
 # --- 4d. "Older each floor" (F906 step 4): tree roots through the walls on level 2; earth spilling in and deep fluffy
 # moss on level 3. Placed after the junk (so nothing else moves); the junk they would cover is taken away.
-POLISH = [
+POLISH = [  # (owner, Dec 1, F1030: the earth spills and moss beds are gone: "remove the blobs")
 	("barrow_wall_roots", "keepers_barrow", W("dungeon/barrow_wall_roots.glb", "w", 56, 14.4)),
 	("barrow_wall_roots", "sunken_barrow", W("dungeon/barrow_wall_roots.glb", "w", 42, 10.0)),
 	("barrow_wall_roots", "sunken_barrow", W("dungeon/barrow_wall_roots.glb", "s", 16, 50.6)),
-	("barrow_earth_spill", "hall_of_bones", W("dungeon/barrow_earth_spill.glb", "w", 34, 32.2)),
-	("barrow_earth_spill", "kings_barrow", W("dungeon/barrow_earth_spill.glb", "n", 44, 25.6)),
-	("barrow_moss_bed", "hall_of_bones", W("dungeon/barrow_moss_bed.glb", "s", 34, 40.0)),
-	("barrow_moss_bed", "kings_barrow", decor.corner("dungeon/barrow_moss_bed.glb", "s", 56, "w", 14)),
-	("barrow_moss_bed", "kings_grave", decor.corner("dungeon/barrow_moss_bed.glb", "s", 56, "e", 38)),
 ]
 _pol = {l: [] for l in LEVELS}
 for n, room, at in POLISH:
