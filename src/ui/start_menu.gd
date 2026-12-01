@@ -131,12 +131,12 @@ func _ready() -> void:
 		cols.add_child(dcol)
 		UiKit.label(dcol, "Dev: Dungeons (copper gear, at the door)", 14, UiKit.AMBER)
 		# Owner, Nov 20: "Dungeon 1" and "Dungeon 2" (F477: Dungeon 2 is Lampwick Drift, the planned second dungeon).
-		for d in [["Dungeon 1, Mossgate Hold", test_dungeon], ["Dungeon 2, Lampwick Drift", test_dungeon2],
-				["Dungeon 3, Old Pell's Diggings", test_dungeon3], ["Dungeon 4, Mossprop Workings", test_dungeon4],
-				["Dungeon 5, Tomb of Hald Ironbrow", test_dungeon5], ["Dungeon 6, The Quiet Barrows", test_dungeon6],
-				["Dungeon 7, Brassgate Vault", test_dungeon7], ["Dungeon 8, Hall of the Shieldbearers", test_dungeon8],
-				["Dungeon 9, Vigil of Orrin Stonejaw", test_dungeon9], ["Dungeon 10, Emberdeep Forge", test_dungeon10],
-				["Dungeon 11, The Hammerfall Works", test_dungeon11], ["Dungeon 12, Cinderhold Foundry", test_dungeon12]]:
+		for d in [["Dungeon 1, Moss Gate", test_dungeon], ["Dungeon 2, Lamp Tunnel", test_dungeon2],
+				["Dungeon 3, Pell's Dig", test_dungeon3], ["Dungeon 4, Root Mine", test_dungeon4],
+				["Dungeon 5, Hald's Tomb", test_dungeon5], ["Dungeon 6, Quiet Graves", test_dungeon6],
+				["Dungeon 7, Brass Vault", test_dungeon7], ["Dungeon 8, Shield Hall", test_dungeon8],
+				["Dungeon 9, Orrin's Watch", test_dungeon9], ["Dungeon 10, Ember Deep", test_dungeon10],
+				["Dungeon 11, Hammer Works", test_dungeon11], ["Dungeon 12, Cinder Foundry", test_dungeon12]]:
 			var sig: Signal = d[1]
 			_button(dcol, d[0], func(): sig.emit()).add_theme_stylebox_override("normal", purple)
 		# Ruins (owner, Nov 21): a cave with just that ruin; opening its Rebuilding Chest rebuilds it at once, in

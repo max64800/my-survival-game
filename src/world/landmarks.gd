@@ -93,9 +93,9 @@ static func plan(maker: CaveMaker) -> Array[Dictionary]:
 
 ## The ruins' names, by where the Cave Maker put each one (F970 part 3: the compass shows it once found).
 const RUIN_NAMES := {
-	"outpost_spot": "Fallen Outpost", "brewhall_spot": "Hearthbrick Brewhall", "spire_spot": "Lantern Spire",
-	"manor_spot": "Hearth Manor", "prow_hall_spot": "Prow Hall", "twin_gate_spot": "Twin Gate",
-	"smeltery_spot": "Smeltery Terraces", "brickcrown_spot": "Brickcrown Keep", "minehead_spot": "Mine-head Works",
+	"outpost_spot": "Fallen Outpost", "brewhall_spot": "Brick Brewhall", "spire_spot": "Lantern Spire",
+	"manor_spot": "Hearth Manor", "prow_hall_spot": "Stone Hall", "twin_gate_spot": "Twin Gate",
+	"smeltery_spot": "Smeltery Forge", "brickcrown_spot": "Crown Keep", "minehead_spot": "West Mine",
 	"cliff_galleries_spot": "Cliff Galleries", "pillar_spiral_spot": "Pillar Spiral",
 }
 
@@ -113,7 +113,7 @@ static func place_name(maker: CaveMaker, kind: String, c: Vector3) -> String:
 		"shrine":
 			return "Rune Shrine"
 		"great_hall":
-			return "The Great Hall"
+			return "Great Hall"
 	var best := "Old Tower"  # (the tower has no spot of its own on the Cave Maker)
 	var bd := 30.0
 	for v: String in RUIN_NAMES:

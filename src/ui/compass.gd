@@ -23,10 +23,21 @@ const TITLE_REACH := 40.0  ## a place found this close to you: its name comes up
 const LETTERS := {0: "N", 90: "W", 180: "S", 270: "E"}  # (degrees turned left from north)
 
 var hud: Node  ## the HUD (its peer_id and _local_dwarf)
-var _title: Label
+var _title: RichTextLabel
 var _sub: Label
 var _tween: Tween
 var _font: Font
+var _reveal := {}  ## the place name being read out: {text, color, t0} (empty when none)
+
+# Rune decode (owner, Dec 2): each letter flickers through runes, then lands with a soft flash.
+const PER_LETTER := 0.325  ## seconds between one letter starting and the next
+const FLICKS := 7  ## runes shown before the real letter
+const FLICK_TIME := 0.12
+const LAND_FLASH := 0.45
+const REVEAL_DELAY := 0.6  ## after "Ruin found" fades in
+const HOLD := 3.5  ## the whole name stays this long before fading
+const RUNES := "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ"
+const RUNE_COLOR := Color(0.62, 0.82, 1.0)
 
 
 func _ready() -> void:
@@ -53,8 +64,17 @@ func _ready() -> void:
 	box.modulate.a = 0.0
 	get_parent().add_child.call_deferred(box)
 	_sub = _make_label(box, 20, UiKit.DIM)
-	_title = _make_label(box, 52, UiKit.AMBER)
-	_title.add_theme_font_override("font", _font)
+	_title = RichTextLabel.new()
+	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title.bbcode_enabled = true
+	_title.fit_content = true
+	_title.scroll_active = false
+	_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_title.add_theme_font_override("normal_font", _title_font())
+	_title.add_theme_font_size_override("normal_font_size", 56)
+	_title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_title.add_theme_constant_override("outline_size", 8)
+	box.add_child(_title)
 	if Landmarks.instance:
 		Landmarks.instance.discovered.connect(_on_discovered)
 
@@ -74,6 +94,8 @@ func _make_label(parent: Node, size_px: int, col: Color) -> Label:
 func _process(_delta: float) -> void:
 	if Landmarks.instance and not Landmarks.instance.discovered.is_connected(_on_discovered):
 		Landmarks.instance.discovered.connect(_on_discovered)  # (the beacons are made after the HUD)
+	if not _reveal.is_empty():
+		_title.text = reveal_bbcode(_reveal.text, _reveal.color, Time.get_ticks_msec() / 1000.0 - float(_reveal.t0))
 	queue_redraw()
 
 
@@ -215,17 +237,61 @@ func _on_discovered(ids: Array[int]) -> void:
 const KIND_WORDS := {"ruin": "Ruin found", "dungeon": "Dungeon found", "shrine": "Shrine found", "great_hall": "Found"}
 
 
-## The big name in the middle of the screen: fades in, stays a little, fades out.
+## The big name in the middle of the screen: "Ruin found" fades in, then the name is read out letter by letter
+## (each one flickers through runes first), stays a little, and fades out.
 func show_title(text: String, kind: String) -> void:
 	if _title == null or text == "":
 		return
-	_title.text = text
 	_sub.text = KIND_WORDS.get(kind, "Found")
-	_title.add_theme_color_override("font_color", (Landmarks.COLORS.get(kind, UiKit.AMBER) as Color).lerp(UiKit.AMBER, 0.45))
+	var col := (Landmarks.COLORS.get(kind, UiKit.AMBER) as Color).lerp(UiKit.AMBER, 0.45)
+	_reveal = {text = text, color = col, t0 = Time.get_ticks_msec() / 1000.0}
+	_title.text = reveal_bbcode(text, col, 0.0)
 	var box := _title.get_parent() as Control
 	if _tween:
 		_tween.kill()
 	_tween = create_tween()
-	_tween.tween_property(box, "modulate:a", 1.0, 0.8)
-	_tween.tween_interval(3.0)
-	_tween.tween_property(box, "modulate:a", 0.0, 1.5)
+	_tween.tween_property(box, "modulate:a", 1.0, 0.5)
+	_tween.tween_interval(reveal_time(text) - 0.5 + HOLD)
+	_tween.tween_property(box, "modulate:a", 0.0, 1.6)
+	_tween.tween_callback(func(): _reveal = {})
+
+
+## Seconds from the popup starting until the last letter has landed.
+static func reveal_time(text: String) -> float:
+	return REVEAL_DELAY + maxf(text.length() - 1, 0) * PER_LETTER + FLICKS * FLICK_TIME + LAND_FLASH
+
+
+## The name as it looks t seconds in: letters not started yet are there but see-through (so the name doesn't
+## jump about), a started one shows a rune that changes every FLICK_TIME, then its real letter with a fading glow.
+static func reveal_bbcode(text: String, col: Color, t: float) -> String:
+	var out := "[center]"
+	for i in text.length():
+		var ch := text[i]
+		var local := t - REVEAL_DELAY - i * PER_LETTER
+		var flick := floori(local / FLICK_TIME)
+		var shown := ch
+		var c := col
+		if ch == " " or local >= FLICKS * FLICK_TIME + LAND_FLASH:
+			pass
+		elif local < 0.0:
+			out += "[outline_color=#00000000][color=#00000000]%s[/color][/outline_color]" % _safe(ch)
+			continue
+		elif flick < FLICKS:
+			shown = RUNES[(i * 7 + flick * 13) % RUNES.length()]
+			c = RUNE_COLOR
+		else:  # just landed: a white flash cooling to its own colour
+			c = Color(1.0, 0.97, 0.85).lerp(col, (local - FLICKS * FLICK_TIME) / LAND_FLASH)
+		out += "[color=#%s]%s[/color]" % [c.to_html(false), _safe(shown)]
+	return out + "[/center]"
+
+
+static func _safe(ch: String) -> String:
+	return "[lb]" if ch == "[" else ch
+
+
+## IM FELL English for the place name, with the rune font behind it for the flickering runes.
+static func _title_font() -> Font:
+	var f := FontVariation.new()
+	f.base_font = load("res://assets/fonts/IMFellEnglishSC.ttf")
+	f.fallbacks = [load("res://assets/fonts/NotoSansRunic.ttf")]
+	return f

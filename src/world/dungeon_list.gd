@@ -5,18 +5,18 @@ class_name DungeonList
 ## Copper recipes come from the ruins instead (Recipes.RUIN_COPPER).
 
 const LIST := [
-	{id = "mossgate_hold", name = "Mossgate Hold", size = "small", recipe = "helm_bronze"},
-	{id = "lampwick_drift", name = "Lampwick Drift", size = "small", recipe = "boots_bronze"},
-	{id = "old_pells_diggings", name = "Old Pell's Diggings", size = "small", recipe = "greaves_bronze"},
-	{id = "mossprop_workings", name = "Mossprop Workings", size = "small", recipe = "crossbow_bronze"},
-	{id = "tomb_of_hald_ironbrow", name = "Tomb of Hald Ironbrow", size = "medium", recipe = "mail_bronze"},
-	{id = "the_quiet_barrows", name = "The Quiet Barrows", size = "medium", recipe = "spear_bronze"},
-	{id = "brassgate_vault", name = "Brassgate Vault", size = "medium", recipe = "axe_bronze"},
-	{id = "hall_of_the_shieldbearers", name = "Hall of the Shieldbearers", size = "medium", recipe = "shield_bronze"},
-	{id = "vigil_of_orrin_stonejaw", name = "Vigil of Orrin Stonejaw", size = "medium", recipe = "sword_bronze"},
-	{id = "emberdeep_forge", name = "Emberdeep Forge", size = "big", recipe = "mace_bronze"},
-	{id = "the_hammerfall_works", name = "The Hammerfall Works", size = "big", recipe = "mace_2h_bronze"},
-	{id = "cinderhold_foundry", name = "Cinderhold Foundry", size = "big", recipe = "axe_2h_bronze"},
+	{id = "mossgate_hold", name = "Moss Gate", size = "small", recipe = "helm_bronze"},
+	{id = "lampwick_drift", name = "Lamp Tunnel", size = "small", recipe = "boots_bronze"},
+	{id = "old_pells_diggings", name = "Pell's Dig", size = "small", recipe = "greaves_bronze"},
+	{id = "mossprop_workings", name = "Root Mine", size = "small", recipe = "crossbow_bronze"},
+	{id = "tomb_of_hald_ironbrow", name = "Hald's Tomb", size = "medium", recipe = "mail_bronze"},
+	{id = "the_quiet_barrows", name = "Quiet Graves", size = "medium", recipe = "spear_bronze"},
+	{id = "brassgate_vault", name = "Brass Vault", size = "medium", recipe = "axe_bronze"},
+	{id = "hall_of_the_shieldbearers", name = "Shield Hall", size = "medium", recipe = "shield_bronze"},
+	{id = "vigil_of_orrin_stonejaw", name = "Orrin's Watch", size = "medium", recipe = "sword_bronze"},
+	{id = "emberdeep_forge", name = "Ember Deep", size = "big", recipe = "mace_bronze"},
+	{id = "the_hammerfall_works", name = "Hammer Works", size = "big", recipe = "mace_2h_bronze"},
+	{id = "cinderhold_foundry", name = "Cinder Foundry", size = "big", recipe = "axe_2h_bronze"},
 ]
 
 ## Per size: building material and how far from the start (m).
