@@ -303,12 +303,16 @@ func test_braid_tufts_swing_when_moving() -> void:
 			braid = ch
 	check(not braid.is_empty(), "the middle braid is a swing chain")
 	var lifted := 0.0
+	var steady := 0.0  # (how far the back hair's tip is off its place once he runs at an even speed)
 	var upper := 0.0  # (how far the braid's upper third swings off its resting place)
-	for i in 30:  # dash forward, then stop
-		holder.position.z -= 0.12 if i < 15 else 0.0
+	for i in 60:  # dash forward, keep running, then stop
+		holder.position.z -= 0.12 if i < 40 else 0.0
 		await tree.process_frame
 		if not back.is_empty() and not (back.was as Array).is_empty():
-			lifted = maxf(lifted, ((back.p as Array)[-1] as Vector3).distance_to((back.was as Array)[-1]))
+			var off := ((back.p as Array)[-1] as Vector3).distance_to((back.was as Array)[-1])
+			lifted = maxf(lifted, off)
+			if i >= 25 and i < 40:
+				steady = maxf(steady, off)
 		if not braid.is_empty() and not (braid.was as Array).is_empty():
 			upper = maxf(upper, ((braid.p as Array)[2] as Vector3).distance_to((braid.was as Array)[2]))
 	# (F943, owner Nov 28 evening, picture: "the upper part of the beard is still not moving")
@@ -316,7 +320,9 @@ func test_braid_tufts_swing_when_moving() -> void:
 	check(swing.biggest_swing > 3.0, "the hair swings when he moves (%.1f degrees)" % swing.biggest_swing)
 	# (its drag used to work against the world: running blew the ponytail out flat behind him like a headwind; it may
 	# sway several cm when he starts and stops: owner, Nov 17 evening, "it barely moves")
-	check(lifted < 0.1, "the back hair's tip stays near its place on his back in a dash (%.1f cm away at most)" % (lifted * 100.0))
+	# (Dec 1, owner: keep the lively ~15 cm sway when he starts and stops; while running it must stay on his back)
+	check(lifted < 0.2, "the back hair's tip sways but stays near its place when he starts and stops (%.1f cm away at most)" % (lifted * 100.0))
+	check(steady < 0.05, "running at an even speed doesn't blow the back hair out behind him (%.1f cm away)" % (steady * 100.0))
 	# (on its own a link bends at most MAX_BEND; the body pushing the hair aside may bend it more, never back on itself)
 	check(swing.biggest_fold < 90.0, "no link folds back on itself (sharpest bend %.1f degrees)" % swing.biggest_fold)
 	holder.free()
