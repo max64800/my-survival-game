@@ -18510,3 +18510,39 @@ made ghosts follow you through the dungeon, not skeletons. Marked 🔁 with that
 **Still open:** F995 (two thin dark lines on the copper armour; the owner says they're stuck to the armour and move with
 you). I checked the copper plate model: no missing bones, no weightless points. The belt's sides take shoulder bones,
 which looked wrong, but the body under it does the same, so I didn't ship that guess. It needs a look in the game.
+
+
+## 2026-12-01 · Copper armour's two dark lines (F995) + two old test_dwarf failures (copper lines chat)
+
+**What we did**
+- **F995, the two thin dark lines that follow the dwarf in copper armour.** Measured every armour piece in Blender
+  for stretched triangles. The gauntlet plate mesh had edges up to 2.95 m long (normal: under 20 cm), reaching below
+  the floor. A few points of two finger plates (right index tip, left ring finger) had been thrown far away. Each is
+  bound 100% to its finger bone, so the long thin triangles moved with the hand: "attached to the armour and moving
+  when I move". The bronze set had exactly the same two (same recipe); the Iron King's set didn't.
+- **Why:** when `make()` in `tools/asset_forge/builds/copper_plate_armor.py` gives a sheet its thickness (Solidify with
+  "even thickness"), a tiny, sharply folded finger plate can push a corner point very far out, like a spike.
+- **Fix:** after the thickness and bevel, any point farther from its own sheet than 4× the plate thickness + bevel is
+  put back onto the sheet, half a thickness inside. The build log lists how many per piece (18 on the chest plate,
+  3-18 on several finger plates, all small hidden spikes). Rebuilt `armor_copper_plate.glb` and `armor_bronze_plate.glb`.
+- **New automatic check:** `test_hand_built_armor_fits_the_body` now fails if any armour triangle edge is over 30 cm
+  (the longest real one is 19 cm). Checked that Godot sees the same metre sizes, so the old 2.95 m would have failed.
+- Studio picture (dwarf_studio.gd `armor`, claude=copper_lines): no lines from the copper dwarf across the floor.
+- **test_your_own_stun_meter:** the test was out of date, not the game. On Nov 22 the owner asked that a full stun
+  knocks you down and you get back up (~1.2 s, "just freezing was wrong"); the game changed, the test still expected
+  the old 1.5 s freeze in the Shield-broken move. Test updated to the owner's Nov 22 behaviour; passes.
+- **test_braid_tufts_swing_when_moving:** not from the F985 cape/beard commits (that change only added a "cape" kind).
+  The check has failed since about Nov 20 (journal entries back then call it "older"). Measured frame by frame: the
+  back hair tip swings ~15 cm off its place when he starts and ~13 cm when he stops, and stays 1-3 cm during a steady
+  run (no headwind, which is what the check was guarding). Same with the game's real speed-up instead of the test's
+  instant start. The hair just swings more than the old 10 cm limit since it was made livelier. Left as is; asked the
+  owner whether 15 cm looks right.
+
+**Mistakes and hurdles**
+- The first rebuild also moved the leather undercoat (up to 5 cm), glove and hair a little. It wasn't the fix: the
+  armour had last been built Nov 28 16:36, and the body changed after that (F737 faces + wrist bracers, F943 neck).
+  The leather and glove are copies of his shirt and hands, so rebuilding refits them to today's body. Kept it.
+- A temporary backup of the test file went to `$TMP` while the restore command looked in the scratchpad. The restore
+  failed, which was caught at once, and it was copied back from `$TMP` (all edits kept).
+- Four full test suites from other chats were running, so the PC was busy (RAM 82%). Only Blender plus one short
+  studio run were started; the studio quits by itself.
