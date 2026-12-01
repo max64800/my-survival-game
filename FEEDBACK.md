@@ -14,6 +14,8 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 
 ## Things that keep coming back 🔁
 
+- **F1028 🔁 (F999), the rolling boulder's sound (Dec 1, Barrows 2nd round).** F999 (Dec 1): the rumble was made to fade out when the boulder stops. Still: "the audio still doesn't work very well with the boulder, it stays there for a very long time after the boulder is finished rolling." Try: find what really keeps playing (maybe a second sound, or the boulder never counts as stopped), and cut it the moment it stops.
+- **F1030 🔁 (F1013), the moss/mushroom blobs (Dec 1, Barrows 2nd round, 2 pictures).** F1013 (Dec 1): remade as a low moss mat, a slab and mushroom clumps. Still blobs. Now the owner wants them **gone** from the dungeon, the boss room too: the moss mats with mushrooms, the big dark red round lump with stones and moss on top, and the flat red rubble patch (all circled).
 - **F978 🔁 (F561), a free shield (Nov 28).** F561 (Nov 21): couldn't make it happen, crafting now says what it used. Nov 28: the full test run caught it: `test_craft_play.test_no_free_shield` makes a shield from 6 planks + 2 rope, but they stay in the bag (8 left, should be 0) and it says it used nothing. Maybe caused by another chat's unsaved change to `src/items/items.gd`: check again once that is committed.
 - **F962 🔁 (F927), aiming up at bats (Nov 28).** F927 (Nov 27): aiming while looking up, the pivot rises, slides right and comes in. Nov 28: still very hard: the camera sits in his shoulder or the middle, and in a tall cave you can't aim high enough. Nov 28 try 2 (F962): aiming, only the view tilts up past a gentle angle (the camera arm stays put behind him), up to about 83°; tested at every angle. If it comes back: let the camera slide further out to the side while looking up.
 - **F938 🔁 (F458/F459), crossbow reload on R (Nov 27).** R reloaded the crossbow (stand still, progress bar). F917 (Nov 27, abilities on Q/R/T) took the R key. Try: reload gets its own key back on R and abilities move, or reload on a different key the owner picks. **Nov 27 fix:** R is reload again; abilities on Q / T / G (owner picked).
@@ -101,6 +103,14 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 ## Open (still to do)
 
 **Dec 1 play test: The Quiet Barrows (spear dungeon) + copper armour (owner, 10 pictures):** all fixed Dec 1 (F995-F1019 in FEEDBACK-done).
+
+**Dec 1 play test 2: The Quiet Barrows (dungeon #6), 2nd round (owner, 3 pictures):**
+- [ ] **F1027. The spiders to the left and right of the boulder don't come out** (they stay in their spots when you're near). Goes with F572 🔁 (creatures must follow you out). *From: you (PC, Dec 1). Said: 1×*
+- [ ] **F1028 🔁 The boulder's sound keeps playing a long time after it stops rolling** (see "Things that keep coming back"). *From: you (PC, Dec 1). Said: 2×*
+- [ ] **F1029. Some spiders and bats have little glowing bits on them (picture: a glowing patch on the spider's back); seen in the open world too. They don't need them: remove.** *From: you (PC, Dec 1). Said: 1×*
+- [ ] **F1030 🔁 Remove the blobs from the dungeon and the boss room:** moss mats with mushrooms, the dark red round lump, the red rubble patch (see "Things that keep coming back"). *From: you (PC, Dec 1). Said: 2×*
+- [ ] **F1031. A better, more epic boss health bar** for bosses (not like a regular one), with the same effect as the dwarf's bar: when it drops, the lost part turns white and then shrinks away. *From: you (PC, Dec 1). Said: 1×*
+- F1032 (a stack of glow crystals at every dev dungeon start): done Dec 1, see FEEDBACK-done.
 
 **Dec 1 play test: Brassgate Vault (axe dungeon, #7) (owner, 1 picture):** all fixed Dec 1 (F1020-F1026 in FEEDBACK-done).
 - Skeletons that aggroed near the healing shrine didn't leave their room: added to **F572 🔁** (4th time), see "Things that keep coming back".

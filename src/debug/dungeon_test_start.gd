@@ -11,7 +11,8 @@ const WEAR := {pickaxe = "pickaxe_copper", weapon = "sword_copper", shield = "sh
 ## bombs go in the bag: the crossbow takes its bolts from there).
 const HOTBAR := [["pickaxe_copper", 1], ["sword_copper", 1], ["mace_copper", 1], ["spear_copper", 1], ["crossbow_copper", 1],
 	["axe_2h_copper", 1], ["mace_2h_copper", 1], ["bandage", 20], ["crystal_torch", 10]]
-const BAG := [["bolt_metal", 60], ["axe_copper", 1], ["spore_bomb", 10], ["blasting_pod", 10]]
+## A stack of glow crystals for the lantern (owner, Dec 1, F1032: "my lantern runs down").
+const BAG := [["bolt_metal", 60], ["axe_copper", 1], ["spore_bomb", 10], ["blasting_pod", 10], ["crystal_amber", 20]]
 ## Food and drink for a long dungeon run (owner, Nov 25: "give me food and 15 levels anytime I start dev dungeon").
 const FOOD := [["dish_hearth_stew", 10], ["dish_miners_pie", 10], ["dish_beetle_roast", 10], ["drink_moss_ale", 10],
 	["drink_bellcap_juice", 10]]
