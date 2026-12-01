@@ -33,8 +33,9 @@ D8 = (-math.sqrt(3) / 2, -0.5)                              # the bridge's way o
 B0 = (TOWERS["back_left"][0] + D8[0] * 3.732, TOWERS["back_left"][1] + D8[1] * 3.732)
 DIP = 3.0                                                   # how deep the dip under the bridge goes (page only)
 # How high each part still stands: pieces above are gone, the top storey left is broken up.
-CUT = {"lone": 12.3, "front_left": 7.8, "front_right": 5.6, "back_left": 12.3, "back_right": 10.1, "keep": 12.3,
-	"prow": 5.6, "hall": 3.3, "hall_back": 5.6, "bridge": 99}
+# (F710: the hall and prow storeys are 4.5 m now, two tower storeys, so most cuts moved up by 2.25 or 4.5 m)
+CUT = {"lone": 12.3, "front_left": 10.1, "front_right": 7.8, "back_left": 14.55, "back_right": 12.3, "keep": 14.55,
+	"prow": 10.1, "hall": 5.6, "hall_back": 10.1, "bridge": 99}
 
 
 def dist(a, b):
@@ -72,7 +73,7 @@ for i, p in enumerate(whole):
 			rubble.append((x, -DIP + 0.35 if 2.2 < t < 8.2 else 0.0, z))
 			continue
 	elif y > cut:
-		if p["id"] in WALLISH + ("floor", "battlement") and r < 0.18:
+		if p["id"] in WALLISH + ("floor", "battlement", "beam") and r < 0.18:
 			rubble.append((x, None, z))
 		continue
 	elif p["id"] == "door":
