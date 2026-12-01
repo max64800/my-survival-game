@@ -100,7 +100,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 
 ## Open (still to do)
 
-**Dec 1 play test: The Quiet Barrows (spear dungeon) + copper armour (owner, 10 pictures):** 🛠 F995 left (Barrows feedback chat, Dec 1): the lines are stuck to the copper armour and move with you (owner). Checked: no missing bones, no weightless points; the belt sides use shoulder bones like the body under it. Needs an in-game look.
+**Dec 1 play test: The Quiet Barrows (spear dungeon) + copper armour (owner, 10 pictures):** 🛠 F995 in progress (copper lines chat, Dec 1). Before: F995 left (Barrows feedback chat, Dec 1): the lines are stuck to the copper armour and move with you (owner). Checked: no missing bones, no weightless points; the belt sides use shoulder bones like the body under it. Needs an in-game look.
 - [ ] **F995. Copper armour: two thin dark lines follow the dwarf everywhere** (long straight lines from the body across the floor). *From: you (PC, Dec 1). Said: 1×*
 
 **Dec 1 play test: Brassgate Vault (axe dungeon, #7) (owner, 1 picture):** 🛠 in progress (Brassgate feedback chat, Dec 1)
