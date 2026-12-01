@@ -18589,3 +18589,33 @@ which looked wrong, but the body under it does the same, so I didn't ship that g
 - Claude's first skeleton test passed even *without* the fix (from that corner the skeleton slid along the wall into the
   doorway anyway), so it proved nothing. Claude turned the fix off to check this, found the problem, and switched to the
   real case: a Weighing Hall skeleton right above, which has to find the stairs down. Without the fix it fails; with it, it passes.
+
+
+## Dec 1: Cave walk part 2 (F989 every cave joined; wood roots back in the tunnels)
+
+**What we did:**
+- **F989 finished.** The cave walker (the robot that walks the real cave floor like a dwarf) still left caves cut off
+  on seed 7: five caves sat behind a dungeon. It now has a last try, a **detour mineshaft**: a long old mineshaft
+  (up to 90 m) that can bend once through solid rock, round the dungeon, to walked floor further away.
+  Seeds 42, 7, 99 and 2024: every zone 1 cave can now be walked to and back (`test_cave_walk` passes).
+- **Wood roots (owner OK'd).** The full test list showed far fewer wood roots in the tunnels. Two causes:
+  1. F991 made many more mineshafts, and a root may never stand in one, so every try in a mineshaft was lost.
+     Layout 21: roots only try real tunnels; a root that lands in a mineshaft or on the white path moves to a tunnel.
+  2. Older (layout 20 too): when a root inside a cave moved to a tunnel, 4 in 5 tries picked a Fungal Jungle tunnel,
+     which never grows roots, so only 1 root in 10 found a new spot. Layout 21: it picks only tunnels that can have one,
+     with more tries. Old saves (older layouts) keep their roots as they were.
+
+**Mistakes and hurdles:**
+- The first detour tries all failed. The walked floor nearest those caves was the dungeon's own floor (a dwarf can
+  walk through a dungeon, but nobody may dig into one), so every try ended inside it. Fix: a detour only aims at walked
+  floor clear of dungeons and ruins (`is_reserved` with 4 m to spare).
+- `_try`'s walk check only looked near the two ends of a mineshaft; a bent one needs the bend inside the box too.
+- My first full test run was cut off by my own 58-minute time limit. The second ran over 2 hours with 3 other chats'
+  full runs going at the same time (RAM 89%) and never finished; I stopped it. Lesson: don't start a full run while
+  other full runs are going; check `Get-Process Godot*` first.
+- A counting test (`tests/test_zz_roots.gd`, deleted) found the Fungal Jungle cause in one run: count each reason a
+  spot is turned down instead of guessing.
+- Not mine, seen in the full run: `test_needs_pickaxe_selected` (old sword failure) and `test_armoury_bench` (another
+  chat's working copy has `craft_2.ogg` deleted).
+
+**Left:** a full test run with `full=1` when the PC is free (check the run time); play tests of F990-F992.
