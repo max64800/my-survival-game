@@ -108,14 +108,14 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - F1032 (a stack of glow crystals at every dev dungeon start): done Dec 1, see FEEDBACK-done.
 
 **Dec 1 play test: Vigil of Orrin Stonejaw (dungeon #9, F980) (owner, 4 pictures):** the owner loved the falling wall trap (keep it as it is).
-- [ ] **F1033. The robes on the peg rails (Robing Room) are very blocky:** they need much better cloth (picture: two flat stiff robes). *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1034. The red-hooded creature with the staff: redo its model, the staff is not good.** First a 3D page showing how it looks, staff and all, so the owner can turn it around and try things. *From: you (PC, Dec 1). Said: 1×*
+- [ ] **F1033. The robes on the peg rails (Robing Room) are very blocky:** they need much better cloth (picture: two flat stiff robes). *From: you (PC, Dec 1). Said: 1×* 🛠 in progress (Orrin models chat, Dec 1)
+- [ ] **F1034. The red-hooded creature with the staff: redo its model, the staff is not good.** First a 3D page showing how it looks, staff and all, so the owner can turn it around and try things. *From: you (PC, Dec 1). Said: 1×* 🛠 in progress (Orrin models chat, Dec 1)
 - [ ] **F1035. The crumbling brick floor doesn't look like it will fall:** "I thought it was just a different floor." A few bricks in the middle missing (holes), cracked, dirty, crumbly, so you can tell before you step on it. *From: you (PC, Dec 1). Said: 1×*
 - [ ] **F1036. The other falling floor (stone) doesn't look like it will fall either:** make it look clearly breakable too (picture 2, the circled spots). *From: you (PC, Dec 1). Said: 1×*
 - [ ] **F1037. The skeletons (small and big) in Orrin are too easy:** they go down too easily; their stagger (knock-down) meter needs to be harder to fill. *From: you (PC, Dec 1). Said: 1×*
 - [ ] **F1038. The spike traps in Orrin are too easy to dodge:** the tunnels are wide, so you just walk round them. Make them fit this dungeon, and add some bear traps. *From: you (PC, Dec 1). Said: 1×*
 - [ ] **F1039. The rolling bell:** (1) it should be minable for copper (now it blocks the doorway for good); (2) its physics isn't right: it should fall over; (3) it should start up high where you can't see it and roll down towards you (now it just sits there, picture 3). *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1040. The Bell-Ringer doesn't hold his hammer right:** a 3D page to look at first. (His spinning attack doesn't make much sense either: later.) *From: you (PC, Dec 1). Said: 1×*
+- [ ] **F1040. The Bell-Ringer doesn't hold his hammer right:** a 3D page to look at first. (His spinning attack doesn't make much sense either: later.) *From: you (PC, Dec 1). Said: 1×* 🛠 in progress (Orrin models chat, Dec 1)
 - [x] ~~**F1041. The boss bar sat on the compass, and a sliver of health stayed after the Bell-Ringer died.**~~ *From: you (PC, Dec 1). Said: 1×* — Dec 1 (Barrows 2nd round chat): the bar now sits under the compass (BossBar._init), and a dead creature's health is 0 (Monster.die_visual). Test: test_the_boss_bar_follows_its_boss.
 
 **Dec 1 play test: Brassgate Vault (axe dungeon, #7) (owner, 1 picture):** all fixed Dec 1 (F1020-F1026 in FEEDBACK-done).
