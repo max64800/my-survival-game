@@ -30,6 +30,8 @@ var dungeon_room := ""
 var dungeon_wake: Array = []
 var target_peer := 0
 var stun := StunMeter.new()
+## A dungeon's own toughness for this one (its plan's creature "tough": {hp, stun} multipliers; Orrin's skeletons, F1037).
+var tough := {}
 var boosted := false  ## a living pack leader is near
 var data: Dictionary
 var model: Node3D
@@ -98,15 +100,16 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 
 var _kd_daze := 0.0  ## finisher knockdown: seconds left frozen on the floor before rising
 
 
-func setup(p_uid: int, p_kind: String, p_leader: bool, p_home: Vector3, p_variant: String = "") -> void:
+func setup(p_uid: int, p_kind: String, p_leader: bool, p_home: Vector3, p_variant: String = "", p_tough: Dictionary = {}) -> void:
 	uid = p_uid
+	tough = p_tough
 	kind = p_kind
 	leader = p_leader
 	home = p_home
 	data = Monsters.info(kind)
 	variant = p_variant if Monsters.VARIANTS.has(p_variant) and not data.get("no_variant", false) else ""
-	hp = Monsters.max_hp(kind, leader, variant, Monsters.party())  # (more players: more health, F532)
-	stun = StunMeter.new(data.stun * (Monsters.LEADER.stun if leader else 1.0) * (Monsters.VARIANT_STATS.stun if variant != "" else 1.0), 3.0)
+	hp = max_hp()  # (more players: more health, F532)
+	stun = StunMeter.new(data.stun * (Monsters.LEADER.stun if leader else 1.0) * (Monsters.VARIANT_STATS.stun if variant != "" else 1.0) 		* float(tough.get("stun", 1.0)), 3.0)
 	state = State.SLEEP if data.get("sleeps", false) else State.IDLE
 	_timer = randf_range(3.0, 8.0)
 	if data.get("ghost", false):
@@ -302,7 +305,7 @@ func die_visual(statue := -1) -> void:
 
 
 func max_hp() -> float:
-	return Monsters.max_hp(kind, leader, variant, Monsters.party())
+	return Monsters.max_hp(kind, leader, variant, Monsters.party()) * float(tough.get("hp", 1.0))
 
 
 ## Numbers for damage math.

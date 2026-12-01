@@ -201,7 +201,7 @@ func _dungeon_groups() -> Array:
 			var room := DungeonMap.space_at(d, DungeonMap.to_world(d, Vector3(local.x, fl + 1.0, local.z)))
 			if not by.has(room):
 				by[room] = []
-			by[room].append([String(c.kind), local, fl, c.get("wake", []), float(c.get("yaw", 0.0))])
+			by[room].append([String(c.kind), local, fl, c.get("wake", []), float(c.get("yaw", 0.0)), c.get("tough", {})])
 		var gi := 0
 		for room in by:
 			var mid := Vector3.ZERO
@@ -234,7 +234,7 @@ func _spawn_dungeon_group(_room: Dictionary, g: Dictionary) -> Array:
 		var uid := _next_uid
 		_next_uid += 1
 		var variant: String = ["red", "blue"].pick_random() if randf() < DUNGEON_FIRE_ICE else ""
-		_ev_spawn.rpc(uid, kind, at, leader, g.key, variant)
+		_ev_spawn.rpc(uid, kind, at, leader, g.key, variant, Vector3.ZERO, c[5] if c.size() > 5 else {})
 		var mon: Monster = monsters.get(uid)
 		if mon:  # (it stays in its room and only notices you there: Monster.may_step, nearest_noticer)
 			mon.dungeon = g.d
@@ -2138,11 +2138,11 @@ func request_parried(uid: int, stun_amount: float, peer: int = 0) -> void:
 # ================================================================== everyone updates
 
 @rpc("authority", "call_local", "reliable")
-func _ev_spawn(uid: int, kind: String, pos: Vector3, leader: bool, pack: int, variant: String = "", surface := Vector3.ZERO) -> void:
+func _ev_spawn(uid: int, kind: String, pos: Vector3, leader: bool, pack: int, variant: String = "", surface := Vector3.ZERO, tough := {}) -> void:
 	if not Monsters.LIST.has(kind):
 		return  # a creature the game no longer has (an old save's boss or early creature, Nov 19)
 	var m: Monster = MONSTER_SCRIPT.new()
-	m.setup(uid, kind, leader, pos, variant)
+	m.setup(uid, kind, leader, pos, variant, tough)
 	m.pack_id = pack
 	m._mgr = self
 	_root.add_child(m)
@@ -2640,12 +2640,12 @@ func _float_number(at: Vector3, text: String, big := false, away := Vector3.ZERO
 func snapshot() -> Array:
 	var out := []
 	for m: Monster in monsters.values():
-		out.append([m.uid, m.kind, m.global_position, m.leader, m.pack_id, m.hp, m.variant, m.surface])
+		out.append([m.uid, m.kind, m.global_position, m.leader, m.pack_id, m.hp, m.variant, m.surface, m.tough])
 	return out
 
 
 func load_snapshot(list: Array) -> void:
 	for e in list:
-		_ev_spawn(e[0], e[1], e[2], e[3], e[4], e[6] if e.size() > 6 else "", e[7] if e.size() > 7 else Vector3.ZERO)
+		_ev_spawn(e[0], e[1], e[2], e[3], e[4], e[6] if e.size() > 6 else "", e[7] if e.size() > 7 else Vector3.ZERO, e[8] if e.size() > 8 else {})
 		if monsters.has(e[0]):  # (skipped if it's a creature the game no longer has)
 			monsters[e[0]].hp = e[5]

@@ -111,9 +111,14 @@ CREATURE_MODEL = {"lost_miner": "creatures/lost_miner_frost.glb", "tunnel_rat": 
 	"bell_ringer": "creatures/bell_ringer.glb"}
 
 
+# F1037 (owner, Dec 1: "the skeletons, small and big, go down too easily; their stagger meter fills too fast"): Orrin's
+# are older and harder than Lampwick's and Pell's: x health and x stagger meter (Monster.tough).
+TOUGH = {"tunnel_rat": {"hp": 1.5, "stun": 2.5}, "lost_miner": {"hp": 1.5, "stun": 2.0}}
+
+
 def creature(kind, x, z, yaw=0.0, floor=0.0, wake=None, up=0.25):
 	creatures.append({"kind": kind, "model": CREATURE_MODEL[kind], "pos": r3((x, floor + up, z)), "yaw": yaw, "scale": 1.0,
-		"floor": floor, **({"wake": wake} if wake else {})})
+		"floor": floor, **({"wake": wake} if wake else {}), **({"tough": TOUGH[kind]} if kind in TOUGH else {})})
 
 
 def chest(kind, x, z, yaw, label, sure=False, loot="random", y=0.25):

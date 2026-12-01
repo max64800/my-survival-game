@@ -224,6 +224,37 @@ func _follows(kind: String, from: Vector3, room: String, to: Vector3) -> void:
 	r.root.free()
 
 
+## F1037 (owner, Dec 1: "the skeletons, small and big, go down too easily; their stagger meter fills too fast"):
+## Orrin's Bone Rots and Hollow Miners are tougher than Lampwick's and Pell's: more health and a bigger stagger meter,
+## from the plan (only here), the same on every screen and for a friend who joins late.
+func test_orrins_skeletons_are_tougher() -> void:
+	var plan: Array = DungeonBuild.load_plan(ID).get("creatures", [])
+	for kind: String in ["tunnel_rat", "lost_miner"]:
+		var them: Array = plan.filter(func(c): return String(c.kind) == kind)
+		check(them.size() > 0, "Orrin has %ss" % kind)
+		for c: Dictionary in them:
+			var t: Dictionary = c.get("tough", {})
+			check(float(t.get("hp", 1.0)) >= 1.4, "a %s has more health (x%.2f)" % [kind, float(t.get("hp", 1.0))])
+			check(float(t.get("stun", 1.0)) >= 2.0, "a %s is harder to stagger (x%.2f)" % [kind, float(t.get("stun", 1.0))])
+	check(not DungeonBuild.load_plan("lampwick_drift").get("creatures", []).any(func(c): return c.has("tough")), "Lampwick's stay as they were")
+	var r := _rig()
+	var mgr: MonsterManager = r.auth.monsters
+	await tree.physics_frame
+	var boost := {hp = 1.5, stun = 2.0}
+	var g := {key = 4242, d = r.d, room = "bell_run", list = [["lost_miner", Vector3(16.0, DungeonMap.BELL, 66.0), DungeonMap.BELL, [], 0.0, boost]]}
+	var uids: Array = mgr._spawn_dungeon_group({}, g)
+	check_eq(uids.size(), 1, "it spawns")
+	if uids.size() == 1:
+		var m: Monster = mgr.get_monster(int(uids[0]))
+		check(absf(m.max_hp() - Monsters.max_hp("lost_miner", false, m.variant, Monsters.party()) * 1.5) < 0.01, "x1.5 health (%.0f)" % m.max_hp())
+		check(absf(m.hp - m.max_hp()) < 0.01, "and starts full")
+		var base := 50.0 * (Monsters.VARIANT_STATS.stun if m.variant != "" else 1.0)
+		check(absf(m.stun.max_value - base * 2.0) < 0.01, "x2 stagger meter (%.0f)" % m.stun.max_value)
+		var snap: Array = mgr.snapshot().filter(func(e): return int(e[0]) == m.uid)
+		check(snap.size() == 1 and snap[0].size() > 8 and snap[0][8] == boost, "a friend joining late gets it too")
+	r.root.free()
+
+
 ## Skeletons walk straight at you, so each start stands in line with the flight's doorways (F979).
 func test_a_skeleton_follows_you_up_the_first_stair() -> void:
 	await _follows("lost_miner", Vector3(38.5, 0.0, 42.0), "first_foot", Vector3(26.5, DungeonMap.RUNE + 0.3, 42.0))
