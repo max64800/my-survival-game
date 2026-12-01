@@ -19214,3 +19214,29 @@ in front of whatever was in the way.
 - `git pull --rebase` refused because of other chats' unsaved files. Used a normal pull instead (never stash).
 - Full test run: test_hald "keeps its light" fails because Emberdeep and Cinderhold (other chats) have dark moods but
   are not on that test's list. test_hip_lantern failed once in the full run but passes alone. Neither is from this work.
+
+
+## Dec 1 — Orrin's creatures: the hammer and staffs in the hand, softer robes (F1040, F1034, F1033)
+
+**What we did**
+- Made a 3D page ("Orrin's Creatures") where the owner can turn the Bell-Ringer, Rune Caller and Rune Elder around,
+  play their moves, and slide the tool around in the hand. The owner picked a grip for each and typed the numbers to me.
+- Found why the tools looked wrong: the hammer and staffs were floating about 1 metre away from the hand.
+- Put the owner's three grips into the build script (`grip=` in `kaykit_miners.py`) and rebuilt the three creatures.
+- New test `test_every_creature_holds_its_tool`: every creature's tool must touch its hand (all 16 pass).
+- Rebuilt the robes on the peg rails (F1033): before, each robe was a flat cut-out slab with strips stuck on.
+  Now each one is a bent sheet of cloth: gathered at the peg, soft folds that fan out and get deeper near a wavy hem,
+  a rope belt pulling the waist in, round empty sleeves, and a hood flopped over the peg.
+
+**Mistakes and hurdles**
+- The floating tools were a build-script bug: gluing the tool parts together kept the first part's own turn
+  (like gluing Lego bricks while one is still tilted). The script only moved the shape, so the tilt stayed in and
+  threw the tool out of the hand. Fix: "bake" the turn into the shape right after gluing.
+- My first try at the hand test said every creature failed (0.2 m away). The test was wrong, not the models:
+  it measured only to the corners of the handle, and a long handle only has corners at its two ends. Measuring to
+  the edges fixed it.
+- The 3D page wouldn't publish at first: I gave the extra files with the wrong folder path.
+- The page was missing the Rune Caller's one-hand attacks (Staff Jab, Rune Bolt); the owner spotted it. Added.
+- After baking the grips into the models, the page's sliders had to start at zero, or the grip would be added twice.
+- Not mine, still open: `test_miner_numbers` fails because the Foreman now has 2 attacks (test expects 1).
+  It came from another chat's monster change.
