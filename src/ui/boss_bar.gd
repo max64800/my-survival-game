@@ -41,8 +41,10 @@ func _init() -> void:
 	var w := WIDTH + (CAP + FRAME) * 2.0
 	offset_left = -w * 0.5
 	offset_right = w * 0.5
-	offset_top = 28.0
-	offset_bottom = 28.0 + BAR_TOP + BAR_H + FRAME * 2.0
+	# under the compass strip (owner, Dec 1: the name sat on the compass), and under the orange test banner in Claude's runs
+	var top := Compass.TOP + Compass.TALL + 44.0 + (34.0 if ClaudeTest.active() else 0.0)
+	offset_top = top
+	offset_bottom = top + BAR_TOP + BAR_H + FRAME * 2.0
 	visible = false
 
 

@@ -251,6 +251,7 @@ func hit_flash() -> void:
 ## the ground in a puff of dust, instead of popping out of existence.
 ## `statue` >= 0: it turns into that stone statue (owner, Nov 18: everything that dies turns to stone; mine it).
 func die_visual(statue := -1) -> void:
+	hp = minf(hp, 0.0)  # (dead is dead: the boss bar showed a sliver left after the kill, owner Dec 1)
 	set_physics_process(false)
 	set_process(false)
 	_set_looks_every(1)  # (F750: its bones play the fall by themselves again, now that _process is off)

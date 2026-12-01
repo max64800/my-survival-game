@@ -97,6 +97,7 @@ func test_the_key_goes_back_to_its_boss_after_an_hour() -> void:
 func test_the_boss_bar_follows_its_boss() -> void:
 	var m := Monster.new()
 	m.setup(1, "rock_beetle", false, Vector3.ZERO)
+	tree.root.add_child(m)
 	var bar := BossBar.new()
 	bar.track(m, DungeonKeys.KEYS.key_vault.boss)
 	check(bar.visible and bar.boss_name == "The Vault Captain", "shows the boss's name")
@@ -107,9 +108,11 @@ func test_the_boss_bar_follows_its_boss() -> void:
 	for i in 40:  # 2 s
 		bar._process(0.05)
 	check_near(bar.ghost, 0.5, 0.01, "then the white part shrinks away")
-	m.hp = 0.0
+	m.hp = 1.0
+	m.die_visual()  # (owner, Dec 1: a sliver stayed after the kill)
 	bar._process(0.0)
 	check(not bar.visible, "hides when the boss dies")
+	check(bar.offset_top >= Compass.TOP + Compass.TALL + 40.0, "sits under the compass")
 	bar.free()
 	m.free()
 
