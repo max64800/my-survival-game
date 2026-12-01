@@ -1276,6 +1276,8 @@ func throw_bolt(uid: int, target: int, speed: float, hit: Dictionary) -> RuneBol
 		if look == "slag":
 			v = lob(from, at, speed)
 			b.gravity = RuneBolt.SLAG_GRAVITY
+		b.homing = float(atk.get("homing", 0.0))
+		b.chase = tgt
 		b.setup(self, hit, from, v, m.bolt_color())
 		m.get_parent().add_child(b)
 		b.global_position = from

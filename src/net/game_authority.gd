@@ -1034,20 +1034,24 @@ func _rpc_stamina(amount: float) -> void:
 
 
 ## Healing (Leech gems): the player's own computer owns their health.
-func heal(peer_id: int, amount: float) -> void:
+## `basin_left` > 0 = a dungeon basin is healing you, this many seconds to go (it shows the Healing circle, F1007).
+func heal(peer_id: int, amount: float, basin_left: float = 0.0) -> void:
 	if amount <= 0.0:
 		return
 	if peer_id == local_peer_id():
 		var ps := get_player(peer_id)
 		if ps and not ps.dying and not ps.vitals.is_dead():  # no healing a dwarf who already fell
 			ps.vitals.health = minf(ps.vitals.max_health(), ps.vitals.health + amount)
+			if basin_left > 0.0:
+				var full := float(ps.vitals.effects.get("basin_heal", {}).get("full", 0.0))
+				ps.vitals.effects["basin_heal"] = {left = 0.4, basin_left = basin_left, full = maxf(full, basin_left)}
 	elif get_player(peer_id):
-		_rpc_heal.rpc_id(peer_id, amount)
+		_rpc_heal.rpc_id(peer_id, amount, basin_left)
 
 
 @rpc("authority", "reliable")
-func _rpc_heal(amount: float) -> void:
-	heal(local_peer_id(), amount)
+func _rpc_heal(amount: float, basin_left: float = 0.0) -> void:
+	heal(local_peer_id(), amount, basin_left)
 
 
 ## Picking a crafting station back up with the build hammer (owner, Nov 15, F100): you always

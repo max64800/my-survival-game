@@ -276,24 +276,49 @@ def barrow_earth_spill():
 
 
 def barrow_moss_bed():
-	"""Level 3: a deep bed of fluffy moss in a corner of the floor: big soft cushions with smaller puffs on them.
-	Sits on the floor (sinks a little into it)."""
-	spots = ((0.0, 0.0, 0.55, 0.45, 0.32), (0.62, 0.18, 0.42, 0.36, 0.27), (-0.6, 0.15, 0.45, 0.38, 0.26),
-		(0.25, -0.45, 0.4, 0.32, 0.24), (-0.3, -0.42, 0.36, 0.3, 0.21), (0.95, -0.25, 0.28, 0.25, 0.16), (-0.95, -0.2, 0.3, 0.26, 0.16))
-	for k, (x, y, rx, ry, rz) in enumerate(spots):
-		zc = -0.02 - 0.012 * k
-		kit.soft(blob((x, y, zc), (rx, ry, rz), MOSS("a" if k % 2 else "b"), sub=2, jit=0.22, seed=60 + k), 1)
-		# little puffs on top of each cushion: the "fluffy" part
-		for t in range(3 + k % 2):
-			a = t * 2.1 + k
-			px, py = x + math.cos(a) * rx * 0.42, y + math.sin(a) * ry * 0.42
-			pz = zc + rz * 0.78 + 0.013 * t
-			kit.soft(blob((px, py, pz), (rx * 0.34, ry * 0.34, rz * 0.4), MOSS("b" if (k + t) % 2 else "a"), sub=2, jit=0.25, seed=80 + 4 * k + t), 1)
-	# a few pale little cap mushrooms poking up out of the moss
-	for k, (x, y) in enumerate(((0.3, 0.1), (-0.45, -0.2), (0.6, 0.15))):
-		z0 = 0.27
-		rod((x, y, z0 - 0.22), (x, y, z0 + 0.1), 0.018, T("straw", "a"), seg=6)
-		kit.soft(blob((x, y, z0 + 0.11), (0.06, 0.06, 0.03), tinted("clay", "a", (1.0, 0.95, 0.85), "cap"), sub=1, jit=0.05, seed=90 + k), 1)
+	"""Level 3: old moss grown over a corner of the floor. Owner, Dec 1 (F1013): the first one, a heap of round balls
+	with stick mushrooms, looked "way too vibe coded". Now: a LOW moss mat that hugs the floor with a ragged edge, an old
+	fallen stone slab half sunk in it with the moss creeping up over one end, and two clumps of thick, leaning
+	mushrooms (broad caps, a dark underside, pale spots) growing out of the moss."""
+	import random
+	rr = random.Random(1013)
+	# the mat: wide flat cushions (only 5-9 cm high), overlapping into one bed, flat on the floor
+	mat = ((0.0, 0.0, 0.66, 0.52, 0.24), (0.62, 0.12, 0.5, 0.4, 0.2), (-0.62, 0.08, 0.52, 0.42, 0.21),
+		(0.2, -0.42, 0.5, 0.32, 0.17), (-0.32, -0.4, 0.46, 0.3, 0.15), (1.0, -0.22, 0.34, 0.26, 0.12),
+		(-1.02, -0.18, 0.34, 0.27, 0.12), (0.35, 0.45, 0.42, 0.22, 0.14))
+	for k, (x, y, rx, ry, rz) in enumerate(mat):  # (each the top of a sunk ball: its edge slopes down into the floor)
+		kit.soft(blob((x, y, -rz * 0.62), (rx, ry, rz), MOSS("a" if k % 2 else "b"), sub=2, jit=0.3, seed=60 + k, cut=-0.03), 1)
+	# ragged tongues of moss creeping out over the floor (thin, so the edge isn't a neat oval)
+	for k in range(7):
+		a = k * 0.9 + 0.3
+		x, y = math.cos(a) * 1.05, math.sin(a) * 0.62
+		kit.soft(blob((x, y, -0.06), (0.22 + 0.04 * (k % 3), 0.12, 0.085), MOSS("b" if k % 2 else "a"), sub=2, jit=0.35, seed=120 + k, cut=-0.03), 1)
+	# an old fallen grave slab, tipped and half sunk, its far end under the moss
+	B((0.6, 0.36, 0.16), (-0.3, 0.14, 0.1), tinted("limestone", "c", (0.62, 0.6, 0.55), "oldslab"), bevel=0.045, rot=(7, -14, 22))
+	kit.soft(blob((-0.58, 0.16, 0.04), (0.26, 0.26, 0.16), MOSS("a"), sub=2, jit=0.3, seed=140, cut=-0.03), 1)  # moss over its end
+	# two clumps of thick mushrooms growing out of the moss, leaning out from each other
+	clumps = ((0.45, -0.05, ((0.0, 0.0, 0.36, 0.17), (0.14, 0.08, 0.25, 0.12), (-0.1, 0.11, 0.17, 0.085))),
+		(-0.78, -0.3, ((0.0, 0.0, 0.27, 0.13), (0.12, -0.08, 0.16, 0.08))))
+	CAP = tinted("clay", "a", (0.78, 0.5, 0.3), "mushcap")
+	GILL = tinted("clay", "b", (0.5, 0.36, 0.26), "mushgill")
+	STEM = tinted("straw", "a", (1.15, 1.08, 0.9), "mushstem")
+	SPOT = tinted("clay", "a", (1.15, 1.08, 0.92), "mushspot")
+	for ci, (cx, cy, shrooms) in enumerate(clumps):
+		for k, (dx, dy, h, cr) in enumerate(shrooms):
+			x0, y0 = cx + dx, cy + dy
+			lx, ly = (dx * 1.6, dy * 1.6) if (dx or dy) else (0.03, -0.02)  # (leans away from the clump's middle)
+			top = (x0 + lx * h * 2.2, y0 + ly * h * 2.2, h)
+			sr = cr * 0.3
+			kit.soft(blob(((x0 + top[0]) / 2, (y0 + top[1]) / 2, h * 0.45), (sr, sr, h * 0.55), STEM, sub=2, jit=0.12, seed=200 + 10 * ci + k), 1)
+			kit.soft(blob((x0, y0, 0.03), (sr * 1.5, sr * 1.5, 0.05), STEM, sub=1, jit=0.2, seed=230 + 10 * ci + k), 1)  # a fat foot in the moss
+			# the cap: a broad dome, flat-ish underneath, the dark gills a bit smaller and lower (joined into it)
+			kit.soft(blob((top[0], top[1], top[2] + cr * 0.12), (cr, cr * 0.92, cr * 0.48), CAP, sub=2, jit=0.14, seed=260 + 10 * ci + k, cut=top[2] - cr * 0.05), 1)
+			kit.soft(blob((top[0], top[1], top[2] - cr * 0.02), (cr * 0.86, cr * 0.8, cr * 0.09), GILL, sub=2, jit=0.1, seed=290 + 10 * ci + k), 1)
+			for t in range(2 + k % 2):  # a few pale spots sunk into the cap's top
+				a = rr.uniform(0, 2 * math.pi)
+				d = rr.uniform(0.2, 0.55) * cr
+				kit.soft(blob((top[0] + math.cos(a) * d, top[1] + math.sin(a) * d, top[2] + cr * 0.12 + cr * 0.46 * math.cos(d / cr * 1.3)),
+					(cr * 0.14, cr * 0.12, cr * 0.06), SPOT, sub=1, jit=0.2, seed=320 + 10 * ci + 3 * k + t), 1)
 	slim(small=0.03, fine=0.005)
 
 

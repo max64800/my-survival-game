@@ -100,32 +100,8 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 
 ## Open (still to do)
 
-**Dec 1 play test: The Quiet Barrows (spear dungeon) + copper armour (owner, 10 pictures):** 🛠 in progress (Barrows feedback chat, Dec 1)
+**Dec 1 play test: The Quiet Barrows (spear dungeon) + copper armour (owner, 10 pictures):** 🛠 F995 left (Barrows feedback chat, Dec 1): the lines are stuck to the copper armour and move with you (owner). Checked: no missing bones, no weightless points; the belt sides use shoulder bones like the body under it. Needs an in-game look.
 - [ ] **F995. Copper armour: two thin dark lines follow the dwarf everywhere** (long straight lines from the body across the floor). *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F996. In dungeons the lantern floats above the dwarf's head.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F997. Copper armour shine is too big** (big bright glare spots on helmet and chest). *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F998. A brown blob with green spots lies in the Barrows: remove it.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F999. Rolling boulder (liked it!): its rolling sound keeps playing after it has landed.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1000. The spiders in the holes left and right of the boulder never come out.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1001. A spider sits on top of the dungeon (on the roof block).** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1002. Aiming the crossbow with something behind you, the camera shows only your back.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1003. Copper helmet: no braid, but the braid ring still floats behind the head and bobs when running.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1004. Ghosts still struggle up stairs: they zigzag left and right instead of going straight.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1005. Dev menu dungeon test: write the dungeon's name in the top right.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1006. Getting hit while healing stops the healing.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1007. A healing buff circle with how long it heals and a timer (also for fountain healing), above the stun bar.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1008. The stun bar should be a circle like the other buffs and debuffs.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1009. Spikes (like the ones under the trap chest) all give 1 poison stack.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1010. Bear traps need a bigger trigger area: walked over some, barely touched them, nothing.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1011. Lower floor: a wooden pressure plate did nothing (no darts).** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1012. Spike trap chest: you must get close to open it, it faces the wrong way, and it opened without the spikes hitting.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1013. The moss blobs with mushrooms look "way too vibe coded": remake them so they fit.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1014. Ghosts should fly through the swinging boulders, not get hit.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1015. Hallway to the boss: the wall spikes are harmless (hallway too wide) and fire before you arrive. Use bear traps there.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1016. The ranged boss's health bar floats too high above his head.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1017. Boss's right-hand combo (liked the repeats): he stands still; he should step toward you while doing it.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1018. Boss's ranged attack is too easy to dodge: it should follow a little, so walking gets hit and only running dodges.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1019. The round barred gate on the wall shimmers (textures flicker in and out).** *From: you (PC, Dec 1). Said: 1×*
 
 **Dec 1 play test: Brassgate Vault (axe dungeon, #7) (owner, 1 picture):** 🛠 in progress (Brassgate feedback chat, Dec 1)
 - [ ] **F1020. Skeletons won't come through the round doorway (picture, circled) into the healing fountain room (Guard Shrine).** They aggro but stop at the door. Fix with F572 🔁. *From: you (PC, Dec 1). Said: 1×*

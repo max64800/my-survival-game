@@ -588,6 +588,8 @@ static func clear_to(m: Monster, goal: Vector3) -> bool:
 	return m.get_world_3d().direct_space_state.intersect_ray(line).is_empty()
 
 
+const STAIR_RISE := 1.0  ## m up per m ahead its feelers tilt on the way up a stair (the dungeon stairs are 45°)
+const STAIR_LOOK := 2.4  ## m up the steps it must see clear (a straight stair is; a spiral's wall comes sooner)
 const AROUND_LOOK := 1.6  ## m ahead it looks for something in its way
 const AROUND_TURNS := [0.5, 1.0, 1.5, 2.0]  ## radians it tries to either side to get past it
 
@@ -599,7 +601,11 @@ static func around(m: Monster, way: Vector3, goal: Vector3) -> Vector3:
 	if way.length() < 0.1 or not m.is_inside_tree():
 		return way
 	var look := minf(AROUND_LOOK, ((goal - m.global_position) * Vector3(1, 0, 1)).length())
-	if _open(m, way, look):
+	# Going up a stair its feelers look up the steps (45°), not straight into the next step: before, every step ahead
+	# looked like a wall, so it swung left and right all the way up (owner, Dec 1, F1004). (Straight OR tilted: tilted
+	# alone, on the flat floor before a stair, hit the low ceiling.)
+	var rise := STAIR_RISE if goal.y > m.global_position.y + 0.6 else 0.0
+	if _open(m, way, look) or (rise > 0.0 and _open(m, way, STAIR_LOOK, rise)):
 		m.remove_meta("ghost_side")
 		return way
 	var side := float(m.get_meta("ghost_side", 0.0))
@@ -607,18 +613,23 @@ static func around(m: Monster, way: Vector3, goal: Vector3) -> Vector3:
 	for turn: float in AROUND_TURNS:
 		for sd: float in sides:
 			var dir := way.rotated(Vector3.UP, turn * sd)
-			if _open(m, dir, AROUND_LOOK * 0.75):
+			if _open(m, dir, AROUND_LOOK * 0.75) or (rise > 0.0 and _open(m, dir, STAIR_LOOK, rise)):
 				m.set_meta("ghost_side", sd)
 				return dir
 	m.remove_meta("ghost_side")  # (boxed in on that side: next time it tries both)
 	return way
 
 
-static func _open(m: Monster, dir: Vector3, dist: float) -> bool:
+static func _open(m: Monster, dir: Vector3, dist: float, rise := 0.0) -> bool:
 	var space := m.get_world_3d().direct_space_state
 	for h: float in [0.7, 1.2]:  # (above a stair step, below a doorway top)
 		var a := m.global_position + Vector3.UP * h
-		var q := PhysicsRayQueryParameters3D.create(a, a + dir * dist, World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
+		var q := PhysicsRayQueryParameters3D.create(a, a + dir * dist + Vector3.UP * (rise * dist), World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
 		if not space.intersect_ray(q).is_empty():
+			return false
+	if rise > 0.0:  # (up a stair there must be a step under the end of its look, not the open middle of a spiral)
+		var e := m.global_position + (dir * Vector3(1, 0, 1)).normalized() * dist + Vector3.UP * (0.7 + rise * dist)
+		var down := PhysicsRayQueryParameters3D.create(e, e + Vector3.DOWN * (0.7 + rise * dist + 0.5), World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
+		if space.intersect_ray(down).is_empty():
 			return false
 	return true

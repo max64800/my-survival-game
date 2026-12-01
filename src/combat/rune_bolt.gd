@@ -38,6 +38,8 @@ var vel := Vector3.ZERO
 var color := COLOR
 var look := "rune"  ## "rune", "slag", "gear" or "roller" (set before setup / _build)
 var gravity := 0.0  ## m/s² down (a slag lump's arc)
+var chase: Node3D  ## the dwarf it bends toward (homing > 0)
+var homing := 0.0  ## degrees a second it can turn toward `chase` (owner, Dec 1, F1018: walking gets hit, running gets away)
 var _left := 1.0
 var _spark_t := 0.0
 var _rune: Node3D
@@ -156,6 +158,13 @@ func step(delta: float) -> bool:
 		return false
 	_left -= delta
 	var from := global_position
+	if homing > 0.0 and is_instance_valid(chase):
+		var want := chase.global_position + Vector3.UP * 1.0 - from
+		if want.length() > 1.5 and want.normalized().dot(vel.normalized()) > 0.0:  # (never turns back: once past you, it's gone)
+			var ang := minf(vel.angle_to(want), deg_to_rad(homing) * delta)
+			var axis := vel.cross(want)
+			if axis.length() > 0.0001 and ang > 0.0:
+				vel = vel.rotated(axis.normalized(), ang)
 	vel.y -= gravity * delta
 	var to := from + vel * delta
 	# 1. This computer's dwarf in the way?

@@ -1433,11 +1433,7 @@ func _process(delta: float) -> void:
 		_show_carry(_local_dwarf())
 		var fighter := _local_dwarf()
 		var sm: StunMeter = fighter.fight.stun_meter if fighter != null and fighter.fight != null else null
-		_bars.stun.get_parent().visible = sm != null and sm.fraction() > 0.0
-		if sm:
-			_bars.stun.max_value = 1.0
-			_bars.stun.step = 0.0
-			_bars.stun.value = sm.fraction()
+		_bars.stun.get_parent().visible = false  # (F1008, Dec 1: the stun meter is a circle with the buffs now)
 		_bars.hunger.set_value(v.hunger)
 		_bars.thirst.set_value(v.thirst)
 		_health_text.text = "%d / %d" % [ceili(v.health), roundi(v.max_health())]
@@ -1459,11 +1455,10 @@ func _process(delta: float) -> void:
 				buffs.append("%s %d s" % [Progression.PERKS[e][4] if Progression.PERKS.has(e) else "Bond of the Clan", ceili(v.effects[e].left)])
 			elif e == "skill_calm":  # after dying: no skill loss for 10 min (owner, Nov 27)
 				buffs.append("Skills safe from death %d:%02d" % [int(v.effects[e].left) / 60, int(v.effects[e].left) % 60])
-			elif e == "bandage_heal":
-				buffs.append("Bandage healing %d s" % ceili(v.effects[e].left))
 		# (F870: no well-fed / peckish words: the hunger dial shows it)
 		_buff_label.text = "\n".join(buffs + Array(v.ailments.describe(false)))
 		_ailment_badges.show_ailments(v.ailments)
+		_ailment_badges.show_extras(v, sm)  # healing + stun circles (F1007, F1008)
 		skill_popup.watch(ps.progress, delta)  # (F870: no skills list in the corner; K shows them all)
 		if craft.visible and craft.station:
 			craft._status.text = craft.station.busy_text()

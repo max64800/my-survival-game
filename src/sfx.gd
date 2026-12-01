@@ -31,11 +31,11 @@ static func warm_up(names: Array) -> void:
 
 ## A sound at a spot in the world (fades with distance).
 ## `reach`: metres away it can still be heard (owner, Nov 20: the crushers were heard all over the dungeon).
-static func play(name: String, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, reach: float = 45.0) -> void:
+static func play(name: String, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, reach: float = 45.0) -> AudioStreamPlayer3D:  ## (returned so a caller can stop it early)
 	var tree := Engine.get_main_loop() as SceneTree
 	var list := _variants(name)
 	if muted or list.is_empty() or tree == null or tree.root == null:
-		return
+		return null
 	var p := AudioStreamPlayer3D.new()
 	p.stream = list.pick_random()
 	p.volume_db = volume_db
@@ -47,6 +47,16 @@ static func play(name: String, at: Vector3, volume_db: float = 0.0, pitch: float
 	p.global_position = at
 	p.play()
 	p.finished.connect(p.queue_free)
+	return p
+
+
+## Fade a playing sound out over `time` s, then drop it (a rolling boulder's rumble once it has landed).
+static func fade_out(p: AudioStreamPlayer3D, time: float = 0.25) -> void:
+	if not is_instance_valid(p):
+		return
+	var tw := p.create_tween()
+	tw.tween_property(p, "volume_db", -60.0, time)
+	tw.tween_callback(p.queue_free)
 
 
 ## Is there a sound file by this name? (A new sound can be wired before its file is picked: play `fallback` until then.)

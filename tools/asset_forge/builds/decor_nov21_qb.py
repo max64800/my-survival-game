@@ -750,9 +750,11 @@ def qb_vault_gate():
 	a0 = math.asin((0.135 - cz) / R)
 	vs = voussoirs(0, cz, R, 0.75, a0, math.pi - a0, 13, YF - 0.05, key=6)
 	carve(vs[6], crest("mountain", 0, cz + 0.68, 0.07, YF - 0.05, w=0.01))
-	# the dark beyond the gate: a pitch-black plate 1 cm in front of the backing, filling the arch
-	prism([(-0.77, 0.13)] + [(math.cos(a) * 0.77, cz + math.sin(a) * 0.77) for a in [math.pi * k / 24 for k in range(24, -1, -1)]][::-1] + [(0.77, 0.13)],
-		-0.012, 0.004, VOID())
+	# the dark beyond the gate: a pitch-black plate 2 cm in front of the backing, filling the arch
+	# (F1019, owner Dec 1: "it shimmers": it was 1.2 cm deep into the stones' own faces and sat on the sill: now it
+	# stays 2 cm clear of the backing and 1 cm above the sill, still 2.5 cm behind the bars)
+	prism([(-0.77, 0.14)] + [(math.cos(a) * 0.77, cz + math.sin(a) * 0.77) for a in [math.pi * k / 24 for k in range(24, -1, -1)]][::-1] + [(0.77, 0.14)],
+		-0.034, -0.02, VOID())
 	# the iron grille gate
 	yg, ri = -0.07, R - 0.01
 	kit.ring(ri, 0.016, (0, yg, cz), IRON("dark"), rot=(90, 0, 0), seg=40)

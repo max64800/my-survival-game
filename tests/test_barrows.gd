@@ -250,11 +250,11 @@ func test_the_warden_follows_you_up_the_spiral_stair() -> void:
 	await _ghost_follows("barrow_warden", Vector3(58.0, DungeonMap.OLDER, 34.0), "second_ring", Vector3(40.0, 0.3, 36.0))
 
 
-## Owner, Nov 25 (1st play): one spear wall in the Spear Gate, not four (F909); the strips beside the Ash Bridge are
-## a shallow trench of spikes you can see from the bridge (F908).
-func test_one_spear_wall_and_a_spike_trench_you_can_see() -> void:
+## Owner, Nov 25 (1st play): the strips beside the Ash Bridge are a shallow trench of spikes you can see from the
+## bridge (F908). (Dec 1, F1015: the last spear wall is gone, bear jaws took its place: see test_dec1_traps.)
+func test_a_spike_trench_you_can_see() -> void:
 	var plan := DungeonBuild.load_plan("barrows")
-	check_eq(plan.props.filter(func(p): return String(p.model) == "dungeon/trap_spear_wall.glb").size(), 1, "one spear wall")
+	check_eq(plan.props.filter(func(p): return String(p.model) == "dungeon/trap_spear_wall.glb").size(), 0, "no spear wall (F1015)")
 	var d := _barrows(_test_world())
 	var chasm: Array = d.map.spaces.filter(func(s): return s[0] == "chasm")[0]
 	var depth := DungeonMap.OLDEST - float(chasm[5])
@@ -347,8 +347,36 @@ func test_the_boulder_has_room_to_roll() -> void:
 		var z := float(p.pos[2])
 		check(not (absf(x - 40.0) < 1.6 and z > 44.0 and z < float(path[path.size() - 1][2]) + 1.0 and absf(float(p.pos[1]) - 0.25) < 0.5),
 			"no junk in the boulder's line (%s at %s)" % [p.model, p.pos])
-	var heap: Array = plan.props.filter(func(p): return String(p.model) == "dungeon/barrow_soft_heap.glb")
-	check_eq(heap.size(), 1, "the soft heap")
-	var ledge: Array = DungeonMap.BARROWS.spaces.filter(func(s): return s[0] == "exit_ledge")[0]
-	check(float(heap[0].pos[0]) - 1.1 < float(ledge[3]) + 1.5 and float(heap[0].pos[2]) > float(ledge[2]) and float(heap[0].pos[2]) < float(ledge[4]),
-		"it lies under the exit ledge")
+	# (F998, owner Dec 1: "remove the brown blob with green spots": the soft heap is gone)
+	check_eq(plan.props.filter(func(p): return String(p.model) == "dungeon/barrow_soft_heap.glb").size(), 0, "no soft heap")
+
+
+## Owner, Dec 1 play test: bear jaws in the Spear Gate hallway (F1015), and the lower floor's wooden plate really
+## shoots its dart wall (F1011).
+func test_dec1_traps() -> void:
+	var plan := DungeonBuild.load_plan("barrows")
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var jaws: Array = plan.props.filter(func(p): return String(p.model) == "dungeon/trap_bear_jaws.glb")
+	var in_gate := 0
+	for p in jaws:
+		var q := DungeonMap.to_world(d, Vector3(float(p.pos[0]), float(p.pos[1]) + 0.5, float(p.pos[2])))
+		in_gate += 1 if DungeonMap.space_at(d, q) == "spear_gate" else 0
+	check(in_gate >= 3, "bear jaws in the Spear Gate hallway (%d)" % in_gate)
+	var plate := -1
+	for id in db.things:
+		if db.things[id].kind == "plate" and DungeonMap.space_at(d, (db.things[id].xform as Transform3D).origin + Vector3.UP * 0.5) == "hall_of_bones":
+			plate = id
+	check(plate >= 0, "the Hall of Bones has a dart plate")
+	if plate < 0:
+		r.root.free()
+		return
+	var dart: int = db.mine._dart_of(plate)
+	check(dart >= 0, "the plate has a dart wall to fire")
+	var player: Node3D = r.player
+	player.global_position = (db.things[plate].xform as Transform3D).origin + Vector3.UP * 0.05
+	var hp0: float = r.ps.vitals.health
+	db.mine.host_check(r.auth, 1, player.global_position, 0.1)
+	check(r.ps.vitals.health < hp0, "stepping on it, the darts hit you (%.0f -> %.0f)" % [hp0, r.ps.vitals.health])
+	r.root.free()

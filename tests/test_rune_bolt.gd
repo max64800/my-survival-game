@@ -145,9 +145,14 @@ func test_step_aside_and_it_misses() -> void:
 	hit.uid = m.uid
 	var b := auth.monsters.throw_bolt(m.uid, 1, float(atk.bolt), hit)
 	var side := (player.global_position - m.global_position).cross(Vector3.UP).normalized()
-	player.global_position += side * 1.6  # one quick step to the side
-	await _fly(b)
-	check_eq(ps.vitals.health, 100.0, "it flew past")
+	# (F1018: the bolt bends after you a little, so you have to RUN aside, 5.2 m/s, not hop 1.6 m once)
+	var t := 0.0
+	while is_instance_valid(b) and not b._done and t < 3.0:
+		player.global_position += side * 5.2 / Engine.physics_ticks_per_second
+		await tree.physics_frame
+		t += 1.0 / Engine.physics_ticks_per_second
+	auth.monsters._judge_incoming()
+	check_eq(ps.vitals.health, 100.0, "running aside, it flew past")
 	_teardown()
 
 

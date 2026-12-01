@@ -32,6 +32,7 @@ const AIM_CAMERA := Vector3(0.45, 0.9, 2.0)
 const AIM_UP_RAISE := 0.55
 const AIM_UP_SIDE := 0.4
 const AIM_UP_IN := 0.6
+const AIM_HIDE_LEN := 1.1  ## aiming with the camera pushed in closer than this: hide him on your screen (F1002)
 ## F962 (owner, Nov 28, F927 again: "the camera sits in his shoulder... in a tall cave you can't aim high enough"):
 ## aiming, the camera arm stops tipping at AIM_ORBIT_MAX (looking further up swung it down behind him, into the floor
 ## and his shoulder); only the camera's own view tilts on up, to AIM_PITCH_MAX (about 83°, near straight up).
@@ -638,10 +639,13 @@ func _hide_if_camera_inside() -> void:
 	var foot := global_position
 	var t := clampf(c.y - foot.y, 0.0, 1.4)
 	var gap := Vector2(c.x - foot.x, c.z - foot.z).length() if c.y - foot.y == t 		else c.distance_to(foot + Vector3.UP * t)
-	if model.visible and gap < CAM_HIDE_GAP:
+	# F1002 (owner, Dec 1): aiming with a wall behind him, the camera is pushed in to his back and the zoomed view
+	# showed only his back. Then he hides on this screen, so you aim over his shoulder as if from his eyes.
+	var squeezed := _aim_t > 0.5 and _cam_len < AIM_HIDE_LEN
+	if model.visible and (gap < CAM_HIDE_GAP or squeezed):
 		model.visible = false
 		_cam_hid = true
-	elif _cam_hid and gap > CAM_SHOW_GAP:
+	elif _cam_hid and gap > CAM_SHOW_GAP and not (_aim_t > 0.5 and _cam_len < AIM_HIDE_LEN + 0.3):
 		model.visible = true  # (only if this hid him: the photo robots hide him themselves)
 		_cam_hid = false
 

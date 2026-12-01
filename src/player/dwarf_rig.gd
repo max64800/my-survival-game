@@ -402,6 +402,8 @@ func _wear_body(path: String) -> void:
 			_body_head = mi
 		elif mi.name.begins_with("body_hand"):
 			_body_hands.append(mi)
+		elif mi.name.begins_with("body_rings"):
+			_body_rings = mi
 	src.free()
 	var head := skeleton.find_bone(_even.get("Head", "Head"))  # (the hair follows the unskewed head)
 	var heights := {}
@@ -1317,13 +1319,17 @@ func set_wear(ids: Array) -> void:
 	# An armor helmet replaces the starting iron cap; a hand-built one brings his hat hair (the head is swapped).
 	var armored_head := false
 	var hat_hair := false
+	var no_rings := false
 	for id in _worn:
 		armored_head = armored_head or String(id).begins_with("armor_head_")
 		hat_hair = hat_hair or (is_instance_valid(_worn[id]) and _worn[id].has_meta("hat_hair"))
+		no_rings = no_rings or (is_instance_valid(_worn[id]) and _worn[id].has_meta("no_rings"))
 	if _cap:
 		_cap.visible = not armored_head
 	if is_instance_valid(_body_head):
 		_body_head.visible = not hat_hair
+	if is_instance_valid(_body_rings):  # (the braid rings go with the braids: owner Dec 1, F1003 "the ring floats")
+		_body_rings.visible = not no_rings
 	# Hand-built gauntlets cover his whole hand: hide the bare hands under them (owner, Nov 26: "cover his hands").
 	var gloved := false
 	for id in _worn:
@@ -1378,6 +1384,7 @@ const ARMOR_PLATES := {"copper": ARMOR_PLATE, "bronze": "res://assets/characters
 var _bind_poses := []  ## every bone as the body was built (set by _wear_body)
 var _model_to_skel := Transform3D()
 var _body_head: MeshInstance3D
+var _body_rings: MeshInstance3D  ## the rings on his braids (hidden with his hair under a helmet)
 var _body_hands: Array[MeshInstance3D] = []
 var _body_root: Node3D  ## the whole visible dwarf (lifted onto boot soles)
 var _sole_y := 0.0      ## how far the boot soles lift him (in our own units)
@@ -1405,6 +1412,8 @@ func _wear_armor(id: String) -> Node3D:
 		if not made:
 			made = _wear_built_armor(parts[1], ARMOR_FILES[parts[2]])
 		if made:
+			if parts[2] == "copper":
+				_dull_shine(made)
 			return made
 	if not ARMOR.has(parts[2]):
 		return null
@@ -1442,6 +1451,25 @@ func _wear_armor(id: String) -> Node3D:
 	return holder
 
 
+## Owner, Dec 1 (F997): "the copper shine is too big". The copper pieces were built smooth and very metallic, so
+## the lamp made big bright spots on them: rougher and a bit less metal here gives small soft shines instead.
+const COPPER_ROUGH := 0.5
+const COPPER_METAL := 0.55
+
+
+func _dull_shine(holder: Node3D) -> void:
+	for mi: MeshInstance3D in holder.get_meta("meshes", []):
+		if not is_instance_valid(mi) or mi.material_override or mi.mesh == null:
+			continue  # (the hat hair wears the head's own paint)
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i) as BaseMaterial3D
+			if m and m.metallic > COPPER_METAL:
+				var d := m.duplicate() as BaseMaterial3D
+				d.metallic = COPPER_METAL
+				d.roughness = maxf(d.roughness, COPPER_ROUGH)
+				mi.set_surface_override_material(i, d)
+
+
 ## One piece of a hand-built set (slot: head, chest, feet): its meshes go onto the skeleton like the body's and are freed
 ## with the returned holder. Null when the file has no such piece (e.g. the legs slot: sets have 3 pieces).
 func _wear_built_armor(slot: String, path: String) -> Node3D:
@@ -1462,9 +1490,12 @@ func _wear_built_armor(slot: String, path: String) -> Node3D:
 			holder.set_meta("gauntlets", true)
 		if hair:
 			holder.set_meta("hat_hair", true)
+			if path.contains("copper_plate"):  # (its braids are tucked under the back plate: their rings go too, F1003)
+				holder.set_meta("no_rings", true)
 			if is_instance_valid(_body_head):  # (painted with the normal head's pictures: same picture map)
 				mi.material_override = _body_head.get_active_material(0)
 		holder.tree_exiting.connect(mi.queue_free)
+	holder.set_meta("meshes", found)  # (they sit on the skeleton, not in the holder)
 	src.free()
 	return holder
 

@@ -164,7 +164,7 @@ func _ready() -> void:
 		add_child(light)
 	_hp_label = Label3D.new()
 	_hp_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_hp_label.position = Vector3.UP * (cap.height + 0.4)
+	_hp_label.position = Vector3.UP * (cap.height + 0.4 - float(data.get("bar_lower", 0.0)))  # (bar_lower: a big body whose head is under its capsule's top, F1016)
 	_hp_label.pixel_size = 0.004
 	_hp_label.font_size = 32
 	_hp_label.outline_size = 8
@@ -689,6 +689,12 @@ func think(delta: float, mgr: Node) -> void:
 				var after := target.global_position - global_position
 				after.y = 0
 				_move(delta, after.normalized() if after.length() > 0.8 else Vector3.ZERO, float(_attack.whirl_speed))
+			elif _attack.has("step_in") and target:
+				# The Barrow Keeper's combo (owner, Dec 1, F1017: "he just stands there and attacks"): he keeps stepping
+				# in after you between the swings, so backing off at a walk doesn't get you out of it.
+				var after := target.global_position - global_position
+				after.y = 0
+				_move(delta, after.normalized() if after.length() > STEP_IN_STOP else Vector3.ZERO, float(_attack.step_in))
 			elif not _attack.get("dive", false):
 				_move(delta, Vector3.ZERO, 0.0)
 			if _timer <= 0.0:
@@ -1025,10 +1031,13 @@ func _drop_ahead(dir: Vector3) -> bool:
 	# Now it starts as high as a stair rises over that distance (45 degrees), so it lands on the steps.
 	# Owner, Nov 25 (Quiet Barrows, F907: "they can't climb the stairs"): one ray fell through the seam where two floor
 	# slabs meet in a doorway, so the Barrow Warden saw a pit there and waited for good. A pit only if three rays a
-	# hand apart (across its way) all find nothing.
+	# hand apart (across its way) all find nothing. (Dec 1, F1004: walking straight along a seam that runs ACROSS its
+	# way, all three fell through it, so a Bearded Shade stood at the top of the Spiral Stair for good: two more rays,
+	# a hand ahead and behind.)
 	var up := 0.6 + (float(data.get("size", 1.0)) * 0.5 + 0.6)
 	var side := Vector3(-dir.z, 0.0, dir.x).normalized() * 0.15
-	for off in [Vector3.ZERO, side, -side]:
+	var fwd := Vector3(dir.x, 0.0, dir.z).normalized() * 0.15
+	for off in [Vector3.ZERO, side, -side, fwd, -fwd]:
 		var q := PhysicsRayQueryParameters3D.create(ahead + off + Vector3.UP * up, ahead + off + Vector3.DOWN * (MAX_DROP + 0.1))
 		q.collision_mask = World.TERRAIN_LAYER
 		if not space.intersect_ray(q).is_empty():
@@ -1174,6 +1183,8 @@ const CLING_SPEED := 0.8     ## a climber moves this part of its floor speed on 
 const FEEL := 0.9            ## m the feeler reaches into the rock
 const HISS_TIME := 0.6       ## s between the ambush hiss and the drop (owner: "a short hiss first so I can dodge")
 const AMBUSH_NEAR := 1.8     ## m (flat) from right over you, it hisses and lets go
+const WALL_LEAP := 4.0       ## m (flat): one on a wall (in a side hole) jumps down at you from this close (owner, Dec 1,
+                             ## F1000: the Long Barrow's alcove spiders never came out; it was 1.6 m, right under it)
 const FALL_DAZE := 4.0       ## s a knocked-down snail lies dazed on its shell (owner)
 const UP_HIGH := 0.25        ## part of the snails and spiders that start on a wall or ceiling (owner: "about 1 in 4")
 const DROP_BITE_TELL := 0.2  ## s: landing by you, its bite comes this fast (step away while it falls)
@@ -1281,6 +1292,12 @@ func _try_cling(dir: Vector3) -> void:
 
 ## Host: the thinking of a creature on a wall or ceiling. True: done for this step.
 func _cling_think(delta: float, target: Node3D, _m: Node) -> bool:
+	if not dungeon.is_empty() and DungeonMap.space_at(dungeon, global_position + surface * 0.3) == "":
+		# It climbed out over a wall top onto the dungeon's roof (owner, Dec 1, F1001): back home, inside its room.
+		let_go("fall")
+		global_position = home
+		velocity = Vector3.ZERO
+		return true
 	if _hiss > 0.0:
 		_hiss -= delta  # (it holds still and hisses: look up and step aside)
 		if _hiss <= 0.0:
@@ -1302,7 +1319,7 @@ func _cling_think(delta: float, target: Node3D, _m: Node) -> bool:
 				return true
 			var flat := Vector2(to.x, to.z).length()
 			var on_ceiling := surface.y < CEILING_DOWN
-			if to.y < -0.8 and flat < (AMBUSH_NEAR if on_ceiling else 1.6):
+			if to.y < -0.8 and flat < (AMBUSH_NEAR if on_ceiling else WALL_LEAP):
 				if on_ceiling and data.get("ambush", false):
 					_hiss = HISS_TIME  # right over you: a short hiss, then it drops on you (owner)
 					_tell_surface("hiss")
@@ -1749,6 +1766,7 @@ func _ring_warning(seconds: float, radius: float) -> void:
 	t.tween_callback(ring.queue_free)
 
 
+const STEP_IN_STOP := 1.6  ## m: a step_in attacker stops closing in this near (in mace reach, not on top of you)
 const POUR_PULL := 1.1  ## the last seconds of the Molten Pour's wind-up: he hauls on the chain (before: he walks to it)
 const POUR_STRIDE := 1.4  ## his stride to the chain, times his run speed
 
