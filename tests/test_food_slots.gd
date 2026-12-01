@@ -26,6 +26,24 @@ func test_food_slots_show_meals_and_drink() -> void:
 	row.free()
 
 
+
+## F835 (owner, Nov 24): the food slots are as big as the hunger / thirst / weight dials and placed like them,
+## mirrored on the hotbar's right: the foods in a row level with the hotbar, the drink above them.
+func test_food_slots_match_the_dials() -> void:
+	var src := FileAccess.get_file_as_string("res://src/ui/hud.gd")
+	check(src.contains("const DIAL_SIZE := %d" % int(FoodSlots.SIZE)), "a food slot is as big as a dial")
+	check(src.contains("_food_slots.offset_bottom = _dials.offset_bottom"), "the foods sit level with the dials")
+	check(src.contains("_food_slots.offset_left = w * 0.5 + 16.0"), "right of the hotbar, as far out as the dials on its left")
+	var v := Vitals.new()
+	var box := FoodSlots.new()
+	box.show_buffs(v)
+	var drink_row: Node = box.get_child(0)
+	var food_row: Node = box.get_child(1)
+	check_eq(drink_row.get_child_count(), 1, "the drink on the top row (where the weight dial is)")
+	check_eq(food_row.get_child_count(), 2, "the foods on the bottom row (where hunger + thirst are)")
+	check_eq((food_row.get_child(0) as Control).custom_minimum_size, Vector2(FoodSlots.SIZE, FoodSlots.SIZE), "a square slot, like a dial")
+	box.free()
+
 ## F824 + F827 (owner, Nov 23): the host refuses a meal when that row is full, Gutweed Tea empties it,
 ## and a right-click in the bag eats the food in that slot.
 func test_host_refuses_full_belly_and_bag_right_click_eats() -> void:
