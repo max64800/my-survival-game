@@ -538,7 +538,7 @@ func _run_cart(id: int, th: Dictionary, delta: float, auth: GameAuthority) -> vo
 		th.run_t = -1.0
 		Sfx.fade_out(_rumble.get(id))  # (the roll stops when it lands: owner, Dec 1, F999)
 		_rumble.erase(id)
-		Sfx.play("thud", th.pos, 6.0, 0.6)
+		Sfx.cut(Sfx.play("thud", th.pos, 6.0, 0.6), 0.6)  # (only its first thump: F1028)
 		if th.model == "dungeon/trap_roll_bell.glb":  # (Orrin's bell: it rings as it hits the landing's wall)
 			Sfx.play("parry_ring", th.pos, 6.0, 0.35, 60.0)
 		elif th.model == "dungeon/trap_roll_anvil.glb":  # (Emberdeep's anvil: iron on stone, a smith's clang)
@@ -547,7 +547,7 @@ func _run_cart(id: int, th: Dictionary, delta: float, auth: GameAuthority) -> vo
 		elif float(th.get("roll", 0.0)) <= 0.0:
 			Sfx.play("shell_clank", th.pos, 2.0, 0.6)
 		else:
-			Sfx.play("thud", th.pos, 4.0, 0.45)  # (stone on stone: a deeper second thump)
+			Sfx.cut(Sfx.play("thud", th.pos, 4.0, 0.45), 0.5)  # (stone on stone: a deeper second thump, cut short)
 		Fx.burst(db.get_parent(), th.pos + Vector3.UP * 0.6, DungeonBuild.STONE, 18, 3.0)
 		return
 	if auth == null or not auth.is_host() or s <= 0.0:

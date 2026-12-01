@@ -412,6 +412,9 @@ static func ignores(node: Node) -> bool:
 	return node is Dwarf and ((node as Dwarf).dev_fly or (node as Dwarf).dev_god)
 
 
+const NEXT_ROOM_SEE := 6.0  ## m: an awake dungeon creature sees you this close in the next room (F1027)
+
+
 ## Who does this monster notice? (sight inside your lantern light, hearing) — doc 5.1.
 func nearest_noticer(m: Monster) -> int:
 	var best := 0
@@ -430,8 +433,11 @@ func nearest_noticer(m: Monster) -> int:
 				continue
 			# A dungeon creature only notices you in its own room (owner, Nov 20, the bats woke early). In Lampwick a
 			# pile of bones also sees you from the next room, close by (owner, Nov 20: they lay there while shot at).
-			if room != m.dungeon_room and not (m.chases_out() and m.state == Monster.State.SLEEP
-					and d <= float(m.data.get("rise_near", 4.0)) and _can_see(m.global_position + Vector3.UP * 0.5, p + Vector3.UP)):
+			# F1027 (owner, Dec 1: "the spiders left and right of the boulder don't come out"): an awake one in a side
+			# alcove (a room of its own) sees you walk by in the next room, close by and in plain sight.
+			var near := float(m.data.get("rise_near", 4.0)) if m.state == Monster.State.SLEEP else NEXT_ROOM_SEE
+			if room != m.dungeon_room and not (m.chases_out() and (room != "" or m.state == Monster.State.SLEEP)
+					and d <= near and _can_see(m.global_position + Vector3.UP * 0.5, p + Vector3.UP)):
 				continue
 		var lit := ps.fuel > 0.0
 		var sight := Monsters.SIGHT if lit else Monsters.SIGHT_DARK

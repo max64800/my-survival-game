@@ -380,3 +380,68 @@ func test_dec1_traps() -> void:
 	db.mine.host_check(r.auth, 1, player.global_position, 0.1)
 	check(r.ps.vitals.health < hp0, "stepping on it, the darts hit you (%.0f -> %.0f)" % [hp0, r.ps.vitals.health])
 	r.root.free()
+
+
+## Owner, Dec 1 (F1027): "the spiders left and right of the boulder don't come out". They wait in the Long Barrow's side
+## alcoves (rooms of their own); walk by in the Long Barrow and each must notice you, come out and reach you.
+func _notices_from_alcove(from: Vector3, room: String, to: Vector3) -> void:
+	var r := _rig()
+	var d: Dictionary = r.d
+	var mgr: MonsterManager = r.auth.monsters
+	await tree.physics_frame
+	await tree.physics_frame
+	r.player.global_position = DungeonMap.to_world(d, to)
+	var uid: int = mgr._next_uid
+	mgr._ev_spawn(uid, "cave_spider", DungeonMap.to_world(d, from + Vector3.UP * 0.55), false, 0, "")
+	var m: Monster = mgr.get_monster(uid)
+	m.dungeon = d
+	m.dungeon_room = room
+	var best := INF
+	for i in 600:
+		await tree.physics_frame
+		var gap: Vector3 = r.player.global_position - m.global_position
+		best = minf(best, Vector2(gap.x, gap.z).length())
+		if best < 2.0:
+			break
+	check(best < 2.0, "the spider in the %s comes out to you at %s (closest %.1f m, state %s)" % [room, to, best, Monster.State.keys()[m.state]])
+	r.root.free()
+
+
+func test_the_west_alcove_spider_comes_out() -> void:
+	await _notices_from_alcove(Vector3(36.6, 0.0, 47.0), "alcove_w", Vector3(40.8, 0.3, 47.5))
+
+
+func test_the_east_alcove_spider_comes_out() -> void:
+	await _notices_from_alcove(Vector3(43.4, 0.0, 49.0), "alcove_e", Vector3(39.2, 0.3, 48.5))
+
+
+## Owner, Dec 1 (F999, then F1028 🔁): "the boulder's sound stays a very long time after it finished rolling". The
+## landing thuds are 3 s rumbles; slowed down they rang 6-8 s. A second after it lands, nothing loud of it still plays.
+func test_the_boulder_is_quiet_soon_after_it_lands() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	await tree.physics_frame
+	await tree.physics_frame
+	var id := -1
+	for k in db.things:
+		if String(db.things[k].kind) == "cart" and float(db.things[k].get("roll", 0.0)) > 0.0:
+			id = k
+	check(id >= 0, "the Long Barrow's boulder is there")
+	if id < 0:
+		r.root.free()
+		return
+	db._break(id)
+	var th: Dictionary = db.things[id]
+	var t := 0.0
+	while float(th.run_t) >= 0.0 and t < 10.0:
+		await tree.physics_frame
+		t += 1.0 / Engine.physics_ticks_per_second
+	check(float(th.run_t) < 0.0, "it lands (after %.1f s)" % t)
+	for i in Engine.physics_ticks_per_second * 1.2:
+		await tree.physics_frame
+	var loud := []
+	for p in tree.root.get_children():
+		if p is AudioStreamPlayer3D and (p as AudioStreamPlayer3D).playing and (p as AudioStreamPlayer3D).volume_db > -30.0:
+			loud.append((p as AudioStreamPlayer3D).stream.resource_path.get_file())
+	check(loud.is_empty(), "1.2 s after it lands, none of its sounds still play loud (%s)" % [loud])
+	r.root.free()

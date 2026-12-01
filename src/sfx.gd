@@ -59,6 +59,17 @@ static func fade_out(p: AudioStreamPlayer3D, time: float = 0.25) -> void:
 	tw.tween_callback(p.queue_free)
 
 
+## Keep only the first `keep` s of a playing sound, then fade it (owner, Dec 1, F1028: the boulder's landing "thud" is
+## a 3 s rumble; slowed for a deep boulder it rang on 6-8 s and sounded like it was still rolling).
+static func cut(p: AudioStreamPlayer3D, keep: float, time: float = 0.3) -> void:
+	if not is_instance_valid(p):
+		return
+	var tw := p.create_tween()
+	tw.tween_interval(keep)
+	tw.tween_property(p, "volume_db", -60.0, time)
+	tw.tween_callback(p.queue_free)
+
+
 ## Is there a sound file by this name? (A new sound can be wired before its file is picked: play `fallback` until then.)
 static func has(name: String) -> bool:
 	return not _variants(name).is_empty()
