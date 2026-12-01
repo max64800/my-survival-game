@@ -256,7 +256,7 @@ for g, side, line, along, rot, key in rock_edges:
 		if r == 0 and (g, side, line, along) in DART:
 			prop("dungeon/trap_tripwire_wall.glb", x, y, z, yaw, role="trap", label="Dart hole (green stain under it)")
 		elif r == 0 and (g, side, line, along) in PUSH:
-			prop("dungeon/trap_push_wall_stone.glb", x, y, z, yaw, role="trap",
+			prop("dungeon/trap_push_wall_brick.glb", x, y, z, yaw, role="trap",
 				label="Push wall (it shoves you into the trough)" if along == 31.0 else "")
 		else:
 			wall_piece(x, y, z, rot)
@@ -409,10 +409,17 @@ for x, z, yaw in [(56.0, 46.0, 120.0), (64.0, 46.0, 240.0)]:
 creature("kings_guard_1", 55.4, 35.2, 0.0)
 creature("kings_guard_4", 64.6, 35.2, 0.0)
 
-# 20 Press Hall: the great press across the middle (step 3); the crusher stands in for it. 23 its alcove: a chest.
-for i, x in enumerate((58.0, 60.0, 62.0)):
-	prop("dungeon/trap_crusher.glb", x, 1.25, 26.0, 0.0, role="trap", floor=0.0,
-		label="The great press (watch its rhythm)" if i == 0 else "")
+# 20 Press Hall: the great press (F984 step 3, owner Nov 30: "only way across", "bait it"). A wrecked brick wall cuts
+# the hall in two along z 26 (x 52-58 and 62-68, two rows, the top row worn); the press stands in the only gap (x 58-62),
+# its bait plates in front and behind (z 23.55, 28.45). Step on one, jump back, and run under while it climbs.
+# MineTraps "press". 23 its alcove: a chest.
+PRESS = (60.0, 26.0)
+PRESS_CLEAR = [[57.4, 22.7, 62.6, 29.3], [52.0, 25.3, 68.0, 26.7]]   # (no junk on the press, its plates, the wall)
+prop("dungeon/trap_press.glb", PRESS[0], 0.25, PRESS[1], 0.0, role="trap",
+	label="The great press (step on its plate, jump back, run under as it climbs)")
+for x in (53.0, 55.0, 57.0, 63.0, 65.0, 67.0):
+	piece("wall", x, 0.0, PRESS[1], 0)
+	piece("ruin_wall_worn", x, 2.0, PRESS[1], 0)
 chest("chest_small", 71.0, 24.0, 270.0, "Alcove chest")
 
 # 21 Proving Ground: the big fight (a Forge Guard, Hollow Miners, Bone Rots, Slag Throwers).
@@ -638,7 +645,7 @@ for l in LEVELS:
 		doors=_doors(l), path_doors=_doorways(l), things=_things(l), traps=_traps(l),
 		furniture=[(p["pos"][0], p["pos"][2], max(junk.size(p["model"])[:2]) / 2) for p in props
 			if p["role"] in ("decor", "light", "heal") and p["model"] not in _flatj and _plvl(p) == l],
-		seed=11013, skip={"entry"}, counts={r: n for r, n in _jcounts.items() if level(r) == l},
+		keep_off=PRESS_CLEAR if l == level("press_hall") else (), seed=11013, skip={"entry"}, counts={r: n for r, n in _jcounts.items() if level(r) == l},
 	)
 
 	def _ok(j):   # (no junk on a stair or its foot, an open cell, the lift, or near the channel)

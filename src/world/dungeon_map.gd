@@ -644,7 +644,6 @@ const HAMMERFALL := {
 	torch_range = 6.5,
 	best = 140.0,
 	chase_out = true,
-	crushers_always = true,
 	deadly = ["chain_chasm", "molten_channel"],
 	bites = {"gear_trough": 12.0},  # (its broken gear teeth: 12 every 2 s you walk in it, never deadly; DungeonBuild)
 	no_raising = true,

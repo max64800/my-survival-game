@@ -6,7 +6,7 @@
 **What it does:** a giant screw press slams its platen down onto a stone bed you must cross. **Clue:** the screw creaks and turns before each press. **Safe way:** cross when it's rising.
 
 ## Size (2 m grid)
-- **4 × 4 m footprint**, 6 m tall. Platen 3.6 × 3.6 m, 0.5 m thick; drops 2.2 m.
+- **4 × 4 m footprint**, 7.3 m tall (the screw). Platen 3 × 3 m (3.6 left no room inside the posts), 0.5 m thick; drops 2.2 m. Built Nov 30: `tools/asset_forge/builds/dungeon_press.py`.
 
 ## Parts and what moves
 | Part name | What it is | Moves? |

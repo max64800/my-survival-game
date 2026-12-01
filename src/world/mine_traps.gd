@@ -141,6 +141,18 @@ const TOPPLE_LIFT := 0.265    ## it lies on the floor (0.25 thick) with 1.5 cm t
 ## falls across the channel as a bridge.
 const PLANK_LEAN := 8.0       ## degrees it leans back from upright (dungeon_forge_traps.py PLANK_LEAN)
 const PLANK_FALL := 0.8       ## seconds to fall
+## The Hammerfall Works' great press (F984 step 3, owner Nov 30: "bait it", the only way across the Press Hall): it hangs
+## still and hisses. Step on a bait plate (or under it) and it creaks, then slams; it climbs back slowly, and that is
+## when you run under. Whatever stands under it when it lands is squashed (skeletons chasing you too).
+const PRESS_DROP := 2.2       ## m the platen falls (dungeon_press.py PRESS_DROP)
+const PRESS_HALF := 1.5       ## the platen's half width
+const PRESS_PLATE_Z := 2.45   ## the bait plates' middles, in front and behind
+const PRESS_WAIT := 0.7       ## the creak before it falls (jump back!)
+const PRESS_SLAM := 0.35
+const PRESS_HOLD := 1.0
+const PRESS_RISE := 4.0       ## the slow climb back: your time to run under
+const PRESS_REST := 1.5       ## after it is up, before it can fall again
+const PRESS_TURNS := 2.0      ## turns of the screw for the whole drop
 var db: DungeonBuild
 var _plate_cooling := {}  ## F618: host: plate/dart id -> unix time when it rearmed
 var _cart_hit := {}   ## host: "cart id:peer" -> true (a cart hits you once)
@@ -187,6 +199,8 @@ static func kind_of(p: Dictionary) -> String:
 			return "spears"
 		"dungeon/trap_push_wall.glb", "dungeon/trap_push_wall_stone.glb", "dungeon/trap_push_wall_brick.glb":
 			return "push"
+		"dungeon/trap_press.glb":
+			return "press"
 		"dungeon/lift_platform.glb":
 			return "lift" if p.has("travel") else ""
 		"dungeon/lift_winch.glb", "dungeon/lever.glb", "dungeon/lever_iron.glb":
@@ -200,7 +214,7 @@ static func kind_of(p: Dictionary) -> String:
 
 ## Kinds whose body melee hits do nothing to (the tripwire can be cut; bolts are handled in on_hit).
 const NO_MELEE := ["lamp", "cart", "wedge", "swing", "dart_wall", "chest_spikes", "slide", "flail", "brazier", "drop_bridge",
-	"topple"]
+	"topple", "press"]
 ## Mossprop Workings' rope slide (owner, Nov 21: "a way to get down that rope back to the first level"), in the
 ## model's own metres: where you grab the rope at the top post, and where you let go before the bottom post.
 const SLIDE_GRAB := Vector3(0, 1.85, 0.55)
@@ -317,6 +331,17 @@ func setup(id: int) -> void:
 			if th.block:
 				th.block_rest = (th.block as Node3D).transform
 				_moving_box(th.block as MeshInstance3D, id)
+		"press":
+			th.platen = inst.find_child("platen", true, false)
+			th.screw = inst.find_child("screw", true, false)
+			th.press_t = -100.0
+			th.presses = 0
+			th.hiss_t = 0.0
+			if th.screw:
+				th.screw_rest = (th.screw as Node3D).transform
+			if th.platen:
+				th.platen_rest = (th.platen as Node3D).transform
+				_moving_box(th.platen as MeshInstance3D, id)
 		"lift":
 			th.rest = inst.transform
 			th.rope = inst.find_child("rope", true, false) as MeshInstance3D
@@ -415,6 +440,8 @@ func step(delta: float) -> void:
 				_move_spears(id, th, now, auth)
 			"push":
 				_move_push(id, th, auth)
+			"press":
+				_move_press(id, th, auth)
 			"lift":
 				_move_lift(id, th, now)
 
@@ -1302,6 +1329,10 @@ func host_check(auth: GameAuthority, pid: int, p: Vector3, step: float) -> void:
 					if absf(q.x) < PUSH_ZONE.x and q.z > 0.0 and q.z < PUSH_ZONE.y and absf(q.y) < 1.0:
 						print("MINE: player %d stepped in front of a push wall" % pid)
 						_ev_push.rpc(id)
+			"press":
+				if press_ready(th) and press_bait(th, p):
+					print("MINE: player %d baited the great press" % pid)
+					_ev_press.rpc(id)
 			"chest_spikes":
 				if not fires_on_open(th) and on_spike_floor(th, p):
 					_on_spikes[id] = float(_on_spikes.get(id, 0.0)) + step
@@ -1488,6 +1519,117 @@ func _move_push(id: int, th: Dictionary, auth: GameAuthority) -> void:
 			node.big_hit(Vector3(away.x, 0.0, away.z) * PUSH_THROW)
 		auth.hurt(pid, PUSH_DAMAGE)
 		auth.tell(pid, "A block slams out of the wall!")
+
+
+## Everyone: the great press falls (the host saw someone on its bait plate or under it).
+@rpc("authority", "call_local", "reliable")
+func _ev_press(id: int) -> void:
+	var th: Dictionary = db.things.get(id, {})
+	if th.is_empty():
+		return
+	th.press_t = _clock
+	th.presses = int(th.get("presses", 0)) + 1
+	var at := (th.xform as Transform3D).origin + Vector3(0, 5.0, 0)
+	Sfx.play("ambient_wood", at, 4.0, 0.55, 22.0)  # the creak of the screw (jump back!)
+	Sfx.play("clink", (th.xform as Transform3D).origin, 2.0, 0.45)  # the plate's click
+
+
+## Can the press fall again (it is up and has rested)?
+func press_ready(th: Dictionary) -> bool:
+	return _clock - float(th.press_t) > PRESS_WAIT + PRESS_SLAM + PRESS_HOLD + PRESS_RISE + PRESS_REST
+
+
+## Does standing at `p` (feet) make the press fall: on a bait plate, or on its bed under it?
+static func press_bait(th: Dictionary, p: Vector3) -> bool:
+	var q := (th.xform as Transform3D).affine_inverse() * p
+	if absf(q.y) < 0.6 and absf(q.x) < 0.45 and absf(absf(q.z) - PRESS_PLATE_Z) < 0.45:
+		return true
+	return under_platen(q)
+
+
+## Is `q` (feet, in the press's own metres) under the platen, where it lands? (0.3 m wider: a dwarf is 0.36 m round)
+static func under_platen(q: Vector3) -> bool:
+	return absf(q.x) < PRESS_HALF + 0.3 and absf(q.z) < PRESS_HALF + 0.3 and q.y > -0.4 and q.y < PRESS_DROP
+
+
+## How far down the platen is (0 up, 1 landed), `e` seconds after it was baited.
+static func press_down(e: float) -> float:
+	if e < PRESS_WAIT:
+		return 0.0
+	e -= PRESS_WAIT
+	if e < PRESS_SLAM:
+		return pow(e / PRESS_SLAM, 2.0)  # (it falls faster and faster)
+	e -= PRESS_SLAM
+	if e < PRESS_HOLD:
+		return 1.0
+	e -= PRESS_HOLD
+	if e < PRESS_RISE:
+		return 1.0 - e / PRESS_RISE
+	return 0.0
+
+
+## Is the press landing right now (the moment that squashes)?
+func press_slamming(th: Dictionary) -> bool:
+	var e := _clock - float(th.press_t)
+	return e >= PRESS_WAIT + PRESS_SLAM * 0.6 and e < PRESS_WAIT + PRESS_SLAM + 0.15
+
+
+## Everyone: the platen falls and climbs back, the screw turning as it goes. The host squashes whoever is under it.
+## While it waits it hisses now and then (the clue, with the dented floor), when you are near.
+func _move_press(id: int, th: Dictionary, auth: GameAuthority) -> void:
+	var e := _clock - float(th.press_t)
+	var down := press_down(e)
+	var shake := 0.012 * sin(e * 70.0) if e < PRESS_WAIT else 0.0  # (it shudders while the screw creaks)
+	var pl := th.get("platen") as Node3D
+	if pl:
+		var rest: Transform3D = th.platen_rest
+		pl.transform = Transform3D(rest.basis, rest.origin + Vector3(shake, -PRESS_DROP * down, 0))
+	var sc := th.get("screw") as Node3D
+	if sc:
+		sc.transform = Transform3D(Basis(Vector3.UP, down * TAU * PRESS_TURNS), Vector3(0, -PRESS_DROP * down, 0)) \
+			* (th.screw_rest as Transform3D)
+	var mid := (th.xform as Transform3D).origin
+	if press_ready(th) and _clock - float(th.hiss_t) > 5.0:
+		th.hiss_t = _clock
+		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+		if cam and cam.global_position.distance_to(mid) < 14.0:
+			Sfx.play("beetle_hiss", mid + Vector3(0, 4.5, 0), -10.0, 0.45, 14.0)
+	if not press_slamming(th):
+		return
+	if int(th.get("thud", 0)) != int(th.presses):
+		th.thud = int(th.presses)
+		Sfx.play("block_thud", mid, 6.0, 0.55, 30.0)
+		Sfx.play("thud", mid, 4.0, 0.6, 30.0)
+		Fx.burst(db.get_parent(), mid + Vector3(0, 0.2, 0), DungeonBuild.STONE, 22, 3.5)
+	if auth == null or not auth.is_host():
+		return
+	for pid in auth.players:
+		var node: Node3D = auth.players[pid].node
+		var hk := "press %d:%d" % [id, pid]
+		if node == null or int(_push_hit.get(hk, 0)) == int(th.presses):
+			continue
+		if not under_platen((th.xform as Transform3D).affine_inverse() * node.global_position):
+			continue
+		_push_hit[hk] = int(th.presses)
+		print("MINE: player %d squashed by the great press" % pid)
+		auth.hurt(pid, DungeonBuild.KILL)
+		auth.tell(pid, "The great press comes down on you!")
+
+
+## Host: a creature at `at`. On the press's bed it baits it too; under it as it lands, it is squashed (true).
+func press_creature(at: Vector3) -> bool:
+	for id in db.things:
+		var th: Dictionary = db.things[id]
+		if th.kind != "press":
+			continue
+		var q := (th.xform as Transform3D).affine_inverse() * at
+		if not under_platen(q):
+			continue
+		if press_slamming(th):
+			return true
+		if press_ready(th):
+			_ev_press.rpc(id)
+	return false
 
 
 ## The rope lift: is it up (or on its way up)?

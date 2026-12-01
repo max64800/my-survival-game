@@ -211,8 +211,8 @@ func test_the_reused_traps() -> void:
 	check_eq(count.call("cave/boulder_round.glb"), 1, "the hidden boulder before the Slag Nook")
 	check_eq(count.call("dungeon/trap_chest_spikes.glb"), 1, "the spike-hole chest in the Slag Nook")
 	check_eq(count.call("dungeon/portcullis.glb"), 2, "the Smelter's Hall ambush and the treasury portcullis")
-	check_eq(count.call("dungeon/trap_crusher.glb"), 3, "the crushers standing in for the great press")
-	check(DungeonMap.HAMMERFALL.get("crushers_always", false), "the press keeps its rhythm")
+	check_eq(count.call("dungeon/trap_crusher.glb"), 0, "no crushers: the great press took their place")
+	check_eq(count.call("dungeon/trap_press.glb"), 1, "one great press")
 	var drips: Array = props.filter(func(p): return String(p.model).begins_with("dungeon/trap_drip_"))
 	check_eq(drips.size(), 3, "three loose stones over the Ore Stair")
 	var d := _works(_test_world())
@@ -373,15 +373,15 @@ func test_the_new_traps_are_placed() -> void:
 	var d: Dictionary = r.d
 	for want in [["trap_swing_anvil", 2, "gatehouse_tunnel"], ["trap_pendulum_blade", 3, "bridge_of_chains"],
 			["trap_spiked_flail", 1, "belt_walk"], ["trap_tipping_brazier", 3, "furnace_undercroft"],
-			["trap_plank_drop", 1, "molten_hall"], ["trap_push_wall_stone", 2, "gear_walk"]]:
+			["trap_plank_drop", 1, "molten_hall"], ["trap_push_wall_brick", 2, "gear_walk"]]:
 		var ids := _all(db, want[0])
 		check_eq(ids.size(), want[1], "%d %s" % [want[1], want[0]])
 		for id in ids:
 			var o: Vector3 = (db.things[id].xform as Transform3D).origin
-			var inward := Vector3(1, 0, 0) * 0.6 if want[0] == "trap_push_wall_stone" else Vector3.ZERO
+			var inward := Vector3(1, 0, 0) * 0.6 if want[0] == "trap_push_wall_brick" else Vector3.ZERO
 			check_eq(DungeonMap.space_at(d, o + inward + Vector3.UP * 0.5), want[2], "a %s in the %s" % [want[0], want[2]])
 	check_eq(DungeonBuild.load_plan(ID).props.filter(func(p): return String(p.model) == "dungeon/trough_gear_teeth.glb").size(), 5, "broken gear teeth all along the trough")
-	for id in _all(db, "trap_push_wall_stone"):
+	for id in _all(db, "trap_push_wall_brick"):
 		check_eq(String(db.things[id].kind), "push", "the Gear Walk's push walls shove")
 	r.root.free()
 
@@ -529,4 +529,94 @@ func test_the_gear_trough_bites() -> void:
 	check_eq(ps.vitals.health, hp0 - 12.0, "a bite: 12")
 	db._check_bites(r.auth, 1, inside)
 	check_eq(ps.vitals.health, hp0 - 12.0, "not again straight away")
+	r.root.free()
+
+
+
+## The great press (F984 step 3, owner Nov 30: "only way across", "bait it"): a wrecked brick wall cuts the Press
+## Hall in two, and the press stands in the only gap.
+func test_the_great_press_is_the_only_way_across() -> void:
+	var plan := DungeonBuild.load_plan(ID)
+	var xs := {}
+	for p in plan.pieces:
+		var x := float(p.pos[0])
+		if absf(float(p.pos[2]) - 26.0) < 0.01 and x > 52.0 and x < 68.0 and float(p.pos[1]) < 3.0:
+			xs[int(round(x))] = true
+	for x in [53, 55, 57, 63, 65, 67]:
+		check(xs.has(x), "the wall across the hall at x %d" % x)
+	for x in [59, 61]:
+		check(not xs.has(x), "the gap at x %d (the press)" % x)
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var ids := _all(db, "trap_press")
+	check_eq(ids.size(), 1, "one great press")
+	if ids.size() == 1:
+		var th: Dictionary = db.things[ids[0]]
+		check_eq(String(th.kind), "press", "it is a MineTraps press")
+		var o: Vector3 = (th.xform as Transform3D).origin
+		check_eq(DungeonMap.space_at(r.d, o + Vector3.UP * 0.5), "press_hall", "it stands in the Press Hall")
+		check(th.get("platen") != null and th.get("screw") != null, "its platen and screw move")
+	r.root.free()
+
+
+## Step on a plate: it creaks, slams (the plate is safe), climbs slowly and rests. Under it as it lands: squashed.
+func test_the_great_press_bait_slam_and_climb() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var ps: GameAuthority.PlayerState = r.ps
+	var ids := _all(db, "trap_press")
+	if ids.size() != 1:
+		check(false, "a press to test")
+		r.root.free()
+		return
+	var id: int = ids[0]
+	var th: Dictionary = db.things[id]
+	var xf: Transform3D = th.xform
+	var plate := xf * Vector3(0, 0.05, MineTraps.PRESS_PLATE_Z)
+	var under := xf * Vector3(0.4, 0.05, -0.3)
+	var pl := th.platen as Node3D
+	var up_y := pl.position.y
+	var hp0: float = ps.vitals.health
+	db.mine.host_check(r.auth, 1, xf * Vector3(0, 0.05, 4.0), 0.1)
+	check(db.mine.press_ready(th), "off its plates it waits")
+	(r.player as Node3D).global_position = plate
+	db.mine.host_check(r.auth, 1, plate, 0.1)
+	check(not db.mine.press_ready(th), "stepping on the plate baits it")
+	db.mine.step(MineTraps.PRESS_WAIT * 0.5)
+	check(absf(pl.position.y - up_y) < 0.05, "it creaks first: still up")
+	db.mine.step(MineTraps.PRESS_WAIT * 0.5 + MineTraps.PRESS_SLAM * 0.9)
+	check(pl.position.y < up_y - MineTraps.PRESS_DROP * 0.7, "then it slams down")
+	check_eq(ps.vitals.health, hp0, "the plate is clear of it")
+	db.mine.step(MineTraps.PRESS_HOLD + MineTraps.PRESS_RISE * 0.5)
+	var half := pl.position.y
+	check(half > up_y - MineTraps.PRESS_DROP * 0.7 and half < up_y - 0.3, "it climbs back slowly")
+	(r.player as Node3D).global_position = under
+	db.mine.host_check(r.auth, 1, under, 0.1)
+	db.mine.step(0.1)
+	check_eq(ps.vitals.health, hp0, "running under while it climbs is safe")
+	db.mine.step(MineTraps.PRESS_RISE * 0.5 + MineTraps.PRESS_REST + 0.1)
+	check(absf(pl.position.y - up_y) < 0.01, "back up")
+	db.mine.host_check(r.auth, 1, under, 0.1)
+	check(not db.mine.press_ready(th), "standing under it baits it too")
+	db.mine.step(MineTraps.PRESS_WAIT + MineTraps.PRESS_SLAM * 0.9)
+	check(ps.vitals.health < hp0, "under it as it lands: squashed")
+	r.root.free()
+
+
+## A skeleton that follows you under it baits it and is squashed.
+func test_the_great_press_squashes_creatures() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var ids := _all(db, "trap_press")
+	if ids.size() != 1:
+		check(false, "a press to test")
+		r.root.free()
+		return
+	var th: Dictionary = db.things[ids[0]]
+	var under := (th.xform as Transform3D) * Vector3(-0.5, 0.05, 0.6)
+	check(not db.mine.press_creature(under), "a creature steps under it: not yet")
+	check(not db.mine.press_ready(th), "it baits it")
+	db.mine.step(MineTraps.PRESS_WAIT + MineTraps.PRESS_SLAM * 0.9)
+	check(db.mine.press_creature(under), "as it lands: squashed")
+	check(not db.mine.press_creature((th.xform as Transform3D) * Vector3(0, 0.05, 3.5)), "beside it: safe")
 	r.root.free()

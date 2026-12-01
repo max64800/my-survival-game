@@ -114,6 +114,11 @@ const BOXES := {
 	"dungeon/trap_push_wall.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],
 	"dungeon/trap_push_wall_stone.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],  # (Brassgate, F975)
 	"dungeon/trap_push_wall_brick.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],  # (Emberdeep, F982)
+	# Hammerfall's great press (F984): its bed, its four posts on their footings (the platen and the screw have their
+	# own moving box: MineTraps).
+	"dungeon/trap_press.glb": [[Vector3(0, 0.06, 0), Vector3(3.3, 0.12, 3.3)],
+		[Vector3(-1.85, 2.45, -1.85), Vector3(0.5, 4.9, 0.5)], [Vector3(1.85, 2.45, -1.85), Vector3(0.5, 4.9, 0.5)],
+		[Vector3(-1.85, 2.45, 1.85), Vector3(0.5, 4.9, 0.5)], [Vector3(1.85, 2.45, 1.85), Vector3(0.5, 4.9, 0.5)]],
 	# Mossprop Workings: the old prop frame's two posts and cap (you walk between the posts); the rope slide's two posts
 	# (top on the deck, bottom 10.24 m down and 18.9 m out in Base Camp; the rope itself has no body).
 	"dungeon/prop_old.glb": [[Vector3(-0.8, 1.35, 0), Vector3(0.3, 2.7, 0.3)], [Vector3(0.8, 1.45, 0), Vector3(0.3, 2.6, 0.3)],
@@ -1134,6 +1139,8 @@ func _traps_hit_creatures(auth: GameAuthority) -> void:
 			var why := deadly_space(d, at)
 			if why == "" and _under_crusher(at):
 				why = "crusher"
+			if why == "" and mine.press_creature(at):
+				why = "great press"
 			if why != "":
 				print("DUNGEON %s: a %s died in the %s" % [d.id, mon.kind, why])
 				mm._kill(mon, 0)
