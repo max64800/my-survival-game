@@ -28,6 +28,7 @@ const BOXES := {
 	"dungeon/floor_loose_flagstone.glb": [[Vector3(0, 0.12, 0), Vector3(2, 0.24, 2)]],  # (Hald's stone twin, F856)
 	"dungeon/trap_floor_break.glb": [[Vector3(0, 0.12, 0), Vector3(2, 0.24, 2)]],
 	"dungeon/floor_crumbling_brick.glb": [[Vector3(0, 0.12, 0), Vector3(2, 0.24, 2)]],  # (Orrin's Hall of Echoes, F980)
+	"dungeon/floor_crumbling_flagstone.glb": [[Vector3(0, 0.12, 0), Vector3(2, 0.24, 2)]],  # (Orrin's bridge slabs, F1036)
 	"build/wall__plank_root.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],
 	"dungeon/wall_old.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],
 	"dungeon/trap_dart_wall.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],
@@ -298,7 +299,7 @@ static func thing_kind(p: Dictionary) -> String:
 		return "smash"
 	if model in DRIPS:
 		return "drip"
-	if model == "dungeon/trap_floor_break.glb" or (model in ["dungeon/floor_loose_flagstone.glb", "dungeon/floor_crumbling_brick.glb"] and p.get("role", "") == "trap"):
+	if model == "dungeon/trap_floor_break.glb" or (model in ["dungeon/floor_loose_flagstone.glb", "dungeon/floor_crumbling_brick.glb", "dungeon/floor_crumbling_flagstone.glb"] and p.get("role", "") == "trap"):
 		return "floor"  # (Hald's fake floor: a loose stone slab over a spike pit, owner Nov 25)
 	if model in ["dungeon/wall_broken.glb", "dungeon/wall_cracked.glb", "dungeon/wall_cracked_stone.glb"]:
 		return "rubble"  # (the cracked wall in front of the hidden vault breaks like the rubble: owner, Nov 20)
@@ -861,7 +862,7 @@ func _ev_broke(id: int) -> void:
 				return
 			RockShatter.burst(get_parent(), th.centre, Vector3.UP, STONE, Mat.STONE)
 		"floor":  # (owner, Nov 20: "no break animation"): the boards snap and tumble down into the spike pit
-			var stone := String(th.prop.model) == "dungeon/floor_loose_flagstone.glb"  # (Hald's slab cracks like stone)
+			var stone := String(th.prop.model) in ["dungeon/floor_loose_flagstone.glb", "dungeon/floor_crumbling_flagstone.glb"]  # (Hald's slab cracks like stone)
 			var brick := String(th.prop.model) == "dungeon/floor_crumbling_brick.glb"  # (Orrin's: brick dust, F980)
 			Fx.burst(get_parent(), th.centre, Color(0.62, 0.36, 0.24) if brick else (STONE if stone else WOOD), 24, 3.0, Vector3.DOWN)
 			stone = stone or brick

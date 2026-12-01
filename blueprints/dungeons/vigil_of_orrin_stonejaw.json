@@ -20001,7 +20001,7 @@
 "label":"Crumbling brick floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_loose_flagstone.glb",
+"model":"dungeon/floor_crumbling_flagstone.glb",
 "pos":[
 7.0,
 16.0,
@@ -20013,7 +20013,7 @@
 "label":"Fake floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_loose_flagstone.glb",
+"model":"dungeon/floor_crumbling_flagstone.glb",
 "pos":[
 9.0,
 16.0,

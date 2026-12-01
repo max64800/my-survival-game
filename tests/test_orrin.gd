@@ -290,7 +290,12 @@ func test_the_new_traps_are_placed() -> void:
 	for p: Dictionary in bricks:
 		check_eq(String(p.role), "trap", "the brick gives way")
 		check_eq(DungeonBuild.thing_kind(p), "floor", "it is a fake floor")
-	check_eq(of.call("floor_loose_flagstone").filter(func(p): return String(p.role) == "trap").size(), 2, "the bridge keeps its 2 loose slabs")
+	var slabs: Array = of.call("floor_crumbling_flagstone")   # (F1036: they look broken now, not like every other slab)
+	check_eq(slabs.size(), 2, "the bridge keeps its 2 loose slabs, cracked and holed")
+	for p: Dictionary in slabs:
+		check_eq(String(p.role), "trap", "the cracked slab gives way")
+		check_eq(DungeonBuild.thing_kind(p), "floor", "it is a fake floor")
+	check_eq(of.call("floor_loose_flagstone").filter(func(p): return String(p.role) == "trap").size(), 0, "no plain-looking slab gives way")
 	var bells: Array = of.call("trap_roll_bell")
 	check_eq(bells.size(), 1, "one bell")
 	if bells.size() == 1:
