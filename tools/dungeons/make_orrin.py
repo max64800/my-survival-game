@@ -178,9 +178,10 @@ for key, g in cells.items():
 		piece("floor", cx, fy, cz, 0)
 	if g in NATURAL or g == "entry":
 		continue
+	fell_in = g not in FRESH and g not in DARK and rng.random() < NO_CEILING
 	if lvl == 3 and BELFRY[1] <= x < BELFRY[3] and BELFRY[2] <= z < BELFRY[4]:
-		continue   # (the belfry shaft opens out of the Bell Run's ceiling here: F1039)
-	if g not in FRESH and g not in DARK and rng.random() < NO_CEILING:
+		continue   # (the belfry shaft opens out of the Bell Run's ceiling here: F1039; after the dice, so the rest stays)
+	if fell_in:
 		holes.add(key)
 		continue
 	piece("floor", cx, fy + float(height(g)), cz, 0)
