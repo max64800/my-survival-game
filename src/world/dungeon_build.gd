@@ -92,6 +92,8 @@ const BOXES := {
 	# The swinging boulder's two posts, and its chain's top (shoot it there; the boulder itself is judged by distance).
 	"dungeon/trap_swing_boulder.glb": [[Vector3(-1.74, 2, -0.08), Vector3(0.4, 4, 0.4)], [Vector3(1.74, 2, -0.08), Vector3(0.4, 4, 0.4)],
 		[Vector3(0, 2.95, 0.13), Vector3(0.22, 1.0, 0.22)]],
+	"dungeon/trap_swing_boulder_big.glb": [[Vector3(-1.74, 2, -0.08), Vector3(0.4, 4, 0.4)], [Vector3(1.74, 2, -0.08), Vector3(0.4, 4, 0.4)],
+		[Vector3(0, 2.95, 0.13), Vector3(0.22, 1.0, 0.22)]],  # (Brassgate's bigger stone, F1024: the same frame and chain)
 	# The Hammerfall Works' traps (F984): the anvil's girder, the blade's yoke, the flail's post, the brazier's chains
 	# and bowl (over your head), the drop plank's chain. (What swings or falls has its own moving box: MineTraps.)
 	"dungeon/trap_swing_anvil.glb": [[Vector3(0, 4.06, 0), Vector3(3.9, 0.24, 0.28)]],

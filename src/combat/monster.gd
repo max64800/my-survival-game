@@ -627,8 +627,11 @@ func think(delta: float, mgr: Node) -> void:
 			if data.get("no_push", false) and dist < 1.5:  # F609: stop before running into the player
 				_move(delta, Vector3.ZERO, 0.0)
 				_face(target)
-			elif data.get("ghost", false) and not dungeon.is_empty():
-				var way := Ghost.way_to(self, target.global_position)  # F872: through the doorways, room by room
+			elif (data.get("ghost", false) or chases_out()) and not dungeon.is_empty():
+				# F872: through the doorways, room by room. F572/F1020 (owner, Dec 1: "skeletons aggroed but didn't leave
+				# that room"): walkers went straight at you, pressed into the wall beside the doorway and gave up after 3 s;
+				# every creature that follows you out of its room now finds the doorway like a ghost does.
+				var way := Ghost.way_to(self, target.global_position)
 				way = Ghost.around(self, way, target.global_position)  # (round a tomb or a pillar in its way)
 				_move(delta, way, speed)
 				if way.dot(to.normalized()) > 0.95:

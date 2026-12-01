@@ -65,7 +65,7 @@ const WIRE_REACH := 0.35      ## m either side of the wire that your feet touch 
 const WIRE_HIGH := 0.45       ## feet higher than this above the wire's foot clear it (a jump)
 const DART_DAMAGE := 18.0
 const DART_POISON := 100.0    ## a full dose: one dart poisons you (owner, Nov 20; Ailments.FULL)
-const CROSSBOW_DAMAGE := 30.0  ## Brassgate's guard-slot crossbow: a heavy bolt, no poison (F975)
+const CROSSBOW_DAMAGE := 30.0  ## Brassgate's guard-slot crossbow: a heavy bolt (F975); it poisons too (owner, Dec 1, F1021)
 const DART_LINE := 0.6        ## m from the bolt's line that it hits you
 const DART_HOLE := Vector3(0.12, 0.95, 0.15)  ## the hole, in the dart wall model
 const PLATE_REACH := 0.55     ## m from the plate's middle that your feet press it
@@ -79,7 +79,8 @@ const SPEAR_DAMAGE := 22.0
 const SPEAR_ROWS_AT := Vector2(0.5, 1.25)  ## m up the wall: the bottom of the lower stakes, the top of the upper ones
 const SPEAR_DWARF := 1.35     ## m from a dwarf's feet to the top of the head (a climb wall's stakes hit any of it)
 ## Owner, Nov 20 (first play of Old Pell's): "pistons should ragdoll you ... move further and be quicker", no marks.
-const PUSH_WAIT := 0.15       ## seconds from stepping in front of it to the slam (a click: jump back!)
+const PUSH_WAIT := 0.45       ## seconds from stepping in front of it to the slam (a click: jump back!). F1025 (owner, Dec 1:
+## "I should still be able to run through"; was 0.15): running (5.2 m/s) is past before it slams, walking is not.
 const PUSH_SLAM := 0.12
 const PUSH_HOLD := 1.0
 const PUSH_BACK := 2.0
@@ -101,6 +102,10 @@ const SPIKE_DAMAGE := 30.0
 const SWINGS := {
 	"dungeon/trap_swing_boulder.glb": {pivot = SWING_PIVOT, ball = SWING_BALL, period = SWING_PERIOD, max = SWING_MAX,
 		hit = SWING_HIT, damage = SWING_DAMAGE, drop = SWING_DROP, throw = 8.0, stone = true},
+	# Brassgate's (owner, Dec 1, F1024: "a little bit bigger"): the stone 1.34 m across instead of 1 m (dungeon_mine.py
+	# trap_swing_boulder_big, ball_r 0.67): its middle sits 0.17 m higher and it reaches 0.17 m further.
+	"dungeon/trap_swing_boulder_big.glb": {pivot = SWING_PIVOT, ball = SWING_BALL + Vector3(0, 0.17, 0), period = SWING_PERIOD,
+		max = SWING_MAX, hit = SWING_HIT + 0.17, damage = SWING_DAMAGE, drop = SWING_DROP, throw = 8.0, stone = true},
 	"dungeon/trap_swing_anvil.glb": {pivot = Vector3(0, 3.85, 0), ball = Vector3(0, 1.0, 0), period = 3.4, max = 55.0,
 		hit = 0.8, damage = 30.0, drop = 0.66, throw = 9.0, shoot = [Vector3(0, 2.75, 0), Vector3(0.3, 1.9, 0.3)]},
 	"dungeon/trap_pendulum_blade.glb": {pivot = Vector3(0, 5.35, 0), ball = Vector3(0, 0.85, 0), period = 4.2, max = 45.0,
@@ -177,7 +182,7 @@ static func kind_of(p: Dictionary) -> String:
 			return "cart" if p.has("path") else ""
 		"dungeon/rail_wedge.glb":
 			return "wedge" if String(p.get("role", "")) == "trap" else ""
-		"dungeon/trap_swing_boulder.glb", "dungeon/trap_swing_anvil.glb", "dungeon/trap_pendulum_blade.glb", \
+		"dungeon/trap_swing_boulder.glb", "dungeon/trap_swing_boulder_big.glb", "dungeon/trap_swing_anvil.glb", "dungeon/trap_pendulum_blade.glb", \
 				"dungeon/trap_swing_crucible.glb":
 			return "swing"
 		"dungeon/trap_spiked_flail.glb":
@@ -1100,15 +1105,15 @@ func _fire_dart(dart: int, auth: GameAuthority, rearms := false) -> void:
 		if along > 0.0 and along < 4.6 and off.length() < DART_LINE + 0.5:
 			if is_crossbow(db.things[dart]):
 				print("MINE: player %d hit by the crossbow bolt" % pid)
-				auth.hurt(pid, CROSSBOW_DAMAGE)
-				auth.tell(pid, "A crossbow bolt shoots out of the guard slot!")
+				auth.hurt(pid, CROSSBOW_DAMAGE, {poison = DART_POISON})
+				auth.tell(pid, "A poisoned crossbow bolt shoots out of the guard slot!")
 			else:
 				print("MINE: player %d hit by the dart" % pid)
 				auth.hurt(pid, DART_DAMAGE, {poison = DART_POISON})
 				auth.tell(pid, "A poisoned dart shoots out of the wall!")
 
 
-## Brassgate's dart wall is a crossbow in a guard slot (a heavy bolt, no poison).
+## Brassgate's dart wall is a crossbow in a guard slot (a heavy poisoned bolt, F1021).
 static func is_crossbow(th: Dictionary) -> bool:
 	return String(th.prop.model).contains("crossbow")
 

@@ -527,7 +527,7 @@ static func target_stats(id: String, leader: bool, variant: String = "") -> Dict
 
 
 static func max_hp(id: String, leader: bool, variant: String = "", players := 1) -> float:
-	return info(id).hp * (LEADER.hp if leader else 1.0) * (VARIANT_STATS.hp if variant != "" else 1.0) 		* (1.0 + PARTY_HP[rank(id, leader, variant)] * (clampi(players, 1, 4) - 1))
+	return info(id).hp * (GHOST_HP if info(id).get("ghost", false) else 1.0) * (LEADER.hp if leader else 1.0) * (VARIANT_STATS.hp if variant != "" else 1.0) 		* (1.0 + PARTY_HP[rank(id, leader, variant)] * (clampi(players, 1, 4) - 1))
 
 
 ## F532 (owner, chat 16): only elites and bosses wear armor. Elite = a pack leader, a crested one, or one marked
@@ -537,6 +537,11 @@ static func rank(id: String, leader: bool, variant: String = "") -> String:
 	if m.get("boss", false):
 		return "boss"
 	return "elite" if leader or variant != "" or m.get("elite", false) else "normal"
+
+
+## F1026 (owner, Dec 1: "ghosts are quite strong, 20% less HP, all across the board"): every ghost (ghost = true,
+## bosses too) has 80% of its listed health. XP stays the same (owner's choice).
+const GHOST_HP := 0.8
 
 
 ## More health for each extra player in the world (owner, chat 16: bosses the most, elites a bit, the rest 30%).

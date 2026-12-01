@@ -231,7 +231,7 @@ func _all(db: DungeonBuild, kind: String) -> Array:
 
 
 ## Step 3 (owner, F975): the Guard Corridor's thin wire fires a crossbow from a guard slot in the west wall: a heavy
-## bolt (no poison, unlike the old dart walls).
+## bolt that poisons too (owner, Dec 1, F1021).
 func test_the_tripwire_fires_the_crossbow() -> void:
 	var r := _rig()
 	var db: DungeonBuild = r.db
@@ -255,6 +255,7 @@ func test_the_tripwire_fires_the_crossbow() -> void:
 	check(db.is_broken(bow), "and the crossbow shoots")
 	var lost: float = hp0 - r.ps.vitals.health
 	check(absf(lost - MineTraps.CROSSBOW_DAMAGE) < 0.5, "a heavy bolt hits you (%.0f lost)" % lost)
+	check(r.ps.vitals.ailments.has("poison"), "and the bolt poisons you (owner, Dec 1, F1021)")
 	r.root.free()
 
 
@@ -375,3 +376,67 @@ func test_the_brass_rings_leave_the_doorways_open() -> void:
 	for at in [Vector3(40.0, 1.2, 40.0), Vector3(40.0, 1.2, 28.0), Vector3(46.0, 1.2, 22.0), Vector3(58.0, DungeonMap.MINT + 1.2, 28.0)]:
 		check(not _blocked(db, DungeonMap.to_world(d, at)), "the doorway at %s is open" % at)
 	r.root.free()
+
+
+## F1022 (owner, Dec 1: "the room with the wooden pressure plate pretty much does nothing"): the Weighing Hall's plate
+## had no dart wall within reach, so stepping on it did nothing. Now a dart hole beside it shoots across the plate.
+func test_the_weighing_hall_plate_shoots_a_dart() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var plates := _all(db, "plate")
+	check_eq(plates.size(), 1, "one working plate (the Weighing Hall)")
+	for id in plates:
+		var dart: int = db.mine._dart_of(id)
+		check(dart >= 0, "a dart wall near the plate")
+		if dart < 0:
+			continue
+		var line: Array = db.mine.dart_line(db.things[dart])
+		var on: Vector3 = (db.things[id].xform as Transform3D).origin + Vector3.UP * 0.9
+		var along := (on - (line[0] as Vector3)).dot(line[1])
+		var off := (on - (line[0] as Vector3)) - (line[1] as Vector3) * along
+		check(along > 0.0 and along < 4.6 and off.length() < MineTraps.DART_LINE + 0.5,
+			"its dart flies across the plate (%.1f m along, %.1f m off)" % [along, off.length()])
+		var hp0: float = r.ps.vitals.health
+		r.player.global_position = (db.things[id].xform as Transform3D).origin
+		db.mine._fire_dart(dart, r.auth, true)
+		check(r.ps.vitals.health < hp0 and r.ps.vitals.ailments.has("poison"), "standing on the plate: the dart hits and poisons")
+	r.root.free()
+
+
+## F1023 (owner, Dec 1: "the crushers' chains go up and down through the floor of the secret room"): a coin press is
+## 8 m tall, so nothing built may stand over it (its chains came up through the clerks' hoard).
+func test_brassgate_crushers_under_no_room() -> void:
+	var d := _vault(_test_world())
+	var n := 0
+	for p in DungeonBuild.load_plan("brassgate").props:
+		if String(p.model) != "dungeon/trap_crusher.glb":
+			continue
+		n += 1
+		var at := Vector3(p.pos[0], p.pos[1], p.pos[2])
+		for s in d.map.spaces:
+			var over: bool = at.x + 0.9 > s[1] and at.x - 0.9 < s[3] and at.z + 0.9 > s[2] and at.z - 0.9 < s[4]
+			if over and float(s[5]) > at.y + 0.5 and float(s[5]) < at.y + 8.1:
+				check(false, "the press at %s reaches up into %s" % [at, s[0]])
+	check_eq(n, 2, "two coin presses")
+
+
+## F1025 (owner, Dec 1: "I should still be able to run through"): a push wall waits long enough that a running dwarf
+## (5.2 m/s) is past its 1.6 m face before it slams; a walker is not.
+func test_you_can_run_past_a_push_wall() -> void:
+	check(1.6 / 5.2 < MineTraps.PUSH_WAIT, "a runner gets past (%.2f s needed)" % (1.6 / 5.2))
+	check(1.6 / 3.0 > MineTraps.PUSH_WAIT, "a walker does not (%.2f s needed)" % (1.6 / 3.0))
+
+
+## F1026 (owner, Dec 1): ghosts have 20% less health, bosses too; the others keep theirs.
+func test_ghosts_have_less_health() -> void:
+	for id in Monsters.LIST:
+		var full: float = Monsters.info(id).hp
+		var want := full * (0.8 if Monsters.info(id).get("ghost", false) else 1.0)
+		check(absf(Monsters.max_hp(id, false) - want) < 0.01, "%s: %.0f health (listed %.0f)" % [id, Monsters.max_hp(id, false), full])
+
+
+## F572/F1020 🔁 (owner, Dec 1: "they aggroed, but they didn't leave that room"): a skeleton in the Weighing Hall (right
+## above the captain's quarters) that saw you down in the healing basin room walked straight at you into the wall and
+## gave up; now it finds the doorways and the stair down like a ghost does, and reaches you there.
+func test_a_skeleton_follows_you_into_the_guard_shrine() -> void:
+	await _follows("lost_miner", Vector3(38.2, 0.0, 23.4), "weighing_hall", Vector3(36.0, DungeonMap.MINT + 0.3, 6.0))

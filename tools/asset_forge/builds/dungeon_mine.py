@@ -236,7 +236,7 @@ def big_stone(c, r, m=None):
 SWING_PIVOT = (0.0, 3.5, 0.13)
 
 
-def trap_swing_boulder():
+def trap_swing_boulder(ball_r=0.5):
 	frame0 = meshes()
 	beam_y, bz, px = 3.7, 0.13, 1.74
 	for sx in (-1, 1):
@@ -254,7 +254,6 @@ def trap_swing_boulder():
 	kit.ring(0.045, 0.014, K.G((0.0, beam_y - 0.19, bz)), T("iron", "dark"), rot=(90, 0, 0), seg=12)
 	frame = meshes() - frame0
 	before = meshes()
-	ball_r = 0.5
 	ball_c = (0.0, 0.45 + ball_r, bz)
 	R.chain(0.0, bz, beam_y - 0.225, ball_c[1] + ball_r + 0.05, major=0.07, minor=0.018)
 	links = sorted(meshes() - before, key=lambda n: -bpy.data.objects[n].location.z)
@@ -687,6 +686,9 @@ def heal_fountain():
 
 BUILDS = {"rail_lane": rail_lane, "rail_wedge": rail_wedge, "rail_buffer": rail_buffer, "trap_cart": trap_cart,
 	"trap_swing_boulder": trap_swing_boulder, "trap_bear_jaws": trap_bear_jaws,
+	# Brassgate Vault's (owner, Dec 1, F1024: "they should be a little bit bigger"): the same frame and chain, the stone
+	# 1.34 m across instead of 1 m (MineTraps.SWINGS: its middle and reach).
+	"trap_swing_boulder_big": lambda: trap_swing_boulder(0.67),
 	"trap_tripwire_wall": trap_tripwire_wall, "tripwire": tripwire, "trap_chest_spikes": trap_chest_spikes,
 	"mine_lamp": mine_lamp, "rubble_ore": rubble_ore, "floor_grooved": floor_grooved,
 	"heal_fountain": heal_fountain}

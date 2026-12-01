@@ -124,7 +124,7 @@ def top_at(key):
 # Owner's picks (F975): the old traps come back here. The loose stone in the Counting Room hides a buried chest; the
 # grooved floor under the coin presses (the crushers) in the Workers' Hall.
 SPECIAL_FLOOR = {(54, 48, 1): "floor_loose_flagstone"}
-GROOVED = {(56, 20, 2), (58, 20, 2)}
+GROOVED = {(56, 18, 2), (58, 18, 2)}
 # The Coin Chute's north half is open: the chute the coins slid down, 4 m onto spikes (falling in kills).
 CHUTE = {(x, 14, 2) for x in (44, 46, 48)}
 holes = set()   # the cells whose ceiling fell in
@@ -204,6 +204,9 @@ def wall_piece(x, y, z, rot, yaw, top_row):
 # crossbow in a guard slot. The push walls: the Coin Chute's south wall over the chute (x 44-50): a block slams out
 # and shoves you north into it. (Set one off and jump back, then slip past while it slides home.)
 DART = {("guard_corridor", "w", 38, 35.0)}
+# F1022 (owner, Dec 1: "the room with the wooden pressure plate pretty much does nothing"): the Weighing Hall's plate had
+# no dart wall near enough to fire (the crossbow is 12 m away). A dart hole in its west wall now shoots across the plate.
+DART_HOLE = {("weighing_hall", "w", 34, 25.0)}
 PUSH = {("coin_chute", "s", 18, x) for x in (45.0, 47.0, 49.0)}
 torch_every = {}
 for g, side, line, along, rot, key in rock_edges:
@@ -216,7 +219,9 @@ for g, side, line, along, rot, key in rock_edges:
 	rows = h // 2
 	for r in range(rows):
 		y = fy + 2.0 * r
-		if r == 0 and (g, side, line, along) in DART:
+		if r == 0 and (g, side, line, along) in DART_HOLE:
+			prop("dungeon/trap_tripwire_wall_stone.glb", x, y, z, yaw, role="trap", label="Dart hole (green stain under it)")
+		elif r == 0 and (g, side, line, along) in DART:
 			prop("dungeon/trap_crossbow_wall_stone.glb", x, y, z, yaw, role="trap", label="A guard slot (something glints inside)")
 		elif r == 0 and (g, side, line, along) in PUSH:
 			prop("dungeon/trap_push_wall_stone.glb", x, y, z, yaw, role="trap",
@@ -229,7 +234,7 @@ for g, side, line, along, rot, key in rock_edges:
 	# "make it darker": was every fourth wall; the game dims Hald's torches too, DungeonMap.HALD torch_energy.)
 	n = torch_every.get(g, 0)
 	torch_every[g] = n + 1
-	if g not in DARK and key not in STAIRS and (g, side, line, along) not in DART | PUSH and n % 8 == 2:
+	if g not in DARK and key not in STAIRS and (g, side, line, along) not in DART | DART_HOLE | PUSH and n % 8 == 2:
 		ox, oz = {"w": (0.2, 0), "e": (-0.2, 0), "n": (0, 0.2), "s": (0, -0.2)}[side]
 		prop("decor/furn_wall_torch_iron.glb", x + ox, fy + 1.2, z + oz, yaw, role="light")
 		lights.append([round(x + ox * 3, 2), fy + 2.0, round(z + oz * 3, 2)])
@@ -321,9 +326,10 @@ prop("dungeon/tripwire_iron.glb", 40.0, 0.24, 34.88, 0.0, role="trap", label="Tr
 	stretch=round(4.0 - 0.3, 2))
 
 # 16 Weighing Hall: lost miners round the scales; a cracked floor plate in the middle of the way.
-for x, z, yaw in [(37.0, 25.0, 30.0), (43.4, 19.0, 250.0), (36.4, 18.4, 120.0)]:
+for x, z, yaw in [(38.2, 23.4, 30.0), (43.4, 19.0, 250.0), (36.4, 18.4, 120.0)]:
 	creature("lost_miner", x, z, yaw)
-prop("dungeon/trap_dart_plate.glb", 40.12, F - 0.01, 22.6, 0.0, role="trap", label="Cracked floor plate", fires=True)
+# (F1022: on the way from the Guard Corridor to the Inner Way, 2.4 m in front of the dart hole, so its dart reaches you.)
+prop("dungeon/trap_dart_plate.glb", 36.4, F - 0.01, 25.0, 0.0, role="trap", label="Cracked floor plate", fires=True)
 
 # 17 Clerks' Rooms: two clerks still at work; 18 their hoard behind the cracked wall.
 for x, z, yaw in [(51.0, 24.0, 160.0), (54.0, 19.6, 300.0)]:
@@ -333,7 +339,8 @@ chest("chest_small", 59.0, 22.0, 270.0, "The clerks' hoard (always)", True, "vau
 # 19 Swinging Hall: two boulders swing across the hall on their chains (shoot the chain, or time your run). The hidden
 # boulder at its west end, the spiked chest in the niche behind it.
 for i, x in enumerate((18.0, 14.0)):
-	prop("dungeon/trap_swing_boulder.glb", x, 0.0, 22.0, 90.0, role="trap", label="Swinging boulder (shoot the chain)" if i == 0 else "")
+	prop("dungeon/trap_swing_boulder_big.glb", x, 0.0, 22.0, 90.0,  # (F1024: the bigger stone)
+		 role="trap", label="Swinging boulder (shoot the chain)" if i == 0 else "")
 prop("cave/boulder_round.glb", 6.4, 0.0, 21.0, 30.0, scale=2.4, role="secret", label="Hidden boulder (hit it)")
 prop("dungeon/trap_chest_spikes_stone.glb", 5.0, 0.0, 21.0, 90.0, role="trap", label="Spike holes round the chest")
 chest("chest_small", 4.6, 21.0, 90.0, "The niche hoard (always): shoot it first", True, "buried", y=0.24)
@@ -355,8 +362,12 @@ for x, z, yaw in [(56.0, 37.0, 30.0), (61.0, 33.0, 250.0), (58.6, 30.4, 140.0)]:
 chest("chest_small", 63.0, 39.0, 270.0, "Mint chest", y=G)
 
 # 11 Workers' Hall: the coin presses (crushers) across the way to the Coin Chute; run under the one that rises.
-for i, x in enumerate((57.0, 59.0)):
-	prop("dungeon/trap_crusher.glb", x, D + 1.25, 21.0, 0.0, role="trap", floor=D,
+# F1023 (owner, Dec 1): they hung under the Clerks' hoard (the secret room behind the cracked wall) and their chains
+# went up and down through its floor (the press is 8 m tall). Now they hang 2 m further south (z 19), where no room is
+# built above (test_brassgate_crushers_under_no_room). (Not in the Coin Chute's doorway: creatures never step under a
+# crusher, so chasers could never follow you through.)
+for i, x in enumerate((57.2, 59.22)):
+	prop("dungeon/trap_crusher.glb", x, D + 1.25, 19.0, 0.0, role="trap", floor=D,
 		label="Coin presses (watch their rhythm)" if i == 0 else "")
 for x, z, yaw in [(55.0, 14.6, 60.0), (62.0, 15.0, 300.0)]:
 	creature("ghost_c", x, z, yaw, floor=D)
