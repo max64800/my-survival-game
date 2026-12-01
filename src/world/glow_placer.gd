@@ -382,8 +382,8 @@ static func _move_roots_to_tunnels(maker: CaveMaker, spots: Array[Dictionary]) -
 		return  # (older layouts stay as they were)
 	var moved := 0
 	for s in spots:
-		if s.kind == ROOT and not s.get("hidden", false) and CaveLife.in_cave(maker, s.pos):
-			s.hidden = true
+		if s.kind == ROOT and not s.get("hidden", false) and (CaveLife.in_cave(maker, s.pos) or (maker.made_layout >= 21 				and (maker.in_mineshaft(s.pos, 0.5) or maker.on_trail(s.pos, 0.3)))):
+			s.hidden = true  # (layout 21: one in a mineshaft or on the white path moves to a tunnel too: same wood)
 			moved += 1
 	var rng := RandomNumberGenerator.new()
 	rng.seed = maker.seed + 791
@@ -392,9 +392,16 @@ static func _move_roots_to_tunnels(maker: CaveMaker, spots: Array[Dictionary]) -
 		if not s.get("hidden", false):
 			_grid_put(near, s.pos)
 	var segs: Array = _root_tunnels(maker)
+	var tries := 8
+	if maker.made_layout >= 21:
+		# (owner, Dec 1: "fix the wood moved into the tunnels": 4 in 5 tries picked a Fungal Jungle tunnel, which never
+		# grows roots, so only 1 moved root in 10 found a new spot. Pick from the tunnels that can have one.)
+		segs = segs.filter(func(sg: Dictionary) -> bool:
+			return CaveMaker.biome_at(((sg.a as Vector3) + (sg.b as Vector3)) * 0.5) != "fungal")
+		tries = 30
 	if segs.is_empty():
 		return
-	for i in moved * 8:
+	for i in moved * tries:
 		if moved <= 0:
 			break
 		var sg: Dictionary = segs[rng.randi_range(0, segs.size() - 1)]
@@ -407,9 +414,11 @@ static func _move_roots_to_tunnels(maker: CaveMaker, spots: Array[Dictionary]) -
 
 
 ## Tunnels a root can stand in: flat walking tunnels (no ramps or ledge paths), wide enough to walk past.
+## (Layout 21: not the old mineshafts either, F991 made many more of them and a root may never stand in one.)
 static func _root_tunnels(maker: CaveMaker) -> Array:
+	var no_mines := maker.made_layout >= 21
 	return maker.segments.filter(func(sg: Dictionary) -> bool:
-		return not sg.get("ramp", false) and not sg.get("ledge", false) and float(sg.r) >= 2.0)
+		return not sg.get("ramp", false) and not sg.get("ledge", false) and float(sg.r) >= 2.0 			and not (no_mines and int(sg.get("k", -1)) in [CaveMaker.MINE, CaveMaker.SHAFT]))
 
 
 ## One wood root somewhere along tunnel `sg`, to one side with room to walk past, or {} if this try found no spot.

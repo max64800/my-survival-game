@@ -257,8 +257,8 @@ func _roots_cover_the_walk(m: CaveMaker, roots: Array) -> void:
 		var steps := maxi(1, int(a.distance_to(b) / 3.0))
 		for i in steps:
 			var p := a.lerp(b, (i + 0.5) / steps)
-			if CaveLife.in_cave(m, p):
-				continue
+			if CaveLife.in_cave(m, p) or (m.made_layout >= 21 and m.in_mineshaft(p, 1.0)):
+				continue  # (layout 21: no root in the old mineshafts, which have their own timber)
 			n += 1
 			var g := Vector3i((p / 15.0).floor())
 			var near := false
