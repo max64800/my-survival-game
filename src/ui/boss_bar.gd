@@ -1,43 +1,172 @@
 class_name BossBar
-extends VBoxContainer
-## The mini boss's name and a long health bar at the top of the screen (owner, Nov 20, F237).
-## It follows one creature and hides itself when that creature dies or is gone.
-## Hook-in (PC, not done yet): in Hud._build `boss_bar = BossBar.new(); root.add_child(boss_bar)`; when a fight with a
-## mini boss starts: `hud.boss_bar.track(monster, DungeonKeys.KEYS[key].boss)`.
+extends Control
+## The boss's name and a long health bar at the top of the screen (owner, Nov 20, F237). Owner, Dec 1 (F1031: "a more
+## epic boss bar, not like a regular one, with the dwarf bar's effect"; picked "Iron frame"): a wide bar in a dark iron
+## frame with rivets and pointed end caps, the name big in gold over a thin gold line. The part a hit takes turns white,
+## waits a moment, then shrinks away (like the dwarf's own bar, Hud._update_ghost_bar).
+## It finds its boss itself: the nearest boss (Monsters.LIST `boss`) that is fighting, within NEAR m of the camera.
+## That boss's little bar over its head is hidden (Monster._update_label).
 
-const WIDTH := 520.0
+const WIDTH := 720.0      ## the bar itself
+const BAR_H := 22.0
+const FRAME := 5.0        ## the iron round the bar
+const CAP := 20.0         ## each pointed end cap
+const BAR_TOP := 46.0     ## (the name above it)
+const NAME_SIZE := 30
+const NEAR := 35.0        ## m: a fighting boss this close shows its bar
+const GHOST_HOLD := 0.6   ## s the white part waits after the last hit (the dwarf bar's GHOST_HOLD_MS)
+const GHOST_DRAIN := 8.0  ## how fast it then shrinks (about 0.4 s, like the dwarf bar)
+
+const IRON := Color(0.15, 0.14, 0.14)
+const IRON_LIGHT := Color(0.42, 0.38, 0.33)
+const RIVET := Color(0.62, 0.55, 0.44)
+const GOLD := Color(0.96, 0.78, 0.4)
+const RED := Color(0.74, 0.13, 0.1)
+const RED_DARK := Color(0.46, 0.05, 0.05)
+const WHITE := Color(1.0, 0.97, 0.9)
+const EMPTY := Color(0.06, 0.04, 0.04, 0.9)
 
 var target: Monster
-var title: Label
-var bar: ProgressBar
+var boss_name := ""
+var frac := 1.0   ## health shown in red (0..1)
+var ghost := 1.0  ## the white part's end (0..1, never below frac)
+var _hold := 0.0
+var _pinned := false  ## given by track(): keep it till it dies, wherever it is
 
 
 func _init() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	position += Vector2(-WIDTH * 0.5, 40)
-	custom_minimum_size = Vector2(WIDTH, 0)
+	name = "BossBar"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	var w := WIDTH + (CAP + FRAME) * 2.0
+	offset_left = -w * 0.5
+	offset_right = w * 0.5
+	offset_top = 28.0
+	offset_bottom = 28.0 + BAR_TOP + BAR_H + FRAME * 2.0
 	visible = false
-	title = UiKit.label(self, "", 20, UiKit.AMBER)
-	title.add_theme_font_override("font", UiKit.heading_font())
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bar = ProgressBar.new()
-	bar.custom_minimum_size = Vector2(WIDTH, 16)
-	bar.show_percentage = false
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.75, 0.18, 0.15)
-	bar.add_theme_stylebox_override("fill", fill)
-	add_child(bar)
 
 
-func track(m: Monster, boss_name: String) -> void:
+## Follow this boss (else the bar picks the nearest fighting boss itself).
+func track(m: Monster, p_name: String = "") -> void:
 	target = m
-	title.text = boss_name
-	_process(0.0)
+	boss_name = p_name if p_name != "" else String(m.data.get("name", ""))
+	frac = clampf(m.hp / m.max_hp(), 0.0, 1.0)
+	ghost = frac
+	_hold = 0.0
+	_pinned = p_name != ""
+	visible = true
 
 
-func _process(_delta: float) -> void:
-	visible = is_instance_valid(target) and target.is_alive()
+## One step of the bar's look: `f` = the boss's health now (0..1). A drop leaves a white part that waits GHOST_HOLD s
+## after the latest hit, then shrinks to the red; healing has no white part.
+func follow(f: float, delta: float) -> void:
+	if f < frac - 0.0001:
+		_hold = GHOST_HOLD
+	frac = f
+	if frac >= ghost:
+		ghost = frac
+	elif _hold > 0.0:
+		_hold -= delta
+	else:
+		ghost = lerpf(ghost, frac, 1.0 - exp(-GHOST_DRAIN * delta))
+		if ghost - frac < 0.002:
+			ghost = frac
+
+
+func _process(delta: float) -> void:
+	if not _still_on(target):
+		target = null
+		_pinned = false
+		var m := _find()
+		if m:
+			track(m)
+			_pinned = false
+	visible = target != null
 	if visible:
-		bar.max_value = target.max_hp()
-		bar.value = target.hp
+		follow(clampf(target.hp / target.max_hp(), 0.0, 1.0), delta)
+		queue_redraw()
+
+
+static func fighting(m: Monster) -> bool:
+	return m.hp < m.max_hp() or m.state in [Monster.State.CHASE, Monster.State.ATTACK, Monster.State.RECOVER, Monster.State.STUNNED]
+
+
+func _eye() -> Vector3:
+	var cam := get_viewport().get_camera_3d() if get_viewport() else null
+	return cam.global_position if cam else Vector3.INF
+
+
+func _still_on(m: Monster) -> bool:
+	if not is_instance_valid(m) or not m.is_alive():
+		return false
+	if _pinned:
+		return true
+	if not m.is_inside_tree():
+		return false
+	var eye := _eye()
+	return fighting(m) and (eye == Vector3.INF or eye.distance_to(m.global_position) < NEAR * 1.5)
+
+
+func _find() -> Monster:
+	var auth := GameAuthority.instance
+	if auth == null or auth.monsters == null:
+		return null
+	var eye := _eye()
+	if eye == Vector3.INF:
+		return null
+	var best: Monster = null
+	var best_d := NEAR
+	for m: Monster in auth.monsters.monsters.values():
+		if not m.data.get("boss", false) or not m.is_alive() or not fighting(m):
+			continue
+		var d := eye.distance_to(m.global_position)
+		if d < best_d:
+			best = m
+			best_d = d
+	return best
+
+
+func _draw() -> void:
+	var x0 := CAP + FRAME
+	var bar := Rect2(x0, BAR_TOP + FRAME, WIDTH, BAR_H)
+	var mid := size.x * 0.5
+	# the name, big and gold, with a thin gold line and a little diamond under it
+	var font := UiKit.heading_font()
+	var title := boss_name.to_upper()
+	draw_string_outline(font, Vector2(0, 30), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, NAME_SIZE, 8, Color(0, 0, 0, 0.85))
+	draw_string(font, Vector2(0, 30), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, NAME_SIZE, GOLD)
+	var ly := 38.0
+	draw_line(Vector2(mid - 230, ly), Vector2(mid - 8, ly), Color(GOLD, 0.8), 1.5, true)
+	draw_line(Vector2(mid + 8, ly), Vector2(mid + 230, ly), Color(GOLD, 0.8), 1.5, true)
+	draw_colored_polygon(PackedVector2Array([Vector2(mid, ly - 5), Vector2(mid + 5, ly), Vector2(mid, ly + 5), Vector2(mid - 5, ly)]), GOLD)
+	# the iron frame and its pointed end caps
+	var outer := bar.grow(FRAME)
+	var cy := bar.get_center().y
+	var left := PackedVector2Array([Vector2(outer.position.x + 1, outer.position.y), Vector2(outer.position.x - CAP, cy),
+		Vector2(outer.position.x + 1, outer.end.y)])
+	var right := PackedVector2Array([Vector2(outer.end.x - 1, outer.position.y), Vector2(outer.end.x + CAP, cy),
+		Vector2(outer.end.x - 1, outer.end.y)])
+	draw_rect(outer.grow(1.5), Color(0, 0, 0, 0.6))  # (a dark edge so it reads on bright rock)
+	for cap: PackedVector2Array in [left, right]:
+		draw_colored_polygon(cap, IRON)
+		draw_polyline(cap, IRON_LIGHT, 1.5, true)
+	draw_rect(outer, IRON)
+	draw_line(outer.position, Vector2(outer.end.x, outer.position.y), IRON_LIGHT, 1.5)  # (light catches its top edge)
+	draw_circle(Vector2(outer.position.x - CAP * 0.45, cy), 2.6, RIVET)
+	draw_circle(Vector2(outer.end.x + CAP * 0.45, cy), 2.6, RIVET)
+	var rx := x0 + 40.0
+	while rx < x0 + WIDTH - 20.0:
+		draw_circle(Vector2(rx, outer.position.y + FRAME * 0.5), 1.8, RIVET)
+		draw_circle(Vector2(rx, outer.end.y - FRAME * 0.5), 1.8, RIVET)
+		rx += 80.0
+	# inside: empty, then the white part a hit took, then the red that's left (darker along its bottom)
+	draw_rect(bar, EMPTY)
+	if ghost > frac:
+		draw_rect(Rect2(bar.position.x + WIDTH * frac, bar.position.y, WIDTH * (ghost - frac), BAR_H), WHITE)
+	if frac > 0.0:
+		draw_rect(Rect2(bar.position, Vector2(WIDTH * frac, BAR_H)), RED)
+		draw_rect(Rect2(bar.position.x, bar.position.y + BAR_H * 0.6, WIDTH * frac, BAR_H * 0.4), RED_DARK)
+		draw_line(bar.position + Vector2(0, 2), bar.position + Vector2(WIDTH * frac, 2), Color(1.0, 0.45, 0.35, 0.5), 2.0)
+	for q: float in [0.25, 0.5, 0.75]:  # (quarter marks: how far into the fight you are)
+		var qx := bar.position.x + WIDTH * q
+		draw_line(Vector2(qx, bar.position.y), Vector2(qx, bar.end.y), Color(0, 0, 0, 0.45), 1.5)

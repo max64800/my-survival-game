@@ -99,15 +99,37 @@ func test_the_boss_bar_follows_its_boss() -> void:
 	m.setup(1, "rock_beetle", false, Vector3.ZERO)
 	var bar := BossBar.new()
 	bar.track(m, DungeonKeys.KEYS.key_vault.boss)
-	check(bar.visible and bar.title.text == "The Vault Captain", "shows the boss's name")
+	check(bar.visible and bar.boss_name == "The Vault Captain", "shows the boss's name")
 	m.hp = m.max_hp() * 0.5
 	bar._process(0.0)
-	check_near(bar.bar.value / bar.bar.max_value, 0.5, 0.01, "half health, half bar")
+	check_near(bar.frac, 0.5, 0.01, "half health, half bar")
+	check_near(bar.ghost, 1.0, 0.01, "the part the hit took stays white for a moment (F1031)")
+	for i in 40:  # 2 s
+		bar._process(0.05)
+	check_near(bar.ghost, 0.5, 0.01, "then the white part shrinks away")
 	m.hp = 0.0
 	bar._process(0.0)
 	check(not bar.visible, "hides when the boss dies")
 	bar.free()
 	m.free()
+
+
+## F1031: the boss's own little bar over its head is hidden (the big one is at the top).
+func test_a_boss_has_no_head_bar() -> void:
+	var m := Monster.new()
+	m.setup(1, "barrow_keeper", false, Vector3.ZERO)
+	tree.root.add_child(m)
+	m.hp = m.max_hp() * 0.5
+	m._update_label()
+	check(not m._bars.visible, "no little bar over a boss")
+	var b := Monster.new()
+	b.setup(2, "rock_beetle", false, Vector3.ZERO)
+	tree.root.add_child(b)
+	b.hp = b.max_hp() * 0.5
+	b._update_label()
+	check(b._bars.visible, "a plain creature still has one")
+	m.free()
+	b.free()
 
 
 ## Owner, Nov 20: the way out ends at a barred gate in the first room; a lever on the inside opens it, and it closes

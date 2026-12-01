@@ -2021,7 +2021,7 @@ func _update_label() -> void:
 	# No names over creatures (owner, Nov 17), no "Dazed!" word and no stun meter (owner F449: stars show a daze).
 	_hp_label.text = ""
 	_hp_label.modulate = Color(1.0, 0.85, 0.3) if leader else Color(1, 1, 1, 0.75)
-	_bars.visible = hp < max_hp()
+	_bars.visible = hp < max_hp() and not data.get("boss", false)  # (a boss shows the big bar at the top, F1031)
 	_set_bar(_bar_fill, clampf(hp / max_hp(), 0.0, 1.0))
 
 

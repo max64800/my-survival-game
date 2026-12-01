@@ -65,6 +65,7 @@ var _ailment_badges: AilmentBadges  ## burning / chilled / poisoned / frozen, ab
 var _weight_dial: Control  ## carry weight dial above hunger + thirst: green / yellow heavy / red overloaded (F793)
 var _bag_weight: Label  ## "Weight 142 / 200" under the Bag title (F793)
 var _food_slots: FoodSlots  ## the eaten foods + drink as dial-sized rings right of the hotbar, the dials' mirror (F426, F835)
+var boss_bar: BossBar  ## F1031
 var _edge_flash: ScreenEdgeFlash  ## red flash on a hit, green/orange/blue glow while poisoned/burning/chilled (F695)
 var edge_fake := ""  ## dev: show this status look at the screen edges without any ailment ("" = off)
 var _edge_flash_vitals: Vitals  ## whose "damaged" signal _edge_flash is listening to right now
@@ -127,6 +128,8 @@ func _build() -> void:
 
 	_edge_flash = ScreenEdgeFlash.new()
 	root.add_child(_edge_flash)
+	boss_bar = BossBar.new()  # F1031: the iron-framed boss bar at the top (it finds a fighting boss itself)
+	root.add_child(boss_bar)
 
 	var cross := Label.new()
 	cross.text = "+"
