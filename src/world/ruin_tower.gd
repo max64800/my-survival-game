@@ -33,6 +33,7 @@ var wood_key := "wooden_watchtower"
 var ruin_name := "tower"
 var reach := 9.0
 var hard_mat := "cut_stone"   ## the material its "stone" blueprint is built in (the Brewhall: clay brick)
+var ground_y := 0.0           ## how high its own ground is in its frame (Brickcrown Keep: 2.25, its dip goes below that)
 var worn_over := 2.1          ## a new piece this far above a worn wall stands on it (Builder._worn_to_go; the Spire 2.35)
 static var last_origin := Vector3.INF  ## where the last one was built (the towercheck robot looks there)
 static var last_turn := 0
@@ -170,7 +171,6 @@ func _process(_delta: float) -> void:
 				queue_free()
 
 
-## The floor under `p`: the cave's own rock (the tower only carves ABOVE its ground line, so the ground the
 var _carve_sorted := false
 
 
@@ -197,6 +197,7 @@ static func _patch_of(p: Vector3) -> Vector3i:
 	return Vector3i((p / 16.0).floor())
 
 
+## The floor under `p`: the cave's own rock (the tower only carves ABOVE its ground line, so the ground the
 ## rubble lies on is still the cave's), found from a little above so higher ground doesn't bury it.
 func _floor_at(p: Vector3) -> float:
 	return auth.world.maker.find_floor(p.x, p.z, p.y + 2.5).y
@@ -242,7 +243,6 @@ func _build() -> bool:
 		add_to_group(BUILDING_GROUP)  # (autosave waits for this, main.gd)
 	var basis := Basis(Vector3.UP, turn * PI / 2.0)
 	var b: Builder = auth.builder
-	b.batch = true
 	var t0 := Time.get_ticks_usec()
 	var pieces: Array = plan.get("pieces", [])
 	while _checks < _warm.size():  # first each kind's model check starts on a helper thread (PieceNode.start_checking)
@@ -260,6 +260,7 @@ func _build() -> bool:
 		if Time.get_ticks_usec() - t0 > BUILD_MS * 1000:
 			_build_ms += (Time.get_ticks_usec() - t0) / 1000.0
 			return false
+	b.batch = true
 	while _next_piece < pieces.size():
 		if Time.get_ticks_usec() - t0 > BUILD_MS * 1000:
 			_build_ms += (Time.get_ticks_usec() - t0) / 1000.0
@@ -372,16 +373,20 @@ func _add_rebuild_chest(basis: Basis) -> void:
 	var rad := float(plan.get("radius", 4.2))
 	var pick := Vector3.INF
 	for o: Vector2 in _chest_spots(rad):
-		var p: Vector3 = origin + basis * Vector3(o.x, 0.0, o.y)
+		var p: Vector3 = origin + basis * Vector3(o.x, ground_y, o.y)
 		p.y = auth.world.maker.find_floor(p.x, p.z, p.y + 2.5).y
-		if absf(p.y - origin.y) > 1.5:
+		if absf(p.y - origin.y - ground_y) > 1.5:
 			continue  # a drop or a ledge: not by the door
 		if auth.world.sdf_at(p + Vector3.UP * 0.6) > 0.45 and auth.world.sdf_at(p + Vector3.UP * 1.4) > 0.45:
 			pick = p
 			break
 	if pick == Vector3.INF:  # (never seen: fall back to the middle of the path, which is always carved)
-		pick = origin + basis * Vector3(0.0, 0.0, _path_z(rad))
-		pick.y = auth.world.maker.find_floor(pick.x, pick.z, pick.y + 2.5).y
+		pick = origin + basis * Vector3(0.0, ground_y, _path_z(rad))
+		var f := auth.world.maker.find_floor(pick.x, pick.z, pick.y + 2.5).y
+		if absf(f - origin.y - ground_y) <= 1.5:
+			pick.y = f  # (else the cave's first floor there was dug away: its own ground, F895)
+	while auth.world.sdf_at(pick + Vector3.DOWN * 0.15) > 0.0 and pick.y > origin.y + ground_y - 1.5:
+		pick.y -= 0.1  # (the cave's first floor may have been dug away under it: down onto what's there now, F895)
 	var to_path := (origin + basis * Vector3(0.0, 0.0, _path_z(rad) - 1.2)) - pick
 	var box_id: int = auth.storage.create_box("rebuild", pick, atan2(-to_path.x, -to_path.z))  # (its front, box -Z, toward the path)
 	last_rebuild_box = box_id

@@ -1,10 +1,10 @@
 extends TestCase
-## Ruin 11, Brickcrown Keep (owner, Nov 25, F895): a design-stage blueprint (not in IDS yet, its 3D page first),
-## so the checks every learnable blueprint gets are run on it here: real pieces inside the box, nothing overlaps,
+## Ruin 11, Brickcrown Keep (owner, Nov 25, F895) and its wooden rebuild: it stands on the cave's own ground (2.25 m
+## up its box, the dip and the lump), not on the box's floor like the others, so the checks every learnable blueprint gets are run on it here: real pieces inside the box, nothing overlaps,
 ## nothing stands in the cave rock behind it, nothing falls, every stair's way in and out is open, every door has room
 ## on both sides, railings don't poke out past a floor, no stairs under a ceiling. Stone and brick in one blueprint.
 
-const IDS := ["brickcrown_keep"]
+const IDS := ["brickcrown_keep", "wooden_brickcrown"]
 var lib_t = load("res://tests/test_blueprint_library.gd").new()
 var walk = load("res://tests/test_walk_through.gd").new()
 
