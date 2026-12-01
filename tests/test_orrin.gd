@@ -140,7 +140,7 @@ func test_the_reused_traps() -> void:
 	check_eq(count.call("dungeon/trap_tripwire_wall_stone.glb"), 2, "two dart walls (Hall of Pillars, Rune Gallery)")
 	check_eq(count.call("dungeon/tripwire_iron.glb"), 1, "one tripwire (Hall of Pillars)")
 	check_eq(count.call("dungeon/trap_dart_plate.glb"), 1, "one dart plate (Rune Gallery)")
-	check_eq(count.call("dungeon/trap_spear_wall.glb"), 2, "two spear walls (Bell Run)")
+	check_eq(count.call("dungeon/trap_spear_wall.glb"), 4, "two spear gates (Bell Run, F1038)")
 	check_eq(count.call("dungeon/trap_chest_spikes_stone.glb"), 1, "the spike-hole chest behind the boulder")
 	check_eq(count.call("dungeon/wall_cracked_stone.glb"), 1, "the cracked wall to the Carvers' Vault")
 	check(count.call("dungeon/trap_drip_fat.glb") + count.call("dungeon/trap_drip_thin.glb") + count.call("dungeon/trap_drip_cluster.glb") >= 3,
@@ -279,6 +279,40 @@ func test_only_the_pit_and_the_chasm_kill() -> void:
 
 
 # ------------------------------------------------------------------ step 3 (F980): the new traps
+
+## F1038 (owner, Dec 1: "too easy to dodge, the tunnels are wide"): the Bell Run's spear walls come in facing pairs (both
+## sides stab together, the two gates out of step, the fallen bell between them), and bear jaws wait on the lines you'd
+## dodge along: the Bell Run, the Cells Way, the solid edge round the Hall of Echoes' pit.
+func test_spear_gates_and_bear_jaws() -> void:
+	var props: Array = DungeonBuild.load_plan(ID).props
+	var spears: Array = props.filter(func(p): return String(p.model) == "dungeon/trap_spear_wall.glb")
+	check_eq(spears.size(), 4, "two spear gates (a wall on each side)")
+	for x: float in [13.0, 15.0]:
+		var gate: Array = spears.filter(func(p): return is_equal_approx(float(p.pos[0]), x))
+		check_eq(gate.size(), 2, "a spear wall on both sides at x %.0f" % x)
+		if gate.size() == 2:
+			check(absf(float(gate[0].pos[2]) - float(gate[1].pos[2])) > 3.5, "they face each other across the run")
+			check_eq(float(gate[0].get("phase", 0.0)), float(gate[1].get("phase", 0.0)), "both sides stab together")
+	var jaws: Array = props.filter(func(p): return String(p.model) == "dungeon/trap_bear_jaws.glb")
+	check(jaws.size() >= 6, "bear jaws in Orrin (%d)" % jaws.size())
+	var where := {}
+	for j: Dictionary in jaws:
+		check_eq(MineTraps.kind_of(j), "jaws", "they snap like the other bear jaws")
+		var x := float(j.pos[0])
+		var z := float(j.pos[2])
+		var k := "bell_run" if z > 64.0 and z < 68.0 and x > 12.0 and x < 24.0 else ("cells_way" if x > 20.0 and x < 24.0 and z > 24.0 and z < 36.0 else ("echo_edge" if x > 14.0 and x < 26.0 and z > 10.0 and z < 22.0 else "?"))
+		where[k] = int(where.get(k, 0)) + 1
+		check(not (x > 16.0 and x < 24.0 and z > 12.0 and z < 20.0), "not on the crumbling floor (on the edge you keep to)")
+		for p: Dictionary in props:
+			if p == j or String(p.get("role", "")) == "decor" or String(p.model).begins_with("pieces/"):
+				continue
+			var q: Array = p.pos
+			if absf(float(q[1]) - float(j.pos[1])) < 1.0 and Vector2(float(q[0]) - x, float(q[2]) - z).length() < 0.7:
+				check(false, "jaws at (%.1f, %.1f) clear of %s" % [x, z, p.model])
+	for k: String in ["bell_run", "cells_way", "echo_edge"]:
+		check(int(where.get(k, 0)) >= 2, "two jaws or more in the %s (%d)" % [k, int(where.get(k, 0))])
+	check(not where.has("?"), "no jaws anywhere else")
+
 
 ## The new traps are in the plan: the crumbling brick over the Hall of Echoes' pit, the bell at the Bell Run's east end
 ## (its scrape marks on the floor), the leaning wall in the Cells Way.

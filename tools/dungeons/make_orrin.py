@@ -242,10 +242,12 @@ def wall_piece(x, y, z, rot, top_row, g):
 
 
 # The dart walls: the Hall of Pillars' west wall at z 46-48 (a tripwire runs east across the hall from its hole), the
-# Rune Gallery's west wall at z 44-46 (a cracked plate 2.5 m out in front of it). The spear walls: one on each side of
-# the Bell Run's west end, out of step (go when they pull back).
+# Rune Gallery's west wall at z 44-46 (a cracked plate 2.5 m out in front of it). The spear walls (F1038, owner Dec 1:
+# "too easy to dodge, the tunnels are wide"): two gates at the Bell Run's west end, a wall on each side stabbing together,
+# the two gates half a stab out of step, the fallen bell lying between them (go when they pull back).
 DART = {("hall_of_pillars", "w", 40, 47.0), ("rune_gallery", "w", 16, 45.0)}
-SPEARS = {("bell_run", "n", 64, 15.0): 0.0, ("bell_run", "s", 68, 13.0): 1.0}
+SPEARS = {("bell_run", "n", 64, 13.0): 0.0, ("bell_run", "s", 68, 13.0): 0.0, ("bell_run", "n", 64, 15.0): 1.3,
+	("bell_run", "s", 68, 15.0): 1.3}
 # Step 3 (F980): the Cells Way's leaning wall (west side, z 30-32): walk past in front of it and it falls flat across the
 # corridor (MineTraps "topple"). It stands in for both rows of that wall; the rock shows behind it once it has fallen.
 TOPPLE = ("cells_way", "w", 20, 31.0)
@@ -452,6 +454,12 @@ for bx in (22.0, 23.2):
 		label="Rotten beams holding the bell" if bx == 22.0 else "")
 for sx in (19.6, 15.8):
 	prop("dungeon/orrin_bell_scrapes.glb", sx, H + 0.01, 66.0, 90.0, role="decor", label="Scrape marks (something big rolled here)")
+# Bear jaws (F1038) on the lines you'd dodge along: in the Bell Run's doorway and past the spear gates, in the Cells Way,
+# and on the solid edge you keep to round the Hall of Echoes' pit.
+JAWS = [(12.9, H, 65.3, 40.0), (17.4, H, 66.6, 160.0), (22.8, G, 25.6, 70.0), (21.6, G, 34.6, 200.0),
+	(15.0, G, 16.6, 10.0), (25.0, G, 13.4, 130.0)]
+for k, (jx, jy, jz, jyaw) in enumerate(JAWS):
+	prop("dungeon/trap_bear_jaws.glb", jx, jy - 0.01, jz, jyaw, role="trap", label="Bear jaws (a rusty glint in the dust)" if k == 0 else "")
 # 17 Bellringer's Loft: the hidden boulder at the landing's west end, the spiked chest in the niche behind it.
 prop("cave/boulder_round.glb", 4.4, B, 65.0, 30.0, scale=2.4, role="secret", label="Hidden boulder (hit it)")
 prop("dungeon/trap_chest_spikes_stone.glb", 3.0, B, 65.0, 90.0, role="trap", label="Spike holes round the chest")
