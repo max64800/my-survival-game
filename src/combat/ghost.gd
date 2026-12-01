@@ -601,35 +601,148 @@ static func around(m: Monster, way: Vector3, goal: Vector3) -> Vector3:
 	if way.length() < 0.1 or not m.is_inside_tree():
 		return way
 	var look := minf(AROUND_LOOK, ((goal - m.global_position) * Vector3(1, 0, 1)).length())
+	var level := absf(goal.y - m.global_position.y) < 0.6  # (you are on its floor, not up or down a stair)
 	# Going up a stair its feelers look up the steps (45°), not straight into the next step: before, every step ahead
 	# looked like a wall, so it swung left and right all the way up (owner, Dec 1, F1004). (Straight OR tilted: tilted
 	# alone, on the flat floor before a stair, hit the low ceiling.)
 	var rise := STAIR_RISE if goal.y > m.global_position.y + 0.6 else 0.0
-	if _open(m, way, look) or (rise > 0.0 and _open(m, way, STAIR_LOOK, rise)):
-		m.remove_meta("ghost_side")
+	if _open(m, way, look, level) or (rise > 0.0 and _open(m, way, STAIR_LOOK, level, rise)):
+		for k in ["ghost_side", "ghost_stuck_at", "ghost_stuck_t", "ghost_plan"]:
+			m.remove_meta(k)
 		return way
+	var planned := _plan_way(m, goal) if level else Vector3.ZERO  # F910: a little map
+	# of where its body fits, and the shortest way round (on one floor: its map would take stair steps for walls)
+	if planned != Vector3.ZERO:
+		return planned
+	_unstick(m)  # (no way found on the little map: the old feel-your-way steering)
 	var side := float(m.get_meta("ghost_side", 0.0))
 	var sides := [side] if side != 0.0 else ([1.0, -1.0] if way.cross(goal - m.global_position).y >= 0.0 else [-1.0, 1.0])
 	for turn: float in AROUND_TURNS:
 		for sd: float in sides:
 			var dir := way.rotated(Vector3.UP, turn * sd)
-			if _open(m, dir, AROUND_LOOK * 0.75) or (rise > 0.0 and _open(m, dir, STAIR_LOOK, rise)):
+			if _open(m, dir, AROUND_LOOK * 0.75, level) or (rise > 0.0 and _open(m, dir, STAIR_LOOK, level, rise)):
 				m.set_meta("ghost_side", sd)
 				return dir
 	m.remove_meta("ghost_side")  # (boxed in on that side: next time it tries both)
 	return way
 
 
-static func _open(m: Monster, dir: Vector3, dist: float, rise := 0.0) -> bool:
+## F910 (owner, Nov 26: "he tries to fit between the tomb and the brazier, and he just can't fit"): it looked along one
+## thin line, so a 1 m gap looked open to Hald's 1.2 m wide body. Now it looks along its middle and both its sides.
+static func _open(m: Monster, dir: Vector3, dist: float, wide := true, rise := 0.0) -> bool:
 	var space := m.get_world_3d().direct_space_state
+	var flat := (dir * Vector3(1, 0, 1)).normalized()
+	var side := flat.cross(Vector3.UP) * (_width(m) if wide else 0.0)  # (on a stair only its middle: the steps' sides
+	# would block its edges)
 	for h: float in [0.7, 1.2]:  # (above a stair step, below a doorway top)
-		var a := m.global_position + Vector3.UP * h
-		var q := PhysicsRayQueryParameters3D.create(a, a + dir * dist + Vector3.UP * (rise * dist), World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
-		if not space.intersect_ray(q).is_empty():
-			return false
+		for off: Vector3 in [Vector3.ZERO, side, -side]:
+			var a := m.global_position + Vector3.UP * h + off
+			var q := PhysicsRayQueryParameters3D.create(a, a + dir * dist + Vector3.UP * (rise * dist), World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
+			if not space.intersect_ray(q).is_empty():
+				return false
 	if rise > 0.0:  # (up a stair there must be a step under the end of its look, not the open middle of a spiral)
-		var e := m.global_position + (dir * Vector3(1, 0, 1)).normalized() * dist + Vector3.UP * (0.7 + rise * dist)
+		var e := m.global_position + flat * dist + Vector3.UP * (0.7 + rise * dist)
 		var down := PhysicsRayQueryParameters3D.create(e, e + Vector3.DOWN * (0.7 + rise * dist + 0.5), World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
 		if space.intersect_ray(down).is_empty():
 			return false
 	return true
+
+
+## Half its body's width (its round body shape), plus a hand's breadth so it doesn't scrape past.
+static func _width(m: Monster) -> float:
+	var r := 0.4
+	if m._body_shape and m._body_shape.shape is CapsuleShape3D:
+		r = (m._body_shape.shape as CapsuleShape3D).radius
+	return r + 0.08
+
+
+const PLAN_CELL := 0.4   ## m: the squares of its little map
+const PLAN_PAD := 3.0    ## m round itself and you that the map covers
+const PLAN_MAX := 40     ## squares a side at most (16 m)
+const PLAN_EVERY := 0.4  ## s between fresh maps (you move, it moves)
+
+
+## F910 🔁 (owner, Nov 26: "he tries to fit between the tomb and the brazier, and he just can't fit"; F902's steering
+## only looked 1.6 m ahead, so in front of the tomb it paced to one brazier gap, then the other). When the straight
+## way is blocked it lays a grid of squares over the floor between it and you, marks each square where its whole
+## body (round, its width, from knee to head height) would touch stone, and walks the shortest free way round.
+## Returns which way to walk, or ZERO when no way is found (then it feels its way as before).
+static func _plan_way(m: Monster, goal: Vector3) -> Vector3:
+	var now := Time.get_ticks_msec() * 0.001
+	var plan: Dictionary = m.get_meta("ghost_plan", {})
+	if plan.is_empty() or now - float(plan.t) > PLAN_EVERY or ((plan.goal as Vector3) - goal).length() > 0.6:
+		plan = {t = now, goal = goal, pts = _plan(m, goal)}
+		m.set_meta("ghost_plan", plan)
+	var pts: PackedVector3Array = plan.pts
+	var here := m.global_position * Vector3(1, 0, 1)
+	var best := -1
+	for i in pts.size():  # (the point it is nearest to, then the next one along that is a step away)
+		if best < 0 or here.distance_to(pts[i]) < here.distance_to(pts[best]):
+			best = i
+	if best < 0:
+		return Vector3.ZERO
+	for i in range(best, pts.size()):
+		var dir := pts[i] - here
+		if dir.length() > PLAN_CELL * 1.5:
+			return dir.normalized()
+	return Vector3.ZERO  # (at the end of the path: the swing or the straight way takes over)
+
+
+static func _plan(m: Monster, goal: Vector3) -> PackedVector3Array:
+	var from := m.global_position
+	var lo := Vector2(minf(from.x, goal.x), minf(from.z, goal.z)) - Vector2.ONE * PLAN_PAD
+	var hi := Vector2(maxf(from.x, goal.x), maxf(from.z, goal.z)) + Vector2.ONE * PLAN_PAD
+	var w := mini(ceili((hi.x - lo.x) / PLAN_CELL), PLAN_MAX)
+	var h := mini(ceili((hi.y - lo.y) / PLAN_CELL), PLAN_MAX)
+	var mid := (lo + hi) * 0.5
+	lo = mid - Vector2(w, h) * PLAN_CELL * 0.5  # (too far apart for the map: centred between you both)
+	var grid := AStarGrid2D.new()
+	grid.region = Rect2i(0, 0, w, h)
+	grid.cell_size = Vector2.ONE * PLAN_CELL
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	var body := CylinderShape3D.new()
+	body.radius = _width(m)
+	body.height = 0.9  # (0.5 to 1.4 m up: over a stair step, under a doorway's top)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = body
+	q.collision_mask = World.TERRAIN_LAYER | PieceNode.PIECE_LAYER
+	var space := m.get_world_3d().direct_space_state
+	for x in w:
+		for z in h:
+			q.transform = Transform3D(Basis(), Vector3(lo.x + (x + 0.5) * PLAN_CELL, from.y + 0.95, lo.y + (z + 0.5) * PLAN_CELL))
+			if not space.intersect_shape(q, 1).is_empty():
+				grid.set_point_solid(Vector2i(x, z))
+	var cell := func(p: Vector3) -> Vector2i:
+		return Vector2i(clampi(int((p.x - lo.x) / PLAN_CELL), 0, w - 1), clampi(int((p.z - lo.y) / PLAN_CELL), 0, h - 1))
+	var a: Vector2i = cell.call(from)
+	var b: Vector2i = cell.call(goal)
+	grid.set_point_solid(a, false)  # (it may be brushing the stone where it stands)
+	grid.set_point_solid(b, false)  # (and you may be pressed against the tomb)
+	var out := PackedVector3Array()
+	for c: Vector2i in grid.get_id_path(a, b, true):
+		out.append(Vector3(lo.x + (c.x + 0.5) * PLAN_CELL, 0.0, lo.y + (c.y + 0.5) * PLAN_CELL))
+	return out
+
+
+const STUCK_TIME := 1.0  ## s going round without getting anywhere: it tries the other side
+const STUCK_MOVE := 0.6  ## m it must have moved in that time
+
+
+## F910: going round but barely moving for a second (pressed into a gap it can't fit): it swaps sides and goes round
+## the other way.
+static func _unstick(m: Monster) -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	if not m.has_meta("ghost_stuck_at"):
+		m.set_meta("ghost_stuck_at", m.global_position)
+		m.set_meta("ghost_stuck_t", now)
+		return
+	if (m.global_position - (m.get_meta("ghost_stuck_at") as Vector3)).length() > STUCK_MOVE:
+		m.set_meta("ghost_stuck_at", m.global_position)
+		m.set_meta("ghost_stuck_t", now)
+	elif now - float(m.get_meta("ghost_stuck_t")) > STUCK_TIME:
+		var side := float(m.get_meta("ghost_side", 0.0))
+		if side != 0.0:
+			m.set_meta("ghost_side", -side)
+		m.set_meta("ghost_stuck_at", m.global_position)
+		m.set_meta("ghost_stuck_t", now)
