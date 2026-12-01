@@ -620,3 +620,65 @@ func test_the_great_press_squashes_creatures() -> void:
 	check(db.mine.press_creature(under), "as it lands: squashed")
 	check(not db.mine.press_creature((th.xform as Transform3D) * Vector3(0, 0.05, 3.5)), "beside it: safe")
 	r.root.free()
+
+
+## Step 6 (owner Dec 1: "grand but wrecked"): the broken giant anvil in the Great Anvil Hall's middle (Slag Throwers up on
+## it), the giant gears, the works' machines from the catalogue, broken-off wall tops in the big halls, and nothing in
+## the Masterwork Hall (the Master's leap and shock ring need all of it).
+func test_the_wrecked_look() -> void:
+	var plan := DungeonBuild.load_plan(ID)
+	var props: Array = plan.props
+	var of := func(name: String) -> Array: return props.filter(func(p): return String(p.model) == "decor/%s.glb" % name)
+	var anvil: Array = of.call("hw_giant_anvil")
+	check_eq(anvil.size(), 1, "one giant anvil")
+	if anvil.size() == 1:
+		check(Vector2(anvil[0].pos[0], anvil[0].pos[2]).distance_to(Vector2(60, 45)) < 1.5, "in the hall's middle: %s" % [anvil[0].pos])
+	var up: Array = plan.creatures.filter(func(c): return String(c.kind) == "slag_thrower" and float(c.pos[1]) > 2.4 \
+			and Vector2(c.pos[0], c.pos[2]).distance_to(Vector2(60, 45)) < 6.0)
+	check_eq(up.size(), 2, "two Slag Throwers up on the anvil")
+	for g in ["hw_giant_gear_sunk", "hw_giant_gear_leaning", "hw_giant_gear_fallen", "hw_trip_hammer", "hw_jammed_hammer"]:
+		check_eq(of.call(g).size(), 1, "the %s" % g)
+	var kinds := {}
+	for p in props:
+		if String(p.model).begins_with("decor/hw_"):
+			kinds[p.model] = true
+			var at := Vector2(p.pos[0], p.pos[2])
+			check(not Rect2(6, 56, 24, 22).has_point(at), "nothing in the Masterwork Hall: %s at %s" % [p.model, at])
+	check(kinds.size() >= 28, "most of the works' set is used (%d kinds)" % kinds.size())
+	var broken: Array = plan.pieces.filter(func(p): return String(p.id) == "ruin_wall_collapsed")
+	check(broken.size() >= 20, "broken-off wall tops in the big halls (%d)" % broken.size())
+	for p in broken:
+		var y := float(p.pos[1])
+		var tops := DungeonMap.HAMMERFALL.spaces.filter(func(sp): return float(sp[1]) <= p.pos[0] + 0.1 and p.pos[0] - 0.1 <= float(sp[3]) 				and float(sp[2]) <= p.pos[2] + 0.1 and p.pos[2] - 0.1 <= float(sp[4]) and absf(float(sp[5]) + float(sp[6]) - y - 2.0) < 1.01)
+		check(not tops.is_empty(), "only on a room's top row: %s" % [p.pos])
+		check(not Rect2(48, 84, 4, 4).has_point(Vector2(p.pos[0], p.pos[2])) and not Rect2(22, 20, 10, 8).has_point(
+				Vector2(p.pos[0], p.pos[2])), "none in the hoist shaft or the chasm: %s" % [p.pos])
+
+
+## You can climb the giant anvil (the dwarf jumps ~1.5 m): rubble block, fallen chunk, the heel half's face; the slumped
+## horn half is a jump across the crack. Its sides are solid.
+func test_climb_the_giant_anvil() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	await tree.physics_frame
+	await tree.physics_frame
+	var at: Array = DungeonBuild.placements(r.d, DungeonBuild.load_plan(ID)).get("decor/hw_giant_anvil.glb", [])
+	check_eq(at.size(), 1, "the anvil is built")
+	if at.size() != 1:
+		r.root.free()
+		return
+	var t: Transform3D = at[0]
+	var space := db.get_world_3d().direct_space_state
+	var floor_y := (t * Vector3.ZERO).y
+	var last := 0.0
+	for step in [[Vector3(-0.45, 0, 3.05), 0.44], [Vector3(-1.9, 0, 2.27), 1.35], [Vector3(-2.6, 0, 0.6), 2.5], [Vector3(2.1, 0, 0), 2.34]]:
+		var on: Vector3 = t * (step[0] as Vector3)
+		var ray := PhysicsRayQueryParameters3D.create(on + Vector3.UP * 4.0, on + Vector3.DOWN * 0.5, World.TERRAIN_LAYER)
+		var hit := space.intersect_ray(ray)
+		var top: float = (hit.position as Vector3).y - floor_y if not hit.is_empty() else -INF
+		check(absf(top - float(step[1])) < 0.15, "a top %.2f m up at %s (%.2f)" % [step[1], step[0], top])
+		check(top - last < 1.2, "a jump up from the last one (%.2f to %.2f)" % [last, top])
+		last = top
+	check(_blocked(db, t * Vector3(-2.6, 1.2, 0)), "the heel half is solid")
+	check(not _blocked(db, t * Vector3(-2.6, 2.9, 0)), "room to stand on it")
+	r.root.free()

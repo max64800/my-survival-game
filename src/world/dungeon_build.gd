@@ -141,6 +141,14 @@ const BOXES := {
 		[Vector3(-0.715, 1.355, -0.873), Vector3(0.67, 0.15, 0.2)], [Vector3(0.715, 1.355, -0.873), Vector3(0.67, 0.15, 0.2)],
 		[Vector3(0, 1.725, -0.873), Vector3(2.1, 0.59, 0.2)],
 		[Vector3(-0.86, 0.71, 0.1), Vector3(0.28, 1.42, 1.5)]],
+	# The Hammerfall Works' broken giant anvil (F984 step 6, owner Dec 1: "huge, climbable"; builds/dungeon_hammerfall_wreck.py):
+	# the standing heel half (plinth, body + steel face 2.5 m up, the heel block), the way up its south side (a rubble block
+	# 0.44 m, the fallen chunk 1.35 m), and the slumped horn half (tipped 5 degrees: one box at its middle height, ~2.34 m),
+	# its horn and the throat under it. The loose rubble has no boxes (you walk over it).
+	"decor/hw_giant_anvil.glb": [[Vector3(-2.55, 0.225, 0), Vector3(3.9, 0.45, 3.2)], [Vector3(-2.6, 1.475, 0), Vector3(4.0, 2.05, 2.7)],
+		[Vector3(-5.0, 2.0, 0), Vector3(0.9, 0.62, 1.6)],
+		[Vector3(-0.45, 0.22, 3.05), Vector3(0.9, 0.44, 0.85)], [Vector3(-1.9, 0.675, 2.27), Vector3(1.5, 1.35, 1.15)],
+		[Vector3(2.1, 1.17, 0), Vector3(3.0, 2.34, 2.7)], [Vector3(4.6, 2.0, 0), Vector3(2.4, 1.3, 1.3)], [Vector3(3.9, 0.8, 0), Vector3(1.0, 1.0, 1.2)]],
 	# Vigil of Orrin Stonejaw's spyhole wall (owner idea, Nov 22: peek at the boss through it): the wall block round its
 	# clear hole (20 cm wide, 30 cm high, 0.9-1.2 m up, measured on the model), so you can look and shoot through it,
 	# and the low stand-stone in front.

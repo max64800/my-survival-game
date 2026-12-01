@@ -231,9 +231,21 @@ def wall_pos(rot, line, along):
 	return (line, along) if rot == 1 else (along, line)
 
 
-def wall_piece(x, y, z, rot):
-	"""One 2 m wall piece: sooty brick, now and then cracked and worn."""
-	piece("ruin_wall_worn" if rng.random() < WORN else "wall", x, y, z, rot)
+# Step 6 (Dec 1): the big halls' (7 m+) top rows broken off now and then (their own dice, so the worn walls stay put).
+COLLAPSED = 0.3
+NO_BREAK = {"hoist_shaft", "chain_chasm"}   # (shafts: their walls' tops meet the room above)
+_rng_top = random.Random(11066)
+
+
+def wall_piece(x, y, z, rot, top_row=False, g=""):
+	"""One 2 m wall piece: sooty brick, now and then cracked and worn; a big hall's top row now and then broken off
+	(then True: no half wall goes on it, the rock shows over the break)."""
+	worn = rng.random() < WORN
+	if top_row and g in SP and SP[g][6] >= 7 and g not in NO_BREAK and _rng_top.random() < COLLAPSED:
+		piece("ruin_wall_collapsed", x, y, z, rot)
+		return True
+	piece("ruin_wall_worn" if worn else "wall", x, y, z, rot)
+	return False
 
 
 # The dart wall: the Slag Cellar's north wall at x 80-82 (a tripwire runs south across the cellar from its hole).
@@ -251,6 +263,7 @@ for g, side, line, along, rot, key in rock_edges:
 	if g == "chain_chasm" and side in "we" and BRIDGE_Z[0] <= along < BRIDGE_Z[1]:
 		h = int(-fy)   # (under the bridge's ends: the pit's wall stops at the bridge's floor)
 	rows = h // 2
+	broke = False
 	for r in range(rows):
 		y = fy + 2.0 * r
 		if r == 0 and (g, side, line, along) in DART:
@@ -259,8 +272,8 @@ for g, side, line, along, rot, key in rock_edges:
 			prop("dungeon/trap_push_wall_brick.glb", x, y, z, yaw, role="trap",
 				label="Push wall (it shoves you into the trough)" if along == 31.0 else "")
 		else:
-			wall_piece(x, y, z, rot)
-	if h % 2:
+			broke = wall_piece(x, y, z, rot, r == rows - 1 and r > 0, g)
+	if h % 2 and not broke:
 		piece("half_wall", x, fy + 2.0 * rows, z, rot)
 	# A lamp on about every eighth wall of a lit room (the dark places get none: your lantern).
 	n = torch_every.get(g, 0)
@@ -383,7 +396,7 @@ for z, ph in ((60.0, 0.0), (65.0, 1.7)):
 		label="Swinging anvil (shoot its chain)" if ph == 0.0 else "")
 
 # 2 Yard: Bone Rots among the old carts; bear jaws in the dust.
-for x, z, yaw in [(55.0, 73.0, 30.0), (65.0, 72.4, 200.0), (55.6, 80.0, 150.0), (66.0, 79.0, 250.0)]:
+for x, z, yaw in [(55.0, 73.0, 30.0), (62.0, 72.6, 200.0), (55.6, 80.0, 150.0), (66.0, 79.0, 250.0)]:
 	creature("tunnel_rat", x, z, yaw)
 prop("dungeon/trap_bear_jaws.glb", 57.4, F - 0.01, 76.2, 40.0, role="trap", label="Bear jaws (a rusty glint in the dust)")
 prop("dungeon/trap_bear_jaws.glb", 62.8, F - 0.01, 73.6, 160.0, role="trap")
@@ -396,13 +409,18 @@ chest("chest_small", 45.0, 77.0, 270.0, "Buried chest (under the loose stone)", 
 for x, z, yaw in [(72.4, 73.6, 120.0), (76.4, 78.4, 250.0), (75.6, 74.0, 200.0)]:
 	creature("lost_miner", x, z, yaw)
 chest("chest_small", 71.0, 79.0, 90.0, "Toolroom chest")
-chest("chest_small", 81.0, 76.0, 270.0, "Smithy nook chest")
+chest("chest_small", 81.0, 77.0, 270.0, "Smithy nook chest")
 
-# 6 Great Anvil Hall: Hollow Miners and Slag Throwers round the broken giant anvil (the anvil itself: step 6).
+# 6 Great Anvil Hall: the broken giant anvil in the middle (step 6, owner Dec 1: "huge, climbable"; 10 m long, its two
+# halves 2.5 m and ~2.3 m high, a rubble step and a fallen chunk up its south side: DungeonBuild.BOXES). The ways
+# through the hall go round it. Hollow Miners round it, the Slag Throwers up on its two halves.
+ANVIL = (59.5, 45.5)
+ANVIL_TOP = {"heel": (-2.6, 2.5), "horn": (2.0, 2.33)}   # (x from the anvil's middle, top over the floor)
+prop("decor/hw_giant_anvil.glb", ANVIL[0], 0.25, ANVIL[1], 0.0, label="The broken giant anvil")
 for x, z, yaw in [(54.0, 40.0, 30.0), (66.0, 40.0, 210.0), (60.0, 51.0, 180.0)]:
 	creature("lost_miner", x, z, yaw)
-for x, z, yaw in [(56.0, 46.0, 120.0), (64.0, 46.0, 240.0)]:
-	creature("slag_thrower", x, z, yaw)
+for half, yaw in (("heel", 160.0), ("horn", 200.0)):
+	creature("slag_thrower", ANVIL[0] + ANVIL_TOP[half][0], ANVIL[1] - 0.3, yaw, up=0.25 + ANVIL_TOP[half][1])
 
 # The King's Guards (F985, owner Nov 30): old armour on display, standing still until you come close. Two flank the
 # round gate to the Press Hall (gate: x 58-62 on the north wall), facing into the hall, off the way through.
@@ -455,9 +473,9 @@ for z in (29.0, 31.0, 33.0, 35.0, 37.0):
 prop("dungeon/trap_spiked_flail.glb", 24.0, G, 20.0, 0.0, role="trap", label="Spiked flail (shoot its chain)")
 
 # 8 Gearworks: Bone Rots and Rune Callers among the broken gears.
-for x, z, yaw in [(22.0, 42.4, 60.0), (29.0, 50.0, 230.0), (24.0, 49.0, 150.0)]:
+for x, z, yaw in [(22.0, 42.4, 60.0), (26.0, 47.6, 230.0), (23.0, 47.4, 150.0)]:
 	creature("tunnel_rat", x, z, yaw, floor=UP)
-for x, z, yaw in [(27.0, 43.0, 200.0), (30.0, 46.4, 270.0)]:
+for x, z, yaw in [(28.4, 43.4, 200.0), (30.0, 46.4, 270.0)]:
 	creature("rune_caller", x, z, yaw, floor=UP)
 
 # 11 Oil Store: Bone Rots among the oil jars; 12 the Oil Vault behind its cracked west wall.
@@ -537,7 +555,9 @@ chest("chest_copper", 41.0, 74.0, 270.0, "The Master's chest (always)", True, "b
 LS = SP["hoist_shaft"]
 LIFT = {"pos": [(LS[1] + LS[3]) / 2.0, LS[5], (LS[2] + LS[4]) / 2.0], "rise": float(LIFT_SHAFT_H), "size": LS[3] - LS[1]}
 
-# --- 4b. Decor from the catalogue: none yet (the works' look is step 6). The checks still run on what is there. ---
+# --- 4b. Decor from the catalogue (step 6, Dec 1: grand but wrecked): the works' machines, racks and boards where the
+# catalogue puts them (DECOR-CATALOG.md, hw_), the wrecked giants (dungeon_hammerfall_wreck.py). Nothing in the
+# Masterwork Hall (the Master's leap and shock ring need all of it) or on the paths and stairs. ---
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import decor  # noqa: E402
 import junk  # noqa: E402
@@ -549,7 +569,66 @@ def _d(n):
 	return "decor/%s.glb" % n
 
 
-DECOR = []
+
+W = decor.wall
+DECOR = [
+	# 1 Works Gate (x 52-68, z 84-96): the shift board and the shift whistle on the east wall (the hoist gate is west).
+	("hw_shift_board", "works_gate", W(_d("hw_shift_board"), "e", 68, 93.8), 0.5),
+	("hw_signal_whistle", "works_gate", W(_d("hw_signal_whistle"), "e", 68, 87.0)),
+	# 2 Yard (x 52-68, z 70-82): the chain hoist on the north wall (no room for its snapped chain: walk lines), a hook rail, the
+	# ingot cart and the ingot pallet on the east wall, the derailed cart in the south-west corner, plate on skids.
+	("hw_chain_hoist", "yard", W(_d("hw_chain_hoist"), "n", 70, 65.6)),
+	("hw_chain_hook_wall", "yard", W(_d("hw_chain_hook_wall"), "n", 70, 54.6), 0.4),
+	("hw_ingot_cart", "yard", W(_d("hw_ingot_cart"), "e", 68, 80.6)),
+	("hw_ingot_stack", "yard", W(_d("hw_ingot_stack"), "e", 68, 72.0)),
+	("hw_derailed_cart", "yard", decor.corner(_d("hw_derailed_cart"), "s", 82, "w", 52)),
+	("hw_plate_stack", "yard", W(_d("hw_plate_stack"), "s", 82, 65.6)),
+	# 3 Clerk's Office (x 42-50, z 72-80): the shift board on the west wall.
+	("hw_shift_board", "clerks_office", W(_d("hw_shift_board"), "w", 42, 77.6), 0.5),
+	# 4 Toolroom (x 70-78, z 72-80): the parts rack on the back wall, the tool board and the spare shaft opposite.
+	("hw_parts_rack", "toolroom", W(_d("hw_parts_rack"), "n", 72, 74.4)),
+	("hw_tool_board", "toolroom", W(_d("hw_tool_board"), "s", 80, 73.4), 0.4),
+	("hw_spare_shaft", "toolroom", W(_d("hw_spare_shaft"), "n", 72, 76.8)),
+	# 30 Smithy Nook (x 78-82, z 74-78): the rivet brazier in the back corner.
+	("hw_rivet_brazier", "smithy_nook", decor.corner(_d("hw_rivet_brazier"), "n", 74, "e", 82)),
+	# 6 Great Anvil Hall (x 48-72, z 34-56): the giant anvil in the middle (a prop of its own, below), the trip hammer on
+	# the west wall and the jammed one on the east wall, the hammer heads on the west wall, the sunk gear in the south-east
+	# corner.
+	("hw_trip_hammer", "great_anvil_hall", W(_d("hw_trip_hammer"), "w", 48, 52.4)),
+	("hw_jammed_hammer", "great_anvil_hall", W(_d("hw_jammed_hammer"), "e", 72, 39.5)),
+	("hw_hammer_head_rack", "great_anvil_hall", W(_d("hw_hammer_head_rack"), "w", 48, 39.0), 0.4),
+	("hw_giant_gear_sunk", "great_anvil_hall", decor.mid(_d("hw_giant_gear_sunk"), 68.8, 53.0, 200.0)),
+	# 8 Gearworks (x 20-32, z 40-52, up): the leaning giant gear on the south wall, the fallen one flat on the floor beside
+	# it, the gear train in the south-west corner, the signal levers by the way in from the Gear Walk.
+	("hw_giant_gear_leaning", "gearworks", W(_d("hw_giant_gear_leaning"), "s", 52, 25.0)),
+	("hw_giant_gear_fallen", "gearworks", decor.mid(_d("hw_giant_gear_fallen"), 28.8, 49.2, 15.0)),
+	("hw_gear_train", "gearworks", decor.corner(_d("hw_gear_train"), "s", 52, "w", 20)),
+	("hw_signal_lever_wall", "gearworks", W(_d("hw_signal_lever_wall"), "n", 40, 27.4), 0.2),
+	# 10 Gearmaster's Loft (x 32-44, z 10-22): spare gears on the back wall.
+	("hw_gear_wall", "gearmasters_loft", W(_d("hw_gear_wall"), "n", 10, 36.0), 0.2),
+	# 9 Belt Walk (x 18-30, z 14-26): the belt drum board on the west wall, well outside the flail's ring.
+	("hw_belt_pulley_wall", "belt_walk", W(_d("hw_belt_pulley_wall"), "w", 18, 16.0), 0.1),
+	# 11 Oil Store (x 10-18, z 42-50): the grease shelf on the north wall (the cracked wall is west).
+	("hw_grease_shelf", "oil_store", W(_d("hw_grease_shelf"), "n", 42, 14.0), 0.4),
+	# 20 Press Hall (x 52-68, z 18-32): the overseer's platform and the line shaft on the north wall behind the press,
+	# hammer heads on the west wall on the near side.
+	("hw_overseer_platform", "press_hall", W(_d("hw_overseer_platform"), "n", 18, 54.6)),
+	("hw_line_shaft", "press_hall", W(_d("hw_line_shaft"), "n", 18, 64.0)),
+	("hw_hammer_head_rack", "press_hall", W(_d("hw_hammer_head_rack"), "e", 68, 30.0), 0.4),
+	# 21 Proving Ground (x 34-50, z 16-32): plate anvils in a row along the north side, the shears at its end, plate.
+	("hw_plate_anvil", "proving_ground", decor.mid(_d("hw_plate_anvil"), 36.0, 18.4, 10.0)),
+	("hw_plate_anvil", "proving_ground", decor.mid(_d("hw_plate_anvil"), 41.6, 18.2, -8.0)),
+	("hw_plate_shears", "proving_ground", W(_d("hw_plate_shears"), "e", 50, 18.4)),
+	("hw_plate_stack", "proving_ground", W(_d("hw_plate_stack"), "s", 32, 42.0)),
+	# 25 Pattern Room (x 12-24, z 6-18): the broken cog on its trestle by the west wall.
+	("hw_broken_cog", "pattern_room", W(_d("hw_broken_cog"), "w", 12, 14.5)),
+	# 14 Furnace Undercroft (x 88-100, z 36-52, under): the dry water wheel, the sluice and the flume on the back wall.
+	("hw_wheel_trough", "furnace_undercroft", W(_d("hw_wheel_trough"), "e", 100, 42.6)),
+	("hw_sluice_gate", "furnace_undercroft", W(_d("hw_sluice_gate"), "e", 100, 44.9)),
+	("hw_flume_trough", "furnace_undercroft", W(_d("hw_flume_trough"), "e", 100, 46.6)),
+	# 31 Masterwork Treasury (x 32-42, z 68-78): an ingot pallet on the side wall.
+	("hw_ingot_stack", "masterwork_treasury", W(_d("hw_ingot_stack"), "n", 68, 39.6)),
+]
 
 
 def _plvl(p):
