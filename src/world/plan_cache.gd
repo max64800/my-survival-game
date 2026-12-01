@@ -19,8 +19,10 @@ static var _lock := Mutex.new()
 
 
 ## The saved plan `name` for this cave, or make it with `make` (and save it). `code` = the planner's own script path.
-static func get_or_make(name: String, maker: CaveMaker, code: String, make: Callable) -> Variant:
-	if not enabled:
+## `always` = use the file even while tests switch the cache off (a plan so slow that every test world would wait
+## minutes for it; the code fingerprint still makes it plan fresh whenever its code changes).
+static func get_or_make(name: String, maker: CaveMaker, code: String, make: Callable, always := false) -> Variant:
+	if not enabled and not always:
 		return make.call()
 	var path := _path(name, maker, code)
 	if FileAccess.file_exists(path):

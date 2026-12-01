@@ -20,7 +20,7 @@ extends RefCounted
 ##   1 = the first caves: 400 m areas (Mossy x -200…200, Jungle x 220…620), squashed balls and tubes.
 ##   2 = real-shaped caves: 800 m areas (Mossy x -400…400, Jungle x 420…1220), about 4x the rooms,
 ##       passages and halls shaped the way water shapes real caves (see "layout 2" below).
-const LAYOUT_LATEST := 20
+const LAYOUT_LATEST := 21
 ## What brand-new worlds get. Layout 2: the real-shaped caves (F211 step 1, OK'd by the owner Nov 17). Layout 3: the
 ## same plus tall/wide/joined caverns and cliff exits with ledge paths (F230, F231). Old saves keep the layout they were
 ## made with; robots can try older caves with "-- layout=1" or "-- layout=2". Layout 4: the same plus a huge first
@@ -51,7 +51,10 @@ const LAYOUT_LATEST := 20
 ## cavern, 12 caverns for the 12 named ruins (one each), 11 dungeon caves, the Great Hall, the 2 Copper Deeps and 10
 ## camps and nests (no empty caves, no plain small "ruin" rooms). Every rune shrine is open on a tunnel; Mossgate Hold's
 ## door is in the first cavern's wall; Hald, the Barrows and Brassgate go live (DungeonMap `since = 20`).
-const LAYOUT_DEFAULT := 20
+## Layout 21: every cave can really be walked to and back (owner, Dec 1, F989: "I had to go through walls"): the cave
+## walker (CaveWalk) walks the real floor and digs a sloped old mineshaft wherever a cave is cut off. Also more
+## mineshafts and ladder shafts (F991) and a smoother floor along the old path (F990).
+const LAYOUT_DEFAULT := 21
 ## The dungeon test world (owner, Nov 20: "do not build any caves at all, the way in should be a small cave like where
 ## you spawn"): one small cave with Mossgate Hold behind its wall, nothing else. A layout number of its own (higher
 ## than every real one, so every "layout 14 or later" rule holds), so saves, friends and the planning caches keep it
@@ -280,7 +283,14 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 	_plan_shafts()  # (layout 20, F983: after everything built is known, so they keep off it; own dice)
 	if made_layout >= 2:
 		_plan_trail()  # after everything built is known, so it keeps off it (uses no dice: nothing moves)
+		if made_layout >= 21 and made_layout < DUNGEON_ONLY and not trail.is_empty():
+			_smooth_trail = true  # (F990: a calm floor along the path from here on)
+			_corner_cache.clear()
+	if made_layout >= 21 and made_layout < DUNGEON_ONLY:
+		_plan_walkfix()  # (F989: last of the shape, after the path's calm floor, so the walk sees the real cave)
+	if made_layout >= 2:
 		_plan_landmarks()  # (layout 20, F970: the beacons beside the path; nothing may grow on them)
+		_plan_mine_fires()  # (layout 21, F992: Fire Bowls by the mineshafts' openings; nothing may grow on them)
 		_plan_signposts()  # (F970 part 2: the old wayposts at the path's forks; after the beacons, so they keep apart)
 		_plan_breadcrumbs()  # (F752: a glowing rune or crystal about every 40 m of path; after beacons and wayposts)
 
@@ -395,7 +405,6 @@ func _make_ruin_only(e: Dictionary) -> void:
 			low = minf(low, find_floor(mid.x + (sx - 2) * h / 2.0, mid.z + (sz - 2) * h / 2.0, c.y).y)
 	var spot := {room = 0, pos = Vector3(mid.x, low - 0.05, mid.z), turn = 0}
 	set(String(e.key) + "_spot", spot)
-	reserve(spot.pos - Vector3(0.0, 6.0, 0.0), float(e.half) + 3.0, float(e.cave.y) * 2.0 + 6.0)  # plants keep off it (photo runs grow them)
 	var front := find_floor(0.0, float(e.cave.z) * 0.55, c.y)
 	spawn_point = front + Vector3.UP * 1.0
 	cavern_spawn = spawn_point
@@ -449,10 +458,14 @@ var trail := PackedVector3Array()  ## floor spots along the old path, about 1.5 
 var trail_along := PackedVector3Array()  ## which way the path runs at each spot (flat)
 var trail_roads := PackedVector3Array()  ## the path's straight stretches, end to end in pairs (OldTrail.plan: roads)
 var _trail_grid := {}  ## Vector2i (4 m square) -> PackedInt32Array of spots
+const TRAIL_SMOOTH := 4.0  ## layout 21 (F990): within this far (flat) of the path, the floor's rock noise fades out...
+const TRAIL_CALM := 0.2  ## ...down to this much of it on the path itself
+var _smooth_trail := false  ## (switched on once the path is planned: it's planned on the old, rough floor)
 
 
 var landmarks: Array[Dictionary] = []  ## layout 20 (F970): the landmark beacons beside the old path (Landmarks.plan)
 var signposts: Array[Dictionary] = []  ## F970 part 2: the old wayposts at the forks (Signposts.plan)
+var mine_fires: Array[Dictionary] = []  ## layout 21 (F992): the Fire Bowls by the mineshafts (Landmarks.plan_mine_fires)
 var breadcrumbs: Array[Dictionary] = []  ## F752: the glowing runes and crystals along the old path (Breadcrumbs.plan)
 
 
@@ -460,6 +473,12 @@ func _plan_breadcrumbs() -> void:
 	breadcrumbs = Breadcrumbs.plan(self)
 	for c in breadcrumbs:  # (nothing grows on them: a rune's bit of wall, a crystal's spot)
 		reserve(c.pos - Vector3.UP * (0.8 if c.kind == "rune" else 0.0), Breadcrumbs.CRYSTAL_R + 0.15, 1.6)
+
+
+func _plan_mine_fires() -> void:
+	mine_fires = Landmarks.plan_mine_fires(self)
+	for s in mine_fires:
+		reserve(s.pos, Landmarks.BOWL_R + 0.4, 3.0)
 
 
 func _plan_signposts() -> void:
@@ -621,6 +640,18 @@ func _reserve_tower() -> void:
 		_take_ruin_room(smeltery_spot)  # (layout 20: no other ruin in its cave, F971)
 		if not smeltery_spot.is_empty():
 			reserve(smeltery_spot.pos, RuinSmeltery.REACH + 3.0, RuinSmeltery.HEIGHT + 2.0)
+	# Brickcrown Keep (owner, Nov 25, F895): the keep's back and its courtyard dug into a tall cavern's rock (after the
+	# Smeltery, whose cavern it leaves alone). No spot clear of the columns: like the Twin Gate.
+	if not RuinTower.load_plan(RuinBrickcrown.PLAN_PATH).is_empty():
+		brickcrown_spot = RuinBrickcrown.pick(self)
+		if brickcrown_spot.is_empty():
+			brickcrown_spot = RuinBrickcrown.pick(self, true)
+			if not brickcrown_spot.is_empty():
+				for i in RuinBrickcrown.columns_in(self, brickcrown_spot):
+					_cols[i] = Vector4(1.0e7, 1.0e7, _cols[i].z, _cols[i].w)
+		_take_ruin_room(brickcrown_spot)  # (layout 20: no other ruin in its cave, F971)
+		if not brickcrown_spot.is_empty():
+			reserve(brickcrown_spot.pos - Vector3(0, 1.0, 0), RuinBrickcrown.REACH + 3.0, RuinBrickcrown.HEIGHT + 3.0)  # (its dip goes 2.25 m down)
 	# The Mine-head Works (owner, Nov 25, F899): its back in a wide cavern's rock, its shaft 8 m down (after Brickcrown,
 	# whose cavern it leaves alone). No spot clear of the columns: like the Twin Gate.
 	if not RuinTower.load_plan(RuinMinehead.PLAN_PATH).is_empty():
@@ -1647,11 +1678,13 @@ const KIND_BUMPS := [1.0, 0.3, 0.3, 0.4, 0.25, 0.12, 0.1]
 const LOW_CEIL := 3.4  ## clear height of a low passage before the rock detail (the dwarf is 1.35 m)
 ## Mineshafts (owner, Nov 29, F983): about 1 in 4 room-to-room tunnels, each picked with its own dice (nothing moves).
 const MINE_SHARE := 0.28
+const MINE_SHARE_V21 := 0.42  ## layout 21 (owner, Dec 1, F991: "I want more mine shafts, even sloped down")
 const MINE_HALF := 1.9  ## half the floor's width (the timber posts stand 1.55 m out: MineshaftField)
 const MINE_CEIL := 3.4  ## clear height
 const SHAFT_HALF := 1.0  ## a ladder shaft is 2 x 2 m
 const MINE_BLEND := 0.8  ## m: how softly mineshaft pieces join each other (rooms still blend BLEND)
 const SHAFTS_PER_BIOME := 2
+const SHAFTS_PER_BIOME_V21 := 4
 var mine_runs: Array[Vector3i] = []  ## each mineshaft: (first piece, one past its last piece, its run number) in `segments`
 var passages_dug := 0  ## room-to-room tunnels dug (the mineshafts' share is out of these)
 var mine_rooms: Array[Vector2i] = []  ## the two rooms each mineshaft joins
@@ -2312,7 +2345,7 @@ func _dig_passage(rng: RandomNumberGenerator, i: int, j: int, cx: float) -> void
 				sg.h = rng.randf_range(5.0, 8.0) if level else rng.randf_range(2.6, 3.2)
 	# Mineshafts (F983): own dice per tunnel, after every roll above, so the tunnel keeps its path and nothing moves.
 	passages_dug += 1
-	if made_layout >= 20 and _hash01(Vector3i(mini(i, j), maxi(i, j), 9830)) < MINE_SHARE:
+	if made_layout >= 20 and _hash01(Vector3i(mini(i, j), maxi(i, j), 9830)) < (MINE_SHARE_V21 if made_layout >= 21 else MINE_SHARE):
 		for k in range(s0, segments.size()):
 			segments[k].k = MINE
 		mine_runs.append(Vector3i(s0, segments.size(), mine_runs.size()))
@@ -2468,6 +2501,12 @@ func _sdf_with_v2(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Ar
 			scale = minf(scale, lerpf(1.0, sh.y, clampf(1.0 - maxf(sh.x, 0.0) / 3.0, 0.0, 1.0)))
 	if dm < 1e8:
 		d = _smin(d, dm, BLEND)
+	if _smooth_trail and d > -6.5 and d < 6.5:
+		# Layout 21 (owner, Dec 1, F990: "smooth where the white path is, so it's easier to walk"): the rock noise
+		# fades out along the old path, so its floor is a calm worn walkway and only the walls beside it stay rough.
+		var td := _trail_dist2(p, TRAIL_SMOOTH)
+		if td < INF:
+			scale *= lerpf(TRAIL_CALM, 1.0, clampf((sqrt(td) - TRAIL_HALF - 0.5) / (TRAIL_SMOOTH - TRAIL_HALF - 0.5), 0.0, 1.0))
 	if not _cols.is_empty():
 		d = _with_columns(p, d)
 	if not _bridges.is_empty():
@@ -2774,12 +2813,13 @@ func _plan_shafts() -> void:
 	var nat := segments.size()
 	var added := false
 	for k in tops:
-		if shafts.size() >= SHAFTS_PER_BIOME * 2:
+		var per := SHAFTS_PER_BIOME_V21 if made_layout >= 21 else SHAFTS_PER_BIOME
+		if shafts.size() >= per * 2:
 			break
 		var sg: Dictionary = segments[k]
 		var u: Vector3 = (sg.a + sg.b) * 0.5
 		var biome := biome_at(u)
-		if int(per_biome.get(biome, 0)) >= SHAFTS_PER_BIOME:
+		if int(per_biome.get(biome, 0)) >= per:
 			continue
 		var top_floor := u.y - float(sg.r) * 0.6
 		var best := -1
@@ -2851,6 +2891,19 @@ func _shaft_fits(u: Vector3, top_floor: float, l: Vector3, bot_floor: float) -> 
 
 
 var _seg_run := {}  ## MINE / SHAFT piece -> its mine run number (-1 for a shaft)
+var walkfix_pieces: Array = []  ## layout 21 (F989): the mineshafts the cave walker dug, [[a, b], ...]
+
+
+## Layout 21 (owner, Dec 1, F989): the cave walker digs a sloped mineshaft to every cave you can't walk to and back
+## from. Slow (a minute or two), so it's saved even in tests (PlanCache `always`).
+func _plan_walkfix() -> void:
+	var ran := [false]
+	var got: Array = PlanCache.get_or_make("walkfix", self, "res://src/world/cave_walk.gd", func() -> Array:
+		ran[0] = true
+		return CaveWalk.repair(self), true)
+	walkfix_pieces = got
+	if not ran[0]:
+		CaveWalk.apply(self, got)
 
 
 func _index_mines() -> void:
