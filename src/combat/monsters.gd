@@ -32,7 +32,7 @@ static var LIST := {
 	# again; easy (one heavy or two light sword hits each), they drop the wing leather that tans into leather armour.
 	"cave_bat": {name = "Cave Bat", turns_in_place = true, turn_speed = 3.2, weaves = true, ragdoll = {hop = 0.4, spin = 6.0}, statue_hits = 1, size = 1.0, hp = 20, armor = 0, stun = 35, slash = 1.0, blunt = 1.0, pierce = 1.25,
 		fire = 0.0, frost = 0.0, poison = 0.0, walk = 3.0, run = 6.5, pack = [5, 10], xp = 4, leader = "Bat Matriarch", leader_chance = 0.15,
-		color = Color(0.3, 0.26, 0.28), shape = "cave_bat", flap_sound = "bat_flap", flies = true, swoops = true, roosts = true, sleeps = true,
+		color = Color(0.3, 0.26, 0.28), shape = "cave_bat", plain_crest = true, flap_sound = "bat_flap", flies = true, swoops = true, roosts = true, sleeps = true,
 		hit_and_run = true, retreat = 7.0, recover = 1.6,
 		# F419 (owner, Nov 19): carry a light within 25 m of the roost and they wake; they keep attacking until you
 		# leave their cave (they don't give up after 10 s like the others).
@@ -62,7 +62,7 @@ static var LIST := {
 	# then skitters back (hit_and_run). Planned later: webs. One heavy hit or two light ones kill it.
 	"cave_spider": {name = "Cave Spider", turns_in_place = true, turn_speed = 4.0, ragdoll = {hop = 0.5, spin = 2.0}, statue_hits = 2, size = 1.0, hp = 30, armor = 0, stun = 13, slash = 1.0, blunt = 1.0, pierce = 1.0,
 		fire = 0.0, frost = 0.0, poison = 0.0, walk = 2.2, run = 5.5, pack = [3, 5], xp = 6, leader = "Spider Broodmother", leader_chance = 0.15,
-		color = Color(0.25, 0.22, 0.2), shape = "cave_spider", climbs = "all", wall_runner = true, ambush = true, hit_and_run = true, retreat = 4.0, recover = 1.2,
+		color = Color(0.25, 0.22, 0.2), shape = "cave_spider", plain_crest = true, climbs = "all", wall_runner = true, ambush = true, hit_and_run = true, retreat = 4.0, recover = 1.2,
 		attacks = [{name = "Bite", warn_sound = "warn_spider", tell = 0.5, damage = 7, type = "pierce", reach = 1.5, parry = "any", buildup = {poison = 34}},
 			{name = "Pounce", warn_sound = "warn_spider", tell = 0.8, damage = 11, type = "pierce", reach = 5.0, parry = "any", lunge = true, pounce = true, buildup = {poison = 34}}],
 		drops = [["bug_meat", 1, 1.0], ["bug_meat", 1, 0.4], ["spider_silk", 1, 0.7], ["spider_silk", 1, 0.35], ["venom_sac", 1, 0.3]]},

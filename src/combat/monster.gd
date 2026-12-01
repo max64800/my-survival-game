@@ -149,7 +149,8 @@ func _ready() -> void:
 		if not data.get("statue", false):  # (a King's Guard statue faces the way the dungeon set him up: its yaw)
 			model.rotation.y = fposmod(float(uid) * 2.39996, TAU)  # (each lies its own way: owner, Nov 20, "all the same direction")
 		rig.lie()  # scattered on the floor until someone comes near (F462)
-	if variant != "":
+	if variant != "" and not data.get("plain_crest", false):
+		# (plain_crest: spiders and bats wear none, owner Dec 1, F1029: "they don't need them, remove")
 		# Crystal variants: glowing crystals on the back that light up the cave around them
 		# (creatures made from the approved pictures already wear their variant's look).
 		var vc: Color = Monsters.VARIANTS[variant].color

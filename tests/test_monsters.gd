@@ -1593,6 +1593,30 @@ func test_crest_crystals_sit_on_the_back() -> void:
 		m.free()
 
 
+## F1029 (owner, Dec 1, after F961): "some spiders and bats have little glowing bits on them; they don't need them:
+## remove". A crested spider or bat wears no crystals and no coloured light (it is still stronger and drops its crystal);
+## a crested beetle keeps them.
+func test_crested_spiders_and_bats_have_no_glow() -> void:
+	await _setup()
+	for kind in ["cave_spider", "cave_bat", "rock_beetle"]:
+		var uid: int = auth.monsters._next_uid
+		var p := world.maker.find_floor(player.global_position.x + 3.0, player.global_position.z, player.global_position.y + 2.0)
+		auth.monsters._ev_spawn(uid, kind, p + Vector3.UP * 0.3, false, 0, "violet")
+		var m := auth.monsters.get_monster(uid)
+		var lights := m.find_children("*", "OmniLight3D", true, false).size()
+		var glow := 0
+		for mi: MeshInstance3D in m.model.find_children("*", "MeshInstance3D", true, false):
+			var mat := mi.material_override as StandardMaterial3D
+			if mat and mat.emission_enabled and mat.emission.is_equal_approx(Monsters.VARIANTS.violet.color):
+				glow += 1
+		if kind == "rock_beetle":
+			check(lights > 0 and glow > 0, "a crested beetle keeps its crystals (%d) and light (%d)" % [glow, lights])
+		else:
+			check(lights == 0 and glow == 0, "a crested %s: no crystals (%d) and no light (%d)" % [kind, glow, lights])
+		check_near(m.hp, Monsters.max_hp(kind, false, "violet"), 0.01, "%s: still a crested one's health" % kind)
+	_teardown()
+
+
 ## F967 (owner, Nov 28): "beetles get stuck on a rock instead of going over it". A knee-high rock between a beetle and
 ## you: it steps up over it and reaches you; a tall one it climbs over.
 func test_beetle_goes_over_a_rock() -> void:
