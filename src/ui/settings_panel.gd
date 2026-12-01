@@ -95,17 +95,33 @@ func _ready() -> void:
 	UiKit.divider(v)
 	_build_controls(v)
 	v = _pages.gameplay
-	# Camera shake (F695, owner Nov 22): some people get dizzy from it, so it can be turned down or off.
-	var shake_row := _row(v, "Camera shake")
-	var sh := UiKit.slider(HSlider.new())
-	sh.name = "CameraShake"
-	sh.min_value = 0
-	sh.max_value = 100
-	sh.step = 10
-	sh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sh.set_value_no_signal(SoundSettings.camera_shake * 100.0)
-	sh.value_changed.connect(func(x: float): SoundSettings.set_camera_shake(x / 100.0))
-	shake_row.add_child(sh)
+	# F762 Comfort (owner, Dec 2): for players who feel sick from moving cameras. Each player's own, on this computer.
+	UiKit.label(v, "Comfort", 20, UiKit.AMBER)
+	var sliders := {}  # name -> [slider, how to read its saved value]
+	for e in [["View width", "Fov", 60, 100, 2, func(): return SoundSettings.fov, func(x: float): SoundSettings.set_fov(x)],
+			["Camera shake", "CameraShake", 0, 100, 10, func(): return SoundSettings.camera_shake * 100.0,  # (F695)
+				func(x: float): SoundSettings.set_camera_shake(x / 100.0)],
+			["Brightness", "Brightness", 60, 160, 5, func(): return SoundSettings.brightness * 100.0,
+				func(x: float): SoundSettings.set_brightness(x / 100.0)]]:
+		var sl := UiKit.slider(HSlider.new())
+		sl.name = e[1]
+		sl.min_value = e[2]
+		sl.max_value = e[3]
+		sl.step = e[4]
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sl.set_value_no_signal(e[5].call())
+		sl.value_changed.connect(e[6])
+		_row(v, e[0]).add_child(sl)
+		sliders[e[1]] = [sl, e[5]]
+	var bob := CheckButton.new()
+	bob.name = "HeadBob"
+	bob.text = "Head bob (the camera dips a little with each step)"
+	bob.focus_mode = Control.FOCUS_NONE
+	bob.add_theme_color_override("font_color", UiKit.TEXT)
+	bob.set_pressed_no_signal(SoundSettings.head_bob)
+	bob.toggled.connect(func(on: bool): SoundSettings.set_head_bob(on))
+	v.add_child(bob)
+	UiKit.divider(v)
 	var hints := CheckButton.new()  # F870: the first-time picture cards (the Notes in J fill up either way)
 	hints.name = "Hints"
 	hints.text = "Hints and cards"
@@ -170,7 +186,10 @@ func _ready() -> void:
 			vol.set_value_no_signal(SoundSettings.volume * 100.0)
 			mute.set_pressed_no_signal(SoundSettings.muted)
 			ms.set_value_no_signal(Controls.mouse_scale * 100.0)
-			sh.set_value_no_signal(SoundSettings.camera_shake * 100.0)
+			for k in sliders:
+				sliders[k][0].set_value_no_signal(sliders[k][1].call())
+			bob.set_pressed_no_signal(SoundSettings.head_bob)
+			_show_keys()
 			hints.set_pressed_no_signal(FirstCards.hints_on)
 			show_gfx.call())
 	show_tab(tab)
@@ -186,19 +205,26 @@ func show_tab(which: String) -> void:
 		b.modulate = Color.WHITE if k == which else Color(0.78, 0.78, 0.78)
 
 
-## F870 (owner, Nov 25: "the screen is all over the place"): the controls list lives only here, not on the game screen.
-const CONTROLS := [
-	["W A S D", "walk"], ["Shift", "run"], ["Space", "jump"], ["Ctrl", "dodge roll"], ["Mouse", "look"],
-	["Left click", "dig, harvest, attack"], ["Right click", "eat, place, block"], ["E", "use, open, pick up"],
-	["1 - 9", "hotbar"], ["Wheel", "zoom"], ["F", "draw / put away weapon"],
-	["Hold L", "refill the lantern"], ["L", "put the lantern away / out"],
-	["Tab", "bag + crafting"], ["K", "skills"], ["J", "notes"], ["M", "map"], ["B", "build menu (hammer)"],
-	["V", "blueprints (hammer)"], ["Q", "turn piece (hammer)"], ["Q  R  T", "abilities (drag them on in K)"],
-	["F5", "quick save"], ["Esc", "pause"],
-]
+## F759: the key list. Click a key's button, then press the new key or mouse button (Esc = never mind).
+var _key_buttons := {}  ## action -> its button
+var _waiting := ""  ## the action waiting for a new key ("" = none)
 
 
 func _build_controls(parent: Node) -> void:
+	var top := HBoxContainer.new()
+	parent.add_child(top)
+	var tip := UiKit.label(top, "Click a key, then press the new one. Hotbar 1-9 and Esc stay as they are.", 14, UiKit.DIM)
+	tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var reset := UiKit.dark_button(Button.new(), 16)
+	reset.name = "ResetKeys"
+	reset.text = "Reset to default"
+	reset.focus_mode = Control.FOCUS_NONE
+	reset.pressed.connect(func():
+		_waiting = ""
+		Controls.reset_keys()
+		_show_keys())
+	top.add_child(reset)
 	var scroll := ScrollContainer.new()  # (F876: big and easy to read; scrolls if the screen is small)
 	scroll.name = "ControlsList"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -210,15 +236,43 @@ func _build_controls(parent: Node) -> void:
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 5)
 	scroll.add_child(grid)
-	var half := ceili(CONTROLS.size() / 2.0)
+	var list: Array = Controls.REMAP
+	var half := ceili(list.size() / 2.0)
 	for i in half:
-		for row in [CONTROLS[i], CONTROLS[i + half] if i + half < CONTROLS.size() else []]:
+		for row in [list[i], list[i + half] if i + half < list.size() else []]:
 			if row.is_empty():
 				continue
-			var key := UiKit.label(grid, row[0], 18, UiKit.AMBER)
-			key.custom_minimum_size.x = 100
-			var what := UiKit.label(grid, row[1], 17, UiKit.TEXT)
-			what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var b := UiKit.dark_button(Button.new(), 16)
+			b.name = "Key_" + row[0]
+			b.focus_mode = Control.FOCUS_NONE
+			b.custom_minimum_size = Vector2(110, 30)
+			var action: String = row[0]
+			b.pressed.connect(func():
+				_waiting = action
+				_show_keys())
+			grid.add_child(b)
+			_key_buttons[action] = b
+			UiKit.label(grid, row[1], 15, UiKit.TEXT).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_show_keys()
+
+
+func _show_keys() -> void:
+	for a in _key_buttons:
+		_key_buttons[a].text = "press a key…" if a == _waiting else Controls.key_name(a)
+
+
+## While a key button waits, the next key or mouse button press becomes its new key.
+func _input(event: InputEvent) -> void:
+	if _waiting == "" or not is_visible_in_tree() or not event.is_pressed() or event.is_echo():
+		return
+	var code := Controls.code_of(event)
+	if code == 0:
+		return
+	get_viewport().set_input_as_handled()
+	if code != KEY_ESCAPE:
+		Controls.set_key(_waiting, code)
+	_waiting = ""
+	_show_keys()
 
 
 ## A setting's name over its control.

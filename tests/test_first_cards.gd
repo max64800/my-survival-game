@@ -52,8 +52,7 @@ func test_hints_switch() -> void:
 	tree.root.add_child(panel)
 	await tree.process_frame
 	check(panel.find_child("Hints", true, false) is CheckButton, "a Hints and cards switch in Settings")
-	var keys := SettingsPanel.CONTROLS.map(func(r): return r[0])
-	check("J" in keys, "J is in the controls list")
+	check(panel.find_child("Key_toggle_notes", true, false) is Button, "the notes key (J) is in the controls list")
 	panel.free()
 
 

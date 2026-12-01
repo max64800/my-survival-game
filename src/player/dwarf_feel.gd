@@ -41,6 +41,10 @@ const SPRINT_TURN_SPEED := 0.6
 const SPRINT_STOP_GRIP := 12.0
 ## The view widens this many degrees at full sprint (the normal view is 72). Small, so tunnels don't look stretched.
 const SPRINT_WIDER_VIEW := 4.0
+## Head bob (F762): how far the camera rises and dips (metres; gentle) and how fast (one dip about every step:
+## his steps are ~1.3 m apart). The Comfort switch in Settings turns it off.
+const HEAD_BOB := 0.025
+const HEAD_BOB_RATE := 4.8
 ## Sprinting stops while you still have enough energy left for this many dodges, so a dodge is always there.
 const SPRINT_KEEPS_DODGES := 1.0
 ## After sprinting stopped to save that dodge: get this much extra energy back before you can sprint again

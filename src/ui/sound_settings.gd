@@ -13,6 +13,10 @@ static var effects_volume := 1.0  ## F761 sliders, on top of the main volume lik
 static var voice_volume := 1.0
 static var muted := false
 static var camera_shake := 1.0  ## 0 = the camera never shakes, 1 = full (F695, owner Nov 22: a slider for it)
+## F762 Comfort: each player's own (they live in this computer's file, so the host never changes them).
+static var fov := 72.0  ## how wide the camera sees, in degrees (sprinting and the crossbow still change it from here)
+static var head_bob := true  ## the gentle up-and-down of the camera while walking
+static var brightness := 1.0  ## 0.6 = darker .. 1.6 = brighter (the whole picture)
 
 
 ## Reads the saved settings (if any) and applies them. Call once when the game starts.
@@ -26,6 +30,9 @@ static func load_and_apply(path: String = PATH) -> void:
 		muted = bool(cfg.get_value("sound", "muted", muted))
 		Controls.mouse_scale = clampf(float(cfg.get_value("controls", "mouse_scale", Controls.mouse_scale)), 0.25, 3.0)
 		camera_shake = clampf(float(cfg.get_value("controls", "camera_shake", camera_shake)), 0.0, 1.0)
+		fov = clampf(float(cfg.get_value("comfort", "fov", fov)), 60.0, 100.0)
+		head_bob = bool(cfg.get_value("comfort", "head_bob", head_bob))
+		brightness = clampf(float(cfg.get_value("comfort", "brightness", brightness)), 0.6, 1.6)
 	apply()
 
 
@@ -82,6 +89,22 @@ static func set_camera_shake(k: float, path: String = PATH) -> void:
 	save(path)
 
 
+static func set_fov(d: float, path: String = PATH) -> void:
+	fov = clampf(d, 60.0, 100.0)
+	save(path)
+
+
+static func set_head_bob(on: bool, path: String = PATH) -> void:
+	head_bob = on
+	save(path)
+
+
+static func set_brightness(b: float, path: String = PATH) -> void:
+	brightness = clampf(b, 0.6, 1.6)
+	GraphicsSettings.apply_env()
+	save(path)
+
+
 static func save(path: String = PATH) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(path)  # keep any other settings already in the file
@@ -92,4 +115,7 @@ static func save(path: String = PATH) -> void:
 	cfg.set_value("sound", "muted", muted)
 	cfg.set_value("controls", "mouse_scale", Controls.mouse_scale)
 	cfg.set_value("controls", "camera_shake", camera_shake)
+	cfg.set_value("comfort", "fov", fov)
+	cfg.set_value("comfort", "head_bob", head_bob)
+	cfg.set_value("comfort", "brightness", brightness)
 	cfg.save(path)

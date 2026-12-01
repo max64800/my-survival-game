@@ -18,10 +18,11 @@ func test_controls_are_in_the_settings_page() -> void:
 	tree.root.add_child(panel)
 	await tree.process_frame
 	check(panel.find_child("ControlsList", true, false) != null, "a Controls list in Settings")
-	var keys := SettingsPanel.CONTROLS.map(func(r): return r[1])
-	check("refill the lantern" in keys and "skills" in keys and "map" in keys, "it lists the main keys")
+	var keys := Controls.REMAP.map(func(r): return r[0])
+	check("stow_lantern" in keys and "toggle_skills" in keys and "toggle_map" in keys, "it lists the main keys")
+	check(panel.find_child("Key_toggle_map", true, false) is Button, "each key is a button you can change (F759)")
 	panel.free()
-	check_eq(Controls.key_name("refill_lantern"), OS.get_keycode_string(Controls.KEYS.refill_lantern[0]), "the refill key comes from the key list")
+	check_eq(Controls.key_name("refill_lantern"), Controls.key_name("stow_lantern"), "refill is the lantern key, held")
 	check_eq(Controls.key_name("refill_lantern"), "L", "refill is hold L (a tap puts the lantern away)")
 
 

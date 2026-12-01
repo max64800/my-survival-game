@@ -78,3 +78,56 @@ func test_effects_and_voice_volume_are_remembered() -> void:
 	SoundSettings.effects_volume = old_e
 	SoundSettings.voice_volume = old_v
 	SoundSettings.load_and_apply()
+
+
+## F762 Comfort: view width, head bob and brightness are remembered and kept in range.
+func test_comfort_settings_are_remembered() -> void:
+	var old := [SoundSettings.fov, SoundSettings.head_bob, SoundSettings.brightness]
+	SoundSettings.set_fov(90.0, TEST_PATH)
+	SoundSettings.set_head_bob(false, TEST_PATH)
+	SoundSettings.set_brightness(1.3, TEST_PATH)
+	SoundSettings.fov = 72.0
+	SoundSettings.head_bob = true
+	SoundSettings.brightness = 1.0
+	SoundSettings.load_and_apply(TEST_PATH)
+	check_near(SoundSettings.fov, 90.0, 0.001, "view width came back from the saved file")
+	check(not SoundSettings.head_bob, "head bob off came back")
+	check_near(SoundSettings.brightness, 1.3, 0.001, "brightness came back")
+	SoundSettings.set_fov(500.0, TEST_PATH)
+	SoundSettings.set_brightness(0.0, TEST_PATH)
+	check_eq(SoundSettings.fov, 100.0, "never a fish-eye view")
+	check_eq(SoundSettings.brightness, 0.6, "never pitch black")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PATH))
+	SoundSettings.fov = old[0]
+	SoundSettings.head_bob = old[1]
+	SoundSettings.brightness = old[2]
+	SoundSettings.load_and_apply()
+
+
+## F759: a changed key works right away, is saved, comes back on the next start, swaps with a key it takes, and
+## "Reset to default" brings the game's own keys back.
+func test_changed_keys_are_saved_and_reset() -> void:
+	Controls.set_key("jump", KEY_Z, TEST_PATH)
+	check(InputMap.action_has_event("jump", Controls.event_for(KEY_Z)), "Z jumps now")
+	check(not InputMap.action_has_event("jump", Controls.event_for(KEY_SPACE)), "Space no longer jumps")
+	check_eq(Controls.key_name("jump"), "Z", "hints name the new key")
+	Controls.set_key("dodge", KEY_Z, TEST_PATH)
+	check_eq(Controls.codes("dodge"), [KEY_Z], "dodge took Z")
+	check_eq(Controls.codes("jump"), [KEY_CTRL], "jump got dodge's old key, so nothing shares Z")
+	Controls.set_key("dig", -MOUSE_BUTTON_XBUTTON1, TEST_PATH)
+	check(InputMap.action_has_event("dig", Controls.event_for(-MOUSE_BUTTON_XBUTTON1)), "a mouse button works too")
+	Controls.set_key("toggle_map", KEY_UP, TEST_PATH)
+	check_eq(Controls.codes("move_forward"), [KEY_W], "walk forward lost only Up, W still walks")
+	Controls.custom = {}
+	Controls.setup(TEST_PATH)
+	check_eq(Controls.codes("dodge"), [KEY_Z], "the changed keys came back from the saved file")
+	Controls.set_key("pause", KEY_Z, TEST_PATH)
+	check(InputMap.action_has_event("pause", Controls.event_for(KEY_ESCAPE)), "Esc can't be changed")
+	Controls.reset_keys(TEST_PATH)
+	check_eq(Controls.codes("jump"), [KEY_SPACE], "reset: Space jumps again")
+	check(InputMap.action_has_event("move_forward", Controls.event_for(KEY_UP)), "reset: arrows walk again")
+	var cfg := ConfigFile.new()
+	cfg.load(TEST_PATH)
+	check(not cfg.has_section("keys"), "reset leaves no changed keys in the file")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PATH))
+	Controls.setup()  # (back to this computer's own keys)

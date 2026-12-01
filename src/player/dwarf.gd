@@ -112,6 +112,8 @@ var _cam_fade := CameraFade.new()  ## built pieces in the way turn a bit see-thr
 var _cam_side := 0.0  ## how far over his shoulder the camera is right now (a door frame beside him can narrow it, F806)
 var _cam_len := CAMERA_DISTANCE  ## how far behind him the camera really is right now (rock can push it in)
 var _shake := 0.0
+var _bob_t := 0.0  ## head bob (F762): where in the step the camera is, and how much of it shows (0..1)
+var _bob_k := 0.0
 var _aim_t := 0.0  ## 0 = normal camera, 1 = aiming over the shoulder (F452)
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _respawn_point := Vector3.ZERO
@@ -184,7 +186,7 @@ func _build_camera() -> void:
 	_spring.add_excluded_object(get_rid())
 	_cam_pitch.add_child(_spring)
 	camera = Camera3D.new()
-	camera.fov = 72.0
+	camera.fov = SoundSettings.fov
 	camera.near = 0.05
 	camera.far = 400.0
 	_cam_pitch.add_child(camera)  # (not on the spring arm: that one snaps the camera both ways; F766 wants a slow glide out)
@@ -596,10 +598,20 @@ func _process(delta: float) -> void:
 	_kill_push_step(delta)
 	_shake = maxf(0.0, _shake - delta * 4.0)
 	var sprint_view := DwarfFeel.SPRINT_WIDER_VIEW * _sprint_t  # (F775: a little wider while sprinting)
-	camera.fov = lerpf(camera.fov, 32.0 if fight and fight.aiming() else 72.0 + sprint_view, minf(1.0, delta * 10.0))  # crossbow zoom
+	camera.fov = lerpf(camera.fov, 32.0 if fight and fight.aiming() else SoundSettings.fov + sprint_view, minf(1.0, delta * 10.0))  # crossbow zoom
 	var shake := _shake * 0.06 * SoundSettings.camera_shake  # the Settings slider can turn it down/off (F695)
 	camera.h_offset = randf_range(-1, 1) * shake
-	camera.v_offset = randf_range(-1, 1) * shake
+	camera.v_offset = randf_range(-1, 1) * shake + _head_bob(delta) * (1.0 - aim_k)
+
+
+## F762 (owner, Dec 2: "a gentle head bob + switch"): the camera rises and dips a little with each step while he
+## walks on the floor, and fades out when he stops. The Comfort switch turns it off.
+func _head_bob(delta: float) -> float:
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var on := SoundSettings.head_bob and is_on_floor() and speed > 0.5
+	_bob_k = move_toward(_bob_k, 1.0 if on else 0.0, delta * 4.0)
+	_bob_t = fmod(_bob_t + delta * speed * DwarfFeel.HEAD_BOB_RATE, TAU) if on else _bob_t
+	return sin(_bob_t) * DwarfFeel.HEAD_BOB * _bob_k
 
 
 ## F775: a sprinting dwarf can't turn on the spot: his path swings round at most SPRINT_TURN_SPEED turns a second

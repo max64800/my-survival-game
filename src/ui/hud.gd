@@ -481,7 +481,7 @@ func _build() -> void:
 	compass.hud = self
 	root.add_child(compass)
 
-	# (F870: the controls list lives only in the settings page now, SettingsPanel.CONTROLS)
+	# (F870: the controls list lives only in the settings page now, SettingsPanel, where each key can be changed: F759)
 
 	_pause = _build_pause(root)
 	# Loading cover (F226): its own layer above everything, fully solid, so the dwarf and the cave

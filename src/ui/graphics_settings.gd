@@ -107,6 +107,8 @@ static func apply_env() -> void:
 	env.ssao_enabled = bool(v.ssao)
 	env.ssil_enabled = bool(v.ssil)
 	env.glow_enabled = bool(v.glow)
+	env.adjustment_enabled = not is_equal_approx(SoundSettings.brightness, 1.0)  # F762 Comfort brightness
+	env.adjustment_brightness = SoundSettings.brightness
 
 
 ## How many crystals light up the cave for real (GlowField reads this).

@@ -11,7 +11,6 @@ extends PanelContainer
 ## sharp (owner, Nov 20: stretching it made everything blurry).
 
 const BRANCHES := [["toughness", "Bones"], ["fighting", "Fists"], ["utility", "Hands"], ["together", "Heart"]]  ## names (owner, Nov 19); ids stay
-const KEY_NAMES := ["Q", "T", "G"]
 const BACKGROUND := "res://assets/ui/skills_background.jpg"
 const MILESTONE_TEXT := "★%d"
 const PAGE := Vector2(1300, 700)  ## the tabs' page, at ui = 1 (the window is about 1350 x 820)
@@ -172,7 +171,7 @@ func _build() -> void:
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		key.add_child(pic)
-		var letter := _lbl(key, KEY_NAMES[i], 20, UiKit.AMBER, true)
+		var letter := _lbl(key, Controls.key_name("ability_%d" % (i + 1)), 20, UiKit.AMBER, true)
 		letter.size_flags_vertical = Control.SIZE_SHRINK_END
 		letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		key.set_drag_forwarding(func(_at): return _drag_key(i),
@@ -391,7 +390,7 @@ func _show_detail() -> void:
 	var slot := p.ability_slots().find(_sel)
 	var lines := ["Learned: %d of %d points" % [have, info[1]]]
 	if info[3]:
-		lines.append("Key: " + ("press " + KEY_NAMES[slot] if slot >= 0 else ("drag it onto Q, R or T below" if have > 0 else "it goes on Q, R or T")))
+		lines.append("Key: " + ("press " + Controls.key_name("ability_%d" % (slot + 1)) if slot >= 0 else ("drag it onto %s below" if have > 0 else "it goes on %s") % _ability_keys()))
 		var cd: float = Progression.ACTIVE[_sel]
 		lines.append("Use again after: %s" % ("%d min" % roundi(cd / 60.0) if cd >= 60.0 and fmod(cd, 60.0) == 0.0 else "%d s" % roundi(cd)))
 	lines.append("First learn: " + (Progression.PERKS[info[2]][4] if info[2] != "" else "nothing, it's the first one"))
@@ -421,3 +420,8 @@ func _show_detail() -> void:
 	var how := _lbl(_detail, "You get 1 perk point each time your level goes up. Level up by doing anything: digging, fighting, crafting, exploring.", 16, UiKit.DIM)
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+## "Q, T or G": the 3 ability keys as the player has them now (F759: they can be changed).
+func _ability_keys() -> String:
+	return "%s, %s or %s" % [Controls.key_name("ability_1"), Controls.key_name("ability_2"), Controls.key_name("ability_3")]
