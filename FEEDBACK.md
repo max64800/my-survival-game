@@ -105,11 +105,11 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 **Dec 1 play test: The Quiet Barrows (spear dungeon) + copper armour (owner, 10 pictures):** all fixed Dec 1 (F995-F1019 in FEEDBACK-done).
 
 **Dec 1 play test 2: The Quiet Barrows (dungeon #6), 2nd round (owner, 3 pictures):**
-- [ ] **F1027. The spiders to the left and right of the boulder don't come out** (they stay in their spots when you're near). Goes with F572 🔁 (creatures must follow you out). *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1028 🔁 The boulder's sound keeps playing a long time after it stops rolling** (see "Things that keep coming back"). *From: you (PC, Dec 1). Said: 2×*
-- [ ] **F1029. Some spiders and bats have little glowing bits on them (picture: a glowing patch on the spider's back); seen in the open world too. They don't need them: remove.** *From: you (PC, Dec 1). Said: 1×*
-- [ ] **F1030 🔁 Remove the blobs from the dungeon and the boss room:** moss mats with mushrooms, the dark red round lump, the red rubble patch (see "Things that keep coming back"). *From: you (PC, Dec 1). Said: 2×*
-- [ ] **F1031. A better, more epic boss health bar** for bosses (not like a regular one), with the same effect as the dwarf's bar: when it drops, the lost part turns white and then shrinks away. *From: you (PC, Dec 1). Said: 1×*
+- [ ] **F1027. The spiders to the left and right of the boulder don't come out** (they stay in their spots when you're near). Goes with F572 🔁 (creatures must follow you out). *From: you (PC, Dec 1). Said: 1×* 🛠 in progress (Barrows 2nd round chat, Dec 1)
+- [ ] **F1028 🔁 The boulder's sound keeps playing a long time after it stops rolling** (see "Things that keep coming back"). *From: you (PC, Dec 1). Said: 2×* 🛠 in progress (Barrows 2nd round chat, Dec 1)
+- [ ] **F1029. Some spiders and bats have little glowing bits on them (picture: a glowing patch on the spider's back); seen in the open world too. They don't need them: remove.** *From: you (PC, Dec 1). Said: 1×* 🛠 in progress (Barrows 2nd round chat, Dec 1)
+- [ ] **F1030 🔁 Remove the blobs from the dungeon and the boss room:** moss mats with mushrooms, the dark red round lump, the red rubble patch (see "Things that keep coming back"). *From: you (PC, Dec 1). Said: 2×* 🛠 in progress (Barrows 2nd round chat, Dec 1)
+- [ ] **F1031. A better, more epic boss health bar** for bosses (not like a regular one), with the same effect as the dwarf's bar: when it drops, the lost part turns white and then shrinks away. *From: you (PC, Dec 1). Said: 1×* 🛠 in progress (Barrows 2nd round chat, Dec 1)
 - F1032 (a stack of glow crystals at every dev dungeon start): done Dec 1, see FEEDBACK-done.
 
 **Dec 1 play test: Brassgate Vault (axe dungeon, #7) (owner, 1 picture):** all fixed Dec 1 (F1020-F1026 in FEEDBACK-done).
