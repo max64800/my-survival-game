@@ -127,7 +127,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1018. Boss's ranged attack is too easy to dodge: it should follow a little, so walking gets hit and only running dodges.** *From: you (PC, Dec 1). Said: 1×*
 - [ ] **F1019. The round barred gate on the wall shimmers (textures flicker in and out).** *From: you (PC, Dec 1). Said: 1×*
 
-**Dec 1 play test: Brassgate Vault (axe dungeon, #7) (owner, 1 picture):**
+**Dec 1 play test: Brassgate Vault (axe dungeon, #7) (owner, 1 picture):** 🛠 in progress (Brassgate feedback chat, Dec 1)
 - [ ] **F1020. Skeletons won't come through the round doorway (picture, circled) into the healing fountain room (Guard Shrine).** They aggro but stop at the door. Fix with F572 🔁. *From: you (PC, Dec 1). Said: 1×*
 - [ ] **F1021. The tripwire crossbow (Guard Corridor) should give poison when it hits.** *From: you (PC, Dec 1). Said: 1×*
 - [ ] **F1022. The room with the wooden pressure plate (a middle room, likely the Weighing Hall dart plates) pretty much does nothing.** Goes with F1011 (same problem in the Quiet Barrows). *From: you (PC, Dec 1). Said: 1×*
