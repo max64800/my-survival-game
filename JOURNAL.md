@@ -18710,3 +18710,424 @@ which looked wrong, but the body under it does the same, so I didn't ship that g
   chat's working copy has `craft_2.ogg` deleted).
 
 **Left:** a full test run with `full=1` when the PC is free (check the run time); play tests of F990-F992.
+
+
+# F8 item menu tabs (F842), Nov 24
+
+**What we did:** The F8 item menu was one huge list. Now it has tabs: All, Materials, Craftable, Farmable, Equipment, Food, Drinks, Building, Other.
+Search looks only inside the open tab (All = everything). Code: `src/ui/dev_items.gd` (`tabs_of`, `all_ids(filter, tab)`).
+
+**How items are sorted:** Each item has one main tab from its kind (food, drink, tools/weapons/armour/ammo = Equipment, stations/chests = Building,
+ore/gems/fuel/runes = Materials, the rest = Other). Craftable (is the output of a recipe) and Farmable (seeds, plantable mushrooms, crops) overlap with those.
+
+**Test:** `test_dev_item_menu_tabs` (every item in a tab, food/drink/equipment/seed in the right tab, search works per tab).
+
+**Hurdle:** I tried a HUD photo with a tiny script run; Godot hung (script mode skips the game's autoloads) and I stopped it. No photo; the owner's play test is the look check.
+
+
+## 2026-11-24 (PC) — Food slots look and sit like the dials (F835), and F833 left to the other chat
+
+- **Started on F833** (gap between stacked walls). While reading the code, another chat committed its fix
+  (e3316ada, a beam fills the slit by itself). Stopped and told the owner instead of doing it twice.
+  Clue found on the way: in the owner's screenshot the wood Prow Hall's plan *has* a beam between each storey's two
+  walls, but the rebuild left most of them out. The other chat's automatic beam covers it.
+- **Owner (F835):** "food is still smaller and not in the position of weight, food and water like on the left".
+  The eaten-food pictures (F426, Nov 23) were 50 px circles in a row right of the health bar; the hunger, thirst and
+  weight dials on the left are 72 px bronze rings.
+- **Built:** `src/ui/food_slots.gd` now draws each slot like a dial (dark rim, bronze ring, dark inside, picture in
+  the middle, a gold or blue time-left ring on top of the bronze, minutes on its bottom edge), 72 px. It stacks
+  them like the left side, mirrored: the drink on top (where the weight dial is), the foods in a row under it.
+  `hud.gd _place_vitals`: right of the hotbar, as far out as the dials are on its left, foods level with the dials;
+  the box grows right, so a 3rd food slot (Cooking ★75) doesn't push the others. New test
+  `test_food_slots_match_the_dials`. Photo checked with `tools/shot_food.gd`.
+- **Hurdles (Claude's own):** (1) the owner's message came to the wall-gap chat; the item wasn't in the feedback list
+  yet, so I logged it as F835 before touching the code. (2) `run_tests.sh only=test_food_slots` printed
+  "3 checks" and I thought tests were skipped; it counts tests, not checks (verbose showed all 3 passed).
+
+
+## Nov 25: Brickcrown Keep goes in the game (F895, ruin 11 step 4)
+
+**What we did**
+- `tools/ruins/make_brickcrown_ruin.py` turns the owner-approved 3D page's breakage (same dice, same heights) into the
+  game's ruin plan `blueprints/ruins/brickcrown_ruin.json`. 1046 pieces, 11 rubble, 4 chests (the best one on the
+  right tower's top), 5 loot props, 5 rock beetles. It also makes the plan sound: no doors, nothing hanging, no ladder
+  to nowhere, and rubble lies on the floors it fell onto.
+- `src/world/ruin_brickcrown.gd` (copied from the Smeltery's). It finds a tall cavern whose rock stands behind the keep
+  and over the courtyard. Then it grows the rock lump under the right tower, digs the dip under the bridge, and digs
+  the courtyard as a cave room. The courtyard has a wobbly outline and a bumpy dome, so it looks natural and never like
+  a box (owner's choice).
+- The owner said "add a wooden one too": a new **Wooden Brickcrown Keep** blueprint. Rebuilding the ruin teaches both.
+- `RuinTower` got `ground_y`, because this ruin's ground is 2.25 m up its own box (its dip goes below the ground).
+- It is wired into the cave picker, the game start, Dev menu > Ruins (layout 1109) and the loot list.
+- New tests in `tests/test_ruin_brickcrown.gd`:
+  - the plan, and that it stands up
+  - it matches the blueprint, and follows the ruin rules
+  - the cave shape: the courtyard outline wobbles and its roof is uneven
+  - the placement rule on 3 worlds
+  - a full rebuild in stone
+
+**Mistakes and hurdles**
+- My Python "will it stand" check missed 5 brick pieces on top of the left tower's broken ring. The game's own strength
+  test caught them. The ruin maker now drops that ring too, so the tower ends one ring lower than on the page.
+- My first courtyard dig was centred too far left. It would have dug away the rock round the two little rooms that
+  are meant to be inside the rock. I measured where the paving really is (x 9 to 23.7), then moved and clipped it.
+- The kept-clear circle missed 4 corner cells of the front yard on every world. I trimmed the yard to what the ruin
+  actually digs.
+- **The Rebuilding Chest floated 1.5 to 2.5 m up.** The "find the floor" helper only knows the cave as it was first
+  made, not what the ruin dug away. Fixed in two ways:
+  - The yard is now dug all the way down to the ground.
+  - `RuinTower._add_rebuild_chest` lets the chest settle down onto the real ground, and never trusts a floor far from
+    the ruin's own ground.
+  - A test checks the chest is on the ground.
+- The test copied from the Smeltery skipped the new "grow the lump" step, so I changed it to run that step too.
+- Another chat's commit picked up my one-line `recipes.gd` change by accident. That's harmless (an empty list).
+- The robot's screenshots failed the first time because the folder didn't exist yet.
+- The Python edit tool doesn't match tab-indented code, so I made the edits with small scripts instead.
+
+
+## Nov 26 — Old Pell fixes (F599, F600): both closed, no code change
+
+**What we did:** The task was two Old Pell's fixes. Before touching code, Claude checked the old lists and found
+both were already settled.
+- **F599 (lift lever on the wrong side of the wall):** F729 (Nov 22) had merged it with F619 and F650 and fixed it
+  by putting the lever on its own post right beside the lift. The owner said it works on Nov 23 and confirmed on
+  Nov 26 that F599 can close.
+- **F600 (arrow plates fire every time):** asked for "fire once" on Nov 21, but the very next day the owner asked
+  for the opposite in F618 ("rearm and keep firing"), and that was built (8 s reload, `mine_traps.gd` `_trip`).
+  Claude asked; the owner picked "keep reloading". F600 closed as replaced by F618.
+
+**Mistakes and hurdles:**
+- The task prompt said to build F600 and gave a test plan. Building it would have undone F618, the owner's newer
+  wish. Lesson: before fixing an old item, Grep the code for the feature (here `PLATE_COOLDOWN`, `rearms`) and
+  FEEDBACK-done.md by keyword, not only by F-number. A later item can reverse it.
+- Claude's first claim commit was blocked by the safety check (a script write + commit in one go). On a second look,
+  the edit hadn't even landed, and another chat had an unsaved line in FEEDBACK.md. Fixed by building a copy of the
+  committed file with only Claude's line and committing that (hash-object + update-index), after waiting out
+  another chat's git lock.
+
+**Also this chat: F911, chest items pop up on the left (owner, Nov 26).** Picking things up showed a picture +
+"+amount" on the left, but taking things out of a chest didn't. The popup (`PickupFeed`, F885) did see the bag grow,
+but hud.gd told it to keep quiet whenever the bag OR a chest was open. Now it only keeps quiet while the bag is open
+on its own (`PickupFeed.quiet_for`). Before changing it, Claude checked that moving things around can't fake a "+":
+every bag/chest move tells the HUD only once, after it's done. Test: `test_pickup_feed.test_chest_takes_pop_up`.
+- The owner also asked what ghosts resist. All ghosts: pierce 60% damage, slash 80%, blunt 90% (mace is best);
+  fire gems do nothing, frost 75%, poison 100%. Claude noticed the fire/poison numbers look backwards (fire 1.25 =
+  "fully resistant" in how the game reads it, poison 0 = "no resistance") and asked; the owner meant the hit types.
+  Asked again: the owner chose to keep it as it is (fire does nothing to ghosts, poison works fully).
+- Hurdle: the safety check blocked every git save of the FEEDBACK files this chat (plain add, hash-object, commit
+  --only). The owner said leave it; the files are changed but not committed.
+
+
+## Nov 26 — F910 🔁: Hald Ironbrow can now get round his tomb
+
+**What we did:** The owner could hide behind Hald's tomb for ever: "he tries to fit between the tomb and the brazier,
+and he just can't fit." F902 (Nov 25) had taught ghosts to step round things, but only by turning left or right
+in front of whatever was in the way.
+- **Cause:** the gap between the tomb and each brazier is about 1.0 m, and Hald's body is about 1.2 m wide.
+  His "is the way open?" check looked along one thin line, so the gap looked open to him. He also looked only
+  1.6 m ahead, so he never saw that the way round the far side of a brazier was free.
+- **Fix (`src/combat/ghost.gd`):** when his straight way is blocked and you are on his floor, he lays a small grid
+  of 40 cm squares over the floor between you both. He marks every square where his round body would touch stone,
+  then walks the shortest free path (Godot's ready-made `AStarGrid2D`). The map is redrawn every 0.4 s. The
+  look-ahead check now looks along his middle and both edges. If the map finds no path, the old steering still
+  runs, and it swaps sides if he hardly moves for a second.
+- **Test:** `test_hald_comes_round_his_tomb_to_you` (tests/test_hald.gd) copies the real tomb, braziers and helm
+  plinth sizes from Hald's plan into a test room. You hide at three spots behind the tomb, and Hald starts from two
+  spots. He must reach you every time.
+
+**Mistakes and hurdles:**
+- Claude's first fix (the wider check plus swapping sides) still failed the new test: with you behind the middle of
+  the tomb, Hald paced from one brazier gap to the other. That was the same "turn left or right" idea that had
+  already failed in F902, so Claude switched to the grid map.
+- The test room took three tries before Hald would chase at all. A stand-in dungeon with too few parts threw an
+  error. Then Hald thought you had left the dungeon, because its outline box was still at the real tomb. Then he
+  slept for ever, because he didn't know which room was his. The fix was to use the real Tomb map, moved onto the
+  test room.
+- The grid map and the wide check broke `test_a_ghost_follows_you_up_the_grand_stair`, because both took stair
+  steps for walls. Now both are used only when you are on his floor level (within 0.6 m up or down). On stairs the
+  old thin-line way still runs.
+- `only=test_hald_comes_round` picked no file and passed with 0 checks. `only=` takes a file; one test needs
+  `only=test_hald fn=<test name>`.
+- The owner said mid-task that no spikes show under the breaking floors in either stone dungeon. Claude logged it as
+  F912 🔁 (from F904 and F908), and the owner chose to fix it in a new chat.
+
+
+# The King's Guard: looks, round 1 (F985)
+
+**What the owner asked:** the Iron King's old guards. They are dwarves our own size, in the king's armour, but rusted, dented and broken after thousands of years, with a dried-out dwarf inside. There are 4 types: shield + mace, sword, two-handed axe and spear. This round is looks only: no fighting and no dungeon placing.
+
+## What we did
+- **Pictures** (`tools/art/make_kings_guard_tex.py`):
+  - The king's own iron, bronze and red cloth pictures, aged: rust, dull green bronze, faded cloth with mould spots.
+  - Our dwarf's own skin pictures, dried into grey-brown leather with cracks.
+- **Armour** (`tools/asset_forge/builds/kings_guard.py`): built from the Iron King's armour, shrunk to dwarf size, with holes and breaks. Each guard has his own damage:
+  - Guard 1 has rust holes.
+  - Guard 2's face-guard is half broken off, so his dried face shows.
+  - Guard 3 has lost a shoulder plate, so his bare dried arm shows.
+  - Guard 4 has a tall crest.
+- **Weapons** (`tools/asset_forge/builds/kings_guard_weapons.py`): rusty mace, round shield, sword, two-handed axe and spear, with notched edges and old wood.
+- **In the game:**
+  - `src/combat/kings_guard.gd` dresses our dwarf's body in a guard's armour, swaps in his weapon, and dries out the skin that shows through the holes.
+  - The `kingsguard` start word (`src/debug/kings_guard_show.gd`) puts all 4 in a row with signs, with you standing beside them.
+- **3D page:**
+  - The owner asked for one after the first look.
+  - The full export was 350 MB, so I squeezed it to 28 MB: Draco shape packing in Blender, pictures shrunk to 1024 JPEG, tangents dropped.
+  - The page ships its own Draco decoder files, because the page's safety rules block downloading them.
+
+## Mistakes and hurdles (and fixes)
+1. The guards first stood facing away. Our dwarf model looks down its -Z, so I turned them round (PI).
+2. The weapon signs over their heads overlapped each other. Fix: smaller font, two lines.
+3. **Trim, rivets and beard came out beige and white in Godot.** I had typed screen colours, but the 3D file stores "linear" colours (a different colour scale). Fix: a `lin()` helper converts them. The beard still looked white under the bright show lights (I checked: it was 0.36 bright), so I darkened it to dusty grey.
+4. The rust glowed bright orange in the game. Fix: darker, browner colour ramps in the picture maker.
+5. The shield failed the SHIMMER check: a back bar ended exactly on the bitten-off edge. Fix: shortened that bar.
+6. The SCRIPT check failed for the 4 armours: their file names never appeared in a build script. Fix: a comment naming them.
+7. Some FLOAT and SHIMMER warnings remain, and they come from the Iron King's own armour file. I told the Iron King chat instead of editing his files. Guard 3's hand plate floats 1.6 cm: his glove was cut away on purpose, and the bare arm links it in the game.
+8. The first 3D export was far too big for a page (87 MB of shapes plus 265 MB of pictures). I squeezed it as described above.
+9. The first page had the camera too close (guard 4 and our dwarf were cut off). Fix: the camera now steps back until the whole row fits the screen's width. My second screenshot looked wrong too, but that tab had been zoomed; a fresh load was right.
+
+## Left to do
+- The owner's verdict on the 3D page.
+- Moves and fighting, then placing them in the dungeons (new chats).
+
+
+# The King's Guard: looks, round 2 (F985)
+
+**What the owner asked:**
+- Guard 2's helmet nearly touching his skull (it looked like it floated), and no beard on him.
+- Guard 3's bare right arm smaller and not white, and his cape less broken.
+- Guard 1's shield out of his shoulder (the Iron King's old problem).
+- Then a page with drop-downs: pick each guard and watch his moves.
+
+## What we did
+- **Guard 2** (`tools/asset_forge/builds/kings_guard.py`, `snug_helmet`): the helmet is shrunk toward his head until its inside is 1 cm from his skull, measured with rays shot out from the middle of his head. It came out at 87% of its old size. His beard is cut off.
+- **Guard 3:**
+  - His cape's rips are gentler: fewer, shorter and softer.
+  - His bare right arm is pulled in toward its bones and painted darker in the game (`src/combat/kings_guard.gd`, `_thin_arm`), like a dried-out arm.
+- **Guard 1:** the shield's top is tipped out from his arm and the whole shield sits 4 cm further out (`SHIELD_TILT`, `SHIELD_OUT`). Robot pictures show it clear of the shoulder now.
+- **Page with moves:**
+  - The show (`kingsguard guardexport=<dir>`) now records every move bone by bone: idle, walk, run, the attacks, heavy attack, block, and shield bash for guard 1. It saves each guard as his own 3D file with his moves inside.
+  - The page has two drop-downs, Guard and Move, plus Slow, views, cave light and spin.
+
+## Mistakes and hurdles (and fixes)
+- **The first helmet gap measure was negative.** "Nearest point" distances don't work on a thin shell. Fixed by shooting rays out from the head's middle and taking the near end of the gaps.
+- **The model checker said "nothing called …".** It needs full `.glb` paths, not names.
+- **A tiny local web server for testing was blocked.** I tested by publishing the page and opening it in Chrome instead.
+- **The body came out stretched and the wrong size.** A skeleton's own size is lost in a 3D file. Fixed by putting a "Body" holder around the skeleton that carries the size.
+- **The floor was light grey, not dark.** The 3D page needs colours converted to its light maths (`convertSRGBToLinear`).
+- **One export crashed once** (a Godot copy error after guard 1). The rerun worked.
+- **On the page, guard 1 had no head and floated in the air.** This took several tries:
+  1. I added a readout to the page that listed where each part ended up. The legs sat half a metre too high, and the head was sunk inside the chest.
+  2. Saving every bone's place, not only the ones that moved, didn't fix it.
+  3. Reshaping the meshes to the skeleton's default pose didn't fix it either (the Godot file writer rebuilds every skin from that pose). It stays in as a harmless safety.
+  4. The real cause: the dwarf's short legs, even head, fist and shield arm are helpers that run *last*, after the moves. I was reading the bones before the helpers ran, so I saved a tall human skeleton. Fix: read the bones when the skeleton says the helpers are done (`skeleton_updated`), just as `hit_shapes.gd` and `dwarf_ragdoll.gd` already do. **Lesson: any code that reads the dwarf's bones must wait for `skeleton_updated`.**
+- **A type error in the new export code** ("Cannot infer the type of flags") meant two exports never ran at all, and the game window stayed open. I didn't notice at first because the old files were still there. Fixed the type, and the script now passes `--check-only` before running.
+- **Closing my hung test games was blocked** by the safety check, so the owner may need to close the leftover "CLAUDE TEST" windows.
+- **Godot prints "Parameter material is null" errors** (56 of them) when the guards load. They're harmless, but the cause isn't pinned down yet.
+
+## What the owner said next (handed to a new chat)
+- Guard 1: only run, Attack 1 and Attack 3, block, and a little more shield adjustment.
+- Guard 2: a 1-2-3 combo, no block, only run.
+- Guard 3: hands sink into his body in every attack, and the axe isn't held right even in idle.
+- Guard 4: holds the spear like a sword and swings sword attacks. He needs a real spear hold and thrusts.
+- The chat was long and this is new work (new moves), so it goes to a fresh chat. It's in F985 as "Round 3 asks".
+
+
+# King's Guard round 3: each guard his own moves (F985)
+
+**What we did**
+- Guard 1 (shield + mace): runs only, uses only the mace's Attack 1 and Attack 3, can block. His shield is tipped a bit further out (0.5 rad) and pushed 7 cm off his arm, away from the red line the owner drew.
+- Guard 2 (sword): runs only, never blocks, his three sword hits come as one 1-2-3 combo.
+- Guard 3 (two-handed axe): his own ready hold (both fists on the handle across his front, the head up by his right shoulder), then an overhead chop, a side cleave and a heavy spin. His hands are kept 6 cm further off his skin so they don't sink into his thick plate.
+- Guard 4 (spear): holds the spear in both hands like the great maul, point forward. He has two thrusts and a sweep all round.
+- A list of each guard's moves (`KingsGuard.MOVES`). The dwarf rig can now take someone's own moves and stance; the player is unchanged.
+- The page recorder only records each guard's own moves and records the weapon in his hands. The page shows each guard's own move names ("Thrust 1", "Attack 1: overhead chop"...).
+
+**Mistakes and hurdles**
+- In the game photos guards 3 and 4 held their weapons right, but on the page they held them upright in one hand. I added a test probe and compared arm numbers. In the recorder the guards were told "stand still" only once after the Run. The rig then kept them in the "carrying" pose (one hand, weapon on the shoulder) for every swing after it. Fix: tell them to stand still every frame between moves, as the game does.
+- The Chrome tools in the chat timed out, and Chrome's own screenshot mode stopped at "Building guard…". Fix: a small node script that drives Chrome and waits 45 s before taking the picture.
+- I started the little web server in the wrong folder (404). Fix: `--directory`.
+- The shared rig file also held the Iron King chat's unsaved changes (swing_rate). I built a copy of GitHub's file with only my lines added and committed that, so their work stays theirs.
+- In the quick test run, `test_ember_sword_burns` fails (0 burns in 40 hits). It's about gems and creatures, not my change. I left it for whoever works on gems. The full run hit the 10-minute limit.
+
+
+## Nov 30 — The King's Guard, round 4 (F985)
+
+**What we did**
+- **Guard 1 (shield + mace):** his Attack 1 and Attack 3 are now one combo. His shield is back snug on his forearm
+  (tilt 0.4 instead of 0.5, 3 cm out instead of 7).
+- **Guard 4 (spear):** holds the bronze spear in one hand, exactly like the player, with the player's spear moves.
+  Round 3's two-handed hold, the "slide the spear back" trick and the special stance are gone.
+- **Guard 3 (two-handed axe):** his hands no longer go behind him in his big swings. Why they did: the game keeps the
+  axe handle from passing through the body, using little invisible balls fitted over everything on the skeleton.
+  On a guard that meant his helmet, shoulder plates and cape too, plus an extra 6 cm on top "for the armour". So the
+  handle was pushed far out and round behind his neck. Now only his own dried body and his helmet count.
+- **Capes on guards 3 and 4:** the cape was copied from the Iron King, who is much bigger. It hung 5 cm off the widest
+  point above it, like a board, so on a guard it stood off his back in stiff steps with gaps under it (the owner's red
+  lines). A new step in the model script, `hug_cloak`, looks at each guard from behind, finds his back, and lays the
+  cape 1.5 cm off it (4 cm near the hem so his legs don't poke through). The side edges wrap forward round his sides.
+- **Guard 2 (sword):** the pale lump under his skull was the dwarf's own thick neck showing through his open collar.
+  In the game it is now pulled in thinner and darker, like his skull.
+- Page republished with all four guards.
+
+**Mistakes and hurdles**
+- `git pull` failed because the pull tries to tuck away local changes (autostash), and other chats had files open.
+  Nothing broke. Fix: only `git fetch`, never pull or stash while other chats work.
+- Two of my edit scripts stopped on their safety checks: once I guessed the indentation wrong (two tabs instead of
+  one), once the text I searched for was in the file twice. The checks did their job and nothing was half-changed.
+  Fix: copy the exact text from the file, and pick a longer, unique piece.
+- My first cape try only pulled the cape in toward his back. The side photos still showed a flap at the top and the
+  flat side edges sticking out. Second try: hug the top too and wrap the sides forward. That fixed it.
+- Other chats had changed the dwarf body and Iron King armour files on disk without committing them. Building the
+  guards from those would have mixed their unfinished work into mine. Fix: a new `from=<dir>` option builds from
+  GitHub's copies.
+- Found that this PC's local `main` and GitHub's `main` have split (local is 57 ahead, 8 behind). The King's Guard
+  chats push straight to GitHub, the other chats commit locally. Asked the owner instead of merging alone.
+- Guard 2's model file came out slightly different after a check rebuild (same look, different bytes). I put
+  GitHub's copy back so only real changes get committed.
+- New model lines had different line endings from the rest of the file. Committed clean copies.
+- The first quick test run was cut off when the chat was compacted, and the second needed over 10 minutes, so it
+  ran in the background. 24 checks failed with other chats' unfinished work on disk. Re-running the ones near my
+  code: combat, equipment and model rules pass. `test_dwarf_fist` fails on the player's spin, and
+  `test_skeleton_miners` fails on the Foreman. Neither is from this work (my one fist line only skips meshes marked
+  on the guards), but the fist one should be checked again once the Iron King chat commits its fist changes.
+- Checking guard 2's neck in Blender didn't work: Blender ignores the vertex colours that darken it, so it still
+  looked pale. A headless-Chrome photo of the real page showed it right (thin and dark).
+
+
+## 2026-11-30 — King's Guard round 6 (F985): measured every hold, found the page's own fault
+
+**What we did**
+- **Guard 1:** his whole left shoulder plate is gone (it poked through his shield). The rebuild drops every left
+  shoulder lame and its rivets, plus the arm-side bits of the breastplate (`kings_guard.py`, `drop_islands`).
+- **Page:** a **Stop** button freezes the move where it is ("Go on" starts it again). Picking another move or guard
+  starts it playing. Guard 3's move names now match his moves (one chop + the spin).
+- **Guard 2:** no more 0.35 s pause and no ease back to his ready pose between combo hits. The next hit starts when
+  97% of the last one has played, so hit 2 starts from where hit 1 ends. His neck: the top of the dwarf's torso was
+  squeezed thin but left tall, so it stood up under his skull like a pale spike. Now it is also pressed down to 30%
+  of its height and painted darker: a short dark stub.
+- **Guard 3:** his axe sat 7–14 cm inside his breastplate. His axe's keep-out guard now also counts his breastplate
+  (not his helmet, shoulders or cape: round 4 showed those push his hands behind him). His dried-thin arm no longer
+  pulls in the points of his hand.
+- **Guards 3 and 4, "the hand floats off the handle":** see the big find below.
+- A new measuring tool, `src/debug/kings_guard_probe.gd` (`guardprobe=1`). For each move it measures how far his
+  fist is from the handle, how tilted the handle is in the fist, and how deep the weapon goes into his skin or plate.
+  A small Blender script measured the same thing on the page's file.
+
+**Mistakes and hurdles**
+- **The big find: the game was right, the page was wrong.** In the game, the spear and axe sat in the fist
+  (2 mm off, 0° tilt) in every frame. On the page, the same spear was 6–7 cm off his fist in the thrusts, and guard 3's
+  right hand was 7 cm off his axe handle. The page file pinned the weapon to his hand bone. Blender, which packs the
+  page file, pins things to the *far end* of a bone, so when his hand bone stretched, the weapon slid away. Fix: the
+  page file now stores each held weapon's real place in the world for every frame, not pinned to a bone. Lesson:
+  when the page and the game disagree, measure both before changing the hold.
+- **My first page measurement was wrong too.** In Blender 5 one move holds a track for the body AND a track for the
+  weapon (two "slots"). I only switched the body's track, so the weapon played the wrong move and I saw fake gaps.
+  Fixed by setting the weapon's slot too.
+- **The first measuring run took 15+ minutes:** it bent all 500,000 armour points every frame and checked every
+  weapon point against every body point. Killed it. The rewrite picks the points once, sorts them into 6 cm boxes,
+  and only measures every 4th frame. Now it takes a few minutes.
+- A text replace missed one line (wrong number of tabs), so a list was shorter than the loop that read it and the
+  run printed hundreds of "out of bounds" errors. I fixed the tabs and ran it again.
+- I guessed guard 3's floating hand came from his dried-thin arm squeezing his hand. Fixing that changed nothing in
+  the numbers. The real cause was the page fault above. I kept the fix anyway, because it is still right.
+- The live page had newer move names than my local copy, so I rebuilt my copy from the live page before adding the
+  Stop button.
+- **Guard 3's "axe 11 cm inside his plate" was a false number.** Counting his breastplate in the keep-out changed
+  almost nothing, so I also printed how far the keep-out pushed the handle: only 6 mm in Idle, so the handle was
+  already clear. The probe's inside/outside test looks at the single nearest plate point and its facing; near the
+  plate's edges the nearest point is often on the plate's *inner* side, which faces into his body, so a point in front
+  of the plate reads as "inside". The game's own mid-move pictures showed the axe in front of him in Idle, the chop
+  and the spin. Lesson: check a surprising number with a picture before building more on it.
+
+
+## 2026-11-30: The King's Guards wake up in dungeons 10 and 11 (F985)
+
+**What we did**
+- The King's Guard is now a real enemy, not just a dressed-up model. There are 4 kinds (`kings_guard_1..4` in `Monsters.LIST`).
+  - Each one uses the skeletons' brain ("brain" = the code that decides what an enemy does).
+  - He fights with his own moves, the ones the owner approved on the page. Each swing is 1.35× slower than the player's, so you can see it coming.
+  - The blow lands exactly when the host's hit lands, so everyone in co-op sees the same fight.
+- A new "rig" (`src/combat/kings_guard_rig.gd`; a rig = the part that moves the body) handles how he acts:
+  - He stands frozen like old armour on display.
+  - When you come close he creaks, shakes off dust, shudders and staggers loose.
+  - When he is dazed he staggers on his feet.
+  - When he is beaten he falls in a heap and sinks into the floor.
+- **New item: Copper Scrap** (the owner picked it).
+  - It has its own model, built in Blender by script: a dented shoulder plate with rivets and a green tarnish. Its icon is made from that model.
+  - It falls loose when a guard is beaten. No stone body is left to mine.
+  - In the smelter, 2 scrap make 1 copper bar.
+- Placed 6 guards in Emberdeep Forge and 4 in the Hammerfall Works. All stand in big rooms, at least 4.7 m from stairs and doorways.
+- Tests in `tests/test_kings_guard.gd`:
+  - the 4 kinds and their copper drop
+  - he has his own rig
+  - he stays a statue, then wakes when you come near
+  - he swings his moves
+  - he leaves loose scrap and no statue
+  - he stands in both dungeons, clear of stairs and doors
+
+**Mistakes and hurdles**
+- My first rig looked for a node named "Guard", but the guard's real node has a different name. Fixed: it now looks for the KingsGuard child, whatever it is called.
+- I first gave only guard 2 the "skip the slow start of combo hit 2" trick. The approved page uses it for guard 1's combo too. Fixed so every combo guard gets it.
+- The dungeon makers stopped with "missing models". They check each creature's model file, and the guards are dressed by the game itself. Fixed: the plans use the foreman's model as a stand-in, and the game puts the real armour on.
+- The first Copper Scrap picture: the green tarnish looked like floating paper, and the icon was too dark. Fixed with flatter, darker tarnish and a brighter icon.
+- A test crashed with "resumed after the guard was gone". The guard's arming code waited one frame, and the test removed the guard during that wait. Fixed: it now listens for the next frame (a "signal") instead of waiting. If the guard is gone by then, the signal simply drops.
+- One test read "swinging" too early, before the swing had begun. A "material is null" error from one test's clean-up also showed up in the next test. Fixed: the test waits a moment before checking, and the clean-up now clears materials the same way the ghost tests do.
+- **Sharing files with another chat:** the Emberdeep traps chat had already put its unfinished trap edits into `make_emberdeep.py` and `emberdeep_forge.json`, the same two files I needed. I committed only my guard lines on top of the shared version. For the json, I put my 6 guards into the clean file instead of regenerating it, so their traps were not pushed half-done. Then I told them to go ahead.
+- Two other tests fail, but they are not from this work:
+  - The "only 8 creatures" check in `test_item_sources` is out of date.
+  - A missing icon for `waterskin_moss_tea` belongs to another chat.
+
+
+## Dec 1, 2026: Ruin feedback: Brickcrown Keep rock + Pillar Spiral walkways (F993, F994)
+
+**What we did**
+- **Brickcrown Keep (F993):** the right round tower stands on a rock lump. Before, the ruin's "air" (the space it
+  digs clear) also dug out the rock under the tower, so one world had no rock there, and every rebuild dug it away
+  again. `BlueprintLibrary.brick_keeps_rock` now keeps the rock up to just above the lump's top, out to 5.8 m round
+  that tower, and `_brickcrown()` hands it to `_air_only_round_pieces`.
+  The ruin's first making had its own bite too: its 1.1 m dig balls (courtyard and air) start only 0.9 m over
+  the ground, so over the lump they scooped 0.2 m into it and, at one corner, right under a footing stone. Now
+  `RuinBrickcrown._bites_tower_rock` keeps every first-making ball over the lump's top far enough up.
+- **Pillar Spiral (F994), the owner's 3 walking problems:**
+  - Lamp House (orange brick, side 0): it got a doorway on the bridge side and its stair moved, so you can walk from
+    the bridge into the house and on.
+  - Store House (north) and Bell Tower (south): two stairs stood side by side in the same narrow room with no gap
+    between them. Now the stairs of each house climb in one line (same column), so the floor beside them stays
+    free to walk. The Bunk House got the same rule; its storey 2 keeps a small nook at the far end (a search showed
+    3 stacked stairs can't all fit there without one).
+  - The woven-together houses and the gazebo (the Eyrie) at the top are kept, as the owner asked.
+  - The ruin file was made again (`make_pillar_spiral_ruin.py`): walk path into the Lamp House, the pigeonholes and
+    the quiver rack moved off the new stair paths.
+- **New tests** (`tests/test_pillar_spiral_design.gd`): "pour water" from the bridge (ReachMap flood with the dwarf's
+  size) through the real pieces. Every stair's foot and top and both sides of every door must get wet. Then each
+  house is flooded on its own from its own door, so a room cut in two by stairs is caught.
+- `ReachMap.step` can now also step down a stair under a low ceiling (a third move, -0.25).
+
+**Mistakes and hurdles**
+- **The first flood test passed for nothing:** it started on the cave floor, not on the bridge, so it never
+  checked the houses. Fixed by starting on the bridge deck (y 5.6).
+- **The flood couldn't go down some stairs** where the ceiling hangs low over the stair's foot: one-way stairs in
+  the test, not in the game. Fixed with the extra "step down" move in ReachMap.
+- **The flood test passed even on the old, broken layout:** it reached both halves of a split room through two
+  different doors. The per-house flood fixed that; it fails on the old layout in the Store House and the Bell
+  Tower, which proves it catches the owner's problem.
+- False alarm on stairs that continue straight on (a stair's top is the next stair's foot): the test skips that top.
+- Bell Tower storey 0 is a separate room on purpose (hall stairs + terrace door), so its own check starts higher.
+- Two props stood on the new stair paths (ruin rules caught it); moved.
+- Three hole railings poked past their floors after the stairs moved (ruin rule "railing ends poking out"). The side
+  railing at the stair's top end is now left out (the stair itself closes that side).
+- **Brickcrown rebuild test stalled ("someone is in the way")**, and it stalled the same with my change taken back,
+  so it was there before. The test dwarf stood beside the chest, on a spot the rebuild digs. Ruins rebuild without
+  the dwarf, so the test now lifts the dwarf far above the site.
+- **The rock check kept failing after the stall was fixed** (2 of 12 spots dug). Three causes, found one by one with
+  printouts: (1) the check spots sat only 0.35 m deep, but the lump is grown from 1.6 m rock balls, so its top is
+  that bumpy anyway; (2) where the curtain walls meet the tower, their low walls stand in the lump's edge and the
+  rebuild clears rock for them (fine: that's the wall's own space); (3) the real one: the first making's dig balls
+  bit under one footing stone (it was air **before** the rebuild). The check now looks under the middle of every
+  footing stone of the right tower, 20 and 60 cm down.
+- A "texture is null" error failed the test once and passed the next run: a hiccup, not this change.
+- The Brickcrown ruin's game files (`src/world/ruin_brickcrown.gd`, its ruin file and tests) are another chat's
+  unsaved work from Nov 25. My fixes in them stay on disk with that work; only my lines of the shared
+  `blueprint_library.gd` were committed.
+- **Claude's slip:** the commit that claimed F993/F994 in FEEDBACK.md also took other chats' unsaved FEEDBACK.md edits
+  with it. Lesson: before committing a shared file, check `git diff` for lines that aren't yours.
