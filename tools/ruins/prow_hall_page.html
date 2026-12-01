@@ -65,10 +65,12 @@ li span:last-child { font: 400 15px var(--body); font-variant-numeric: tabular-n
 			<button id="c_above" aria-pressed="false">From above</button>
 		</div>
 		<div class="tools" role="group" aria-label="How much of it to show">
-			<span class="hint" style="margin-left:0">Hall storeys:</span>
+			<span class="hint" style="margin-left:0">Storeys:</span>
 			<button data-s="1" aria-pressed="false">1</button>
 			<button data-s="2" aria-pressed="false">2</button>
 			<button data-s="3" aria-pressed="false">3</button>
+			<button data-s="4" aria-pressed="false">4</button>
+			<button data-s="5" aria-pressed="false">5</button>
 			<button data-s="9" aria-pressed="true">All</button>
 			<button id="rock" aria-pressed="true">Cave rock on</button>
 			<span class="hint">Drag to turn &middot; scroll to zoom &middot; right-drag to move</span>
@@ -82,25 +84,25 @@ li span:last-child { font: 400 15px var(--body); font-variant-numeric: tabular-n
 		<section>
 			<h2>The parts</h2>
 			<ul>
-				<li><span>Great hall</span><span>20 &times; 12 m, 2 tall storeys (4.5 m each, two walls high with a stone beam band between) + roof walk 10 m up</span></li>
-				<li><span>Prow</span><span>8 m wide, a point of triangles, 3 tall storeys, the two main doors, roof 14.5 m up</span></li>
-				<li><span>4 corner towers</span><span>round (12 sides), front 5 storeys, back 6 (2.25 m each: every other one meets a hall floor)</span></li>
-				<li><span>Keep</span><span>big round tower, 15 m across, a small one on its roof, a crown of 6 balconies on brackets, about 17 m up; its roof meets the hall's roof walk</span></li>
+				<li><span>Great hall</span><span>20 &times; 12 m, 2 storeys + roof walk</span></li>
+				<li><span>Prow</span><span>8 m wide, a point of triangles, 3 storeys, the two main doors</span></li>
+				<li><span>4 corner towers</span><span>round (12 sides), front 4 storeys, back 5</span></li>
+				<li><span>Keep</span><span>big round tower, 15 m across, a small one on its roof, a crown of 6 balconies on brackets, about 15 m up</span></li>
 				<li><span>Bridge</span><span>10 m long, 10 m up, over a dip in the cave floor</span></li>
 				<li><span>Lone tower</span><span>on a 7 m rock lump, a fire bowl on top</span></li>
 			</ul>
-			<p class="note">Every part is a different height, stepping up to the keep. 37 flights of stairs, each starts and ends on whole floor. The tall storeys use two straight flights with a landing between, never a spiral. The cave shape (rock wall, lump, dip) is made by the world, not by building pieces.</p>
+			<p class="note">Every part is a different height, stepping up to the keep. 29 flights of stairs, each starts and ends on whole floor. The cave shape (rock wall, lump, dip) is made by the world, not by building pieces.</p>
 		</section>
 		<section>
 			<h2 id="costH">Build it in stone</h2>
 			<ul id="cost"></ul>
-			<p class="note" id="costNote">It is big: about 2,850 pieces. You decide if the price is too much.</p>
+			<p class="note" id="costNote">It is big: about 2,400 pieces. You decide if the price is too much.</p>
 		</section>
 		<section>
 			<h2>Your call</h2>
 			<div class="ask">
-				<p>New (F710): the hall and the prow are twice as tall inside. Each storey is two walls high (4.5 m) with a stone beam band in the middle. Press "Hall storeys: 1" to look inside the ground floor.</p>
-				<p>Every hall floor still meets a tower floor, so all the doorways stay level. The towers and the keep got taller to match. Does the castle feel roomy enough now? Once you OK it, I put the new ruin in the game.</p>
+				<p>Does this look like the castle you pictured? Once you OK it, I make the real ruin in the game (chests, the family's things) and dig its cave.</p>
+				<p>Two things to decide: the bridge is a plain walkway with railings (stone arches under it would need a new piece), and the hall's long walls are 8 m flat between towers (trim bands break them up a bit). Fine as they are?</p>
 			</div>
 		</section>
 	</aside>
@@ -266,9 +268,9 @@ function refresh() {
 	const m = view === "wood" ? "wood" : "stone";
 	document.getElementById("costH").textContent = m === "wood" ? "Mend it in wood" : "Build it in stone";
 	document.getElementById("costNote").textContent = m === "wood"
-		? "Only what fell or broke (about 730 of the 2,850 pieces) is new, in wood; everything still standing stays the old stone. High up on the keep the patches stay stone: wood gets too weak that high. Mending it in stone instead: " +
+		? "Only what fell or broke (about 650 of the 2,400 pieces) is new, in wood; everything still standing stays the old stone. High up on the keep the patches stay stone: wood gets too weak that high. Mending it in stone instead: " +
 		  Object.entries(costs.stone_mend).sort((a, b) => b[1] - a[1]).map(([a, b]) => `${b.toLocaleString("en")} ${NICE[a] || a}`).join(", ") + "."
-		: "It is big: about 2,850 pieces. You decide if the price is too much.";
+		: "It is big: about 2,400 pieces. You decide if the price is too much.";
 	document.getElementById("cost").innerHTML = Object.entries(costs[m])
 		.sort((a, b) => b[1] - a[1]).map(([a, b]) => `<li><span>${NICE[a] || a}</span><span>${b.toLocaleString("en")}</span></li>`).join("");
 }
@@ -319,7 +321,7 @@ try {
 }
 
 // Camera spots: the front (the prow and its doors), the bridge side (the lone tower and the dip), from above (the plan).
-const CAMS = { front: [[28, 26, 54], [-2, 7, -2]], bridge: [[-60, 28, 24], [-8, 8, -6]], above: [[4, 96, 22], [2, 0, 0]] };
+const CAMS = { front: [[26, 22, 50], [-2, 5, -2]], bridge: [[-58, 24, 22], [-8, 6, -6]], above: [[4, 92, 22], [2, 0, 0]] };
 function look(which) {
 	const [p, t] = CAMS[which];
 	camera.position.set(...p);
@@ -336,8 +338,8 @@ for (const k in CAMS) document.getElementById("c_" + k).onclick = () => look(k);
 look(new URLSearchParams(location.search).get("c") || "front");
 for (const k of ["ruin", "stone", "wood"]) document.getElementById("w_" + k).onclick = () => { view = k; refresh(); };
 
-// Hall storey N shows everything below the hall's storey N+1 floor (F710: hall floors at 5.25, 9.75, prow roof 14.25).
-const TOP = { 1: 5.24, 2: 9.74, 3: 14.24, 9: 99 };
+// Storey N shows everything below storey N+1's floor (floors at 3.0, 5.25, 7.5, 9.75, 12.0).
+const TOP = { 1: 2.99, 2: 5.24, 3: 7.49, 4: 9.74, 5: 11.99, 9: 99 };
 const sBtns = [...document.querySelectorAll("[data-s]")];
 function storeys(n) {
 	top = TOP[n];

@@ -11,19 +11,18 @@ const IDS := ["delvers_hut", "miners_homestead", "stone_hall", "forge_workshop",
 	"stone_outpost", "wooden_watchtower", "wooden_outpost", "hearthbrick_brewhall", "wooden_brewhall", "lantern_spire", "wooden_spire",
 	"hearthbrick_manor", "wooden_manor", "stonehold_twin_gate", "wooden_twin_gate", "stonehold_cliff_watch", "wooden_cliff_watch",
 	"stonehold_prow_hall", "wooden_prow_hall", "hearthbrick_smeltery", "wooden_smeltery",
-	"brickcrown_keep", "wooden_brickcrown", "minehead_works", "cliff_galleries", "sinkhole_ring", "pillar_spiral"]
+	"minehead_works", "cliff_galleries", "sinkhole_ring", "pillar_spiral"]
 ## Known from the very start (F161): you place them and bring the materials. The rest are learned from
 ## Old Blueprints found in ruins (F98).
 const STARTER := ["delvers_hut"]
 ## Learned only by rebuilding a ruin (owner, Nov 19), never from an Old Blueprint page.
 ## The Brewhall's two (F479): its cellar goes below the ground line, which only the ruin digs out.
 ## The Lantern Spire's two (F479): a landmark you rebuild where it stands. The Hearth Manor's two (F479) the same, and the Twin Gate's and Cliff Watch's (owner, Nov 22: so the dev menu has them),
-## and the Prow Hall's (owner, Nov 22: its ruin teaches both), and the Smeltery's (owner, Nov 25, F845: the same),
-## and Brickcrown Keep's (owner, Nov 25, F895: its ruin teaches both, the wooden one too).
+## and the Prow Hall's (owner, Nov 22: its ruin teaches both), and the Smeltery's (owner, Nov 25, F845: the same).
 const REBUILD_ONLY := ["stone_watchtower", "stone_outpost", "wooden_watchtower", "wooden_outpost", "hearthbrick_brewhall", "wooden_brewhall", "lantern_spire", "wooden_spire",
 	"hearthbrick_manor", "wooden_manor", "stonehold_twin_gate", "wooden_twin_gate", "stonehold_cliff_watch", "wooden_cliff_watch",
 	"stonehold_prow_hall", "wooden_prow_hall", "hearthbrick_smeltery", "wooden_smeltery",
-	"brickcrown_keep", "wooden_brickcrown", "minehead_works", "cliff_galleries", "sinkhole_ring", "pillar_spiral"]
+	"minehead_works", "cliff_galleries", "sinkhole_ring", "pillar_spiral"]
 const NAMES := {
 	"delvers_hut": "Delver's Hut",
 	"miners_homestead": "Miner's Homestead",
@@ -47,13 +46,12 @@ const NAMES := {
 	"stonehold_prow_hall": "Prow Hall",
 	"wooden_prow_hall": "Wooden Prow Hall",
 	"hearthbrick_smeltery": "Smeltery Terraces",
+	"wooden_smeltery": "Wooden Smeltery Terraces",
+	"brickcrown_keep": "Brickcrown Keep",
 	"minehead_works": "Mine-head Works",
 	"cliff_galleries": "Cliff Galleries",
 	"sinkhole_ring": "Sinkhole Ring",
 	"pillar_spiral": "Pillar Spiral",
-	"wooden_smeltery": "Wooden Smeltery Terraces",
-	"brickcrown_keep": "Brickcrown Keep",
-	"wooden_brickcrown": "Wooden Brickcrown Keep",
 }
 
 const WOOD := "plank_root"
@@ -122,15 +120,11 @@ static func make(id: String) -> Blueprint:
 			lib._to_wood()
 			lib._stairs_on_the_floor()  # (before the stone top: it matches the stone hall piece by piece)
 			lib._prow_keep_top_stays_stone()
-		"brickcrown_keep": lib._brickcrown()  # (owner, Nov 25: ruin 11, F895; learned by rebuilding its ruin)
+		"brickcrown_keep": lib._brickcrown()  # (owner, Nov 25: ruin 11, F895; its 3D page first, not learnable yet)
 		"minehead_works": lib._minehead()  # (owner, Nov 25: ruin 12, F899; learned by rebuilding its ruin)
 		"cliff_galleries": lib._cliff_galleries()  # (owner, Nov 26: ruin 13, F913; learned by rebuilding its ruin)
 		"sinkhole_ring": lib._sinkhole_ring()  # (owner, Nov 26: ruin 14, F915; learned by rebuilding its ruin)
 		"pillar_spiral": lib._pillar_spiral()  # (owner, Nov 28: ruin 15, F942; learned by rebuilding its ruin)
-		"wooden_brickcrown":  # (owner, Nov 25: "add a wooden one too"; stone-only trims and the spire stay as they are)
-			lib._brickcrown()
-			lib._to_wood()
-			lib._brick_chimney_stays_brick()
 		"hearthbrick_smeltery": lib._smeltery()  # (owner, Nov 24: ruin 10, F845; learned by rebuilding its ruin)
 		"wooden_smeltery":  # (its trims, brackets and roof windows are Hearthbrick only: they stay brick)
 			lib._smeltery()
@@ -2861,21 +2855,6 @@ static func brick_rock_top(x: float, z: float) -> float:
 	return BRICK_SHIFT.y + _brick_ground(x - BRICK_SHIFT.x, z - BRICK_SHIFT.z)
 
 
-## F993 (owner, Dec 1: "rebuilding it removes the rock underneath" the right tower): the rock its rebuild never digs
-## (box frame, y = a cell's middle). Its own ground, and the whole lump the ruin grows (RuinBrickcrown.lump_at: 5 m
-## wide with a sloping edge, wider than the flat 3.95 m top above) up to 1 m over its top, 0.8 m past its edge: the
-## site digs 0.8 m balls (Builder.CARVE_RADIUS), so nothing it digs reaches under the tower's footings.
-static func brick_keeps_rock(x: float, y: float, z: float) -> bool:
-	if y < brick_rock_top(x, z):
-		return true
-	var lx := x - BRICK_SHIFT.x
-	var d := Vector2(lx - BRICK_RIGHT.x, z - BRICK_SHIFT.z - BRICK_RIGHT.z).length()
-	if lx < 19.0 or d > 5.8:
-		return false  # (the curtain wall's end, left of the tower's flat side, stays as it was)
-	var t := clampf((5.8 - d) / 1.05, 0.0, 1.0)
-	return y < BRICK_SHIFT.y + BRICK_LUMP * t * t * (3.0 - 2.0 * t) + 1.0
-
-
 static func _brick_ground(x: float, z: float) -> float:
 	if x > 10.8 and x < 15.2 and z > -2.9 and z < 3.1:
 		return -BRICK_SHIFT.y                                               # the dip under the bridge
@@ -3203,7 +3182,7 @@ func _brickcrown() -> void:
 	# --- move it so the box is centred; only the space round the pieces is dug (F657), the rock and ground stay
 	for p in _bp.pieces:
 		p.pos += BRICK_SHIFT
-	_air_only_round_pieces(brick_keeps_rock)
+	_air_only_round_pieces(func(lx: float, y: float, lz: float) -> bool: return y < brick_rock_top(lx, lz))
 
 
 # ---------------------------------------------------------------- ruin 12: the Mine-head Works
@@ -3992,7 +3971,6 @@ func _cg_shed() -> void:
 		_add("gable_26", B, Vector3(gx, 4.0, 0), 1)
 	_add("door", B, Vector3(-16, 1.0, 3), 0)
 
-
 ## Ruin 14, the Sinkhole Ring (owner, Nov 26, F915; plan docs/design/ruin14/SINKHOLE-RING-PLAN.md): a deep hole in
 ## the cave floor (9 m), a great 12-sided stone tower (ring R = 2) built up from its bottom; a square stone keep on its
 ## roof terrace, a wider wooden Crown storey jutting out on brackets, a small wooden lookout on the Crown's deck. A stone
@@ -4383,6 +4361,7 @@ func _sr_high_bridge_and_winch_house() -> void:
 	_sr_roof(-9, 5, -23, 1, w + 2.0, false)
 
 
+
 ## How far the glass reaches from a window piece's middle, along its wall (the rest is the frame's brick or wood).
 const GLASS_HALF := {window_wall = 0.6, window_wide = 0.75}
 
@@ -4596,9 +4575,7 @@ func _ps_house(s: int, mats: Array, a1s: Array, bws: Array, specials: Array, fli
 		if flights.has(i - 1):
 			var h: Array = flights[i - 1]
 			_ps_wall_a(s, "railing", 8, h[1], y, mats[i])
-			var fb: int = h[1] + (2 if h[2] == 0 else -2)
-			if not (flights.has(i) and flights[i][0] == h[0] and flights[i][1] == fb):   # (this storey's flight's top end
-				_ps_wall_b(s, "railing", h[0], h[1] + (1 if h[2] == 0 else -1), y, mats[i])   # closes that side, F994)
+			_ps_wall_b(s, "railing", h[0], h[1] + (1 if h[2] == 0 else -1), y, mats[i])
 		if flights.has(i):
 			var f: Array = flights[i]
 			_ps_add(s, "floor", mats[i], f[0], y, f[1], 0)
@@ -4608,11 +4585,6 @@ func _ps_house(s: int, mats: Array, a1s: Array, bws: Array, specials: Array, fli
 ## The four houses round the column (the stair's doors: the lower one at a 6, b 3 on the storey the flight starts from,
 ## the upper one at a 6, b -3 on the storey it reaches). The two middle ones' wooden top storeys jut 2 m out over the
 ## ring's edge on brick brackets; the Bell Tower's juts 1 m each side and carries the deck and the Eyrie.
-## F994 (owner, Dec 1: "two staircases too close, I cannot walk past them"): a room is 2 by 4 cells, so a storey's own
-## flight and the hole of the flight coming up must sit in the SAME column (a 7 or a 9), never side by side or corner
-## to corner, or they cut the room in two. (The Bunk House's three stacked flights can't all do that: its storey 2
-## keeps a small nook at the far end; the doors, the arrival and the next flight still join.) The Lamp House gets a
-## door in its outer wall: the Arch Bridge lands against it, and the gap round its corners is too narrow to pass.
 func _ps_houses() -> void:
 	var B := BRICK
 	var W := WOOD
@@ -4620,15 +4592,15 @@ func _ps_houses() -> void:
 	var hi := {"a6:-3": "doorway"}
 	var plain_out := {"a10:1": "wall", "a10:-1": "wall"}
 	# the Lamp House (right): two brick storeys, a tile roof
-	_ps_house(0, [B, B], [10, 10], [4, 4], [{"a10:-1": "doorway"}.merged(lo), hi], {0: [9, 1, 0]})
+	_ps_house(0, [B, B], [10, 10], [4, 4], [lo, hi], {0: [9, 1, 0]})
 	_ps_roof(1, -4, 4, 10, 1, PS_LV[1] + 2.0, false, B)
 	# the Store House (back): two brick storeys, a wooden one jutting out, its back door onto the Shrine Bridge
 	_ps_house(1, [B, B, W], [10, 10, 12], [4, 4, 4], [{}, lo.merged(plain_out), hi.merged({"a12:1": "doorway"})],
-		{0: [9, -1, 0], 1: [9, 1, 0]})
+		{0: [9, 1, 0], 1: [7, -1, 2]})
 	_ps_roof(1, 6, 12, 4, 2, PS_LV[2] + 2.0, false, W)
 	# the Bunk House (left): three brick storeys and a wooden one jutting out
 	_ps_house(2, [B, B, B, W], [10, 10, 10, 12], [4, 4, 4, 4], [{}, {}, lo.merged(plain_out), hi],
-		{0: [7, 1, 2], 1: [7, -1, 2], 2: [9, -1, 0]})
+		{0: [9, 1, 0], 1: [7, -1, 2], 2: [9, 1, 0]})
 	_ps_roof(2, 6, 12, 4, 2, PS_LV[3] + 2.0, false, W)
 	for sb in [[1, PS_LV[2]], [2, PS_LV[3]]]:
 		for b in [-3, -1, 1, 3]:
@@ -4637,7 +4609,7 @@ func _ps_houses() -> void:
 	# terrace), a wooden one 1 m wider each side, a railed deck. Its stairs start from the first storey up.
 	var plain_ends := {"b-4:7": "wall", "b-4:9": "wall", "b4:7": "wall", "b4:9": "wall"}
 	_ps_house(3, [B, B, B, B, W], [10, 10, 10, 10, 10], [4, 4, 4, 4, 6], [{"b-4:7": "doorway"}, {}, {},
-		lo.merged(plain_ends), hi], {1: [9, -1, 0], 2: [9, 1, 0], 3: [9, -3, 0], 4: [9, 3, 2]})
+		lo.merged(plain_ends), hi], {1: [7, -1, 2], 2: [9, 1, 0], 3: [7, -1, 2], 4: [9, 3, 2]})
 	for a in [7, 9]:
 		for e in [-4, 4]:
 			_ps_on_wall_b(3, "corbel", B, a, e, PS_LV[4] - 1.25, signi(e))
@@ -4871,15 +4843,6 @@ func _prow_keep_top_stays_stone() -> void:
 		if not (stone.pieces[i].id == "battlement_corner" and _bp.pieces[i].mat == WOOD):
 			keep.append(_bp.pieces[i])
 	_bp.pieces = keep
-
-
-## The wooden Brickcrown Keep's chimney (a wood chimney would burn) stays brick: its walls go up to 22 m, too high for
-## wood to hold (Structure: wood loses strength each storey up).
-func _brick_chimney_stays_brick() -> void:
-	for p in _bp.pieces:
-		var v: Vector3 = p.pos
-		if absf(v.x) < 1.6 and v.z > -5.6 and v.z < -2.4 and v.y > 12.1 and String(p.id) in ["wall", "cornice", "cornice_corner"]:
-			p.mat = BRICK
 
 
 ## The same building in root planks (docs/design/ruin-rebuild-plan.md): every piece that has a wooden version becomes

@@ -209,28 +209,6 @@ def brick(p, a, b, ya, yb, t, cutter=None, dark=False, role="brick"):
 	o["dark"] = dark
 
 
-def bevel_seen(objs, dirs):
-	"""Chisel only the edges of the faces that point along `dirs` (Godot directions, e.g. (0, 0, 1) = front): the
-	faces buried inside a solid piece keep sharp edges. About 45 % fewer triangles per brick (owner, Nov 20:
-	the brick stairs were the heaviest piece at 21.5k triangles)."""
-	bd = [Vector(K.G(d)).normalized() for d in dirs]
-	for o in objs:
-		bev = [m for m in o.modifiers if m.type == "BEVEL"] if o.type == "MESH" else []
-		if not bev:
-			continue
-		bm = bmesh.new()
-		bm.from_mesh(o.data)
-		lay = bm.edges.layers.float.get("bevel_weight_edge") or bm.edges.layers.float.new("bevel_weight_edge")
-		for f in bm.faces:
-			if any(f.normal.dot(d) > 0.7 for d in bd):
-				for e in f.edges:
-					if e.calc_face_angle(0.0) > math.radians(35):   # a real corner (as the angle limit did), not a dent line
-						e[lay] = 1.0
-		bm.to_mesh(o.data)
-		bm.free()
-		bev[0].limit_method = "WEIGHT"
-
-
 def stone(p, a, b, ya, yb, t, cutter=None, role="lime", gap=0.004):
 	"""One rough limestone block (quoin, base row, band)."""
 	a, b, ya, yb = a + gap / 2, b - gap / 2, ya + gap / 2, yb - gap / 2
@@ -363,9 +341,7 @@ def wall_body(w=2.0, h=2.0, d=0.3, door=False, window=False, diamond=False):
 	cutter = None
 	key_x = 0.0
 	if door:
-		# owner, Nov 20: the gap round the door was 2.2 cm; the ring now comes in to 3 mm outside the walk-through
-		# hole (pieces.gd: radius 0.78) and the door fills it to 1 cm (hearthbrick_v2_round.door)
-		r_in = DOOR_R + 0.003
+		r_in = DOOR_R + 0.01
 		r_out = r_in + 0.13
 		key_x = KEY_W + 0.024   # the keystone's column (it flares a little toward the top)
 		y_out = DOOR_CY + math.sqrt(r_out * r_out - KEY_W * KEY_W)
@@ -692,7 +668,7 @@ def split_big_faces():
 PIECES = {"wall": wall, "doorway": doorway, "window_wall": window_wall, "foundation": foundation, "floor": floor}
 
 
-HB_TILE = {"hbbrick": 0.36, "hbtile": 0.4,"hblime": 0.6, "hbmortar": 0.5, "hbrune": 0.52, "hbtimber": 0.6, "hbcopper": 0.4}
+HB_TILE = {"hbbrick": 0.36, "hblime": 0.6, "hbmortar": 0.5, "hbrune": 0.52, "hbtimber": 0.6, "hbcopper": 0.4}
 kit.TILE.update(HB_TILE)
 
 
@@ -732,18 +708,6 @@ def paint():
 				m = hb("hbbrick", "ochre")
 			else:
 				m = hb("hbbrick", K.rng.choice(bricks))
-		elif role == "tile":   # roof tiles: their own ChatGPT sheet (derive_tex_hearthbrick_roof.py)
-			r = K.rng.random()
-			if o.get("dark"):
-				m = hb("hbtile", "dark")
-			elif r < 0.07:
-				m = hb("hbtile", "moss")
-			elif r < 0.14:
-				m = hb("hbtile", "flash")
-			else:
-				m = hb("hbtile", K.rng.choice("abcd"))
-		elif role == "ridge":
-			m = hb("hbtile", "dark") if o.get("dark") else hb("hbtile", "ridge")
 		elif role in ("lime", "keystone"):
 			m = hb("hblime", K.rng.choice("abcd"))
 		elif role == "band":

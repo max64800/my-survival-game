@@ -2,8 +2,6 @@ class_name AilmentBadges
 extends HBoxContainer
 ## Round badges above the health bar for Burning / Chilled / Poisoned / Frozen (owner, Nov 20). A ring round each
 ## badge shrinks as the effect runs out; "x2" / "x3" shows the stacks.
-## Dec 1 (owner, F1007/F1008): a green Healing circle (bandage or dungeon basin) with its seconds left, and your
-## stun meter as a purple circle that fills up (it was a bar).
 
 const SIZE := 44.0
 const ICONS := {"burn": "burn", "chill": "chill", "poison": "poison", "frozen": "frozen"}
@@ -36,53 +34,17 @@ func show_ailments(a: Ailments) -> void:
 			_badges[k].set_state(clampf(a.active[k] / full, 0.0, 1.0), a.stacks_of(k))
 
 
-## Call every frame after show_ailments: the healing circle (F1007) and the stun circle (F1008).
-func show_extras(v: Vitals, stun: StunMeter) -> void:
-	var left := 0.0
-	var full := 0.0
-	for k in v.effects:
-		var e: Dictionary = v.effects[k]
-		if float(e.get("heal_per_s", 0.0)) > 0.0 or e.has("basin_left"):
-			var l := float(e.get("basin_left", e.left))
-			if l > left:
-				left = l
-				full = maxf(l, float(e.get("full", l)))
-	_extra("heal", left > 0.0, left / maxf(full, 0.01), "%d" % ceili(left))
-	var f := stun.fraction() if stun else 0.0
-	_extra("stun", f > 0.0, f, "")
-
-
-func _extra(k: String, on: bool, ring_left: float, text: String) -> void:
-	if on and not _badges.has(k):
-		var b := Badge.new()
-		b.glyph = k
-		b.ring = Color(0.45, 1.0, 0.45) if k == "heal" else Color(0.72, 0.5, 1.0)
-		b.custom_minimum_size = Vector2(SIZE, SIZE)
-		add_child(b)
-		if k == "heal":
-			move_child(b, 0)  # (healing first, on the left)
-		_badges[k] = b
-	elif not on and _badges.has(k):
-		_badges[k].queue_free()
-		_badges.erase(k)
-	if on:
-		_badges[k].set_state(clampf(ring_left, 0.0, 1.0), 0, text)
-
-
 class Badge:
 	extends Control
 	var icon: Texture2D
 	var ring := Color.WHITE
 	var _left := 1.0
 	var _stacks := 0
-	var glyph := ""  ## "heal" = a green cross, "stun" = little stars (no picture file)
-	var _text := ""  ## seconds left, in the middle
 
-	func set_state(left: float, stacks: int, text: String = "") -> void:
-		if not is_equal_approx(left, _left) or stacks != _stacks or text != _text:
+	func set_state(left: float, stacks: int) -> void:
+		if not is_equal_approx(left, _left) or stacks != _stacks:
 			_left = left
 			_stacks = stacks
-			_text = text
 			queue_redraw()
 
 	func _draw() -> void:
@@ -90,29 +52,8 @@ class Badge:
 		var r := minf(size.x, size.y) * 0.5 - 2.0
 		if icon:
 			draw_texture_rect(icon, Rect2(c - Vector2.ONE * (r - 3.0), Vector2.ONE * (r - 3.0) * 2.0), false)
-		if glyph != "":
-			draw_circle(c, r - 2.0, Color(0, 0, 0, 0.45))
-		if glyph == "heal":
-			var a := r * 0.55
-			var t := r * 0.2
-			var g := Color(0.4, 0.9, 0.4, 0.9 if _text == "" else 0.45)
-			draw_rect(Rect2(c.x - t, c.y - a, t * 2.0, a * 2.0), g)
-			draw_rect(Rect2(c.x - a, c.y - t, a * 2.0, t * 2.0), g)
-		elif glyph == "stun":
-			for i in 3:  # three little stars going round, like a dizzy head
-				var at := c + Vector2.from_angle(TAU * i / 3.0 - PI * 0.5) * r * 0.42
-				var pts := PackedVector2Array()
-				for j in 10:
-					pts.append(at + Vector2.from_angle(TAU * j / 10.0 - PI * 0.5) * (r * 0.26 if j % 2 == 0 else r * 0.11))
-				draw_colored_polygon(pts, Color(1.0, 0.85, 0.35))
 		draw_arc(c, r, 0.0, TAU, 48, Color(0, 0, 0, 0.55), 4.0, true)  # the empty track
 		draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * _left, 48, ring, 3.0, true)  # time left, clockwise from the top
-		if _text != "":
-			var f2 := get_theme_default_font()
-			var tw := f2.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-			var p2 := Vector2(c.x - tw * 0.5, c.y + 7.0)
-			draw_string_outline(f2, p2, _text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 4, Color.BLACK)
-			draw_string(f2, p2, _text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
 		if _stacks > 1:
 			var font := get_theme_default_font()
 			var t := "x%d" % _stacks

@@ -12,16 +12,15 @@ static var why := ""
 ## Where the feet land after one step `m` from feet at `at`, or Vector3.INF if the body can't go there.
 ## Flat first (under a round door's arch), then forward-and-up together like sliding up a stair's slope (at a stair's
 ## foot the floor above can leave only ~1.6 m of head room: lifting first would bump it), then a full step up like
-## Dwarf._try_step_up, or forward-and-down (down a stair whose foot has a ceiling close over it). Then down onto
-## whatever is below (up to 3 m: you can drop down).
+## Dwarf._try_step_up. Then down onto whatever is below (up to 3 m: you can drop down).
 static func step(body: PhysicsBody3D, at: Vector3, m: Vector3) -> Vector3:
 	var hit := KinematicCollision3D.new()
 	var lift := Transform3D()
 	var free := false
 	why = ""
 	var base := Transform3D(Basis(), at + Vector3.UP * 0.05)
-	for r in [0.0, 0.3, -0.25]:                                        # (-0.25: forward-and-down, down a stair under
-		if not body.test_move(base, m + Vector3.UP * r, hit):           # a low ceiling, F994: flat bumps the head)
+	for r in [0.0, 0.3]:
+		if not body.test_move(base, m + Vector3.UP * r, hit):
 			lift = base.translated(Vector3.UP * r)
 			free = true
 			break

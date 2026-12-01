@@ -1,37 +1,24 @@
 class_name FoodSlots
-extends VBoxContainer
+extends HBoxContainer
 ## The foods and drink you have eaten, as picture slots next to the health bar (owner, Nov 23, F426):
 ## 2 food slots (3 with Cooking ★75) + 1 drink slot. A gold ring round each picture empties as the meal wears off,
-## no minutes on it (owner, Nov 24: hover shows the time), and empty slots stay faded so you see you can still eat. Hover = what it does.
-## F835 (owner, Nov 24): the same size and look as the hunger / thirst / weight dials, and placed like them, mirrored
-## on the hotbar's right: the drink on top (where the weight dial is), the foods in a row under it, level with the hotbar.
+## the minutes left sit under it, and empty slots stay faded so you see you can still eat. Hover = what it does.
 
-const SIZE := 72.0  ## = Hud.DIAL_SIZE
-const ROW_GAP := 10.0  ## between slots in a row (= the dials' gap)
-const STACK_GAP := 8.0  ## between the drink and the foods (= the weight dial over hunger + thirst)
+const SIZE := 50.0
 const FOOD_RING := Color(1.0, 0.78, 0.3)
 const DRINK_RING := Color(0.45, 0.8, 1.0)
-const RING := Color(0.62, 0.45, 0.24)  ## the dials' bronze ring (vital_dial.gd)
-const RING_DARK := Color(0.25, 0.15, 0.08)
-const BACK := Color(0.09, 0.06, 0.05, 0.92)
 
 var _food: Array[Slot] = []
 var _drink: Array[Slot] = []
-var _food_row: HBoxContainer
-var _drink_row: HBoxContainer
+var _gap: Control
 
 
 func _init() -> void:
-	add_theme_constant_override("separation", int(STACK_GAP))
-	alignment = BoxContainer.ALIGNMENT_END
+	add_theme_constant_override("separation", 6)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_drink_row = HBoxContainer.new()
-	_food_row = HBoxContainer.new()
-	for row in [_drink_row, _food_row]:
-		row.add_theme_constant_override("separation", int(ROW_GAP))
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(row)
+	_gap = Control.new()  # a little space between the foods and the drink
+	_gap.custom_minimum_size = Vector2(4, 0)
+	_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 ## Call every frame with the dwarf's body.
@@ -62,16 +49,23 @@ func shown() -> Array:
 
 
 func _fit(list: Array[Slot], n: int, drink: bool) -> void:
-	var row := _drink_row if drink else _food_row
 	while list.size() < n:
 		var s := Slot.new()
 		s.drink = drink
 		s.ring = DRINK_RING if drink else FOOD_RING
-		s.custom_minimum_size = Vector2(SIZE, SIZE)
+		s.custom_minimum_size = Vector2(SIZE, SIZE + 14.0)
 		list.append(s)
-		row.add_child(s)
+		add_child(s)
 	while list.size() > n:
 		list.pop_back().queue_free()
+	# order: foods, gap, drink
+	var at := 0
+	for s in _food:
+		move_child(s, at)
+		at += 1
+	if _gap.get_parent() == null:
+		add_child(_gap)
+	move_child(_gap, at)
 
 
 class Slot:
@@ -116,25 +110,24 @@ class Slot:
 		return t
 
 	func _draw() -> void:
-		# Drawn like the hunger / thirst dials (F835): dark rim, bronze ring, dark inside, the picture in the middle.
-		var c := size * 0.5
-		var r := minf(size.x, size.y) * 0.5
-		var k := r / 23.0  # rings grow with the slot, as on the dials
-		var a := 1.0 if id != "" else 0.45  # empty slots stay faded: you can still eat
-		draw_circle(c, r, Color(RING_DARK, a))
-		draw_circle(c, r - 2.0 * k, Color(RING, a))
-		draw_circle(c, r - 4.5 * k, Color(BACK, 0.92 * a))
-		var font := get_theme_default_font()
+		var c := Vector2(size.x * 0.5, SIZE * 0.5)
+		var r := SIZE * 0.5 - 2.0
+		draw_circle(c, r, Color(0.08, 0.06, 0.04, 0.55 if id != "" else 0.3))
 		if id == "":
+			draw_arc(c, r, 0.0, TAU, 48, Color(1, 1, 1, 0.18), 2.0, true)  # faded: you can still eat
+			var font := get_theme_default_font()
 			var mark := "drink" if drink else "food"  # (plain words: the game font has no emoji)
-			var fs := 15
-			var w := font.get_string_size(mark, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			draw_string(font, c + Vector2(-w * 0.5, fs * 0.35), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.35))
+			var w := font.get_string_size(mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+			draw_string(font, c + Vector2(-w * 0.5, 4), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.3))
 			return
 		if _icon:
-			var side := r * 1.3  # the same share of the slot as the dials' pictures
-			draw_texture_rect(_icon, Rect2(c - Vector2.ONE * side * 0.5, Vector2.ONE * side), false)
-		# Time left: a bright ring over the bronze one, emptying clockwise from the top.
-		var rr := r - 3.25 * k
-		draw_arc(c, rr, -PI * 0.5, -PI * 0.5 + TAU * left, 64, ring, 3.0 * k, true)
-		# (no minutes under it, owner Nov 24: the ring shows it, hover shows the exact time)
+			var h := r - 4.0
+			draw_texture_rect(_icon, Rect2(c - Vector2.ONE * h, Vector2.ONE * h * 2.0), false)
+		draw_arc(c, r, 0.0, TAU, 48, Color(0, 0, 0, 0.6), 5.0, true)  # the empty track
+		draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * left, 48, ring, 3.5, true)  # time left, clockwise from the top
+		var font := get_theme_default_font()
+		var t := "%dm" % ceili(_seconds / 60.0) if _seconds >= 60 else "%ds" % _seconds
+		var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		var at := Vector2((size.x - tw) * 0.5, SIZE + 12.0)
+		draw_string_outline(font, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color.BLACK)
+		draw_string(font, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)

@@ -22,7 +22,7 @@ const RIG_LOOKS := {"tunnel_rat": ["tunnel_rat_grime", "tunnel_rat_soot", "tunne
 	"halfhelm": ["prop_warden"], "shield_guard": ["foreman"],
 	"rune_caller": ["rune_caller"], "rune_elder": ["rune_elder"], "bell_ringer": ["bell_ringer"],
 	"slag_thrower": ["slag_thrower"], "forge_guard": ["forge_guard"], "forge_foreman": ["forge_foreman"],
-	"gearmaster": ["gearmaster"], "smeltwarden": ["smeltwarden"], "master_of_works": ["master_of_works"]}  # (Halfhelm: the Prop Warden's body until his own look, F977 step 2)
+	"gearmaster": ["gearmaster"], "smeltwarden": ["smeltwarden"], "master_of_works": ["foreman"]}  # (Halfhelm: the Prop Warden's body until his own look, F977 step 2)
 
 
 static func look_of(variant: String, seed: int) -> String:

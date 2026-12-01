@@ -3,7 +3,7 @@ extends TestCase
 
 
 func test_four_blueprints_exist() -> void:
-	check_eq(BlueprintLibrary.IDS.size(), 29, "twenty-nine blueprints (the starter hut, six found in ruins, the Wooden Watchtower, the Wooden Outpost, the two Brewhalls, the two Spires, the two Manors, the two Twin Gates, the two Cliff Watches, the two Prow Halls, the two Smelteries and the two Brickcrown Keeps learned by rebuilding ruins, the Mine-head Works, the Cliff Galleries, the Sinkhole Ring and the Pillar Spiral)")
+	check_eq(BlueprintLibrary.IDS.size(), 27, "twenty-seven blueprints (the starter hut, six found in ruins, the Wooden Watchtower, the Wooden Outpost, the two Brewhalls, the two Spires, the two Manors, the two Twin Gates, the two Cliff Watches, the two Prow Halls and the two Smelteries learned by rebuilding ruins, the Mine-head Works, the Cliff Galleries, the Sinkhole Ring and the Pillar Spiral)")
 	for id in BlueprintLibrary.IDS:
 		check(BlueprintLibrary.make(id) != null, "%s can be made" % id)
 
@@ -47,17 +47,15 @@ func test_everything_stands_up() -> void:
 		check(falling.is_empty(), "%s: nothing falls down (%s)" % [id, ", ".join(names)])
 
 
-## Brickcrown Keep stands on the cave's own ground 2.25 m up its box (and on the lump under its right tower).
+## The Mine-head Works stands on its cave's own ground (cave floor, ledge, dip and mine room).
 static func _on_own_ground(id: String, v: Vector3) -> bool:
-	if id == "minehead_works":   # (and the Mine-head Works on its cave floor, ledge, dip and mine room)
-		return BlueprintLibrary.mine_rock(v.x, v.y - 0.05, v.z)
 	if id == "sinkhole_ring":   # (ruin 14 in its hole, on its ledge and shelf)
 		return BlueprintLibrary.sink_rock(v.x, v.y - 0.05, v.z)
 	if id == "pillar_spiral":   # (ruin 15 round its rock column, on its lump and shelf)
 		return BlueprintLibrary.pillar_rock(v.x, v.y - 0.05, v.z)
 	if id == "cliff_galleries":   # (ruin 13 on its cliff, shelf, ledge and crack)
 		return BlueprintLibrary.cliff_rock(v.x, v.y - 0.05, v.z)
-	return "brickcrown" in id and v.y < BlueprintLibrary.brick_rock_top(v.x, v.z) + 0.05
+	return id == "minehead_works" and BlueprintLibrary.mine_rock(v.x, v.y - 0.05, v.z)
 
 
 ## F656 (owner, Nov 22): the big 12-sided ring (2 rings wide) is sound: real pieces, nothing overlaps or falls, and

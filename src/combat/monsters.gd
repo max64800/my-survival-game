@@ -175,16 +175,16 @@ static var LIST := {
 	# throws glowing rune bolts (RuneBolt): a rune lights in his hand, he throws, and it really flies. Step aside or
 	# roll and it misses; a pillar or wall stops it; a shield stops it completely; a perfect parry bats it away. So
 	# standing far off is the worst place: close in and he has to use his mace.
-	"barrow_keeper": {name = "The Barrow Keeper", bar_lower = 0.8, dungeon_only = true, sleeps = true, no_variant = true, ragdoll = false, ghost = true, rise_near = 7.0, boss = true,
+	"barrow_keeper": {name = "The Barrow Keeper", dungeon_only = true, sleeps = true, no_variant = true, ragdoll = false, ghost = true, rise_near = 7.0, boss = true,
 		no_push = true, key = "key_barrow", size = 1.45, height = 2.15, hp = 600, armor = 30, stun = 340, slash = 0.8, blunt = 0.9, pierce = 0.6,
 		fire = 1.25, frost = 0.25, poison = 0.0, walk = 1.6, run = 4.3, pack = [1, 1], xp = 110,
 		color = Color(0.7, 0.85, 1.0), shape = "ghost", recover = 1.8,
-		attacks = [{name = "Keeper's Combo", anim = "mace_1", warn_sound = "beetle_rumble", tell = 0.9, damage = 16, type = "blunt", reach = 2.6, parry = "any", rest = 4.0, chain = true, step_in = 2.6,
+		attacks = [{name = "Keeper's Combo", anim = "mace_1", warn_sound = "beetle_rumble", tell = 0.9, damage = 16, type = "blunt", reach = 2.6, parry = "any", rest = 4.0, chain = true,
 				follow = {anim = "mace_2", tell = 0.6, damage = 16, warn_sound = null, follow = {anim = "mace_3", tell = 0.6, damage = 18,
 					follow = {anim = "mace_4", tell = 0.75, damage = 26, knockdown = true}}}},
 			{name = "Grave Smash", anim = "mace_4", warn_sound = "beetle_rumble", tell = 1.0, damage = 24, type = "blunt", reach = 3.4, parry = "any", lunge = true, small_lunge = true, lunge_speed = 4.6, rest = 3.5},
 			{name = "Rune Bolt", anim = "throw", tell = 0.85, damage = 14, type = "blunt", reach = 14.0, min_reach = 4.5, parry = "any", shield_stops = true, rest = 2.4,
-				bolt = 10.0, homing = 50.0, buildup = {chill = 35}}],  # (homing: it bends after you a little, F1018)  # (bolt = its speed in m/s: about 1 s to fly 10 m, time to step aside)
+				bolt = 10.0, buildup = {chill = 35}}],  # (bolt = its speed in m/s: about 1 s to fly 10 m, time to step aside)
 		drops = []},
 	# The end boss with his Lost Miners (F467): only the spinning whirl (only a shield parries it, the last turn
 	# knocks you down: step back out of it). F645 (owner, Nov 22): the Great Chop removed — it was readable and
@@ -437,10 +437,8 @@ static var LIST := {
 				buildup = {burn = 25.0}, splash = 5.0, puddle_damage = 4.0, puddle_buildup = {burn = 8.0}}],  # (puddles: 4 every half second)
 		drops = []},
 	# The Master of the Works (owner, F984): the Hammerfall Works' boss, a huge armoured skeleton smith with a giant
-	# hammer, bigger than the Forge Foreman. His own look (iron master smith, F984 step 5). Hammerfall (owner, Dec 1): he
-	# crouches while his hammer glows, leaps high and lands where you stood (a shadow shows where); a shock ring rolls out
-	# (jump it), 5 stones fall from the ceiling (each with a shadow first), then he is stuck 3 s: hit him.
-	# No key: the treasury portcullis lifts when he falls.
+	# hammer, bigger than the Forge Foreman. Step 1: the Forge Foreman's moves (Hammerfall, his leap and slam with the
+	# shock ring and the falling stones, and his own look are step 5). No key: the treasury portcullis lifts when he falls.
 	"master_of_works": {name = "The Master of the Works", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 5, boss = true,
 		no_push = true, size = 1.4, height = 2.6, hp = 540, armor = 60, stun = 420, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = -0.25, frost = 0.5, poison = 1.0, walk = 1.3, run = 3.4, pack = [1, 1], xp = 130,
@@ -448,9 +446,7 @@ static var LIST := {
 		attacks = [{name = "Hammer Sweep", anim = "2H_Melee_Attack_Spin", warn_sound = "beetle_rumble", tell = 0.97, damage = 13, type = "blunt", reach = 2.4, rest = 9.0, parry = "shield", knockdown = false, knock = 2.0,
 			follow = {tell = 0.9, damage = 13, whirl_speed = 1.5, warn_sound = null, knock = 2.5, follow = {tell = 0.9, damage = 13, knock = 2.5,
 				follow = {tell = 0.9, damage = 22, knockdown = true, knock = 3.5}}}},
-			{name = "Hammer Chop", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 22, type = "blunt", reach = 2.8, parry = "any", knock = 2.5, rest = 5.0},
-			{name = "Hammerfall", anim = "2H_Melee_Attack_Chop", warn_sound = "beetle_rumble", tell = 2.4, damage = 24, type = "blunt", reach = 16.0, min_reach = 4.0, parry = "any",
-				knockdown = true, knock = 3.0, rest = 14.0, leap = 0.9, shock = 12.0, shock_damage = 14, stones = 5, stone_damage = 15, daze_after = 3.0}],  # (leap: s in the air)
+			{name = "Hammer Chop", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 22, type = "blunt", reach = 2.8, parry = "any", knock = 2.5, rest = 5.0}],
 		drops = []},
 }
 

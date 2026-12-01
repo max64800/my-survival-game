@@ -1255,7 +1255,7 @@ func _check_heal(auth: GameAuthority, pid: int, p: Vector3, step: float) -> void
 	if missing <= 0.0:
 		return
 	var amount := minf(HEAL_RATE * step, minf(left, missing))
-	auth.heal(pid, amount, minf(left, missing) / HEAL_RATE)  # (their own computer owns their health: it stops at full)
+	auth.heal(pid, amount)  # (their own computer owns their health: it stops at full)
 	st.used = float(st.used) + amount
 	if float(st.used) >= HEAL_POOL:
 		st.at = played

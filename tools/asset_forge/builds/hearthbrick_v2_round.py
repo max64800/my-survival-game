@@ -201,10 +201,8 @@ def column_capital():
 def door(d=0.12):
 	"""Deep green round door (rule 5): upright planks cut to the circle, two big hammered copper strap hinges
 	with spear ends and a round knuckle at the hinge side, a copper boss plate with a ring handle; two battens
-	behind. Owner, Nov 20: the 2.2 cm gap round the door was too wide: the door now fills its piece's box (1.56 m
-	less the 7 mm edge margin) and the doorway's brick ring (inside radius DOOR_R + 3 mm) comes in to meet it,
-	leaving exactly 1 cm (the no-shimmer rule's smallest gap)."""
-	r, cy = HB.DOOR_R - E, HB.DOOR_CY
+	behind. Stays inside the doorway's brick ring (hearthbrick_v2: ring inside radius DOOR_R + 1 cm)."""
+	r, cy = HB.DOOR_R - 0.012, HB.DOOR_CY
 	fr = K.Frame()
 	widths = [0.24, 0.27, 0.25, 0.28, 0.24]
 	widths.append(2 * r - sum(widths))
