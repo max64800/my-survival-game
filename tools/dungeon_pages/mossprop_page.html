@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mossprop Workings</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one lantern-lit cave stage with the whole dungeon (rock see-through, so the rooms behind the cliff show),
+   a plan sheet beside it (under it on phones). */
+:root {
+	--rock: #17130f;
+	--sheet: #221b15;
+	--line: #4a3b2c;
+	--ink: #efe3cf;
+	--dim: #b9a68b;
+	--lantern: #e7a24a;
+	--lantern-ink: #1d140b;
+	--new: #ff9a3d;
+	--display: "Alegreya SC", Georgia, "Times New Roman", serif;
+	--body: "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
+	--mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+	color-scheme: dark;
+}
+html, body { height: 100%; margin: 0; }
+body { background: var(--rock); color: var(--ink); font: 16px/1.5 var(--body); }
+.wrap { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: minmax(0, 1fr); gap: 16px;
+	padding: 16px; box-sizing: border-box; }
+.stage { position: relative; min-height: 420px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #0d0a08; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.tools { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.views { position: absolute; left: 12px; top: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: 600 14px var(--body); color: var(--ink); background: #1d1711dd; border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+button:hover { border-color: var(--lantern); }
+button:focus-visible { outline: 2px solid var(--lantern); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--lantern); color: var(--lantern-ink); border-color: var(--lantern); }
+.hint { margin-left: auto; color: var(--dim); font: 13px var(--body); }
+#loading[hidden] { display: none; }
+#loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); font: 14px var(--mono); pointer-events: none; text-align: center; padding: 16px; }
+aside { background: var(--sheet); border: 1px solid var(--line); border-radius: 8px; padding: 20px 18px; display: flex; flex-direction: column; gap: 18px; min-width: 0; overflow-y: auto; }
+h1 { font: 700 32px/1.1 var(--display); margin: 0; letter-spacing: .01em; text-wrap: balance; }
+.lede { margin: 6px 0 0; color: var(--dim); }
+h2 { font: 700 13px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--lantern); margin: 0 0 8px; }
+ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed var(--line); padding-bottom: 3px; }
+li span:last-child { font: 500 14px var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); text-align: right; }
+.note { font-size: 14px; color: var(--dim); margin: 8px 0 0; }
+.ask { border: 1px solid var(--lantern); border-radius: 6px; padding: 10px 12px; font-size: 15px; }
+.ask p { margin: 0; }
+.ask p + p { margin-top: 8px; }
+.swatch { display: inline-block; width: 11px; height: 11px; border-radius: 2px; background: var(--new); vertical-align: -1px; margin-right: 4px; }
+@media (max-width: 860px) {
+	.wrap { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+	.stage { min-height: 75vh; }
+	aside { overflow: visible; }
+	.hint { display: none; }
+}
+ol.rooms { margin: 0; padding-left: 22px; display: grid; gap: 5px; font-size: 14px; }
+ol.rooms b { color: var(--ink); }
+ol.rooms span { color: var(--dim); }
+.lv { font: 600 12px var(--mono); color: var(--lantern); margin: 6px 0 2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+	<div class="stage" id="stage">
+		<div id="loading">Building Mossprop Workings&hellip;</div>
+		<div class="views" role="group" aria-label="Where to look from">
+			<button id="v_front" aria-pressed="true">The whole cave</button>
+			<button id="v_climb">The climb</button>
+			<button id="v_top">From above</button>
+			<button id="v_hall">Top Hall</button>
+		</div>
+		<div class="tools" role="group" aria-label="What to show">
+			<button id="lv1" aria-pressed="false">Level 1</button>
+			<button id="lv2" aria-pressed="false">Levels 1&ndash;2</button>
+			<button id="lv3" aria-pressed="true">All levels</button>
+			<button id="rock" aria-pressed="true">Rock on</button>
+			<button id="names" aria-pressed="true">Names on</button>
+			<button id="mark" aria-pressed="false">Mark new things</button>
+			<span class="hint">Drag to turn &middot; scroll to zoom &middot; right-drag to move</span>
+		</div>
+	</div>
+	<aside>
+		<header>
+			<h1>Mossprop Workings</h1>
+			<p class="lede">Dungeon #4. One tall mossy cave (16 m high). Long ago, miners bolted a huge timber prop tower up its cliff to reach the rooms they dug into the rock. You climb it, with a long drop always beside you. The rock is see-through here so you can see the rooms behind the cliff.</p>
+		</header>
+		<section>
+			<h2>The way up (14 places)</h2>
+			<div class="lv">Level 1: the cave floor and a boardwalk (0&ndash;2 m)</div>
+			<ol class="rooms">
+				<li><b>Base Camp.</b> <span>An old camp and a chest. High in the wall above it: a dark ledge you can't reach yet (the way out).</span></li>
+				<li><b>Lower Walkway.</b> <span>A boardwalk 2 m up. Lost Miners try to shove you off (it hurts, it doesn't kill).</span></li>
+				<li><b>Rockfall Ledge.</b> <span>Loose stalactites fall when you step on. A ladder up.</span></li>
+				<li><b>Tool Niche.</b> <span>Behind a boulder: a chest on spikes. Shoot it first.</span></li>
+			</ol>
+			<div class="lv">Level 2: the first deck (5 m)</div>
+			<ol class="rooms" start="5">
+				<li><b>Prop Room.</b> <span>Darts from the wall.</span></li>
+				<li><b>Store Shed.</b> <span>Supplies, a chest, one cracked wall&hellip;</span></li>
+				<li><b>Hidden Vault.</b> <span>&hellip;behind it: gold, maybe a gem.</span></li>
+				<li><b>Plank Bridge.</b> <span>Over the chasm. A boulder swings across it. Spikes 10 m below (deadly).</span></li>
+				<li><b>Far Ledge.</b> <span>Two Lost Miners, then stakes stab out of the cliff.</span></li>
+				<li><b>Climbers' Rest.</b> <span>The healing basin.</span></li>
+				<li><b>Upper Ladder.</b> <span>The last long climb.</span></li>
+			</ol>
+			<div class="lv">Level 3: the top (10 m)</div>
+			<ol class="rooms" start="12">
+				<li><b>Crusher Gallery.</b> <span>Watch its rhythm, run while it rises.</span></li>
+				<li><b>Rat Roost.</b> <span>Tunnel Rats and a buried chest.</span></li>
+				<li><b>Top Hall.</b> <span>The Prop Warden and three Lost Miners. The recipe stand and his chest.</span></li>
+			</ol>
+			<p class="note">The way out: pull the lever, the barred gate opens onto the top deck. The winch there sends you down a <b>rope slide</b> across the whole cave to the high ledge over Base Camp. Jump onto the soft heap and walk out.</p>
+		</section>
+		<section>
+			<h2>The new boss: the Prop Warden</h2>
+			<p class="note" style="margin-top:0">A big mossy skeleton (same body as the miners) with a <b>plank shield</b> and a <b>prop-beam club</b>. He blocks every hit from the front: step round him, or break the shield with heavy hits. When a Lost Miner falls, he raises it again, so kill him first. Here he's shown with the Pit Boss's model, a bit bigger.</p>
+		</section>
+		<section>
+			<h2>Already have / need</h2>
+			<ul>
+				<li><span>Root wood pieces, traps, chests</span><span>have</span></li>
+				<li><span>Tunnel Rats, Lost Miners</span><span>have</span></li>
+				<li><span>Prop Warden (shield, club, moss)</span><span>new</span></li>
+				<li><span>Soft landing heap</span><span>new</span></li>
+				<li><span>Rope slide (rope + handle)</span><span>new</span></li>
+			</ul>
+			<p class="note"><span class="swatch"></span>"Mark new things" glows orange on everything still to be made.</p>
+		</section>
+		<section>
+			<h2>Numbers</h2>
+			<ul>
+				<li><span>Cave</span><span>32 &times; 26 m, 16 m high</span></li>
+				<li><span>Prop tower</span><span>28 m wide, 10 m up (15 m over the chasm)</span></li>
+				<li><span>Skeletons</span><span>9 Tunnel Rats, 6 Lost Miners + boss</span></li>
+				<li><span>Chests</span><span>6 (3 always there)</span></li>
+				<li><span>Deadly traps</span><span>1 (the chasm)</span></li>
+			</ul>
+		</section>
+	</aside>
+</div>
+<script type="importmap">
+{ "imports": {
+	"three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+	"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+var VIEWS = {
+	front: [[30, 30, 92], [30, 6, 30]],
+	climb: [[62, 9, 50], [32, 6, 24]],
+	top: [[30, 75, 38], [30, 0, 30]],
+	hall: [[37, 26, 40], [37, 11, 16]],
+};
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+const loadingEl = document.getElementById("loading");
+const stage = document.getElementById("stage");
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d0a08);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 500);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.minDistance = 3;
+controls.maxDistance = 160;
+scene.add(new THREE.HemisphereLight(0xb6c2d0, 0x2a1d12, 1.25));
+const keyLight = new THREE.DirectionalLight(0xffe0b8, 1.4);
+keyLight.position.set(60, 60, 110);
+scene.add(keyLight);
+
+// Artifact pages may not fetch blob:/data: URLs, which three.js uses for pictures inside a model: rebuild each
+// model into one binary here, and load its pictures as plain <img>.
+globalThis.createImageBitmap = undefined;
+const loader = new GLTFLoader();
+async function loadModel(url) {
+	const j = await (await fetch(url)).json();
+	const uri = j.buffers[0].uri, b64 = uri.slice(uri.indexOf(",") + 1);
+	const raw = atob(b64), bin = new Uint8Array(raw.length);
+	for (let i = 0; i < raw.length; i++) bin[i] = raw.charCodeAt(i);
+	delete j.buffers[0].uri; j.buffers[0].byteLength = bin.length;
+	const js = new TextEncoder().encode(JSON.stringify(j));
+	const pad = n => (4 - (n % 4)) % 4;
+	const jsLen = js.length + pad(js.length), binLen = bin.length + pad(bin.length);
+	const out = new Uint8Array(12 + 8 + jsLen + 8 + binLen), dv = new DataView(out.buffer);
+	dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.length, true);
+	dv.setUint32(12, jsLen, true); dv.setUint32(16, 0x4E4F534A, true);
+	out.set(js, 20); out.fill(0x20, 20 + js.length, 20 + jsLen);
+	const b0 = 20 + jsLen;
+	dv.setUint32(b0, binLen, true); dv.setUint32(b0 + 4, 0x004E4942, true);
+	out.set(bin, b0 + 8);
+	return (await loader.parseAsync(out.buffer, "")).scene;
+}
+
+function label(text, x, y, z) {
+	const c = document.createElement("canvas");
+	c.width = 640; c.height = 80;
+	const g = c.getContext("2d");
+	g.font = "700 46px 'Alegreya SC', Georgia, serif";
+	const w = Math.min(636, g.measureText(text).width + 36);
+	g.fillStyle = "#1d1711d0"; g.fillRect((640 - w) / 2, 6, w, 68);
+	g.fillStyle = "#e7a24a"; g.textAlign = "center";
+	g.fillText(text, 320, 56);
+	const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+	s.scale.set(8, 1, 1);
+	s.position.set(x, y, z);
+	s.renderOrder = 10;
+	return s;
+}
+
+const byLevel = [];      // [object3d, level band] for the level cut
+const rockObjs = new Set(), nameObjs = new Set(), glowMats = [];
+const LEVEL_TOP = { 1: 4.0, 2: 9.0 };
+const band = y => (y < LEVEL_TOP[1] ? 1 : y < LEVEL_TOP[2] ? 2 : 3);
+try {
+	const plan = await (await fetch("plan.json")).json();
+	const items = [];
+	const mk = m => m.replace("/", "__").replace(".glb", "");
+	for (const p of plan.pieces) items.push({ key: `build__${p.id}__${p.mat}`, pos: p.pos, yaw: (p.rot < 4 ? p.rot * 90 : (p.rot - 4) * 30) * Math.PI / 180, scale: p.scale || 1, tilt: 0, isNew: !!p.new });
+	for (const p of plan.props) items.push({ key: mk(p.model), pos: p.pos, yaw: p.yaw * Math.PI / 180, scale: p.scale || 1, tilt: (p.tilt || 0) * Math.PI / 180, isNew: !!p.new });
+	for (const c of plan.creatures) items.push({ key: mk(c.model), pos: c.pos, yaw: c.yaw * Math.PI / 180, scale: c.scale || 1, tilt: 0, isNew: !!c.new });
+	for (const c of plan.chests) items.push({ key: `stations__${c.kind}`, pos: c.pos, yaw: c.yaw * Math.PI / 180, scale: 1, tilt: 0, isNew: false });
+	const kinds = [...new Set(items.map(i => i.key))];
+	const models = {};
+	let done = 0;
+	await Promise.all(kinds.map(async (k) => {
+		const m = await loadModel(`m/${k}.json`);
+		m.updateMatrixWorld(true);
+		const parts = [];
+		m.traverse(o => { if (o.isMesh) parts.push({ geo: o.geometry, mat: o.material, local: o.matrixWorld.clone() }); });
+		models[k] = parts;
+		loadingEl.textContent = `Building Mossprop Workings… ${++done} of ${kinds.length} models`;
+	}));
+	// One InstancedMesh per model, per level band, per new-or-old.
+	const groups = {};
+	for (const it of items) {
+		const gk = [it.key, band(it.pos[1]), it.isNew ? 1 : 0].join("|");
+		const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(it.tilt, it.yaw, 0, "YXZ"));
+		const m = new THREE.Matrix4().compose(new THREE.Vector3(...it.pos), q, new THREE.Vector3(it.scale, it.scale, it.scale));
+		(groups[gk] ||= { key: it.key, band: band(it.pos[1]), isNew: it.isNew, mats: [] }).mats.push(m);
+	}
+	const tmp = new THREE.Matrix4();
+	for (const g of Object.values(groups)) {
+		for (const part of models[g.key]) {
+			let mat = part.mat;
+			if (g.isNew) { mat = part.mat.clone(); mat.emissive = new THREE.Color(0xff7a1a); mat.emissiveIntensity = 0; glowMats.push(mat); }
+			const im = new THREE.InstancedMesh(part.geo, mat, g.mats.length);
+			g.mats.forEach((m, i) => im.setMatrixAt(i, tmp.multiplyMatrices(m, part.local)));
+			im.computeBoundingSphere();
+			scene.add(im);
+			byLevel.push([im, g.band]);
+		}
+	}
+	// The rock: every carved space as a see-through box (inside faces only), its floor solid.
+	const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a7660, roughness: 1, transparent: true, opacity: 0.14, side: THREE.BackSide, depthWrite: false });
+	const floorMat = new THREE.MeshStandardMaterial({ color: 0x3b3229, roughness: 1 });
+	const mossMat = new THREE.MeshStandardMaterial({ color: 0x3f5a2c, roughness: 1 });
+	for (const [name, x0, z0, x1, z1, y, h] of plan.spaces) {
+		const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 1, h, z1 - z0 + 1), rockMat);
+		b.position.set((x0 + x1) / 2, y + h / 2, (z0 + z1) / 2);
+		scene.add(b); rockObjs.add(b); byLevel.push([b, band(y + 0.1)]);
+		if (name === "great_cave") {  // the cave floor, with the chasm's hole left open
+			for (const [ax, az, bx, bz] of [[13.5, 23.5, 30, 50.5], [38, 23.5, 46.5, 50.5], [30, 34, 38, 50.5]]) {
+				const f = new THREE.Mesh(new THREE.BoxGeometry(bx - ax, 0.3, bz - az), mossMat);
+				f.position.set((ax + bx) / 2, -0.16, (az + bz) / 2);
+				scene.add(f); byLevel.push([f, 1]);
+			}
+			continue;
+		}
+		if (name === "base_camp" || name === "lower_walk" || name === "rockfall_ledge") continue;
+		const f = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 1, 0.3, z1 - z0 + 1), floorMat);
+		f.position.set((x0 + x1) / 2, y - 0.16, (z0 + z1) / 2);
+		scene.add(f); byLevel.push([f, band(y + 0.1)]);
+	}
+	// The rope slide (new): a rope from the winch to the exit ledge.
+	const [a, b] = plan.slide.map(v => new THREE.Vector3(...v));
+	const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, a.distanceTo(b), 6), new THREE.MeshStandardMaterial({ color: 0x9b7b52, emissive: 0xff7a1a, emissiveIntensity: 0 }));
+	glowMats.push(rope.material);
+	rope.position.copy(a).add(b).multiplyScalar(0.5);
+	rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+	scene.add(rope); byLevel.push([rope, 3]);
+	// Lamps: warm lights at the rooms and the camp (a few, so the page stays quick).
+	for (const l of plan.lights.slice(0, 14)) {
+		const pl = new THREE.PointLight(0xffa040, 18, 14, 1.6);
+		pl.position.set(...l);
+		scene.add(pl); byLevel.push([pl, band(l[1] - 2)]);
+	}
+	for (const [t, x, y, z] of plan.labels) {
+		const s = label(t, x, y, z);
+		scene.add(s); nameObjs.add(s); byLevel.push([s, band(y - 3)]);
+	}
+	show("front");
+	loadingEl.hidden = true;
+} catch (err) {
+	loadingEl.textContent = "Couldn't build the dungeon: " + err.message;
+	console.error(err);
+}
+
+function show(which) {
+	const [p, t] = VIEWS[which];
+	camera.position.set(...p);
+	controls.target.set(...t);
+	const cam = new URLSearchParams(location.search).get("cam");  // test views: ?cam=x,y,z,tx,ty,tz
+	if (cam) { const v = cam.split(",").map(Number); camera.position.set(v[0], v[1], v[2]); controls.target.set(v[3], v[4], v[5]); }
+	for (const k of Object.keys(VIEWS)) document.getElementById("v_" + k).setAttribute("aria-pressed", k === which);
+}
+for (const k of Object.keys(VIEWS)) document.getElementById("v_" + k).onclick = () => show(k);
+
+let level = 3, rockOn = true, namesOn = true;
+function apply() {
+	for (const [o, b] of byLevel) {
+		let vis = b <= level;
+		if (rockObjs.has(o)) vis = vis && rockOn;
+		if (nameObjs.has(o)) vis = vis && namesOn;
+		o.visible = vis;
+	}
+	for (const n of [1, 2, 3]) document.getElementById("lv" + n).setAttribute("aria-pressed", n === level);
+}
+for (const n of [1, 2, 3]) document.getElementById("lv" + n).onclick = () => { level = n; apply(); };
+const toggle = (id, on, off, fn) => { const b = document.getElementById(id); b.onclick = () => { const v = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", v); b.textContent = v ? on : off; fn(v); }; };
+toggle("rock", "Rock on", "Rock off", v => { rockOn = v; apply(); });
+toggle("names", "Names on", "Names off", v => { namesOn = v; apply(); });
+toggle("mark", "Mark new things", "Mark new things", v => glowMats.forEach(m => (m.emissiveIntensity = v ? 0.6 : 0)));
+
+function resize() {
+	const w = stage.clientWidth, h = stage.clientHeight;
+	renderer.setSize(w, h, false);
+	camera.aspect = w / h;
+	camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+resize();
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>
