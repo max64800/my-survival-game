@@ -37,6 +37,7 @@ var hit_shapes: HitShapes  ## hurt bubbles + what it hits with (HitShapes)
 var rig: CreatureRig  ## only looks: a creature that moves by a skeleton (null: one that moves by named parts)
 var _rise_pending := false  ## host: it started getting up; tell everyone (think)
 var _timer := 0.0
+var _leap_to := Vector3.INF  ## where a Hammerfall leap lands (the target's spot when it began)
 const CHARGE_DAZE := 3.0  ## seconds a monster stands catching its breath after a pounce (F111; not a real daze)
 const CHARGE_STARS := 2.5  ## s a beetle is really dazed (stars) after every charge, hit or miss (owner F471)
 const CHARGE_AIM := 0.45   ## rad: a target this far off its nose is still charged at; farther, it runs where it looks
@@ -669,6 +670,8 @@ func think(delta: float, mgr: Node) -> void:
 					_move(delta, rush.normalized(), charge_speed)
 				else:
 					_move(delta, Vector3.ZERO, 0.0)
+			elif _attack.has("leap"):
+				_leap_step(delta)  # the Master of the Works' Hammerfall (F984): crouch, then fly to the spot
 			elif _attack.has("pour"):
 				# The Forge Foreman's Molten Pour (F982): he strides to the great furnace's chain, then hauls on it.
 				var at: Dictionary = mgr.pour_info(self)
@@ -945,6 +948,32 @@ func _pick_attack(dist: float, mgr: Node = null) -> Dictionary:
 	return options.pick_random()
 
 
+## Hammerfall (F984): he lands where the target stood when the wind-up began (no closer than his own reach allows).
+func leap_spot(atk: Dictionary, tgt: Node3D) -> Vector3:
+	if tgt == null:
+		return global_position
+	var go := (tgt.global_position - global_position) * Vector3(1, 0, 1)
+	var most := float(atk.get("reach", 16.0))
+	if go.length() > most:
+		go = go.normalized() * most
+	return Vector3(global_position.x + go.x, tgt.global_position.y, global_position.z + go.z)
+
+
+## The Hammerfall leap on the host: still while he crouches, then the last `leap` seconds he flies straight at the spot
+## (the high arc is only looks: show_tell -> _leap_look). Walls and pillars stop him short.
+func _leap_step(delta: float) -> void:
+	var fly := float(_attack.get("leap", 0.9))
+	var go := (_leap_to - global_position) * Vector3(1, 0, 1) if _leap_to != Vector3.INF else Vector3.ZERO
+	if _timer > fly or go.length() < 0.1:
+		_move(delta, Vector3.ZERO, 0.0)
+		return
+	var v := go / maxf(_timer, delta)
+	velocity.x = v.x
+	velocity.z = v.z
+	velocity.y -= _gravity * delta
+	move_and_slide()
+
+
 func _start_attack(atk: Dictionary, mgr: Node) -> void:
 	if rig != null and (rig.knocked_down or (rig._busy_kind == "rise" and rig._busy > 0.0)):
 		if String(atk.get("parry", "")) == "shield":
@@ -964,6 +993,8 @@ func _start_attack(atk: Dictionary, mgr: Node) -> void:
 			var to_tgt: Vector3 = (tgt.global_position - global_position) * Vector3(1, 0, 1)
 			if to_tgt.length() > 0.1:
 				model.rotation.y = atan2(-to_tgt.x, -to_tgt.z)
+	if atk.has("leap"):
+		_leap_to = leap_spot(atk, mgr.player_node(target_peer))  # (MonsterManager.send_tell sends it to everyone)
 	_attack = atk
 	_charge_dir = Vector3.ZERO  # a new charge picks its own straight line
 	state = State.ATTACK
@@ -1546,6 +1577,8 @@ func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null) -> 
 		return
 	if atk.has("warn_sound"):  # (it sat after the spit's return since Nov 17, so no monster warned: fixed Nov 30)
 		Sfx.play(atk.warn_sound, global_position, 0.0, _voice())
+	if atk.has("leap"):
+		_leap_look(seconds, float(atk.leap))  # the clue: he crouches, his hammer glows, then the high leap
 	if atk.has("splash"):
 		_ladle_glow(seconds)  # the clue: the metal in his ladle glows brighter and brighter (MonsterManager.ladle_splash)
 	if atk.has("bolt"):
@@ -1660,13 +1693,34 @@ func _bolt_glow(seconds: float, look: String = "") -> void:
 
 ## The Smeltwarden's Ladle Splash wind-up (F984 step 4): the molten metal in his ladle (its "glow_ladle" material)
 ## glows brighter and brighter until he sweeps it out, then calms again.
-func _ladle_glow(seconds: float) -> void:
+func _ladle_glow(seconds: float, prefix: String = "glow_ladle") -> void:
 	for g: StandardMaterial3D in (model.get_meta("glow_mats", []) if model != null else []):
-		if String(g.resource_name).begins_with("glow_ladle"):
+		if String(g.resource_name).begins_with(prefix):
 			var base := float(g.get_meta("base_energy", 1.0))
 			var t := create_tween()
 			t.tween_method(func(k: float) -> void: g.set_meta("base_energy", base * (1.0 + 4.0 * k * k)), 0.0, 1.0, maxf(0.05, seconds))
 			t.tween_callback(g.set_meta.bind("base_energy", base))
+
+
+const LEAP_HIGH := 3.0  ## m: how high the Master of the Works flies in his Hammerfall (his hall is 10 m tall)
+
+## Hammerfall's look on every computer (F984): the glow seam in his hammer burns brighter the whole wind-up, he sinks
+## into a crouch, then his body flies up in a high arc and comes down at the end (MonsterManager.hammer_land).
+func _leap_look(seconds: float, fly: float) -> void:
+	_ladle_glow(seconds, "glow_hammer")
+	if model == null:
+		return
+	var y0 := model.position.y
+	var crouch := maxf(0.05, seconds - fly)
+	var t := create_tween()
+	t.tween_property(model, "position:y", y0 - 0.2, crouch * 0.8).set_ease(Tween.EASE_OUT)
+	t.tween_interval(crouch * 0.2)
+	t.tween_method(func(k: float) -> void:
+		if is_instance_valid(model):
+			model.position.y = y0 - 0.2 * (1.0 - k) + LEAP_HIGH * sin(PI * k), 0.0, 1.0, maxf(0.05, fly))
+	t.tween_callback(func() -> void:
+		if is_instance_valid(model):
+			model.position.y = y0)
 
 
 ## The Bell-Ringer's bell strike wind-up (F980): a faint bronze ring lights on the floor round him, exactly as far as the

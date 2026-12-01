@@ -437,8 +437,10 @@ static var LIST := {
 				buildup = {burn = 25.0}, splash = 5.0, puddle_damage = 4.0, puddle_buildup = {burn = 8.0}}],  # (puddles: 4 every half second)
 		drops = []},
 	# The Master of the Works (owner, F984): the Hammerfall Works' boss, a huge armoured skeleton smith with a giant
-	# hammer, bigger than the Forge Foreman. Step 1: the Forge Foreman's moves (Hammerfall, his leap and slam with the
-	# shock ring and the falling stones, and his own look are step 5). No key: the treasury portcullis lifts when he falls.
+	# hammer, bigger than the Forge Foreman. His own look (iron master smith, F984 step 5). Hammerfall (owner, Dec 1): he
+	# crouches while his hammer glows, leaps high and lands where you stood (a shadow shows where); a shock ring rolls out
+	# (jump it), 5 stones fall from the ceiling (each with a shadow first), then he is stuck 3 s: hit him.
+	# No key: the treasury portcullis lifts when he falls.
 	"master_of_works": {name = "The Master of the Works", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 5, boss = true,
 		no_push = true, size = 1.4, height = 2.6, hp = 540, armor = 60, stun = 420, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = -0.25, frost = 0.5, poison = 1.0, walk = 1.3, run = 3.4, pack = [1, 1], xp = 130,
@@ -446,7 +448,9 @@ static var LIST := {
 		attacks = [{name = "Hammer Sweep", anim = "2H_Melee_Attack_Spin", warn_sound = "beetle_rumble", tell = 0.97, damage = 13, type = "blunt", reach = 2.4, rest = 9.0, parry = "shield", knockdown = false, knock = 2.0,
 			follow = {tell = 0.9, damage = 13, whirl_speed = 1.5, warn_sound = null, knock = 2.5, follow = {tell = 0.9, damage = 13, knock = 2.5,
 				follow = {tell = 0.9, damage = 22, knockdown = true, knock = 3.5}}}},
-			{name = "Hammer Chop", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 22, type = "blunt", reach = 2.8, parry = "any", knock = 2.5, rest = 5.0}],
+			{name = "Hammer Chop", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 22, type = "blunt", reach = 2.8, parry = "any", knock = 2.5, rest = 5.0},
+			{name = "Hammerfall", anim = "2H_Melee_Attack_Chop", warn_sound = "beetle_rumble", tell = 2.4, damage = 24, type = "blunt", reach = 16.0, min_reach = 4.0, parry = "any",
+				knockdown = true, knock = 3.0, rest = 14.0, leap = 0.9, shock = 12.0, shock_damage = 14, stones = 5, stone_damage = 15, daze_after = 3.0}],  # (leap: s in the air)
 		drops = []},
 }
 

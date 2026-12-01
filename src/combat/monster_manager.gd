@@ -518,6 +518,9 @@ func send_tell(m: Monster, atk: Dictionary) -> void:
 	# A charge reaches far while it winds up, but it only hits if the monster really gets to you
 	# (F111: it was hitting from 9 m away): at the end it counts as touching range.
 	var reach: float = atk.reach if not atk.get("lunge", false) else float(atk.get("lunge_reach", m.data.get("size", 1.0) * 0.6 + 0.8))
+	if atk.has("leap"):  # the Master of the Works' Hammerfall (F984): the host picks the landing spot and the stones
+		_ev_hammerfall.rpc(m.uid, m.target_peer, atk.name, m._leap_to, stone_spots(m._leap_to, int(atk.get("stones", 0))), dmg)
+		return
 	_ev_tell.rpc(m.uid, m.target_peer, atk.tell, dmg, reach, crushing, atk.get("knockdown", false), atk.name, buildup,
 		is_charge(atk), atk.get("shield_stops", false), atk.get("knock", 1.5), float(atk.get("bolt", 0.0)), float(atk.get("ring", 0.0)),
 		float(atk.get("daze_after", 0.0)), float(atk.get("pour", 0.0)))
@@ -1292,6 +1295,232 @@ static func attack_named(m: Monster, attack_name: String) -> Dictionary:
 		if String(a.get("name", "")) == attack_name:
 			return a
 	return {}
+
+
+# ================================================================== Hammerfall (the Master of the Works, F984 step 5)
+
+const LAND_R := 2.2  ## m: his landing hits a dwarf this close to where he comes down (the shadow's size)
+const SHOCK_SPEED := 8.0  ## m/s the shock ring rolls out
+const SHOCK_W := 0.5  ## m: the ring catches feet this close to its edge (half its width)
+const STONE_R := 1.1  ## m: a falling stone hits a dwarf this close to its shadow's middle
+const STONE_WARN := 1.0  ## s each stone's shadow shows before it lands
+const STONE_GAP := 0.4  ## s between one stone and the next
+const STONE_LOOK := "res://assets/models/build/ruin_rubble__clay_brick.glb"
+const SHADOW_COLOR := Color(0.02, 0.01, 0.0, 0.6)
+var _stone_scene: PackedScene = null
+
+## Host: where the stones fall: `n` spots 2.5-7 m round the landing spot, spread out round it.
+func stone_spots(center: Vector3, n: int) -> Array:
+	var out := []
+	var a0 := randf() * TAU
+	for i in n:
+		var a := a0 + TAU * float(i) / maxf(1.0, float(n)) + randf_range(-0.35, 0.35)
+		out.append(center + Vector3(cos(a), 0.0, sin(a)) * randf_range(2.5, 7.0))
+	return out
+
+
+## Everyone: the Master of the Works begins Hammerfall. He crouches (his hammer glows) and a dark shadow grows where he
+## will land; when the wind-up ends he comes down there (hammer_land).
+@rpc("authority", "call_local", "reliable")
+func _ev_hammerfall(uid: int, target: int, attack_name: String, spot: Vector3, stones: Array, dmg: float) -> void:
+	var m: Monster = monsters.get(uid)
+	if m == null:
+		return
+	var tell := float(attack_named(m, attack_name).get("tell", 2.0))
+	m.show_tell(tell, attack_name, player_node(target))
+	if auth.is_host():
+		_parry_ok[uid] = target
+		_block_ok[uid] = target
+	if m.is_inside_tree():
+		_shadow(m.get_parent(), spot, LAND_R, tell)
+	get_tree().create_timer(maxf(0.01, tell), false, true).timeout.connect(hammer_land.bind(uid, attack_name, stones, dmg))
+
+
+## Everyone: he lands (F984, owner Dec 1). A boom and a burst of dust; this computer's dwarf, if under him, is knocked
+## flat. A shock ring of dust rolls out across the floor (jump it: shock_catches), the stones come down one by one, and
+## the host leaves him stuck for the attack's `daze_after` s: your chance to hit him. Nothing if he was stunned, knocked
+## down or killed in the wind-up. Returns {landed, hit} (tests).
+func hammer_land(uid: int, attack_name: String, stones: Array, dmg: float) -> Dictionary:
+	var m: Monster = monsters.get(uid)
+	if m == null or not m.is_alive() or not m.is_inside_tree() or m.stun.is_stunned() or (m.rig != null and m.rig.knocked_down):
+		return {}
+	var atk := attack_named(m, attack_name)
+	var at := m.global_position
+	var res := {landed = true, hit = false}
+	var base := {uid = uid, crushing = false, name = attack_name, buildup = {}, charge = false, shield_stops = false, ranged = true, reach = 0.0}
+	var me := player_node(auth.local_peer_id())
+	if me != null and me.is_inside_tree():
+		var to := me.global_position - at
+		if Vector2(to.x, to.z).length() <= LAND_R and absf(to.y) < 2.0:
+			var h := base.duplicate()
+			h.merge({damage = dmg, kd = true, knock = float(atk.get("knock", 3.0))})
+			bolt_hit(h)
+			res.hit = true
+		if me.has_method("add_shake") and to.length() < 20.0:
+			me.add_shake(0.6)
+	_land_fx(m, at)
+	var shock := float(atk.get("shock", 0.0))
+	if shock > 0.0:
+		var sh := base.duplicate()
+		sh.merge({name = "Shock Ring", damage = float(atk.get("shock_damage", 10)) * m.damage_mult(), kd = true, knock = 2.0, wave = true})
+		_shock_ring(m.get_parent(), at, shock, sh, res.hit)  # (already flattened by the landing: the ring passes over him)
+	var st := base.duplicate()
+	st.merge({name = "Falling Stone", damage = float(atk.get("stone_damage", 12)) * m.damage_mult(), kd = false, knock = 1.5})
+	for i in stones.size():
+		_one_stone(m.get_parent(), stones[i], 0.25 + STONE_GAP * i, st)
+	var daze := float(atk.get("daze_after", 0.0))
+	if auth.is_host() and daze > 0.0:
+		m.stun.value = 0.0
+		m.stun.stunned_left = daze
+		m.state = Monster.State.STUNNED
+		monster_changed(m)
+	return res
+
+
+## Is a dwarf at `pos` caught by a shock ring from `at` that is now `r` m wide? Only feet on the floor near its edge;
+## a dwarf in the air (jumping) lets it pass under him, and a floor above or below is safe.
+static func shock_catches(at: Vector3, pos: Vector3, grounded: bool, r: float) -> bool:
+	var d := Vector2(pos.x - at.x, pos.z - at.z).length()
+	return grounded and absf(d - r) <= SHOCK_W and absf(pos.y - at.y) < 1.2
+
+
+## Does a stone landing at `spot` hit a dwarf at `pos`?
+static func stone_catches(spot: Vector3, pos: Vector3) -> bool:
+	return Vector2(pos.x - spot.x, pos.z - spot.z).length() <= STONE_R and absf(pos.y - spot.y) < 2.0
+
+
+static func _grounded(n: Node3D) -> bool:
+	return (n as CharacterBody3D).is_on_floor() if n is CharacterBody3D else true
+
+
+## Only looks: the boom of the hammer hitting the floor, a cloud of dust and grit, and cracks of light round him.
+func _land_fx(m: Monster, at: Vector3) -> void:
+	Sfx.play("thud", at, 6.0, 0.55, 50.0)
+	Sfx.play("beetle_rumble", at, 3.0, 0.6, 50.0)
+	var parent := m.get_parent()
+	Fx.burst(parent, at + Vector3.UP * 0.2, Color(0.62, 0.52, 0.4), 30, 5.0, Vector3.UP, 85.0)
+	Fx.burst(parent, at + Vector3.UP * 0.1, Color(1.0, 0.55, 0.15), 12, 3.0, Vector3.UP, 60.0, false, 0.5)
+	Fx.dust(parent, at, Color(0.55, 0.47, 0.38), 10, 0.8, Vector3(1.6, 0.2, 1.6))
+
+
+## A dark round shadow on the floor at `spot` that darkens and grows for `seconds`, then goes (where something lands).
+func _shadow(parent: Node, spot: Vector3, radius: float, seconds: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = radius
+	cm.bottom_radius = radius
+	cm.height = 0.02
+	cm.radial_segments = 32
+	cm.rings = 1
+	mi.mesh = cm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(SHADOW_COLOR, 0.0)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	mi.global_position = spot + Vector3.UP * 0.06
+	mi.scale = Vector3(0.35, 1.0, 0.35)
+	var t := mi.create_tween().set_parallel()
+	t.tween_property(mi, "scale", Vector3.ONE, seconds).set_ease(Tween.EASE_OUT)
+	t.tween_property(mat, "albedo_color:a", SHADOW_COLOR.a, seconds)
+	t.chain().tween_callback(mi.queue_free)
+	return mi
+
+
+## The shock ring: a low ring of dust and orange cracks rolling out to `radius` m. Each step this computer checks its
+## own dwarf once (shock_catches): on the floor at the ring's edge = knocked flat (shields don't help, a jump does).
+func _shock_ring(parent: Node, at: Vector3, radius: float, hit: Dictionary, skip_me: bool = false) -> void:
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.94
+	tm.outer_radius = 1.0
+	tm.rings = 64
+	tm.ring_segments = 4
+	ring.mesh = tm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = Color(1.0, 0.5, 0.15, 0.9)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ring.material_override = mat
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(ring)
+	ring.global_position = at + Vector3.UP * 0.1
+	var state := [skip_me, 0.0]  # [this dwarf already checked off, radius of the last dust puffs]
+	var step := func(r: float) -> void:
+		if not is_instance_valid(ring):
+			return
+		ring.scale = Vector3(r, 2.5, r)
+		if r - float(state[1]) >= 1.2:  # dust kicked up along the ring as it rolls
+			state[1] = r
+			for k in 5:
+				var a := randf() * TAU
+				Fx.dust(parent, at + Vector3(cos(a) * r, 0.1, sin(a) * r), Color(0.6, 0.5, 0.4), 2, 0.5)
+		if not state[0]:
+			var me := player_node(auth.local_peer_id())
+			if me != null and me.is_inside_tree() and shock_catches(at, me.global_position, _grounded(me), r):
+				state[0] = true
+				bolt_hit(hit)
+	var t := ring.create_tween()
+	t.tween_method(step, 0.3, radius, radius / SHOCK_SPEED)
+	t.parallel().tween_property(mat, "albedo_color:a", 0.25, radius / SHOCK_SPEED).set_ease(Tween.EASE_IN)
+	t.tween_property(mat, "albedo_color:a", 0.0, 0.25)
+	t.tween_callback(ring.queue_free)
+
+
+## One stone shaken loose from the ceiling: after `delay` s its shadow shows at `spot`, STONE_WARN s later the stone
+## crashes down there. This computer's dwarf, if in the shadow then, is hit. The stone lies a moment and sinks away.
+func _one_stone(parent: Node, spot: Vector3, delay: float, hit: Dictionary) -> void:
+	if delay > 0.0:
+		await get_tree().create_timer(delay, false, true).timeout
+	if not is_instance_valid(parent) or not parent.is_inside_tree():
+		return
+	_shadow(parent, spot, STONE_R, STONE_WARN)
+	var top := spot + Vector3.UP * 8.0
+	var q := PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 1.0, spot + Vector3.UP * 12.0, World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
+	var ceil_hit := (parent as Node3D).get_world_3d().direct_space_state.intersect_ray(q) if parent is Node3D else {}
+	if not ceil_hit.is_empty():
+		top = (ceil_hit.position as Vector3) - Vector3.UP * 0.5
+	var rock := _stone_node()
+	parent.add_child(rock)
+	rock.global_position = top
+	rock.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
+	rock.visible = false
+	var fall := minf(0.45, STONE_WARN)
+	var t := rock.create_tween()
+	t.tween_interval(STONE_WARN - fall)
+	t.tween_callback(func() -> void: rock.visible = true)
+	t.tween_property(rock, "global_position", spot + Vector3.UP * 0.25, fall).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	await get_tree().create_timer(STONE_WARN, false, true).timeout
+	if not is_instance_valid(parent) or not parent.is_inside_tree():
+		return
+	Sfx.play("thud", spot, 2.0, randf_range(0.7, 0.9), 40.0)
+	Fx.burst(parent, spot + Vector3.UP * 0.2, Color(0.6, 0.5, 0.4), 14, 3.0)
+	var me := player_node(auth.local_peer_id())
+	if me != null and me.is_inside_tree() and stone_catches(spot, me.global_position):
+		bolt_hit(hit)
+	if is_instance_valid(rock):
+		var t2 := rock.create_tween()
+		t2.tween_interval(2.5)
+		t2.tween_property(rock, "global_position", spot - Vector3.UP * 0.6, 1.2)
+		t2.tween_callback(rock.queue_free)
+
+
+func _stone_node() -> Node3D:
+	if _stone_scene == null and ResourceLoader.exists(STONE_LOOK):
+		_stone_scene = load(STONE_LOOK)
+	if _stone_scene != null:
+		var n: Node3D = _stone_scene.instantiate()
+		n.scale = Vector3.ONE * 0.45
+		return n
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.7, 0.5, 0.6)
+	mi.mesh = bm
+	return mi
 
 
 # ================================================================== the Ladle Splash (the Hammerfall Works' Smeltwarden, F984)
