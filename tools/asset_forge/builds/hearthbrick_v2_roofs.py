@@ -151,7 +151,7 @@ def tiles(sl, pl, mg=0.004):
 				if len(best) < 2:
 					continue
 				o = tile_mesh(pt(vc), best, PTH if kind == "pan" else CTH, HB.m_brick())
-				tag([o], "brick", dark=K.rng.random() < 0.08)
+				tag([o], "tile", dark=K.rng.random() < 0.08)
 		i += 1
 
 
@@ -237,7 +237,7 @@ def ridge_tiles(x0, x1, y_edge, hw=0.13, sag=0.075, th=0.014, n=5):
 			nb = y_edge + dy + sg * (1 - xn * xn)
 			rows.append((x, 0.0, nb + 0.022, x * 0.93, b - a, nb))
 		pt = (lambda a_: (lambda d, x, nn: (a_ + d, nn, x)))(a)
-		tag([tile_mesh(pt, rows, th, HB.m_brick())], "brick", dark=K.rng.random() < 0.1)
+		tag([tile_mesh(pt, rows, th, HB.m_brick())], "ridge", dark=K.rng.random() < 0.1)
 
 
 def prism(points_fn, n, m, role):
@@ -361,7 +361,7 @@ def roof_corner(w=2.0, rise=1.0, dd=2.0, inner=False):
 			rb = edge(u0 + (u1 - u0) * fb) + sag * (1 - xn * xn)
 			rows.append((x, fa, ra + 0.022, x * 0.93, fb, rb))
 		pt = lambda f, x, y: at(f, x, y)
-		tag([tile_mesh(pt, rows, th, HB.m_brick())], "brick", dark=K.rng.random() < 0.1)
+		tag([tile_mesh(pt, rows, th, HB.m_brick())], "ridge", dark=K.rng.random() < 0.1)
 	a = hw - 0.02
 
 	def bed(f):

@@ -215,7 +215,9 @@ def wall_piece(x, y, z, rot, top_row, lvl, rnd=None):
 
 # The spear wall: one, in the middle of the Spear Gate's west wall (x 18-22, z 32-42). Owner, Nov 25 (1st play, F909):
 # four was too many, "has to be 1".
-SPEARS = {("spear_gate", "w", 18, 37.0): 0.0}
+SPEARS = {}  # (owner, Dec 1, F1015: the spear wall was harmless in the wide hallway and fired before you came: bear jaws there now)
+# Hall of Bones (F1011): the cracked plate's dart holes, in the west wall straight across from the plate.
+DART = {("hall_of_bones", "w", 34, 29.0)}
 torch_every = {}
 for g, side, line, along, rot, key in rock_edges:
 	x, z = wall_pos(rot, line, along)
@@ -227,7 +229,9 @@ for g, side, line, along, rot, key in rock_edges:
 	rows = h // 2
 	for r in range(rows):
 		y = fy + 2.0 * r
-		if r == 0 and (g, side, line, along) in SPEARS:
+		if r == 0 and (g, side, line, along) in DART:
+			prop("dungeon/trap_dart_wall.glb", x, y, z, yaw, role="trap", label="Dart holes")
+		elif r == 0 and (g, side, line, along) in SPEARS:
 			prop("dungeon/trap_spear_wall.glb", x, y, z, yaw, role="trap", label="Rows of holes (a stake tip shows)",
 				phase=SPEARS[(g, side, line, along)])
 		else:
@@ -335,8 +339,7 @@ prop("dungeon/trap_roll_boulder.glb", *_bpath[0], 0.0, role="trap", label="Rolli
 for z in (47.2, 49.2, 51.2, 53.2, 55.2):  # the worn groove it rolls in, with the wrong stone in the third tile
 	prop("dungeon/barrow_groove_loose.glb" if z == 51.2 else "dungeon/barrow_groove.glb", 40.0, F, z, 0.0,
 		label="A loose stone in the groove" if z == 51.2 else ("A long worn groove in the floor" if z == 47.2 else ""))
-# 1 Barrow Door: the old earth heap under the exit ledge (you jump down onto it from the Air Shaft).
-prop("dungeon/barrow_soft_heap.glb", 37.3, F, 60.0, 0.0, label="An old earth heap (a soft landing)")
+# (1 Barrow Door: the old earth heap under the exit ledge was taken out: owner, Dec 1, F998 "definitely needs to be removed".)
 
 # 3 First Ring: Drifting Shades among the family niches.
 for x, z, yaw in [(36.6, 33.0, 30.0), (43.4, 39.4, 220.0), (43.0, 32.4, 140.0)]:
@@ -371,7 +374,8 @@ for x, z, yaw in [(58.6, 9.0, 20.0), (65.4, 9.4, 340.0)]:
 # 12 Sunken Barrow: Drifting Shades; the spiked chest in the far corner (shoot it first).
 for x, z, yaw in [(46.0, 12.6, 120.0), (50.4, 6.4, 260.0)]:
 	creature("ghost_a", x, z, yaw, floor=D2)
-prop("dungeon/trap_chest_spikes_stone.glb", 43.4, D2, 5.6, 90.0, role="trap", label="Spike holes round the chest")
+prop("dungeon/trap_chest_spikes_stone.glb", 43.4, D2, 5.6, 90.0, role="trap", label="Spike holes round the chest",
+	on_open=True)  # (F1012: open it unshot and the spikes stab you, like Brassgate's treasury)
 chest("chest_small", 43.0, 5.6, 90.0, "The sunken hoard (always): shoot it first", True, "buried", y=D2 + 0.24)
 
 # 13 Shrine of Rest: the healing basin against its back wall.
@@ -382,10 +386,11 @@ lights.append([72.4, D2 + 1.6, 22.0])
 # (x 40-42) hides the Mourning Niche, a spiked chest behind it.
 for x, z, yaw in [(37.0, 31.4, 60.0), (43.6, 25.0, 250.0)]:
 	creature("ghost_a", x, z, yaw, floor=D3)
-prop("dungeon/trap_dart_plate.glb", 39.12, H - 0.01, 28.6, 0.0, role="trap", label="Cracked floor plate", fires=True)
+prop("dungeon/trap_dart_plate.glb", 37.0, H - 0.01, 29.0, 0.0, role="trap", label="Cracked floor plate", fires=True)
 prop("cave/boulder_round.glb", 41.0, D3, 22.4, 30.0, scale=2.4, role="secret", label="Hidden boulder (hit it)")
-prop("dungeon/trap_chest_spikes_stone.glb", 41.0, D3, 21.0, 180.0, role="trap", label="Spike holes round the chest")
-chest("chest_small", 41.0, 20.6, 180.0, "The mourners' hoard (always): shoot it first", True, "buried", y=D3 + 0.24)
+prop("dungeon/trap_chest_spikes_stone.glb", 41.0, D3, 21.0, 0.0, role="trap", label="Spike holes round the chest",
+	on_open=True)
+chest("chest_small", 41.0, 20.6, 0.0, "The mourners' hoard (always): shoot it first", True, "buried", y=D3 + 0.24)
 
 # 16 Ash Bridge: two swinging boulders over the slabs, a 3 m trench of spikes either side (F908), Wrathful Shades on the far end.
 for x in (25.0, 29.0):
@@ -396,6 +401,11 @@ for x in range(int(CHASM[1]), int(CHASM[3]), 2):
 			label="The chasm (falling in kills)" if (x, z) == (22, 24) else "")
 for x, z, yaw in [(19.4, 25.4, 90.0), (20.6, 30.6, 90.0), (19.6, 28.0, 90.0)]:
 	creature("ghost_b", x, z, yaw, floor=D3)
+
+# 17 Spear Gate, the hallway to the King's Barrow: bear jaws in the dust, staggered so you weave round them (owner,
+# Dec 1, F1015: "we should just put bear traps in this hallway").
+for x, z, yaw in [(19.3, 34.4, 20.0), (20.8, 37.2, 130.0), (19.4, 40.0, 250.0)]:
+	prop("dungeon/trap_bear_jaws.glb", x, H - 0.01, z, yaw, role="trap", label="Bear jaws (a rusty glint in the dust)" if z == 34.4 else "")
 
 # 19 First King's Barrow: the Barrow Keeper waits at the back by the oldest graves (about 9 m from the door, so you
 # walk in first), two Tomb Shades rise with him.

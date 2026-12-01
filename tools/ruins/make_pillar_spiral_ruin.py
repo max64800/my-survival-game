@@ -187,12 +187,12 @@ WALK_LOCAL = {   # walk lines between the doorways, stairs and ladders, per floo
 	0.0: [((0, 19.0), (0, 13.0))],                                                     # the grand stair
 	3.25: [((20.2, 3.6), (20.2, 1.0)), ((20.2, 1.0), (22.2, 1.6))],                    # the Kiln House's lower door, stairs
 	5.5: [((2.0, 8.2), (4.0, 7.0)), ((4.0, 7.0), (5.0, 2.6)), ((11.0, 0.0), (19.6, 0.0)),   # the terrace, the Arch Bridge
-		((19.6, 0.0), (22.2, -1.6))],
+		((19.6, 0.0), (22.2, -1.6)), ((11.0, 0.0), (10.6, -1.0)), ((10.6, -1.0), (6.6, 0.0))],   # (into the Lamp House, F994)
 	10.0: [((1.0, -11.0), (1.0, -20.0))],                                              # the Shrine Bridge, the shrine
 	16.75: [((-3.0, 10.0), (1.0, 8.6))],                                               # the deck to the Eyrie
 }
-FLIGHTS = {0: {0: [9, 1, 0]}, 1: {0: [9, 1, 0], 1: [7, -1, 2]}, 2: {0: [9, 1, 0], 1: [7, -1, 2], 2: [9, 1, 0]},
-	3: {1: [7, -1, 2], 2: [9, 1, 0], 3: [7, -1, 2], 4: [9, 3, 2]}}
+FLIGHTS = {0: {0: [9, 1, 0]}, 1: {0: [9, -1, 0], 1: [9, 1, 0]}, 2: {0: [7, 1, 2], 1: [7, -1, 2], 2: [9, -1, 0]},
+	3: {1: [9, -1, 0], 2: [9, 1, 0], 3: [9, -3, 0], 4: [9, 3, 2]}}   # (= BlueprintLibrary._ps_houses, F994)
 STOREYS = {0: 2, 1: 3, 2: 4, 3: 5}
 for s, n in STOREYS.items():   # in every house storey: door to door, and the doors to the stairs up and down
 	for i in range(n):
@@ -322,8 +322,8 @@ chests = [
 ]
 props = [
 	prop_at("bv_strongbox", 9.0, 5.5, -2.8, label="Strongbox"),                              # the Lamp House
-	prop_at("bv_pigeonholes", -3.0, 7.75, -9.3, label="Pigeonholes"),                      # the Store House
-	prop_at("ro_quiver_rack", 3.05, 10.0, 9.6, label="Quiver rack"),                          # the Bell Tower
+	prop_at("bv_pigeonholes", -3.0, 10.0, -11.3, label="Pigeonholes"),                     # the Store House (top)
+	prop_at("ro_quiver_rack", -3.05, 7.75, 9.6, label="Quiver rack"),                          # the Bell Tower
 	prop_at("ef_coal_scuttle", 20.6, 5.5, 2.45, label="Coal scuttle"),                        # the Kiln House's top
 ]
 torches = [box(*t) for t in ((8.2, 1.0, 2.0), (-8.4, 1.0, 3.0), (0.0, 1.0, -8.4), (7.5, 5.5, -6.5), (8.5, 5.5, 5.5),

@@ -121,6 +121,7 @@ PAINT = {
 	"leather_scorch": ("leather_dark", (0.13, 0.09, 0.07), 0.7, 0.0),
 	"wool_ash": ("sack_b", (0.17, 0.16, 0.15), 0.9, 0.0),
 	"iron_soot": ("iron_b", (0.14, 0.13, 0.12), 0.7, 0.0),
+	"iron_dent": ("iron_b", (0.30, 0.29, 0.28), 0.6, 0.0),
 	"beard_ember": ("ropev_a", (0.30, 0.14, 0.07), 1.0, 0.0),
 }
 TILE = {"bone": 0.7, "bone_ghost": 0.7, "bone_grime": 0.7, "wool": 0.6, "wool_ghost": 0.6, "wool_dark": 0.6,
@@ -221,6 +222,14 @@ CREATURES = {
 		eyes=(1.0, 0.48, 0.1), eye_glow=3.2, beard="beard_soot", beard_len=0.62, beard_w=0.63,
 		pose={"spine": (0, 0, 0), "chest": (-6, 0, 0), "head": (4, 0, 0)}, chest_scale=(1.42, 1.15, 1.32),
 		helmet="smeltmask", tool="ladle", apron="leather_apron", tache_in=0.035, looks={"": {}}),
+	# The Master of the Works (F984 step 5, owner's picks Dec 1): the iron master smith. The biggest of the smiths, heavy
+	# dented grey iron plate under a thick scorched apron, a tall crested iron helm with a visor and one glowing eye slit,
+	# and the giant square forge hammer (one face flat, one spiked, brass bands; a seam in its head glows before Hammerfall).
+	"master_of_works": dict(src="Skeleton_Warrior", height=1.95, drop=["Skeleton_Warrior_Helmet"], head_k=0.86,
+		paint={"bone": "bone_scorch", "cloth": "wool_ash", "metal": "iron_dent", "leather": "leather_scorch", "shirt": "leather_scorch"},
+		eyes=(1.0, 0.42, 0.08), eye_glow=3.4, beard="beard_ash", beard_len=0.66, beard_w=0.64,
+		pose={"spine": (0, 0, 0), "chest": (-6, 0, 0), "head": (4, 0, 0)}, chest_scale=(1.46, 1.16, 1.34),
+		helmet="master", tool="master_hammer", apron="leather_apron", tache_in=0.02, looks={"": {}}),
 }
 
 # owner, Nov 21 (F527): "the heads are too big, make them normal size": every head is this much of the pack's
@@ -618,9 +627,9 @@ def helmet(head_lo, head_hi, kind):
 	rx = (head_hi.x - head_lo.x) / 2 * 1.24
 	ry = (head_hi.y - head_lo.y) / 2 * 1.3  # (F527: the smaller skull's back poked through the dome)
 	z0 = head_hi.z - (0.42 if kind not in SHALLOW else 0.36) * HK
-	tall = head_hi.z + {"foreman": 0.12, "ember": 0.12, "grille": 0.2, "smith": 0.09, "smeltmask": 0.1}.get(kind, 0.07) * HK - z0  # the dome's top clears the skull
-	shell = paint_mat({"warden": "plank_rot", "captain": "brass", "acolyte": "robe_deep", "ringer": "bronze_bell", "smith": "leather_scorch", "grille": "iron_soot", "gearcrown": "brass", "smeltmask": "leather_scorch"}.get(kind, "iron_black"))  # (round 3: black helmets, the Rat's cap too)
-	band = paint_mat({"captain": "brass_dark", "acolyte": "bronze_dark", "ringer": "bronze_dark", "smith": "leather_apron", "ember": "iron_soot", "gearcrown": "brass_dark", "smeltmask": "iron_soot"}.get(kind, "iron_black"))
+	tall = head_hi.z + {"foreman": 0.12, "ember": 0.12, "grille": 0.2, "smith": 0.09, "smeltmask": 0.1, "master": 0.13}.get(kind, 0.07) * HK - z0  # the dome's top clears the skull
+	shell = paint_mat({"warden": "plank_rot", "captain": "brass", "acolyte": "robe_deep", "ringer": "bronze_bell", "smith": "leather_scorch", "grille": "iron_soot", "gearcrown": "brass", "smeltmask": "leather_scorch", "master": "iron_dent"}.get(kind, "iron_black"))  # (round 3: black helmets, the Rat's cap too)
+	band = paint_mat({"captain": "brass_dark", "acolyte": "bronze_dark", "ringer": "bronze_dark", "smith": "leather_apron", "ember": "iron_soot", "gearcrown": "brass_dark", "smeltmask": "iron_soot", "master": "iron_soot"}.get(kind, "iron_black"))
 	# dome: a squashed low-poly half ball, a bit dented
 	bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=1.0, location=(cx, cy, z0))
 	d = bpy.context.object
@@ -656,7 +665,7 @@ def helmet(head_lo, head_hi, kind):
 	for k in range(8):
 		a = 2 * math.pi * k / 8 + 0.2
 		kit.rivet((cx + math.cos(a) * rx * 1.04, cy + math.sin(a) * ry * 1.04, z0 + 0.065 * HK), band, r=0.02 * HK)
-	if kind not in ("cap", "acolyte", "smith", "grille", "gearcrown", "smeltmask"):  # the ridge over the top (the sheet's strap)
+	if kind not in ("cap", "acolyte", "smith", "grille", "gearcrown", "smeltmask", "master"):  # the ridge over the top (the sheet's strap)
 		bpy.ops.mesh.primitive_torus_add(major_radius=1.0, minor_radius=0.035 * HK, major_segments=16, minor_segments=4,
 			location=(cx, cy, z0), rotation=(0, math.radians(90), 0))
 		st = bpy.context.object  # the strap over the top, following the dome
@@ -786,6 +795,26 @@ def helmet(head_lo, head_hi, kind):
 		for sx in (-1, 1):  # two eye slits glowing through the visor (each sunk half into it)
 			kit.box((0.11 * k, 0.04 * k, 0.022 * k), (cx + sx * rx * 0.34, vy - 0.012 * k, z0 - 0.075 * k), hot, bevel=0.0, wobble=0.0)
 		glow = group(new_objs(before2), "ember_glow")
+	if kind == "master":  # the Master of the Works' helm: a tall crest of iron blocks over the top, a visor with one glowing slit
+		before2 = set(bpy.data.objects)
+		k = HK
+		for i in range(6):  # front to back over the dome, each block overlapping the next (no gaps, no shimmer); tallest mid-way
+			t = (i - 2.5) / 2.9
+			a = t * 1.1
+			y = cy + math.sin(a) * ry * 0.98
+			z = z0 + math.cos(a) * tall * 0.98
+			kit.box((0.06 * k, 0.12 * k, 0.17 * k - abs(t) * 0.07 * k), (cx, y, z + 0.06 * k), band, bevel=0.012 * k, wobble=0.007 * k,
+				rot=(-math.degrees(a), 0, rng.uniform(-3, 3)))
+		vy = cy - ry * 1.12
+		kit.box((rx * 1.15, 0.035 * k, 0.2 * k), (cx, vy, z0 - 0.08 * k), shell, bevel=0.012 * k, wobble=0.006 * k)  # the visor (hung from the brim)
+		for sx in (-1, 1):  # its cheeks, bent back round the face, a rivet each
+			kit.box((rx * 0.5, 0.035 * k, 0.18 * k), (cx + sx * rx * 0.78, vy + ry * 0.22, z0 - 0.08 * k), shell, bevel=0.012 * k, wobble=0.005 * k, rot=(0, 0, sx * 34))
+			kit.rivet((cx + sx * rx * 0.44, vy - 0.02 * k, z0 - 0.02 * k), band, r=0.017 * k)
+		kit.box((0.05 * k, 0.05 * k, 0.12 * k), (cx, vy - 0.02 * k, z0 - 0.16 * k), band, bevel=0.01 * k, wobble=0.004 * k)  # a nose bar under the slit
+		parts += new_objs(before2)
+		before2 = set(bpy.data.objects)
+		kit.box((rx * 0.85, 0.045 * k, 0.03 * k), (cx, vy - 0.012 * k, z0 - 0.06 * k), glow_mat("glow_ember", (1.0, 0.4, 0.08), 4.0), bevel=0.0, wobble=0.0)  # the eye slit (sunk half into the visor)
+		glow = group(new_objs(before2), "ember_glow")
 	if kind == "ember":  # the Forge Foreman's helm: black iron, a brow plate, glowing cracks running over the dome
 		before2 = set(bpy.data.objects)
 		k = HK
@@ -838,6 +867,8 @@ CRACKS = {
 		("s", 62, 1.0, 78, -0.4, 0.65), ("s", 72, 1.0, 88, -0.35, 0.65), ("c", 170, 1.1, 194, -0.9, 1.0)],
 	"gearmaster": [("c", -20, 1.1, -42, -0.8, 1.1), ("c", 26, 0.6, 48, -0.9, 0.8), ("s", 56, 1.0, 72, -0.4, 0.65),
 		("c", 165, 1.1, 190, -0.9, 1.0)],
+	"master_of_works": [("c", 24, 1.1, 46, -0.8, 1.1), ("c", -26, 1.0, -48, -0.9, 1.0), ("s", 60, 1.0, 76, -0.4, 0.65),
+		("c", -150, 1.1, -176, -0.9, 1.0)],
 	"smeltwarden": [("c", 20, 1.1, 40, -0.8, 1.1), ("c", -30, 0.7, -52, -0.9, 0.9), ("s", -60, 1.0, -76, -0.4, 0.65),
 		("s", -70, 1.0, -86, -0.35, 0.65), ("c", -168, 1.1, -192, -0.9, 1.0)],
 	"prop_warden": [("c", -18, 1.1, -40, -0.8, 1.1), ("c", 30, 0.9, 52, -0.9, 0.9), ("c", -60, 0.4, -95, 0.0, 0.7),
@@ -1068,6 +1099,30 @@ def tool(kind):
 				kit.box((0.05, hh * 0.84, hh * 0.84), (x * (hw / 2 + 0.005), hy, 0), ir, bevel=0.015, wobble=0.004)
 		for k in range(3):
 			kit.ring(r * 1.15, 0.012, (0, hy - 0.2 - k * 0.07, 0), ir, rot=(90, 0, 0), seg=10)
+	elif kind == "master_hammer":  # the Master of the Works': a long wrapped handle, a huge square iron head (flat face, spiked face)
+		L, r = 1.45, 0.06
+		hy = L - 0.3
+		kit.cylinder(r, hy + 0.22, (0, hy / 2 - 0.09, 0), wood, rot=(90, 0, 0), verts=7, bevel=0.006)  # (ends in the head's middle)
+		lea = paint_mat("leather_scorch")
+		for i in range(5):  # the grip: leather wraps, each a little tilted (hand-wound)
+			kit.cylinder(r * 1.22, 0.07, (0, -0.12 + i * 0.075, 0), lea, rot=(90 + rng.uniform(-6, 6), 0, 0), verts=8, bevel=0.006)
+		hw, hh = 0.5, 0.26
+		kit.box((hw, hh, hh), (0, hy, 0), ir, bevel=0.03, wobble=0.012)  # the head (chunky, chipped by its wobble)
+		bz = paint_mat("brass")
+		for x in (-0.16, 0.16):  # two brass bands round the head, 1.5 cm proud all round
+			kit.box((0.06, hh + 0.03, hh + 0.03), (x, hy, 0), bz, bevel=0.01, wobble=0.004)
+		kit.box((0.06, hh * 0.86, hh * 0.86), (hw / 2 + 0.012, hy, 0), ir, bevel=0.02, wobble=0.005)  # the flat striking face (+x)
+		for dy, dz in ((-0.065, -0.065), (-0.065, 0.065), (0.065, -0.065), (0.065, 0.065)):  # the spiked face (-x): four short iron spikes
+			sp = kit.cone(0.05, 0.008, 0.13, (-hw / 2 - 0.055, hy + dy, dz), ir, rot=(0, -90, 0), verts=6, bevel=0.004)
+			bpy.ops.object.select_all(action="DESELECT")
+			sp.select_set(True)
+			bpy.context.view_layer.objects.active = sp
+			bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)  # (a turned part first in the join turned the whole hammer away)
+		kit.box((hh * 0.75, hh * 1.2, hh * 1.2), (0, hy, 0), paint_mat("iron_soot"), bevel=0.014, wobble=0.006)  # the collar round the eye
+		for i in range(3):
+			kit.ring(r * 1.2, 0.013, (0, hy - 0.24 - i * 0.07, 0), ir, rot=(90, 0, 0), seg=10)
+		for sz in (-1, 1):  # a glowing seam across both broad sides of the head (bright before Hammerfall), sunk half in
+			kit.box((hw * 0.36, 0.025, 0.03), (0.0, hy, sz * (hh / 2 + 0.003)), glow_mat("glow_hammer", (1.0, 0.45, 0.1), 1.5), bevel=0.0, wobble=0.0)
 	elif kind == "cog_staff":  # the Gearmaster's: a tall dark staff, brass bands, an iron fork holding a brass cog whose hub glows
 		L, r = 1.6, 0.034
 		kit.cylinder(r, L, (0, L / 2 - 0.45, 0), wood, rot=(90, 0, 0), verts=7, bevel=0.005)

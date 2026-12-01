@@ -195,6 +195,9 @@ func take_damage(amount: float) -> bool:
 		unbreakable_cd = 600.0
 	_since_damage = 0.0
 	if real > 0.0:
+		for k in effects.keys():  # a hit stops bandage healing (owner, Dec 1, F1006)
+			if float(effects[k].get("heal_per_s", 0.0)) > 0.0:
+				effects.erase(k)
 		damaged.emit(real)
 	return health <= 0.0
 

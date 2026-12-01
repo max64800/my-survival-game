@@ -72,6 +72,7 @@ func _run() -> void:
 	dwarf.velocity = Vector3.ZERO
 	var dungeon_name := String(d.map.name)  # (Mossgate Hold, or Lampwick Drift for the menu's Dungeon 2)
 	_main.hud.show_toast("Dungeon test: going to %s…" % dungeon_name, 3.0)
+	_name_tag(dungeon_name)
 	for i in 1200:
 		if _main.world.terrain.is_area_meshed(AABB(stand - Vector3.ONE * 8.0, Vector3.ONE * 16.0)) and _main.world.is_ready_at(stand, 8.0):
 			break
@@ -336,3 +337,21 @@ func _walk_drips(d: Dictionary) -> void:
 			th.model.get_file(), DungeonMap.space_at(d, c), ("fell at %.2f s" % fell_at) if fell_at >= 0.0 else "DID NOT FALL",
 			closest, dwarf.global_position.y, float(th.landing), c.y, hp0 - ps.vitals.health])
 		ps.vitals.health = hp0
+
+
+## The dungeon's name stays in the top right corner while you test it (owner, Dec 1, F1005), under the frame counter.
+func _name_tag(dungeon_name: String) -> void:
+	var tag := Label.new()
+	tag.name = "DungeonTestName"
+	tag.text = dungeon_name
+	tag.add_theme_font_override("font", UiKit.heading_font())
+	tag.add_theme_font_size_override("font_size", 22)
+	tag.add_theme_color_override("font_color", Color(1.0, 0.85, 0.55))
+	tag.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	tag.add_theme_constant_override("outline_size", 6)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tag.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	tag.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	tag.position += Vector2(-20, 34)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_main.hud.add_child(tag)

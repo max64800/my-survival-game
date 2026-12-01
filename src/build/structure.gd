@@ -127,6 +127,14 @@ func overlaps(piece: String, pos: Vector3, rot: int) -> bool:
 ## walls' middle lines cross 26 cm from the corner; they only touch there, so that mustn't count.
 static func _overlap_outline(piece: String, pos: Vector3, rot: int) -> PackedVector2Array:
 	var info: Dictionary = Pieces.LIST[piece]
+	if info.has("overlap_rect"):  # only this part of it takes room (the corner turret: what juts past the tower)
+		var r: Rect2 = info.overlap_rect
+		var rb := Basis(Vector3.UP, Pieces.yaw_of(rot))
+		var ro := PackedVector2Array()
+		for q in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+			var w := rb * Vector3(q.x, 0, q.y)
+			ro.append(Vector2(pos.x + w.x, pos.z + w.z))
+		return ro
 	if info.place != "edge":
 		return Pieces.footprint(piece, pos, rot, -0.16)
 	var s: Vector3 = info.size
@@ -315,14 +323,6 @@ func settle_added(uid: int) -> void:
 				todo.append(other)
 
 
-## Loss for `family` sitting next to a neighbour box: "up" if the neighbour is underneath.
-## Pillars and columns carry weight straight down very well (spec §5: only 0.02 going up).
-static func _loss(family: String, neighbor: AABB, me: AABB, piece: String = "") -> float:
-	var f: Dictionary = Pieces.FAMILIES[family]
-	var below := neighbor.end.y <= me.position.y + 0.05
-	if below and piece in ["pillar", "column"]:
-		return minf(Pieces.PILLAR_UP_LOSS, f.up)
-	return f.up if below else f.side
 ## F417 (Nov 27): settle_added for many new pieces at once (a ruin's 1000): each gets the best strength its neighbours
 ## give it, then strength spreads out from them only. Same result as recompute() after adding (nothing gets weaker),
 ## but it doesn't go over every piece in the world again and again (that was 335 ms after the Brickcrown went up).
@@ -378,6 +378,14 @@ func settle_step(budget_ms: float = -1.0) -> bool:
 	return true
 
 
+## Loss for `family` sitting next to a neighbour box: "up" if the neighbour is underneath.
+## Pillars and columns carry weight straight down very well (spec §5: only 0.02 going up).
+static func _loss(family: String, neighbor: AABB, me: AABB, piece: String = "") -> float:
+	var f: Dictionary = Pieces.FAMILIES[family]
+	var below := neighbor.end.y <= me.position.y + 0.05
+	if below and piece in ["pillar", "column"]:
+		return minf(Pieces.PILLAR_UP_LOSS, f.up)
+	return f.up if below else f.side
 
 
 func to_data() -> Array:

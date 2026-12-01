@@ -52,3 +52,16 @@ Heights: terrace 1.5, curtain wall 7, left tower 16, right tower 13 (on 3 m of r
    photograph it yourself (headless Edge works when chrome-devtools times out:
    `msedge --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader --screenshot=... URL#view`).
 4. Owner OK, then the ruin in the game (copy `ruin_smeltery.gd` + `make_smeltery_ruin.py`), with the natural courtyard carve.
+
+## In the game (Nov 25, step 4 done)
+- Ruin plan: `tools/ruins/make_brickcrown_ruin.py <b.json>` → `blueprints/ruins/brickcrown_ruin.json` (the page's breakage,
+  same dice, then made sound: no doors, nothing hanging, rubble on floors). The left tower's top broken ring (y 14.5) is
+  gone too: the game's strength test said it would fall.
+- `src/world/ruin_brickcrown.gd` (`RuinBrickcrown`, copied from `RuinSmeltery`): its box's ground is 2.25 m up
+  (`RuinTower.ground_y`), the origin is 2.25 m under the cave floor. States: wait → fill (grows the right tower's rock
+  lump, `lump_points`) → carve (blueprint air, the yard, the dip, `courtyard_points`) → build.
+- Courtyard carve: an ellipse round (16.4, -12.4) (before the shift) with a wobbling edge (±13 %) and a bumpy dome
+  (3.6 m at the edge to about 9 m), clipped at x 8.2 (never into the rock round the two rooms) and x 24.6.
+- Where: `CaveMaker.brickcrown_spot` (tallest plain caverns, 40 rock samples behind the keep / over the courtyard).
+- Blueprints `brickcrown_keep` + `wooden_brickcrown` (the chimney top stays brick), both learned only by rebuilding.
+- Tests: `tests/test_ruin_brickcrown.gd`. Dev menu > Ruins > Brickcrown Keep (layout 1109).

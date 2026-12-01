@@ -181,3 +181,156 @@ func test_materials_and_the_eyrie_on_top() -> void:
 	for m in [BlueprintLibrary.STONE, BlueprintLibrary.BRICK, BlueprintLibrary.WOOD]:
 		check(n.get(m, 0) > 100, "lots of %s (%d)" % [m, n.get(m, 0)])
 	check(top_id.begins_with("roof_spire"), "the Eyrie's spire is the highest point (%s, %.2f)" % [top_id, top])
+
+
+## F994 (owner, Dec 1: "over the bridge from the right I cannot go past the orange building"; "in the north building
+## the two staircases are too close, I cannot walk past them; the south one too"). Every check above passed, yet the
+## Arch Bridge landed against the Lamp House's wall, and in the Store House and the Bell Tower a storey's flight and
+## the hole of the flight below stood corner to corner, cutting the room in two. This pours "water" from the Arch Bridge
+## (ReachMap: the dwarf's own body, 25 cm steps, real pieces, the column as rock) and checks the foot and top of every
+## flight and both sides of every door get wet.
+func test_everything_can_be_reached_from_the_bridge() -> void:
+	var spots := await reach_from_the_bridge(BlueprintLibrary.make(ID).pieces)
+	check(spots.size() > 5000, "the water spreads (%d spots)" % spots.size())
+
+
+
+## The same on the ruined Pillar Spiral the world places (blueprints/ruins/pillar_spiral_ruin.json: rubble, fallen
+## pieces, its chests and lootable props as blocks).
+func test_the_ruin_can_be_walked_from_the_bridge() -> void:
+	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://blueprints/ruins/pillar_spiral_ruin.json"))
+	var spots := await reach_from_the_bridge(plan.pieces, plan.chests + plan.props)
+	check(spots.size() > 5000, "the water spreads (%d spots)" % spots.size())
+
+
+## Floods the pieces (Blueprint pieces or plan dictionaries with id/mat/pos/rot) and checks every flight and door in
+## the ring; returns the wet spots. Also used for the ruined plan (test_ruin_pillar_spiral).
+func reach_from_the_bridge(pieces: Array, things := []) -> Array[Vector3]:
+	var root := Node3D.new()
+	tree.root.add_child(root)
+	var rock := StaticBody3D.new()
+	rock.collision_layer = World.TERRAIN_LAYER
+	root.add_child(rock)
+	var gs := CollisionShape3D.new()
+	var gb := BoxShape3D.new()
+	gb.size = Vector3(120, 1, 120)
+	gs.shape = gb
+	gs.position = BlueprintLibrary.PS_SHIFT + Vector3(0, -0.5, 0)
+	rock.add_child(gs)
+	var cs := CollisionShape3D.new()                                   # the column (r 3.8 above the terrace)
+	var cy := CylinderShape3D.new()
+	cy.radius = 3.8
+	cy.height = 26.0
+	cs.shape = cy
+	cs.position = BlueprintLibrary.PS_SHIFT + Vector3(0, 13.0, 0)
+	rock.add_child(cs)
+	for t: Dictionary in things:                                       # (a chest or prop: a 1 m block)
+		var ts := CollisionShape3D.new()
+		var tb := BoxShape3D.new()
+		tb.size = Vector3(1.0, 0.8, 0.6)
+		ts.shape = tb
+		ts.position = Vector3(t.pos[0], t.pos[1] + 0.4, t.pos[2])
+		ts.rotation.y = deg_to_rad(float(t.get("yaw", 0)))
+		rock.add_child(ts)
+	var flights := []
+	var doors := []
+	var at := func(q: Dictionary) -> Vector3:
+		var v = q.pos
+		return v if v is Vector3 else Vector3(v[0], v[1], v[2])
+	for q0 in pieces:
+		var q: Dictionary = q0 if q0 is Dictionary else {"id": q0.id, "mat": q0.mat, "pos": q0.pos, "rot": q0.rot}
+		var lp: Vector3 = at.call(q) - BlueprintLibrary.PS_SHIFT
+		if absf(lp.x) > 13.5 or absf(lp.z) > 13.5:
+			continue
+		if q.id in Pieces.DOORS:
+			doors.append(q)
+			continue
+		if q.id == "doorway":
+			doors.append(q)
+		var n: PieceNode = preload("res://src/build/piece_node.gd").new()
+		n.piece = q.id
+		n.family = q.mat
+		root.add_child(n)
+		n.global_position = at.call(q)
+		n.rotation.y = Pieces.yaw_of(int(q.rot))
+		if q.id == "stairs":
+			flights.append(q)
+	var body := CharacterBody3D.new()
+	body.collision_mask = World.TERRAIN_LAYER | PieceNode.PIECE_LAYER
+	var shape := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.36
+	cap.height = 1.35
+	shape.shape = cap
+	shape.position = Vector3.UP * 0.675
+	body.add_child(shape)
+	root.add_child(body)
+	body.global_position = Vector3(0, -50, 0)
+	await tree.physics_frame
+	await tree.physics_frame
+	var c := BlueprintLibrary.PS_SHIFT
+	var box := AABB(c + Vector3(-13.5, 0, -13.5), Vector3(27, 0, 27))
+	var spots := ReachMap.flood(body, c + Vector3(12.6, 5.6, 0), box, 200000)
+	for q in flights:
+		var ends := ReachMap.flight_ends(q.id, at.call(q), int(q.rot))
+		var up := Basis(Vector3.UP, Pieces.yaw_of(int(q.rot))) * Vector3(0, 2, -2)
+		var on := flights.any(func(o): return int(o.rot) == int(q.rot) and (at.call(o) as Vector3).distance_to(at.call(q) + up) < 0.05)
+		for e in (1 if on else 2):                                     # (a flight straight on: its top is the next foot)
+			check(ReachMap.distance(spots, ends[e]) < 0.6, "the %s of the stairs at %s (local %s) can be reached" % [
+				["foot", "top"][e], at.call(q), at.call(q) - c])
+	for q in doors:
+		var bs := Basis(Vector3.UP, Pieces.yaw_of(int(q.rot)))
+		for f in [1.0, -1.0]:
+			check(ReachMap.distance(spots, at.call(q) + bs * Vector3(0, 0, f)) < 0.6, "the %s at local %s, %s side, can be reached" % [
+				q.id, at.call(q) - c, "front" if f > 0 else "back"])
+	# Then inside each house alone (the water may not leave its walls): from inside its lowest door, every one of its
+	# flights' ends and the inside of every door of it. (The pour above reaches both halves of a room cut in two
+	# through different doors; this one can't.)
+	var houses := [[0, 10, 4, "Lamp House", 5.4], [1, 12, 4, "Store House", 5.4], [2, 12, 4, "Bunk House", 5.4],
+		[3, 10, 6, "Bell Tower", 7.0]]   # (its ground storey is a room of its own: the hall's stairs and the terrace door)
+	for h in houses:
+		var fr := func(v: Vector3) -> Vector2: return _frame_of(h[0], v - c)
+		var inside := func(v: Vector3) -> bool:
+			var f: Vector2 = fr.call(v)
+			return f.x > 6.1 and f.x < float(h[1]) - 0.1 and absf(f.y) < float(h[2]) - 0.1
+		var mine := func(v: Vector3, m: float) -> bool:
+			var f: Vector2 = fr.call(v)
+			return v.y - c.y > float(h[4]) and f.x > 6.0 - m and f.x < float(h[1]) + m and absf(f.y) < float(h[2]) + m
+		var hd := doors.filter(func(q): return mine.call(at.call(q), 0.05))
+		hd.sort_custom(func(u, v): return (at.call(u) as Vector3).y < (at.call(v) as Vector3).y)
+		var sides := []
+		for q in hd:
+			var bs := Basis(Vector3.UP, Pieces.yaw_of(int(q.rot)))
+			for f in [1.0, -1.0]:
+				var v: Vector3 = at.call(q) + bs * Vector3(0, 0, f)
+				if inside.call(v):
+					sides.append(v)
+		var c0 := _ps_local(h[0], 6.0, 0, -float(h[2]))
+		var c1 := _ps_local(h[0], float(h[1]), 0, float(h[2]))
+		var hb := AABB(c + Vector3(minf(c0.x, c1.x) + 0.1, 0, minf(c0.z, c1.z) + 0.1), Vector3(absf(c1.x - c0.x) - 0.2, 0, absf(c1.z - c0.z) - 0.2))
+		var wet := ReachMap.flood(body, sides[0], hb, 60000)
+		for v in sides:
+			check(ReachMap.distance(wet, v) < 0.6, "%s: inside, its door at %s (local) can be walked to from its lowest door" % [h[3], v - c])
+		for q in flights.filter(func(q): return mine.call(at.call(q), -0.1)):
+			var ends := ReachMap.flight_ends(q.id, at.call(q), int(q.rot))
+			for e in 2:
+				check(ReachMap.distance(wet, ends[e]) < 0.6, "%s: inside, the %s of its stairs at local %s can be walked to" % [
+					h[3], ["foot", "top"][e], at.call(q) - c])
+	root.queue_free()
+	await tree.physics_frame
+	return spots
+
+
+## A local point (from the column) in house s's frame: (a outward, b along the side); the opposite of _ps_p's turn.
+static func _frame_of(s: int, v: Vector3) -> Vector2:
+	var x := v.x
+	var z := v.z
+	for i in s % 4:
+		var t := x
+		x = -z
+		z = t
+	return Vector2(x, z)
+
+
+static func _ps_local(s: int, a: float, y: float, b: float) -> Vector3:
+	return BlueprintLibrary._ps_p(s, a, y, b)

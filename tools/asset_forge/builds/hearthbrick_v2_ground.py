@@ -299,14 +299,17 @@ def stairs(w=2.0, h=2.0, dd=2.0, n=5, open_under=True):
 		if prev > E + 0.01 and not open_under:
 			blk((0, (E + prev - 0.001) / 2, zf - 0.016), (W - 0.006, prev - 0.001 - E, 0.026), HB.m_mortar(), bevel=0)
 		tag(since(before), "mortar")
-		# riser bricks
+		# riser bricks (only their fronts show: only those edges are chiselled)
+		before = set(bpy.data.objects)
 		p = HB.Panel(oz=zf - 0.1)
 		for c in range(per - 1):
 			ya, yb = prev + ch * c, prev + ch * (c + 1)
 			off = K.rng.uniform(0.1, 0.17) if (c + i) % 2 else 0.0
 			for (a, b) in HB.lay_row(xa, xb, off):
 				HB.brick(p, a, b, ya, yb, 0.2, None, dark=K.rng.random() < 0.06)
+		HB.bevel_seen(since(before), [(0, 0, 1)])
 		# the tread: limestone nosing in front, flat bricks behind (header bricks running back)
+		tread0 = set(bpy.data.objects)
 		ny0, ny1 = top - nh + 0.002, top
 		x = xa
 		while x < xb - 0.01:
@@ -324,15 +327,18 @@ def stairs(w=2.0, h=2.0, dd=2.0, n=5, open_under=True):
 				HB.m_brick(), cut=0.014, dent=0.012, free="y", seeds=0)
 			tag(since(before), "brick")
 			o["dark"] = K.rng.random() < 0.06
+		HB.bevel_seen(since(tread0), [(0, 1, 0), (0, 0, 1)] + ([(0, 0, -1)] if i == n - 1 else []))
 	if open_under:
 		return
 	# the brick back wall (seen from behind), up to under the top tread
+	before = set(bpy.data.objects)
 	p = HB.Panel(oz=zback + 0.1)
 	for c in range(n * per - 1):
 		ya, yb = E + ch * c, E + ch * (c + 1)
 		off = K.rng.uniform(0.1, 0.17) if c % 2 else 0.0
 		for (a, b) in HB.lay_row(xa, xb, off):
 			HB.brick(p, a, b, ya, yb, 0.2, None, dark=K.rng.random() < 0.06)
+	HB.bevel_seen(since(before), [(0, 0, -1)])
 	stair_sides(w, h, dd, n, sw, rise, ch)
 
 
@@ -373,10 +379,16 @@ def stair_sides(w, h, dd, n, sw, rise, ch):
 			zf = dd / 2 - E - i_min * dz
 			u0, u1 = -zf, dd / 2 - E   # u = -z: front end at u0
 			qw = (0.26, 0.17)[c % 2]
+			# outside and back end; the top only on a step's highest course (the next course up stops further back)
+			top_c = yb > min(h - E, E + (i_min + 1) * rise) - 1e-4
+			before = set(bpy.data.objects)
 			HB.stone(p, u0, u0 + qw, ya, yb, sw)
+			HB.bevel_seen(since(before), [(sx, 0, 0), (0, 0, 1)] + ([(0, 1, 0)] if top_c else []))
 			off = K.rng.uniform(0.1, 0.17) if c % 2 else 0.0
+			before = set(bpy.data.objects)
 			for (a, b) in HB.lay_row(u0 + qw - 0.0025, u1, off):
 				HB.brick(p, a, b, ya, yb, sw, None, dark=K.rng.random() < 0.06)
+			HB.bevel_seen(since(before), [(sx, 0, 0), (0, 0, -1)] + ([(0, 1, 0)] if top_c else []))
 	lime_roles()
 
 

@@ -64,7 +64,7 @@ var _buff_label: Label
 var _ailment_badges: AilmentBadges  ## burning / chilled / poisoned / frozen, above the health bar
 var _weight_dial: Control  ## carry weight dial above hunger + thirst: green / yellow heavy / red overloaded (F793)
 var _bag_weight: Label  ## "Weight 142 / 200" under the Bag title (F793)
-var _food_slots: FoodSlots  ## the eaten foods + drink as pictures with a ring, right of the health bar (F426)
+var _food_slots: FoodSlots  ## the eaten foods + drink as dial-sized rings right of the hotbar, the dials' mirror (F426, F835)
 var _edge_flash: ScreenEdgeFlash  ## red flash on a hit, green/orange/blue glow while poisoned/burning/chilled (F695)
 var edge_fake := ""  ## dev: show this status look at the screen edges without any ailment ("" = off)
 var _edge_flash_vitals: Vitals  ## whose "damaged" signal _edge_flash is listening to right now
@@ -1150,16 +1150,17 @@ func _place_vitals() -> void:
 		_weight_dial.offset_right = _weight_dial.offset_left + DIAL_SIZE
 		_weight_dial.offset_bottom = _dials.offset_top - 8.0
 		_weight_dial.offset_top = _weight_dial.offset_bottom - DIAL_SIZE
-	if _food_slots:  # right of the health and stamina bars, level with them (F426; the left has the lantern bar)
+	if _food_slots:  # F835 (owner, Nov 24): the dials' mirror on the hotbar's right: foods level with it, the drink above
 		for k in ["anchor_left", "anchor_right"]:
 			_food_slots.set(k, 0.5)
 		_food_slots.anchor_top = 1.0
 		_food_slots.anchor_bottom = 1.0
 		_food_slots.offset_left = w * 0.5 + 16.0
-		_food_slots.offset_right = _food_slots.offset_left + 260.0
-		var mid := (_vitals.offset_top + _vitals.offset_bottom) * 0.5 + 6.0  # (+6: the minutes sit under the ring)
-		_food_slots.offset_top = mid - (FoodSlots.SIZE + 14.0) * 0.5
-		_food_slots.offset_bottom = mid + (FoodSlots.SIZE + 14.0) * 0.5
+		_food_slots.offset_right = _food_slots.offset_left  # it grows right to fit 2 or 3 foods
+		_food_slots.grow_horizontal = Control.GROW_DIRECTION_END
+		_food_slots.offset_bottom = _dials.offset_bottom
+		_food_slots.offset_top = _dials.offset_bottom  # it grows up: foods at the bottom, the drink over them
+		_food_slots.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 
 func _size_hotbar(s: float) -> void:
@@ -1378,7 +1379,6 @@ func _update_work_bar(auth: GameAuthority) -> void:
 Take out your Build Hammer here to build it (walk away to stop)." % [nm, roundi(f * 100.0)]
 
 
-func _update_reload_bar(delta: float = 0.0) -> void:
 func _update_bolt_wheel(ps: GameAuthority.PlayerState) -> void:
 	var me := _local_dwarf()
 	if me == null or me.fight == null or not me.fight.wheel_open or not me.fight.is_crossbow() or ps == null:
@@ -1391,6 +1391,7 @@ func _update_bolt_wheel(ps: GameAuthority.PlayerState) -> void:
 	_bolt_wheel.show_wheel(ids, have, me.fight.bolt(), BoltWheel.slice_of(me.fight.wheel_aim, ids.size()))
 
 
+func _update_reload_bar(delta: float = 0.0) -> void:
 	var me := _local_dwarf()
 	var reloading := me != null and me.fight != null and me.fight.is_crossbow() and me.fight.reload_left >= 0.0
 	if reloading:
@@ -1411,8 +1412,8 @@ func _process(delta: float) -> void:
 	var ps: GameAuthority.PlayerState = auth.get_player(peer_id) if auth else null
 	_update_work_bar(auth)
 	_update_reload_bar(delta)
-	_show_equip_ring(ps)
 	_update_bolt_wheel(ps)
+	_show_equip_ring(ps)
 	if auth and not auth.my_cooldowns.is_empty() and ps:  # the grey cooldown shades climb every frame (owner F470)
 		for i in _slot_panels:
 			_show_cooldown(_slot_panels[i], ps.inventory.get_slot(i), auth)
@@ -1433,11 +1434,7 @@ func _process(delta: float) -> void:
 		_show_carry(_local_dwarf())
 		var fighter := _local_dwarf()
 		var sm: StunMeter = fighter.fight.stun_meter if fighter != null and fighter.fight != null else null
-		_bars.stun.get_parent().visible = sm != null and sm.fraction() > 0.0
-		if sm:
-			_bars.stun.max_value = 1.0
-			_bars.stun.step = 0.0
-			_bars.stun.value = sm.fraction()
+		_bars.stun.get_parent().visible = false  # (F1008, Dec 1: the stun meter is a circle with the buffs now)
 		_bars.hunger.set_value(v.hunger)
 		_bars.thirst.set_value(v.thirst)
 		_health_text.text = "%d / %d" % [ceili(v.health), roundi(v.max_health())]
@@ -1459,11 +1456,10 @@ func _process(delta: float) -> void:
 				buffs.append("%s %d s" % [Progression.PERKS[e][4] if Progression.PERKS.has(e) else "Bond of the Clan", ceili(v.effects[e].left)])
 			elif e == "skill_calm":  # after dying: no skill loss for 10 min (owner, Nov 27)
 				buffs.append("Skills safe from death %d:%02d" % [int(v.effects[e].left) / 60, int(v.effects[e].left) % 60])
-			elif e == "bandage_heal":
-				buffs.append("Bandage healing %d s" % ceili(v.effects[e].left))
 		# (F870: no well-fed / peckish words: the hunger dial shows it)
 		_buff_label.text = "\n".join(buffs + Array(v.ailments.describe(false)))
 		_ailment_badges.show_ailments(v.ailments)
+		_ailment_badges.show_extras(v, sm)  # healing + stun circles (F1007, F1008)
 		skill_popup.watch(ps.progress, delta)  # (F870: no skills list in the corner; K shows them all)
 		if craft.visible and craft.station:
 			craft._status.text = craft.station.busy_text()

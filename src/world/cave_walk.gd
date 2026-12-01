@@ -18,6 +18,7 @@ const PER_ROUND := 14
 const LADDER_REACH := 12  ## cells: how far apart (flat) a ladder shaft's two ends may be (18 m)
 const REACH := 16  ## cells: how far apart (flat) a mineshaft's two ends may be (24 m)...
 const FAR_REACH := 40  ## ...or, when nothing is that close, this far (60 m)
+const DETOUR := 90.0  ## m: the last resort, a long mineshaft bending round a dungeon to walked floor this far away
 
 var m: CaveMaker
 var _cols := {}  ## column (Vector2i) -> floor heights (PackedFloat32Array)
@@ -296,8 +297,108 @@ func _join(home: Dictionary, lost: Array[int], dug: Array) -> Array:
 				for pc in lad:
 					added.append(pc)
 					dug.append(pc)
+				done = true
+				break
+		if done:
+			continue
+		# Still nothing (a dungeon between the cave and every near bit of walked floor): a long mineshaft with a bend
+		# out round it, to walked floor further away.
+		for line: Array in _detour_path(area, home_cols):
+			var pcs: Array = []
+			for n in range(1, line.size()):
+				pcs.append([line[n - 1], line[n]])
+			if _try(pcs, line[0] - up, line[line.size() - 1] - up):
+				for pc in pcs:
+					added.append(pc)
+					dug.append(pc)
 				break
 	return added
+
+
+## The last resort: mineshafts from the cut-off area to walked floor up to DETOUR m away, spread out (one home spot
+## per 12 m square, not just the nearest), each straight or with one bend through solid rock, keeping off dungeons.
+## Up to 4 tries, best first.
+func _detour_path(area: Dictionary, home_cols: Dictionary) -> Array:
+	# (the walked floor nearest a cut-off cave is often a dungeon's own floor: a dwarf walks through it, but a mineshaft
+	# may never be dug into it. So only floor that's clear of dungeons and ruins counts here.)
+	var reps := {}  # 12 m square -> one clear home spot in it
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for k: Vector3i in area:
+		lo = lo.min(Vector2(k.x, k.z) * CELL)
+		hi = hi.max(Vector2(k.x, k.z) * CELL)
+	lo -= Vector2.ONE * DETOUR
+	hi += Vector2.ONE * DETOUR
+	for c: Vector2i in home_cols:
+		var sq := Vector2i(floori(c.x * CELL / 12.0), floori(c.y * CELL / 12.0))
+		if reps.has(sq) or c.x * CELL < lo.x or c.x * CELL > hi.x or c.y * CELL < lo.y or c.y * CELL > hi.y:
+			continue
+		for o: Vector3i in home_cols[c]:
+			var q := pos(o) + Vector3.UP * 1.5
+			if not m.is_reserved(q, 4.0):
+				reps[sq] = o
+				break
+	var keys := area.keys()
+	var every := maxi(1, keys.size() / 50)
+	var pairs: Array = []  # [flat, area pos, home pos]
+	for n in range(0, keys.size(), every):
+		var a := pos(keys[n])
+		if m.in_dungeon_stone(a + Vector3.UP * 1.5):
+			continue
+		for o: Vector3i in reps.values():
+			var b := pos(o)
+			var flat := Vector2(b.x - a.x, b.z - a.z).length()
+			if flat <= DETOUR and flat >= absf(b.y - a.y) / SLOPE + 3.0:
+				pairs.append([flat, a, b])
+	pairs.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var tried: Array = []
+	var good: Array = []  # [badness, pts]
+	for p: Array in pairs:
+		if tried.size() >= 30 or good.size() >= 4:
+			break
+		var a: Vector3 = p[1]
+		var b: Vector3 = p[2]
+		var far := true
+		for t: Array in tried:
+			far = far and ((t[0] as Vector3).distance_to(a) > 8.0 or (t[1] as Vector3).distance_to(b) > 8.0)
+		if not far:
+			continue
+		tried.append([a, b])
+		var flat := Vector3(b.x - a.x, 0.0, b.z - a.z)
+		var side := Vector3(-flat.z, 0.0, flat.x).normalized()
+		var best := []
+		var best_bad := 3.0
+		for off: float in [0.0, 0.3, -0.3, 0.6, -0.6, 1.0, -1.0]:
+			for along: float in ([0.5] if off == 0.0 else [0.3, 0.5, 0.7]):
+				var pts := [a, b]
+				if off != 0.0:
+					var w := Vector3(a.x, 0.0, a.z).lerp(Vector3(b.x, 0.0, b.z), along) + side * flat.length() * off
+					var l1 := Vector2(w.x - a.x, w.z - a.z).length()
+					var l2 := Vector2(b.x - w.x, b.z - w.z).length()
+					w.y = lerpf(a.y, b.y, l1 / (l1 + l2))  # (the same gentle slope all the way)
+					if absf(b.y - a.y) / (l1 + l2) > SLOPE or m.sdf_at(w + Vector3.UP * R * 0.6) > -2.0 \
+							or m.in_dungeon_stone(w):
+						continue
+					pts = [a, w, b]
+				var bad := _badness(pts)
+				if debug:
+					print("    detour %s via %s -> %s: bad %.1f (%s)" % [a.round(), (pts[1] as Vector3).round(), b.round(), bad, _why])
+				if bad <= best_bad:
+					best_bad = bad
+					best = pts
+			if not best.is_empty() and off == 0.0:
+				break  # (straight is best)
+		if not best.is_empty():
+			good.append([best_bad, best])
+	good.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var up := Vector3.UP * R * 0.6
+	var out: Array = []
+	for g: Array in good:
+		var pts: Array = []
+		for q: Vector3 in g[1]:
+			pts.append(q + up)
+		out.append(pts)
+	return out
 
 
 ## Digs the pieces, then walks: can a dwarf go from a to b AND back (near the dig)? If not, fills them in again.
@@ -308,8 +409,15 @@ func _try(pieces: Array, a: Vector3, b: Vector3) -> bool:
 	apply(m, pieces)
 	_forget(pieces)
 	_index_shafts()
-	var lo := Vector2(minf(a.x, b.x), minf(a.z, b.z)) - Vector2.ONE * 14.0
-	var hi := Vector2(maxf(a.x, b.x), maxf(a.z, b.z)) + Vector2.ONE * 14.0
+	var lo := Vector2(minf(a.x, b.x), minf(a.z, b.z))
+	var hi := Vector2(maxf(a.x, b.x), maxf(a.z, b.z))
+	for pc: Array in pieces:  # (a bent mineshaft: the box holds its bend too)
+		for q in pc:
+			if q is Vector3:
+				lo = lo.min(Vector2(q.x, q.z))
+				hi = hi.max(Vector2(q.x, q.z))
+	lo -= Vector2.ONE * 14.0
+	hi += Vector2.ONE * 14.0
 	var sa := spot(a + Vector3.UP * 0.5)
 	var sb := spot(b + Vector3.UP * 0.5)
 	var ok := sa.y >= 0 and sb.y >= 0 and _reach(sa, sb, lo, hi) and _reach(sb, sa, lo, hi)

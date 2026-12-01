@@ -57,7 +57,7 @@ const SWING_DAMAGE := 28.0
 const SWING_SPARE := 6.0
 const SWING_DAZE := 2.0       ## a creature it hits is thrown back and dazed this long (no damage: owner, Nov 20)
 const SWING_DROP := 0.2       ## how far the shot boulder falls (onto the planks)
-const JAWS_REACH := 0.33
+const JAWS_REACH := 0.6  ## (owner, Dec 1, F1010: "I barely stepped on them": was 0.33)
 const JAWS_DAMAGE := 25.0     ## owner, Nov 20 (trap_bear_jaws.md)
 const JAWS_HOLD := 3.5
 const JAW_HINGE_Y := 0.04
@@ -155,6 +155,7 @@ const PRESS_REST := 1.5       ## after it is up, before it can fall again
 const PRESS_TURNS := 2.0      ## turns of the screw for the whole drop
 var db: DungeonBuild
 var _plate_cooling := {}  ## F618: host: plate/dart id -> unix time when it rearmed
+var _rumble := {}  ## cart/boulder id -> its rolling sound (faded out when it lands)
 var _cart_hit := {}   ## host: "cart id:peer" -> true (a cart hits you once)
 var _swing_hit := {}  ## host: peer -> _clock when a boulder last hit them
 var _swing_mon := {}  ## host: creature uid -> _clock when a boulder last threw it
@@ -530,6 +531,8 @@ func _run_cart(id: int, th: Dictionary, delta: float, auth: GameAuthority) -> vo
 	_place_cart(th, s)
 	if s >= float(th.length):
 		th.run_t = -1.0
+		Sfx.fade_out(_rumble.get(id))  # (the roll stops when it lands: owner, Dec 1, F999)
+		_rumble.erase(id)
 		Sfx.play("thud", th.pos, 6.0, 0.6)
 		if th.model == "dungeon/trap_roll_bell.glb":  # (Orrin's bell: it rings as it hits the landing's wall)
 			Sfx.play("parry_ring", th.pos, 6.0, 0.35, 60.0)
@@ -582,7 +585,7 @@ func on_broke(id: int) -> bool:
 			th.run_t = 0.0
 			if float(th.get("roll", 0.0)) <= 0.0:
 				Sfx.play("shell_clank", th.centre, 0.0, 0.5)  # the rattle before it comes
-			Sfx.play("beetle_rumble", th.centre, -2.0, 0.6 if float(th.get("roll", 0.0)) <= 0.0 else 0.4)  # (a boulder: deeper)
+			_rumble[id] = Sfx.play("beetle_rumble", th.centre, -2.0, 0.6 if float(th.get("roll", 0.0)) <= 0.0 else 0.4)  # (a boulder: deeper)
 		"wedge":
 			th.gone = true
 			Fx.burst(db.get_parent(), th.centre, DungeonBuild.WOOD, 14, 2.5)
@@ -691,7 +694,7 @@ func _move_swing(th: Dictionary, now: float, auth: GameAuthority) -> void:
 			auth.hurt(pid, float(sw.damage))
 			if node.has_method("big_hit"):
 				node.big_hit(throw + Vector3.UP * 3.0)
-	_knock_creatures(auth, func(mon: Monster) -> bool: return swing_touches(th, deg, mon.global_position + Vector3.UP * 0.8, 0.2),
+	_knock_creatures(auth, func(mon: Monster) -> bool: return not mon.data.get("ghost", false) and swing_touches(th, deg, mon.global_position + Vector3.UP * 0.8, 0.2),
 		throw.normalized() * 9.0, "")
 
 
@@ -1140,7 +1143,7 @@ func _fire_spikes(id: int, auth: GameAuthority, opener := 0) -> void:
 	for pid in auth.players:
 		var node: Node3D = auth.players[pid].node
 		if node and (pid == opener or on_spike_floor(th, node.global_position)):
-			auth.hurt(pid, SPIKE_DAMAGE)
+			auth.hurt(pid, SPIKE_DAMAGE, {poison = DART_POISON})  # (every spike poisons: one stack, owner Dec 1, F1009)
 			auth.tell(pid, "Spikes shoot up out of the floor!")
 
 
@@ -1445,7 +1448,7 @@ func _move_spears(id: int, th: Dictionary, now: float, auth: GameAuthority) -> v
 			continue
 		_spear_hit[key] = stab
 		print("MINE: player %d stabbed by a spear wall" % pid)
-		auth.hurt(pid, SPEAR_DAMAGE)
+		auth.hurt(pid, SPEAR_DAMAGE, {poison = DART_POISON})  # (every spike poisons: one stack, owner Dec 1, F1009)
 		auth.tell(pid, "Sharp stakes stab out of the wall!")
 
 
