@@ -279,6 +279,8 @@ def kd_kingdom_door():
 	cuts = [prism(hole, -0.05, 0.75, GROOVE())]  # deep: the wheel's thick edge shows in the opening
 	# the slot is deep enough for the whole wheel with its carvings (they stand 0.16 m proud: it pushes back PUSH first).
 	# Past the gate's right edge the slot goes on inside the cave rock (the game keeps rock there), no block of its own.
+	# it stops 15 cm short of the wall's end, so the end stays solid stone (owner Dec 2: the cut showed from the side)
+	slot = [(min(x, hw - 0.15), z) for x, z in slot]
 	cuts.append(prism(slot, 0.38, 0.14 + DOOR_T + PUSH + 0.08, GROOVE()))
 	for c, z in enumerate([Z0 + 1.15 * i for i in range(1, 8)]):
 		dz = z - ZC
