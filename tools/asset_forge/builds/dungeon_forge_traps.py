@@ -461,10 +461,10 @@ def trough_gear_teeth():
 #   trap_swing_crucible  (Crucible Bridge, 6 m high) the blade's ceiling yoke, a chain, an iron bail and a big clay
 #                        crucible brimming with glowing metal. Swings ACROSS (z) round CRUCIBLE_PIVOT, out over the pit.
 #                        Parts: "frame", "swing", "scrape" (a scorched stripe and cold splashes on the bridge under it)
-#   trap_roll_anvil      (Ingot Ramp) a giant anvil chained onto a heavy iron-banded oak trolley on four 0.15 m wheels
-#                        (MineTraps "cart": wheel0..3 spin round their own axles). Front (+z) = the horn.
+#   trap_roll_anvil      (Ingot Ramp) a giant smith's anvil strapped onto a low forged iron sled; its side skirts hide
+#                        four 0.15 m wheels (MineTraps "cart": wheel0..3 spin round their own axles). Front (+z) = the horn.
 #   ember_anvil_ruts     two dark wheel ruts 1.32 m apart, 2 m long (along z), the clue down the ramp. One part
-#   molten_pool          a 2 x 2 m tile of glowing molten metal with dark cooling crust (the pit, the channel)
+#   molten_pool          a 2 x 2 m tile of molten metal (the pit, the channel); the game paints it (Lava, lava.gdshader)
 #   slag_bed             a 2 x 2 m bed of hot slag lumps with glowing cracks (the Bellows Walk's trough: it burns)
 CRUCIBLE_PIVOT = (0.0, 5.35, 0.0)
 CRUCIBLE_MID = (0.0, 1.15, 0.0)
@@ -527,28 +527,106 @@ def trap_swing_crucible():
 	return {"frame": frame, "swing": swing, "scrape": scrape}
 
 
+def loft(rings, m, caps=True):
+	"""A solid through rings of points (game coords, each ring the same count, going round the same way), flat shaded."""
+	n = len(rings[0])
+	verts = [p for r in rings for p in r]
+	faces = []
+	for i in range(len(rings) - 1):
+		for k in range(n):
+			a, b = i * n + k, i * n + (k + 1) % n
+			faces.append((a, b, b + n, a + n))
+	if caps:
+		faces.append(tuple(reversed(range(n))))
+		faces.append(tuple(range((len(rings) - 1) * n, len(rings) * n)))
+	return S._flat(K.mesh(verts, faces, m))
+
+
+def _cut_rect(y, hx, z0, z1, ch, jit=0.006):
+	"""A rectangle (half width hx, from z0 to z1) with chamfered corners (ch), at height y, a little hand wobble."""
+	pts = [(-hx + ch, z0), (hx - ch, z0), (hx, z0 + ch), (hx, z1 - ch), (hx - ch, z1), (-hx + ch, z1), (-hx, z1 - ch), (-hx, z0 + ch)]
+	return [(x + J(jit), y + J(jit * 0.5), z + J(jit)) for x, z in pts]
+
+
+def smith_anvil(y0, s=1.0, zc=0.0):
+	"""A proper smith's anvil standing on y0, horn toward +z (F1058, Dec 2: the old one was boxes and a cone):
+	splayed feet, a narrow waist, a body flaring up into a long face with an overhanging heel (the hardy tool stuck
+	in it), a lower step, and a horn that tapers in a curve. Returns its face top (y)."""
+	m = T("iron", "dark")
+	sec = [  # (height, half width, back z, front z, chamfer): feet, waist, flare, face
+		(0.0, 0.29, -0.36, 0.36, 0.08), (0.07, 0.27, -0.33, 0.33, 0.07), (0.12, 0.2, -0.24, 0.24, 0.05),
+		(0.17, 0.14, -0.17, 0.17, 0.035), (0.27, 0.13, -0.17, 0.18, 0.035), (0.36, 0.17, -0.3, 0.27, 0.04),
+		(0.43, 0.19, -0.44, 0.33, 0.035), (0.5, 0.19, -0.45, 0.33, 0.03)]
+	loft([_cut_rect(y0 + h * s, hx * s, zc + a * s, zc + b * s, c * s) for h, hx, a, b, c in sec], m)
+	for sx in (-1, 1):   # the four splayed feet, poking out at the corners
+		for sz in (-1, 1):
+			K.blk((sx * 0.22 * s, y0 + 0.035 * s, zc + sz * 0.3 * s), (0.16 * s, 0.07 * s, 0.2 * s), m, bevel=0.012,
+				ry=sx * sz * 35)
+	top = y0 + 0.5 * s
+	face = K.blk((0, top - 0.025 * s + 0.013, zc - 0.06 * s), (0.36 * s, 0.05 * s, 0.76 * s),
+		T("silver", "b"), bevel=0.012)
+	face["role"] = "iron"   # the worn bright face
+	# the step: a little lower, in front of the face
+	K.blk((0, top - 0.06 * s, zc + 0.37 * s), (0.22 * s, 0.1 * s, 0.12 * s), m, bevel=0.01)
+	# the horn: oval rings shrinking in a curve, the tip a little up, its top under the step's
+	rings = []
+	for i in range(7):
+		t = i / 6
+		r = 0.1 * s * (1 - t) ** 0.75 + 0.008 * s
+		cy = top - 0.115 * s - 0.03 * s * t + 0.05 * s * t * t
+		cz = zc + (0.4 + 0.42 * t) * s
+		rings.append([(math.cos(a) * r * 1.05, cy + math.sin(a) * r * 0.95, cz) for a in
+			(2 * math.pi * k / 10 for k in range(10))])
+	horn = loft([[(p[0], p[1], p[2]) for p in r] for r in rings], m)
+	# the hardy tool stuck in the heel's square hole (a chisel edge up), and a red-hot bar left on the face
+	K.blk((0, top + 0.05 * s, zc - 0.36 * s), (0.05 * s, 0.1 * s, 0.05 * s), T("iron", "a"), bevel=0.006)
+	K.blk((0, top + 0.115 * s, zc - 0.36 * s), (0.09 * s, 0.035 * s, 0.025 * s), T("iron", "b"), bevel=0.006)
+	bar = K.blk((0.02 * s, top + 0.02 * s, zc + 0.02 * s), (0.04 * s, 0.03 * s, 0.34 * s),
+		kit.mat("ember", 0.05, rough=0.5, glow=2.4), bevel=0.006, ry=12)
+	bar["role"] = "glow"
+	return top
+
+
 def trap_roll_anvil():
+	"""Emberdeep's rolling anvil (F1058, Dec 2: owner wanted a new model, not 'an anvil on a cart'): a giant smith's
+	anvil on a low forged iron sled. The sled's side skirts hide the four small iron wheels (only their bottoms show),
+	iron bands, rivets and a big pushing ring at the back. Parts: "body", "wheel0..3" (radius 0.15, spin round x;
+	the game rolls it along z, MineTraps "cart")."""
 	b0 = meshes()
-	dy0, dy1 = 0.3, 0.4
-	hx, hz = 0.58, 0.85
-	xs = [-hx + i * (2 * hx / 5) for i in range(6)]
-	for i in range(5):   # the deck: five thick oak boards along z
-		S.rough_board(xs[i] + 0.006, xs[i + 1] - 0.006, -hz, hz, dy0, dy1, chips=1)
-	for sz in (-1, 1):   # cross beams under it, iron-capped bumper logs front and back
-		K.blk((0, dy0 - 0.05, sz * 0.55), (2 * hx - 0.04, 0.1, 0.16), T("wood", "dark"), bevel=0.012)
-		S.hewn((-hx + 0.02, dy0 + 0.04, sz * (hz + 0.07)), (hx - 0.02, dy0 + 0.04 + J(0.004), sz * (hz + 0.07)), 0.075)
-		iron((0, dy0 + 0.04, sz * (hz + 0.145)), (2 * hx - 0.2, 0.1, 0.02), "dark")
-		kit.cylinder(0.03, 2 * ANVIL_GAUGE + 0.06, K.G((0.0, 0.15, sz * 0.55)), T("iron", "dark"), rot=(0, 90, 0), verts=10)
-		for sx in (-1, 1):
-			K.blk((sx * 0.45, 0.2, sz * 0.55), (0.1, 0.12, 0.14), T("wood", "dark"), bevel=0.01)   # the bearings
-	for sx in (-1, 1):   # iron bands round the deck's sides
-		iron((sx * (hx + 0.005), dy0 + 0.05, 0), (0.02, 0.07, 2 * hz + 0.02), "dark")
-	top = anvil((0, dy1 + 0.55 * 2.0 / 2 - 0.005, 0), 2.0)   # the giant anvil (its feet 0.5 cm into the deck)
-	for sz in (-1, 1):   # chained down at both ends: an iron strap over its feet into the deck
-		iron((0, dy1 + 0.1, sz * 0.36), (1.06, 0.05, 0.08), "dark")
-		for sx in (-1, 1):
-			iron((sx * 0.53, dy1 + 0.04, sz * 0.36), (0.05, 0.13, 0.08), "dark")
-			rivet((sx * 0.53, dy1 + 0.02, sz * 0.36 + sz * 0.045), 0.016)
+	y0, y1 = 0.2, 0.44           # the sled block
+	hx, hz = 0.58, 0.82
+	loft([_cut_rect(y0, hx - 0.03, -hz + 0.05, hz - 0.05, 0.06), _cut_rect(y0 + 0.05, hx, -hz, hz, 0.07),
+		_cut_rect(y1 - 0.04, hx, -hz, hz, 0.07), _cut_rect(y1, hx - 0.03, -hz + 0.03, hz - 0.03, 0.06)], T("iron", "a"))
+	# the deck plate over it, wider: its edges hang over the wheels, the skirts hang from them
+	px = ANVIL_GAUGE + 0.13
+	loft([_cut_rect(y1 - 0.02, px, -hz - 0.04, hz + 0.04, 0.09), _cut_rect(y1 + 0.06, px, -hz - 0.04, hz + 0.04, 0.09),
+		_cut_rect(y1 + 0.08, px - 0.02, -hz - 0.02, hz + 0.02, 0.08)], T("iron", "dark"))
+	for sx in (-1, 1):
+		# the skirt: a thick iron plate down the side, cut away at the bottom so the wheels' bottoms show
+		x = sx * (ANVIL_GAUGE + 0.09)
+		pts = [(-hz + 0.02, y1), (hz - 0.02, y1), (hz - 0.04, 0.1), (0.77, 0.1), (0.73, 0.2), (0.37, 0.2), (0.33, 0.1),
+			(-0.33, 0.1), (-0.37, 0.2), (-0.73, 0.2), (-0.77, 0.1), (-hz + 0.04, 0.1)]
+		pts = [(z + J(0.006), y + J(0.004)) for z, y in pts]   # (the arches over the wheels)
+		loft([[(x - 0.025, y, z) for z, y in pts], [(x + 0.025, y, z) for z, y in pts]], T("iron", "dark"))
+		for z in (-0.68, -0.4, 0.4, 0.68):
+			rivet((x + sx * 0.03, y1 - 0.05, z), 0.02)
+		for z in (-0.55, 0.55):   # the axle caps on the skirt
+			kit.cylinder(0.055, 0.04, K.G((x + sx * 0.035, 0.15, z)), T("iron", "b"), rot=(0, 90, 0), verts=8, bevel=0.006)
+	for sz in (-1, 1):   # the axles right across, inside the sled
+		kit.cylinder(0.035, 2 * ANVIL_GAUGE + 0.16, K.G((0.0, 0.15, sz * 0.55)), T("iron", "dark"), rot=(0, 90, 0), verts=10)
+	for z in (-0.5, 0.0, 0.5):   # iron bands round the sled block
+		K.blk((0, (y0 + y1) / 2, z), (2 * hx + 0.04, y1 - y0 - 0.02, 0.07), T("bronze", "a"), bevel=0.008)
+	# the pushing ring at the back: a thick eye and ring
+	iron((0, y1 - 0.1, -hz - 0.06), (0.16, 0.12, 0.14), "dark", bevel=0.012)
+	kit.ring(0.14, 0.03, K.G((0, y1 - 0.2, -hz - 0.15)), T("bronze", "b"), rot=(0, 90, 0), seg=14)
+	# the anvil, held down at both ends by iron straps bolted into the deck
+	top = smith_anvil(y1 + 0.075, 1.9, -0.12)
+	for sz in (-1, 1):
+		zz = -0.12 + sz * 0.55
+		K.blk((0, y1 + 0.14, zz), (1.22, 0.05, 0.1), T("bronze", "dark"), bevel=0.008)
+		for sx in (-1, 1):   # (the bolt heads: wider and taller than the strap's end, no shared faces)
+			iron((sx * 0.6, y1 + 0.13, zz), (0.07, 0.12, 0.13), "dark")
+			rivet((sx * 0.6, y1 + 0.13, zz + sz * 0.055), 0.018)
 	body = meshes() - b0
 	groups = {"body": body}
 	k = 0
@@ -585,42 +663,46 @@ def ember_anvil_ruts():
 
 
 def molten_pool():
-	n = 8
+	"""The surface only (F1060, Dec 2): the game paints it with the moving lava look (src/art/lava.gdshader: crust
+	plates, glowing cracks, the heave), which joins the tiles into one sea. A fine grid so the heave can bend it."""
+	n = 12
 	verts, faces = [], []
 	for j in range(n + 1):
 		for i in range(n + 1):
-			x, z = -1.0 + 2.0 * i / n, -1.0 + 2.0 * j / n
-			edge = i in (0, n) or j in (0, n)
-			verts.append((x, 0.05 + (0.0 if edge else J(0.025)), z))
+			verts.append((-1.0 + 2.0 * i / n, 0.05, -1.0 + 2.0 * j / n))
 	for j in range(n):
 		for i in range(n):
 			a = j * (n + 1) + i
 			faces.append((a, a + n + 1, a + n + 2, a + 1))
-	o = K.mesh(verts, faces, kit.mat("fire_core", 0.0, rough=0.35, glow=3.0))
+	o = K.mesh(verts, faces, kit.mat("fire_core", 0.0, rough=0.35, glow=1.5))
 	K.fix_normals(o)
 	o["role"] = "glow"
-	K.rng.seed(5)
-	for _ in range(7):   # dark crust plates drifting on it (each well inside the tile)
-		x, z = K.rng.uniform(-0.7, 0.7), K.rng.uniform(-0.7, 0.7)
-		s = K.rng.uniform(0.12, 0.25)
-		S.boulder((x, 0.06, z), s, 0.03, s * K.rng.uniform(0.6, 1.0), m=kit.mat("charcoal", 0.05, rough=0.9), floor=0.03)["role"] = "slag"
-	for _ in range(5):   # orange-hot ones, just cooling
-		x, z = K.rng.uniform(-0.75, 0.75), K.rng.uniform(-0.75, 0.75)
-		s = K.rng.uniform(0.07, 0.12)
-		S.boulder((x, 0.065, z), s, 0.025, s, m=kit.mat("ember", 0.0, rough=0.6, glow=2.0), floor=0.035)["role"] = "slag"
 
 
 def slag_bed():
-	hot = kit.mat("ember", 0.1, rough=0.6, glow=2.2)
-	for i in range(9):   # the slag lumps, black and glassy, each with glowing bits sunk into its top
-		x, z = -0.66 + (i % 3) * 0.66 + J(0.1), -0.66 + (i // 3) * 0.66 + J(0.1)
-		o = S.boulder((x, 0.05, z), K.rng.uniform(0.26, 0.34), K.rng.uniform(0.06, 0.1), K.rng.uniform(0.26, 0.34),
-			m=kit.mat("charcoal", K.rng.uniform(-0.05, 0.1), rough=0.5), floor=0.0)
+	"""Slag in the Bellows Walk trough (F1056, Dec 2: owner wanted slag rocks there): big glassy black lumps, some
+	basalt-grey, glowing through their cracks, on a bed of crushed slag gravel with a few hot bits."""
+	hot = kit.mat("ember", 0.0, rough=0.6, glow=1.8)
+	lumps = [(-0.55, -0.5, 0.4), (0.25, -0.62, 0.3), (0.62, -0.05, 0.36), (-0.1, 0.05, 0.44), (-0.68, 0.38, 0.28),
+		(0.15, 0.6, 0.38), (0.66, 0.62, 0.24)]
+	for i, (x, z, r) in enumerate(lumps):   # the big lumps: lopsided, taller at one end, glassy
+		x, z = x + J(0.05), z + J(0.05)
+		m = T("basalt", "dark") if i % 3 == 1 else kit.mat("charcoal", K.rng.uniform(-0.04, 0.06), rough=0.28)
+		o = S.boulder((x, 0.0, z), r * K.rng.uniform(0.85, 1.1), r * K.rng.uniform(0.55, 0.8), r * K.rng.uniform(0.75, 1.0),
+			m=m, floor=0.0)
 		o["role"] = "slag"
-		top = o.location.z + max(v.co.z for v in o.data.vertices)
-		for k in range(2):
-			s_ = K.rng.uniform(0.04, 0.06)
-			kit.gem(K.G((x + J(0.06), top - 0.035, z + J(0.06))), (s_, s_, s_ * 0.6), hot, seed=13 + 2 * i + k)
+		# the glowing cracks: a hot core a little smaller than the lump, its own lumps peeking out between the facets
+		core = S.boulder((x, 0.0, z), r * 0.86, r * 0.6, r * 0.8, m=hot, floor=0.015)
+		turn = Matrix.Translation(K.G((x, 0, z))) @ Matrix.Rotation(math.radians(31), 4, "Z") @ Matrix.Translation(K.G((-x, 0, -z)))
+		core.data.transform(turn)   # turned, so none of its facets lies flat against the lump's
+		core["role"] = "glow"
+	for i in range(22):   # the crushed slag gravel round them, a few still glowing
+		a = K.rng.uniform(0, 2 * math.pi)
+		x, z = K.rng.uniform(-0.88, 0.88), K.rng.uniform(-0.88, 0.88)
+		g = K.rng.uniform(0.06, 0.11)
+		m = hot if i % 6 == 0 else kit.mat("charcoal", K.rng.uniform(-0.05, 0.08), rough=0.4)
+		o = S.boulder((x, 0.0, z), g, g * 0.6, g * K.rng.uniform(0.7, 1.1), m=m, floor=0.0)
+		o["role"] = "glow" if i % 6 == 0 else "slag"
 
 
 

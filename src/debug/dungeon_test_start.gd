@@ -110,14 +110,29 @@ func _run() -> void:
 					["lever", Vector3(73.2, 0.3, 40.6), Vector3(71.0, 1.0, 38.2)],
 					["old_ceiling", Vector3(34.0, 0.3, 45.0), Vector3(34.0, 4.0, 38.0)],
 					["cracked_wall", Vector3(65.0, 0.3, 39.5), Vector3(65.0, 1.2, 36.0)]]
+			var mine := _arg_views()
+			if not mine.is_empty():
+				views = mine
 			for v in views:
+				# (view=pourN@...: the Forge Foreman pours first, then N/10 s later the picture)
 				dwarf.set_physics_process(false)
+				if not mine.is_empty():  # (your own pictures: a free camera there, no HUD, the dwarf hidden there: creatures wake near him)
+					dwarf.global_position = DungeonMap.to_world(d, v[1])
+					dwarf.visible = false
+					if String(v[0]).begins_with("pour"):
+						await get_tree().create_timer(2.0).timeout
+						_pour_now()
+					_free_cam(d, v[1], v[2])
+					await get_tree().create_timer(float(String(v[0]).trim_prefix("pour").to_int()) / 10.0 if String(v[0]).begins_with("pour") else 2.0).timeout
+					await RenderingServer.frame_post_draw
+					print("DUNGEON_TEST shot ", _main.take_screenshot(a.trim_prefix("shots=").path_join("dungeon_%s.png" % v[0])))
+					continue
 				dwarf.global_position = DungeonMap.to_world(d, v[1])
 				var look: Vector3 = DungeonMap.to_world(d, v[2]) - (dwarf.global_position + Vector3.UP * 1.5)
 				dwarf._yaw = atan2(-look.x, -look.z)
 				dwarf._pitch = atan2(look.y, Vector2(look.x, look.z).length())
 				dwarf.model.rotation.y = dwarf._yaw
-				await get_tree().create_timer(3.0).timeout
+				await get_tree().create_timer(float(String(v[0]).trim_prefix("pour").to_int()) / 10.0 if String(v[0]).begins_with("pour") else 3.0).timeout
 				await RenderingServer.frame_post_draw
 				print("DUNGEON_TEST shot ", _main.take_screenshot(a.trim_prefix("shots=").path_join("dungeon_%s.png" % v[0])))
 			print("DUNGEON_TEST monsters alive: %d" % _main.authority.monsters.monsters.size())
@@ -356,3 +371,39 @@ func _name_tag(dungeon_name: String) -> void:
 	tag.position += Vector2(-20, 34)
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_main.hud.add_child(tag)
+
+
+## Robots: your own pictures, `view=<name>@x,y,z@x,y,z` (stand, look at; map metres), as many as you like (Dec 2).
+func _arg_views() -> Array:
+	var out := []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("view="):
+			var parts := a.trim_prefix("view=").split("@")
+			var s := parts[1].split_floats(",")
+			var l := parts[2].split_floats(",")
+			out.append([parts[0], Vector3(s[0], s[1], s[2]), Vector3(l[0], l[1], l[2])])
+	return out
+
+
+## Robots: the boss with a Molten Pour (Emberdeep's Forge Foreman) pours now (F1065 pictures).
+func _pour_now() -> void:
+	var mm = _main.authority.monsters
+	for uid: int in mm.monsters.keys():
+		var m: Monster = mm.monsters[uid]
+		if m.is_alive() and not mm.pour_info(m).is_empty():
+			print("DUNGEON_TEST pour ", mm.molten_pour(uid, 6.0, 0.0, {}))
+			return
+	print("DUNGEON_TEST no one to pour")
+
+
+var _cam: Camera3D
+
+func _free_cam(d: Dictionary, stand: Vector3, look: Vector3) -> void:
+	if _cam == null:
+		_cam = Camera3D.new()
+		_cam.fov = 70.0
+		_main.add_child(_cam)
+		_main.hud.visible = false
+	_cam.current = true
+	_cam.global_position = DungeonMap.to_world(d, stand)
+	_cam.look_at(DungeonMap.to_world(d, look))

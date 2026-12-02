@@ -537,12 +537,18 @@ func _build(d: Dictionary, plan: Dictionary) -> void:
 				mm.set_instance_transform(i, (xforms[i] as Transform3D) * rel)
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
+			if String(model) in Lava.MODELS:  # (F1060: moving molten metal, one sea across the tiles)
+				mmi.material_override = Lava.material()
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mmi)
 			var box := rel * m.get_aabb()
 			whole = box if first else whole.merge(box)
 			first = false
 		inst.free()
 		built += xforms.size()
+		if String(model) in Lava.MODELS:  # (sparks drifting up off every other tile)
+			for i in range(0, xforms.size(), 2):
+				Lava.sparks(root, (xforms[i] as Transform3D).origin + Vector3.UP * 0.1, Vector2(2.0, 2.0), 5)
 		if String(model) in NO_BODY or _is_flat_junk(String(model)):
 			continue
 		for t in xforms:

@@ -1846,39 +1846,78 @@ func _pour_fx(m: Monster, d: Dictionary, room: String, seconds: float, chain: Ve
 	m.get_parent().add_child(node)
 	var o := DungeonMap.to_world(d, mid)
 	node.global_transform = Transform3D(d.basis as Basis, o)
-	var mi := MeshInstance3D.new()
+	# F1065 (owner, Dec 2: "it looks like a carpet rolling out"): a thick stream of molten metal pours down from the
+	# furnace's chain, splashes, and a lumpy glowing front rolls out over the floor (Lava: the moving lava look, crust
+	# plates drifting on it, sparks rising). It runs out from the furnace's side of the room (the chain's side).
+	var local_chain := (d.inv as Basis) * (chain - o) if not d.is_empty() else Vector3.ZERO
+	var from_back := 1.0 if local_chain.z > 0.0 else -1.0
+	var sheet := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(size.x - 0.2, size.z - 0.2)
-	pm.subdivide_width = 8
-	pm.subdivide_depth = 8
-	mi.mesh = pm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.25, 0.1, 0.04)
-	mat.roughness = 0.6
-	mat.emission_enabled = true
-	mat.emission = POUR_COLOR
-	mat.emission_energy_multiplier = 2.6
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.add_child(mi)
+	pm.subdivide_width = 24
+	pm.subdivide_depth = 24
+	sheet.mesh = pm
+	var mat := Lava.fresh()
+	mat.set_shader_parameter("reach", 0.0)
+	mat.set_shader_parameter("heat", 1.0)  # (set, so the tween can find it)
+	mat.set_shader_parameter("bubble", 0.06)
+	mat.set_shader_parameter("flow", Vector2(0.0, -from_back * 0.25))
+	sheet.material_override = mat
+	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if from_back > 0.0:  # (the sheet's front starts at its UV top edge, -z: turn it so that is the chain's side)
+		sheet.rotation.y = PI
+	node.add_child(sheet)
 	var light := OmniLight3D.new()
 	light.light_color = POUR_COLOR
-	light.light_energy = 3.0
+	light.light_energy = 0.0
 	light.omni_range = maxf(size.x, size.z) * 0.8
 	light.position = Vector3.UP * 1.5
 	node.add_child(light)
-	# It runs out from the furnace's side of the room (the chain's side) across the floor.
-	var local_chain := (d.inv as Basis) * (chain - o) if not d.is_empty() else Vector3.ZERO
-	var from_back := 1.0 if local_chain.z > 0.0 else -1.0
-	mi.scale = Vector3(1.0, 1.0, 0.02)
-	mi.position = Vector3(0, 0, from_back * size.z * 0.49)
+	# the stream: from the chain's height down to the floor, at the chain
+	var foot := Vector3(local_chain.x + 1.3, 0.0, local_chain.z - from_back * 0.4)  # (beside the chain, off the boss)
+	var top_y := maxf(1.5, local_chain.y + 0.6)
+	var stream := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.32
+	cm.bottom_radius = 0.5
+	cm.height = top_y
+	cm.radial_segments = 14
+	cm.rings = 10
+	stream.mesh = cm
+	var smat := Lava.fresh()
+	smat.set_shader_parameter("vertical", true)
+	smat.set_shader_parameter("flow", Vector2(0.0, -3.5))
+	smat.set_shader_parameter("bubble", 0.0)
+	smat.set_shader_parameter("crust_size", 6.0)  # (hardly any crust: it is fresh from the furnace)
+	stream.material_override = smat
+	stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stream.position = foot + Vector3.UP * top_y  # (it grows down from the top as it falls)
+	stream.scale = Vector3(1.0, 0.01, 1.0)
+	node.add_child(stream)
+	var sparks := Lava.sparks(node, Vector3.ZERO, Vector2(size.x - 1.0, size.z - 1.0), 40, 3.0)
+	sparks.emitting = false
+	var splash := Lava.sparks(node, foot, Vector2(1.2, 1.2), 24, 5.0)
+	var spread := 1.3
 	var t := node.create_tween()
 	t.set_parallel()
-	t.tween_property(mi, "scale", Vector3.ONE, 0.9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	t.tween_property(mi, "position", Vector3.ZERO, 0.9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	t.chain().tween_interval(maxf(0.1, seconds - 0.9))
-	t.chain().tween_property(mat, "emission_energy_multiplier", 0.0, POUR_COOL)
+	# 1) the stream falls (0.25 s), then the floor floods out from under it
+	t.tween_property(stream, "scale", Vector3.ONE, 0.25).set_ease(Tween.EASE_IN)
+	t.tween_property(stream, "position:y", top_y * 0.5, 0.25)
+	t.tween_property(light, "light_energy", 3.0, 0.4)
+	t.tween_property(mat, "shader_parameter/reach", 1.0, spread).set_delay(0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	t.tween_callback(func(): Fx.burst(node, o + (d.basis as Basis) * foot, POUR_COLOR, 14, 4.0)).set_delay(0.25)
+	t.tween_callback(func(): sparks.emitting = true).set_delay(0.5)
+	# 2) the stream thins and stops before the end
+	var stop := maxf(spread + 0.3, seconds - 1.0)
+	t.tween_property(stream, "scale", Vector3(0.05, 1.0, 0.05), 0.6).set_delay(stop)
+	t.tween_callback(func():
+		splash.emitting = false
+		stream.visible = false).set_delay(stop + 0.6)
+	# 3) it cools dark
+	t.chain().tween_interval(maxf(0.1, seconds - stop - 0.6))
+	t.chain().tween_property(mat, "shader_parameter/heat", 0.0, POUR_COOL)
 	t.parallel().tween_property(light, "light_energy", 0.0, POUR_COOL)
+	t.parallel().tween_callback(func(): sparks.emitting = false)
 	t.chain().tween_callback(node.queue_free)
 
 
