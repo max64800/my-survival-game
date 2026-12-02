@@ -327,6 +327,58 @@ def coal_heap(c, r, n, mat_hot, mat_dark, seed):
 		o.location.z += (c[1] - 0.01) - (o.location.z + min(v.co.z for v in o.data.vertices))
 
 
+def ember_spill(c, r, hot, dark):
+	"""The spilled coals on the floor (F1054, Dec 2: owner wanted them 'much more detailed'): a scorched ash patch with a
+	ragged edge, coals of three sizes and three heats (yellow-hot, orange, dull red, some black), charred wood chunks
+	glowing at their broken ends, and fine glowing specks scattered over it."""
+	white = kit.mat("fire_core", 0.0, rough=0.5, glow=3.0)
+	dull = kit.mat("ember", -0.08, rough=0.7, glow=0.9)
+	ash = kit.mat("charcoal", 0.06, rough=0.95)
+	pts = []
+	for i in range(28):   # the ash patch (1.2 cm up: clear of the floor; the coals poke through it, so they touch it)
+		a = 2 * math.pi * i / 28
+		rr = r * (0.92 + 0.12 * math.sin(a * 3 + 1.3) + J(0.1))
+		pts.append((c[0] + math.cos(a) * rr, 0.012, c[2] + math.sin(a) * rr * 0.9))
+	o = K.mesh(pts, [tuple(range(len(pts)))], ash)
+	o["role"] = "slag"
+	K.rng.seed(41)
+	placed = []
+	sizes = [(0.08, 0.12, 10), (0.05, 0.08, 34), (0.025, 0.045, 60)]   # big, middle, small coals
+	for smin, smax, n in sizes:
+		for _ in range(n * 8):
+			if n <= 0:
+				break
+			a = K.rng.uniform(0, 2 * math.pi)
+			rr = r * 0.9 * math.sqrt(K.rng.uniform(0, 1))
+			x, z = c[0] + math.cos(a) * rr, c[2] + math.sin(a) * rr * 0.9
+			s = K.rng.uniform(smin, smax)
+			if any((x - px) ** 2 + (z - pz) ** 2 < (s + ps + 0.01) ** 2 for px, pz, ps in placed):
+				continue
+			placed.append((x, z, s))
+			n -= 1
+			heat = rr / r + J(0.25)   # hottest in the middle, duller and blacker toward the edge
+			m = white if heat < 0.25 else hot if heat < 0.6 else dull if heat < 0.85 else dark
+			g = kit.gem(K.G((x, 0.0, z)), (s, s * K.rng.uniform(0.8, 1.2), s * 0.65), m, seed=len(placed) * 7 + 3)
+			g.location.z += -0.008 - (g.location.z + min(v.co.z for v in g.data.vertices))   # (sunk through the ash into the floor)
+	for k in range(5):   # charred wood chunks, their broken ends still glowing
+		a = 2 * math.pi * k / 5 + J(0.4)
+		rr = r * K.rng.uniform(0.35, 0.75)
+		x, z = c[0] + math.cos(a) * rr, c[2] + math.sin(a) * rr * 0.9
+		yaw = K.rng.uniform(0, math.pi)
+		L = K.rng.uniform(0.22, 0.36)
+		dx, dz = math.cos(yaw) * L / 2, math.sin(yaw) * L / 2
+		rad = K.rng.uniform(0.04, 0.055)
+		S.facet_log((x - dx, rad - 0.006, z - dz), (x + dx, rad - 0.006, z + dz), rad, m=dark, sides=6, rings=2)
+		kit.gem(K.G((x + dx * 0.97, rad - 0.006, z + dz * 0.97)), (rad * 1.05, rad * 1.05, rad * 1.05), hot, seed=90 + k)   # (half inside the log)
+	for k in range(70):   # the fine specks, out to the patch's ragged edge
+		a = K.rng.uniform(0, 2 * math.pi)
+		rr = r * 0.85 * math.sqrt(K.rng.uniform(0, 1))
+		x, z = c[0] + math.cos(a) * rr, c[2] + math.sin(a) * rr * 0.9
+		s = K.rng.uniform(0.008, 0.016)
+		g = kit.gem(K.G((x, 0.0, z)), (s, s, s * 0.6), white if k % 3 == 0 else hot, seed=200 + k)
+		g.location.z += -0.004 - (g.location.z + min(v.co.z for v in g.data.vertices))
+
+
 def trap_tipping_brazier(ceil=6.75):
 	pin = BRAZIER_PIN
 	r = 0.58
@@ -354,7 +406,7 @@ def trap_tipping_brazier(ceil=6.75):
 	vchain(0.0, r + 0.005, ceil - 0.045, rim_y - 0.02, major=0.05, minor=0.014)   # the catch chain, round the rolled rim
 	catch = meshes() - c0
 	e0 = meshes()
-	coal_heap((0, 0.0, 0.55), 1.25, 70, hot, dark, 31)   # (on the floor: sunk 1 cm, so they all stand on it)
+	ember_spill((0, 0.0, 0.55), 1.25, hot, dark)
 	embers = meshes() - e0
 	return {"frame": frame, "catch": catch, "bowl": bowl_part, "embers": embers}
 

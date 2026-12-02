@@ -1,4 +1,4 @@
-"""Copper Scrap's item icon (F985, Nov 30): the item's own 3D model (night_materials.py copper_scrap) rendered from
+"""(OLD, replaced Dec 2 by cut_copper_scrap_icon.py: F1063) Copper Scrap's item icon (F985, Nov 30): the item's own 3D model (night_materials.py copper_scrap) rendered from
 above at a slant on a clear background, then given the painted icons' dark outline and soft shadow.
    blender --background --factory-startup --python tools/art/make_copper_scrap_icon.py   (run from the game folder)"""
 import math

@@ -324,7 +324,7 @@ def entrance():
 
 def loot_door():
 	"""The heavy round door of the loot room: the Shack door's size and build, but thicker boards held by three
-	iron bands, an iron lock plate with a keyhole and a big iron ring. It fits the normal round doorway."""
+	iron bands on both sides, an iron lock plate with a keyhole and a big iron ring. It fits the normal round doorway."""
 	r, cy = S.DOOR_R - 0.012, S.DOOR_CY
 	E = S.E
 	fr = K.Frame()
@@ -362,6 +362,11 @@ def loot_door():
 		K.blk((J(0.02), y, -0.06), (2 * hw - 0.04, 0.11, 0.02), T("wood", "dark"), bevel=0.006, rz=J(2))
 		for n in meshes() - before:
 			bpy.data.objects[n]["role"] = "board"
+	for y in (cy - 0.42, cy, cy + 0.42):  # (F1073, Dec 2: owner) the same iron bands on the back, between the battens
+		hw = math.sqrt(max(0.0, (r - 0.11) ** 2 - (y - cy) ** 2))
+		K.slab_poly(fr, [(-hw, y - 0.045), (hw, y - 0.045), (hw, y + 0.045), (-hw, y + 0.045)], -0.054, 0.01, iron)
+		for xx in (-hw + 0.06, -hw / 2, hw / 2, hw - 0.06):
+			kit.rivet(K.G((xx, y, -0.059)), iron, r=0.011)
 
 
 # ================================================================ batch 4: gate, lever, broken railing
