@@ -20055,3 +20055,38 @@ Fix: the body's shape is worked out once, and each piece's points are read from 
 - The ghost dots were rewritten to one write a step (harmless, kept), but they were not the cause.
 - 2 monster checks failed in the test run (statue hits 3 not 2; bat touching the ceiling). Not yet checked if they're mine.
 - Owner paused the work before the robot rerun that confirms the pause is gone.
+
+
+## Dec 3: the lost king's pages, his seal, and the scroll that opens (F1130)
+
+**What we did**
+- Wrote the king's journal: 10 story pages plus "The Last Page", each 2 short paragraphs (owner: "very Lord of the Rings
+  inspired, but still simple"). The owner gave the story: a king saw his people turning to stone, took his King's Guard into
+  the deep roads, never found the cause and was corrupted. He sent you and three others back for help; you were frozen in
+  stone just before the gate. The pages never say what causes the stone sickness (still open in `lore.md`).
+- Every dungeon's boss (once per dungeon) now gives the next page. Stone and brick dungeons' bosses also give a seal piece;
+  any 3 pieces give the last page and the King's Seal, which opens Cinderhold Foundry (it replaces the `seal_cinderhold`
+  placeholder). The whole group shares one count.
+- The page sits in the boss's stone body. Picking it up opens it on screen as a scroll, puts it in the journal (J, Quest
+  tab) for everyone, and marks the nearest dungeon that still has a seal piece on the map. The last page marks Cinderhold.
+- Built 5 ways for the scroll to open (A unroll with a wax seal, B ink writes itself, C ghost-green glow, D simple slide,
+  E ember burn) with a parchment shader and a "words appear" text effect. Recorded all 5 in the engine and put them on one
+  page for the owner to pick from. A is in the game until then.
+- Test: `tests/test_kings_pages.gd` (wood/stone/brick rules, once per dungeon, the 3rd piece, the seal, a lost page).
+
+**Mistakes and hurdles**
+- Claude first explained the plan as "beat all 11 bosses before the king"; the owner didn't want that. The new rule is
+  any 3 stone or brick bosses.
+- Claude said there were "only 3 stone dungeons". That was wrong: there are 12 dungeons and 7 stone or brick ones count
+  (Cinderhold, the 8th, doesn't). Only 3 of those are in real worlds today, the others only in the test world.
+- Claude asked 4 multiple-choice popups in a row and the owner closed them; then the owner just told the story. Lesson:
+  when the owner is telling a story, listen first and ask after.
+- Stone bodies crumble after 5 minutes and dropped items aren't saved, so a page (or the seal) could be lost forever.
+  Fix: pages are "owed" until read, and once a second the host puts any owed page with no item left into the journal.
+- The same Pit Boss lives in two dungeons, so the dungeon is found from where the boss died, not from its kind.
+- The first recording: the ghost and ember words waited 4 s to start because the glow fade was chained into the same
+  tween. Fix: the glow fades on its own tween.
+- The style name in the preview sat under the orange "CLAUDE TEST" banner: moved.
+- Quick test suite (Mac): 1158 checks, 22 failed in 5 tests, none in this chat's files: test_rune_crafts (ruin recipe
+  count), test_save (robot folder), test_sfx (round 13 craft picks), test_skeleton_miners (Foreman has 2 attacks),
+  test_stacked_stairs (pillar_spiral landing). Left for the chats that own them. The new test_kings_pages passes.
