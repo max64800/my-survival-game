@@ -916,6 +916,7 @@ func test_stun_falls_smoothly_taps_shake_it_off_and_warns() -> void:
 	var t := 0.0
 	var rose_at := -1.0
 	var lowest := INF
+	var settled := INF
 	var taps_counted := 0
 	var tapped := 0
 	while fight.is_stunned() and t < 6.0:
@@ -926,12 +927,15 @@ func test_stun_falls_smoothly_taps_shake_it_off_and_warns() -> void:
 		if fight.stun_phase == "lie":
 			# (round 1: one fixed 33 cm lift; his legs still went through the floor)
 			lowest = minf(lowest, BodyFloor.lowest(dwarf.model.dwarf_rig) + dwarf.model.dwarf_rig.position.y)
+			settled = BodyFloor.lowest(dwarf.model.dwarf_rig) + dwarf.model.dwarf_rig.position.y
 			if int(t * 60.0) % 8 == 0:  # (round 2, owner: "I can only tap the space once")
 				var before := fight.stun_wake
 				fight.stun_tap()
 				tapped += 1
 				taps_counted += 1 if fight.stun_wake >= minf(1.0, before + DwarfFight.STUN_TAP * 0.99) else 0
-	check(lowest > -0.04 and lowest < 1.0, "lying, no bit of him goes through the floor (lowest %.2f m)" % lowest)
+	check(lowest > -0.09, "lying, he sinks into the floor only a little (lowest %.2f m)" % lowest)
+	# (round 3, owner: "now he's floating a little bit above the ground": his hair was holding him up)
+	check(settled < 0.0, "lying, he rests on the floor, not floating above it (%.2f m)" % settled)
 	check(tapped >= 1 and taps_counted == tapped, "every tap while he lies counts (%d of %d)" % [taps_counted, tapped])
 	check(absf(dwarf.model.dwarf_rig.position.y) < 0.03, "and back to his normal height once up (%.3f)" % dwarf.model.dwarf_rig.position.y)
 	check(rose_at > 0.0 and absf((t - rose_at) - DwarfFight.STUN_RISE) < 0.1,

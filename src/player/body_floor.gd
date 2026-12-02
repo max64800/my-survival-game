@@ -4,9 +4,13 @@ extends RefCounted
 ## right now. The pack's falls were made for a thinner body, so lying down our chunky dwarf's back, seat and legs
 ## sank into the floor; one fixed lift (33 cm) helped his back but not his legs. DwarfModel lifts him by exactly
 ## what this says, every frame he's down.
+## Round 3 (owner, Dec 2: "now he's floating a little above the ground. He can sink in a little bit"): his long hair
+## hung 13 cm below his back and lifted his whole body off the floor. Soft bits (hair, braids, beard, cloth) now
+## squash on the floor instead, so they're left out here.
 ## How: once per body piece, the skin's outermost points around each bone (in 26 directions, every few corners),
 ## kept in that bone's own space. Each frame those few points ride their bones, and the lowest one wins.
 
+const SOFT := ["hair", "braid", "beard", "cloth"]  ## bones whose skin may squash on the floor (start of the name)
 const STEP := 3  ## look at every 3rd corner of the skin (plenty for the outermost points, 3x quicker)
 static var _memo := {}  ## mesh id -> {bone index: PackedVector3Array}
 static var _dirs: Array[Vector3] = []
@@ -67,6 +71,8 @@ static func _points(mi: MeshInstance3D, sk: Skeleton3D) -> Dictionary:
 			if top >= bind_bone.size() or bind_bone[top] < 0:
 				continue
 			var bone := bind_bone[top]
+			if _soft(sk.get_bone_name(bone)):
+				continue
 			var p: Vector3 = bind_pose[top] * verts[v]  # (where this corner sits in its bone's own space)
 			if not best.has(bone):
 				var sc := []
@@ -92,3 +98,10 @@ static func _points(mi: MeshInstance3D, sk: Skeleton3D) -> Dictionary:
 		out[bone] = keep
 	_memo[key] = out
 	return out
+
+
+static func _soft(bone_name: String) -> bool:
+	for s in SOFT:
+		if bone_name.begins_with(s):
+			return true
+	return false

@@ -390,7 +390,7 @@ func react(what: String, duration := -1.0) -> void:
 ## F1133: the pack's fall was made for a thinner body: lying, our chunky dwarf's back, seat and legs sank into the
 ## floor (he looked gone). While he's down (and getting up) he's lifted every frame by just what his lowest bit of skin
 ## needs (BodyFloor), so no pose goes through the floor. (Round 1 was one fixed 33 cm lift: his legs still sank.)
-const FLOOR_GAP := 0.02  ## how far above the floor his lowest bit stays
+const FLOOR_GAP := -0.04  ## his lowest firm bit sinks this far into the floor (owner: "he can sink in a little bit")
 const LIFT_UP := 6.0  ## m/s the lift can rise (fast: a fall drops him quickly)
 const LIFT_DOWN := 2.0  ## m/s it settles back
 var _down_left := 0.0  ## s more he's kept off the floor (INF while lying, until "get_up")
