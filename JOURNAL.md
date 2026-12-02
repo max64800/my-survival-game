@@ -19939,3 +19939,21 @@ stunned a look like poison/cold/fire.
   without my change. My test builds them one after the other.
 - `test_ghost.test_the_mace_eases_back_without_a_jump` fails, with my change switched off too. It is probably the
   stun chat's unfinished animation work in `dwarf_rig.gd`. Not mine, so I left it.
+
+
+## 2026-12-02 21:15 — F417 low FPS flying around the world
+
+**What we did**
+- Built a robot "spot tour" (`perfcheck monsters "spots=…"`): it stands at the owner's slow spots from the play log, looks 4 ways, and prints FPS, graphics-card time and draw counts.
+- Cause 1, the 13 FPS: the graphics card was shared. The robot alone used 3-10 ms of graphics time at those spots. The owner's log showed 70-100 ms, and the robot got 57 ms while Zoom's screen helper (aomhost64) was running. The play log now names the other programs using the graphics card, and every LOW FPS line counts the other Godots and Blenders.
+- Cause 2, the 0.5-1 s pauses: when you came near a cave, its whole creature pack, bat roost or ruin guard group was made in one frame (200-500 new nodes). Now they wait in the queue and come one per physics step (`monster_manager.gd: _now_or_later`, `spawn_pending_now`). The hitch watcher also says where the new nodes went ("new things in: …").
+- Robot result on the owner's route: pauses over 0.3 s went from 9 to 4, and the average creature pause from 379 to 163 ms.
+
+**Mistakes and hurdles**
+- I pushed a perfcheck line with `PackedStringArray.any()`, which doesn't exist. It only broke the robot, and the next run was wasted. Fixed with `Array(...).any()`.
+- A Python heredoc halved my backslashes (`\n` became real newlines, `\GPU` became `\GPU`) in the PowerShell one-liner. Fixed with chr(92) and checked again.
+- Spreading the spawns broke 3 monster tests, because they expected every creature at once. They now call `spawn_pending_now()`.
+- My first awk compare printed blanks because the field parsing was wrong. I redid it with a regex on "frame N ms".
+- The after-fix robot ran while my own test suite (another Godot) was also running. So the 4 pauses left, which made nothing new, may be partly that. Not proven.
+
+**Left:** owner play test. If it still drops, the play log now says which program or part.
