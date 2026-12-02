@@ -20014,3 +20014,25 @@ stone door that rolls away, two king statues and broken pillars.
 - My first probe kept the first guard alive, so the second looked fast (33 ms) and hid the real problem. Freeing it first showed the 1 s reload.
 - Restoring my temporary stopwatches made kings_guard.gd look changed. I checked: identical text, only line endings, and it was already marked changed when the chat started.
 - The new freed-things counter asked for the address of things already removed (4 errors). Now guarded.
+
+
+## 2026-12-03 00:30 — F1127: the map is now one hand-drawn parchment you can zoom and drag
+
+**What we did**
+- The old map showed one flat "page" per 20 m of height, with "Floor 2 of 4" buttons. The owner said it felt very 2D.
+- Now it is one parchment page for the whole biome. Scroll to zoom (toward the mouse), drag to move, double-click to jump back to you.
+- All depths are on the same page. The depth you look at is drawn in strong ink, and the ones above and below show faintly underneath. "▲ Look higher / ▼ Look deeper" picks the strong one, and it is shown in metres, not "Floor x of 4".
+- The paper is painted by a small graphics-card program (a shader): old paper with stains and burnt edges, a light wash for open cave, pen hatching on rock, and an ink line where they meet. Edges wobble a little, like a hand drawing.
+- Ladder shafts in the old mineshafts show as a drawn ▼ (way down) at the top and ▲ (way up) at the foot, once you've seen that spot. The old path, your stations and the places you've seen (F970) are still there.
+- Old saves load unchanged: the saved map pictures didn't change, only how they are drawn.
+- New tests: zoom limits, drag limits, zooming keeps the spot under the mouse still, old save loads, ladders only show once seen. The beacon robot now also takes a close-up picture next to a ladder shaft.
+
+**Mistakes and hurdles**
+- First test run: the map's paper and ink layers leaked, because they were only attached when the map was on screen. Now they're attached right away.
+- The first picture had blocky square edges (the map is drawn in 2 m squares). Shrinking each page to half size, so each square is one dot, lets the graphics card blend them into smooth curves.
+- The paper showed faint big squares. The noise maths used `sin()` on large numbers, and graphics cards get that inexact far from the corner. Swapped for a steadier noise recipe.
+- The close-up robot first looked at a ladder in the other biome, so it showed the page's empty edge. Seed 42 has no shafts in the Mossy Hollows, so the robot now opens the shaft's own biome page.
+- Two clashing names (`maker`, `r`) broke the script twice. Renamed.
+- A cleanup command (`rm` on a folder held in a variable) was blocked by a safety check. I used a new picture folder instead.
+
+**Next:** the owner play-tests the map. Ideas if wanted: a compass rose and a scale bar drawn on the paper.
