@@ -19393,3 +19393,39 @@ detail, the Molten Pour effect) go to a second chat.
 - test_pell's dart plate test fails, but none of my changes touch that trap. It is likely from another chat's
   uncommitted work, so I left it for them.
 - Other chats (Orrin, Hammerfall) had changes in the same files, so I committed only my own parts.
+
+
+## Dec 2, 2026: Vigil of Orrin Stonejaw, 2nd round of feedback (Orrin 2nd round chat)
+
+**What we did**
+- F1043: the leaning wall in the Cells Way creaks for 0.6 s (was 0.9) and falls in 0.28 s (was 0.6).
+- F1044: both fake floors were remade much more broken. The brick one has 4 holes you can see through, 9 loose bricks
+  missing and many cracks. The stone one has two middle quarters gone and up to 3 outer stones gone. Each model is now
+  saved in 9 pieces (a 3 x 3 grid). When it gives way, the floor sags, shakes, puffs dust, and drops piece by piece
+  from the middle outward (`DungeonBuild._chunk_fall`).
+- F1045: 3 more Rune Callers (ranged skeletons) in the Hall of Echoes.
+- F1046: skeletons get up faster.
+- F1047: the bell drops copper bars, not ore.
+- F1048: a new long spear-wall model; its stakes reach 0.9 m further.
+- F1049: the bandage badge shows only the spinning ring.
+- F1050: the Bell-Ringer's shockwave now rolls out as a ring. Jump as it reaches you and it misses.
+- F1051: the Hammer Whirl is one spin, and it only hurts while he is spinning.
+- F572 🔁 (5th time): skeletons now follow you into the Hall of Echoes. 4 new tests check this from 4 rooms.
+- F1041 🔁: tried again (the bar's white part empties at 0, and the bar hides as soon as the body falls apart). We still
+  couldn't make it happen in a test, so the game now writes a "BOSS_BAR sliver" line in the play log if it shows up.
+
+**Mistakes and hurdles**
+- F572: the real cause was hard to find. A chasing creature checks for floor ahead with 5 "feeler" rays. A Rune Caller
+  walked exactly along the line where four floor tiles meet. Its side rays fell through one crack and its front/back
+  rays through the other, so it thought there was a pit and went home. Fix: 4 slanted rays too, and one of them always
+  lands on a tile. (I first guessed the floor was only built near the player; a probe test proved that wrong.)
+- Long Python scripts typed straight into the terminal failed ("unexpected end of file"). Saving them to a file first worked.
+- I added a second `_follows` helper to test_orrin.gd when one already existed (a parse error). I extended the old one instead.
+- The stone floor's outer stones weren't being picked as holes: they reach 0.99 m out and my limit was smaller. Then
+  tipped edge stones made the model stick out to 2.04 m wide. Fixed by only tipping stones well inside the edge.
+- The dwarf "pose dump" tool (for checking hair through the body) wrote empty files. Two reasons: it was run with
+  `--headless`, where Godot can't bake bent meshes, and it never closed its file before quitting. It now closes the
+  file. Run it without `--headless`.
+- F1042 (Old Sly's braids poking through his body) was not done: the clip-check tool is noisy (the beard on the chest
+  counts as "inside"), so it needs its own chat with pictures.
+- Another chat (Emberdeep) was changing the same code files at the same time, so only this chat's changes were committed.
