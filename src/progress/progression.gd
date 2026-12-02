@@ -122,6 +122,7 @@ var skill_xp := _zeros()
 var perks := {}  ## perk id -> rank
 var ability_keys := ["", "", ""]  ## the active perk on Q / T / G ("" = empty); saved per player
 var kills := {}  ## creature kind -> kills you shared in (for later rewards, e.g. "20 bats: Bat Hunter")
+var met: Array = []  ## F1128: creature kinds that have spotted you (the journal's Creatures page), in the order met
 var _points_spent := 0
 
 
@@ -543,6 +544,23 @@ func add_kill(kind: String) -> void:
 	kills[kind] = int(kills.get(kind, 0)) + 1
 
 
+## F1128: a creature spotted you. True the first time.
+func meet(kind: String) -> bool:
+	if kind in met:
+		return false
+	met.append(kind)
+	return true
+
+
+## Every creature for the journal: the ones that spotted you, then any you only shared a kill of.
+func creatures_met() -> Array:
+	var out := met.duplicate()
+	for k in kills:
+		if not k in out:
+			out.append(k)
+	return out
+
+
 func kills_of(kind: String) -> int:
 	return int(kills.get(kind, 0))
 
@@ -585,7 +603,7 @@ func total_kills() -> int:
 func to_data() -> Dictionary:
 	return {l = level, x = xp, sl = skill_level.duplicate(), sx = skill_xp.duplicate(), p = perks.duplicate(), ps = _points_spent,
 		ab = ability_keys.duplicate(),
-		k = kills.duplicate()}
+		k = kills.duplicate(), m = met.duplicate()}
 
 
 ## Old saves had 4 big skills: their levels carry over to the new skills they became (XP into the level restarts).
@@ -608,6 +626,9 @@ func load_data(d: Dictionary) -> void:
 	var k: Dictionary = d.get("k", {})  # saves from before Nov 20 have no kill counts
 	for kind in k:
 		kills[kind] = int(k[kind])
+	met = []
+	for kind in d.get("m", []):  # (saves from before Dec 2 have no met list: it fills up as you play)
+		met.append(str(kind))
 	perks = {}
 	_points_spent = 0
 	for id in d.p:

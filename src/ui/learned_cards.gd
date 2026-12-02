@@ -43,6 +43,7 @@ func show_card(title: String, what: String, icon: Texture2D, hint: String) -> Co
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.visible = icon != null  # (F1128: a quest card has no picture)
 	row.add_child(pic)
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", 0)

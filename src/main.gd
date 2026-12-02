@@ -785,6 +785,7 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	var fresh := snap.is_empty() and save.is_empty() and authority.is_host()
 	authority.start_with_nothing = fresh and not _robot_run and not dungeon_test and not world.maker.start.is_empty()
 	authority.add_player(me, dwarf, authority.is_host())
+	authority.quest_auto = authority.is_host() and not _robot_run and not dungeon_test and ruin_test == ""  # F1128
 	authority.monsters.enabled = (_monsters or dungeon_test) and ruin_test == ""  # (a ruin test world: no beetles)
 	authority.builder.instant_ruins = not RuinTests.of_layout(world.maker.made_layout).is_empty()  # (never a real world)
 	authority.monsters.dungeon_only = dungeon_test  # (the dungeon test: only the dungeon's own creatures)
@@ -907,6 +908,7 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 		if hud.pickup_feed:
 			hud.pickup_feed.lantern_refilled(id, added, fuel))
 	authority.learned_recipe.connect(func(r: String): hud.learned_cards.show_recipe(r))
+	authority.quest_changed.connect(func(title: String, line: String): hud.show_quest(title, line))  # F1128
 	authority.learned_blueprint.connect(func(w: String, page: String, why: String): hud.learned_cards.show_blueprint(w, page, why))
 	hud.peer_id = me
 	hud.seed_text = str(seed)

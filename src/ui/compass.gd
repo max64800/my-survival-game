@@ -239,11 +239,12 @@ func _on_discovered(ids: Array[int]) -> void:
 
 ## The big name in the middle of the screen: the name is read out letter by letter
 ## (each one flickers through runes first), stays a little, and fades out.
-func show_title(text: String, kind: String) -> void:
+## `sub` (F1128): a small line over the name ("New quest"), "" = none.
+func show_title(text: String, kind: String, sub := "") -> void:
 	if _title == null or text == "":
 		return
-	_sub.text = ""
-	_sub.visible = false
+	_sub.text = sub
+	_sub.visible = sub != ""
 	var col := (Landmarks.COLORS.get(kind, UiKit.AMBER) as Color).lerp(UiKit.AMBER, 0.45)
 	_reveal = {text = text, color = col, t0 = Time.get_ticks_msec() / 1000.0}
 	_title.text = reveal_bbcode(text, col, 0.0)

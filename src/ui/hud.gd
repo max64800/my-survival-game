@@ -1031,6 +1031,15 @@ func show_first_card(id: String) -> Control:
 	return learned_cards.show_card("New note  (J)", c[0], FirstCards.picture(id), c[1])
 
 
+## F1128: the quest moved on. A new step comes up as the big title card, with a card on the left saying what to do;
+## an open journal redraws its Quest page either way.
+func show_quest(title: String, line: String) -> void:
+	if title != "":
+		compass.show_title(title, "quest", Quest.NAME)
+		learned_cards.show_card("Quest  (J)", title, null, line)
+	skills.show_quest()
+
+
 func show_toast(text: String, seconds: float = 2.5) -> void:
 	_toast.text = text
 	_toast_timer = seconds

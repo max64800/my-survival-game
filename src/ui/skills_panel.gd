@@ -28,6 +28,10 @@ var _skills_page: Control
 var _perks_page: Control
 var _notes_page: Control
 var _notes: GridContainer
+var _quest_page: Control  ## F1128: the zone quest (Quest)
+var _quest: VBoxContainer
+var _creatures_page: Control  ## F1128: every creature you have met, and how to beat it
+var _creatures: GridContainer
 var notes: FirstCards  ## the cards you have seen (the HUD hands over its FirstCards)
 var _help: Label
 var _tree: PerkTreeView
@@ -87,11 +91,11 @@ func _build() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", _px(10))
 	top.add_child(tabs)
-	for t in [["perks", "Perks"], ["skills", "Skills"], ["notes", "Notes"]]:
+	for t in [["perks", "Perks"], ["skills", "Skills"], ["notes", "Notes"], ["quest", "Quest"], ["creatures", "Creatures"]]:
 		var b := UiKit.dark_button(Button.new(), _px(22))
 		b.name = "Tab_" + t[0]
 		b.text = "  %s  " % t[1]
-		b.custom_minimum_size = Vector2(_px(170), _px(44))
+		b.custom_minimum_size = Vector2(_px(140), _px(44))
 		b.pressed.connect(func(): show_tab(t[0]))
 		tabs.add_child(b)
 		_tabs[t[0]] = b
@@ -135,6 +139,20 @@ func _build() -> void:
 	_notes.add_theme_constant_override("h_separation", _px(10))
 	_notes.add_theme_constant_override("v_separation", _px(10))
 	nscroll.add_child(_notes)
+	_quest_page = _framed(page)
+	_quest_page.name = "QuestPage"
+	_quest = VBoxContainer.new()
+	_quest.name = "Quest"
+	_quest.add_theme_constant_override("separation", _px(10))
+	_scrolled(_quest_page).add_child(_quest)
+	_creatures_page = _framed(page)
+	_creatures_page.name = "CreaturesPage"
+	_creatures = GridContainer.new()
+	_creatures.name = "Creatures"
+	_creatures.columns = 2
+	_creatures.add_theme_constant_override("h_separation", _px(10))
+	_creatures.add_theme_constant_override("v_separation", _px(10))
+	_scrolled(_creatures_page).add_child(_creatures)
 	_perks_page = HBoxContainer.new()
 	_perks_page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_perks_page.add_theme_constant_override("separation", _px(8))
@@ -195,18 +213,35 @@ func _framed(page: Control) -> PanelContainer:
 	return frame
 
 
+## A scroll box filling a _framed page (only scrolls up and down); returns the box to fill.
+func _scrolled(frame: Control) -> ScrollContainer:
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frame.get_child(0).add_child(sc)
+	return sc
+
+
 func show_tab(which: String) -> void:
 	tab = which
 	_skills_page.visible = which == "skills"
 	_perks_page.visible = which == "perks"
 	_notes_page.visible = which == "notes"
+	_quest_page.visible = which == "quest"
+	_creatures_page.visible = which == "creatures"
 	if which == "notes":
 		_show_notes()
+	elif which == "quest":
+		show_quest()
+	elif which == "creatures":
+		_show_creatures()
 	for k in _tabs:
 		var b: Button = _tabs[k]
 		b.add_theme_color_override("font_color", UiKit.AMBER if k == which else UiKit.DIM)
 		b.modulate = Color.WHITE if k == which else Color(0.8, 0.8, 0.8)
 	_help.text = ("Everything new you have met. J opens this page, K the skills" if which == "notes" else
+		"Your group's quest: what to do next, what you've done, and the king's pages you found" if which == "quest" else
+		"Every creature you have met: what it does and how to beat it" if which == "creatures" else
 		"Skills grow by doing (dig for Mining, chop for Woodcutting...). ★ = a bonus at levels 25, 50, 75 and 100. Point at a skill to see what each level gives."
 		if which == "skills" else "Circle = works by itself  ·  ◆ = drag onto Q / T / G  ·  ★ = last perk  ·  scroll to zoom, drag to move  ·  K to close")
 	if which == "perks" and _tree.progress:
@@ -282,6 +317,82 @@ func _show_notes() -> void:
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line.custom_minimum_size.x = _px(260)  # (a wrapping label needs a width, or it measures itself very tall: F429)
 		_notes.add_child(card)
+
+
+# ---------------------------------------------------------------- the Quest and Creatures tabs (F1128)
+
+## The quest page: what to do now (big), the steps done (ticked), and the king's pages found (readable again).
+## Public: the HUD calls it when the quest moves on, so an open journal never shows an old step.
+func show_quest() -> void:
+	if _quest == null:
+		return
+	UiKit.clear(_quest)
+	var state: Dictionary = GameAuthority.instance.world_state if GameAuthority.instance else {}
+	if not Quest.started(state):
+		_lbl(_quest, "No quest yet. Look around: something here is waiting for you.", 16, UiKit.DIM)
+		return
+	_lbl(_quest, Quest.NAME, 24, UiKit.AMBER, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var now := Quest.step(state)
+	for i in now + 1:
+		var s: Array = Quest.STEPS[i]
+		var card := PanelContainer.new()
+		card.name = "Step_" + s[0]
+		card.add_theme_stylebox_override("panel", UiKit.style("card", _px(10)))
+		var words := VBoxContainer.new()
+		card.add_child(words)
+		if i < now:
+			_lbl(words, "✓  " + s[1], 17, UiKit.DIM)
+		else:
+			_lbl(words, "▶  " + s[1], 20, UiKit.AMBER, true)
+			_wrapped(words, s[2], 15, UiKit.TEXT)
+		_quest.add_child(card)
+	var found := Quest.pages(state)
+	if not found.is_empty():
+		_lbl(_quest, "The king's pages  (%d found)" % found.size(), 18, UiKit.AMBER, true)
+		for id in found:
+			var page: Array = Quest.PAGES.get(id, [String(id), ""])
+			var card := PanelContainer.new()
+			card.name = "Page_" + String(id)
+			card.add_theme_stylebox_override("panel", UiKit.style("card", _px(10)))
+			var words := VBoxContainer.new()
+			card.add_child(words)
+			_lbl(words, page[0], 16, UiKit.AMBER, true)
+			_wrapped(words, page[1], 14, UiKit.TEXT)
+			_quest.add_child(card)
+
+
+## One card per creature you have met: its name and short lines on what it does and how to beat it.
+func _show_creatures() -> void:
+	UiKit.clear(_creatures)
+	var p := _progress()
+	var met: Array = p.creatures_met() if p else []
+	if met.is_empty():
+		_lbl(_creatures, "Nothing yet. Every creature you meet gets a card here.", 16, UiKit.DIM)
+		return
+	for kind in met:
+		if not Monsters.LIST.has(kind):
+			continue
+		var card := PanelContainer.new()
+		card.name = "Creature_" + kind
+		card.add_theme_stylebox_override("panel", UiKit.style("card", _px(10)))
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var words := VBoxContainer.new()
+		card.add_child(words)
+		var title: String = Monsters.LIST[kind].name
+		if p.kills_of(kind) > 0:
+			title += "   ·   %d beaten" % p.kills_of(kind)
+		_lbl(words, title, 18, UiKit.AMBER, true)
+		for line in Quest.creature_lines(kind):
+			_wrapped(words, "•  " + line, 14, UiKit.TEXT)
+		_creatures.add_child(card)
+
+
+## A label that wraps (it needs a width, or it measures itself very tall: F429).
+func _wrapped(parent: Node, text: String, size: float, color: Color) -> Label:
+	var l := _lbl(parent, text, size, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = _px(420)
+	return l
 
 
 # ---------------------------------------------------------------- the Skills tab

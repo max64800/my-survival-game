@@ -2852,6 +2852,9 @@ static func notice_sound(kind: String) -> String:
 
 
 func monster_notice(m: Monster) -> void:
+	var ps: GameAuthority.PlayerState = auth.get_player(m.target_peer)
+	if ps and ps.progress.meet(m.kind):  # F1128: the journal's Creatures page
+		auth._progress_dirty[m.target_peer] = true
 	if notice_sound(m.kind) != "":
 		_ev_notice.rpc(m.uid)
 

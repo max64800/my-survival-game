@@ -5,6 +5,7 @@ signal hud_message(text: String)  ## a line for our own screen
 signal music_stinger(name: String)  ## a short jingle for everyone (Music plays it)
 signal learned_recipe(recipe_id: String)  ## a recipe page taught the group something (a card on the left)
 signal learned_blueprint(what: String, page_id: String, why: String)
+signal quest_changed(title: String, line: String)  ## F1128: the quest moved on (title = the big card to show, "" = none)
 ## The referee. Every action that changes the shared world goes through here:
 ##
 ##   1. A player ASKS for something       (ask_*: called by the player's own computer)
@@ -243,6 +244,9 @@ func local_peer_id() -> int:
 ## A real new game: the host wakes up with an empty bag and makes their first tools
 ## from what's lying in the starting room (feedback F11). Off for tests and robots.
 var start_with_nothing := false
+## F1128: a real game starts the zone 1 quest by itself a few seconds in (until F1129's Kingdom Door starts it).
+var quest_auto := false
+const QUEST_AUTO_AFTER := 4.0  ## play seconds
 
 
 func add_player(peer_id: int, node: Node3D, give_start_items: bool = true) -> PlayerState:
@@ -297,6 +301,8 @@ func _process(delta: float) -> void:
 			_auto_timer = 1.0
 			_first_tower_point()
 			_check_landmarks()
+			if quest_auto and not Quest.started(world_state) and float(world_state.played) >= QUEST_AUTO_AFTER:
+				quest_start()
 		for st in stations.values():
 			for done in st.tick(delta):
 				var left: int = done[1]
@@ -4040,6 +4046,54 @@ func give_xp(peer_id: int, amount: int, skill: String = "") -> void:
 ## the first cavern): a level-1 dwarf this close gets just enough XP for level 2, so the usual "Level 2! +1 perk point
 ## (K)" notice pops up on the right. A dwarf already past level 1 gets nothing. Host, once a second.
 const FIRST_TOWER_REACH := 20.0
+
+# ---------------------------------------------------------------- F1128: the zone 1 quest (Quest)
+
+## Host: the quest begins (the Kingdom Door's words). Everyone sees the big title card. Once per world.
+func quest_start() -> void:
+	if not is_host() or Quest.started(world_state):
+		return
+	world_state.quest = Quest.fresh()
+	_quest_send(true)
+
+
+## Host: the group finished everything before `step_id`, so that step is the one to do now (F1130/F1131 call it).
+## Never goes backwards.
+func quest_reach(step_id: String) -> void:
+	var i := Quest.index_of(step_id)
+	if not is_host() or i < 0:
+		return
+	if not Quest.started(world_state):
+		world_state.quest = Quest.fresh()
+	var q: Dictionary = world_state.quest
+	if i <= int(q.step):
+		return
+	for j in range(int(q.step), i):
+		q.done[Quest.STEPS[j][0]] = float(world_state.get("played", 0.0))
+	q.step = i
+	_quest_send(true)
+
+
+## Host: someone found one of the king's expedition pages (F1130). True if it was new.
+func quest_add_page(page_id: String) -> bool:
+	if not is_host() or not Quest.started(world_state) or page_id in Quest.pages(world_state):
+		return false
+	world_state.quest.pages.append(page_id)
+	_quest_send(false)
+	return true
+
+
+func _quest_send(card: bool) -> void:
+	_ev_state.rpc(world_state)
+	var s: Array = Quest.STEPS[Quest.step(world_state)]
+	_ev_quest.rpc(s[1] if card else "", s[2])
+
+
+## Everyone: the quest moved on. Shows the big title card and tells the journal to redraw.
+@rpc("authority", "call_local", "reliable")
+func _ev_quest(title: String, line: String) -> void:
+	quest_changed.emit(title, line)
+
 
 ## F970: someone walked up to a landmark beacon: the place counts as found for everyone (its fire burns small).
 func _check_landmarks() -> void:
