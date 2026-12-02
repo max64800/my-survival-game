@@ -1038,6 +1038,8 @@ func show_quest(title: String, line: String) -> void:
 	if title != "":
 		compass.show_title(title, "quest", Quest.NAME)
 		learned_cards.show_card("Quest  (J)", title, null, line)
+	elif line != "":
+		show_toast(line, 4.0)  # (F1130: a page's "seal pieces 2 of 3" line)
 	skills.show_quest()
 
 

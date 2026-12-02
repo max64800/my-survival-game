@@ -11,9 +11,9 @@ const NAME := "The Lost King"
 ## [id, title, what to do now]
 const STEPS := [
 	["find_king", "Find the lost king",
-		"The Kingdom Door is sealed. Only the King's Key opens it. The last king went on an expedition and never came back. Find him: dungeon bosses may carry pages of his journal."],
+		"The Kingdom Door is sealed. Only the King's Key opens it. The last king went on an expedition and never came back. Find him: dungeon bosses carry pages of his journal, and bosses of stone and brick dungeons carry pieces of his seal."],
 	["open_foundry", "Open Cinderhold Foundry",
-		"The king's last page led to Cinderhold Foundry. The King's Seal opens its sealed front door."],
+		"The king's last page led to Cinderhold Foundry (it's marked on your map, M). The King's Seal opens its sealed front door."],
 	["free_king", "Free the Iron King",
 		"The lost king is the Iron King, cursed into a ghost in the Throne Hall. Beat him to lift the curse."],
 	["walk_home", "Bring the king home",
@@ -21,8 +21,66 @@ const STEPS := [
 	["done", "The Kingdom Door is open",
 		"The king is home. The Great Hall is yours, and the stairs lead deeper."],
 ]
-## The king's expedition pages (F1130 fills these in: which bosses, the words). id -> [title, text]
-const PAGES := {}
+## F1130 (owner, Dec 3): the king's expedition pages (story: docs/design/zone1-quest.md "The story, round 2").
+## Every dungeon boss (once per dungeon) leaves the next page in story order in its stone body; mine it, pick the page
+## up and it opens as a scroll (ScrollReveal), then stays in the journal. Stone and brick dungeons' bosses also give a
+## seal piece; the 3rd piece comes with LAST_PAGE, and reading it gives the King's Seal. id -> [title, two paragraphs]
+const PAGES := {
+	p1 = ["The Stone Sickness", "It began in the lowest halls. A smith stopped at his anvil, and by morning he was grey stone from beard to boots. Then a baker, then two children at their game. Now not a day passes without a new statue in my kingdom.\n\nMy scholars have no answer, and my healers have no cure. Whatever does this, it comes from below. So I will go below. Tomorrow I take my King's Guard into the deep roads, and I will not come back without the cause."],
+	p2 = ["The Deep Roads", "The Kingdom Door rolled shut behind us this morning. My people stood on the stairs and watched us go, and no one said a word. Their faces will stay with me.\n\nThe deep roads are older than any song we sing. Our grandfathers' grandfathers dug them, then left them to the dark. Moss has eaten the old signposts. The way is long, but we know its direction: down."],
+	p3 = ["The Empty Diggings", "We found the old diggings empty. Picks lay where they fell, and supper sat cold on the tables. And in every tunnel stood the miners, turned to stone in the middle of their work.\n\nSo the sickness is not new. It was here long before it reached our halls, maybe hundreds of years before. Whatever wakes it is deep, and old, and patient. We go on."],
+	p4 = ["No Answers", "We have searched the tombs of the old lords and the vaults of the old merchants. We have read every carving on every wall. They tell of feasts and wars and great kings. Not one of them tells why a dwarf turns to stone.\n\nMy guards are tired, but none complain. Each night we sit by the fire and speak the names of the ones we left behind in stone. It keeps us walking. It keeps us dwarves."],
+	p5 = ["The Cold Hand", "In a sunken hall the dead rose against us, with rusted blades and empty eyes. We fought our way out, back to back, by torchlight. A cold blade found my left hand in the last doorway.\n\nIt is only a small cut. But it does not bleed, and it does not close. It has not stopped aching since."],
+	p6 = ["The Voice", "My left hand has gone grey and cold. It is not stone, like my people's. It is something worse, and it is spreading.\n\nAt night a voice speaks to me. It is low and kind, like my father's voice when I was small. It says my crown is heavy, and that I have carried it long enough. I have not answered it. Not yet."],
+	p7 = ["Four Sent Home", "Today I chose four of my guard and sent them back to the Kingdom Door. They are to tell the halls what we have found, and bring help: healers, scholars, more axes. They are the bravest I have, and the fastest.\n\nThey did not want to leave me. I made it an order, and they obeyed, as dwarves always have. I watched them go until their lanterns were gone. May the stone be kind to them on the road home."],
+	p8 = ["Green Eyes", "No help has come. Weeks have passed, maybe months. Down here it is hard to tell. Either the four never reached the door, or the halls had no help to send.\n\nToday the guards would not meet my eyes. I did not understand why, until I saw myself in the polished face of a shield. A pale green light burned where my eyes should be."],
+	p9 = ["The Broken Seal", "I know now that I will not go home as I left. Something is growing in me, and soon it will wear my crown. I will not let it walk back to my people.\n\nSo I broke the Seal of Cinderhold in three, and gave each piece to a guardian of the old stone halls. Only one who is worthy can gather them all. What is sealed cannot be opened by the thing I am becoming."],
+	p10 = ["Rest", "The voice is louder now, and I no longer pretend I cannot hear it. Go down to the foundry, it says. Sit upon your throne, and rest. Rest sounds very good to me.\n\nToday I tried to remember my wife's name, and it would not come. I remember the colour of her hair and the song she sang at the forge, but not her name. I am going down to Cinderhold while I still remember why."],
+	last = ["The Last Page", "If you are reading this, then you have gathered my broken seal, and I am lost. I have locked myself in Cinderhold Foundry with what is left of my guard. Whatever sits on that throne now, it is no longer your king.\n\nTake the seal and open the door. Do not pity the thing you find there. The King's Key hangs at its belt: take it, open the Kingdom Door, and find what I could not. Why do our people turn to stone? Someone must find out."],
+}
+const PAGE_ORDER := ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10"]
+const PAGE_ITEM := "kings_page_"  ## + page id: the page lying in the boss's stone body (never goes in the bag)
+const LAST_PAGE := "last"
+const SEAL_PIECES := 3
+const SEAL_ITEM := "kings_seal"
+const KING_HOME := "cinderhold_foundry"
+
+
+## Does this dungeon's boss give a seal piece? Stone (medium) and brick (big) dungeons, not wood ones or the king's own.
+static func gives_piece(dungeon_id: String) -> bool:
+	return dungeon_id != KING_HOME and DungeonList.get_dungeon(dungeon_id).get("size", "small") != "small"
+
+
+## The next page in story order the group hasn't read or been given yet ("" when all 10 are out).
+static func next_page(state: Dictionary) -> String:
+	for id in PAGE_ORDER:
+		if not id in pages(state) and not id in owed(state):
+			return id
+	return ""
+
+
+## Pages handed out (lying in a boss's stone body or on the floor) that nobody has picked up yet.
+static func owed(state: Dictionary) -> Array:
+	return state.quest.get("owed", []) if started(state) else []
+
+
+## Dungeons (DungeonList ids) the king's pages marked on the map.
+static func marks(state: Dictionary) -> Array:
+	return state.quest.get("marks", []) if started(state) else []
+
+
+## "p3" from "kings_page_p3"; "" for any other item.
+static func page_of_item(item_id: String) -> String:
+	return item_id.trim_prefix(PAGE_ITEM) if item_id.begins_with(PAGE_ITEM) else ""
+
+
+## Item data for Items: one rolled page per page id, and the King's Seal.
+static func item_data() -> Dictionary:
+	var out := {}
+	for id in PAGES:
+		out[PAGE_ITEM + id] = {name = "The King's Page", color = Color(0.86, 0.74, 0.5), short = "Pg", kind = "quest_page",
+			icon_of = "scroll_lampwick", stack = 1}
+	return out
 
 
 static func index_of(step_id: String) -> int:
@@ -52,7 +110,7 @@ static func pages(state: Dictionary) -> Array:
 
 ## The quest as it starts.
 static func fresh() -> Dictionary:
-	return {step = 0, done = {}, pages = []}
+	return {step = 0, done = {}, pages = [], owed = [], beaten = [], pieces = 0, marks = []}
 
 
 # ---------------------------------------------------------------- the Creatures page

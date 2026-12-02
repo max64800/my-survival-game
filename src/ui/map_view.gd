@@ -188,10 +188,34 @@ func places_seen(f: int) -> Array[Dictionary]:
 	var lm := Landmarks.instance
 	if lm == null:
 		return out
+	var marked := _marked_doors()
 	for s in lm.spots:
-		if seen(s.pos, f):
+		if seen(s.pos, f) or (_marked(s, marked) and MapData.floor_of(s.pos.y) == f and CaveMaker.biome_at(s.pos) == biome):
 			out.append(s)
 	return out
+
+
+## F1130: the doors of the dungeons the king's pages marked (drawn even before anyone walked there).
+func _marked_doors() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var maker := _maker()
+	var auth := GameAuthority.instance
+	if maker == null or auth == null:
+		return out
+	var ids := Quest.marks(auth.world_state)
+	for d: Dictionary in maker.dungeons:
+		if DungeonBuild.list_id(d) in ids:
+			out.append(DungeonMap.to_world(d, Vector3(d.map.mouth.x, 0.0, d.map.mouth.y + float(d.entry_out) + 1.0)))
+	return out
+
+
+static func _marked(s: Dictionary, doors: Array[Vector3]) -> bool:
+	if s.kind != "dungeon":
+		return false
+	for door in doors:
+		if door.distance_to(s.place) < 1.0:
+			return true
+	return false
 
 
 ## Ladder shafts on depth `f`: [{at: page metres, down: bool, up: bool}]: ▼ (a way down) at a shaft's top, ▲ (a way
@@ -251,8 +275,9 @@ func _draw_depth(f: int, a: float) -> Dictionary:
 	var mouse := get_local_mouse_position()
 	var hover := {}
 	var best := PLACE_ICON * 0.7
+	var marked := _marked_doors()
 	for s in places_seen(f):
-		var found := lm.is_found(int(s.id))
+		var found := lm.is_found(int(s.id)) or _marked(s, marked)  # (a marked place shows its name: the king wrote it)
 		var tex := Landmarks.icon(s.kind, not found)
 		if tex == null:
 			continue

@@ -64,5 +64,20 @@ Built by `tools/asset_forge/builds/kingdom_door.py` (run one with `-- <name>`), 
 - **Co-op: one key for everyone.** The door opens for the whole group, for good (like the seals).
 - **Great Hall: a big showpiece** (throne, pillars, statues), the stairs down to zone 2 at the far end.
 
+## The king's pages, built (F1130, owner, Dec 3)
+- **Story** (owner): see `lore.md` "Who you are". The pages are the king's journal from his march into the deep roads.
+  They never say what turns dwarves to stone (still open).
+- **Every boss of every dungeon** (once per dungeon per world) gives the next page in story order (p1..p10).
+- **Stone (medium) and brick (big) dungeons' bosses also give a seal piece**; wood (small) ones don't; Cinderhold
+  (the king's home) gives nothing. **Any 3 pieces** = the last page "The Last Page" + **the King's Seal**, which opens
+  Cinderhold Foundry's sealed front door. One count for the whole group.
+- **Writing** (owner): 2 short paragraphs of 3-5 sentences, Lord of the Rings in tone, simple words.
+- **How you get one:** the page sits in the boss's stone body; mine it, pick the page up (it never goes in the bag),
+  it opens on screen as a scroll (`ScrollReveal`), then it's in the journal (J, Quest tab) for everyone. A page lost
+  with a crumbled body goes into the journal by itself. Each page marks the nearest dungeon that still has a seal
+  piece on the map; the last page marks Cinderhold.
+- **Scroll opening: 5 options recorded for the owner** (A unroll, B quill, C ghost glow, D slide, E ember; preview:
+  `src/debug/scroll_show.gd`). `ScrollReveal.style` holds the pick (now "unroll" until the owner picks).
+
 ## Still to decide (ask the owner when the step comes)
 - Death must cost something, or players will die on purpose instead of using a Homing Stone.

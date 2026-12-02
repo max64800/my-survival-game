@@ -6,6 +6,7 @@ signal music_stinger(name: String)  ## a short jingle for everyone (Music plays 
 signal learned_recipe(recipe_id: String)  ## a recipe page taught the group something (a card on the left)
 signal learned_blueprint(what: String, page_id: String, why: String)
 signal quest_changed(title: String, line: String)  ## F1128: the quest moved on (title = the big card to show, "" = none)
+signal page_found(page: String)  ## F1130: the king's page you picked up: the scroll opens (ScrollReveal)
 ## The referee. Every action that changes the shared world goes through here:
 ##
 ##   1. A player ASKS for something       (ask_*: called by the player's own computer)
@@ -301,6 +302,7 @@ func _process(delta: float) -> void:
 			_auto_timer = 1.0
 			_first_tower_point()
 			_check_landmarks()
+			_quest_settle_owed()
 			if quest_auto and not Quest.started(world_state) and float(world_state.played) >= QUEST_AUTO_AFTER:
 				quest_start()
 		for st in stations.values():
@@ -3105,6 +3107,10 @@ func request_pickup(peer_id: int, drop_id: int) -> bool:
 	var reach := PICKUP_RANGE * (1.3 if ps.progress.has_star("gathering", 25) else 1.0)  # Gathering ★25
 	if _chest(ps).distance_to(d.global_position) > reach and _chest(ps).distance_to(d.home) > reach + 4.0:
 		return false
+	if Quest.page_of_item(d.item_id) != "":  # F1130: a king's page opens as a scroll and goes in the journal, not the bag
+		_ev_remove_drop.rpc(drop_id)
+		quest_read_page(peer_id, Quest.page_of_item(d.item_id), d.global_position)
+		return true
 	if _drop_extra.has(drop_id):  # a thrown item with its own data (wear, upgrades): back into one free slot, whole
 		var whole: Dictionary = _drop_extra[drop_id]
 		for i in Inventory.SIZE:
@@ -4081,6 +4087,120 @@ func quest_add_page(page_id: String) -> bool:
 	world_state.quest.pages.append(page_id)
 	_quest_send(false)
 	return true
+
+
+## Host (F1130): a dungeon's boss fell. The first time per dungeon its stone body gets the next king's page (returned
+## as loot), and stone and brick dungeons count a seal piece: the 3rd piece's page is the last one (it gives the seal).
+func quest_boss_beaten(dungeon_id: String) -> Array:
+	if not is_host() or dungeon_id == "" or dungeon_id == Quest.KING_HOME:
+		return []
+	if not Quest.started(world_state):
+		world_state.quest = Quest.fresh()
+	var q: Dictionary = world_state.quest
+	for k in ["owed", "beaten", "marks"]:  # (quests started before F1130)
+		if not q.has(k):
+			q[k] = []
+	if dungeon_id in q.beaten:
+		return []
+	q.beaten.append(dungeon_id)
+	var page := Quest.next_page(world_state)
+	if Quest.gives_piece(dungeon_id) and int(q.get("pieces", 0)) < Quest.SEAL_PIECES:
+		q.pieces = int(q.get("pieces", 0)) + 1
+		if q.pieces >= Quest.SEAL_PIECES:
+			page = Quest.LAST_PAGE
+	if page == "":
+		return []
+	q.owed.append(page)
+	return [[Quest.PAGE_ITEM + page, 1]]
+
+
+## Host: someone picked up a king's page (it never goes in the bag). Into the journal for the whole group, the next
+## place marked on the map, the scroll opens on their screen. The last page also gives them the King's Seal.
+func quest_read_page(peer_id: int, page: String, from: Vector3) -> void:
+	if not Quest.started(world_state):
+		world_state.quest = Quest.fresh()
+	var q: Dictionary = world_state.quest
+	for k in ["owed", "marks"]:
+		if not q.has(k):
+			q[k] = []
+	q.owed.erase(page)
+	if page in q.pages:
+		return
+	q.pages.append(page)
+	var line := "\"%s\" is in your journal (J)." % Quest.PAGES[page][0]
+	if page == Quest.LAST_PAGE:
+		if not Quest.KING_HOME in q.marks:
+			q.marks.append(Quest.KING_HOME)
+		var ps := get_player(peer_id)
+		if ps == null or ps.inventory.add(Quest.SEAL_ITEM, 1) > 0:
+			spawn_drop(Quest.SEAL_ITEM, 1, from)
+		_show_page(peer_id, page)
+		quest_reach("open_foundry")  # (sends the state and the big card)
+		return
+	if int(q.get("pieces", 0)) > 0:
+		line += " Seal pieces: %d of %d." % [int(q.pieces), Quest.SEAL_PIECES]
+	var next := _quest_next_dungeon(from)
+	if next != "" and not next in q.marks:
+		q.marks.append(next)
+		line += " A new place is marked on your map (M)."
+	_ev_state.rpc(world_state)
+	_show_page(peer_id, page)
+	_ev_quest.rpc("", line)
+
+
+func _show_page(peer_id: int, page: String) -> void:
+	if peer_id == local_peer_id():
+		_ev_page(page)
+	elif peer_id != 0:
+		_ev_page.rpc_id(peer_id, page)
+
+
+@rpc("authority", "reliable")
+func _ev_page(page: String) -> void:
+	page_found.emit(page)
+
+
+## Host, once a second: a page that was handed out but whose item is gone (the stone body crumbled, the drop was lost
+## when the game closed) goes straight into the journal, so no page (or the King's Seal) is ever lost.
+func _quest_settle_owed() -> void:
+	if not Quest.started(world_state) or Quest.owed(world_state).is_empty() or players.is_empty():
+		return
+	var lying := {}
+	for id in _drops:
+		lying[_drops[id].item_id] = true
+	if monsters:
+		for st in monsters.statues.values():
+			for it in st.loot:
+				lying[it[0]] = true
+	for page in Quest.owed(world_state).duplicate():
+		if not lying.has(Quest.PAGE_ITEM + page):
+			var pid: int = players.keys()[0]  # shortcut: the first player gets it (the host), fine for a rare lost page
+			quest_read_page(pid, page, players[pid].node.global_position if is_instance_valid(players[pid].node) else Vector3.ZERO)
+
+
+## The nearest dungeon in this world whose boss still has a seal piece ("" if none left).
+func _quest_next_dungeon(from: Vector3) -> String:
+	var best := ""
+	var near := INF
+	if world == null or world.maker == null:
+		return best
+	for d: Dictionary in world.maker.dungeons:
+		var id := DungeonBuild.list_id(d)
+		var dist := from.distance_to(d.mouth)
+		if Quest.gives_piece(id) and not id in world_state.quest.beaten and dist < near:
+			best = id
+			near = dist
+	return best
+
+
+## The dungeon (DungeonList id) whose rooms hold `pos`, "" outside every dungeon.
+func dungeon_at(pos: Vector3) -> String:
+	if world == null or world.maker == null:
+		return ""
+	for d: Dictionary in world.maker.dungeons:
+		if DungeonMap.covers(d, pos):
+			return DungeonBuild.list_id(d)
+	return ""
 
 
 func _quest_send(card: bool) -> void:

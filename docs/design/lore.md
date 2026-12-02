@@ -11,7 +11,12 @@ what happened and to **break the curse that turned the dwarves to stone**, and t
 - **Start:** frozen in stone (like after a gorgon's gaze; our own idea, no Medusa), waking with no memory.
 - **Ruins:** built by your own ancestors, a huge dwarf civilisation that fell.
 - **Tone:** heroic adventure.
-- **Who you are:** one of 4 friends (co-op) or alone. No backstory yet.
+- **Who you are (owner, Dec 3):** you were one of the **King's Guard** and don't remember it. A king (later the Iron King)
+  saw his people turning to stone and took his Guard into the deep roads to find the cause. He never found it, and the
+  deep corrupted him. Before he fell, he sent **you and three other dwarves back for help** (the 4 co-op players). You
+  were frozen in stone just before you reached the gate. You don't know how long you were stone or why you woke. You
+  need his **King's Key** to get back into the city and learn why the dwarves turn to stone. His journal pages, dropped
+  by dungeon bosses, tell this story (`Quest.PAGES` in `src/progress/quest.gd`, `zone1-quest.md`).
 - **Goal:** find out what happened, break the curse, and rebuild.
 - **How the story is told:** **rune memories**. Touching old wall runes shows short visions of the kingdom before it fell
   (few words, mostly pictures). This fits the existing wall-marking boss clues and the Rune Slab.
@@ -28,7 +33,7 @@ Trailer and tagline idea: "The kingdom fell... but dwarves never fall."
 
 ## Open (decide later)
 - What turned the dwarves to stone, and who or what did it.
-- Your dwarf's own history.
+- Your dwarf's history before the Guard.
 - The kingdom's name (the game is "Dwarves Never Fall").
 - The final boss and The Abyss / Ancient Dwarf City zones' role in the story.
 

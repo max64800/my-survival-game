@@ -36,9 +36,9 @@ const KEYS := {
 	key_crown = {name = "Crown Key", dungeon = "cinderhold_foundry", boss = "The Watch Captain"},
 }
 ## Sealed front doors (owner, Nov 30, F988: Cinderhold Foundry, zone 1's last dungeon). No key opens them: an empty
-## socket takes the item zone 1's progression gives you (its id here is a placeholder until that item is made). Once
+## socket takes the King's Seal (F1130: reading the king's last page gives it, Quest.SEAL_ITEM). Once
 ## opened a seal stays open for good, for everyone (it never refills). In a dungeon test world E opens it (dev switch).
-const SEALS := {cinderhold_foundry = "seal_cinderhold"}
+const SEALS := {cinderhold_foundry = "kings_seal"}
 ## Locks that no key opens: the host opens them when something happens in the dungeon (owner, Nov 20: Mossgate Hold's
 ## loot door opens when the Pack Hall's pack is dead: DungeonBuild calls set_lock).
 const EVENT_LOCKS := {mossgate_hold = ["pack"]}
@@ -78,8 +78,8 @@ static func item_data() -> Dictionary:
 		var big: bool = DungeonList.get_dungeon(KEYS[k].dungeon).size == "big"
 		out[k] = {name = KEYS[k].name, stack = 1, kind = "key", short = "Ky", icon_of = "key_copper" if big else "key_iron",
 			color = Color(0.85, 0.5, 0.3) if big else Color(0.55, 0.55, 0.6)}
-	for d in SEALS:  # the sealed front door's item (a placeholder until zone 2 gives it out; F988)
-		out[SEALS[d]] = {name = "%s Seal" % DungeonList.get_dungeon(d).name, stack = 1, kind = "key", short = "Sl",
+	for d in SEALS:  # the sealed front door's item (F1130: the King's Seal)
+		out[SEALS[d]] = {name = "The King's Seal", stack = 1, kind = "key", short = "Sl",
 			icon_of = "key_copper", color = Color(0.9, 0.42, 0.22)}
 	return out
 
@@ -276,6 +276,8 @@ func request_unseal(peer_id: int, dungeon_id: String, test_switch := true) -> St
 	if has:
 		ps.inventory.remove(item, 1)
 	_ev_seal.rpc(dungeon_id)
+	if has:
+		auth.quest_reach("free_king")  # F1130: the king's door is open; next, free him
 	return "The seal grinds open." if has else "The seal grinds open (test world switch)."
 
 

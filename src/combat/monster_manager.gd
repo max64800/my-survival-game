@@ -1141,6 +1141,8 @@ func _kill(m: Monster, peer: int) -> void:
 			loot.append(["rune_" + rune, 1])
 	if m.data.get("boss", false):
 		auth._ev_stinger.rpc("boss_defeated")  # everyone hears the short boss-down sound (owner, Nov 25)
+		if not m.data.get("mini_boss", false):  # F1130: a dungeon's own boss gives the king's page (+ a seal piece)
+			loot.append_array(auth.quest_boss_beaten(auth.dungeon_at(m.global_position)))
 	if m.data.has("key") and auth.keys != null:  # a key-keeper (the Shield-Brother): its dungeon key falls where it died
 		auth.keys.drop_key(String(m.data.key), m.global_position + Vector3.UP * 0.5)
 	var room: Dictionary = _rooms.get(m.pack_id, {})

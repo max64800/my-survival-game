@@ -915,6 +915,7 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 			hud.pickup_feed.lantern_refilled(id, added, fuel))
 	authority.learned_recipe.connect(func(r: String): hud.learned_cards.show_recipe(r))
 	authority.quest_changed.connect(func(title: String, line: String): hud.show_quest(title, line))  # F1128
+	authority.page_found.connect(func(page: String): ScrollReveal.open(hud, page))  # F1130: the king's page opens as a scroll
 	authority.learned_blueprint.connect(func(w: String, page: String, why: String): hud.learned_cards.show_blueprint(w, page, why))
 	hud.peer_id = me
 	hud.seed_text = str(seed)

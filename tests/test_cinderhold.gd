@@ -141,7 +141,7 @@ func _rig() -> Dictionary:
 ## The sealed front door: shut in a real world until its item sits in the socket; the dev switch opens it in the
 ## Dungeon 12 test world.
 func test_the_sealed_front_door() -> void:
-	check_eq(String(DungeonKeys.SEALS.get(LIST, "")), "seal_cinderhold", "the seal waits for the placeholder item")
+	check_eq(String(DungeonKeys.SEALS.get(LIST, "")), "kings_seal", "the seal waits for the King's Seal")
 	var seals: Array = DungeonBuild.load_plan(ID).props.filter(func(p): return String(p.get("opens", "")) == "seal")
 	check_eq(seals.size(), 1, "one sealed door")
 	if seals.size() != 1:
@@ -184,10 +184,10 @@ func test_the_sealed_front_door() -> void:
 	keys = r.auth.keys
 	keys.add_seal(LIST, at)
 	r.player.global_position = at + Vector3(0, 0, 1.0)
-	r.ps.inventory.add("seal_cinderhold", 1)
+	r.ps.inventory.add("kings_seal", 1)
 	check_eq(keys.request_unseal(1, LIST), "The seal grinds open.", "the item in the socket")
 	check(keys.seal_open(LIST), "open for good")
-	check_eq(r.ps.inventory.count_of("seal_cinderhold"), 0, "the item stays in the socket")
+	check_eq(r.ps.inventory.count_of("kings_seal"), 0, "the item stays in the socket")
 	r.root.free()
 
 
