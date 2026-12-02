@@ -115,7 +115,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [x] ~~**F1041. The boss bar sat on the compass, and a sliver of health stayed after the Bell-Ringer died.**~~ *From: you (PC, Dec 1). Said: 1×* — Dec 1 (Barrows 2nd round chat): the bar now sits under the compass (BossBar._init), and a dead creature's health is 0 (Monster.die_visual). Test: test_the_boss_bar_follows_its_boss.
 
 **Dec 2 play test: Vigil of Orrin Stonejaw, 2nd round (owner, 4 pictures):**
-- [ ] **F1042. The 3rd player look: his braids hang behind him and poke through his body** (picture: two long grey braids sticking out of his back). *From: you (PC, Dec 2). Said: 1×* Dec 2 (Orrin 2nd round chat): not fixed yet, handed to its own chat (the braid needs a model round).
+- [ ] **F1042. The 3rd player look: his braids hang behind him and poke through his body** (picture: two long grey braids sticking out of his back). *From: you (PC, Dec 2). Said: 1×* Dec 2 (Orrin 2nd round chat): not fixed yet, handed to its own chat (the braid needs a model round). 🛠 in progress (Old Sly braids chat, Dec 2)
 - 🔁 F1041 (sliver of boss health after the kill, picture 4) and 🔁 F572 (Orrin skeletons don't leave their room while you stand in the fake-floor room): see "Things that keep coming back".
 
 **Dec 2 play test: Emberdeep Forge (dungeon 10), 1st round (owner, 10 pictures):**
