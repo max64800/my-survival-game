@@ -112,6 +112,11 @@ func test_the_boss_bar_follows_its_boss() -> void:
 	m.die_visual()  # (owner, Dec 1: a sliver stayed after the kill)
 	bar._process(0.0)
 	check(not bar.visible, "hides when the boss dies")
+	check(bar.frac == 0.0 and bar.ghost == 0.0, "and wipes its old health: no stale sliver if it shows again (F1041)")
+	m.hp = 0.0
+	bar.track(m)
+	bar._process(0.0)
+	check(not bar.visible, "an empty bar is never shown (F1041)")
 	check(bar.offset_top >= Compass.TOP + Compass.TALL + 40.0, "sits under the compass")
 	bar.free()
 	m.free()

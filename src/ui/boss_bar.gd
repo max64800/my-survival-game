@@ -90,16 +90,30 @@ func _process(delta: float) -> void:
 		if m:
 			track(m)
 			_pinned = false
-	visible = target != null
-	if visible:
+	if target != null:
 		follow(clampf(target.hp / target.max_hp(), 0.0, 1.0), delta)
 		if frac < 0.02 and not _told:  # (F1041 🔁 3x, Dec 2: not caught in a test yet: the play log says why next time)
 			_told = true
 			print("BOSS_BAR sliver: %s hp %.2f of %.1f, state %d, ghost %.3f, rig dead %s" % [target.kind, target.hp,
 				target.max_hp(), target.state, ghost, target.rig.get("dead") if target.rig != null else "-"])
-	elif _told:
-		_told = false
+	elif visible or frac > 0.0 or ghost > 0.0:
+		_clear()
+	# (F1041, 4th look Dec 2: an empty bar is never shown, and it repaints every frame it shows: a Dec 2 edit had left
+	# the repaint inside the "hidden" branch, so a shown bar kept the picture it had when it appeared)
+	visible = target != null and frac > 0.0
+	if visible:
 		queue_redraw()
+
+
+## Gone (its boss died, or no boss near): wipe the old health, so nothing can ever show a stale sliver again (F1041).
+func _clear() -> void:
+	target = null
+	_pinned = false
+	_told = false
+	frac = 0.0
+	ghost = 0.0
+	_hold = 0.0
+	visible = false
 
 
 static func fighting(m: Monster) -> bool:
