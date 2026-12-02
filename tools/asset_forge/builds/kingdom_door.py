@@ -410,18 +410,6 @@ def blob(c, r, m, n=10, sq=(1.0, 1.0, 1.0)):
 	return loft(rings, m)
 
 
-def braid(x, y, z0, z1, r, m):
-	"""A stone beard braid: twisted lumps one under the other, a gold ring and a tassel at the end."""
-	k, z = 0, z0
-	step = r * 1.5
-	while z - step > z1 + 0.12:
-		blob((x + (0.3 if k % 2 else -0.3) * r, y, z - step / 2), r, m, n=8, sq=(1.0, 0.85, 1.1))
-		z -= step * 0.8
-		k += 1
-	kit.cylinder(r * 1.1, 0.1, (x, y, z - 0.03), CUB(), verts=10, bevel=0.01)
-	kit.cone(r * 0.95, r * 0.3, 0.2, (x, y, z - 0.18), m, verts=8)
-
-
 def fist(c, m, grip=True):
 	"""A big stone fist: a rounded block with four finger ridges across the front and a thumb on top."""
 	x, y, z = c
@@ -458,17 +446,25 @@ def kd_king_statue():
 		k = 1 + 0.05 * math.cos(7 * a + 0.3)
 		return (math.cos(a) * (rx * k + off), yc + math.sin(a) * (ry * k + off), z)
 
-	front = -math.pi / 2
-	for da in (-0.42, 0.42):
-		pts = [on_robe(front + da, P + 0.17 + 1.5 * t / 6) for t in range(7)]
-		for a, b in zip(pts, pts[1:]):
-			log(a, b, 0.03, CUB(), seg=4, rings=1, bend=0.0, ends=False)
-	zig = [on_robe(front + 0.88 * (t - 6) / 6, P + 0.95 + (0.12 if t % 2 else -0.12)) for t in range(13)]
-	for a, b in zip(zig, zig[1:]):
-		log(a, b, 0.026, CUB(), seg=4, rings=1, bend=0.0, ends=False)
+	# a carved knot panel hangs down the robe front, leaning back with the robe
+	tab = relief("knot_tall", 0, P + 0.95, 0.62, 1.45, -0.625, 0.06)
+	bend(tab, shear=0.2 / 1.75)
+	# the cloak: a heavy stone cape from the shoulders down the back to the plinth, in folds
+	def cape(z, rx, ry):
+		out = [(math.cos(a_) * rx * (1 + 0.04 * math.cos(9 * a_)), yc + math.sin(a_) * ry * (1 + 0.04 * math.cos(9 * a_)), z)
+			for a_ in [-0.3 + (math.pi + 0.6) * i / 30 for i in range(31)]]
+		return out + [(x * (rx - 0.09) / rx, yc + (y - yc) * (ry - 0.09) / ry, z) for x, y, z in reversed(out)]
+	loft([cape(z, rx, ry) for z, rx, ry in ((P + 0.05, 1.15, 0.98), (P + 1.0, 1.1, 0.92), (P + 2.2, 1.06, 0.84), (P + 3.08, 0.98, 0.78))], MS("c"))
 	# belt and buckle
 	loft([oval(0, yc, z, 0.9, 0.71, n=28, wob=0.01) for z in (P + 1.7, P + 2.0)], MS("c"))
 	relief("knot_square", 0, P + 1.85, 0.42, 0.42, yc - 0.69, 0.06)
+	for k in range(9):
+		a_ = -math.pi / 2 + (k - 4) * 0.27
+		if k != 4:
+			kit.rivet((math.cos(a_) * 0.91, yc + math.sin(a_) * 0.72, P + 1.85), CUB(), r=0.035)
+	for s_ in (-1, 1):  # a pouch on each hip, with a copper flap
+		B((0.3, 0.2, 0.32), (s_ * 0.78, yc - 0.42, P + 1.52), MS("b"), bevel=0.05, rot=(0, 0, s_ * 38))
+		B((0.32, 0.22, 0.1), (s_ * 0.79, yc - 0.43, P + 1.66), CUB(), bevel=0.03, rot=(0, 0, s_ * 38))
 	# the body up to the shoulders
 	T = [(P + 1.98, 0.86, 0.66), (P + 2.5, 0.98, 0.74), (P + 2.95, 0.95, 0.72), (P + 3.2, 0.62, 0.52)]
 	loft([oval(0, yc, z, rx, ry, n=28, wob=0.01) for z, rx, ry in T], MS("a"))
@@ -505,22 +501,40 @@ def kd_king_statue():
 		w = tuple(wr[i] + (el[i] - wr[i]) * 0.22 for i in range(3))
 		w2 = tuple(wr[i] + (el[i] - wr[i]) * 0.42 for i in range(3))
 		log(w, w2, 0.25, CUB(), seg=10, rings=1, bend=0.0, ends=True)  # the arm-ring
-	# the head: the carved guardian face (helm band, ears, braided beard), a skull behind it, the crown on top
-	# (big, like the concept: the beard with its ringed braids falls over the chest down to the fists)
+	# the head: the carved face (brow band, ears, ringed braids) BENT ROUND onto a real round head, so from the side it
+	# is a head, not a plate; a stone helm over the top, long hair down the back (owner Dec 2: no crown)
 	hz = P + 3.36
-	relief("kingface", 0, hz, 1.4, 1.58, -0.5, 0.4, cut=True, per_m=100, cap=150)
-	loft([oval(0, 0.1, z, rx, ry, n=22, wob=0.02) for z, rx, ry in
-		((P + 2.95, 0.5, 0.5), (P + 3.45, 0.64, 0.6), (P + 3.9, 0.57, 0.56), (P + 4.08, 0.32, 0.32))], MS("b"))
-	cz = P + 3.86
-	loft([oval(0, 0.1, z, 0.66, 0.66, n=24, wob=0.01) for z in (cz, cz + 0.19)], CUB())
-	for k in range(7):
-		a = -math.pi / 2 + (k - 3) * 0.6
-		big = k == 3
-		px, py = math.cos(a) * 0.62, 0.1 + math.sin(a) * 0.62
-		h = 0.36 if big else 0.27
-		kit.cone(0.2 if big else 0.16, 0.03, h, (px, py, cz + 0.19 + h / 2 - 0.01), CUB(), rot=(0, 0, math.degrees(a) + 45), verts=4)
-		kit.gem((px * 0.97, py - 0.02 if k == 3 else py, cz + 0.19 + h + 0.02), (0.05, 0.05, 0.05), TEAL() if big else CUO(), seed=3 + k)
-	kit.gem((0, 0.1 - 0.68, cz + 0.1), (0.09, 0.05, 0.08), TEAL(), seed=3)
+	hc = -0.02  # the head's middle sits right behind the face (not far back: no long head)
+	face = relief("kingface", 0, hz, 1.4, 1.58, hc - 0.58, 0.32, cut=True, per_m=100, cap=150)
+	bend(face, wrap=0.58)
+	loft([oval(0, hc, z, rx, ry, n=24, wob=0.015) for z, rx, ry in
+		((hz - 0.62, 0.3, 0.3), (hz - 0.4, 0.46, 0.48), (hz - 0.1, 0.56, 0.58), (hz + 0.2, 0.6, 0.62), (hz + 0.5, 0.6, 0.62))], MS("b"))
+	loft([oval(0, hc, z, rx, ry, n=24, wob=0.01) for z, rx, ry in
+		((hz + 0.47, 0.64, 0.64), (hz + 0.8, 0.58, 0.58), (hz + 1.0, 0.43, 0.43), (hz + 1.12, 0.15, 0.15))], MS("a"))
+	loft([oval(0, hc, z, r_, r_, n=24) for z, r_ in ((hz + 0.42, 0.66), (hz + 0.47, 0.73), (hz + 0.58, 0.71), (hz + 0.62, 0.64))], CUB())  # the brim stands out
+	for k in range(10):
+		a_ = math.pi * 2 * k / 10 + 0.31
+		kit.rivet((math.cos(a_) * 0.73, hc + math.sin(a_) * 0.73, hz + 0.52), CUO(), r=0.03)
+	for k in range(5):  # a raised comb over the helm, front to back
+		t = (k - 2) / 2.4
+		blob((0, hc + t * 0.5, hz + 0.96 - 0.2 * t * t), 0.09, CUB(), n=8, sq=(0.7, 1.4, 0.9))
+	# the hair: a rounded mane that hugs the back of the head, then flows down and tapers onto the cape (no box)
+	loft([oval(0, hc + dy, z, rx, ry, n=36, lobes=13, amp=0.11, ph=0.2) for z, dy, rx, ry in
+		((P + 2.55, 0.5, 0.22, 0.14), (P + 2.8, 0.44, 0.36, 0.22), (hz - 0.5, 0.36, 0.48, 0.3), (hz - 0.2, 0.3, 0.56, 0.36),
+		 (hz + 0.15, 0.24, 0.6, 0.4), (hz + 0.45, 0.18, 0.56, 0.38), (hz + 0.6, 0.14, 0.42, 0.28))], MS("b"))
+	kit.cylinder(0.14, 0.12, (0, hc + 0.58, P + 2.72), CUB(), rot=(90, 0, 0), verts=10, bevel=0.01)  # the hair clasp
+
+
+def bend(o, wrap=None, shear=0.0):
+	"""Bend a flat carved panel: wrap=r rolls it round an upright post of radius r (a face onto a head); shear leans it
+	back as it goes up (a panel lying on a sloping robe)."""
+	for v in o.data.vertices:
+		x, y, z = v.co
+		if wrap:
+			t, r = x / wrap, wrap - y
+			x, y = r * math.sin(t), wrap - r * math.cos(t)
+		v.co = (x, y + z * shear, z)
+
 
 
 def oct_ring(z, hw, ch, cx=0.0, cy=0.0, wob=0.0, dz=None):
