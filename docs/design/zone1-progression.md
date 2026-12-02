@@ -28,7 +28,7 @@ you trip over in the first cave. This page replaces anything older that disagree
    Tool Rack: planks + rope), level 4 (Carpenter's Vise: needs copper). Brick needs a level-2 Mason's Table.
 6. **The boss, the Iron King** (was Orrumhal; owner, Nov 28). *Nov 30 (owner, F988): his lair is the Throne Hall at
    the top of dungeon 12, Cinderhold Foundry, whose front door is sealed until you bring an item still to be picked;
-   the seal stone, markings and offering below may become that item (`zone1-dungeons/2026-11-30-cinderhold-decisions.md`).* Find the 3 wall markings that point to its lair. The lair is **sealed with hard stone
+   the seal stone, markings and offering below may become that item (`zone1-dungeons/2026-11-30-cinderhold-decisions.md`).* *Dec 2: the 3 wall markings are replaced by the king's expedition pages and the Kingdom Door quest (`zone1-quest.md`).* The lair is **sealed with hard stone
    that only copper tools can break** (owner, Nov 19): the Fang Pickaxe bounces off. Inside, summon it with an offering of
    **5 copper ingots + 3 bat fangs + 2 glow glands**. You must reach the Deeps AND hunt.
 7. Beating it gives the **Keeper's Heartstone**. Copper Pickaxe + Heartstone at the Anvil = **Keeper's Pickaxe**
