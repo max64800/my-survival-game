@@ -1,7 +1,7 @@
 class_name CraftPanel
 extends PanelContainer
 ## The crafting list: by hand (shown next to the bag) or at a station (press E at it).
-## Only recipes you've unlocked appear. Missing ingredients show in red.
+## Recipes you've unlocked appear; everyday ones you haven't found yet show as dark "?" shapes (F801). Missing ingredients show in red.
 
 var peer_id := 1
 var station: Station = null  ## null = crafting by hand
@@ -224,9 +224,12 @@ func refresh() -> void:
 	var ids := Recipes.for_station(where)
 	if station and station.kind == "workbench":
 		ids = Recipes.for_station(Recipes.HAND) + ids  # anything you can make by hand, you can make here too (owner F174)
+	var shadows := {}  # F801: not found yet, shown dark with a "?". Ruin/dungeon/rune ones stay hidden (F637).
 	for id in ids:
 		if Recipes.is_unlocked(id, ps.seen, auth.taught_recipes()):
 			by_tab[tab_of(id)] = by_tab.get(tab_of(id), []) + [id]
+		elif Recipes.LIST[id].unlock is Array:
+			shadows[tab_of(id)] = shadows.get(tab_of(id), []) + [id]
 	if not by_tab.has(_tab):
 		_tab = ""
 		for t in TABS:
@@ -260,6 +263,10 @@ func refresh() -> void:
 	for id in tab_ids:
 		shown += 1
 		cards.add_child(_card(id, stock))
+	if not tab_ids.is_empty():  # a tab with nothing found yet stays hidden, so its picture can't give anything away
+		for id in shadows.get(_tab, []):
+			shown += 1
+			cards.add_child(_card(id, stock, true))
 	_show_detail(stock)
 	# The card area is only as tall as its cards, up to 3 rows (F247: no empty space under the icons).
 	var rows := ceili(maxi(shown, 1) / float(CARD_COLUMNS))
@@ -581,10 +588,10 @@ static func _fuel_have(inv: Inventory) -> int:
 
 
 ## One recipe card: the picture and the name. Dim when you can't make it yet; gold frame when picked.
-func _card(recipe_id: String, inv: Inventory) -> Control:
+func _card(recipe_id: String, inv: Inventory, shadow := false) -> Control:
 	var r := Recipes.get_recipe(recipe_id)
 	var b := Button.new()
-	b.name = "Card_" + recipe_id
+	b.name = ("Shadow_" if shadow else "Card_") + recipe_id
 	b.custom_minimum_size = Vector2(CARD, CARD)
 	b.focus_mode = Control.FOCUS_NONE
 	# F923 (owner, Nov 27): the button's own icon + text spilled over the frame (long names ran over the border,
@@ -640,6 +647,11 @@ func _card(recipe_id: String, inv: Inventory) -> Control:
 	for st in ["normal", "pressed", "focus"]:
 		b.add_theme_stylebox_override(st, normal)
 	b.add_theme_stylebox_override("hover", UiKit.style("slot_selected", 6))
+	if shadow:  # F801: a dark shape and a "?", not clickable
+		pic.self_modulate = Color(0, 0, 0, 0.8)
+		name_l.text = "?"
+		b.tooltip_text = "Not found yet. Keep exploring!"
+		return b
 	if not _ready_to_make(recipe_id, inv):
 		b.modulate = Color(1, 1, 1, 0.5)
 	b.pressed.connect(func(): _picked = recipe_id; refresh())

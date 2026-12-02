@@ -51,6 +51,11 @@ func test_music_blends_and_waits() -> void:
 	# Run it for a bit (no game: it's "explore"): one track starts, fades up, and nothing breaks.
 	var m := Music.new()
 	tree.root.add_child(m)
+	m.waiting = true  # F877: while the world loads, no music
+	for i in 4:
+		m._process(0.5)
+	check(m._cur == null, "no music while the world is still loading")
+	m.waiting = false
 	for i in 20:
 		m._process(0.5)
 	check_eq(m.state, "explore", "outside music plays")

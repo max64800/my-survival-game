@@ -39,6 +39,7 @@ var _duck_db := 0.0
 var _w := {}  ## player -> how loud it is now (0..1, plain loudness, so the cross sounds even)
 var _want := ""  ## the mood right now (the music follows once it has lasted long enough)
 var _held := 0.0  ## how long _want has lasted
+var waiting := false  ## F877: main.gd holds the music silent until the loading cover is gone
 
 
 static func stream(name: String) -> AudioStream:
@@ -95,6 +96,8 @@ func play_stinger(name: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if waiting:
+		return
 	_duck = maxf(_duck - delta, 0.0)
 	_duck_db = move_toward(_duck_db, DUCK_DB if _duck > 0.0 else 0.0, 16.0 * delta)
 	for p: AudioStreamPlayer in [_a, _b]:

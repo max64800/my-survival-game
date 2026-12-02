@@ -197,3 +197,26 @@ func test_stations_tab_does_not_stretch_the_menu() -> void:
 		check(panel.size.y <= want.y + 1.0 and panel.size.x <= want.x + 1.0,
 			"%s: the menu is as big as what it shows (%s, needs %s)" % [tab, panel.size, want])
 	auth.get_parent().queue_free()
+
+
+## F801 (owner, Nov 23): recipes you haven't found yet show as dark "?" shapes; ruin, dungeon and rune ones stay hidden.
+func test_locked_recipes_show_as_shadows() -> void:
+	await _setup()
+	var panel := CraftPanel.new()
+	panel.peer_id = 1
+	auth.get_parent().add_child(panel)
+	panel.open_for(auth.stations[7])
+	var found := 0
+	for tab in CraftPanel.TABS:
+		panel._tab = tab
+		panel.refresh()
+		if panel._tab != tab:
+			continue
+		for c in panel.find_children("Shadow_*", "Button", true, false):
+			var id: String = c.name.trim_prefix("Shadow_")
+			found += 1
+			check(Recipes.LIST[id].unlock is Array, "%s: only everyday recipes get a shadow" % id)
+			check(not Recipes.is_unlocked(id, ps.seen, auth.taught_recipes()), "%s is really not found yet" % id)
+			check_eq((c.find_child("Name", true, false) as Label).text, "?", "%s shows a ?" % id)
+	check(found > 0, "a new dwarf sees some shadows at the workbench (%d)" % found)
+	auth.get_parent().queue_free()
