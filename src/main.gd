@@ -543,25 +543,8 @@ func _show_menu() -> void:
 func _with_loading(job: Callable, seed_hint := 0, layout_hint := 0) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 100
-	var bg := ColorRect.new()
-	bg.color = Color(0.04, 0.035, 0.05)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(bg)
-	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(420, 0)
-	bg.add_child(box)
-	var title := Label.new()
-	title.text = "Making your world…"
-	title.add_theme_font_size_override("font_size", 32)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
-	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(420, 18)
-	bar.value = 5
-	bar.show_percentage = false
-	box.add_child(bar)
-	box.resized.connect(func(): box.position = (bg.size - box.size) * 0.5)
-	bg.resized.connect(func(): box.position = (bg.size - box.size) * 0.5)
+	var screen := LoadingScreen.new("Making your world…")  # (the same pictures and tips as the cave cover, F1097)
+	layer.add_child(screen)
 	add_child(layer)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -569,8 +552,7 @@ func _with_loading(job: Callable, seed_hint := 0, layout_hint := 0) -> void:
 		CaveMaker.use_layout(layout_hint)
 		var th := Thread.new()
 		th.start(_prefetch.bind(seed_hint, layout_hint))
-		while th.is_alive():
-			bar.value = minf(bar.value + 0.04, 60.0)
+		while th.is_alive():  # (the bar creeps on its own meanwhile)
 			await get_tree().process_frame
 		th.wait_to_finish()
 	job.call()

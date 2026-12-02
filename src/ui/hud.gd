@@ -44,8 +44,7 @@ var _toast: Label
 var compass: Compass  ## F970 part 3: the compass strip at the top of the screen
 var _toast_timer := 0.0
 var _pause: Control
-var _loading: Control
-var _loading_bar: ProgressBar
+var _loading: LoadingScreen
 var _swap_from := -1
 var _box_click := -1  ## the bag slot pressed while a chest is open (a click = into the chest, F886)
 var _hover_slot := -1  ## the bag slot under the mouse (for "press 1-9 to put it on the hotbar", F155)
@@ -493,16 +492,9 @@ func _build() -> void:
 	cover_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cover_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cover.add_child(cover_root)
-	_loading = _overlay(cover_root, "Digging out the cave…", "")
-	(_loading as ColorRect).color = Color(0.04, 0.035, 0.05)
-	_loading.mouse_filter = Control.MOUSE_FILTER_STOP
-	_loading.visible = true
+	_loading = LoadingScreen.new("Digging out the cave…", true)  # (pictures, tips, a gliding bar: F1097)
+	cover_root.add_child(_loading)
 	_loading.visibility_changed.connect(func(): cover.visible = _loading.visible)
-	_loading_bar = ProgressBar.new()  # how far the cave around you is ready (owner, Nov 16)
-	_loading_bar.custom_minimum_size = Vector2(420, 18)
-	_loading_bar.show_percentage = false
-	_loading_bar.value = 15
-	(_loading.find_child("Sub", true, false) as Label).get_parent().add_child(_loading_bar)
 
 
 ## The Gear panel (owner F825, Nov 23): armour on the left column, lantern and backpack on the right, big slots
@@ -1046,14 +1038,14 @@ func show_toast(text: String, seconds: float = 2.5) -> void:
 
 ## 0..1: how much of the cave around you is ready.
 func set_loading_progress(f: float) -> void:
-	if _loading_bar:
-		_loading_bar.value = maxf(_loading_bar.value, clampf(f, 0.0, 1.0) * 100.0)
+	_loading.target = clampf(f, 0.0, 1.0) * 0.9  # (the last bit is for the warm-up after it: LoadingScreen.CAP)
 
 
 func set_loading(on: bool, text: String = "") -> void:
+	_loading.done = not on
 	_loading.visible = on
 	if text != "":
-		(_loading.find_child("Sub", true, false) as Label).text = text
+		_loading.sub.text = text
 
 
 func is_bag_open() -> bool:
