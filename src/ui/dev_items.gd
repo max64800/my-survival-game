@@ -11,7 +11,7 @@ var _tab := "All"  ## the open tab (owner, Nov 24, F842)
 var _tab_buttons := {}
 
 const TABS := ["All", "Materials", "Craftable", "Farmable", "Equipment", "Food", "Drinks", "Building", "Other"]
-const _EQUIP := ["weapon", "wear", "shield", "pickaxe", "axe", "shovel", "hammer", "lantern", "waterskin", "pack", "lens", "horn", "throw", "ammo"]
+const _EQUIP := ["weapon", "wear", "shield", "pickaxe", "axe", "shovel", "hammer", "lantern", "waterskin", "pack", "lens", "horn", "homing", "throw", "ammo"]
 const _MATERIAL := ["material", "gem", "fuel", "rune"]
 
 

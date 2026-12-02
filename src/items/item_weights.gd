@@ -21,7 +21,7 @@ const BY_KIND := {
 	"material": [1.0, 50],  # (most materials are sorted into groups below, by id)
 	"food": [0.2, 20], "drink": [0.5, 10], "tonic": [0.3, 10], "fuel": [0.5, 30], "ammo": [0.1, 100],
 	"seed": [0.05, 20], "throw": [0.5, 20], "page": [0.0, 50], "rune": [0.5, 30], "gem": [0.5, 30],
-	"lens": [0.5, 1], "key": [0.1, 1], "horn": [2.0, 1], "pack": [2.0, 1], "lantern": [2.0, 1],
+	"lens": [0.5, 1], "key": [0.1, 1], "horn": [2.0, 1], "homing": [0.5, 10], "pack": [2.0, 1], "lantern": [2.0, 1],
 	"pickaxe": [4.0, 1], "axe": [4.0, 1], "hammer": [4.0, 1], "shovel": [4.0, 1],
 	"weapon": [5.0, 1], "shield": [6.0, 1], "wear": [3.0, 1], "station": [10.0, 1], "chest": [8.0, 1],
 }

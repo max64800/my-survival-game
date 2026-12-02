@@ -166,7 +166,7 @@ static func tab_of(recipe_id: String) -> String:
 	if Recipes.get_recipe(recipe_id).output == "crystal_torch":
 		return "Tools"  # (F965, owner Nov 28: a light you carry and set down, not a station)
 	match Items.kind(Recipes.get_recipe(recipe_id).output):
-		"pickaxe", "axe", "hammer", "shovel", "lantern", "lens", "waterskin", "tonic", "throw", "horn":  # (shovel: owner, Nov 20)
+		"pickaxe", "axe", "hammer", "shovel", "lantern", "lens", "waterskin", "tonic", "throw", "horn", "homing":  # (shovel: owner, Nov 20)
 			return "Tools"
 		"weapon", "shield", "ammo":
 			return "Weapons"
@@ -754,6 +754,23 @@ func _gem_bench(ps: GameAuthority.PlayerState) -> void:
 			GameAuthority.instance.ask_combine(gem)
 			get_tree().create_timer(0.15).timeout.connect(refresh))
 		_list.add_child(b)
+	# F1132: any 3 Rough gems make a Homing Stone (the kinds you have most of go first).
+	var home_gems := GameAuthority.homing_gems(ps.inventory)
+	var hb := Button.new()
+	hb.icon = Items.icon("homing_stone")
+	hb.expand_icon = false
+	hb.add_theme_constant_override("icon_max_width", 28)
+	if home_gems.size() >= 3:
+		var names := home_gems.map(func(g): return Gems.full_name(g))
+		hb.text = "Make a Homing Stone from 3 Rough gems  (uses %s)" % ", ".join(PackedStringArray(names))
+	else:
+		hb.text = "Make a Homing Stone from 3 Rough gems  (you have %d)" % home_gems.size()
+	hb.tooltip_text = "Hold it and right-click: stand still for 5 s and you're home at your bed. A hit stops it."
+	hb.disabled = home_gems.size() < 3
+	hb.pressed.connect(func():
+		GameAuthority.instance.ask_homing_stone()
+		get_tree().create_timer(0.15).timeout.connect(refresh))
+	_list.add_child(hb)
 	var any := false
 	for i in ps.inventory.slots.size():
 		var s := ps.inventory.get_slot(i)

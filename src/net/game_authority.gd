@@ -104,7 +104,7 @@ const BREW_THROW := 14.0  ## how far the flask flies at most
 const HAND_DIG := 1.0 / 3.0  ## bare hands dig at a third of a stone pickaxe's power (F89)
 const BANDAGE_COOLDOWN := 30.0  ## seconds between two bandages (owner, Nov 20)
 const HAND_KINDS := ["pickaxe", "axe", "hammer", "weapon", "shield", "food", "drink", "station", "chest",
-	"throw", "tonic", "waterskin", "horn", "lens", "page", "rune"]
+	"throw", "tonic", "waterskin", "horn", "lens", "page", "rune", "homing"]
 
 
 class PlayerState:
@@ -255,6 +255,10 @@ func add_player(peer_id: int, node: Node3D, give_start_items: bool = true) -> Pl
 		ps.inventory.add("pickaxe_stone", 1)
 		ps.inventory.set_worn(ps.inventory.best_of_kind("pickaxe"), true)  # already on (F825 gold E)
 	players[peer_id] = ps
+	if peer_id == local_peer_id():  # F1132: a real hit on our own body breaks the Homing Stone's glow
+		ps.vitals.damaged.connect(func(_amount: float):
+			if homing_peers.has(local_peer_id()):
+				ask_homing_cancel())
 	if is_host() and peer_id != local_peer_id():
 		ps.inventory.changed.connect(func(): _send_inventory(peer_id))
 		_send_inventory(peer_id)
@@ -280,6 +284,7 @@ func _process(delta: float) -> void:
 	_apply_pending_digs()
 	if is_host():
 		_track_safe_spots(delta)
+		_tick_homing()
 		_tick_regrow(delta)
 		world_state.played = float(world_state.get("played", 0.0)) + delta  # this world's play time (dungeon refills)
 		_refill_timer -= delta
@@ -926,6 +931,153 @@ func request_combine(peer_id: int, gem: String) -> String:
 		spawn_drop(made, 1, ps.node.global_position + Vector3.UP)
 	tell(peer_id, "You made a %s!" % Gems.full_name(Gems.gem_of(made)))
 	return ""
+
+
+## F1132 Homing Stone (owner, Dec 2, docs/design/zone1-quest.md): any 3 Rough gems at the Gem Bench make one.
+## Using it: you glow and hold still for HOMING_TIME s; moving or a hit cancels it (the stone is kept); then you
+## are at your bed (or the world start). Only the one who uses it goes home.
+const HOMING_TIME := 5.0
+const HOMING_MOVE := 0.6  ## metres you may drift before it counts as moving
+var _homing := {}  ## host: peer -> {until, at}
+var homing_peers := {}  ## everyone: peers glowing right now (looks, and our own "a hit cancels")
+
+
+func ask_homing_stone() -> void:
+	if is_host():
+		request_homing_stone(local_peer_id())
+	else:
+		_rpc_homing_stone.rpc_id(1)
+
+
+@rpc("any_peer", "reliable")
+func _rpc_homing_stone() -> void:
+	if is_host():
+		request_homing_stone(multiplayer.get_remote_sender_id())
+
+
+## The Rough gems this bag would give for a Homing Stone: the ones you have most of go first.
+static func homing_gems(inv: Inventory) -> Array:
+	var have := []
+	for g in Gems.NORMAL:
+		var n := inv.count_of(Gems.item_id(g))
+		if n > 0:
+			have.append([g, n])
+	have.sort_custom(func(a, b): return a[1] > b[1])
+	var out := []
+	for h in have:
+		for i in h[1]:
+			if out.size() < 3:
+				out.append(h[0])
+	return out
+
+
+func request_homing_stone(peer_id: int) -> String:
+	var ps := get_player(peer_id)
+	if ps == null:
+		return "?"
+	if not _near_kind(ps, "gem_bench"):
+		return "Stand at a Gem Bench"
+	var gems := homing_gems(ps.inventory)
+	if gems.size() < 3:
+		tell(peer_id, "A Homing Stone needs 3 Rough gems (any kind).")
+		return "Needs 3 Rough gems"
+	for g in gems:
+		ps.inventory.remove(Gems.item_id(g), 1)
+	if ps.inventory.add("homing_stone", 1) > 0:
+		spawn_drop("homing_stone", 1, ps.node.global_position + Vector3.UP)
+	tell(peer_id, "You made a Homing Stone! Hold it and right-click to go home.")
+	return ""
+
+
+## Host: start the glow (the stone is only used up when you arrive).
+func request_homing(peer_id: int) -> String:
+	var ps := get_player(peer_id)
+	if ps == null or ps.dying or ps.inventory.count_of("homing_stone") < 1:
+		return ""
+	if _homing.has(peer_id):
+		return "busy"
+	_homing[peer_id] = {until = now() + HOMING_TIME, at = ps.node.global_position}
+	_ev_homing.rpc(peer_id, true)
+	tell(peer_id, "The Homing Stone glows. Hold still for %d seconds..." % int(HOMING_TIME))
+	return "used"
+
+
+func ask_homing_cancel() -> void:
+	if is_host():
+		_cancel_homing(local_peer_id(), "The hit broke the Homing Stone's glow.")
+	else:
+		_rpc_homing_cancel.rpc_id(1)
+
+
+@rpc("any_peer", "reliable")
+func _rpc_homing_cancel() -> void:
+	if is_host():
+		_cancel_homing(multiplayer.get_remote_sender_id(), "The hit broke the Homing Stone's glow.")
+
+
+func _cancel_homing(peer_id: int, why: String) -> void:
+	if not is_host() or not _homing.has(peer_id):
+		return
+	_homing.erase(peer_id)
+	_ev_homing.rpc(peer_id, false)
+	tell(peer_id, why + " Your stone is safe: try again.")
+
+
+## Host, every frame: moved = cancelled; time's up = home.
+func _tick_homing() -> void:
+	for pid in _homing.keys():
+		var ps := get_player(pid)
+		if ps == null or ps.node == null or ps.dying:
+			_homing.erase(pid)
+			_ev_homing.rpc(pid, false)
+			continue
+		var h: Dictionary = _homing[pid]
+		if ps.node.global_position.distance_to(h.at) > HOMING_MOVE:
+			_cancel_homing(pid, "You moved, so the Homing Stone's glow faded.")
+		elif now() >= float(h.until):
+			_homing.erase(pid)
+			_ev_homing.rpc(pid, false)
+			if not ps.inventory.remove("homing_stone", 1):
+				continue
+			var home := home_of(ps)
+			if pid == local_peer_id():
+				_go_home_here(home)
+			else:
+				_rpc_go_home.rpc_id(pid, home)
+			tell(pid, "You're home.")
+
+
+## Where a Homing Stone (and waking up) takes you: your bed, else the world start.
+func home_of(ps: PlayerState) -> Vector3:
+	return ps.bed_pos if ps.bed_pos != Vector3.INF else world.maker.spawn_point
+
+
+@rpc("authority", "reliable")
+func _rpc_go_home(home: Vector3) -> void:
+	_go_home_here(home)
+
+
+func _go_home_here(home: Vector3) -> void:
+	var me := get_player(local_peer_id())
+	if me == null or me.node == null:
+		return
+	me.node.global_position = home
+	if me.node is CharacterBody3D:
+		(me.node as CharacterBody3D).velocity = Vector3.ZERO
+	Sfx.ui("crystal", -6.0, 0.7)
+
+
+## Everyone: a player starts or stops glowing.
+@rpc("authority", "call_local", "reliable")
+func _ev_homing(peer_id: int, on: bool) -> void:
+	var ps := get_player(peer_id)
+	if on:
+		homing_peers[peer_id] = true
+	else:
+		homing_peers.erase(peer_id)
+	if ps == null or ps.node == null or not ps.node.is_inside_tree():
+		return
+	HomingGlow.set_on(ps.node, on, HOMING_TIME)
 
 
 func _near_kind(ps: PlayerState, kind: String) -> bool:
@@ -2265,6 +2417,8 @@ func request_use(peer_id: int, aim_point: Vector3, aim_normal: Vector3, yaw: flo
 			var info := Items.info(id)
 			add_boost(ps, id, info.tonic, info.seconds)
 			return "used"
+		"homing":
+			return request_homing(peer_id)
 		"horn":
 			# War Horn: friends within 15 m hit 10% harder for 60 s. 5 minute cooldown.
 			if ps.boosts.has("horn_cooldown") and ps.boosts.horn_cooldown.until > now():
@@ -3831,6 +3985,8 @@ func hurt(peer_id: int, amount: float, buildup: Dictionary = {}) -> void:
 	var ps := get_player(peer_id)
 	if ps == null:
 		return
+	if amount > 0.0:
+		_cancel_homing(peer_id, "The hit broke the Homing Stone's glow.")
 	if peer_id == local_peer_id():
 		_take_hurt(ps, amount, buildup)
 	else:

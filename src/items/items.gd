@@ -148,6 +148,8 @@ const DATA := {
 	"crate_ore": {name = "Ore Crate", stack = 1, color = Color(0.5, 0.42, 0.35), short = "OC", kind = "chest"},
 	"whetstone": {name = "Whetstone", color = Color(0.6, 0.62, 0.66), short = "Wh", kind = "tonic", tonic = {damage = 0.05}, seconds = 600.0},
 	"bugbane_oil": {name = "Bugbane Oil", color = Color(0.5, 0.85, 0.35), short = "BO", kind = "tonic", tonic = {bugs = 0.15}, seconds = 600.0},
+	# F1132 (owner, Dec 2): any 3 Rough gems at the Gem Bench. Hold still 5 s (a hit cancels) and you're home.
+	"homing_stone": {name = "Homing Stone", stack = 10, color = Color(0.55, 0.8, 1.0), short = "HS", kind = "homing"},
 	"war_horn": {name = "War Horn", stack = 1, color = Color(0.75, 0.6, 0.4), short = "WH", kind = "horn"},
 	"spore_bomb": {name = "Spore Bomb", stack = 20, color = Color(0.6, 0.75, 0.4), short = "SB", kind = "throw"},
 	"blasting_pod": {name = "Blasting Pod", stack = 20, color = Color(0.95, 0.45, 0.25), short = "BP", kind = "throw"},
