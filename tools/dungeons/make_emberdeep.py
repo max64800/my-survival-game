@@ -150,7 +150,8 @@ def top_at(key):
 
 
 # The Dorm's loose stone hides a buried chest.
-SPECIAL_FLOOR = {(4, 78, 1): "floor_loose_flagstone"}
+# (F1055, owner Dec 2: the chest stood "on a patch of grey stone, not the brick": the loose slab is cracked brick now.)
+SPECIAL_FLOOR = {(4, 78, 1): "floor_crumbling_brick"}
 # The Quench Hall's molten channel (x 20-24) runs across the whole hall: open, except a narrow beam (z 53); the plank
 # bridge on a chain (z 48-50) stands on the west bank until you shoot it down (step 2). The lift room: open (the
 # platform). The pit: open.
@@ -231,8 +232,12 @@ def wall_piece(x, y, z, rot):
 
 # The dart wall: the Collapsed Tunnel's north wall at x 54-56 (a cracked plate 2.5 m out in front of it).
 DART = {("collapsed_tunnel", "n", 40, 55.0)}
-# The push walls (F982 step 2): the Bellows Walk's west wall at z 50-52 and 54-56 (they shove you east into the slag).
-PUSH = {("bellows_walk", "w", 0, 51.0), ("bellows_walk", "w", 0, 55.0)}
+# The push walls (F982 step 2; F1056, owner Dec 2: "the whole wall pistons, the hallway only 1 square wide"): a line of
+# them one square in from the Bellows Walk's west wall (x 2, z 48-58), so the walk beside the slag is 2 m wide: no safe
+# side. They shove you east into the slag. (The room keeps its 4 m ends for the doorways; the strip behind is shut off.)
+PUSH = set()
+PUSH_LINE = (2.0, (49.0, 51.0, 53.0, 55.0, 57.0))
+PUSH_WAIT = 0.18   # (s of click before the slam: Old Pell's walls give you 0.45)
 torch_every = {}
 for g, side, line, along, rot, key in rock_edges:
 	x, z = wall_pos(rot, line, along)
@@ -258,10 +263,20 @@ for g, side, line, along, rot, key in rock_edges:
 	# A lamp on about every eighth wall of a lit room (the dark places get none: your lantern).
 	n = torch_every.get(g, 0)
 	torch_every[g] = n + 1
-	if g not in DARK and key not in STAIRS and (g, side, line, along) not in DART | PUSH and n % 8 == 2:
+	hidden = g == "bellows_walk" and side == "w" and 48.0 < along < 58.0   # (behind the push walls)
+	if g not in DARK and key not in STAIRS and (g, side, line, along) not in DART | PUSH and not hidden and n % 8 == 2:
 		ox, oz = {"w": (0.2, 0), "e": (-0.2, 0), "n": (0, 0.2), "s": (0, -0.2)}[side]
 		prop("decor/furn_wall_torch_iron.glb", x + ox, fy + 1.2, z + oz, yaw, role="light")
 		lights.append([round(x + ox * 3, 2), fy + 2.0, round(z + oz * 3, 2)])
+
+# The Bellows Walk's push-wall line (F1056) one square in, a brick wall over it up to the ceiling, the ends shut.
+for z in PUSH_LINE[1]:
+	prop("dungeon/trap_push_wall_brick.glb", PUSH_LINE[0], 0.0, z, INWARD_YAW["w"], role="trap", wait=PUSH_WAIT, zone=1.05,
+		damage=14.0, label="Push wall (it shoves you into the slag)" if z == 53.0 else "")
+	wall_piece(PUSH_LINE[0], 2.0, z, 1)
+for z in (48.0, 58.0):
+	for y in (0.0, 2.0):
+		wall_piece(1.0, y, z, 0)
 
 # The Quench channel's own walls: 2 m deep under the hall's floor, all round.
 for z in range(int(QUENCH[2]), int(QUENCH[4]), 2):
@@ -373,7 +388,7 @@ prop("dungeon/trap_bear_jaws.glb", 53.4, F - 0.01, 66.2, 160.0, role="trap")
 prop("decor/coal_pile_shovel.glb", 50.2, F, 61.2, 20.0, label="Coal")
 # The hidden boulder fills the gap to the nook (east wall, z 62-66); the chest waits in the bare rock behind it.
 prop("cave/boulder_round.glb", 55.6, 0.0, 64.0, 30.0, scale=2.4, role="secret", label="Hidden boulder (hit it)")
-chest("chest_small", 57.2, 64.0, 270.0, "The coal-men's hoard (always)", True, "buried")
+chest("chest_small", 57.2, 64.0, 270.0, "The coal-men's hoard (always)", True, "buried", y=0.0)  # (on the bare rock, F1053)
 
 # 4 Tool Hall: Hollow Miners among the racks; a chest.
 for x, z, yaw in [(4.0, 64.0, 120.0), (11.0, 68.6, 250.0)]:
@@ -416,16 +431,23 @@ for x, z in ((35.0, 26.0), (39.0, 30.0)):
 
 # The forge traps (F982 step 2). 21 Ingot Ramp: the giant anvil on its trolley at the east end; step onto the ramp
 # and it rolls west down it (dark ruts and scratches down the middle: the clue). The Ramp Alcove (south side) is safe.
+# (F1058, owner Dec 2: it rolls on out through the door and across the Hall of Anvils to its far wall.)
+ANVIL_STOP = 2.0
 prop("dungeon/trap_roll_anvil.glb", 28.4, F, 28.0, 270.0, role="trap", label="Rolling anvil (hide in the alcove)",
-	path=[[28.4, F, 28.0], [18.2, F, 28.0]], lane=[19.0, 26.0, 25.0, 30.0], spaces=["ingot_ramp"], hit=1.0)
+	path=[[28.4, F, 28.0], [ANVIL_STOP, F, 28.0]], lane=[19.0, 26.0, 25.0, 30.0], spaces=["ingot_ramp", "hall_of_anvils"], hit=1.0)
 for x in (19.0, 21.0, 23.0, 25.0, 27.0):
 	prop("dungeon/ember_anvil_ruts.glb", x, F, 28.0, 90.0, label="Wheel ruts" if x == 23.0 else "")
 # 23 Crucible Bridge: the crucible of glowing metal swings across the bridge, out over the pit (shoot its chain).
-prop("dungeon/trap_swing_crucible.glb", 37.0, F, 28.0, 0.0, role="trap", label="Swinging crucible (shoot its chain)")
-lights.append([37.0, F + 1.6, 28.0])
+# (F1059, owner Dec 2: "a lot more of them swinging": four across the bridge, out of step.)
+for x, ph in ((33.0, 0.0), (35.7, 1.1), (38.4, 2.2), (41.1, 3.3)):
+	prop("dungeon/trap_swing_crucible.glb", x, F, 28.0, 0.0, role="trap", phase=ph,
+		label="Swinging crucible (shoot its chain)" if ph == 0.0 else "")
+	lights.append([x, F + 1.6, 28.0])
+# (F1054, owner Dec 2: the braziers tip a lot faster, swing back up after, and their coals spread wide and stay hot.)
+BRAZIER = {"wait": 0.3, "spread": 1.5, "hot": True}
 # 3 Soot Corridor: low tipping braziers over the way through (walk under one and it creaks: step back).
 for x, z, yaw in [(26.5, 66.0, 270.0), (23.0, 65.2, 90.0), (19.5, 66.8, 270.0)]:
-	prop("dungeon/trap_tipping_brazier_low.glb", x, F, z, yaw, role="trap",
+	prop("dungeon/trap_tipping_brazier_low.glb", x, F, z, yaw, role="trap", **BRAZIER,
 		label="Tipping brazier (it creaks: step back)" if x == 23.0 else "")
 # 5 Bellows Walk's slag trough (1 m down, east of the push walls): hot slag all along it (it burns: map "bites").
 for z in (49.0, 51.0, 53.0, 55.0, 57.0):
@@ -451,14 +473,17 @@ chest("chest_small", 43.0, 39.0, 90.0, "Sorting room chest", y=G)
 # 19 Collapsed Tunnel: the dart hole in the north wall, a cracked plate 2.5 m out in front of it; a chest at the
 # blocked far end.
 prop("dungeon/trap_dart_plate.glb", 54.88, G - 0.01, 42.5, 0.0, role="trap", label="Cracked floor plate", fires=True)
-chest("chest_small", 63.0, 42.0, 270.0, "Tunnel chest", y=G)
+# (F1067, owner Dec 2: "rig that chest with spikes and poison"): open it unshot and the spikes stab up (they poison).
+prop("dungeon/trap_chest_spikes.glb", 62.6, C, 42.0, 270.0, role="trap", label="Spike holes round the chest", on_open=True)
+chest("chest_small", 63.0, 42.0, 270.0, "Tunnel chest: shoot it first", y=C + 0.24)
 
 # 13 Hammer Row: Bone Rots; three anvils swing on chains along the row (out of step: time your run; a bolt in a
 # chain drops its anvil for good).
 for x, z, yaw in [(34.0, 51.0, 90.0), (39.0, 53.0, 270.0)]:
 	creature("tunnel_rat", x, z, yaw, floor=C)
-for x, ph in ((32.7, 0.0), (35.85, 0.4), (39.0, 0.8)):  # (a little out of step: they never clash, and the far one stays out of the doorway)
-	prop("dungeon/trap_swing_anvil.glb", x, G, 52.0, 90.0, role="trap", phase=ph,
+# (F1068, owner Dec 2: "shift each a bit left or right": no walking past along one side of the row)
+for x, z, ph in ((32.7, 51.2, 0.0), (35.85, 52.8, 0.4), (39.0, 51.2, 0.8)):  # (a little out of step: they never clash)
+	prop("dungeon/trap_swing_anvil.glb", x, G, z, 90.0, role="trap", phase=ph,
 		label="Swinging anvil (shoot its chain)" if ph == 0.0 else "")
 
 # 14 Quench Hall: the molten channel across the middle (falling in kills); a Hollow Miner on the far (west) side.
@@ -469,6 +494,10 @@ for z in range(int(QUENCH[2]), int(QUENCH[4]), 2):
 			label="The molten channel (falling in kills)" if (x, z) == (20, 44) else "")
 for z in (46.0, 54.0):
 	lights.append([22.0, QUENCH[5] + 1.2, z])
+# (F1069, owner Dec 2: "no spikes below at all"): iron stakes stand up out of the molten channel all along it.
+for z in range(int(QUENCH[2]), int(QUENCH[4]), 2):
+	for x in (21.0, 23.0):
+		prop("dungeon/trap_spikes.glb", x, QUENCH[5], z + 1.0, rng.choice([0, 90, 180, 270]), role="decor")
 # The plank bridge stands on the far (west) bank, held up by a chain: shoot the chain and it falls east across.
 prop("dungeon/trap_plank_drop.glb", 19.9, G, 49.0, 90.0, role="trap", label="Plank on a chain (shoot the chain)")
 
@@ -484,15 +513,14 @@ lights.append([5.6, C + 1.6, 64.0])
 
 # Deep furnace (level 3). 25 Furnace Gallery: tipping braziers over the way through (north door to south door).
 for x, z, yaw in [(73.0, 37.5, 0.0), (75.0, 42.5, 180.0)]:
-	prop("dungeon/trap_tipping_brazier.glb", x, H, z, yaw, role="trap",
+	prop("dungeon/trap_tipping_brazier.glb", x, H, z, yaw, role="trap", **BRAZIER,
 		label="Tipping brazier (it creaks: step back)" if z == 37.5 else "")
 # Slag Throwers among the cold furnaces.
 for x, z, yaw in [(70.0, 38.0, 30.0), (78.0, 40.0, 210.0), (74.0, 44.0, 180.0)]:
 	creature("slag_thrower", x, z, yaw, floor=D)
 
 # King's Guards among the cold furnaces (the doors are in the middle of the north and south walls: x 72-76).
-creature("kings_guard_4", 67.2, 44.8, 135.0, floor=D)   # Furnace Gallery, south-west corner
-creature("kings_guard_1", 80.8, 35.2, 315.0, floor=D)   #   north-east corner
+creature("kings_guard_4", 67.2, 44.8, 135.0, floor=D)   # Furnace Gallery, south-west corner (only one here: F1062)
 
 # 26 Slag Pits: Bone Rots.
 for x, z, yaw in [(69.0, 51.0, 60.0), (79.0, 53.0, 240.0), (74.0, 58.0, 0.0)]:
@@ -515,7 +543,7 @@ lights.append([60.0, D + 1.6, 56.4])
 
 # 29 Heart of Emberdeep: the Forge Foreman (the Forge Key on him) and two Forge Guards.
 creature("forge_foreman", 68.0, 72.0, 0.0, floor=D)
-for x, z, yaw in [(61.5, 64.0, 120.0), (74.5, 76.0, 300.0)]:
+for x, z, yaw in [(62.8, 70.0, 90.0), (73.2, 70.0, 270.0)]:  # (F1070: in the open, between the blocks, not jammed in a corner)
 	creature("forge_guard", x, z, yaw, floor=D)
 
 # The Molten Pour (step 2b): the great furnace on the south wall, its pour chain hanging in front of it (the Foreman
@@ -608,11 +636,11 @@ DECOR = [
 	*_hearth("hall_of_anvils", "n", 24, 2.8),
 	*_hearth("hall_of_anvils", "n", 24, 11.0),
 	("ef_blade_on_anvil", "hall_of_anvils", decor.mid(_d("ef_blade_on_anvil"), 2.6, 30.5, 0.0)),
-	("ef_blade_on_anvil", "hall_of_anvils", decor.mid(_d("ef_blade_on_anvil"), 7.5, 28.0, 180.0)),
+	("ef_blade_on_anvil", "hall_of_anvils", decor.mid(_d("ef_blade_on_anvil"), 13.5, 33.8, 180.0)),  # (off the rolling anvil's way, F1058)
 	("ef_blade_on_anvil", "hall_of_anvils", decor.mid(_d("ef_blade_on_anvil"), 8.0, 31.0, 10.0)),
 	("ef_blade_on_anvil", "hall_of_anvils", decor.mid(_d("ef_blade_on_anvil"), 2.6, 33.6, 170.0)),
 	("ef_swage_block", "hall_of_anvils", decor.mid(_d("ef_swage_block"), 5.3, 30.8, 0.0)),
-	("ef_swage_block", "hall_of_anvils", decor.mid(_d("ef_swage_block"), 10.2, 27.6, 0.0)),
+	("ef_swage_block", "hall_of_anvils", decor.mid(_d("ef_swage_block"), 6.4, 25.6, 0.0)),
 	("ef_tong_rack", "hall_of_anvils", W(_d("ef_tong_rack"), "w", 0, 30.0)),
 	("ef_scrap_bin", "hall_of_anvils", decor.corner(_d("ef_scrap_bin"), "n", 24, "e", 16)),
 	("ef_smiths_lintel", "hall_of_anvils", W(_d("ef_smiths_lintel"), "s", 36, 6.0), 2.3),
@@ -658,7 +686,7 @@ def _plvl(p):
 	return cell_floor_level(p["pos"][1] + 0.5)
 
 
-_flatj = {"dungeon/wall_cracked.glb", "dungeon/floor_loose_flagstone.glb"}
+_flatj = {"dungeon/wall_cracked.glb", "dungeon/floor_crumbling_brick.glb"}
 _dxz = lambda p: (p["pos"][0], p["pos"][2])
 _cells_l = {l: {(k[0], k[1]): v for k, v in cells.items() if k[2] == l and k not in NO_PIECES} for l in LEVELS}
 _spaces_l = {l: [s for s in SPACES if s[0] not in NOT_ROOMS and level(s[0]) == l] for l in LEVELS}

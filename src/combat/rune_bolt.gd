@@ -254,6 +254,7 @@ func _burst(at: Vector3) -> void:
 		Fx.burst(get_parent(), at, Color(0.2, 0.18, 0.16), 6, 1.2)
 		Sfx.play("thud", at, -2.0, 0.9)
 		Sfx.play("beetle_hiss", at, -4.0, 1.4)
+		SlagEmbers.drop(get_parent(), mgr, at - vel.normalized() * 0.3)  # (embers on the floor, F1061; a step back off a wall)
 	elif is_inside_tree():
 		Fx.burst(get_parent(), at, color, 14, 3.0)
 		Sfx.play("crystal", at, -2.0, 0.8)

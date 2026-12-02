@@ -121,7 +121,7 @@ func test_four_guard_kinds_a_bit_tougher_than_a_skeleton() -> void:
 			continue
 		var d: Dictionary = Monsters.LIST[kind]
 		check(d.shape == "kings_guard" and d.get("statue", false) and d.get("rises", false), "%s stands as a statue that wakes" % kind)
-		check(d.hp >= 120 and d.hp <= 200, "%s is a strong skeleton, not a boss (%d hp)" % [kind, d.hp])
+		check(d.hp >= 240 and d.hp <= 320, "%s is a lot stronger than a skeleton (F1057), not a boss (%d hp)" % [kind, d.hp])
 		check(not d.get("boss", false), "%s is no boss (you can fight a few at once)" % kind)
 		var scrap := false
 		for dr: Array in d.drops:
@@ -170,7 +170,7 @@ func test_a_statue_until_you_come_near_then_he_wakes() -> void:
 	check(not rig.lying and rig.dust_puffs == 1, "dust shakes off him as he creaks awake")
 	await tree.create_timer(KingsGuardRig.SHUDDER + 0.3).timeout
 	check(rig.dm.process_mode != Node.PROCESS_MODE_DISABLED, "after the shudder he moves again")
-	for i in 30:
+	for i in 15:  # (1.5 s: in this test nothing moves him, and a dungeon creature stuck 3 s gives up)
 		m.think(0.1, auth.monsters)
 	check(m.state in [Monster.State.CHASE, Monster.State.ATTACK, Monster.State.RECOVER], "then he comes at you (state %d)" % m.state)
 	_teardown()
@@ -191,7 +191,9 @@ func test_he_swings_his_own_moves() -> void:
 	model.free()
 
 
-func test_beaten_he_falls_and_drops_loose_scrap_no_statue() -> void:
+func test_beaten_he_falls_and_turns_to_stone_with_his_scrap() -> void:
+	# F1052 (owner, Dec 2): he stood still when beaten; now he topples over and turns to stone like a skeleton,
+	# and the copper scrap is in his stone body (mine it).
 	await _setup()
 	var m := _spawn("kings_guard_1", Vector3(4, 0, 2))
 	check(m != null, "a guard appears")
@@ -204,17 +206,23 @@ func test_beaten_he_falls_and_drops_loose_scrap_no_statue() -> void:
 	var before := auth.drops_root.get_child_count()
 	seed(3)
 	auth.monsters._kill(m, 1)
-	await tree.process_frame
-	var scrap := 0
-	for d in auth.drops_root.get_children():
-		if "item_id" in d and d.item_id == "copper_scrap":
-			scrap += 1
-	check(auth.drops_root.get_child_count() > before and scrap >= 1, "copper scrap falls loose where he stood (%d)" % scrap)
-	var stone := false
+	await tree.create_timer(KingsGuardRig.FALL_TIME + 0.3).timeout
+	check(auth.drops_root.get_child_count() == before, "nothing falls loose")
+	var scrap := false
+	for id in auth.monsters.statues:
+		var st: Dictionary = auth.monsters.statues[id]
+		if st.kind == "kings_guard_1":
+			for it in st.loot:
+				scrap = scrap or it[0] == "copper_scrap"
+	check(scrap, "his stone body holds the copper scrap")
+	var lying := false
 	for id in Statue.nodes:
-		if is_instance_valid(Statue.nodes[id]) and (Statue.nodes[id] as Node3D).global_position.distance_to(at) < 0.8:
-			stone = true
-	check(not stone, "no stone body to mine")
+		var c: Node3D = Statue.nodes[id]
+		if is_instance_valid(c) and c.global_position.distance_to(at) < 1.0:
+			for k in c.get_children():
+				if k is Node3D and absf((k as Node3D).rotation.x) > deg_to_rad(60.0):
+					lying = true
+	check(lying, "he lies on the floor (toppled over), not standing")
 	_teardown()
 
 

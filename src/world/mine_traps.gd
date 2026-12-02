@@ -147,6 +147,24 @@ const BRAZIER_SPILL := Vector3(0.0, 0.0, 0.55)  ## the middle of the spilled coa
 const BRAZIER_SPILL_R := 1.3
 const BRAZIER_BURN := 10.0    ## seconds the spilled coals burn
 const BRAZIER_DAMAGE := 8.0   ## each second you stand in them (and they set you burning)
+## Emberdeep's braziers (F1054, owner Dec 2: "tip a lot faster, go back to their place, the embers cover a much bigger
+## area and stay hot"): a prop's "wait" (its creak), "spread" (how much wider its coals land) and "hot" (the coals
+## never cool while you are in the dungeon; the bowl swings back up onto its pins after spilling).
+const BRAZIER_TIP_TIME := 0.5 ## seconds the bowl takes to tip (a "hot" one: BRAZIER_TIP_FAST)
+const BRAZIER_TIP_FAST := 0.2
+const BRAZIER_BACK := 1.6     ## a "hot" one: seconds after spilling before it swings back up (it takes 1.2 s)
+
+
+static func brazier_wait(th: Dictionary) -> float:
+	return float((th.get("prop", {}) as Dictionary).get("wait", BRAZIER_WAIT))
+
+
+static func brazier_spread(th: Dictionary) -> float:
+	return float((th.get("prop", {}) as Dictionary).get("spread", 1.0))
+
+
+static func brazier_hot(th: Dictionary) -> bool:
+	return bool((th.get("prop", {}) as Dictionary).get("hot", false))
 ## The Vigil's toppling wall (F980): a cracked brick wall leaning out over the Cells Way. Step in front of it and it
 ## creaks and sheds dust for TOPPLE_WAIT s, then falls flat across the corridor round its bottom front edge.
 const TOPPLE_PIN := Vector3(0.0, 0.0, 0.143)  ## its hinge, in the model (dungeon_orrin.py TOPPLE_FRONT)
@@ -692,6 +710,10 @@ func on_broke(id: int) -> bool:
 		"brazier":
 			th.gone = true
 			th.burn_until = _clock + 0.5 + BRAZIER_BURN  # (host: the coals burn from when they land)
+			th.burn_from = _clock + 0.5
+			if brazier_hot(th):
+				th.burn_from = _clock + BRAZIER_TIP_FAST
+				th.burn_until = INF  # (F1054: they stay hot as long as you are in the dungeon)
 			_tip_brazier(th, 0.0)
 		"drop_bridge":
 			th.gone = true
@@ -903,21 +925,27 @@ func _ev_creak(id: int) -> void:
 		return
 	Sfx.play("clink", th.centre, 2.0, 0.45)
 	var tw := db.create_tween()
-	tw.tween_method(func(f: float) -> void: _brazier_pose(th, sin(f * TAU * 2.0) * 6.0 * f), 0.0, 1.0, BRAZIER_WAIT)
+	tw.tween_method(func(f: float) -> void: _brazier_pose(th, sin(f * TAU * 2.0) * 6.0 * f), 0.0, 1.0, brazier_wait(th))
 
 
 ## Its catch chain snaps and it tips its coals onto the floor in front of it (`now` 1 = at once: spent and cold).
 func _tip_brazier(th: Dictionary, now: float) -> void:
 	if th.get("catch"):
 		(th.catch as Node3D).visible = false
+	var hot := brazier_hot(th)
+	_spread_embers(th)
 	if now >= 1.0:
 		if th.get("embers"):
 			(th.embers as Node3D).visible = true
-		_brazier_pose(th, BRAZIER_TIP)
+		_brazier_pose(th, 0.0 if hot else BRAZIER_TIP)
 		_cool_embers(th)
 		return
 	var tw := db.create_tween()
-	tw.tween_method(func(f: float) -> void: _brazier_pose(th, BRAZIER_TIP * f * f), 0.0, 1.0, 0.5)
+	tw.tween_method(func(f: float) -> void: _brazier_pose(th, BRAZIER_TIP * f * f), 0.0, 1.0, BRAZIER_TIP_FAST if hot else BRAZIER_TIP_TIME)
+	if hot:  # (spilt, it swings back up onto its pins: empty, its coals glowing on the floor)
+		var back := db.create_tween()
+		back.tween_interval(BRAZIER_BACK)
+		back.tween_method(func(f: float) -> void: _brazier_pose(th, BRAZIER_TIP * (1.0 - f) * (1.0 - f)), 0.0, 1.0, 1.2)
 	tw.tween_callback(func() -> void:
 		var at := brazier_spill(th)
 		if th.get("embers"):
@@ -927,14 +955,31 @@ func _tip_brazier(th: Dictionary, now: float) -> void:
 		var glow := OmniLight3D.new()  # the coals' glow, dying as they cool
 		glow.light_color = Color(1.0, 0.45, 0.15)
 		glow.light_energy = 2.0
-		glow.omni_range = 4.0
+		glow.omni_range = 4.0 * brazier_spread(th)
 		glow.shadow_enabled = false
 		db.add_child(glow)
 		glow.global_position = at + Vector3.UP * 0.4
+		if hot:  # (they stay hot: the glow flickers on as long as you are here)
+			Fx.burst(db.get_parent(), at + Vector3.UP * 0.2, Color(1.0, 0.4, 0.1), 30, 5.0)
+			var flick := glow.create_tween().set_loops()
+			flick.tween_property(glow, "light_energy", 2.6, 0.35)
+			flick.tween_property(glow, "light_energy", 1.6, 0.45)
+			return
 		var fade := db.create_tween()
 		fade.tween_property(glow, "light_energy", 0.0, BRAZIER_BURN)
 		fade.tween_callback(glow.queue_free)
 		fade.tween_callback(func() -> void: _cool_embers(th)))
+
+
+## A "spread" brazier's coals lie over a wider patch (they land round brazier_spill, BRAZIER_SPILL_R x spread across).
+func _spread_embers(th: Dictionary) -> void:
+	var k := brazier_spread(th)
+	var e := th.get("embers") as Node3D
+	if e == null or k == 1.0 or e.has_meta("spread"):
+		return
+	e.set_meta("spread", true)
+	var c := BRAZIER_SPILL
+	e.transform = Transform3D(e.transform.basis.scaled(Vector3(k, 1.0, k)), c + (e.transform.origin - c) * Vector3(k, 1.0, k))
 
 
 ## The spilled coals gone cold: dark, harmless.
@@ -955,11 +1000,11 @@ func _cool_embers(th: Dictionary) -> void:
 func _check_brazier(auth: GameAuthority, id: int, th: Dictionary, pid: int, p: Vector3) -> void:
 	if db.is_broken(id):
 		var until := float(th.get("burn_until", -1.0))
-		if _clock > until or _clock < until - BRAZIER_BURN:
+		if _clock > until or _clock < float(th.get("burn_from", until - BRAZIER_BURN)):
 			return
 		var c := brazier_spill(th)
 		var key := "%d:%d" % [id, pid]
-		var inside := Vector2(p.x - c.x, p.z - c.z).length() < BRAZIER_SPILL_R and absf(p.y - c.y) < 0.8
+		var inside := Vector2(p.x - c.x, p.z - c.z).length() < BRAZIER_SPILL_R * brazier_spread(th) and absf(p.y - c.y) < 0.8
 		if inside and _clock - float(_burn_hit.get(key, -100.0)) >= 1.0:
 			_burn_hit[key] = _clock
 			print("MINE: player %d stands in a brazier's coals" % pid)
@@ -973,7 +1018,7 @@ func _check_brazier(auth: GameAuthority, id: int, th: Dictionary, pid: int, p: V
 	var o: Vector3 = (th.xform as Transform3D).origin
 	if Vector2(p.x - o.x, p.z - o.z).length() < BRAZIER_NEAR and absf(p.y - o.y) < 1.0:
 		print("MINE: player %d walked under a brazier" % pid)
-		th.tip_at = _clock + BRAZIER_WAIT
+		th.tip_at = _clock + brazier_wait(th)
 		_ev_creak.rpc(id)
 
 
@@ -1376,6 +1421,12 @@ func on_hit(peer_id: int, id: int, by_bolt: bool) -> bool:
 		print("MINE: the dart plate set off by a hit")
 		_trip(id, auth, true)  # F618: plates rearm
 		return true
+	if kind == "drop_bridge":  # F1069 (owner, Dec 2: "it should fall down when you hit it"): any hit knocks it over too
+		var pb := auth.get_player(peer_id)
+		if pb and pb.node.global_position.distance_to(th.centre) < GameAuthority.REACH + 3.0:
+			print("MINE: the drop plank knocked over by a hit")
+			db._break(id)
+		return true
 	if kind == "jaws":  # any hit springs them too
 		print("MINE: bear jaws sprung by a hit")
 		db._break(id)
@@ -1488,9 +1539,9 @@ func host_check(auth: GameAuthority, pid: int, p: Vector3, step: float) -> void:
 					print("MINE: player %d walked into the tripwire" % pid)
 					_trip(id, auth)
 			"push":
-				if _clock - float(th.push_t) > PUSH_WAIT + PUSH_SLAM + PUSH_HOLD + PUSH_BACK + PUSH_REST:
+				if _clock - float(th.push_t) > push_wait(th) + PUSH_SLAM + PUSH_HOLD + PUSH_BACK + PUSH_REST:
 					var q := (th.xform as Transform3D).affine_inverse() * p
-					if absf(q.x) < PUSH_ZONE.x and q.z > 0.0 and q.z < PUSH_ZONE.y and absf(q.y) < 1.0:
+					if absf(q.x) < float(th.prop.get("zone", PUSH_ZONE.x)) and q.z > 0.0 and q.z < PUSH_ZONE.y and absf(q.y) < 1.0:
 						print("MINE: player %d stepped in front of a push wall" % pid)
 						_ev_push.rpc(id)
 			"press":
@@ -1632,11 +1683,17 @@ func _ev_push(id: int) -> void:
 	Sfx.play("clink", th.centre, 2.0, 0.5)  # the click (jump back!)
 
 
-## How far out a push wall's block is (0 in, 1 out), `e` seconds after it fired.
-static func push_out(e: float) -> float:
-	if e < PUSH_WAIT:
+## A push wall's click before the slam: PUSH_WAIT, or its prop's own "wait" (Emberdeep's Bellows Walk, F1056, owner
+## Dec 2: "the pistons much faster").
+static func push_wait(th: Dictionary) -> float:
+	return float((th.get("prop", {}) as Dictionary).get("wait", PUSH_WAIT))
+
+
+## How far out a push wall's block is (0 in, 1 out), `e` seconds after it fired (`wait`: its click first).
+static func push_out(e: float, wait := PUSH_WAIT) -> float:
+	if e < wait:
 		return 0.0
-	e -= PUSH_WAIT
+	e -= wait
 	if e < PUSH_SLAM:
 		return e / PUSH_SLAM
 	e -= PUSH_SLAM
@@ -1658,12 +1715,13 @@ static func in_push(th: Dictionary, p: Vector3, out: float) -> bool:
 ## it) and hurts them.
 func _move_push(id: int, th: Dictionary, auth: GameAuthority) -> void:
 	var e := _clock - float(th.push_t)
-	var out := push_out(e)
+	var wait := push_wait(th)
+	var out := push_out(e, wait)
 	var bl := th.get("block") as Node3D
 	if bl:
 		var rest: Transform3D = th.block_rest
 		bl.transform = Transform3D(rest.basis, rest.origin + Vector3(0, 0, PUSH_OUT * out))
-	var slamming := e >= PUSH_WAIT and e < PUSH_WAIT + PUSH_SLAM + 0.05
+	var slamming := e >= wait and e < wait + PUSH_SLAM + 0.05
 	if not slamming or auth == null:
 		return
 	var away := (th.xform as Transform3D).basis.z.normalized()
@@ -1681,7 +1739,7 @@ func _move_push(id: int, th: Dictionary, auth: GameAuthority) -> void:
 		print("MINE: player %d shoved by a push wall" % pid)
 		if node.has_method("big_hit"):  # (you tumble where it throws you: onto the rotten boards, which give way)
 			node.big_hit(Vector3(away.x, 0.0, away.z) * PUSH_THROW)
-		auth.hurt(pid, PUSH_DAMAGE)
+		auth.hurt(pid, float(th.prop.get("damage", PUSH_DAMAGE)))
 		auth.tell(pid, "A block slams out of the wall!")
 
 

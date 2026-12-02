@@ -271,7 +271,8 @@ func die_visual(statue := -1) -> void:
 		Ghost.vanish(self)  # a ghost fades into mist (no bones, no stone); it is gone when the mist is
 		return
 	if rig is KingsGuardRig and is_inside_tree():
-		KingsGuardRig.fall(self, model, rig)  # F985: he falls in a heap of armour and sinks away (his scrap lies loose)
+		Statue.from_guard(self, model, statue, rig)  # F1052: he topples over and turns to stone (mine him for his scrap)
+		queue_free.call_deferred()
 		return
 	if rig and is_inside_tree():
 		# A skeleton falls apart into a pile of bones, then the bones turn to stone (owner F463).

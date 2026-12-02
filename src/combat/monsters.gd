@@ -249,39 +249,40 @@ static var LIST := {
 	# The King's Guards (owner, Nov 30, F985): old dwarf guards in their copper plate, standing still as armour on display
 	# in the forges' big halls (dungeons 10 + 11) until you come close: then they creak, shake off the dust and fight
 	# with their own moves (KingsGuard.MOVES, looks: KingsGuardRig). A strong skeleton, a bit tougher (you can take on
-	# a few at once). Beaten, he sinks away and leaves loose copper scrap (loose_loot: no stone body to mine).
+	# a few at once). F1057 (owner, Dec 2: "quite easy"): about 1.8x health, more armour, a 200 stun meter, hits 30% harder.
+	# F1052 (owner, Dec 2): beaten, he falls and turns to stone like a skeleton; the copper scrap comes out when you mine him.
 	# anim "kg_light_<n>" = his combo's hit n, "kg_heavy" = his heavy (KingsGuardRig.attack).
-	"kings_guard_1": {name = "King's Guard (shield)", guard = 1, hp = 140, front_shield = true, shield_drops = true, dungeon_only = true, rises = true, sleeps = true, rise_near = 5.0, statue = true, loose_loot = true, no_variant = true, ragdoll = false, no_push = true,
-		size = 1.0, height = 1.45, armor = 15, stun = 90, slash = 0.9, blunt = 1.25, pierce = 0.75,
-		fire = 0.75, frost = 0.5, poison = 0.0, walk = 1.2, run = 2.8, pack = [1, 1], xp = 25,
+	"kings_guard_1": {name = "King's Guard (shield)", guard = 1, hp = 260, front_shield = true, shield_drops = true, dungeon_only = true, rises = true, sleeps = true, rise_near = 5.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
+		size = 1.0, height = 1.45, armor = 25, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
+		fire = 0.75, frost = 0.5, poison = 0.0, walk = 1.2, run = 2.8, pack = [1, 1], xp = 40,
 		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.3,
 		drops = [["copper_scrap", 2, 1.0], ["copper_scrap", 1, 0.5]],
-		attacks = [{name = "Guard's Mace", anim = "kg_light_0", warn_sound = "warn_bones", tell = 0.75, damage = 10, type = "blunt", reach = 2.2, parry = "any", rest = 3.0,
-				follow = {anim = "kg_light_1", tell = 0.55, damage = 12, warn_sound = null}},
-			{name = "Guard's Smash", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.0, damage = 16, type = "blunt", reach = 2.3, parry = "any", knock = 2.5, rest = 6.0}]},
-	"kings_guard_2": {name = "King's Guard (sword)", guard = 2, hp = 150, dungeon_only = true, rises = true, sleeps = true, rise_near = 5.0, statue = true, loose_loot = true, no_variant = true, ragdoll = false, no_push = true,
-		size = 1.0, height = 1.45, armor = 15, stun = 90, slash = 0.9, blunt = 1.25, pierce = 0.75,
-		fire = 0.75, frost = 0.5, poison = 0.0, walk = 1.2, run = 2.8, pack = [1, 1], xp = 25,
+		attacks = [{name = "Guard's Mace", anim = "kg_light_0", warn_sound = "warn_bones", tell = 0.75, damage = 13, type = "blunt", reach = 2.2, parry = "any", rest = 3.0,
+				follow = {anim = "kg_light_1", tell = 0.55, damage = 16, warn_sound = null}},
+			{name = "Guard's Smash", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.0, damage = 21, type = "blunt", reach = 2.3, parry = "any", knock = 2.5, rest = 6.0}]},
+	"kings_guard_2": {name = "King's Guard (sword)", guard = 2, hp = 250, dungeon_only = true, rises = true, sleeps = true, rise_near = 5.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
+		size = 1.0, height = 1.45, armor = 25, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
+		fire = 0.75, frost = 0.5, poison = 0.0, walk = 1.2, run = 2.8, pack = [1, 1], xp = 40,
 		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.3,
 		drops = [["copper_scrap", 2, 1.0], ["copper_scrap", 1, 0.5]],
-		attacks = [{name = "Guard's Sword", anim = "kg_light_0", warn_sound = "warn_bones", tell = 0.7, damage = 8, type = "slash", reach = 2.2, parry = "any", rest = 3.0,
-				follow = {anim = "kg_light_1", tell = 0.5, damage = 8, warn_sound = null, follow = {anim = "kg_light_2", tell = 0.55, damage = 12}}},
-			{name = "Guard's Cleave", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.0, damage = 16, type = "slash", reach = 2.3, parry = "any", rest = 6.0}]},
-	"kings_guard_3": {name = "King's Guard (great axe)", guard = 3, hp = 160, dungeon_only = true, rises = true, sleeps = true, rise_near = 5.0, statue = true, loose_loot = true, no_variant = true, ragdoll = false, no_push = true,
-		size = 1.0, height = 1.45, armor = 15, stun = 90, slash = 0.9, blunt = 1.25, pierce = 0.75,
-		fire = 0.75, frost = 0.5, poison = 0.0, walk = 1.2, run = 2.8, pack = [1, 1], xp = 25,
+		attacks = [{name = "Guard's Sword", anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.0, damage = 10, type = "slash", reach = 2.2, parry = "any", rest = 4.2,
+				follow = {anim = "kg_light_1", tell = 0.8, damage = 10, warn_sound = null, follow = {anim = "kg_light_2", tell = 0.85, damage = 16}}},
+			{name = "Guard's Cleave", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.0, damage = 21, type = "slash", reach = 2.3, parry = "any", rest = 6.0}]},
+	"kings_guard_3": {name = "King's Guard (great axe)", guard = 3, hp = 290, dungeon_only = true, rises = true, sleeps = true, rise_near = 5.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
+		size = 1.0, height = 1.45, armor = 25, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
+		fire = 0.75, frost = 0.5, poison = 0.0, walk = 1.2, run = 2.8, pack = [1, 1], xp = 40,
 		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.3,
 		drops = [["copper_scrap", 2, 1.0], ["copper_scrap", 1, 0.5]],
-		attacks = [{name = "Guard's Chop", anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.0, damage = 18, type = "slash", reach = 2.5, parry = "any", knock = 2.5, rest = 3.5},
-			{name = "Guard's Spin", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.1, damage = 16, type = "slash", reach = 2.6, parry = "any", rest = 6.0}]},
-	"kings_guard_4": {name = "King's Guard (spear)", guard = 4, hp = 150, dungeon_only = true, rises = true, sleeps = true, rise_near = 5.0, statue = true, loose_loot = true, no_variant = true, ragdoll = false, no_push = true,
-		size = 1.0, height = 1.45, armor = 15, stun = 90, slash = 0.9, blunt = 1.25, pierce = 0.75,
-		fire = 0.75, frost = 0.5, poison = 0.0, walk = 1.2, run = 2.8, pack = [1, 1], xp = 25,
+		attacks = [{name = "Guard's Chop", anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.0, damage = 23, type = "slash", reach = 2.5, parry = "any", knock = 2.5, rest = 3.5},
+			{name = "Guard's Spin", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.1, damage = 21, type = "slash", reach = 2.6, parry = "any", rest = 6.0}]},
+	"kings_guard_4": {name = "King's Guard (spear)", guard = 4, hp = 260, dungeon_only = true, rises = true, sleeps = true, rise_near = 5.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
+		size = 1.0, height = 1.45, armor = 25, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
+		fire = 0.75, frost = 0.5, poison = 0.0, walk = 1.2, run = 2.8, pack = [1, 1], xp = 40,
 		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.3,
 		drops = [["copper_scrap", 2, 1.0], ["copper_scrap", 1, 0.5]],
-		attacks = [{name = "Guard's Thrusts", anim = "kg_light_0", warn_sound = "warn_bones", tell = 0.75, damage = 10, type = "pierce", reach = 2.8, parry = "any", rest = 3.0,
-				follow = {anim = "kg_light_1", tell = 0.5, damage = 10, warn_sound = null}},
-			{name = "Guard's Sweep", anim = "kg_light_2", warn_sound = "warn_bones", tell = 0.9, damage = 12, type = "blunt", reach = 2.4, parry = "any", rest = 5.0}]},
+		attacks = [{name = "Guard's Thrusts", anim = "kg_light_0", warn_sound = "warn_bones", tell = 0.75, damage = 13, type = "pierce", reach = 2.8, parry = "any", rest = 3.0,
+				follow = {anim = "kg_light_1", tell = 0.5, damage = 13, warn_sound = null}},
+			{name = "Guard's Sweep", anim = "kg_light_2", warn_sound = "warn_bones", tell = 0.9, damage = 16, type = "blunt", reach = 2.4, parry = "any", rest = 5.0}]},
 	# Cinderhold Foundry (owner, Nov 30, F988). The two King's Captains: step 1 stand-ins = big King's Guards (1.3x) with
 	# the guards' normal moves (their own look and one special move each are build step 4). The Crucible Captain (shield +
 	# mace) holds the Foundry Key, the Watch Captain (great axe) the Crown Key: both open the Throne Door. Not bosses.
@@ -385,7 +386,7 @@ static var LIST := {
 		drops = []},
 	# The Forge Guard (owner, F982): leads the pack in the Foreman's Office, a big Hollow Miner like the Vault Guard (not a boss).
 	"forge_guard": {name = "Forge Guard", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false,
-		no_push = true, size = 1.1, height = 1.9, hp = 220, armor = 30, stun = 120, slash = 1.0, blunt = 1.25, pierce = 0.75,
+		no_push = true, size = 1.1, height = 1.9, hp = 220, armor = 30, stun = 300, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = -0.25, frost = 0.5, poison = 1.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 35,
 		color = Color(0.62, 0.5, 0.42), shape = "foreman", recover = 1.4,
 		attacks = [{name = "Hammer Crack", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 16, type = "blunt", reach = 2.2, parry = "any", knock = 2.5, rest = 4.0}],
@@ -405,8 +406,8 @@ static var LIST := {
 				follow = {tell = 0.9, damage = 20, knockdown = true, knock = 3.5}}}},
 			{name = "Hammer Chop", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 20, type = "blunt", reach = 2.7, parry = "any", knock = 2.5, rest = 5.0},
 			{name = "Molten Pour", anim = "2H_Melee_Attack_Chop", warn_sound = "shell_clank", tell = 2.8, damage = 10, type = "fire", reach = 16.0, min_reach = 3.5, parry = "any",
-				pour = 6.0, daze_after = 4.0, rest = 18.0, buildup = {burn = 15.0}}],  # (10 a second while it glows)
-		drops = []},
+				pour = 6.0, daze_after = 0.0, rest = 18.0, buildup = {burn = 15.0}}],  # (10 a second while it glows)
+		drops = [["copper_ingot", 4, 1.0], ["copper_ingot", 2, 0.5], ["coal", 6, 1.0]]},  # F1074 (owner, Dec 2): his stone body gives forge loot
 	# The Hammerfall Works (owner, Nov 28, F984). The Gearmaster: the gear galleries' mini boss, a big Rune Caller who
 	# throws spinning gear bolts. Step 4 (owner's picks, Dec 1): up close a staff crack; from afar the Gear Fan (3 flat
 	# spinning gears in a fan: step aside or hide behind a shield) and the Rolling Gear (a big gear rolls along the floor

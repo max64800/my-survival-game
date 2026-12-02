@@ -16,6 +16,7 @@ var _daze := 0.0  ## s until the dazed stagger plays again
 var _base_y := 0.0
 var dust_puffs := 0  ## (the tests count them)
 const SLOW := 1.35  ## his swings run this much slower than the player's own (so you can see them coming)
+const SWORD_SLOW := 1.3  ## the sword guard's swings slower still (F1064, owner Dec 2: "way too fast")
 const SHUDDER := 0.9  ## s of creaking shudder before he moves
 const DUST := Color(0.55, 0.5, 0.42)
 
@@ -87,7 +88,7 @@ func attack(clip: String, tell: float, _red := false, _again := false) -> void:
 		return
 	var heavy := clip == "kg_heavy"
 	var step := 0 if heavy else clip.trim_prefix("kg_light_").to_int()
-	var dur := KingsGuard.move_seconds(guard, heavy, step) * SLOW
+	var dur := KingsGuard.move_seconds(guard, heavy, step) * SLOW * (SWORD_SLOW if guard == 2 else 1.0)
 	var skip := KingsGuard.COMBO_SKIP if (KingsGuard.MOVES[guard].get("combo", false) and step == 1) else 0.0
 	var lead := (DwarfOneSwing.HIT_AT - skip) * dur  # (s from the move's start to its blow)
 	var wait := 0.0
@@ -156,25 +157,16 @@ func get_up() -> void:
 	_busy_kind = "rise"
 
 
+## Beaten: his old joints lock where they are (his rig stops: the "knock" clip used to end with him back on his
+## feet, owner Dec 2 F1052: "they still stand still"). Statue.from_guard tips him over and turns him to stone.
 func die() -> float:
 	dead = true
 	if dm:
-		dm.process_mode = Node.PROCESS_MODE_INHERIT
-		dm.react("die")
-	return DwarfFight.DEATH_FALL
+		dm.process_mode = Node.PROCESS_MODE_DISABLED
+	return FALL_TIME
 
 
-## Beaten (Monster.die_visual): he falls back in a heap of armour, lies a moment, then sinks into the floor in dust.
-## Loose copper scrap falls where he stood (MonsterManager._kill: loose_loot), so there is no stone body to mine.
-static func fall(mon: Node3D, model: Node3D, rig: KingsGuardRig) -> void:
-	var lie_for := rig.die() + 4.0
-	var t := mon.create_tween()
-	t.tween_interval(lie_for)
-	t.tween_callback(func() -> void:
-		if is_instance_valid(model) and model.is_inside_tree():
-			Fx.dust(mon, model.global_position + Vector3.UP * 0.3, DUST, 12, 0.6, Vector3(0.6, 0.1, 0.6)))
-	t.tween_property(model, "position:y", model.position.y - 1.2, 2.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_callback(mon.queue_free)
+const FALL_TIME := 0.55  ## s he takes to topple over backwards (then the stone spreads; mine him for his copper scrap)
 
 
 func step(delta: float, speed: float, run: float, alert: bool, frozen: bool) -> void:

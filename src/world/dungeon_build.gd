@@ -1602,7 +1602,8 @@ func use_info(id: int) -> Dictionary:
 			if keys.is_empty() or is_door_open(th.d):
 				return {}
 			var names: Array = keys.map(func(k): return String(DungeonKeys.KEYS[k].name))
-			return {name = "Locked door (the %s) · E to unlock" % " and the ".join(names), use = id}
+			var holders: Array = keys.map(func(k): return String(DungeonKeys.KEYS[k].boss))  # (F1072: say who has it)
+			return {name = "Locked door (the %s: %s has it) · E to unlock" % [" and the ".join(names), " and ".join(holders)], use = id}
 		"seal":  # (F988: the empty socket; in a dungeon test world E opens it)
 			if is_seal_open(th.d):
 				return {}

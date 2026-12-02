@@ -233,3 +233,44 @@ func test_the_keeper_picks_and_throws_a_bolt() -> void:
 	check(thrown, "a bolt flew")
 	check(ps.vitals.health < 100.0, "and hit after the wind-up (health %.0f)" % ps.vitals.health)
 	_teardown()
+
+
+## F1061 (owner Dec 2): a Slag Thrower's lump leaves burning embers where it lands; stand in them and you burn.
+func test_slag_leaves_burning_embers() -> void:
+	await _setup()
+	var m := _keeper(7.0)
+	if m == null:
+		check(false, "no spot to throw from")
+		_teardown()
+		return
+	var hit := _hit(_bolt_attack())
+	hit.uid = m.uid
+	var b := RuneBolt.new()
+	b.look = "slag"
+	var from := m.global_position + Vector3.UP * 2.0
+	var mid := m.global_position.lerp(player.global_position, 0.4)
+	b.setup(auth.monsters, hit, from, (mid - from).normalized() * 9.0)
+	m.get_parent().add_child(b)
+	b.global_position = from
+	await _fly(b)
+	var embers: SlagEmbers = null
+	for c in m.get_parent().get_children():
+		if c is SlagEmbers:
+			embers = c
+	check(embers != null, "the slag left embers on the floor")
+	if embers == null:
+		_teardown()
+		return
+	check_eq(ps.vitals.health, 100.0, "standing away from them: no burn")
+	embers.step(0.1)
+	check_eq(embers.burns, 0, "not near them: they don't burn you")
+	player.global_position = embers.global_position
+	embers.step(0.1)
+	check_eq(embers.burns, 1, "standing in them: they burn you")
+	check(ps.vitals.health < 100.0, "it hurts (%.0f health)" % ps.vitals.health)
+	embers.step(0.5)
+	check_eq(embers.burns, 1, "once a second, not every frame")
+	embers.step(0.6)
+	check_eq(embers.burns, 2, "a second later it burns again")
+	check(not embers.step(SlagEmbers.LIFE), "after a while they go out")
+	_teardown()

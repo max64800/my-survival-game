@@ -280,6 +280,45 @@ static func bone_box(corpse: Node3D) -> AABB:
 	return box.grow(0.12)
 
 
+## A King's Guard (F1052, owner Dec 2): his joints lock, he topples over backwards in his armour (a heavy thud and
+## dust), and the stone spreads over him where he lies. Mine him for his copper scrap (his statue's loot).
+static func from_guard(m: Node3D, model: Node3D, id: int, rig: KingsGuardRig) -> void:
+	var sb := StaticBody3D.new()
+	sb.name = "Corpse"
+	sb.collision_layer = Ragdoll.LAYER  # (your pickaxe can hit it at once)
+	m.get_parent().add_child(sb)
+	sb.global_position = model.global_position
+	model.reparent(sb, true)
+	if id >= 0:
+		claim(sb, id)
+	var fall := rig.die()
+	var t := sb.create_tween()
+	# (rotation.x turns him about his own left-right line, whatever way he faces: backwards, a little to one side)
+	t.tween_property(model, "rotation:x", deg_to_rad(-84.0), fall).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.parallel().tween_property(model, "rotation:z", deg_to_rad(10.0) * (1.0 if id % 2 == 0 else -1.0), fall)
+	t.parallel().tween_property(model, "position:y", model.position.y + 0.12, fall)  # (his back plate rests on the floor)
+	t.tween_callback(func() -> void:
+		if is_instance_valid(model) and model.is_inside_tree():
+			var at := model.global_position + Vector3.UP * 0.2
+			Sfx.play("shell_clank", at, -2.0, 0.6)
+			Fx.dust(sb, at, KingsGuardRig.DUST, 12, 0.6, Vector3(0.6, 0.1, 0.6)))
+	if id < 0:
+		t.tween_interval(3.0)
+		t.tween_property(model, "position:y", model.position.y - 1.2, 2.0)
+		t.tween_callback(sb.queue_free)
+		return
+	t.tween_callback(func() -> void:
+		var box := bone_box(sb)  # (lying down now: its solid box is where it lies)
+		sb.set_meta("bone_box", box)
+		var shape := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = box.size.max(Vector3.ONE * 0.1)
+		shape.shape = bs
+		sb.add_child(shape)
+		shape.global_position = box.get_center()
+		petrify(sb, id))
+
+
 ## A creature without a ragdoll (an older model): it tips over where it stands, then turns to stone there.
 static func from_model(m: Node3D, model: Node3D, id: int) -> void:
 	var sb := StaticBody3D.new()

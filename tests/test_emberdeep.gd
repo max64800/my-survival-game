@@ -104,6 +104,19 @@ func test_creatures_stand_in_their_rooms() -> void:
 		check(room != "" and not room in d.map.deadly, "a %s stands in a room (%s)" % [c.kind, room])
 
 
+
+## F1070 (owner Dec 2): a big skeleton didn't fit its room. Every big one (Forge Guards, the Foreman) stands in the
+## open: 2.2 m of its own room's floor all round it (never jammed in a corner or against the furnace).
+func test_big_skeletons_have_room() -> void:
+	var d := _forge(_test_world())
+	for c in DungeonBuild.load_plan(ID).creatures:
+		if not String(c.kind) in ["forge_guard", "forge_foreman"]:
+			continue
+		var at := Vector3(c.pos[0], float(c.floor) + 1.0, c.pos[2])
+		var room := DungeonMap.space_at(d, DungeonMap.to_world(d, at))
+		for off in [Vector3(2.2, 0, 0), Vector3(-2.2, 0, 0), Vector3(0, 0, 2.2), Vector3(0, 0, -2.2)]:
+			check_eq(DungeonMap.space_at(d, DungeonMap.to_world(d, at + off)), room, "the %s at %s has room toward %s" % [c.kind, c.pos, off])
+
 func test_the_treasury_needs_the_forge_key() -> void:
 	check_eq(DungeonKeys.keys_of("emberdeep_forge").map(func(k): return String(k)), ["key_forge"], "one key: the Forge Key")
 	check_eq(String(Monsters.info("forge_foreman").get("key", "")), "key_forge", "the Forge Foreman drops it")
@@ -132,10 +145,10 @@ func test_the_reused_traps() -> void:
 	check_eq(count.call("dungeon/trap_bear_jaws.glb"), 2, "bear jaws in the Coal Store")
 	check_eq(count.call("dungeon/trap_tripwire_wall.glb"), 1, "one dart wall (Collapsed Tunnel)")
 	check_eq(count.call("dungeon/trap_dart_plate.glb"), 1, "one dart plate in front of it")
-	check_eq(count.call("dungeon/floor_loose_flagstone.glb"), 1, "the Dorm loose stone")
+	check_eq(count.call("dungeon/floor_crumbling_brick.glb"), 1, "the Dorm loose stone (cracked brick like the floor round it, F1055)")
 	check_eq(count.call("dungeon/wall_cracked.glb"), 1, "the cracked wall to the Hidden Smithy")
 	check_eq(count.call("cave/boulder_round.glb"), 1, "the hidden boulder before the coal nook")
-	check_eq(count.call("dungeon/trap_chest_spikes.glb"), 1, "the spike-hole chest in the Master Study")
+	check_eq(count.call("dungeon/trap_chest_spikes.glb"), 2, "the spike-hole chests: the Master Study and the tunnel (F1067)")
 
 
 func _rig() -> Dictionary:
@@ -297,10 +310,10 @@ func test_the_forge_traps_are_placed() -> void:
 	var r := _rig()
 	var db: DungeonBuild = r.db
 	var d: Dictionary = r.d
-	for want in [["trap_roll_anvil", 1, "ingot_ramp"], ["trap_swing_crucible", 1, "crucible_bridge"],
+	for want in [["trap_roll_anvil", 1, "ingot_ramp"], ["trap_swing_crucible", 4, "crucible_bridge"],
 			["trap_swing_anvil", 3, "hammer_row"], ["trap_tipping_brazier_low", 3, "soot_corridor"],
 			["trap_tipping_brazier", 2, "furnace_gallery"], ["trap_plank_drop", 1, "quench_hall"],
-			["trap_push_wall_brick", 2, "bellows_walk"]]:
+			["trap_push_wall_brick", 5, "bellows_walk"]]:
 		var ids := _all(db, want[0])
 		check_eq(ids.size(), want[1], "%d %s" % [want[1], want[0]])
 		for id in ids:
@@ -309,13 +322,21 @@ func test_the_forge_traps_are_placed() -> void:
 			check_eq(DungeonMap.space_at(d, o + inward + Vector3.UP * 0.5), want[2], "a %s in the %s" % [want[0], want[2]])
 	for id in _all(db, "trap_push_wall_brick"):
 		check_eq(String(db.things[id].kind), "push", "the Bellows Walk's push walls shove")
+		check(MineTraps.push_wait(db.things[id]) < 0.25, "quick pistons (F1056)")
+	for z in [48.6, 51.0, 53.4, 56.0, 57.4]:  # (F1056: the walk is one square wide, its push walls fire wherever you walk)
+		var walk := DungeonMap.to_world(d, Vector3(3.6, 0.25, z))
+		var fires := _all(db, "trap_push_wall_brick").filter(func(id):
+			var q := (db.things[id].xform as Transform3D).affine_inverse() * walk
+			return absf(q.x) < float(db.things[id].prop.get("zone", 0.8)) and q.z > 0.0 and q.z < MineTraps.PUSH_ZONE.y)
+		check(fires.size() >= 1, "walking by the slag at z %.1f sets one off" % z)
 	for id in _all(db, "trap_tipping_brazier_low"):
 		check_eq(String(db.things[id].kind), "brazier", "the Soot Corridor's low braziers tip")
 	var props: Array = DungeonBuild.load_plan(ID).props
 	var count := func(model: String) -> int: return props.filter(func(p): return String(p.model) == model).size()
 	check_eq(count.call("dungeon/slag_bed.glb"), 5, "hot slag all along the trough")
 	check_eq(count.call("dungeon/ember_anvil_ruts.glb"), 5, "wheel ruts down the ramp (the clue)")
-	check_eq(count.call("dungeon/trap_spikes.glb"), 0, "no stand-in spikes left in the pit")
+	for p in props.filter(func(p): return String(p.model) == "dungeon/trap_spikes.glb"):  # (F1069: stakes in the channel)
+		check_eq(DungeonMap.space_at(d, DungeonMap.to_world(d, Vector3(p.pos[0], p.pos[1] + 0.5, p.pos[2]))), "quench_channel", "spikes only in the quench channel")
 	check(count.call("dungeon/molten_pool.glb") >= 20, "glowing metal in the pit and the channel")
 	for m in ["slag_bed", "molten_pool", "ember_anvil_ruts"]:
 		check("dungeon/%s.glb" % m in DungeonBuild.NO_BODY, "%s has no body" % m)
@@ -373,7 +394,7 @@ func test_the_crucible_sweeps_the_bridge() -> void:
 	var r := _rig()
 	var db: DungeonBuild = r.db
 	var th: Dictionary = db.things[_all(db, "trap_swing_crucible")[0]]
-	var on_bridge := DungeonMap.to_world(r.d, Vector3(37.0, 0.25 + 0.9, 28.0))
+	var on_bridge := DungeonMap.to_world(r.d, Vector3(DungeonMap.to_local(r.d, th.centre).x, 0.25 + 0.9, 28.0))  # (under this crucible)
 	check(db.mine.swing_touches(th, 0.0, on_bridge), "it sweeps a dwarf on the bridge")
 	for side in [-1.0, 1.0]:
 		var out := DungeonMap.to_local(r.d, db.mine.ball_at(th, side * float(th.sw.max)))
@@ -399,7 +420,7 @@ func test_the_anvil_rolls_down_the_ramp() -> void:
 		db.mine.step(0.1)
 	check(r.ps.vitals.health < hp0, "it flattens you on the ramp (%.0f -> %.0f)" % [hp0, r.ps.vitals.health])
 	var q := DungeonMap.to_local(d, db.things[id].pos)
-	check(absf(q.x - 18.2) < 0.2 and absf(q.z - 28.0) < 0.2, "it stops at the ramp's west end (%s)" % q)
+	check(absf(q.x - 2.0) < 0.2 and absf(q.z - 28.0) < 0.2, "it rolls on to the Hall of Anvils' far wall (%s)" % q)
 	r.root.free()
 
 
@@ -439,6 +460,10 @@ func test_the_low_braziers_tip() -> void:
 	db.mine.step(0.6)
 	db.mine.host_check(r.auth, 1, spill, 0.1)
 	check(ps.vitals.health < hp0, "standing in the coals burns (%.0f)" % (hp0 - ps.vitals.health))
+	ps.vitals.health = hp0
+	db.mine.step(60.0)  # (F1054: they stay hot while you are in the dungeon, and lie wide)
+	db.mine.host_check(r.auth, 1, spill + Vector3(MineTraps.BRAZIER_SPILL_R * 1.3, 0, 0), 0.1)
+	check(ps.vitals.health < hp0, "a minute later, at the wide edge, they still burn")
 	r.root.free()
 
 
@@ -452,8 +477,9 @@ func test_the_drop_plank_becomes_the_bridge() -> void:
 	await tree.physics_frame
 	await tree.physics_frame
 	check(not _blocked(db, over), "standing up: no way across yet")
-	db.request_hit(1, id, true)
-	check(db.is_broken(id), "a bolt in its chain lets it go")
+	(r.player as Node3D).global_position = (db.things[id].centre as Vector3) + Vector3(-1.5, -1.0, 0)
+	db.request_hit(1, id, false)
+	check(db.is_broken(id), "a hit knocks it over too (F1069)")
 	await tree.create_timer(MineTraps.PLANK_FALL + 0.2).timeout  # (the fall takes 0.8 s)
 	await tree.physics_frame
 	await tree.physics_frame
@@ -469,13 +495,13 @@ func test_the_slag_trough_burns() -> void:
 	var ps: GameAuthority.PlayerState = r.ps
 	var inside := DungeonMap.to_world(d, Vector3(5.0, -1.0 + 0.25, 53.0))
 	check_eq(DungeonBuild.biting_space(d, inside), "slag_trough", "the trough floor burns")
-	check_eq(DungeonBuild.biting_space(d, DungeonMap.to_world(d, Vector3(2.0, 0.25, 53.0))), "", "the walk beside it does not")
+	check_eq(DungeonBuild.biting_space(d, DungeonMap.to_world(d, Vector3(3.0, 0.25, 53.0))), "", "the walk beside it does not")
 	check_eq(DungeonBuild.deadly_space(d, inside), "", "it never kills")
 	var hp0: float = ps.vitals.health
 	db._check_bites(r.auth, 1, inside)
-	check_eq(ps.vitals.health, hp0 - 12.0, "a burn: 12")
+	check_eq(ps.vitals.health, hp0 - 25.0, "a burn: 25 (F1056: much more)")
 	db._check_bites(r.auth, 1, inside)
-	check_eq(ps.vitals.health, hp0 - 12.0, "not again straight away")
+	check_eq(ps.vitals.health, hp0 - 25.0, "not again straight away")
 	r.root.free()
 
 
@@ -566,7 +592,9 @@ func test_the_molten_pour() -> void:
 	if pour.is_empty():
 		return
 	check(float(pour.tell) >= 2.0, "a long wind-up you can see (%.1f s)" % float(pour.tell))
-	check(float(pour.get("daze_after", 0.0)) > 0.0, "he stands spent after it: hit him then")
+	check(float(pour.get("daze_after", 0.0)) == 0.0, "no lying down after it: he keeps chasing you (F1066)")
+	var loot := (fm.drops as Array).map(func(dr): return dr[0])
+	check("copper_ingot" in loot and "coal" in loot, "his stone body gives copper bars and coal (F1074)")
 	var r := _rig()
 	var db: DungeonBuild = r.db
 	var d: Dictionary = r.d
