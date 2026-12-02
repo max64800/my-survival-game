@@ -61,10 +61,17 @@ func track(m: Monster, p_name: String = "") -> void:
 
 ## One step of the bar's look: `f` = the boss's health now (0..1). A drop leaves a white part that waits GHOST_HOLD s
 ## after the latest hit, then shrinks to the red; healing has no white part.
+var _told := false  ## (F1041: the sliver line is printed once per boss)
+
+
 func follow(f: float, delta: float) -> void:
 	if f < frac - 0.0001:
 		_hold = GHOST_HOLD
 	frac = f
+	if frac <= 0.0:  # (F1041 🔁, owner Dec 2: a white sliver stayed after the kill: a dead boss's bar is empty at once)
+		ghost = 0.0
+		_hold = 0.0
+		return
 	if frac >= ghost:
 		ghost = frac
 	elif _hold > 0.0:
@@ -86,6 +93,12 @@ func _process(delta: float) -> void:
 	visible = target != null
 	if visible:
 		follow(clampf(target.hp / target.max_hp(), 0.0, 1.0), delta)
+		if frac < 0.02 and not _told:  # (F1041 🔁 3x, Dec 2: not caught in a test yet: the play log says why next time)
+			_told = true
+			print("BOSS_BAR sliver: %s hp %.2f of %.1f, state %d, ghost %.3f, rig dead %s" % [target.kind, target.hp,
+				target.max_hp(), target.state, ghost, target.rig.get("dead") if target.rig != null else "-"])
+	elif _told:
+		_told = false
 		queue_redraw()
 
 
@@ -99,8 +112,8 @@ func _eye() -> Vector3:
 
 
 func _still_on(m: Monster) -> bool:
-	if not is_instance_valid(m) or not m.is_alive():
-		return false
+	if not is_instance_valid(m) or not m.is_alive() or (m.rig != null and m.rig.get("dead") == true) or m.is_queued_for_deletion():
+		return false  # (F1041 🔁: gone, dead, or its body already falling apart)
 	if _pinned:
 		return true
 	if not m.is_inside_tree():

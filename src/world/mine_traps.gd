@@ -85,6 +85,7 @@ const SPEAR_OUT := 0.15       ## seconds to stab out
 const SPEAR_HOLD := 0.35      ## seconds they stay out
 const SPEAR_BACK := 0.5       ## seconds to pull back (then they wait in the wall: the time to go)
 const SPEAR_REACH := 0.8      ## m the stakes stick out of the wall
+const SPEAR_LONG := 0.9       ## trap_spear_wall_long's stakes reach this much further (Orrin, F1048: "a lot longer")
 const SPEAR_DAMAGE := 22.0
 const SPEAR_ROWS_AT := Vector2(0.5, 1.25)  ## m up the wall: the bottom of the lower stakes, the top of the upper ones
 const SPEAR_DWARF := 1.35     ## m from a dwarf's feet to the top of the head (a climb wall's stakes hit any of it)
@@ -170,8 +171,8 @@ static func brazier_hot(th: Dictionary) -> bool:
 const TOPPLE_PIN := Vector3(0.0, 0.0, 0.143)  ## its hinge, in the model (dungeon_orrin.py TOPPLE_FRONT)
 const TOPPLE_LEAN := 7.0      ## degrees it already leans out (dungeon_orrin.py TOPPLE_LEAN)
 const TOPPLE_NEAR := Vector2(1.3, 2.6)  ## you set it off: this far to its side (x), and out in front (z)
-const TOPPLE_WAIT := 0.9      ## seconds of creaking before it goes (run!)
-const TOPPLE_FALL := 0.6      ## seconds to fall
+const TOPPLE_WAIT := 0.6      ## seconds of creaking before it goes (run!) (F1043, owner Dec 2: "a lot faster": was 0.9)
+const TOPPLE_FALL := 0.28     ## seconds to fall (F1043: was 0.6)
 const TOPPLE_ZONE := Vector2(1.1, 3.7)  ## where it lands on you: x to each side, out to z (it is 3.5 m tall)
 const TOPPLE_DAMAGE := 35.0
 const TOPPLE_LIFT := 0.265    ## it lies on the floor (0.25 thick) with 1.5 cm to spare: no shimmer
@@ -234,7 +235,7 @@ static func kind_of(p: Dictionary) -> String:
 			return "dart_wall"
 		"dungeon/trap_chest_spikes.glb", "dungeon/trap_chest_spikes_stone.glb":
 			return "chest_spikes"
-		"dungeon/trap_spear_wall.glb":
+		"dungeon/trap_spear_wall.glb", "dungeon/trap_spear_wall_long.glb":
 			return "spears"
 		"dungeon/trap_push_wall.glb", "dungeon/trap_push_wall_stone.glb", "dungeon/trap_push_wall_brick.glb":
 			return "push"
@@ -1607,6 +1608,11 @@ static func spear_out(t: float) -> float:
 	return 0.0
 
 
+## How far a spear wall's stakes stab out (m): the long ones (Orrin, F1048) reach further.
+static func spear_reach(th: Dictionary) -> float:
+	return SPEAR_REACH + (SPEAR_LONG if str(th.get("model", "")).ends_with("_long.glb") else 0.0)
+
+
 ## Is `p` (feet) in front of a spear wall, where its stakes reach when `out` of the way out?
 ## A "climb" wall (beside a ladder, F546) hurts anyone whose body (feet to head) meets its stakes, not only feet in front.
 static func in_spears(th: Dictionary, p: Vector3, out: float) -> bool:
@@ -1616,7 +1622,7 @@ static func in_spears(th: Dictionary, p: Vector3, out: float) -> bool:
 	if th.prop.get("climb", false):
 		low = SPEAR_ROWS_AT.x - SPEAR_DWARF
 		high = SPEAR_ROWS_AT.y
-	return absf(q.x) < 0.95 and q.z > 0.0 and q.z < SPEAR_REACH * out + 0.35 and q.y > low and q.y < high
+	return absf(q.x) < 0.95 and q.z > 0.0 and q.z < spear_reach(th) * out + 0.35 and q.y > low and q.y < high
 
 
 ## Is a sleeping spear wall (prop "wake" = how near, m) woken by someone at `p`? Near it across, and not far above
@@ -1643,7 +1649,7 @@ func _move_spears(id: int, th: Dictionary, now: float, auth: GameAuthority) -> v
 	var sp := th.get("spears") as Node3D
 	if sp:
 		var rest: Transform3D = th.spear_rest
-		sp.transform = Transform3D(rest.basis, rest.origin + Vector3(0, 0, SPEAR_REACH * out))
+		sp.transform = Transform3D(rest.basis, rest.origin + Vector3(0, 0, spear_reach(th) * out))
 	var was := float(th.get("out", 0.0))
 	th.out = out
 	if was <= 0.0 and out > 0.0 and auth:  # the thunk of the stakes (only near you)

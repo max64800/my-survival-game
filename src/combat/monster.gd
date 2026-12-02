@@ -818,7 +818,7 @@ func _start_rise() -> void:
 	_rise_pending = true
 
 
-const RISE_TIME := 2.3  ## s: the getting-up move (Skeletons_Awaken_Floor is 2.29 s)
+const RISE_TIME := 1.3  ## s: the getting-up move (Skeletons_Awaken_Floor is 2.29 s, played 1.8x fast: CreatureRig.RISE_SPEED, F1046)
 
 
 ## Woken up by being hit or by a pack-mate.
@@ -1043,10 +1043,13 @@ func _drop_ahead(dir: Vector3) -> bool:
 	# hand apart (across its way) all find nothing. (Dec 1, F1004: walking straight along a seam that runs ACROSS its
 	# way, all three fell through it, so a Bearded Shade stood at the top of the Spiral Stair for good: two more rays,
 	# a hand ahead and behind.)
+	# Dec 2, F572 (5th time, "they don't go out of their room"): where FOUR floor tiles meet, the side rays fell
+	# through one seam and the ahead/behind rays through the other, so a Rune Caller saw a pit in the Cells Way and
+	# went home. Four slanted rays too: one of them always lands on a tile.
 	var up := 0.6 + (float(data.get("size", 1.0)) * 0.5 + 0.6)
 	var side := Vector3(-dir.z, 0.0, dir.x).normalized() * 0.15
 	var fwd := Vector3(dir.x, 0.0, dir.z).normalized() * 0.15
-	for off in [Vector3.ZERO, side, -side, fwd, -fwd]:
+	for off in [Vector3.ZERO, side, -side, fwd, -fwd, side + fwd, side - fwd, -side + fwd, -side - fwd]:
 		var q := PhysicsRayQueryParameters3D.create(ahead + off + Vector3.UP * up, ahead + off + Vector3.DOWN * (MAX_DROP + 0.1))
 		q.collision_mask = World.TERRAIN_LAYER
 		if not space.intersect_ray(q).is_empty():

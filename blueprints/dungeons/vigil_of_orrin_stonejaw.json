@@ -1,5 +1,5 @@
 {
-"name":"Orrin's Watch",
+"name":"Vigil of Orrin Stonejaw",
 "map":"orrin",
 "pieces":[
 {
@@ -20341,7 +20341,7 @@
 "label":""
 },
 {
-"model":"dungeon/trap_spear_wall.glb",
+"model":"dungeon/trap_spear_wall_long.glb",
 "pos":[
 13.0,
 16.0,
@@ -20354,7 +20354,7 @@
 "phase":0.0
 },
 {
-"model":"dungeon/trap_spear_wall.glb",
+"model":"dungeon/trap_spear_wall_long.glb",
 "pos":[
 13.0,
 16.0,
@@ -20367,7 +20367,7 @@
 "phase":0.0
 },
 {
-"model":"dungeon/trap_spear_wall.glb",
+"model":"dungeon/trap_spear_wall_long.glb",
 "pos":[
 15.0,
 16.0,
@@ -20380,7 +20380,7 @@
 "phase":1.3
 },
 {
-"model":"dungeon/trap_spear_wall.glb",
+"model":"dungeon/trap_spear_wall_long.glb",
 "pos":[
 15.0,
 16.0,
@@ -21120,7 +21120,7 @@
 "roll":0.899,
 "hit":2.0,
 "drop":5.0,
-"ore":"copper_ore"
+"ore":"copper_ingot"
 },
 {
 "model":"dungeon/beam_old.glb",
@@ -23877,6 +23877,42 @@
 11.0
 ],
 "yaw":60.0,
+"scale":1.0,
+"floor":8.0
+},
+{
+"kind":"rune_caller",
+"model":"creatures/rune_caller.glb",
+"pos":[
+25.0,
+8.25,
+11.0
+],
+"yaw":300.0,
+"scale":1.0,
+"floor":8.0
+},
+{
+"kind":"rune_caller",
+"model":"creatures/rune_caller.glb",
+"pos":[
+25.0,
+8.25,
+21.0
+],
+"yaw":220.0,
+"scale":1.0,
+"floor":8.0
+},
+{
+"kind":"rune_caller",
+"model":"creatures/rune_caller.glb",
+"pos":[
+15.0,
+8.25,
+21.0
+],
+"yaw":140.0,
 "scale":1.0,
 "floor":8.0
 },

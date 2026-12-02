@@ -114,14 +114,17 @@ func rise() -> void:
 	if dead or not lying:
 		return
 	lying = false
-	ap.play(RISE, 0.1)
-	_busy = ap.get_animation(RISE).length
+	ap.play(RISE, 0.1, RISE_SPEED)
+	_busy = rise_time()
 	_busy_kind = "rise"
 	_walk = ""
 
 
 func rise_time() -> float:
-	return ap.get_animation(RISE).length
+	return ap.get_animation(RISE).length / RISE_SPEED
+
+
+const RISE_SPEED := 1.8  ## the get-up move plays this much faster (F1046, owner Dec 2: "all skeletons get up faster")
 
 
 ## A swing whose blow lands `tell` seconds from now.
@@ -315,8 +318,8 @@ func get_up() -> void:
 		return
 	knocked_down = false
 	ap.speed_scale = 1.0
-	ap.play(RISE, 0.1)
-	_busy = ap.get_animation(RISE).length
+	ap.play(RISE, 0.1, RISE_SPEED)
+	_busy = rise_time()
 	_busy_kind = "rise"
 	_walk = ""
 

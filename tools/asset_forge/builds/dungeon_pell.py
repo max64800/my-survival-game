@@ -9,6 +9,7 @@
 #   trap_spear_wall  a 2 x 2 m root wood wall with two hewn beams (0.6 and 1.1 m up), five holes bored in
 #                  each; a sharpened, fire-blackened stake waits in every hole (one tip shows: the clue).
 #                  Parts: "frame", "spears" (all ten stakes: the game slides them out 0.8 m along z and back)
+#   trap_spear_wall_long  the same with stakes 0.9 m longer (they slide out 1.7 m: Orrin, F1048)
 #   trap_push_wall   a 2 x 2 m root wood wall with a square hole (1.38 x 1.3 m, 0.23 m up) and a block of
 #                  planks on a dark backing 2 m deep sitting in it, flush. Parts: "frame", "block" (slides out 1.8 m)
 #   floor_scrape   pale scrape marks for the floor in front of the push wall (1.3 x 1.2 m, 6 mm thin; lies on the
@@ -39,6 +40,7 @@ SPEAR_XS = (-0.6, -0.3, 0.0, 0.3, 0.6)
 SPEAR_BEAM_R = 0.1
 SPEAR_HOLE_R = 0.045
 SPEAR_R = 0.027
+SPEAR_LONG = 0.9  # trap_spear_wall_long's extra stake (F1048, owner Dec 2: "a lot longer"): MineTraps SPEAR_LONG
 PUSH_HOLE = (0.69, 0.23, 1.52)   # the block's half width, bottom and top
 PUSH_DEPTH = 2.0  # (owner, Nov 20: it slams out 1.8 m, so its back stays in the wall)
 LIFT_HALF = 0.75
@@ -58,7 +60,8 @@ def boards_between(x0, x1, y0, y1, widths, gaps=(0.014, 0.022, 0.016)):
 
 
 # ---------------------------------------------------------------- spear wall
-def trap_spear_wall():
+def trap_spear_wall(extra=0.0):
+	# extra: m longer stakes (hidden deeper in the rock) for trap_spear_wall_long (F1048, Orrin: they stab out 0.8 + extra)
 	frame0 = meshes()
 	px = R.wall_frame3()
 	x0, x1 = -px + 0.13, px - 0.13
@@ -91,7 +94,7 @@ def trap_spear_wall():
 			show = 0.07 if (row, k) == (0, 3) else 0.0  # (one tip shows a little: the clue)
 			front = 0.06 + show
 			yy = y - (SPEAR_HOLE_R - SPEAR_R * 1.12)  # (each lies on the bottom of its hole: it touches, and slides along it)
-			K.log((x, yy, front - 0.95), (x, yy, front - 0.17), SPEAR_R, T("wood"), seg=7, rings=2, ends=False, bend=0.0)
+			K.log((x, yy, front - 0.95 - extra), (x, yy, front - 0.17), SPEAR_R, T("wood"), seg=7, rings=2, ends=False, bend=0.0)
 			kit.cone(SPEAR_R * 0.95, 0.003, 0.19, K.G((x, yy, front - 0.095)), tip_m, rot=(90, 0, 0), verts=6, bevel=0.002)
 	return {"frame": frame, "spears": meshes() - before}
 
@@ -184,7 +187,8 @@ def lift_winch():
 	return {"frame": frame, "drum": drum}
 
 
-BUILDS = {"trap_spear_wall": trap_spear_wall, "trap_push_wall": trap_push_wall,
+BUILDS = {"trap_spear_wall": trap_spear_wall, "trap_spear_wall_long": lambda: trap_spear_wall(SPEAR_LONG),
+	"trap_push_wall": trap_push_wall,
 	"lift_platform": lift_platform, "lift_winch": lift_winch}  # (floor_scrape: owner, Nov 20, no marks; not built)
 
 if __name__ == "__main__":

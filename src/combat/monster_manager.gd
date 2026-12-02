@@ -1799,8 +1799,12 @@ func ring_wave(uid: int, radius: float, hit: Dictionary, daze: float = 0.0) -> b
 	var caught := false
 	var tgt := player_node(auth.local_peer_id())
 	if tgt != null and tgt.is_inside_tree() and ring_catches(m, tgt, radius):
-		bolt_hit(hit)
+		# F1050 (owner, Dec 2: "I want to be able to jump over the shockwave"): the wave rolls out along the floor at
+		# RING_SPEED; it knocks you flat only if your feet are on the floor when it reaches you (jump it!).
 		caught = true
+		var base_y := m.global_position.y
+		var wait := (tgt.global_position - m.global_position).length() / RING_SPEED
+		get_tree().create_timer(wait, false, true).timeout.connect(_ring_reaches.bind(tgt, base_y, hit))
 	if auth.is_host() and daze > 0.0:
 		m.stun.value = 0.0
 		m.stun.stunned_left = daze
@@ -1819,6 +1823,21 @@ func ring_catches(m: Node3D, dwarf: Node3D, radius: float) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(m.global_position + up, dwarf.global_position + up,
 		World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
 	return m.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## The ring reaches this computer's dwarf: it knocks him flat unless he is in the air over it (a jump).
+func _ring_reaches(dwarf: Node3D, base_y: float, hit: Dictionary) -> void:
+	if not is_instance_valid(dwarf) or not dwarf.is_inside_tree():
+		return
+	if ring_jumped(dwarf, base_y):
+		print("BOSS: the ring rolls under a jumping dwarf")
+		return
+	bolt_hit(hit)
+
+
+## Is `dwarf` in the air over the ring (feet more than RING_JUMP above the floor the ring rolls on)?
+static func ring_jumped(dwarf: Node3D, base_y: float) -> bool:
+	return dwarf.global_position.y - base_y > RING_JUMP
 
 
 ## Only looks: the bell's boom, a bronze ring of light rolling out along the floor, and dust.
@@ -1845,13 +1864,15 @@ func _ring_fx(m: Monster, radius: float) -> void:
 	ring.global_position = at
 	ring.scale = Vector3(0.3, 2.0, 0.3)
 	var t := ring.create_tween().set_parallel()
-	t.tween_property(ring, "scale", Vector3(radius, 3.0, radius), RING_TIME).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	t.tween_property(mat, "albedo_color:a", 0.0, RING_TIME).set_ease(Tween.EASE_IN)
+	t.tween_property(ring, "scale", Vector3(radius, 3.0, radius), radius / RING_SPEED)  # (steady: it reaches you when it hits)
+	t.tween_property(mat, "albedo_color:a", 0.0, radius / RING_SPEED).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_EXPO)
 	t.chain().tween_callback(ring.queue_free)
 	Fx.burst(m.get_parent(), at, Color(0.75, 0.62, 0.42), 18, 3.5)
 
 const RING_COLOR := Color(1.0, 0.78, 0.4, 0.85)
 const RING_TIME := 0.6
+const RING_SPEED := 9.0  ## m/s the ring rolls out (F1050: slow enough to see it come and jump it)
+const RING_JUMP := 0.3   ## m: feet higher than this over its floor and it rolls under you
 
 
 ## This computer's dwarf was hit by a bolt: judged at once like any blow (block, parry, dodge roll, armour).

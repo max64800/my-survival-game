@@ -113,6 +113,7 @@ const BOXES := {
 	# Old Pell's spear walls and push walls are walls (the push wall's block has its own moving box); the lift's winch:
 	# just its two posts (the shaft under its arms stays open). The lift platform has its own moving body.
 	"dungeon/trap_spear_wall.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],
+	"dungeon/trap_spear_wall_long.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],  # (Orrin, F1048)
 	"dungeon/recipe_stand.glb": [[Vector3(0, 0.48, 0), Vector3(0.7, 0.97, 0.62)]],
 	"dungeon/recipe_stand_stone.glb": [[Vector3(0, 0.48, 0), Vector3(0.62, 0.97, 0.5)]],  # (Hald's, F856)
 	"dungeon/trap_push_wall.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],
@@ -911,9 +912,13 @@ func _tumble(id: int, depth: float, secs: float) -> void:
 	if th.model in ["dungeon/wall_cracked.glb", "dungeon/wall_cracked_stone.glb"]:  # (it bursts out of the wall's face, into the room)
 		out = (th.xform as Transform3D).basis.z.normalized()
 	var parts := (th.inst as Node).find_children("*", "MeshInstance3D", true, false)
+	var last := 0.0
 	for k in parts.size():
 		var part := parts[k] as Node3D
 		var g := part.global_transform
+		if String(part.name).begins_with("chunk_"):  # (the fake floors, F1044: they break up, middle first)
+			last = maxf(last, _chunk_fall(part, th, rng, depth, secs))
+			continue
 		var axis := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.4, 0.4), rng.randf_range(-1, 1)).normalized()
 		var turn := rng.randf_range(2.0, 5.0) * secs
 		var wait := rng.randf_range(0.0, 0.12) + (0.1 if String(part.name) == "frame" else 0.0)
@@ -926,7 +931,47 @@ func _tumble(id: int, depth: float, secs: float) -> void:
 		tw.tween_callback(func() -> void:
 			if is_instance_valid(part):
 				part.hide())
-	get_tree().create_timer(secs + 0.4).timeout.connect(_free_later.bind(body))
+	get_tree().create_timer(maxf(secs, last) + 0.4).timeout.connect(_free_later.bind(body))
+
+
+const CHUNK_SAG := 0.14  ## (F1044) seconds a fake floor's chunk sags and shakes before it lets go
+const CHUNK_LAG := 0.25  ## seconds later the outer chunks let go than the middle one
+
+## Everyone (F1044, owner Dec 2: "a better animation of the floors falling"): one chunk of a fake floor sags a few cm
+## with a shake, then tips outward round its far edge and drops, a puff of dust where it was. Returns when it is gone.
+func _chunk_fall(part: Node3D, th: Dictionary, rng: RandomNumberGenerator, depth: float, secs: float) -> float:
+	var g := part.global_transform
+	var mid := g * (part as MeshInstance3D).get_aabb().get_center()
+	var flat := Vector3(mid.x - th.centre.x, 0, mid.z - th.centre.z)
+	var far := clampf(flat.length() / 0.9, 0.0, 1.0)  # (0 = the middle chunk, 1 = a corner)
+	var out := flat.normalized() if flat.length() > 0.05 else Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
+	var axis := Vector3.UP.cross(out).normalized()  # (tips its inner side down, toward the hole)
+	var wait := far * CHUNK_LAG + rng.randf_range(0.0, 0.08)
+	var turn := -rng.randf_range(1.2, 2.4)
+	var spin := Vector3(rng.randf_range(-0.3, 0.3), 1, rng.randf_range(-0.3, 0.3)).normalized()
+	var fall := secs * rng.randf_range(0.9, 1.15)
+	var tw := create_tween()
+	tw.tween_interval(wait)
+	tw.tween_method(func(f: float) -> void:  # sag and shake
+		if is_instance_valid(part):
+			var shake := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * 0.012 * (1.0 - f)
+			part.global_transform = _turned(g, mid, Basis(axis, -0.06 * f)).translated(shake - Vector3.UP * 0.05 * f), 0.0, 1.0, CHUNK_SAG)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(part) and is_instance_valid(get_parent()):
+			Fx.burst(get_parent(), mid, Color(0.42, 0.38, 0.34), 6, 1.6, Vector3.DOWN))
+	tw.tween_method(func(f: float) -> void:  # let go: tips over toward the hole, turns a little, drops
+		if is_instance_valid(part):
+			var b := Basis(spin, 0.6 * f * f) * Basis(axis, -0.06 + turn * f)
+			part.global_transform = _turned(g, mid, b).translated(-Vector3.UP * (0.05 + depth * f * f) - out * 0.1 * f), 0.0, 1.0, fall)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(part):
+			part.hide())
+	return wait + CHUNK_SAG + fall
+
+
+## g turned by b round the point `pivot` (world space).
+static func _turned(g: Transform3D, pivot: Vector3, b: Basis) -> Transform3D:
+	return Transform3D(b, pivot - b * pivot) * g
 
 
 ## (a method, not a lambda: if the dungeon itself is gone first, e.g. in tests, the timer just does nothing)

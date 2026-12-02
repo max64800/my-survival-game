@@ -162,6 +162,9 @@ func _the_ring_knocks_you_flat_in_the_open_even_behind_a_shield() -> void:
 	var atk := _attack("bell_ringer", "ring")
 	var caught: bool = auth.monsters.ring_wave(m.uid, float(atk.ring), _wave(atk, m.uid), float(atk.daze_after))
 	auth.monsters._judge_incoming()
+	check(ps.vitals.health == hp0, "the ring rolls out: it hasn't reached you yet (F1050)")
+	await tree.create_timer(6.0 / MonsterManager.RING_SPEED + 0.2).timeout
+	auth.monsters._judge_incoming()
 	check(caught, "in the open the ring catches you")
 	check(ps.vitals.health < hp0, "a shield doesn't stop a bell's ring (%.0f -> %.0f)" % [hp0, ps.vitals.health])
 	check((player as FakeDwarf).knocked == 1, "knocked flat")
@@ -217,3 +220,23 @@ func _too_far_or_another_floor_is_safe() -> void:
 	player.global_position = real + Vector3.UP * 8.0  # the floor above (the rune halls are 8 m apart)
 	check(not auth.monsters.ring_catches(m, player, 10.0), "on another floor: safe")
 	player.global_position = real
+
+
+## F1050 (owner, Dec 2): "I want to be able to jump over the shockwave": in the air when it reaches you, it rolls under.
+func test_jump_over_the_ring() -> void:
+	await _setup()
+	var m := _spawn("bell_ringer", 6.0)
+	check(m != null, "the Bell-Ringer 6 m away")
+	if m != null:
+		var hp0: float = ps.vitals.health
+		var atk := _attack("bell_ringer", "ring")
+		var feet := player.global_position
+		check(auth.monsters.ring_wave(m.uid, float(atk.ring), _wave(atk, m.uid)), "you stand in its reach")
+		player.global_position = feet + Vector3.UP * 0.7  # (the top of a jump as it arrives)
+		await tree.create_timer(6.0 / MonsterManager.RING_SPEED + 0.2).timeout
+		auth.monsters._judge_incoming()
+		check_eq(ps.vitals.health, hp0, "jumped over it: no harm")
+		check_eq((player as FakeDwarf).knocked, 0, "not knocked flat")
+		player.global_position = feet
+		check(not MonsterManager.ring_jumped(player, feet.y), "on the floor: it would catch you")
+	_teardown()

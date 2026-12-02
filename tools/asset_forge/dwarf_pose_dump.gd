@@ -72,6 +72,8 @@ func _init() -> void:
 			t.origin.x, t.origin.y, t.origin.z]}
 	var j := FileAccess.open(out + ".json", FileAccess.WRITE)
 	j.store_string(JSON.stringify(info))
+	f.close()  # (Godot 4.7: quit() no longer flushes an open file, so the dump came out empty)
+	j.close()
 	print("DUMP_DONE ", out)
 	quit()
 

@@ -4,9 +4,12 @@
 # (hearthbrick_v2.py floor / wall_body, like hearthbrick_v2_ruin.py), then broken: nothing new in the bricks themselves.
 #  floor_crumbling_brick  the brick floor piece (same size and origin) with whole patches of bricks fallen out (dark
 #                         holes), loose mortar crumbs in them and a few bricks sunk and tilted: the clue. It gives way
-#                         under you like the other fake floors (DungeonBuild "floor").
+#                         under you like the other fake floors (DungeonBuild "floor"). (F1044, Dec 2: four see-through
+#                         holes, loose bricks gone all over, many cracks; saved in 9 parts "chunk_0".."chunk_8" (a 3 x 3
+#                         grid, save_parts) so the game drops it piece by piece: DungeonBuild._chunk_fall.)
 #  floor_crumbling_flagstone  Orrin's stone twin (the Broken Bridge, F1036): a Stonehold floor whose middle stone broke
-#                         in four, one quarter fallen through (a see-through hole), cracks, rubble, soil.
+#                         in four, two quarters fallen through, up to three outer stones gone too (see-through holes),
+#                         cracks, rubble, soil. Chunked like the brick one (F1044).
 #  trap_topple_wall       two brick walls stacked (4 m), the top broken off jagged at about 3.5 m, bricks missing, the
 #                         whole thing leaning TOPPLE_LEAN forward on its bottom front edge (the hinge the game tips it
 #                         round: MineTraps "topple"). Stands in a wall line like a wall piece (origin bottom centre).
@@ -87,7 +90,7 @@ def _cut_slabs(R, above=-1.0):
 		x0, x1, y0, y1, z0, z1 = gbox(o)
 		if y0 < above:
 			continue
-		if min(x1 - x0, z1 - z0) < 0.3:   # (crumbs)
+		if not o.get("slab") and min(x1 - x0, z1 - z0) < 0.3:   # (crumbs; a bed already cut round one hole stays a "slab")
 			continue
 		m, role = o.data.materials[0], o.get("role")
 		bpy.data.objects.remove(o)
@@ -98,6 +101,7 @@ def _cut_slabs(R, above=-1.0):
 				K.blk(((p0 + p1) / 2, (y0 + y1) / 2, (q0 + q1) / 2), (p1 - p0, y1 - y0, q1 - q0), m, bevel=0)
 				for n in set(bpy.data.objects) - before:
 					n["role"] = role
+					n["slab"] = True
 
 
 def _split(o, pt, nrm, gap):
@@ -216,66 +220,166 @@ def _settle():
 		bpy.context.view_layer.update()
 
 
+# F1044 (owner, Dec 2: "a lot more holes, a lot more broken", and "a better animation of the floors falling"): every
+# fake floor now has several see-through holes, more cracks and gaps, and is saved as CHUNKS (a 3 x 3 grid, parts
+# "chunk_0".."chunk_8") so the game drops it piece by piece (DungeonBuild._tumble), never as one slab.
+BRICK_HOLES = (   # (cx, cz, rx, rz, see-through R): every R sits between the joists (z -0.42 / 0 / 0.42)
+	(-0.25, 0.21, 0.34, 0.28, (-0.44, -0.06, 0.085, 0.335)),
+	(0.38, -0.21, 0.3, 0.27, (0.2, 0.54, -0.335, -0.085)),
+	(0.4, 0.6, 0.22, 0.17, (0.28, 0.52, 0.5, 0.68)),
+	(-0.45, -0.6, 0.2, 0.16, (-0.56, -0.34, -0.68, -0.52)),
+)
+CHUNK_CUTS = (-0.33, 0.33)
+
+
 def floor_crumbling_brick():
 	"""The brick floor piece (HB.floor: herringbone bricks on a mortar bed, a dark core, bricks again underneath on
-	joists at z -0.42 / 0 / 0.42), broken in its middle: a hole between two joists you see down through, the bricks
-	round it gone, sunk, tipped and burnt dark, soil and crumbs, cracks out to the sides, and two bricks out further
-	(soil in their beds)."""
+	joists at z -0.42 / 0 / 0.42), badly broken: four holes you see down through (between the joists), the bricks round
+	them gone, sunk, tipped and burnt dark, soil and crumbs, many cracks, and loose bricks gone all over (soil in their
+	beds)."""
 	HB.floor()
 	_flat()
 	r = K.rng
 	TOP = 0.244   # (HB.floor: the bricks' tops, h - E)
-	R = (-0.21, 0.21, 0.085, 0.335)   # the see-through hole (clear of the joists)
-	cx, cz, rx, rz = 0.0, 0.21, 0.36, 0.3
 	bricks = [o for o in meshes() if o.get("role") == "brick"]
 	tops = [o for o in bricks if gbox(o)[2] > 0.18]
 	for o in bricks:
 		x0, x1, y0, y1, z0, z1 = gbox(o)
 		mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
-		d = math.hypot((mx - cx) / rx, (mz - cz) / rz)
-		if (o in tops and (d < 1.0 + r.uniform(-0.15, 0.15) or _hits(o, R))) or (o not in tops and _hits(o, R)):
-			if o in tops:
-				tops.remove(o)
-			bpy.data.objects.remove(o)
-	_cut_slabs((cx - rx * 0.85, cx + rx * 0.85, cz - rz * 0.85, cz + rz * 0.85), above=0.18)   # (the pale bed: back to the core)
-	_cut_slabs(R)
+		for cx, cz, rx, rz, R in BRICK_HOLES:
+			d = math.hypot((mx - cx) / rx, (mz - cz) / rz)
+			if (o in tops and (d < 1.0 + r.uniform(-0.15, 0.15) or _hits(o, R))) or (o not in tops and _hits(o, R)):
+				if o in tops:
+					tops.remove(o)
+				bpy.data.objects.remove(o)
+				break
+	for cx, cz, rx, rz, R in BRICK_HOLES:
+		_cut_slabs((cx - rx * 0.85, cx + rx * 0.85, cz - rz * 0.85, cz + rz * 0.85), above=0.18)   # (the pale bed: back to the core)
+		_cut_slabs(R)
 	bed = max(gbox(o)[3] for o in meshes() if o.get("role") == "mortar" and gbox(o)[3] < TOP - 0.01)
-	far = []   # two lone bricks gone further out (soil in their beds)
+
+	def near_hole(mx, mz, f):
+		return min(math.hypot((mx - cx) / rx, (mz - cz) / rz) for cx, cz, rx, rz, R in BRICK_HOLES) < f
+
+	far = []   # loose bricks gone all over (soil in their beds)
 	for o in sorted(tops, key=lambda o: r.random()):
 		x0, x1, y0, y1, z0, z1 = gbox(o)
 		mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
-		if 0.5 < math.hypot(mx - cx, mz - cz) < 0.7 and max(abs(mx), abs(mz)) < 0.6 and all(math.hypot(mx - a, mz - b) > 0.4 for a, b in far):
+		if not near_hole(mx, mz, 1.5) and max(abs(mx), abs(mz)) < 0.65 and all(math.hypot(mx - a, mz - b) > 0.25 for a, b in far):
 			far.append((mx, mz))
 			tops.remove(o)
 			bpy.data.objects.remove(o)
 			_soil(mx, mz, bed, 0.08, r)
 			_crumbs(mx, mz, bed + 0.02, r, 2, HB.m_brick())
-		if len(far) == 2:
+		if len(far) == 9:
 			break
-	for path in _crack_paths(cx, cz, 0.3, 4, 0.66, r):
-		_crack(tops, path, 0.007, bed + 0.001, R)
-	for o in tops:   # round the hole: sunk, tipped toward it, burnt and grimy
+	for cx, cz, rx, rz, R in BRICK_HOLES:
+		for path in _crack_paths(cx, cz, max(rx, rz) * 0.9, 5, 0.66, r):
+			_crack(tops, path, 0.009, bed + 0.001, R)
+	for o in tops:   # round the holes: sunk, tipped toward the nearest, burnt and grimy; the rest grimy here and there
 		x0, x1, y0, y1, z0, z1 = gbox(o)
-		d = math.hypot(((x0 + x1) / 2 - cx) / rx, ((z0 + z1) / 2 - cz) / rz)
-		if d < 1.6:
-			if r.random() < 0.6:
-				_tip_toward(o, cx, cz, r.uniform(5, 10) * (1.7 - d), r.uniform(0.008, 0.016), TOP)
-			if r.random() < 0.45:
+		mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
+		cx, cz, rx, rz, R = min(BRICK_HOLES, key=lambda h: math.hypot((mx - h[0]) / h[2], (mz - h[1]) / h[3]))
+		d = math.hypot((mx - cx) / rx, (mz - cz) / rz)
+		if d < 1.8:
+			if r.random() < 0.75:
+				_tip_toward(o, cx, cz, r.uniform(5, 11) * max(0.4, 1.9 - d), r.uniform(0.008, 0.02), TOP)
+			if r.random() < 0.55:
 				o["dark"] = True
-		elif d < 2.2 and r.random() < 0.15:
-			o["dark"] = True
-	for k in range(11):   # soil and crumbs heaped round the hole's lip and down on the ledge inside it
-		a = 2 * math.pi * k / 11 + r.uniform(-0.2, 0.2)
-		x, z = cx + math.cos(a) * rx * r.uniform(1.0, 1.25), cz + math.sin(a) * rz * r.uniform(1.0, 1.25)
-		_soil(x, z, TOP - 0.004, r.uniform(0.06, 0.1), r)
-		if k % 2:
-			_crumbs(x, z, TOP, r, r.randint(1, 3), HB.m_mortar() if r.random() < 0.6 else HB.m_brick())
-	for k in range(5):
-		a = 2 * math.pi * k / 5 + r.uniform(-0.3, 0.3)
-		x, z = cx + math.cos(a) * 0.2, cz + math.sin(a) * 0.17
-		if not (R[0] < x < R[1] and R[2] < z < R[3]):
-			_crumbs(x, z, bed, r, 2, HB.m_brick())
+		else:
+			if r.random() < 0.3:
+				_tip_toward(o, cx, cz, r.uniform(2, 5), r.uniform(0.003, 0.01), TOP)
+			if r.random() < 0.3:
+				o["dark"] = True
+	for cx, cz, rx, rz, R in BRICK_HOLES:   # soil and crumbs heaped round every hole's lip and on the ledge inside it
+		n = 9 if rx > 0.25 else 6
+		for k in range(n):
+			a = 2 * math.pi * k / n + r.uniform(-0.2, 0.2)
+			x, z = cx + math.cos(a) * rx * r.uniform(1.0, 1.25), cz + math.sin(a) * rz * r.uniform(1.0, 1.25)
+			if max(abs(x), abs(z)) < 0.7:
+				_soil(x, z, TOP - 0.004, r.uniform(0.05, 0.09), r)
+				if k % 2:
+					_crumbs(x, z, TOP, r, r.randint(1, 3), HB.m_mortar() if r.random() < 0.6 else HB.m_brick())
+		for k in range(3):
+			a = 2 * math.pi * k / 3 + r.uniform(-0.3, 0.3)
+			x, z = cx + math.cos(a) * rx * 0.6, cz + math.sin(a) * rz * 0.6
+			if not (R[0] < x < R[1] and R[2] < z < R[3]):
+				_crumbs(x, z, bed, r, 2, HB.m_brick())
 	_settle()
+
+
+def _chunks():
+	"""Cut every part along the chunk grid lines (no gap, no cap: the halves meet exactly, so nothing shimmers) and
+	tag each with the grid cell its middle is in (saved as parts "chunk_<n>")."""
+	import bmesh
+	_flat()
+	for axis in (0, 2):
+		for cut in CHUNK_CUTS:
+			for o in list(meshes()):
+				x0, x1, y0, y1, z0, z1 = gbox(o)
+				lo, hi = (x0, x1) if axis == 0 else (z0, z1)
+				if not (lo < cut - 0.005 and hi > cut + 0.005):
+					continue
+				two = o.copy()
+				two.data = o.data.copy()
+				bpy.context.scene.collection.objects.link(two)
+				co = Vector((cut, 0, 0)) if axis == 0 else Vector((0, -cut, 0))
+				no = Vector((1, 0, 0)) if axis == 0 else Vector((0, -1, 0))
+				for ob, keep_plus in ((o, True), (two, False)):
+					bm = bmesh.new()
+					bm.from_mesh(ob.data)
+					bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no,
+						clear_inner=keep_plus, clear_outer=not keep_plus)
+					bm.to_mesh(ob.data)
+					bm.free()
+				for ob in (o, two):
+					if len(ob.data.polygons) == 0:
+						bpy.data.objects.remove(ob)
+	for o in meshes():
+		x0, x1, y0, y1, z0, z1 = gbox(o)
+		mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
+		col = 0 if mx < CHUNK_CUTS[0] else (2 if mx > CHUNK_CUTS[1] else 1)
+		row = 0 if mz < CHUNK_CUTS[0] else (2 if mz > CHUNK_CUTS[1] else 1)
+		o["part"] = "chunk_%d" % (row * 3 + col)
+
+
+def save_parts(out, tex=512):
+	"""Join by o["part"] and save each as its own mesh part (origin at the model's (0, 0, 0))."""
+	objs = meshes()
+	for o in objs:
+		if not o.data.uv_layers:
+			o.data.uv_layers.new(name="UVMap")
+		bpy.ops.object.select_all(action="DESELECT")
+		o.select_set(True)
+		bpy.context.view_layer.objects.active = o
+		for m in list(o.modifiers):
+			bpy.ops.object.modifier_apply(modifier=m.name)
+	groups = {}
+	for o in objs:
+		groups.setdefault(o.get("part", "chunk_4"), []).append(o)
+	parts = []
+	for part, members in sorted(groups.items()):
+		bpy.ops.object.select_all(action="DESELECT")
+		for o in members:
+			o.select_set(True)
+		bpy.context.view_layer.objects.active = members[0]
+		bpy.ops.object.join()
+		ob = bpy.context.object
+		ob.name = part
+		bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+		parts.append(ob)
+	for img in bpy.data.images:
+		if img.size[0] > tex:
+			img.scale(tex, tex)
+	bpy.ops.object.select_all(action="DESELECT")
+	for o in parts:
+		o.select_set(True)
+	bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_yup=True,
+		export_image_format="JPEG", export_image_quality=85)
+	sys.path.insert(0, str(Path(kit.__file__).resolve().parent))
+	import glb_jpeg_fix
+	glb_jpeg_fix.fix(out)
+	print("PARTS_SAVED %s parts %s" % (out, [o.name for o in parts]))
 
 
 def floor_crumbling_flagstone(w=2.0, h=0.25, dd=2.0):
@@ -305,9 +409,10 @@ def floor_crumbling_flagstone(w=2.0, h=0.25, dd=2.0):
 	sx, sz = r.uniform(-0.05, 0.05), r.uniform(-0.05, 0.05)
 	quads = [(-hx, sx, -hz, sz), (sx, hx, -hz, sz), (-hx, sx, sz, hz), (sx, hx, sz, hz)]
 	gone = r.randrange(4)
+	gone2 = 3 - gone   # (F1044: two quarters fallen through, corner to corner)
 	g = 0.012
 	for k, (a, b_, c, e) in enumerate(quads):
-		if k == gone:
+		if k in (gone, gone2):
 			continue
 		th = (fy1 - fy0) - r.uniform(0.004, 0.01)
 		SV.block(((a + b_) / 2, fy1 - th / 2 - 0.003, (c + e) / 2), (b_ - a - g, th, e - c - g), SV.stone_m(), cut=r.uniform(0.03, 0.045), tilt=0.0, dent=0.014, free="y")
@@ -315,42 +420,68 @@ def floor_crumbling_flagstone(w=2.0, h=0.25, dd=2.0):
 	for o in set(bpy.data.objects) - before:
 		if o.type == "MESH" and o.get("role") != "mortar":
 			o["role"] = "stone"
-	a, b_, c, e = quads[gone]
-	R = (a + 0.06, b_ - 0.06, c + 0.06, e - 0.06)
-	_cut_slabs(R)
-	cx, cz = (a + b_) / 2, (c + e) / 2
 	TOP = fy1 - 0.003
+	holes = [quads[gone], quads[gone2]]
+	outer_stones = [o for o in meshes() if o.get("role") == "stone" and gbox(o)[3] > TOP - 0.05]
+	for o in sorted(outer_stones, key=lambda o: r.random()):   # (F1044) and three whole stones further out fallen through
+		x0_, x1_, y0_, y1_, z0_, z1_ = gbox(o)
+		if min(x1_ - x0_, z1_ - z0_) < 0.22 or max(abs(x0_), abs(x1_), abs(z0_), abs(z1_)) > 1.0:
+			continue
+		if max(abs((x0_ + x1_) / 2), abs((z0_ + z1_) / 2)) < hx + 0.1:
+			continue
+		if any(_hits(o, (h[0] - 0.15, h[1] + 0.15, h[2] - 0.15, h[3] + 0.15)) for h in holes[2:]):
+			continue
+		holes.append((x0_, x1_, z0_, z1_))
+		bpy.data.objects.remove(o)
+		if len(holes) == 5:
+			break
+	for a, b_, c, e in holes:
+		_cut_slabs((a + 0.06, b_ - 0.06, c + 0.06, e - 0.06))
 	tops = [o for o in meshes() if o.get("role") == "stone"]
 	bed = max(gbox(o)[3] for o in meshes() if o.get("role") == "mortar" and gbox(o)[3] < TOP - 0.01)
-	for path in _crack_paths(cx, cz, 0.28, 4, 0.62, r):
-		_crack(tops, path, 0.009, bed + 0.001, R)
-	for o in tops:   # the pieces round the hole: sunk and tipped into it (the other three quarters most)
+	for a, b_, c, e in holes:
+		R = (a + 0.06, b_ - 0.06, c + 0.06, e - 0.06)
+		for path in _crack_paths((a + b_) / 2, (c + e) / 2, max(b_ - a, e - c) * 0.6, 4, 0.62, r):
+			_crack(tops, path, 0.01, bed + 0.001, R)
+	for o in tops:   # the pieces round the holes: sunk and tipped into the nearest (the middle stone's quarters most)
 		x0_, x1_, y0_, y1_, z0_, z1_ = gbox(o)
 		mx, mz = (x0_ + x1_) / 2, (z0_ + z1_) / 2
+		h = min(holes, key=lambda h: math.hypot(mx - (h[0] + h[1]) / 2, mz - (h[2] + h[3]) / 2))
+		cx, cz = (h[0] + h[1]) / 2, (h[2] + h[3]) / 2
 		d = math.hypot(mx - cx, mz - cz)
-		if d < 0.8 and r.random() < 0.6:   # (grimy round the hole)
+		if d < 0.6 and r.random() < 0.65:   # (grimy round the holes)
 			o.data.materials[0] = kit.tex_mat("greystone", "dark")
 		if max(abs(mx), abs(mz)) < hx:
 			_tip_toward(o, cx, cz, r.uniform(7, 11), r.uniform(0.018, 0.03), TOP)
-		elif d < 0.75 and r.random() < 0.5:
-			_tip_toward(o, cx, cz, r.uniform(2, 4), r.uniform(0.004, 0.01), TOP)
-	low = E + jh   # rubble and grit on the bed's ledge round the see-through hole, soil and grit round the lip
-	for k in range(6):
-		t = k / 6 + r.uniform(-0.04, 0.04)
+		elif d < 0.6 and r.random() < 0.7 and max(abs(x0_), abs(x1_), abs(z0_), abs(z1_)) < 0.9:   # (edge stones stay in the 2 m box)
+			_tip_toward(o, cx, cz, r.uniform(3, 7), r.uniform(0.006, 0.016), TOP)
+	low = E + jh   # rubble and grit on the bed's ledge round each see-through hole, soil and grit round the lips
+	for a, b_, c, e in holes:
+		_ledge_rubble(a, b_, c, e, low, r, 6 if (a, b_, c, e) in quads else 4)
+		cx, cz = (a + b_) / 2, (c + e) / 2
+		rr = max(b_ - a, e - c) * 0.5
+		for k in range(7):
+			ang = 2 * math.pi * k / 7 + r.uniform(-0.25, 0.25)
+			x, z = cx + math.cos(ang) * rr * r.uniform(1.05, 1.3), cz + math.sin(ang) * rr * r.uniform(1.05, 1.3)
+			if max(abs(x), abs(z)) < 0.7 and not any(h[0] < x < h[1] and h[2] < z < h[3] for h in holes):
+				_soil(x, z, TOP - 0.004, r.uniform(0.05, 0.1), r)
+				if k % 2:
+					_crumbs(x, z, TOP, r, r.randint(1, 3), SV.stone_m())
+	_settle()
+
+
+def _ledge_rubble(a, b_, c, e, low, r, n):
+	"""n rubble stones on the bed's ledge round the see-through hole (a, b_, c, e)."""
+	for k in range(n):
+		t = k / n + r.uniform(-0.04, 0.04)
 		side = int(t * 4) % 4
 		f = (t * 4) % 1
 		x = (a + 0.03) if side == 0 else (b_ - 0.03) if side == 1 else a + 0.03 + f * (b_ - a - 0.06)
 		z = c + 0.03 + f * (e - c - 0.06) if side < 2 else (c + 0.03) if side == 2 else (e - 0.03)
+		if max(abs(x), abs(z)) > 0.78:   # (only on the bed, never out on the edge band)
+			continue
 		o = kit.gem(K.G((x, low + 0.012, z)), (r.uniform(0.05, 0.08), r.uniform(0.04, 0.06), r.uniform(0.03, 0.045)), kit.tex_mat("greystone", "dark"), seed=r.randint(1, 9999))
 		o["role"] = "rubble"
-	for k in range(9):
-		ang = 2 * math.pi * k / 9 + r.uniform(-0.25, 0.25)
-		x, z = cx + math.cos(ang) * r.uniform(0.3, 0.42), cz + math.sin(ang) * r.uniform(0.3, 0.42)
-		if max(abs(x), abs(z)) < 0.7:
-			_soil(x, z, TOP - 0.004, r.uniform(0.06, 0.11), r)
-			if k % 2:
-				_crumbs(x, z, TOP, r, r.randint(1, 3), SV.stone_m())
-	_settle()
 
 
 # ================= the toppling wall =================
@@ -791,6 +922,7 @@ MODELS = {"floor_crumbling_brick": floor_crumbling_brick, "floor_crumbling_flags
 	"trap_push_wall_brick": trap_push_wall_brick}
 HEARTHBRICK = {"floor_crumbling_brick", "trap_topple_wall", "trap_push_wall_brick"}
 TWO_PARTS = {"trap_push_wall_brick"}   # (saved as "frame" + "block")
+CHUNKED = {"floor_crumbling_brick", "floor_crumbling_flagstone"}   # (saved as "chunk_0".."chunk_8", F1044)
 
 if __name__ == "__main__":
 	args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -805,6 +937,16 @@ if __name__ == "__main__":
 			sys.modules["night_materials"]._cm.clear()
 		try:
 			MODELS[name]()
+			if name in CHUNKED:   # (F1044: saved in 9 chunks the game drops one by one; the preview from a spare copy)
+				if name in HEARTHBRICK:
+					HB.split_big_faces()
+					HBW.paint()
+				_chunks()
+				save_parts(str(outdir / f"{name}.glb"), 512 if name in HEARTHBRICK else 256)
+				import tempfile
+				kit.save(str(Path(tempfile.gettempdir()) / f"_{name}_preview.glb"), str(jdir / f"{name}.png"), recenter=False, tex_size=256)
+				print(f"MODEL_OK {name}")
+				continue
 			if name in HEARTHBRICK:
 				HB.split_big_faces()
 				HBW.paint()

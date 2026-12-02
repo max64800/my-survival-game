@@ -140,7 +140,7 @@ func test_the_reused_traps() -> void:
 	check_eq(count.call("dungeon/trap_tripwire_wall_stone.glb"), 2, "two dart walls (Hall of Pillars, Rune Gallery)")
 	check_eq(count.call("dungeon/tripwire_iron.glb"), 1, "one tripwire (Hall of Pillars)")
 	check_eq(count.call("dungeon/trap_dart_plate.glb"), 1, "one dart plate (Rune Gallery)")
-	check_eq(count.call("dungeon/trap_spear_wall.glb"), 4, "two spear gates (Bell Run, F1038)")
+	check_eq(count.call("dungeon/trap_spear_wall_long.glb"), 4, "two spear gates (Bell Run, F1038), long stakes (F1048)")
 	check_eq(count.call("dungeon/trap_chest_spikes_stone.glb"), 1, "the spike-hole chest behind the boulder")
 	check_eq(count.call("dungeon/wall_cracked_stone.glb"), 1, "the cracked wall to the Carvers' Vault")
 	check(count.call("dungeon/trap_drip_fat.glb") + count.call("dungeon/trap_drip_thin.glb") + count.call("dungeon/trap_drip_cluster.glb") >= 3,
@@ -199,7 +199,7 @@ func test_walk_up_every_stair() -> void:
 
 
 ## A monster that saw you follows you up each flight (the Barrows' lesson: "they can't climb the stairs").
-func _follows(kind: String, from: Vector3, room: String, to: Vector3) -> void:
+func _follows(kind: String, from: Vector3, room: String, to: Vector3, close := 3.2) -> void:
 	var r := _rig()
 	var d: Dictionary = r.d
 	var mgr: MonsterManager = r.auth.monsters
@@ -218,9 +218,10 @@ func _follows(kind: String, from: Vector3, room: String, to: Vector3) -> void:
 		await tree.physics_frame
 		var gap: Vector3 = r.player.global_position - m.global_position
 		best = minf(best, Vector2(gap.x, gap.z).length())
-		if best < 3.2:
+		if best < close:
 			break
-	check(best < 3.2, "a %s from %s reaches you at %s (closest %.1f m)" % [kind, room, to, best])
+	check(best < close, "a %s from %s reaches you at %s (closest %.1f m, it ended at %s)" % [kind, room, to, best,
+		DungeonMap.to_local(d, m.global_position)])
 	r.root.free()
 
 
@@ -316,7 +317,7 @@ func test_only_the_pit_and_the_chasm_kill() -> void:
 ## dodge along: the Bell Run, the Cells Way, the solid edge round the Hall of Echoes' pit.
 func test_spear_gates_and_bear_jaws() -> void:
 	var props: Array = DungeonBuild.load_plan(ID).props
-	var spears: Array = props.filter(func(p): return String(p.model) == "dungeon/trap_spear_wall.glb")
+	var spears: Array = props.filter(func(p): return String(p.model) == "dungeon/trap_spear_wall_long.glb")
 	check_eq(spears.size(), 4, "two spear gates (a wall on each side)")
 	for x: float in [13.0, 15.0]:
 		var gate: Array = spears.filter(func(p): return is_equal_approx(float(p.pos[0]), x))
@@ -324,6 +325,8 @@ func test_spear_gates_and_bear_jaws() -> void:
 		if gate.size() == 2:
 			check(absf(float(gate[0].pos[2]) - float(gate[1].pos[2])) > 3.5, "they face each other across the run")
 			check_eq(float(gate[0].get("phase", 0.0)), float(gate[1].get("phase", 0.0)), "both sides stab together")
+			var reach := MineTraps.spear_reach({model = "dungeon/trap_spear_wall_long.glb"}) + 0.35
+			check(2.0 * reach > absf(float(gate[0].pos[2]) - float(gate[1].pos[2])), "the long stakes (F1048) leave no safe strip in the middle")
 	var jaws: Array = props.filter(func(p): return String(p.model) == "dungeon/trap_bear_jaws.glb")
 	check(jaws.size() >= 6, "bear jaws in Orrin (%d)" % jaws.size())
 	var where := {}
@@ -498,7 +501,7 @@ func test_mine_the_fallen_bell_for_copper() -> void:
 	(r.player as Node3D).global_position = at + (DungeonMap.to_world(d, Vector3(13.0, H, 66.0)) - at).normalized() * 1.6
 	for i in MineTraps.BELL_HITS - 1:
 		db.request_hit(1, id)
-	check(_copper(r.auth) >= MineTraps.BELL_HITS - 1, "copper ore with every hit (%d)" % _copper(r.auth))
+	check(_copper(r.auth) >= MineTraps.BELL_HITS - 1, "copper bars with every hit (F1047) (%d)" % _copper(r.auth))
 	check(db.mine.bell_left(id), "still there before the last hit")
 	db.request_hit(1, id)
 	check(not db.mine.bell_left(id), "mined away")
@@ -514,7 +517,7 @@ func test_mine_the_fallen_bell_for_copper() -> void:
 func _copper(auth: GameAuthority) -> int:
 	var n := 0
 	for dr in auth.drops_root.get_children():
-		if String(dr.get("item_id")) == "copper_ore":
+		if String(dr.get("item_id")) == "copper_ingot":
 			n += int(dr.get("count"))
 	return n
 
@@ -621,3 +624,33 @@ func test_the_temple_look() -> void:
 	for c in plan.creatures:
 		if String(c.kind) in ["rune_caller", "rune_elder", "bell_ringer"]:
 			check_eq(String(c.model), "creatures/%s.glb" % String(c.kind), "%s uses its own model" % String(c.kind))
+
+
+## F572 🔁 (owner, Dec 2, 5th time: "they don't go out of their room when I'm standing in the room where there's a lot
+## of fallen floors"): a woken skeleton next door walks into the Hall of Echoes and reaches you, on its edge or on the
+## crumbling floor (_follows above).
+func test_a_skeleton_follows_you_onto_the_echo_edge() -> void:
+	await _follows("lost_miner", Vector3(31.0, DungeonMap.RUNE, 27.0), "carvers_workshop", Vector3(18.0, DungeonMap.RUNE + 0.3, 21.0))
+
+
+func test_a_skeleton_follows_you_onto_the_crumbling_floor() -> void:
+	await _follows("lost_miner", Vector3(31.0, DungeonMap.RUNE, 27.0), "carvers_workshop", Vector3(19.0, DungeonMap.RUNE + 0.3, 15.0))
+
+
+func test_a_skeleton_follows_you_from_the_sanctum() -> void:
+	await _follows("lost_miner", Vector3(7.0, DungeonMap.RUNE, 17.0), "acolytes_sanctum", Vector3(24.0, DungeonMap.RUNE + 0.3, 11.0))
+
+
+func test_a_bone_rot_follows_you_from_the_cells() -> void:
+	await _follows("tunnel_rat", Vector3(21.0, DungeonMap.RUNE, 33.0), "cells_way", Vector3(16.0, DungeonMap.RUNE + 0.3, 14.0))
+
+
+## (a Rune Caller shoots from afar: it only has to come into the hall, near enough to see and hit you)
+func test_a_rune_caller_follows_you_from_the_gallery() -> void:
+	await _follows("rune_caller", Vector3(22.0, DungeonMap.RUNE, 38.4), "rune_gallery", Vector3(16.0, DungeonMap.RUNE + 0.3, 14.0), 9.0)
+
+
+func test_a_rune_caller_follows_you_from_the_sanctum() -> void:
+	await _follows("rune_caller", Vector3(8.0, DungeonMap.RUNE, 13.4), "acolytes_sanctum", Vector3(24.0, DungeonMap.RUNE + 0.3, 20.0), 9.0)
+
+

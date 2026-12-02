@@ -47,7 +47,7 @@ func show_extras(v: Vitals, stun: StunMeter) -> void:
 			if l > left:
 				left = l
 				full = maxf(l, float(e.get("full", l)))
-	_extra("heal", left > 0.0, left / maxf(full, 0.01), "%d" % ceili(left))
+	_extra("heal", left > 0.0, left / maxf(full, 0.01), "")  # (F1049, owner Dec 2: no seconds, only the emptying ring like the buffs)
 	var f := stun.fraction() if stun else 0.0
 	_extra("stun", f > 0.0, f, "")
 

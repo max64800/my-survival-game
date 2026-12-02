@@ -275,7 +275,7 @@ for g, side, line, along, rot, key in rock_edges:
 				prop("dungeon/trap_topple_wall.glb", x, y, z, yaw, role="trap",
 					label="Leaning wall (cracked, bricks missing: it falls on you)")
 		elif r == 0 and (g, side, line, along) in SPEARS:
-			prop("dungeon/trap_spear_wall.glb", x, y, z, yaw, role="trap", label="Rows of holes (a rusty tip shows)",
+			prop("dungeon/trap_spear_wall_long.glb", x, y, z, yaw, role="trap", label="Rows of holes (a rusty tip shows)",
 				phase=SPEARS[(g, side, line, along)])
 		else:
 			wall_piece(x, y, z, rot, r == rows - 1 and rows >= 2, g)
@@ -416,6 +416,9 @@ for x in range(int(PIT[1]), int(PIT[3]), 2):
 		prop("dungeon/trap_spikes.glb", x + 1.0, PIT[5], z + 1.0, rng.choice([0, 90, 180, 270]), role="trap",
 			label="The pit: spikes at the bottom (falling in kills)" if (x, z) == (16, 12) else "")
 creature("rune_caller", 15.0, 11.0, 60.0, floor=R)
+# F1045 (owner, Dec 2: "put more ranged skeletons in that room, another 2 or 3"): three more on the other corners.
+for x, z, yaw in [(25.0, 11.0, 300.0), (25.0, 21.0, 220.0), (15.0, 21.0, 140.0)]:
+	creature("rune_caller", x, z, yaw, floor=R)
 
 # 10 Acolyte's Sanctum: the Rune Elder and two Rune Callers.
 creature("rune_elder", 6.4, 16.0, 90.0, floor=R)
@@ -451,7 +454,7 @@ BELL_R = 0.899   # dungeon_orrin.py BELL_R: it rolls round this height
 BELL_DROP = 5.0
 prop("dungeon/trap_roll_bell.glb", 22.6, H + BELL_DROP, 66.0, 270.0, role="trap", label="Old bell up in the belfry (it drops and rolls down the run)",
 	path=[[22.6, H + BELL_DROP, 66.0], [22.6, H, 66.0], [14.6, H, 66.0]], lane=[15.0, 64.0, 19.5, 68.0], spaces=["bell_run"],
-	roll=BELL_R, hit=2.0, drop=BELL_DROP, ore="copper_ore")
+	roll=BELL_R, hit=2.0, drop=BELL_DROP, ore="copper_ingot")
 # the two rotten beams it sits on (across the shaft, their ends in the rock): their tops touch its lip 0.6 m either side
 BEAM_TOP = H + BELL_DROP + BELL_R - (BELL_R ** 2 - 0.6 ** 2) ** 0.5
 for bx in (22.0, 23.2):
