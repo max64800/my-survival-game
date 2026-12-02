@@ -419,6 +419,39 @@ def fist(c, m, grip=True):
 	B((0.2, 0.12, 0.09), (x + (0.1 if grip else -0.1), y - 0.08, z + 0.15), m, bevel=0.035)
 
 
+def king_shells(P, scale=0.9, depth=0.34):
+	"""The king, carved the way the face was (owner Dec 2): ChatGPT's front and back pictures of the statue
+	(tools/art/cut_kingdom_sheets.py king_views) pushed out of the stone by their grey pictures, then each row bent round
+	a post as wide as the king is at that height, so every slice is round: the front picture makes the front half, the
+	back picture the back half, and they meet at his sides. A plain stone core fills in behind."""
+	Hm = 4.45 * scale
+	hws = {}
+	for view in ("front", "back"):
+		Hh = _height(f"king_{view}")
+		ih, iw = Hh.shape
+		w = Hm * iw / ih
+		cols = np.arange(iw)
+		hw = np.array([np.abs(cols[row > 0.02] - iw / 2).max() if (row > 0.02).any() else 0.0 for row in Hh]) * w / iw
+		k = max(3, ih // 40)  # smooth the width up the statue so the slices change gently
+		hw = np.convolve(np.pad(hw, k, mode="edge"), np.ones(2 * k + 1) / (2 * k + 1), "valid")
+		hws[view] = (np.maximum(hw, 0.05), ih, w)
+	hf, ih_f, _ = hws["front"]
+	rad = lambda zl: 0.64 * hf[int(min(max((zl / Hm + 0.5) * (ih_f - 1), 0), ih_f - 1))]  # noqa: E731
+	for view, sgn in (("front", -1), ("back", 1)):
+		hw, ih, w = hws[view]
+		o = relief(f"king_{view}", 0, P + Hm / 2, w, Hm, 0.0, depth, cut=True, per_m=60, cap=240, ratio=0.5)
+		for v in o.data.vertices:
+			x, y, z = v.co
+			row = int(min(max((z / Hm + 0.5) * (ih - 1), 0), ih - 1))
+			t = max(-1.0, min(1.0, x / hw[row])) * math.pi / 2
+			R = rad(z) - y
+			v.co = (-sgn * R * math.sin(t), sgn * R * math.cos(t), z)
+	# the stone core behind the carving
+	n = 40
+	loft([oval(0, 0, P + Hm * (i / n), max(0.05, rad(Hm * (i / n - 0.5)) - 0.04), max(0.05, rad(Hm * (i / n - 0.5)) - 0.04), n=28)
+		for i in range(1, n)], MS("b"))
+
+
 def kd_king_statue():
 	"""Round 2 (owner Dec 2: 'statues blocky and not correct'): the concept's stone king. A long robe with gold-inlaid
 	folds, a belt with a knot buckle, broad shoulder plates, both fists stacked on a great hammer standing head-down on
@@ -430,6 +463,12 @@ def kd_king_statue():
 	for s_ in (-1, 1):
 		relief("knot_tall", s_ * 0.85, 0.79, 0.34, 0.75, -1.2, 0.05)
 	B((2.8, 2.6, 0.2), (0, 0, P - 0.1), MS("moss"), bevel=0.04)
+	if (SHEETS / "king_front_h.png").exists():
+		# Round 6 (owner Dec 2: "use the same thing we used for the face for the entire statue"): the whole king is
+		# carved from ChatGPT's front and back pictures, wrapped round, like the face was. (A full picture-to-3D
+		# carving was tried first: Play-Doh, as the model rules warn.)
+		king_shells(P)
+		return
 	yc = 0.15
 
 	def rr(z):

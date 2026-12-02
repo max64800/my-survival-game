@@ -139,7 +139,35 @@ def face():
 	save("kingface", c, d, oval.astype(float), strength=4.0)
 
 
+def king_views():
+	"""The king statue, front and back (owner Dec 2: carve the whole statue the way the face was carved). Each sheet:
+	the painting | its grey picture. Cropped to the statue (feet = bottom row), height = the grey picture."""
+	for view in ("front", "back"):
+		src = SRC / f"sheet_king_{view}.png"
+		if not src.exists():
+			continue
+		img = np.asarray(Image.open(src).convert("RGB")).astype(float)
+		w = img.shape[1] // 2
+		col, grey = img[:, :w], img[:, w:2 * w].mean(axis=2)
+		bg = np.median(col[:12, :12].reshape(-1, 3), axis=0)
+		m = (np.abs(col - bg).sum(axis=2) > 28) | (np.abs(grey - np.median(grey[:12, :12])) > 10)
+		m = nd.binary_fill_holes(nd.binary_opening(nd.binary_closing(m, iterations=3), iterations=2))
+		lab, n = nd.label(m)
+		if n > 1:
+			m = lab == (1 + int(np.argmax(nd.sum(m, lab, range(1, n + 1)))))
+		ys, xs = np.where(m)
+		y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+		c, g, mm = col[y0:y1, x0:x1], grey[y0:y1, x0:x1], m[y0:y1, x0:x1]
+		g = nd.gaussian_filter(g, 1.3)
+		lo, hi = np.percentile(g[mm], 3), np.percentile(g[mm], 99)
+		h = np.clip((g - lo) / max(1e-6, hi - lo), 0, 1)
+		# the edge of the outline rounds down to nothing (the rim folds into the body, no step)
+		edge = np.clip(nd.distance_transform_edt(mm) / 14.0, 0, 1)
+		save(f"king_{view}", c, np.clip(0.08 + 0.92 * h * edge, 0, 1), mm.astype(float), strength=4.0)
+
+
 if __name__ == "__main__":
 	knots()
 	stones()
 	face()
+	king_views()
