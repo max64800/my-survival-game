@@ -127,13 +127,27 @@ func _run() -> void:
 	hud.set_map_open(true)
 	await _wait(0.5)
 	var mp: MapPanel = hud.map_panel
-	var ov: Control = mp._overlay
-	var scale := ov.size / float(MapData.page_size(mp._biome))
-	get_viewport().warp_mouse(ov.get_global_transform_with_canvas() * (Vector2(mp.data.to_pixel(s0.pos, mp._biome)) * scale))
+	var v: MapView = mp.view
+	get_viewport().warp_mouse(v.get_global_transform_with_canvas() * v.to_view(Vector2(mp.data.to_pixel(s0.pos, mp._biome)) + Vector2.ONE * 0.5))
 	await _wait(0.3)
-	ov.queue_redraw()
+	v.refresh()
 	print("BEACONCHECK map shows %d places" % mp._places_seen().size())
 	await _shot("map")
+	# F1127: close up, and next to a ladder shaft (its top and foot drawn in as if walked past)
+	var cave: CaveMaker = GameAuthority.instance.world.maker
+	if not cave.shafts.is_empty():
+		var sh: Dictionary = cave.shafts[0]
+		for p in [sh.top, sh.bottom]:
+			hud.map_data.reveal(p, GameAuthority.instance.world.sdf_at)
+		mp._biome = CaveMaker.biome_at(sh.top)  # (the shaft may be in the other biome: show its page)
+		v.show_map(hud.map_data, mp._biome, dwarf.global_position, 0.0, [])
+		mp.show_floor(MapData.floor_of((sh.top as Vector3).y))
+		v.center = Vector2(mp.data.to_pixel(sh.top, mp._biome))
+		print("BEACONCHECK ladder shaft top %s foot %s" % [sh.top, sh.bottom])
+	v.zoom = 7.0
+	v.refresh()
+	await _wait(0.3)
+	await _shot("map_close")
 	print("BEACONCHECK done")
 	get_tree().quit()
 

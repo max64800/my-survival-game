@@ -50,3 +50,64 @@ func test_climbing_leaves_markers() -> void:
 ## Colors are stored with 8 bits, so compare with a little room.
 func _same(a: Color, b: Color) -> bool:
 	return absf(a.r - b.r) < 0.01 and absf(a.g - b.g) < 0.01 and absf(a.b - b.b) < 0.01 and absf(a.a - b.a) < 0.01
+
+
+## F1127: an old save (only the Mossy "pages" list, no Jungle pages, old ▲/▼ marks) still loads into the new map.
+func test_old_save_still_loads() -> void:
+	var m := MapData.new()
+	var sdf := func(_p: Vector3) -> float: return 1.0
+	m.reveal(Vector3(10, -50, 10), sdf)
+	m.reveal(Vector3(12, -30, 10), sdf)
+	var old := m.to_data()
+	for k in old.keys():
+		if String(k).begins_with("pages_"):
+			old.erase(k)  # (saves from before the Jungle had no Jungle pages)
+	var back := MapData.new()
+	back.load_data(old)
+	check(back.seen_fraction(MapData.floor_of(-30.0)) > 0.0, "the Mossy page came back")
+	check_eq(back.seen_fraction(MapData.floor_of(-30.0), "fungal"), 0.0, "the Jungle page starts empty")
+	check_eq(back.markers.size(), 2, "the climb marks came back")
+	var v := MapView.new()
+	v.size = Vector2(640, 540)
+	v.show_map(back, "mossy", Vector3(12, -30, 10), 0.0, [])
+	check_eq(v.focus, MapData.floor_of(-30.0), "the map opens on the depth you stand on")
+	v.free()
+
+
+## F1127: scroll zoom stays between "whole page" and close-up; dragging never loses the page.
+func test_zoom_and_drag_limits() -> void:
+	var m := MapData.new()
+	var v := MapView.new()
+	v.size = Vector2(640, 540)
+	v.show_map(m, "mossy", Vector3(0, -30, 0), 0.0, [])
+	var page := v.page_m()
+	check(absf(v.center.x - page * 0.5) < 1.5, "opens centred on you")
+	for i in 60:
+		v.zoom_at(MapView.ZOOM_STEP, Vector2(100, 100))
+	check_eq(v.zoom, MapView.ZOOM_MAX, "can't zoom in past the close-up")
+	for i in 60:
+		v.zoom_at(1.0 / MapView.ZOOM_STEP, Vector2(320, 270))
+	check(page * v.zoom <= 540.0 + 0.1, "zoomed all the way out, the whole page fits")
+	check(page * v.zoom >= 540.0 * MapView.MIN_FILL - 0.1, "but it doesn't shrink to a dot")
+	v.zoom = 4.0
+	v.center = Vector2(page * 0.5, page * 0.5)
+	var spot := v.to_page(Vector2(100, 400))
+	v.zoom_at(MapView.ZOOM_STEP, Vector2(100, 400))
+	check(v.to_page(Vector2(100, 400)).distance_to(spot) < 0.01, "zoom keeps the spot under the mouse still")
+	v.pan_by(Vector2(100000, -100000))
+	check_eq(v.center, Vector2(0, page), "dragging stops at the page's edge")
+	check(v.to_view(v.to_page(Vector2(50, 60))).is_equal_approx(Vector2(50, 60)), "view <-> page round trip")
+	v.free()
+
+
+## F1127: ladder shafts show as ▼ at the top and ▲ at the foot, only where the map is drawn in.
+func test_ladders_show_once_seen() -> void:
+	var m := MapData.new()
+	var v := MapView.new()
+	v.size = Vector2(640, 540)
+	v.show_map(m, "mossy", Vector3(0, -30, 0), 0.0, [])
+	check(not v.seen(Vector3(5, -30, 5), MapData.floor_of(-30.0)), "nothing seen yet")
+	m.reveal(Vector3(5, -30, 5), func(_p: Vector3) -> float: return 1.0)
+	check(v.seen(Vector3(5, -30, 5), MapData.floor_of(-30.0)), "seen after walking there")
+	check(not v.seen(Vector3(5, -30, 5), MapData.floor_of(-30.0) + 1), "another depth's page is not")
+	v.free()
