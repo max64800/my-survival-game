@@ -115,7 +115,6 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [x] ~~**F1041. The boss bar sat on the compass, and a sliver of health stayed after the Bell-Ringer died.**~~ *From: you (PC, Dec 1). Said: 1×* — Dec 1 (Barrows 2nd round chat): the bar now sits under the compass (BossBar._init), and a dead creature's health is 0 (Monster.die_visual). Test: test_the_boss_bar_follows_its_boss.
 
 **Dec 2 play test: Vigil of Orrin Stonejaw, 2nd round (owner, 4 pictures):**
-- [ ] **F1042. The 3rd player look: his braids hang behind him and poke through his body** (picture: two long grey braids sticking out of his back). *From: you (PC, Dec 2). Said: 1×* Dec 2 (Orrin 2nd round chat): not fixed yet, handed to its own chat (the braid needs a model round). 🛠 in progress (Old Sly braids chat, Dec 2)
 - 🔁 F1041 (sliver of boss health after the kill, picture 4) and 🔁 F572 (Orrin skeletons don't leave their room while you stand in the fake-floor room): see "Things that keep coming back".
 
 **Dec 2 play test: Emberdeep Forge (dungeon 10), 1st round (owner, 10 pictures):**
@@ -125,7 +124,6 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1073. Doors need metal bands on both sides** (picture 10: plain planks on one side). *From: you (PC, Dec 2). Said: 1×* (left for the Emberdeep looks chat) 🛠 in progress (Emberdeep looks chat, Dec 2)
 - 🔁 F1041 again (3rd time): the Forge Foreman's boss bar keeps a sliver after the kill (pictures 8-10). Left to the Orrin 2nd round chat, which has it.
 
-- [ ] **F1075. The 4th player look: his beard pokes through his body all the way to the back** (like the 3rd look, F1042). *From: you (PC, Dec 2). Said: 1×* 🛠 in progress (Old Sly braids chat, Dec 2: same cause as F1042, the helmet's hat hair is face 1's head on every face)
 **Dec 2 play test: The Hammerfall Works (dungeon 11), 1st round (owner, 7 pictures):** 🛠 Dec 2 (Hammerfall 2nd chat): F1078, F1083, F1084, F1086-F1091, F1093-F1096 done and moved to FEEDBACK-done.md. Left: F1076 (other stone/brick dungeons), F1077, F1079, F1080, F1081, F1082 (model items: an art chat), F1085 + F1092 wait for your look.
 - [ ] **F1076. Stone and brick dungeons: small skeletons come in bigger packs (8-10)**; now they're too easy with good gear. *From: you (PC, Dec 2). Said: 1×* **Done in Hammerfall (Dec 2):** 6 rooms now hold packs of 8-9 Bone Rots. The other stone/brick dungeons are still left.
 - [ ] **F1077. Hammerfall's swinging anvils (Gatehouse Tunnel): a much better anvil look, and not all in one straight line** (picture 2; same ask as F1068 for Emberdeep). *From: you (PC, Dec 2). Said: 1×* **Half done (Dec 2):** a new model, trap_swing_anvil_side, hangs 1 m off the middle, so the 4 anvils sit left, right, left, right (no straight line). The better anvil look is still left.

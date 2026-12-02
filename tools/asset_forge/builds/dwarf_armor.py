@@ -8,7 +8,7 @@
 # with metal plates riveted on top of the leather (plate_shell: plates follow the leather, with gaps between them, a
 # rim and a slight dome), about 1 cm bulkier, shoulder guards a third bigger, fatter fleece. A new metal set = a new
 # SETS entry (plate colours, plate picture, rivet colours); every shape comes from the hide pieces.
-# fast: plain colours, no painting (shape checks). review=<pic.png>: photos of the dwarf wearing the set (arms down).
+# fast: plain colours, no painting (shape checks). face=<face>: only that face's hat hair (see FACE). review=<pic.png>: photos of the dwarf wearing the set (arms down).
 #
 # How it fits him: the finished body (assets/characters/dwarf/dwarf_body.glb, with its skeleton) is loaded, and each
 # piece is sculpted as a shell a set distance off his real surface (like a mould taken from him): the helmet over the
@@ -51,7 +51,11 @@ ARGS = sys.argv[sys.argv.index("--") + 1:]
 SET, OUT = ARGS[0], ARGS[1]
 FAST = "fast" in ARGS[2:]
 REVIEW = next((a[7:] for a in ARGS[2:] if a.startswith("review=")), None)
-BODY = ROOT / "assets" / "characters" / "dwarf" / "dwarf_body.glb"
+# face=<face> (F1042/F1075, Dec 2): build ONLY the hat hair, from that face's own head and skeleton (the helmet swaps it
+# in for his head; face 1's copy on the other faces had braids with no bones: stretched bars out of his back). Every
+# set's cap squeezes the hair the same way, so one file per face: <out.glb> = armor_cap_hair_<face>.glb.
+FACE = next((a[5:] for a in ARGS[2:] if a.startswith("face=")), None)
+BODY = ROOT / "assets" / "characters" / "dwarf" / (f"dwarf_body_{FACE}.glb" if FACE else "dwarf_body.glb")
 R = random.Random(23)
 T0 = time.time()
 
@@ -1608,6 +1612,20 @@ def build_legs():
 		PIECES.append((br, "legs", RIVET, None, None))
 
 
+if FACE:  # (only the hat hair: export it with this face's skeleton and stop)
+	capped_head()
+	HAIR = BODYM.pop("armor_head_hair")
+	for o in list(BODYM.values()):
+		bpy.data.objects.remove(o, do_unlink=True)
+	bpy.ops.object.select_all(action="DESELECT")
+	ARM.select_set(True)
+	HAIR.data.materials.clear()
+	HAIR.data.materials.append(ck.color("body_head_paint", (0.6, 0.35, 0.2)))
+	HAIR.select_set(True)
+	bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_yup=True, export_skins=True,
+		export_animations=False, export_apply=False)
+	log("HAT_HAIR_DONE", FACE, OUT, len(HAIR.data.polygons))
+	sys.exit(0)
 log("building the", SET, "set")
 build_helmet()
 HAIR = BODYM.pop("armor_head_hair")

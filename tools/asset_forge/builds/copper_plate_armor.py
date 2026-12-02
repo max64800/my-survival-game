@@ -4,7 +4,7 @@
 # shows under the armpits and at the neck; the shoulders, helmet and back need a way better texture".
 #
 #   blender --background --factory-startup --python tools/asset_forge/builds/copper_plate_armor.py -- <out.glb>
-#       [review=<pic.png>] [angle=55] [metal=copper|bronze] [trim=black|gold]
+#       [review=<pic.png>] [angle=55] [metal=copper|bronze] [trim=black|gold] [face=<face>: only its hat hair]
 #
 # ONE recipe for every plate set (F914): metal=bronze (Nov 27, owner's picks) builds the SAME shapes with smooth
 # bronze (tools/art/make_bronze_plate.py: finer, half-deep dents, more shine), dark green patina edges, bands and
@@ -59,6 +59,10 @@ ENGRAVE = BRONZE or IRON  # (engraved bands: bronze (and the king's tarnished br
 ENG_W, ENG_GAP = 0.026, 0.004  # carved band width, gap inside the raised edge (metres; round 3: 2.2 -> 2.6 cm, bolder)
 ENG_BAND_MAX = 0.034  # (the tallest engraved strip on a band: collar, brow band, forearm bands)
 BODY = ROOT / "assets" / "characters" / "dwarf" / "dwarf_body.glb"
+# face=<face> (F1042/F1075, Dec 2): build ONLY the hat hair for that face: its own cap hair (dwarf_armor.py face=<face>)
+# tucked under this helmet and plates the same way as face 1's, exported with that face's skeleton. <out.glb> =
+# hathair/armor_<metal>_plate_hair_<face>.glb (DwarfRig._wear_built_armor picks it for that face).
+FACE = OPT.get("face")
 TEXD = ROOT / "assets" / "textures" / "armor"
 TILE = 0.22  # metres of armour one hammered picture covers (~1.1 cm dents; round 14, owner picked "fine dents"
 # like the picture: 0.32 = 1.6 cm dents read as snake scales)
@@ -1191,7 +1195,7 @@ log("leather undercoat from the shirt")
 
 # ================================================================ THE HELMET (rest pose, Head bone)
 before = set(bpy.context.scene.objects)
-bpy.ops.import_scene.gltf(filepath=str(ROOT / "assets" / "characters" / "dwarf" / "armor_copper.glb"))
+bpy.ops.import_scene.gltf(filepath=str(ROOT / "assets" / "characters" / "dwarf" / (f"hathair/armor_cap_hair_{FACE}.glb" if FACE else "armor_copper.glb")))
 HAIR = None
 for o in set(bpy.context.scene.objects) - before:
 	if o.type == "MESH" and o.name.startswith("armor_head_hair") and HAIR is None:
@@ -1588,6 +1592,25 @@ bm_.to_mesh(HAIR.data)
 bm_.free()
 HAIR.data.update()
 log("back hair below the helmet edge removed: points", len(cut))
+if FACE:  # (only the hat hair: onto this face's own skeleton, exported, stop)
+	before = set(bpy.context.scene.objects)
+	bpy.ops.import_scene.gltf(filepath=str(ROOT / "assets" / "characters" / "dwarf" / f"dwarf_body_{FACE}.glb"))
+	ARMF = next(o for o in set(bpy.context.scene.objects) - before if o.type == "ARMATURE")
+	for o in set(bpy.context.scene.objects) - before - {ARMF}:
+		bpy.data.objects.remove(o, do_unlink=True)
+	HAIR.parent = ARMF
+	HAIR.matrix_parent_inverse = ARMF.matrix_world.inverted()
+	HAIR.modifiers.new("skeleton", "ARMATURE").object = ARMF
+	HAIR.data.materials.clear()
+	HAIR.data.materials.append(material("body_head_paint", (0.6, 0.35, 0.2), 0, 0.8))
+	HAIR.data.validate(clean_customdata=False)
+	bpy.ops.object.select_all(action="DESELECT")
+	ARMF.select_set(True)
+	HAIR.select_set(True)
+	bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_yup=True, export_skins=True,
+		export_animations=False, export_apply=False)
+	log("HAT_HAIR_DONE", FACE, METAL, OUT, len(HAIR.data.polygons))
+	sys.exit(0)
 for o in [o_ for o_ in (HM, HBD, HR, HN, HNS) if o_ is not None]:
 	for vg in list(o.vertex_groups):
 		o.vertex_groups.remove(vg)

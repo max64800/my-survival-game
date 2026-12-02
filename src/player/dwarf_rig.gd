@@ -535,6 +535,10 @@ func _bind_to_skeleton(mi: MeshInstance3D) -> void:
 			var bname := String(mi.skin.get_bind_name(b))
 			bname = _even.get(bname, bname)  # (neck and head: their unskewed twins, EvenHead)
 			var bone := skeleton.find_bone(bname)
+			if bone < 0 and bname.begins_with("hair_"):  # (F1042: face 1's hair bones, listed but unused by the armour
+				bname = _even.get("Head", "Head")  # files; other faces don't have them. On the head, not an error per
+				bone = skeleton.find_bone(bname)  # bone per piece. Counted: the hat hair must have none, see the test)
+				mi.set_meta("stray_binds", int(mi.get_meta("stray_binds", 0)) + 1)
 			var pose: Transform3D = _bind_poses[bone] if bone >= 0 and bone < _bind_poses.size() else Transform3D()
 			skin.add_named_bind(bname, pose.affine_inverse() * _model_to_skel)
 	mi.owner = null
@@ -1483,6 +1487,12 @@ func _wear_built_armor(slot: String, path: String) -> Node3D:
 	add_child(holder)
 	if slot == "feet":
 		holder.set_meta("sole", ARMOR_SOLE)
+	var own_hair := _face_hat_hair(path) if slot == "head" else null  # (F1042/F1075: this face's own hat hair)
+	if own_hair:
+		for mi: MeshInstance3D in found.duplicate():
+			if String(mi.name).begins_with("armor_head_hair"):
+				found.erase(mi)
+		found += own_hair.find_children("armor_head_hair*", "MeshInstance3D", true, false)
 	for mi: MeshInstance3D in found:
 		var hair := String(mi.name).begins_with("armor_head_hair")
 		_bind_to_skeleton(mi)
@@ -1497,7 +1507,23 @@ func _wear_built_armor(slot: String, path: String) -> Node3D:
 		holder.tree_exiting.connect(mi.queue_free)
 	holder.set_meta("meshes", found)  # (they sit on the skeleton, not in the holder)
 	src.free()
+	if own_hair:
+		own_hair.free()
 	return holder
+
+
+## (F1042/F1075, owner Dec 2: "his braids poke through his body") The hat hair (the head shown under a helmet) made
+## from this face's own head and bones: tools/asset_forge/builds/dwarf_armor.py face=<face> (the leather caps, every
+## set's the same) and copper_plate_armor.py face=<face> (each plate helmet). The armour files carry face 1's, whose
+## braids have no bones on the other faces' skeletons: they stretched out of his back as long bars. Null for face 1.
+func _face_hat_hair(armor_path: String) -> Node:
+	if face == "happy":
+		return null
+	var stem := armor_path.get_file().get_basename()
+	var file := "res://assets/characters/dwarf/hathair/%s_hair_%s.glb" % [stem if stem.ends_with("_plate") else "armor_cap", face]
+	if not ResourceLoader.exists(file):
+		return null
+	return (load(file) as PackedScene).instantiate()
 
 
 func _helmet_shape(att: Node3D, tier: String, col: Color, surf: String) -> void:
