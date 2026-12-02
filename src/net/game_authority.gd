@@ -1899,14 +1899,36 @@ func _judge_hit(ps: PlayerState, point: Vector3, normal: Vector3) -> Dictionary:
 		wear_slot(ps, ps.hand_slot())  # the pickaxe wears a little with every hit
 	if ps.dig_hits < needed:
 		_pay_hit(ps, mat, point + normal * 0.4)
-		return {state = "hit", hits = ps.dig_hits, needed = needed, material = mat, point = point, normal = normal}
+		return {state = "hit", hits = ps.dig_hits, needed = needed, material = mat, point = point, normal = normal,
+			look = _bulk_rock(center, mat)}
 	ps.dig_hits = 0
 	ps.dig_target = Vector3.INF
 	var counts := _host_dig(center, tool_tier)
 	_dig_ramp(ps, center, tool_tier, counts)
 	_give_dig_drops(ps, counts, center + normal * 0.8)
 	give_xp(_peer_of(ps), Mat.DIG_XP.get(mat, 1), "mining")
-	return {state = "dug", hits = needed, needed = needed, material = mat, point = point, normal = normal}
+	return {state = "dug", hits = needed, needed = needed, material = mat, point = point, normal = normal,
+		look = most_dug(counts, mat)}
+
+
+## F1113 (Dec 2): what the rock you hit is mostly made of, for the looks (cracks, heavy chunks). The hardness still
+## comes from the grain right at the surface; but out in the caves that grain is often a thin skin of moss or dirt
+## over stone, and the dwarf showed it as soft dirt: no cracks, no heavy chunks, only small bits (owner: "not like
+## in Conan Exiles"). The start room is all stone, so it only showed out in the caves.
+func _bulk_rock(center: Vector3, surface: int) -> int:
+	var m := world.rock_material_near(center, 1.1)
+	return m if m >= 0 else surface
+
+
+## The material most of a finished dig was made of (`counts` from apply_dig), or `fallback` if nothing came out.
+static func most_dug(counts: Dictionary, fallback: int) -> int:
+	var best := fallback
+	var n := 0
+	for m in counts:
+		if int(counts[m]) > n:
+			n = int(counts[m])
+			best = int(m)
+	return best
 
 
 const LEVEL_R := 1.0  ## the Mason's Shovel flattens a patch this far around where you aim (about 2 m across)

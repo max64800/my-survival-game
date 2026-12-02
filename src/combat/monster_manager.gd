@@ -15,6 +15,14 @@ const POSE_SEND := 0.1
 const SPAWN_CHECK := 2.0
 const BAT_KEY := 200000  ## each cave's sleeping bat roost (room index + this)
 const DUNGEON_KEY := 300000  ## a dungeon room's creatures (DUNGEON_KEY + dungeon index * 100 + room group)
+const RUIN_KEY := 400000  ## a stone ruin's guards (RUIN_KEY + its room index; F1125)
+## F1125 (owner, Dec 2): the stone and brick ruins (Stonehold, Hearthbrick; not the wood shacks or camps) each get a
+## few easy guards: skeletons (Bone Rot) and 1-2 shades, spread out over the ruin, never together. The Fallen Outpost
+## keeps its beetles (owner, Nov 17) and the first cave's watchtower stays empty (owner).
+const RUIN_GUARD_SPOTS := ["brewhall_spot", "spire_spot", "manor_spot", "prow_hall_spot", "twin_gate_spot", "smeltery_spot",
+	"brickcrown_spot", "minehead_spot", "cliff_galleries_spot", "pillar_spiral_spot"]
+const RUIN_GUARD_APART := 7.0  ## no two guards closer than this (m)
+const RUIN_GUARD_TOUGH := {hp = 0.6}  ## easy: less health than the dungeons' (the shade: 90 instead of 150)
 const DUNGEON_FIRE_ICE := 0.125  ## 1 in 8 dungeon creatures is a fiery red or icy blue one (owner, Nov 20: gems.md)
 const DUNGEON_NEAR := 30.0  ## a dungeon room's creatures come when a player is this close (its rooms are close together)
 const DUNGEON_RESPAWN := 3600.0  ## creatures move back into a cleared dungeon room after an hour (decisions: "3 in-game
@@ -146,6 +154,9 @@ func _spawn_and_despawn() -> void:
 			dungeon_room.emit(String(g.d.id), String(g.room), false)
 		elif was > 0 and now == 0 and float(st.cleared_at) > -DUNGEON_RESPAWN:
 			dungeon_room.emit(String(g.d.id), String(g.room), true)
+	if not dungeon_only:
+		for r in ruin_guard_spots(maker):
+			_group_step(RUIN_KEY + int(r.room), r, _nearest_player_dist(r.center), RESPAWN, _spawn_ruin_guards)
 	for i in maker.rooms.size():
 		if dungeon_only:
 			break
@@ -155,6 +166,8 @@ func _spawn_and_despawn() -> void:
 		var near := _nearest_player_dist(room.center)
 		# Every cave has a roost of sleeping bats, the first one too: they only wake if you come close or shoot them.
 		_group_step(BAT_KEY + i, room, near, RESPAWN, _spawn_roost.bind(i))
+		if ruin_guard_rooms(maker).has(i):
+			continue  # (F1125: a stone ruin's cave has its skeletons and ghosts instead of beetles or snails)
 		var st: Dictionary = _rooms.get(i, {alive = [], cleared_at = -RESPAWN})
 		_rooms[i] = st
 		var had: bool = not st.alive.is_empty()
@@ -302,6 +315,76 @@ func _spawn_roost(room: Dictionary, i: int) -> Array:
 		_next_uid += 1
 		_ev_spawn.rpc(uid, "cave_bat", ceiling + Vector3.DOWN * 0.3, false, BAT_KEY + i, variant)
 		uids.append(uid)
+	return uids
+
+
+## F1125: the stone and brick ruins this world has: [{room, center, pos, r}] (r = how far its ground reaches).
+static func ruin_guard_spots(maker: CaveMaker) -> Array:
+	var out := []
+	for name in RUIN_GUARD_SPOTS:
+		var sp: Dictionary = maker.get(name)
+		if sp.is_empty() or int(sp.get("room", -1)) < 0:
+			continue
+		var pos: Vector3 = sp.pos
+		var r := 8.0
+		for z in maker.reserved:  # (its kept ground, made when the world was planned)
+			if Vector2(z.pos.x - pos.x, z.pos.z - pos.z).length() < 0.5:
+				r = maxf(float(z.r) - 3.0, 5.0)
+		out.append({room = int(sp.room), center = pos + Vector3.UP, pos = pos, r = r})
+	return out
+
+
+## The rooms whose cave pack is replaced by a ruin's guards (no beetles or snails there: F1125).
+var _rguard_rooms = null
+func ruin_guard_rooms(maker: CaveMaker) -> Array:
+	if _rguard_rooms == null:
+		_rguard_rooms = ruin_guard_spots(maker).map(func(r): return int(r.room))
+	return _rguard_rooms
+
+
+## Which guards a stone ruin gets: 2 skeletons and 1 or 2 shades (F1125: "a couple of skeletons and 1-2 ghosts").
+static func ruin_guard_kinds(roll: float) -> Array:
+	return ["tunnel_rat", "tunnel_rat", "ghost_a"] + (["ghost_a"] if roll < 0.5 else [])
+
+
+## A stone ruin's easy guards, spread over its ground (never together: RUIN_GUARD_APART), each on the ruin's floor.
+func _spawn_ruin_guards(r: Dictionary) -> Array:
+	var maker: CaveMaker = auth.world.maker
+	var space := _root.get_world_3d().direct_space_state
+	var uids := []
+	var taken: Array[Vector3] = []
+	for kind in ruin_guard_kinds(randf()):
+		var at := Vector3.INF
+		for attempt in 30:
+			var a := randf() * TAU
+			var d := randf_range(0.3, 0.9) * float(r.r)
+			var x: float = r.pos.x + cos(a) * d
+			var z: float = r.pos.z + sin(a) * d
+			if taken.any(func(t: Vector3): return Vector2(t.x - x, t.z - z).length() < RUIN_GUARD_APART):
+				continue
+			# down onto the ruin's floor (its stone pieces or the rock)
+			var q := PhysicsRayQueryParameters3D.create(Vector3(x, r.pos.y + 3.0, z), Vector3(x, r.pos.y - 6.0, z))
+			var hit := space.intersect_ray(q)
+			var fl: Vector3 = hit.position if not hit.is_empty() else maker.find_floor(x, z, r.pos.y + 3.0)
+			if maker.sdf_at(fl + Vector3.UP) <= 0.0 or absf(fl.y - r.pos.y) > 5.0:
+				continue  # (inside the rock, or far down a shaft or crack)
+			var room_q := PhysicsShapeQueryParameters3D.new()  # room to stand: no wall or column here
+			var ball := SphereShape3D.new()
+			ball.radius = 0.4
+			room_q.shape = ball
+			room_q.transform = Transform3D(Basis(), fl + Vector3.UP * 1.0)
+			if not space.intersect_shape(room_q, 1).is_empty():
+				continue
+			at = fl + Vector3.UP * 0.3
+			break
+		if at == Vector3.INF:
+			continue
+		taken.append(at)
+		var uid := _next_uid
+		_next_uid += 1
+		_ev_spawn.rpc(uid, kind, at, false, RUIN_KEY + int(r.room), "", Vector3.ZERO, RUIN_GUARD_TOUGH)
+		uids.append(uid)
+	print("RUIN_GUARDS room %d: %d" % [r.room, uids.size()])
 	return uids
 
 

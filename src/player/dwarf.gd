@@ -1330,7 +1330,11 @@ func _on_dig_feedback(pid: int, result: Dictionary) -> void:
 		return
 	var at: Vector3 = result.point
 	var col := Fx.material_color(result.get("material", Mat.STONE))
-	var soft: bool = result.get("material", Mat.STONE) in [Mat.MOSS, Mat.DIRT, Mat.CLAY]
+	# soft = what the rock is mostly made of, not the moss/dirt skin on top (F1113: out in the caves most digs counted
+	# as soft and lost their cracks and heavy chunks)
+	var look: int = result.get("look", result.get("material", Mat.STONE))
+	var soft: bool = look in [Mat.MOSS, Mat.DIRT, Mat.CLAY]
+	col = Fx.material_color(look)
 	if result.get("state", "") in ["hit", "dug"]:
 		FreezeWatch.hits += 1
 	var wood: bool = result.get("kind", "") in GlowPlacer.TALL  # roots, Root Trees, grove trees, giant mushrooms
@@ -1349,10 +1353,12 @@ func _on_dig_feedback(pid: int, result: Dictionary) -> void:
 		"dug":
 			DigCracks.clear()
 			var n: Vector3 = result.get("normal", Vector3.UP)
-			if not soft and not result.get("statue", false):  # rock bursts into real chunks (F261); dirt, moss and clay just crumble (owner, Nov 18); a statue bursts itself, sized to it (Statue.remove)
-				RockShatter.burst(get_parent(), at - n * 0.55, n, col, int(result.get("material", -1)))
-				if not result.get("boulder", false):  # a second burst, like a boulder (owner, Nov 18: "this is what I want from mining the rock")
-					RockShatter.burst(get_parent(), at - n * 0.3, (n + Vector3.UP * 0.6).normalized(), col, int(result.get("material", -1)))
+			if not result.get("statue", false):  # rock bursts into real chunks (F261); a statue bursts itself, sized to it (Statue.remove)
+				# dirt, moss and clay: one burst of smaller clods that fall to the floor (F1113, Dec 2: the owner wants
+				# every dig to break like Conan Exiles; Nov 18 they only crumbled into small bits)
+				RockShatter.burst(get_parent(), at - n * 0.55, n, col, look, 0.75 if soft else 1.0)
+				if not soft and not result.get("boulder", false):  # a second burst, like a boulder (owner, Nov 18: "this is what I want from mining the rock")
+					RockShatter.burst(get_parent(), at - n * 0.3, (n + Vector3.UP * 0.6).normalized(), col, look)
 			Fx.burst(get_parent(), at, col, 16, 4.0)
 			ChunkSwarm.burst(get_parent(), at, col, self)  # 25-50 bits fly into you (F13)
 			_shake = 0.8

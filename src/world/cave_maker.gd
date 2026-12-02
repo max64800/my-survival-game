@@ -56,6 +56,7 @@ const LAYOUT_LATEST := 22
 ## mineshafts and ladder shafts (F991) and a smoother floor along the old path (F990).
 ## Layout 22: ladder shafts are 6-12 m tall at most and never two side by side (owner, Dec 2, F1121: "some go way too
 ## high"; two shafts 3 m apart made a square pit with two ladders).
+## Also layout 22: stone columns in the middle of most rooms wide and tall enough (owner, Dec 2, F1124: "very rare").
 const LAYOUT_DEFAULT := 22
 ## The dungeon test world (owner, Nov 20: "do not build any caves at all, the way in should be a small cave like where
 ## you spawn"): one small cave with Mossgate Hold behind its wall, nothing else. A layout number of its own (higher
@@ -295,6 +296,8 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 		_plan_mine_fires()  # (layout 21, F992: Fire Bowls by the mineshafts' openings; nothing may grow on them)
 		_plan_signposts()  # (F970 part 2: the old wayposts at the path's forks; after the beacons, so they keep apart)
 		_plan_breadcrumbs()  # (F752: a glowing rune or crystal about every 40 m of path; after beacons and wayposts)
+	if made_layout >= 22 and made_layout < DUNGEON_ONLY:
+		_plan_room_columns()  # (F1124: last of all, so it keeps off everything built and moves nothing; own dice)
 
 
 ## One biome's rooms and the tunnels that join them, in this cave's layout.
@@ -746,6 +749,73 @@ func _plan_cavern_columns() -> void:
 			if _column_fits(at, rad, near_segs):
 				_add_column(at, rad, twist, fl, top)
 				placed += 1
+
+
+## Layout 22 (owner, Dec 2, F1124: "more natural stone columns in the middle of rooms", they were very rare): after
+## everything else is planned, most rooms wide and tall enough get a column or two (big caverns 3 or 4), the same kind
+## as the others. The placement rule (owner, Nov 17): never on ground kept for something built (ruins, towers,
+## dungeons), never on the old path, a tunnel, ramp, ledge, mineshaft or ladder shaft, a place, a beacon, a waypost or
+## a Fire Bowl, and never close to where you wake up. Its own dice, so nothing else moves.
+func _plan_room_columns() -> void:
+	var outpost := -1
+	if ResourceLoader.exists("res://src/world/ruin_outpost.gd"):
+		var ro: Script = load("res://src/world/ruin_outpost.gd")
+		if ro.get_script_method_list().any(func(m): return m.name == "pick_room"):
+			outpost = ro.call("pick_room", self)
+	var built: Array[Vector3] = []  # small built things along the paths
+	for list in [landmarks, signposts, mine_fires, breadcrumbs]:
+		for d in list:
+			if d.has("pos"):
+				built.append(d.pos)
+	for sh in shafts:
+		built.append(sh.top)
+		built.append(sh.bottom)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed + 11240
+	var added := false
+	for ri in rooms.size():
+		var room: Dictionary = rooms[ri]
+		if room.get("sealed", false) or ri == outpost or int(room.get("shape", SHAPE_DOME)) == SHAPE_FALLEN:
+			continue
+		var c: Vector3 = room.center
+		var r: Vector3 = room.radii
+		var narrow := minf(r.x, r.z)
+		if r.y < 4.0 or narrow < 7.5:
+			continue  # too low or too narrow: a column would block the way
+		var fl := c.y - r.y * 0.55
+		var top := fl + r.y * 1.55
+		var reach := maxf(r.x, r.z) + 10.0
+		var near_segs: Array[int] = []
+		for i in segments.size():
+			var sg: Dictionary = segments[i]
+			if Vector2(sg.a.x - c.x, sg.a.z - c.z).length() < reach or Vector2(sg.b.x - c.x, sg.b.z - c.z).length() < reach:
+				if sg.get("ramp", false) or sg.get("ledge", false) or not _seg_inside_room(sg, c, r):
+					near_segs.append(i)
+		var want := rng.randi_range(3, 4) if room.big else (2 if narrow >= 12.0 else 1)
+		var placed := 0
+		for attempt in 60:
+			if placed >= want:
+				break
+			var a := rng.randf_range(0.0, TAU)
+			var dist := rng.randf_range(0.1, 0.65)
+			var at := Vector2(c.x + cos(a) * r.x * dist, c.z + sin(a) * r.z * dist)
+			var rad := rng.randf_range(2.5, 4.0) if room.big else rng.randf_range(1.4, minf(3.0, narrow * 0.18))
+			var twist := rng.randf_range(0.0, TAU)
+			var foot := rad * 1.4
+			if sdf_at(Vector3(at.x, fl + 2.0, at.y)) <= 0.5 or sdf_at(Vector3(at.x, fl + r.y * 0.8, at.y)) <= 0.5:
+				continue  # a rock lump or a low ceiling here
+			var p := Vector3(at.x, fl + 1.0, at.y)
+			if is_reserved(p, foot + 1.5) or on_trail(p, foot + 1.2) or not _column_fits(at, rad, near_segs):
+				continue
+			if not start.is_empty() and Vector2(p.x - start.spawn.x, p.z - start.spawn.z).length() < foot + 14.0:
+				continue
+			if built.any(func(b: Vector3): return Vector2(b.x - at.x, b.z - at.y).length() < foot + 5.0 and absf(b.y - fl) < 25.0):
+				continue
+			_add_column(at, rad, twist, fl, top)
+			placed += 1
+			added = true
+	if added:
+		_corner_cache.clear()  # (the rock changed shape)
 
 
 ## Layout 5 (owner, Nov 17, F263): huge natural stone columns in the huge first cavern, like a stalactite and a
