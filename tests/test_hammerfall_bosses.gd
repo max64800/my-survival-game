@@ -233,7 +233,8 @@ func test_the_ladle_glows_in_the_wind_up() -> void:
 
 func test_hammerfall_and_his_look() -> void:
 	var hf := _attack("master_of_works", "Hammerfall")
-	check(hf.has("leap") and float(hf.get("tell", 0.0)) >= 2.0, "Hammerfall: a long crouch, then a leap (%.1f s)" % float(hf.get("tell", 0.0)))
+	check(hf.has("leap") and float(hf.get("tell", 0.0)) >= 1.4 and float(hf.get("tell", 9.0)) <= 1.8, "Hammerfall: a quick crouch, then a leap (%.1f s, F1094)" % float(hf.get("tell", 0.0)))
+	check(int(hf.get("shocks", 1)) == 3 and float(hf.get("shock_buildup", {}).get("burn", 0.0)) > 0.0, "3 shock rings per leap, and they burn (F1094)")
 	check(float(hf.get("min_reach", 0.0)) >= 3.0 and float(hf.reach) >= 12.0, "he leaps at you from afar")
 	check(float(hf.get("shock", 0.0)) >= 8.0 and int(hf.get("stones", 0)) == 5, "a shock ring and 5 falling stones")
 	check_eq(float(hf.get("daze_after", 0.0)), 3.0, "then he is stuck 3 s")
@@ -302,6 +303,9 @@ func test_his_landing_ring_and_stones() -> void:
 	var hp := float(ps.vitals.health)
 	check(hp < 100.0, "it hurt (%.0f)" % hp)
 	check(m.state == Monster.State.STUNNED and m.stun.stunned_left > 2.5, "then he is stuck (%.1f s)" % m.stun.stunned_left)
+	await tree.create_timer(2.4).timeout  # (his 2nd and 3rd rings roll past first, F1094)
+	mm._judge_incoming()
+	hp = float(ps.vitals.health)
 	# The shock ring rolls out: feet on the floor 4 m away are knocked flat.
 	var at := m.global_position
 	var to := (player.global_position - at) * Vector3(1, 0, 1)
@@ -324,4 +328,68 @@ func test_his_landing_ring_and_stones() -> void:
 	await tree.create_timer(0.7).timeout
 	mm._judge_incoming()
 	check(float(ps.vitals.health) < hp, "staying in the shadow, the stone hits")
+	_teardown()
+
+
+## F1094 (owner, Dec 2): each leap sends 3 shock rings (jump each), a ring that catches you burns, and under half
+## health he rages: slam after slam, each with its own ring.
+func test_three_burning_rings_and_his_rage() -> void:
+	await _setup()
+	var m := _boss("master_of_works", 6.0)
+	if m == null:
+		check(false, "no spot for the Master")
+		_teardown()
+		return
+	var mm := auth.monsters
+	var rings := func() -> int:
+		return m.get_parent().get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and n.mesh is TorusMesh).size()
+	var before: int = rings.call()
+	var at := m.global_position
+	var to := (player.global_position - at) * Vector3(1, 0, 1)
+	player.global_position = at + to.normalized() * 3.0
+	mm.hammer_land(m.uid, "Hammerfall", [], 24.0)
+	await tree.create_timer(1.7).timeout
+	check_eq(rings.call() - before, 3, "three rings roll out")
+	mm._judge_incoming()
+	check(ps.vitals.ailments.buildup.burn > 0.0 or ps.vitals.ailments.has("burn"), "a ring that catches you burns")
+	await tree.create_timer(1.5).timeout
+	m.stun.stunned_left = 0.0
+	m.stun.value = 0.0
+	m.state = Monster.State.CHASE
+	var names := func() -> Array:
+		return m.attack_options().map(func(a: Dictionary) -> String: return a.name)
+	check(not "Rage Slams" in names.call(), "no rage at full health")
+	m.hp = m.max_hp() * 0.4
+	check("Rage Slams" in names.call(), "under half health he rages")
+	check_eq(m._pick_attack(3.0, mm).get("name", ""), "Rage Slams", "and his slams come first")
+	var slams := 1
+	var f: Dictionary = _attack("master_of_works", "Rage Slams")
+	while f.has("follow"):
+		f = f.follow
+		slams += 1
+	check(slams >= 4, "slam after slam (%d)" % slams)
+	before = rings.call()
+	var hit := {uid = m.uid, damage = 10.0, reach = 0.0, crushing = false, kd = true, name = "Rage Slams", buildup = {burn = 25.0},
+		charge = false, shield_stops = false, knock = 1.0, ranged = true, wave = true}
+	check(mm.rage_slam(m.uid, 10.0, hit), "a slam lands")
+	check_eq(rings.call() - before, 1, "each slam sends its own ring")
+	_teardown()
+
+
+## F1094 (owner, Dec 2: "after his spin he stays red and still hurts you"): the spin's next turns keep spinning (the
+## body jumps straight back into the whirl) instead of starting the whole move again from its red wind-up.
+func test_his_spin_keeps_spinning() -> void:
+	await _setup()
+	var m := _boss("master_of_works", 2.0)
+	if m == null or not (m.rig is CreatureRig):
+		check(false, "no Master with a body")
+		_teardown()
+		return
+	var sweep := _attack("master_of_works", "Hammer Sweep")
+	check(sweep.follow.has("whirl_speed"), "the next turns are whirl turns")
+	m.rig._busy = 0.0
+	m.rig._busy_kind = ""
+	m.show_tell(0.9, "Hammer Sweep", player, true)
+	check(m.rig.ap.current_animation_position >= CreatureRig.WHIRL.x - 0.05, "a next turn starts in the spinning part (%.2f s in)" % m.rig.ap.current_animation_position)
+	m.clear_red()
 	_teardown()

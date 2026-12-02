@@ -236,8 +236,8 @@ func test_a_skeleton_follows_you_up_the_back_stair() -> void:
 	await _follows("lost_miner", Vector3(10.0, DungeonMap.COOL, 58.5), "back_foot", Vector3(10.0, 0.3, 42.0))
 
 
-## The Ember Lift: it waits at the shaft bottom; a dwarf standing on it for a second sends it up 20 m to the room
-## behind the barred gate (its lever there); empty at the top for a while, it sinks back down for the others.
+## The Ember Lift: it waits at the shaft bottom until a dwarf comes there (F1096), then goes round by itself: 20 m up
+## to the room behind the barred gate (its lever there), a wait, back down, a wait, and on.
 func test_the_ember_lift() -> void:
 	var r := _rig()
 	var db: DungeonBuild = r.db
@@ -254,15 +254,26 @@ func test_the_ember_lift() -> void:
 	await tree.physics_frame
 	await tree.physics_frame
 	check(_blocked(db, bottom + Vector3.UP * 0.1), "it is solid (you stand on it)")
-	r.player.global_position = bottom + Vector3(1.0, 0.3, -0.5)
-	for i in 5:
-		db._host_lift(lift, r.auth, 0.1)
-	check(not bool(db.lift_state(lift).get("up", false)), "half a second on it: still waiting")
-	for i in 6:
-		db._host_lift(lift, r.auth, 0.1)
+	# F1096 (owner, Dec 2): once a dwarf comes to the shaft's bottom (past the boss) it goes round by itself.
+	r.player.global_position = bottom + Vector3(20.0, 0.3, 0.0)
+	db._host_lift(lift, r.auth, 0.1)
+	check(not bool(db.lift_state(lift).get("loop", false)), "nobody near: it waits at the bottom")
+	r.player.global_position = bottom + Vector3(3.0, 0.3, -0.5)
+	db._host_lift(lift, r.auth, 0.1)
 	var st := db.lift_state(lift)
-	check(bool(st.get("up", false)), "a second on it: it goes up")
-	st["at"] = Time.get_unix_time_from_system() - DungeonBuild.LIFT_TIME - 0.5  # (as if it rose a while ago)
+	check(bool(st.get("loop", false)), "a dwarf at the bottom: it starts going round")
+	var w := DungeonBuild.LIFT_WAIT
+	var lt := DungeonBuild.LIFT_TIME
+	var t0 := float(st.at)
+	check_eq(DungeonBuild.lift_up(st, t0 + w * 0.5), 0.0, "first it waits at the bottom (to get on)")
+	check(DungeonBuild.lift_up(st, t0 + w + lt * 0.5) > 0.3, "then it rises")
+	check_eq(DungeonBuild.lift_up(st, t0 + w * 1.5 + lt), 1.0, "it waits at the top")
+	check(DungeonBuild.lift_up(st, t0 + w * 2.0 + lt * 1.5) < 0.7, "then it sinks")
+	check_eq(DungeonBuild.lift_up(st, t0 + w * 2.5 + lt * 2.0), 0.0, "and goes round again")
+	r.player.global_position = bottom + Vector3(20.0, 0.3, 0.0)
+	db._host_lift(lift, r.auth, 0.1)
+	check(bool(db.lift_state(lift).get("loop", false)), "it keeps going round after you leave")
+	st["at"] = Time.get_unix_time_from_system() - w * 1.5 - lt  # (as if it reached the top a moment ago)
 	await tree.physics_frame
 	await tree.physics_frame
 	var top := DungeonMap.to_world(d, Vector3(44.0, 0.0, 76.0))

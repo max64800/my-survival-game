@@ -317,7 +317,11 @@ func stats() -> Dictionary:
 
 ## The attacks it can use.
 func attack_options() -> Array:
-	return data.attacks
+	if not data.has("rage_at"):
+		return data.attacks
+	# F1094 (owner, Dec 2): a rage part: under `rage_at` of his health his rage moves (rage_only) join in.
+	var raging := hp <= max_hp() * float(data.rage_at)
+	return data.attacks.filter(func(a: Dictionary) -> bool: return raging or not a.get("rage_only", false))
 
 
 func is_alive() -> bool:
@@ -960,6 +964,9 @@ func _pick_attack(dist: float, mgr: Node = null) -> Dictionary:
 			options.append(a)
 	if options.is_empty():
 		return {}
+	for a: Dictionary in options:
+		if a.get("rage_only", false):
+			return a  # (in his rage his slams come first whenever they're ready)
 	# F622: prefer a whirl/spin when the player is running fast (the spin chases a moving target).
 	if mgr != null and target_peer != 0:
 		var tgt: Node3D = mgr.player_node(target_peer)
@@ -1620,7 +1627,9 @@ func puppet_step(delta: float) -> void:
 ## The warning before a hit: eyes flash and the body leans in. Each attack can name a sound
 ## for the warning (warn_sound) and for the moment it lands (land_sound), in Monsters.LIST.
 ## A beetle's charge also turns its eyes red and kicks up dust.
-func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null) -> void:
+## `again`: a whirl's next turn (F1094: the follow turns came by the first turn's name, so the body replayed the whole
+## spin from its wind-up pose each turn: he stood there red while the turns still hit; now it spins on).
+func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null, again := false) -> void:
 	_flash = seconds
 	var atk: Dictionary = {}
 	for a: Dictionary in data.get("attacks", []):
@@ -1654,7 +1663,7 @@ func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null) -> 
 		MonsterModel.set_angry(model, true)
 	if rig:
 		rig.attack(String(atk.get("anim", "1H_Melee_Attack_Chop")), seconds, String(atk.get("parry", "")) == "shield",
-			atk.has("whirl_speed"))  # its own swing; the blow lands with the hit (a whirl's next turns: no new wind-up)
+			atk.has("whirl_speed") or again)  # its own swing; the blow lands with the hit (a whirl's next turns: no new wind-up)
 		return
 	# Squash relative to the monster's own size (leaders are bigger than 1).
 	var base: Vector3 = model.get_meta("base_scale", model.scale)

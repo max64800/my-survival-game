@@ -47,7 +47,7 @@ for x in (16, 18):   # the Ore Stair: down south from the bridge's end (z 28) to
 		STAIRS[(x, z, 2)] = (-2.0 - 2.0 * i, 0)
 # Junctions between rooms of different levels (the stairs' tops): open like any other doorway.
 CROSS = {("gear_stair", "gear_landing"), ("under_stair", "under_door"), ("ore_stair", "bridge_end")}
-NO_PIECES = {(72, 16, 2), (72, 18, 2), (74, 16, 2), (74, 18, 2)}   # the Slag Nook: bare rock behind the hidden boulder
+NO_PIECES = set()   # (F1088, owner Dec 2: the Slag Nook was bare rock with gaps round the chest: now it has floor and walls)
 DARK = {"entry", "hoist_top", "yard_door", "clerk_door", "tool_door", "smithy_nook", "gear_stair", "oil_door", "oil_vault",
 	"loft_door", "under_door", "under_stair", "rest_door", "channel_door", "slag_door", "slag_cellar", "slag_nook",
 	"smelt_door", "lock_gate", "press_alcove", "prove_door", "pattern_door", "ore_stair", "quiet_door", "master_door",
@@ -539,6 +539,8 @@ for x in range(int(QUENCH[1]), int(QUENCH[3]), 2):
 pack("tunnel_rat", "slag_cellar", 79.0, 21.5, 8, floor=U, gap=1.3, avoid=[(81.12, 19.0)])
 prop("dungeon/tripwire_iron.glb", 81.12, U + 0.24, 19.0, 90.0, role="trap", label="Tripwire (step over it, or cut it)",
 	stretch=round(10.0 - 0.3, 2))
+# (F1089, owner Dec 2: "no pressure plate, so it can't go off"): a cracked plate 2.6 m out in front of the dart hole too.
+prop("dungeon/trap_dart_plate.glb", 81.12, U - 0.01, 16.6, 0.0, role="trap", label="Cracked floor plate", fires=True)
 # The hidden boulder fills the gap to the Slag Nook (west wall, z 16-20); the chest on the spike holes waits behind it
 # (the clue: holes in the floor; shoot it first).
 prop("cave/boulder_round.glb", 76.4, U, 18.0, 30.0, scale=2.4, role="secret", label="Hidden boulder (hit it)")
@@ -764,6 +766,11 @@ for l in LEVELS:
 		return not any(SP[n][1] - 0.8 < x < SP[n][3] + 0.8 and SP[n][2] - 0.8 < z < SP[n][4] + 0.8 and level(n) == l
 			for n in NOT_ROOMS)
 	props += [j for j in _new if _ok(j)]
+
+# F1095 (owner, Dec 2: "the lantern at the very end faces the wall: turn it 180°"): the dropped lantern by the lift top.
+for _p in props:
+	if _p["model"] == "dungeon/junk_lantern.glb" and _p["role"] == "junk" and abs(_p["pos"][0] - 56.4) < 0.5 and abs(_p["pos"][2] - 90.9) < 0.5:
+		_p["yaw"] = round((_p["yaw"] + 180.0) % 360.0, 1)
 
 # --- Write it out. ---
 missing = sorted({p["model"] for p in props if not (ROOT / "assets/models" / p["model"]).exists()} |

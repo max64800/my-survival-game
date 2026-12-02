@@ -445,7 +445,7 @@ static var LIST := {
 	# crouches while his hammer glows, leaps high and lands where you stood (a shadow shows where); a shock ring rolls out
 	# (jump it), 5 stones fall from the ceiling (each with a shadow first), then he is stuck 3 s: hit him.
 	# No key: the treasury portcullis lifts when he falls.
-	"master_of_works": {name = "The Master of the Works", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 5, boss = true,
+	"master_of_works": {name = "The Master of the Works", dungeon_only = true, rage_at = 0.5, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 5, boss = true,
 		no_push = true, size = 1.4, height = 2.6, hp = 540, armor = 60, stun = 420, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = -0.25, frost = 0.5, poison = 1.0, walk = 1.3, run = 3.4, pack = [1, 1], xp = 130,
 		color = Color(0.55, 0.5, 0.44), shape = "foreman", recover = 1.6,
@@ -453,8 +453,14 @@ static var LIST := {
 			follow = {tell = 0.9, damage = 13, whirl_speed = 1.5, warn_sound = null, knock = 2.5, follow = {tell = 0.9, damage = 13, knock = 2.5,
 				follow = {tell = 0.9, damage = 22, knockdown = true, knock = 3.5}}}},
 			{name = "Hammer Chop", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 22, type = "blunt", reach = 2.8, parry = "any", knock = 2.5, rest = 5.0},
-			{name = "Hammerfall", anim = "2H_Melee_Attack_Chop", warn_sound = "beetle_rumble", tell = 2.4, damage = 24, type = "blunt", reach = 16.0, min_reach = 4.0, parry = "any",
-				knockdown = true, knock = 3.0, rest = 14.0, leap = 0.9, shock = 12.0, shock_damage = 14, stones = 5, stone_damage = 15, daze_after = 3.0}],  # (leap: s in the air)
+			{name = "Hammerfall", anim = "2H_Melee_Attack_Chop", warn_sound = "beetle_rumble", tell = 1.7, damage = 24, type = "blunt", reach = 16.0, min_reach = 4.0, parry = "any",
+				knockdown = true, knock = 3.0, rest = 11.0, leap = 0.6, shock = 12.0, shock_damage = 14, shocks = 3, shock_gap = 0.75, shock_buildup = {burn = 30.0},
+				stones = 5, stone_damage = 15, daze_after = 3.0},  # (leap: s in the air)
+			# His rage (F1094, owner Dec 2: "he keeps slamming the floor and you must time every jump"): under half health he
+			# slams 5 times in an uneven beat; each slam sends a burning shock ring out (MonsterManager.rage_slam).
+			{name = "Rage Slams", anim = "2H_Melee_Attack_Chop", warn_sound = "beetle_rumble", tell = 1.1, damage = 12, type = "blunt", reach = 8.0, parry = "any",
+				rage_only = true, rest = 12.0, slam = 10.0, knock = 2.0, buildup = {burn = 25.0},
+				follow = {tell = 0.8, warn_sound = null, follow = {tell = 1.2, follow = {tell = 0.7, follow = {tell = 1.0, damage = 16}}}}}],
 		drops = []},
 }
 

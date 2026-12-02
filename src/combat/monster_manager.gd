@@ -529,7 +529,7 @@ func send_tell(m: Monster, atk: Dictionary) -> void:
 		return
 	_ev_tell.rpc(m.uid, m.target_peer, atk.tell, dmg, reach, crushing, atk.get("knockdown", false), atk.name, buildup,
 		is_charge(atk), atk.get("shield_stops", false), atk.get("knock", 1.5), float(atk.get("bolt", 0.0)), float(atk.get("ring", 0.0)),
-		float(atk.get("daze_after", 0.0)), float(atk.get("pour", 0.0)))
+		float(atk.get("daze_after", 0.0)), float(atk.get("pour", 0.0)), float(atk.get("slam", 0.0)), atk.has("whirl_speed"))
 
 
 ## A charge (a beetle running into you) knocks you down and shoves you (F234). A spider's pounce is a lunge too, but
@@ -1013,10 +1013,10 @@ func _kill(m: Monster, peer: int) -> void:
 
 ## Everyone: a monster starts an attack. Only the target's own computer judges it.
 @rpc("authority", "call_local", "reliable")
-func _ev_tell(uid: int, target: int, tell: float, dmg: float, reach: float, crushing: bool, kd: bool, attack_name: String, buildup: Dictionary = {}, charge: bool = false, shield_stops: bool = false, knock: float = 1.5, bolt: float = 0.0, ring: float = 0.0, daze_after: float = 0.0, pour: float = 0.0) -> void:
+func _ev_tell(uid: int, target: int, tell: float, dmg: float, reach: float, crushing: bool, kd: bool, attack_name: String, buildup: Dictionary = {}, charge: bool = false, shield_stops: bool = false, knock: float = 1.5, bolt: float = 0.0, ring: float = 0.0, daze_after: float = 0.0, pour: float = 0.0, slam: float = 0.0, again: bool = false) -> void:
 	var m: Monster = monsters.get(uid)
 	if m:
-		m.show_tell(tell, attack_name, player_node(target))
+		m.show_tell(tell, attack_name, player_node(target), again)
 	if auth.is_host():
 		_parry_ok[uid] = target  # only this player may parry this swing, once
 		_block_ok[uid] = target
@@ -1027,6 +1027,13 @@ func _ev_tell(uid: int, target: int, tell: float, dmg: float, reach: float, crus
 			molten_pour(uid, pour, dmg, buildup, daze_after)
 		else:
 			get_tree().create_timer(tell, false, true).timeout.connect(molten_pour.bind(uid, pour, dmg, buildup, daze_after))
+		return
+	if slam > 0.0:
+		# The Master of the Works' Rage Slams (F1094): no hit now. When each wind-up ends his hammer hits the floor and a
+		# shock ring rolls out from him (the Hammerfall ring: jump it); every computer checks only its own dwarf.
+		var sh := {uid = uid, damage = dmg, reach = 0.0, crushing = false, kd = true, name = attack_name, buildup = buildup,
+			charge = false, shield_stops = false, knock = knock, ranged = true, wave = true}
+		get_tree().create_timer(maxf(0.01, tell), false, true).timeout.connect(rage_slam.bind(uid, slam, sh))
 		return
 	if ring > 0.0:
 		# The Bell-Ringer's bell strike (F980): no hit now. When the wind-up ends the bell rings on every computer; a
@@ -1381,9 +1388,13 @@ func hammer_land(uid: int, attack_name: String, stones: Array, dmg: float) -> Di
 	_land_fx(m, at)
 	var shock := float(atk.get("shock", 0.0))
 	if shock > 0.0:
+		# F1094 (owner, Dec 2): each landing sends `shocks` rings, `shock_gap` s apart (jump each one), and a ring that
+		# catches you also burns (shock_buildup).
 		var sh := base.duplicate()
-		sh.merge({name = "Shock Ring", damage = float(atk.get("shock_damage", 10)) * m.damage_mult(), kd = true, knock = 2.0, wave = true})
-		_shock_ring(m.get_parent(), at, shock, sh, res.hit)  # (already flattened by the landing: the ring passes over him)
+		sh.merge({name = "Shock Ring", damage = float(atk.get("shock_damage", 10)) * m.damage_mult(), kd = true, knock = 2.0, wave = true,
+			buildup = atk.get("shock_buildup", {}).duplicate()}, true)  # (overwrite: base already has a name and an empty buildup)
+		for k in maxi(1, int(atk.get("shocks", 1))):
+			_shock_ring_later(m.get_parent(), at, shock, sh, res.hit and k == 0, float(atk.get("shock_gap", 0.7)) * k)  # (already flattened by the landing: the first ring passes over him)
 	var st := base.duplicate()
 	st.merge({name = "Falling Stone", damage = float(atk.get("stone_damage", 12)) * m.damage_mult(), kd = false, knock = 1.5})
 	for i in stones.size():
@@ -1395,6 +1406,30 @@ func hammer_land(uid: int, attack_name: String, stones: Array, dmg: float) -> Di
 		m.state = Monster.State.STUNNED
 		monster_changed(m)
 	return res
+
+
+func _shock_ring_later(parent: Node, at: Vector3, radius: float, hit: Dictionary, skip_me: bool, delay: float) -> void:
+	if delay > 0.0:
+		await get_tree().create_timer(delay, false, true).timeout
+		if not is_instance_valid(parent) or not parent.is_inside_tree():
+			return
+		Sfx.play("thud", at, 2.0, 0.7, 40.0)
+	_shock_ring(parent, at, radius, hit, skip_me)
+
+
+## Everyone: one of the Master's Rage Slams lands (F1094): a boom, dust, and a burning shock ring rolls out from him to
+## `radius` m (jump it). Nothing if he was stunned, knocked down or killed in the wind-up. Returns whether it slammed.
+func rage_slam(uid: int, radius: float, hit: Dictionary) -> bool:
+	var m: Monster = monsters.get(uid)
+	if m == null or not m.is_alive() or not m.is_inside_tree() or m.stun.is_stunned() or (m.rig != null and m.rig.knocked_down):
+		return false
+	var at := m.global_position
+	_land_fx(m, at)
+	var me := player_node(auth.local_peer_id())
+	if me != null and me.has_method("add_shake") and me.global_position.distance_to(at) < 20.0:
+		me.add_shake(0.35)
+	_shock_ring(m.get_parent(), at, radius, hit)
+	return true
 
 
 ## Is a dwarf at `pos` caught by a shock ring from `at` that is now `r` m wide? Only feet on the floor near its edge;

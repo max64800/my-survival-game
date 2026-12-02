@@ -209,6 +209,23 @@ func test_the_reused_traps() -> void:
 	check_eq(count.call("dungeon/trap_tripwire_wall.glb"), 1, "one dart wall (Slag Cellar)")
 	check_eq(count.call("dungeon/tripwire_iron.glb"), 1, "one tripwire across the Slag Cellar")
 	check_eq(count.call("cave/boulder_round.glb"), 1, "the hidden boulder before the Slag Nook")
+	# F1089 (owner, Dec 2: "no pressure plate, so it can't go off"): a plate in the dart's line, and the wire and the
+	# plate both reach their dart wall (MineTraps._dart_of: a wire within 4.5 m + half its length, a plate 6 m).
+	var wall: Array = props.filter(func(p): return String(p.model) == "dungeon/trap_tripwire_wall.glb")
+	var plate: Array = props.filter(func(p): return String(p.model) == "dungeon/trap_dart_plate.glb" and p.get("fires", false))
+	var wire: Array = props.filter(func(p): return String(p.model) == "dungeon/tripwire_iron.glb")
+	check_eq(plate.size(), 1, "a cracked plate in the Slag Cellar")
+	if wall.size() == 1 and plate.size() == 1 and wire.size() == 1:
+		var w := Vector3(wall[0].pos[0], wall[0].pos[1], wall[0].pos[2])
+		check(w.distance_to(Vector3(plate[0].pos[0], plate[0].pos[1], plate[0].pos[2])) < 6.0, "the plate reaches its dart wall")
+		check(w.distance_to(Vector3(wire[0].pos[0], wire[0].pos[1], wire[0].pos[2])) < 4.5 + float(wire[0].get("stretch", 0.0)) * 0.5, "the wire reaches its dart wall")
+	# F1088 (owner, Dec 2: empty space and floating floors round the chest): the Slag Nook has a floor and walls.
+	var nook := 0
+	for pc: Dictionary in DungeonBuild.load_plan(ID).pieces:
+		var at: Array = pc.pos
+		if float(at[0]) > 72.0 and float(at[0]) < 76.0 and float(at[2]) > 16.0 and float(at[2]) < 20.0:
+			nook += 1
+	check(nook >= 4, "the Slag Nook is built, not bare rock (%d pieces)" % nook)
 	check_eq(count.call("dungeon/trap_chest_spikes.glb"), 1, "the spike-hole chest in the Slag Nook")
 	check_eq(count.call("dungeon/portcullis.glb"), 2, "the Smelter's Hall ambush and the treasury portcullis")
 	check_eq(count.call("dungeon/trap_crusher.glb"), 0, "no crushers: the great press took their place")

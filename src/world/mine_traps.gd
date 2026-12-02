@@ -1171,7 +1171,8 @@ func _ev_hold(peer: int, secs: float) -> void:
 func _dart_of(wire_id: int) -> int:
 	var th: Dictionary = db.things[wire_id]
 	var best := -1
-	var near := 4.5 if th.kind == "tripwire" else 6.0
+	# (F1089: a long wire's middle is far from its wall: the Hammerfall cellar's 9.7 m wire never found its dart wall)
+	var near := 4.5 + float(th.prop.get("stretch", 0.0)) * 0.5 if th.kind == "tripwire" else 6.0
 	for id in db.things:
 		var w: Dictionary = db.things[id]
 		var dd := (w.xform as Transform3D).origin.distance_to((th.xform as Transform3D).origin)

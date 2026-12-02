@@ -1452,6 +1452,12 @@ func _move_crusher(id: int, now: float, auth: GameAuthority) -> void:
 const LIFT_TIME := 8.0      ## seconds the lift takes to rise (or sink) all the way
 const LIFT_BOARD := 1.0     ## seconds a dwarf stands on it at the bottom before it rises
 const LIFT_EMPTY := 5.0     ## seconds it waits empty at the top before it sinks back for the others
+const LIFT_WAIT := 4.0      ## a looping lift (F1096): seconds it waits at the bottom and at the top
+## The way-out lifts that go round by themselves (owner, Dec 2, F1096: "once the boss is beaten it runs by itself: up,
+## waits a few seconds, down, and on"). They start looping when a dwarf first comes near the shaft's bottom (only
+## reachable once the boss is beaten). Other lifts (Cinderhold's) still wait for a rider.
+const LOOP_LIFTS := ["emberdeep", "hammerfall"]
+const LIFT_NEAR := 6.0      ## metres from the shaft's bottom middle that start a looping lift
 var lifts: Array = []       ## {d, body, bottom (world), rise, half}: one per dungeon plan with a "lift"
 
 
@@ -1488,6 +1494,15 @@ func _build_lift(d: Dictionary, plan: Dictionary) -> void:
 ## How far up the lift is (0 = the bottom, 1 = the top) at `now`, from its saved state {up, at} (everyone works it out
 ## from the same clock, like the crushers).
 static func lift_up(st: Dictionary, now: float) -> float:
+	if bool(st.get("loop", false)):  # (F1096: round and round: waits at the bottom, rises, waits at the top, sinks)
+		var t := fposmod(now - float(st.get("at", 0.0)), 2.0 * (LIFT_WAIT + LIFT_TIME))
+		if t < LIFT_WAIT:
+			return 0.0
+		if t < LIFT_WAIT + LIFT_TIME:
+			return smoothstep(0.0, 1.0, (t - LIFT_WAIT) / LIFT_TIME)
+		if t < 2.0 * LIFT_WAIT + LIFT_TIME:
+			return 1.0
+		return smoothstep(0.0, 1.0, 1.0 - (t - 2.0 * LIFT_WAIT - LIFT_TIME) / LIFT_TIME)
 	var k := clampf((now - float(st.get("at", 0.0))) / LIFT_TIME, 0.0, 1.0)
 	return smoothstep(0.0, 1.0, k if bool(st.get("up", false)) else 1.0 - k)
 
@@ -1514,6 +1529,15 @@ func on_lift(lift: Dictionary, p: Vector3) -> bool:
 func _host_lift(lift: Dictionary, auth: GameAuthority, step: float) -> void:
 	var now := Time.get_unix_time_from_system()
 	var st := lift_state(lift)
+	if bool(st.get("loop", false)):
+		return  # (F1096: it goes round by itself now)
+	if String(lift.d.id) in LOOP_LIFTS:
+		for pid in auth.players:
+			var dwarf: Node3D = auth.players[pid].node
+			if dwarf and dwarf.global_position.distance_to(lift.bottom) < LIFT_NEAR:
+				_set_lift(lift, auth, false, now, true)
+				return
+		return
 	var up := lift_up(st, now)
 	if up > 0.0 and up < 1.0:
 		return  # (moving)
@@ -1534,11 +1558,11 @@ func _host_lift(lift: Dictionary, auth: GameAuthority, step: float) -> void:
 			_set_lift(lift, auth, false, now)
 
 
-func _set_lift(lift: Dictionary, auth: GameAuthority, up: bool, now: float) -> void:
+func _set_lift(lift: Dictionary, auth: GameAuthority, up: bool, now: float, loop := false) -> void:
 	var all: Dictionary = auth.world_state.get("dungeon_lift", {}).duplicate()
-	all[String(lift.d.id)] = {up = up, at = now}
+	all[String(lift.d.id)] = {up = up, at = now, loop = true} if loop else {up = up, at = now}
 	auth.world_state["dungeon_lift"] = all
-	print("DUNGEON: the lift goes %s" % ("up" if up else "down"))
+	print("DUNGEON: the lift %s" % ("goes round by itself" if loop else "goes up" if up else "goes down"))
 	Sfx.play("thud", (lift.body as Node3D).global_position, -6.0, 0.6, 20.0)
 	auth._ev_state.rpc(auth.world_state)
 
