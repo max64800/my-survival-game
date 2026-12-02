@@ -766,6 +766,8 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	add_child(authority)
 	var music := Music.new()  # the quiet solo music and the jingles (owner, Nov 25)
 	music.auth = authority
+	music.name = "Music"
+	music.waiting = true  # F877: no music until you are in the world
 	add_child(music)
 	authority.add_child(RuinJunk.new(authority))  # the ruins' junk, on every computer (owner, Nov 20)
 	var mines := MineshaftField.new()  # the old mineshafts' timber, junk and ladder shafts (F983)
@@ -1185,6 +1187,7 @@ func _process(delta: float) -> void:
 		t = Time.get_ticks_usec()
 		dwarf.set_physics_process(true)
 		hud.set_loading(false)
+		($Music as Music).waiting = false
 		FreezeWatch.time_part("hiding the loading screen", t)
 		FreezeWatch.doing = "first 3 seconds of play"
 		get_tree().create_timer(3.0).timeout.connect(func(): FreezeWatch.doing = "playing")
