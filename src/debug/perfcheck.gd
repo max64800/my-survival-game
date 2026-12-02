@@ -91,6 +91,9 @@ func _run() -> void:
 		return
 	for a in args:  # F417 (Dec 2): fly to the spots from a play log and time the drawing there
 		if a.begins_with("spots="):
+			if args.has("why"):  # (which part of the world each slow frame's game code went to)
+				_split_min = 100.0
+				_split_process()
 			await _spot_tour(a.substr(6))
 			get_tree().quit()
 			return
@@ -471,8 +474,14 @@ class _Stamp extends Node:
 
 var _pr_start := 0
 var _pr_ms := 0.0
+var _pr_end := 0     ## F417: when the last frame's game code ended
+var _draw_t := [0, 0]  ## F417: when the last frame's drawing started and ended (main thread)
 
 
+var _gone := 0  ## F417: nodes freed this frame
+var _read_done: Array[String] = []  ## F417: model files a helper thread finished reading since last frame
+var _read_seen := {}
+var _gone_where := {}
 var _new_where := {}  ## F417: new nodes this frame, by the first two names of their path under main
 
 
@@ -490,11 +499,23 @@ func _hitch_start() -> void:
 	pfirst.pcb = func() -> void: _pr_start = Time.get_ticks_usec()
 	var plast := _Stamp.new()
 	plast.process_priority = 1000000
-	plast.pcb = func() -> void: _pr_ms = (Time.get_ticks_usec() - _pr_start) / 1000.0
+	plast.pcb = func() -> void:
+		_pr_end = Time.get_ticks_usec()
+		_pr_ms = (_pr_end - _pr_start) / 1000.0
+	# F417 (Dec 2): pauses with no slow script: the engine's own work after the game code (jobs handed back from
+	# helper threads, freeing) and the drawing.
+	RenderingServer.frame_pre_draw.connect(func() -> void: _draw_t[0] = Time.get_ticks_usec())
+	RenderingServer.frame_post_draw.connect(func() -> void: _draw_t[1] = Time.get_ticks_usec())
 	add_child(first)
 	add_child(last)
 	add_child(pfirst)
 	add_child(plast)
+	get_tree().node_removed.connect(func(n: Node) -> void:
+		_gone += 1
+		if not n.is_inside_tree() or not _main.is_inside_tree():
+			return
+		var gw := String(n.get_path()).trim_prefix(String(_main.get_path()) + "/").get_slice("/", 0)
+		_gone_where[gw] = _gone_where.get(gw, 0) + 1)
 	get_tree().node_added.connect(func(n: Node) -> void:
 		_new_nodes += 1
 		var where := String(n.get_path()).trim_prefix(String(_main.get_path()) + "/").get_slice("/", 0)
@@ -519,15 +540,32 @@ func _hitch_loop() -> void:
 		var frame := (now - _ph_last_proc) / 1000.0
 		_ph_last_proc = now
 		var engine_after := (now - _ph_end) / 1000.0 if _ph_end > 0 else 0.0  # physics engine step after the scripts
+		for path: String in Look._loading.keys():  # (F417: which background model reads finished)
+			if not _read_seen.has(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
+				_read_seen[path] = true
+				_read_done.append(path.get_file().get_basename())
 		if frame > 100.0:
 			print("  HITCH %6.1f s  frame %6.0f ms · process scripts (last frame) %6.1f ms · physics scripts %6.1f ms · engine after scripts %6.1f ms · new: %d nodes, %d bodies, %d shapes, %d mesh faces · doing %s" % [
 				(Time.get_ticks_msec() - _ph_t0) / 1000.0, frame, _pr_ms, _ph_scripts, engine_after,
 				_new_nodes, _new_bodies, _new_shapes, _new_faces, FreezeWatch.doing])
+			if _pr_end > 0 and _draw_t[1] >= _draw_t[0] and _draw_t[0] >= _pr_end:
+				var gk := _gone_where.keys()
+				gk.sort_custom(func(a, b): return _gone_where[a] > _gone_where[b])
+				print("        after game code %.0f ms (handed-back jobs, freeing) · drawing %.0f ms · freed %d nodes: %s · models read: %d %s · still reading %d" % [
+					(_draw_t[0] - _pr_end) / 1000.0, (_draw_t[1] - _draw_t[0]) / 1000.0, _gone,
+					", ".join(gk.slice(0, 4).map(func(k): return "%s %d" % [k, _gone_where[k]])),
+					_read_done.size(), ", ".join(_read_done.slice(0, 6)), Look._loading.size()])
+				var vt: Dictionary = VoxelEngine.get_stats().tasks
+				var ts: Dictionary = _main.world.terrain.get_statistics() if _main.world and _main.world.terrain else {}
+				print("        rock engine: tasks %s · terrain %s" % [vt, ts])
 			if _new_nodes > 20:  # F417: which part of the world the new things are in
 				var w := _new_where.keys()
 				w.sort_custom(func(a, b): return _new_where[a] > _new_where[b])
 				print("        new things in: ", ", ".join(w.slice(0, 4).map(func(k): return "%s %d" % [k, _new_where[k]])))
 		_new_where.clear()
+		_gone_where.clear()
+		_read_done.clear()
+		_gone = 0
 		_new_nodes = 0
 		_new_bodies = 0
 		_new_shapes = 0
