@@ -476,6 +476,87 @@ var _pr_start := 0
 var _pr_ms := 0.0
 var _pr_end := 0     ## F417: when the last frame's game code ended
 var _draw_t := [0, 0]  ## F417: when the last frame's drawing started and ended (main thread)
+## F417 (Dec 2): which tween is slow. The robot steps every tween itself (paused, custom_step) and times each one;
+## each tween is tagged with the part of the game it first showed up after.
+var _tw_born := {}  ## tween id -> [where, msec born]
+var _tw_mine := {}  ## tween id -> Tween (paused by the robot, stepped by hand)
+var _tw_ms := 0.0
+var _tw_named := 0  ## slow tweens looked into (each costs a big node scan)
+var _tw_recent: Array[String] = []  ## the last few nodes added (to name a new tween's owner)
+
+
+func _tw_scan(where: String) -> void:
+	for tw: Tween in get_tree().get_processed_tweens():
+		var id := tw.get_instance_id()
+		if not _tw_born.has(id):
+			_tw_born[id] = [where + " · nodes added just before: " + ", ".join(_tw_recent), Time.get_ticks_msec()]
+
+
+func _tw_step_all() -> void:
+	var dt := get_process_delta_time()
+	var t_all := Time.get_ticks_usec()
+	for tw: Tween in get_tree().get_processed_tweens():
+		var id := tw.get_instance_id()
+		if not _tw_mine.has(id):
+			if not tw.is_valid() or not tw.is_running():
+				continue  # (paused by the game itself: leave it)
+			tw.pause()
+			_tw_mine[id] = tw
+	for id in _tw_mine.keys():
+		var tw: Tween = _tw_mine[id]
+		if not is_instance_valid(tw) or not tw.is_valid():
+			_tw_mine.erase(id)
+			_tw_born.erase(id)
+			continue
+		var t0 := Time.get_ticks_usec()
+		var age := tw.get_total_elapsed_time()
+		var n0 := _new_nodes
+		var o0 := [Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),
+			Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), Performance.get_monitor(Performance.MEMORY_STATIC)]
+		var more := tw.custom_step(dt)
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0
+		if ms > 15.0:
+			var b: Array = _tw_born.get(id, ["?", 0])
+			print("        SLOW TWEEN %.0f ms · made %s, %.1f s ago · it had run %.2f s · %s · while stepping it added %d nodes, last: %s" % [
+				ms, b[0], (Time.get_ticks_msec() - int(b[1])) / 1000.0, age, "goes on" if more else "finished",
+				_new_nodes - n0, ", ".join(_tw_recent) if _new_nodes > n0 else "-"])
+			print("          and made %+d objects, %+d resources, %+d loose nodes, %+.1f MB" % [
+				Performance.get_monitor(Performance.OBJECT_COUNT) - o0[0], Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT) - o0[1],
+				Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) - o0[2], (Performance.get_monitor(Performance.MEMORY_STATIC) - o0[3]) / 1048576.0])
+			var p0 := Time.get_ticks_usec()
+			AudioServer.lock()
+			AudioServer.unlock()
+			var p1 := Time.get_ticks_usec()
+			var w3 := (_main as Node3D).get_world_3d() if _main is Node3D else get_viewport().find_world_3d()
+			var q := PhysicsRayQueryParameters3D.create(Vector3(0, 500, 0), Vector3(0, 499, 0))
+			w3.direct_space_state.intersect_ray(q)
+			var p2 := Time.get_ticks_usec()
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)
+			var p3 := Time.get_ticks_usec()
+			print("          right after: sound lock %.1f ms · physics ray %.1f ms · drawing call %.1f ms" % [
+				(p1 - p0) / 1000.0, (p2 - p1) / 1000.0, (p3 - p2) / 1000.0])
+			if more and _tw_named < 6:  # which nodes does it move? step it a hair more and look what changed
+				_tw_named += 1
+				var all := _main.find_children("*", "Node3D", true, false)
+				var before := {}
+				for n: Node3D in all:
+					before[n] = n.transform
+				var t1 := Time.get_ticks_usec()
+				more = tw.custom_step(0.002)
+				var ms2 := (Time.get_ticks_usec() - t1) / 1000.0
+				var moved: Array[String] = []
+				for n: Node3D in all:
+					if is_instance_valid(n) and n.transform != before[n]:
+						moved.append("%s(%s, %d children)" % [String(n.get_path()).trim_prefix(String(_main.get_path()) + "/").right(80),
+							n.get_class(), n.get_child_count()])
+				print("          a second tiny step took %.0f ms and moved %d nodes: %s" % [ms2, moved.size(), ", ".join(moved.slice(0, 3))])
+		if not more:
+			_tw_mine.erase(id)
+			_tw_born.erase(id)
+	_tw_ms = (Time.get_ticks_usec() - t_all) / 1000.0
+
+
+var _defer_t := [0, 0, 0, 0]  ## (then timers done, tweens done) F417: when the end-of-frame calls queued by game code (and the ones they queued) were done
 
 
 var _gone := 0  ## F417: nodes freed this frame
@@ -488,20 +569,34 @@ var _new_where := {}  ## F417: new nodes this frame, by the first two names of t
 func _hitch_start() -> void:
 	var first := _Stamp.new()
 	first.process_physics_priority = -1000000
-	first.cb = func() -> void: _ph_start = Time.get_ticks_usec()
+	first.cb = func() -> void:
+		_tw_scan("physics start (or end-of-frame/timers)")
+		_ph_start = Time.get_ticks_usec()
 	var last := _Stamp.new()
 	last.process_physics_priority = 1000000
 	last.cb = func() -> void:
 		_ph_end = Time.get_ticks_usec()
 		_ph_scripts = (_ph_end - _ph_start) / 1000.0
+		_tw_scan("physics scripts")
 	var pfirst := _Stamp.new()
 	pfirst.process_priority = -1000000
-	pfirst.pcb = func() -> void: _pr_start = Time.get_ticks_usec()
+	pfirst.pcb = func() -> void:
+		_tw_scan("physics engine / signals")
+		_pr_start = Time.get_ticks_usec()
 	var plast := _Stamp.new()
 	plast.process_priority = 1000000
 	plast.pcb = func() -> void:
 		_pr_end = Time.get_ticks_usec()
 		_pr_ms = (_pr_end - _pr_start) / 1000.0
+		# F417: end-of-frame ("deferred") calls run right after this; mark when they are done (2 rounds deep)
+		(func() -> void:
+			_defer_t[0] = Time.get_ticks_usec()
+			(func() -> void: _defer_t[1] = Time.get_ticks_usec()).call_deferred()).call_deferred()
+		# then Godot runs the "wait x seconds" timers, then the tweens: mark when ours (made last) runs
+		get_tree().create_timer(0.0).timeout.connect(func() -> void: _defer_t[2] = Time.get_ticks_usec())
+		_tw_scan("end of game code")
+		_tw_step_all()
+		_defer_t[3] = Time.get_ticks_usec()
 	# F417 (Dec 2): pauses with no slow script: the engine's own work after the game code (jobs handed back from
 	# helper threads, freeing) and the drawing.
 	RenderingServer.frame_pre_draw.connect(func() -> void: _draw_t[0] = Time.get_ticks_usec())
@@ -517,6 +612,9 @@ func _hitch_start() -> void:
 		var gw := String(n.get_path()).trim_prefix(String(_main.get_path()) + "/").get_slice("/", 0)
 		_gone_where[gw] = _gone_where.get(gw, 0) + 1)
 	get_tree().node_added.connect(func(n: Node) -> void:
+		_tw_recent.append("%s(%s)" % [String(n.get_path()).trim_prefix(String(_main.get_path()) + "/").right(70), n.get_class()])
+		if _tw_recent.size() > 3:
+			_tw_recent.remove_at(0)
 		_new_nodes += 1
 		var where := String(n.get_path()).trim_prefix(String(_main.get_path()) + "/").get_slice("/", 0)
 		where += "/" + String(n.get_path()).trim_prefix(String(_main.get_path()) + "/").get_slice("/", 1)
@@ -555,6 +653,13 @@ func _hitch_loop() -> void:
 					(_draw_t[0] - _pr_end) / 1000.0, (_draw_t[1] - _draw_t[0]) / 1000.0, _gone,
 					", ".join(gk.slice(0, 4).map(func(k): return "%s %d" % [k, _gone_where[k]])),
 					_read_done.size(), ", ".join(_read_done.slice(0, 6)), Look._loading.size()])
+				if _defer_t[2] >= _defer_t[1] and _draw_t[0] >= _defer_t[2]:
+					print("        timers (create_timer waits) %.0f ms · then until drawing %.0f ms · tweens (stepped by the robot in game code) %.0f ms" % [
+						(_defer_t[2] - _defer_t[1]) / 1000.0, (_draw_t[0] - _defer_t[2]) / 1000.0, _tw_ms])
+				if _defer_t[1] >= _defer_t[0] and _defer_t[0] >= _pr_end and _draw_t[0] >= _defer_t[1]:
+					print("        end-of-frame calls %.0f ms (+ the ones they queued %.0f ms) · then until drawing %.0f ms · clutter dig check %.0f ms (%d balls)" % [
+						(_defer_t[0] - _pr_end) / 1000.0, (_defer_t[1] - _defer_t[0]) / 1000.0, (_draw_t[0] - _defer_t[1]) / 1000.0,
+						Clutter.last_hide_ms, Clutter.last_hide_balls])
 				var vt: Dictionary = VoxelEngine.get_stats().tasks
 				var ts: Dictionary = _main.world.terrain.get_statistics() if _main.world and _main.world.terrain else {}
 				print("        rock engine: tasks %s · terrain %s" % [vt, ts])
@@ -564,6 +669,8 @@ func _hitch_loop() -> void:
 				print("        new things in: ", ", ".join(w.slice(0, 4).map(func(k): return "%s %d" % [k, _new_where[k]])))
 		_new_where.clear()
 		_gone_where.clear()
+		Clutter.last_hide_ms = 0.0
+		Clutter.last_hide_balls = 0
 		_read_done.clear()
 		_gone = 0
 		_new_nodes = 0
@@ -591,7 +698,9 @@ func _split_process() -> void:
 	for n in targets:
 		var st := _Stamp.new()
 		var k := i
-		st.pcb = func() -> void: _split_t[k] = Time.get_ticks_usec()
+		st.pcb = func() -> void:
+			_split_t[k] = Time.get_ticks_usec()
+			_tw_scan("before " + _split_names[k])
 		n.get_parent().add_child(st)
 		n.get_parent().move_child(st, n.get_index())
 		_split_names.append(String(n.get_path()).trim_prefix(String(_main.get_path())))

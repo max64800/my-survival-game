@@ -384,6 +384,8 @@ static func _dots(parent: Node, a: Vector3, b: Vector3, model: Node3D, gather: b
 	var total := trip + (FADE_IN if gather else 0.0)
 	var now: Array[Vector3] = p0.duplicate()
 	mm.set_meta("dots", now)  # (where each dot is now: the tests read it, a headless run doesn't keep MultiMesh spots)
+	var buf := PackedFloat32Array()
+	buf.resize(DOTS * 16)  # (the rest stays 0: dots are never turned)
 	var step := func(t: float) -> void:
 		for i in DOTS:
 			var u := clampf((t - go[i]) / fly[i], 0.0, 1.0)
@@ -398,8 +400,20 @@ static func _dots(parent: Node, a: Vector3, b: Vector3, model: Node3D, gather: b
 			else:
 				alpha *= 1.0 - u * u
 			now[i] = pos
-			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * big[i] * (0.6 + 0.4 * alpha)), pos))
-			mm.set_instance_color(i, Color(col.r, col.g, col.b, alpha))
+			var sc := big[i] * (0.6 + 0.4 * alpha)
+			var o := i * 16  # (12 numbers for its spot and size, 4 for its colour)
+			buf[o] = sc
+			buf[o + 3] = pos.x
+			buf[o + 5] = sc
+			buf[o + 7] = pos.y
+			buf[o + 10] = sc
+			buf[o + 11] = pos.z
+			buf[o + 12] = col.r
+			buf[o + 13] = col.g
+			buf[o + 14] = col.b
+			buf[o + 15] = alpha
+		# F417 (Dec 3): all dots in one go (one write a step instead of two per dot; cheaper, same look).
+		mm.buffer = buf
 	step.call(0.0)
 	var tw := node.create_tween()
 	tw.tween_method(step, 0.0, total, total)

@@ -14,12 +14,16 @@ static var muted := false  ## tests and the autopilot can turn sounds off
 
 static func _variants(name: String) -> Array:
 	if not _streams.has(name):
+		var t0 := Time.get_ticks_usec()
 		var list := []
 		for i in MAX_VARIANTS:
 			var path := FOLDER + "%s_%d.ogg" % [name, i]
 			if ResourceLoader.exists(path):
 				list.append(load(path))
 		_streams[name] = list
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0
+		if ms > 20.0:  # F417: a sound read from the drive while playing (not warmed up at loading)
+			print("SFX_SLOW_READ %s %.0f ms (%d files)" % [name, ms, list.size()])
 	return _streams[name]
 
 

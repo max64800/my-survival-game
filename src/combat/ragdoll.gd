@@ -218,12 +218,12 @@ static func _dead_pose(mi: MeshInstance3D, centre_w: Vector3, up_w: Vector3, n: 
 ## body): it tries many poses and takes the lowest one that is allowed. Allowed = no corner under the floor and its
 ## far end not inside the body. A wing piece only turns about its own hinge (the way it flaps), so it can't twist;
 ## a round stalk may point any way (up to about 140 degrees from where it is). Small turns win a tie.
-static func _settle(mi: MeshInstance3D, floor_y: float, solid: Array, sheet: bool, grown_in: Dictionary) -> int:
+static func _settle(mi: MeshInstance3D, floor_y: float, solid: Array, sheet: bool, grown_in: Dictionary,
+		samples: Array[Vector3]) -> int:  # samples: _sample_points (real points on its surface: box corners stick out past a wing's shape)
 	var ab := mi.get_aabb()
 	var g := mi.global_transform
 	var hinge := g.origin
 	var pts: Array[Vector3] = []
-	var samples := _sample_points(mi, 80)  # (real points on its surface: box corners stick out past a wing's shape)
 	for i in samples.size():
 		if not grown_in.has(i):  # (points where it grows out of the body don't count)
 			pts.append(g * samples[i])
@@ -283,17 +283,25 @@ static func _sample_points(mi: MeshInstance3D, n: int) -> Array[Vector3]:
 
 ## Is this point inside one of these parts? (An egg shape just inside each part's box, in its own turned space: a
 ## box round a round body has empty corners, and counted as solid they ruled out every good pose.)
+## `solid`: _eggs() of the parts (worked out once: this runs tens of thousands of times per body).
 static func _in_solid(p: Vector3, solid: Array) -> bool:
-	for o: MeshInstance3D in solid:
-		if not is_instance_valid(o):
-			continue
-		var lp := o.global_transform.affine_inverse() * p
-		var ab := o.get_aabb()
-		var half := (ab.size * 0.46).max(Vector3.ONE * 0.01)
-		var d := (lp - ab.get_center()) / half
+	for e: Array in solid:
+		var d: Vector3 = ((e[0] as Transform3D) * p - (e[1] as Vector3)) * (e[2] as Vector3)
 		if d.length_squared() < 1.0:
 			return true
 	return false
+
+
+## F417 (Dec 3): each part's egg, ready for _in_solid: [from the world into the part, the egg's middle, 1 / its
+## half size]. Worked out for every point checked it made one dead bat or snail cost 60 ms (a 0.3-0.4 s pause when a
+## few died at once).
+static func _eggs(parts: Array) -> Array:
+	var out := []
+	for o: MeshInstance3D in parts:
+		if is_instance_valid(o):
+			var ab := o.get_aabb()
+			out.append([o.global_transform.affine_inverse(), ab.get_center(), Vector3.ONE / (ab.size * 0.46).max(Vector3.ONE * 0.01)])
+	return out
 
 
 ## Waits until the body lies still (at most 1 s: owner, Nov 18, the wait before the stone was too long), then drapes
@@ -361,17 +369,20 @@ static func _drape(rb: RigidBody3D) -> void:
 	for o in rb.find_children("*", "MeshInstance3D", true, false):
 		if String(o.name) in ["body", "soft_body"]:
 			solid.append(o)
+	solid = _eggs(solid)  # (the body and soft body never move while the pieces settle)
 	var grown := {}  # piece -> its points inside the body BEFORE anything moves (where it grows out of it)
+	var samples := {}  # piece -> its surface points (read from its mesh once)
 	for mi in chain:
 		var inside := {}
 		var sp := _sample_points(mi, 80)
+		samples[mi] = sp
 		for i in sp.size():
 			if _in_solid(mi.global_transform * sp[i], solid):
 				inside[i] = true
 		grown[mi] = inside
 	var left_bad := {}  # piece -> how many of its points still poke into the floor or the body (the test reads it)
 	for mi in chain:
-		left_bad[String(mi.name)] = _settle(mi, floor_y, solid, String(mi.name).begins_with("wing") or String(mi.name).begins_with("web"), grown[mi])
+		left_bad[String(mi.name)] = _settle(mi, floor_y, solid, String(mi.name).begins_with("wing") or String(mi.name).begins_with("web"), grown[mi], samples[mi])
 	rb.set_meta("settle_bad", left_bad)
 	if chain.is_empty():
 		return  # (nothing to settle: a beetle has no wings or eye stalks)

@@ -632,9 +632,20 @@ var _dig_queue := []  ## [center, radius] of the balls dug this frame
 var _drip_box := {}   ## MultiMeshInstance3D -> AABB around its dripstones' roots (worked out the first time)
 
 
+static var last_hide_ms := 0.0  ## F417 (perfcheck): how long the last dig check took
+static var last_hide_balls := 0
+
+
 func _hide_dug() -> void:
+	var t0 := Time.get_ticks_usec()
+	_hide_dug_now()
+	last_hide_ms = (Time.get_ticks_usec() - t0) / 1000.0
+
+
+func _hide_dug_now() -> void:
 	var digs := _dig_queue
 	_dig_queue = []
+	last_hide_balls = digs.size()
 	if digs.is_empty():
 		return
 	var rmax := 0.0
