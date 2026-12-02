@@ -265,6 +265,9 @@ var _room_alive := {}  ## host: "dungeon id/room" -> true while that room's crea
 var heals: Array[Vector3] = []  ## the healing basins, in the world
 var heal_ds: Array = []          ## the dungeon each basin is in (each keeps its own water)
 var mine: MineTraps  ## Lampwick Drift's traps and lamps
+const SYNCED := ["door", "hand_door", "seal", "gate", "portcullis", "lever"]  ## the kinds _sync_doors moves
+var _synced: Array = []
+var _synced_of := -1
 var crushers: Array = []        ## thing ids of the crushers (each moves its weight every frame)
 var ladders: Array[Vector3] = []  ## the plans' ladder pieces, in the world (Old Pell's shafts)
 var ladder_tall: Array[float] = []  ## how tall each one is (a piece at scale 1.25 is 2.5 m: Mossprop's upper ladder)
@@ -1143,7 +1146,10 @@ func _physics_process(delta: float) -> void:
 	for lift in lifts:
 		_move_lift(lift, now, auth)
 	mine.step(delta)
-	for id in things:  # (a friend who joins gets the doors with the world state: show them as the host has them)
+	if things.size() != _synced_of:  # (only the things _sync_doors moves: not every stalactite and floor tile, each step)
+		_synced_of = things.size()
+		_synced = things.keys().filter(func(i): return String(things[i].kind) in SYNCED)
+	for id in _synced:  # (a friend who joins gets the doors with the world state: show them as the host has them)
 		_sync_doors(id)
 	if auth == null or not auth.is_host():
 		return
@@ -1161,6 +1167,8 @@ func _physics_process(delta: float) -> void:
 		_check_bites(auth, pid, p)
 		_check_heal(auth, pid, p, step)
 		_check_crushers_wake(auth, p)
+		if not maker.dungeons.any(func(d): return DungeonMap.near_box(d, p, 12.0)):
+			continue  # (out in the cave: no trap or floor tile can reach you, skip walking every dungeon's things)
 		mine.host_check(auth, pid, p, step)
 		for id in things:
 			var th: Dictionary = things[id]

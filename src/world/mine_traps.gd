@@ -477,11 +477,19 @@ func show_spent(id: int) -> bool:
 
 # ================================================================== everyone, every frame
 
+const MOVERS := ["cart", "swing", "flail", "lamp", "spears", "push", "press", "lift"]  ## the kinds step() moves
+var _ids: Array = []
+var _ids_of := -1
+
+
 func step(delta: float) -> void:
 	_clock += delta
 	var now := Time.get_unix_time_from_system()
 	var auth := GameAuthority.instance
-	for id in db.things:
+	if db.things.size() != _ids_of:  # (only the things that move: not every dungeon's stalactites and doors, each step)
+		_ids_of = db.things.size()
+		_ids = db.things.keys().filter(func(i): return String(db.things[i].kind) in MOVERS)
+	for id in _ids:
 		var th: Dictionary = db.things[id]
 		match String(th.kind):
 			"cart":
