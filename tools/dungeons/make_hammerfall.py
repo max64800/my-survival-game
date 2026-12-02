@@ -26,6 +26,8 @@ GAP = 0.5               # DungeonMap.GAP: the rock stands this far behind the wa
 rng = random.Random(11021)
 
 NOT_ROOMS = {"molten_channel"}   # a space that is no floor cells of its own (you fall into it)
+BELT_PITS = [s[0] for s in SPACES if s[0].startswith("belt_pit")]   # F1082: the Belt Walk's spike pits (1 m deep)
+NOT_ROOMS |= set(BELT_PITS)
 GROUP = {}
 for n in ("gear_door", "gear_a", "gear_b", "gear_c", "gear_d", "gear_e"):
 	GROUP[n] = "gear_stair"
@@ -188,6 +190,9 @@ PLANKS = set()
 OPEN = {(x, z, 2) for z in (24, 26) for x in range(int(QUENCH[1]), int(QUENCH[3]), 2)}
 OPEN |= {(48, 84, 1), (50, 84, 1), (48, 86, 1), (50, 86, 1)}
 OPEN |= {k for k, g in cells.items() if g == "chain_chasm"}
+PIT_CELLS = {(x, z, 3) for n in BELT_PITS for x in range(int(SP[n][1]), int(SP[n][3]), 2)
+	for z in range(int(SP[n][2]), int(SP[n][4]), 2)}
+OPEN |= PIT_CELLS
 NO_CEILING_CELLS = {k for k, g in cells.items() if g == "hoist_shaft"} | \
 	{k for k, g in cells.items() if g == "chain_chasm" and BRIDGE_Z[0] <= k[1] < BRIDGE_Z[1]}
 for key, g in cells.items():
@@ -209,6 +214,21 @@ for key, g in cells.items():
 	if g in NATURAL or g == "entry" or key in NO_CEILING_CELLS:
 		continue
 	piece("floor", cx, fy + float(height(g)), cz, 0)
+# F1082: the Belt Walk's spike pits: a floor 1 m down, a 1 m brick lip where the pit meets the walk's floor, and whole
+# walls under the room's own walls (from 2 m down up to its floor), spikes on every tile.
+for (x, z, lvl) in sorted(PIT_CELLS):
+	fy = SP["belt_walk"][5] - 1.0
+	piece("floor", x + 1.0, fy, z + 1.0, 0)
+	for (dx, dz), side in (((-2, 0), "w"), ((2, 0), "e"), ((0, -2), "n"), ((0, 2), "s")):
+		nb = (x + dx, z + dz, lvl)
+		if nb in PIT_CELLS:
+			continue
+		rot = 1 if side in "we" else 0
+		lx, lz = (x if side == "w" else x + 2.0, z + 1.0) if rot == 1 else (x + 1.0, z if side == "n" else z + 2.0)
+		if cells.get(nb) == "belt_walk":
+			piece("half_wall", lx, fy, lz, rot)
+		else:
+			piece("wall", lx, fy - 1.0, lz, rot)
 for z in (24.0, 26.0):   # the narrow beam over the channel
 	piece("beam", 89.0, U, z + 1.0, 1, mat="plank_root")
 
@@ -509,8 +529,16 @@ for z in (29.0, 31.0, 33.0, 35.0, 37.0):
 	prop("dungeon/trough_gear_teeth.glb", 27.0, G - 1.0, z, rng.choice([0, 90, 180, 270]), role="trap",
 		label="Broken gear teeth (they bite)" if z == 29.0 else "")
 
-# 9 Belt Walk: the spiked flail sweeps a ring round its post (shoot its chain to stop it).
-prop("dungeon/trap_spiked_flail.glb", 24.0, G, 20.0, 0.0, role="trap", label="Spiked flail (shoot its chain)")
+# 9 Belt Walk (F1082, owner Dec 2: no safe spot, several flails, spike pits on the edges): three spiked flails in a
+# zig-zag, their balls crossing each other's paths 30 degrees out of step (worked out so balls, chains and posts never
+# meet: 0.9 m to spare), spiked collars on their posts. A hit throws you far, maybe into the spike pits round the edge.
+for i, (x, z) in enumerate([(23.0, 18.0), (26.8, 20.0), (23.0, 22.8)]):
+	prop("dungeon/trap_spiked_flail.glb", x, G, z, 0.0, role="trap", phase=round(0.2 * i, 2),
+		label="Spiked flails (shoot a chain to stop one)" if i == 0 else "")
+_rng_pit = random.Random(1082)   # (their own dice: the main dice stay as they were)
+for (x, z, lvl) in sorted(PIT_CELLS):
+	prop("dungeon/trap_spikes.glb", x + 1.0, G - 1.0, z + 1.0, _rng_pit.choice([0, 90, 180, 270]), role="trap",
+		label="Spike pits (they bite)" if (x, z) == (18, 20) else "")
 
 # 8 Gearworks: Bone Rots and Rune Callers among the broken gears.
 pack("tunnel_rat", "gearworks", 24.0, 45.0, 8, floor=UP, avoid=[(28.4, 43.4), (30.0, 46.4)])
@@ -552,6 +580,16 @@ prop("dungeon/trap_plank_drop.glb", 95.0, H, 23.9, 0.0, role="trap", label="Plan
 for x in range(int(QUENCH[1]), int(QUENCH[3]), 2):
 	for z in (QUENCH[2] + 1.0, QUENCH[4] - 1.0):
 		prop("dungeon/trap_spikes.glb", x + 1.0, QUENCH[5], z, rng.choice([0, 90, 180, 270]), role="decor")
+# (F1101, owner Dec 2: "still no spikes"): they stood in a black, floorless, unlit trench 2 m down, so nobody saw them.
+# Now glowing molten metal fills the bottom (as in Emberdeep's Quench Hall) and lamps light it: the dark stakes
+# stand out against the glow. (Own dice: the hall's other pieces keep their places.)
+_rng_melt = random.Random(1101)
+for x in range(int(QUENCH[1]), int(QUENCH[3]), 2):
+	for z in range(int(QUENCH[2]), int(QUENCH[4]), 2):
+		prop("dungeon/molten_pool.glb", x + 1.0, QUENCH[5], z + 1.0, _rng_melt.choice([0, 90, 180, 270]), role="trap",
+			label="The molten channel (falling in kills)" if (x, z) == (94, 24) else "")
+for x in (89.0, 95.0, 101.0):
+	lights.append([x, QUENCH[5] + 1.2, 26.0])
 
 # 17 Slag Cellar: Bone Rots; the tripwire runs south across the cellar from the dart hole in the north wall.
 pack("tunnel_rat", "slag_cellar", 79.0, 21.5, 8, floor=U, gap=1.3, avoid=[(81.12, 19.0)])
@@ -705,8 +743,9 @@ def _things(l):
 	return t + ([(RECIPE_STAND["pos"][0], RECIPE_STAND["pos"][2])] if l == 2 else [])
 
 
-def _traps(l):
-	return [_dxz(p) for p in props if p["role"] in ("trap", "secret") and p["model"] not in _flatj and _plvl(p) == l]
+def _traps(l, hung=False):   # (hung: for the wall decor, the spike pits' spikes 1 m under it don't count)
+	return [_dxz(p) for p in props if p["role"] in ("trap", "secret") and p["model"] not in _flatj and _plvl(p) == l
+		and not (hung and p["model"] == "dungeon/trap_spikes.glb" and (int(p["pos"][0]) // 2 * 2, int(p["pos"][2]) // 2 * 2, 3) in PIT_CELLS)]
 
 
 def _doors(l):
@@ -720,7 +759,7 @@ for l in LEVELS:
 	_obst += [(p["pos"][0], p["pos"][2], 0.4, 1.0, 2.4) for p in props if p["role"] == "light" and _plvl(p) == l]
 	_obst += [(c["pos"][0], c["pos"][2], 0.5, 0.0, 1.5) for c in creatures if _plvl(c) == l]
 	_pr, _ = decor.check(_items[l], _cells_l[l], junk.walk_lines(_spaces_l[l], _group, _cells_l[l], _doorways(l)),
-		doors=_doors(l), things=_things(l), traps=_traps(l), obstacles=_obst)
+		doors=_doors(l), things=_things(l), traps=_traps(l, True), obstacles=_obst)
 	_problems += _pr
 if _problems:
 	sys.exit("decor breaks the placement rules:\n  " + "\n  ".join(_problems))

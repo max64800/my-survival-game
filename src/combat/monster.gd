@@ -53,7 +53,7 @@ var _best_dist := INF
 var _net_pos := Vector3.ZERO
 var _net_yaw := 0.0
 var _hp_label: Label3D
-var _bar_fill: MeshInstance3D
+var _bar_fill: EnemyBar
 var _stars: Node3D            ## only looks: the stars that circle a dazed creature's head (owner F449)
 var _bars: Node3D
 var _flash := 0.0
@@ -176,12 +176,12 @@ func _ready() -> void:
 	_hp_label.no_depth_test = true
 	_hp_label.visibility_range_end = 25.0
 	add_child(_hp_label)
-	# Health bar (red): a little flat bar that always faces the camera. (No stun bar: dazed shows as stars, F449.)
+	# Health bar: a little iron-framed bar that always faces the camera (EnemyBar, F1111). (No stun bar: dazed shows as stars, F449.)
 	_bars = Node3D.new()
 	_bars.position = _hp_label.position + Vector3.DOWN * 0.18
 	add_child(_bars)
-	_bar(Color(0.1, 0.08, 0.08, 0.8), 0.0, 1.0)
-	_bar_fill = _bar(Color(0.85, 0.2, 0.2), 0.001, 1.0)
+	_bar_fill = EnemyBar.new()
+	_bars.add_child(_bar_fill)
 	_net_pos = global_position
 	_update_label()
 
@@ -2069,7 +2069,8 @@ func _update_label() -> void:
 	_hp_label.text = ""
 	_hp_label.modulate = Color(1.0, 0.85, 0.3) if leader else Color(1, 1, 1, 0.75)
 	_bars.visible = hp < max_hp() and not big_bar()  # (a boss shows the big bar at the top, F1031)
-	_set_bar(_bar_fill, clampf(hp / max_hp(), 0.0, 1.0))
+	_bar_fill.set_fill(hp / max_hp())
+	_bar_fill.set_leader(leader)
 
 
 ## Which way a charge runs (F472): straight at the target if it is roughly in front (within CHARGE_AIM), else straight
@@ -2163,33 +2164,3 @@ func _daze_stars() -> void:
 				_stars.global_position = global_position + Vector3.UP * (float(data.get("height", 1.0)) + 0.25)
 
 
-const BAR_W := 0.8
-
-
-func _bar(color: Color, z: float, fill: float, y: float = 0.0) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(BAR_W, 0.08 if y == 0.0 else 0.04)
-	mi.mesh = q
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.billboard_keep_scale = true
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.no_depth_test = true
-	m.albedo_color = color
-	m.render_priority = int(z * 1000)
-	mi.material_override = m
-	mi.position = Vector3(0, y, 0)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_bars.add_child(mi)
-	_set_bar(mi, fill)
-	return mi
-
-
-## Shrinks a bar from the right. (Billboards turn with the camera, so we change the quad's size.)
-func _set_bar(mi: MeshInstance3D, f: float) -> void:
-	var q: QuadMesh = mi.mesh
-	q.size.x = maxf(BAR_W * f, 0.001)
-	q.center_offset = Vector3(-BAR_W * (1.0 - f) * 0.5, 0, 0)
-	mi.visible = f > 0.0

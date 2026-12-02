@@ -215,14 +215,15 @@ func test_beaten_he_falls_and_turns_to_stone_with_his_scrap() -> void:
 			for it in st.loot:
 				scrap = scrap or it[0] == "copper_scrap"
 	check(scrap, "his stone body holds the copper scrap")
+	# F1106 (owner, Dec 2: "they fall stiff like stone"): his body goes loose and crumples; his hips end up low on
+	# the floor, and the stone only starts once he lies still.
 	var lying := false
 	for id in Statue.nodes:
 		var c: Node3D = Statue.nodes[id]
-		if is_instance_valid(c) and c.global_position.distance_to(at) < 1.0:
-			for k in c.get_children():
-				if k is Node3D and absf((k as Node3D).rotation.x) > deg_to_rad(60.0):
-					lying = true
-	check(lying, "he lies on the floor (toppled over), not standing")
+		if is_instance_valid(c) and c.global_position.distance_to(at) < 2.5:
+			lying = lying or Statue._hips(c, Vector3.UP * 9.0).y - at.y < 0.45
+			check(c.has_meta("statue"), "the stone has started once he lies still")
+	check(lying, "he lies on the floor (crumpled), not standing")
 	_teardown()
 
 

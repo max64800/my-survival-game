@@ -53,7 +53,7 @@ static func _bounds(corpse: Node3D, with_left := true) -> AABB:
 
 ## Turns it to stone: the cracks and stone spread over PETRIFY_TIME (it starts 0.3 s after it dies, while it still falls:
 ## owner, Nov 18, it took too long); once it lies still it freezes there and is solid.
-static func petrify(corpse: Node3D, id: int) -> void:
+static func petrify(corpse: Node3D, id: int, seconds := PETRIFY_TIME) -> void:
 	if not is_instance_valid(corpse) or corpse.has_meta("statue"):
 		return
 	var box := _bounds(corpse)
@@ -87,7 +87,7 @@ static func petrify(corpse: Node3D, id: int) -> void:
 		corpse.set_meta("stone_seed", at)
 		for m: ShaderMaterial in mats.values():
 			m.set_shader_parameter("seed_pos", at)
-			m.set_shader_parameter("progress", k), 0.0, 1.0, PETRIFY_TIME).set_trans(Tween.TRANS_LINEAR)  # (steady: the first cracks show at once, the stone creeps on evenly)
+			m.set_shader_parameter("progress", k), 0.0, 1.0, seconds).set_trans(Tween.TRANS_LINEAR)  # (steady: the first cracks show at once, the stone creeps on evenly)
 	corpse.set_meta("statue", id)
 	corpse.remove_meta("statue_pending")
 	if corpse is RigidBody3D:
@@ -272,6 +272,13 @@ static func from_rig(m: Node3D, model: Node3D, id: int, rig: CreatureRig) -> voi
 static func bone_box(corpse: Node3D) -> AABB:
 	var box := AABB()
 	var first := true
+	var rd := _ragdoll(corpse)
+	if rd:  # (a loose body: where its pieces lie, not the bones' upright animation pose; see _hips)
+		for i in rd._bodies:
+			var p: Vector3 = (rd._bodies[i] as Node3D).global_position
+			box = AABB(p, Vector3.ZERO) if first else box.expand(p)
+			first = false
+		return box.grow(0.2)
 	for sk: Skeleton3D in corpse.find_children("*", "Skeleton3D", true, false):
 		for b in sk.get_bone_count():
 			var p := sk.global_transform * sk.get_bone_global_pose(b).origin
@@ -280,8 +287,11 @@ static func bone_box(corpse: Node3D) -> AABB:
 	return box.grow(0.12)
 
 
-## A King's Guard (F1052, owner Dec 2): his joints lock, he topples over backwards in his armour (a heavy thud and
-## dust), and the stone spreads over him where he lies. Mine him for his copper scrap (his statue's loot).
+## A King's Guard (F1052, F1106, owner Dec 2: "a real fall, then the stone spreads slowly"): his body goes loose and
+## crumples to the floor in his armour (a heavy clank and dust as he lands), lies still a moment, and only then does
+## the stone creep over him, slowly (GUARD_STONE_TIME). Mine him for his copper scrap (his statue's loot).
+const GUARD_STONE_TIME := 16.0
+
 static func from_guard(m: Node3D, model: Node3D, id: int, rig: KingsGuardRig) -> void:
 	var sb := StaticBody3D.new()
 	sb.name = "Corpse"
@@ -291,20 +301,25 @@ static func from_guard(m: Node3D, model: Node3D, id: int, rig: KingsGuardRig) ->
 	model.reparent(sb, true)
 	if id >= 0:
 		claim(sb, id)
+	# knocked back, a little to one side (the same on every computer: from his facing and id)
+	var back := model.global_basis.z
+	back.y = 0.0
+	rig.fall_push = back.normalized() * 1.6 + model.global_basis.x * (0.5 if id % 2 == 0 else -0.5)
 	var fall := rig.die()
 	var t := sb.create_tween()
-	# (rotation.x turns him about his own left-right line, whatever way he faces: backwards, a little to one side)
-	t.tween_property(model, "rotation:x", deg_to_rad(-84.0), fall).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.parallel().tween_property(model, "rotation:z", deg_to_rad(10.0) * (1.0 if id % 2 == 0 else -1.0), fall)
-	t.parallel().tween_property(model, "position:y", model.position.y + 0.12, fall)  # (his back plate rests on the floor)
-	t.tween_callback(func() -> void:
-		if is_instance_valid(model) and model.is_inside_tree():
-			var at := model.global_position + Vector3.UP * 0.2
-			Sfx.play("shell_clank", at, -2.0, 0.6)
-			Fx.dust(sb, at, KingsGuardRig.DUST, 12, 0.6, Vector3(0.6, 0.1, 0.6)))
+	if rig.ragdoll == null:  # (no skeleton: the old stiff topple)
+		t.tween_property(model, "rotation:x", deg_to_rad(-84.0), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t.tween_interval(maxf(0.0, fall - 0.55))
+	else:
+		t.tween_interval(0.85)  # (he hits the floor)
+		t.tween_callback(func() -> void:
+			if is_instance_valid(model) and model.is_inside_tree():
+				var at := _hips(sb, model.global_position) + Vector3.UP * 0.1
+				Sfx.play("shell_clank", at, -2.0, 0.6)
+				Fx.dust(sb, at, KingsGuardRig.DUST, 14, 0.7, Vector3(0.8, 0.1, 0.8)))
+		t.tween_interval(maxf(0.0, fall - 0.85))
 	if id < 0:
-		t.tween_interval(3.0)
-		t.tween_property(model, "position:y", model.position.y - 1.2, 2.0)
+		t.tween_interval(3.0)  # (no statue: he lies a moment, then is gone)
 		t.tween_callback(sb.queue_free)
 		return
 	t.tween_callback(func() -> void:
@@ -316,7 +331,28 @@ static func from_guard(m: Node3D, model: Node3D, id: int, rig: KingsGuardRig) ->
 		shape.shape = bs
 		sb.add_child(shape)
 		shape.global_position = box.get_center()
-		petrify(sb, id))
+		petrify(sb, id, GUARD_STONE_TIME))
+
+
+## Where a fallen body's hips are (its pelvis bone), or `fallback`. A loose body (DwarfRagdoll): its hips piece. (Godot
+## puts the bones back to the animation's pose after each frame's modifiers: read from outside, they stand upright.)
+static func _hips(corpse: Node3D, fallback: Vector3) -> Vector3:
+	var rd := _ragdoll(corpse)
+	if rd:
+		return (rd._bodies[rd._pelvis] as Node3D).global_position
+	for sk: Skeleton3D in corpse.find_children("*", "Skeleton3D", true, false):
+		var i := sk.find_bone("pelvis")
+		if i >= 0:
+			return sk.global_transform * sk.get_bone_global_pose(i).origin
+	return fallback
+
+
+## The loose body (DwarfRagdoll) in a corpse with its pieces still there, or null.
+static func _ragdoll(corpse: Node3D) -> DwarfRagdoll:
+	for rd: DwarfRagdoll in corpse.find_children("*", "DwarfRagdoll", true, false):
+		if not rd._bodies.is_empty() and rd._bodies.has(rd._pelvis):
+			return rd
+	return null
 
 
 ## A creature without a ragdoll (an older model): it tips over where it stands, then turns to stone there.

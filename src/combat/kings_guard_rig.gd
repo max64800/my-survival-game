@@ -159,16 +159,21 @@ func get_up() -> void:
 	_busy_kind = "rise"
 
 
-## Beaten: his old joints lock where they are (his rig stops: the "knock" clip used to end with him back on his
-## feet, owner Dec 2 F1052: "they still stand still"). Statue.from_guard tips him over and turns him to stone.
+## Beaten (F1106, owner Dec 2: "they fall stiff like stone and turn to stone right away"): his body goes loose and
+## crumples to the floor in his armour (DwarfRagdoll), and lies where it lands. Statue.from_guard then lets the stone
+## creep over him slowly. fall_push: which way he is knocked (m/s).
 func die() -> float:
 	dead = true
 	if dm:
-		dm.process_mode = Node.PROCESS_MODE_DISABLED
+		ragdoll = DwarfRagdoll.for_dead(dm, fall_push)
+		if ragdoll == null:  # (no skeleton: his joints just lock)
+			dm.process_mode = Node.PROCESS_MODE_DISABLED
 	return FALL_TIME
 
 
-const FALL_TIME := 0.55  ## s he takes to topple over backwards (then the stone spreads; mine him for his copper scrap)
+const FALL_TIME := 3.0  ## s from his death until he lies still on the floor (then the stone starts creeping)
+var ragdoll: DwarfRagdoll
+var fall_push := Vector3.ZERO
 
 
 func step(delta: float, speed: float, run: float, alert: bool, frozen: bool) -> void:

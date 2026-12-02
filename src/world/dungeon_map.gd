@@ -646,7 +646,10 @@ const HAMMERFALL := {
 	best = 140.0,
 	chase_out = true,
 	deadly = ["chain_chasm", "molten_channel"],
-	bites = {"gear_trough": 12.0},  # (its broken gear teeth: 12 every 2 s you walk in it, never deadly; DungeonBuild)
+	bites = {"gear_trough": 12.0,  # (its broken gear teeth: 12 every 2 s you walk in it, never deadly; DungeonBuild)
+		"belt_pit_n": 25.0, "belt_pit_w": 25.0, "belt_pit_sw": 25.0, "belt_pit_se": 25.0, "belt_pit_e": 25.0},  # (F1082 spike pits)
+	bite_say = {"gear_trough": "The broken gear teeth bite!", "belt_pit_n": "Spikes! Climb out!", "belt_pit_w": "Spikes! Climb out!",
+		"belt_pit_sw": "Spikes! Climb out!", "belt_pit_se": "Spikes! Climb out!", "belt_pit_e": "Spikes! Climb out!"},
 	no_raising = true,
 	spaces = [
 		["entry", 58, 96, 62, 104, 0, 3.5],                # the way in
@@ -671,7 +674,12 @@ const HAMMERFALL := {
 		["gearworks", 20, 40, 32, 52, GEARS, 7],           # 8 broken giant gears; Bone Rots + Rune Callers
 		["gear_walk", 24, 26, 26, 40, GEARS, 4.5],         #   one tile wide (F1081); push walls all along the west wall shove you into the trough
 		["gear_trough", 26, 28, 28, 38, GEARS - 1, 5.5],   #   1 m deep, teeth of broken gears: hurts, never kills
-		["belt_walk", 18, 14, 30, 26, GEARS, 6],           # 9 the spiked flail round a post in the middle
+		["belt_walk", 18, 14, 30, 26, GEARS, 6],           # 9 three spiked flails (F1082), spike pits round its edges
+		["belt_pit_n", 18, 14, 30, 16, GEARS - 1, 7],     #   the spike pits: 1 m deep in the Belt Walk's floor, spikes bite
+		["belt_pit_w", 18, 16, 20, 26, GEARS - 1, 7],     #   (never deadly); the doorways (south, east) stay clear
+		["belt_pit_sw", 20, 24, 24, 26, GEARS - 1, 7],
+		["belt_pit_se", 26, 24, 30, 26, GEARS - 1, 7],
+		["belt_pit_e", 28, 20, 30, 24, GEARS - 1, 7],
 		["loft_door", 30, 16, 32, 20, GEARS, 3.5],         #   a round door (boss room rule)
 		["gearmasters_loft", 32, 10, 44, 22, GEARS, 7],    # 10 the Gearmaster: Gear Key
 		["oil_door", 18, 44, 20, 48, GEARS, 3.5],

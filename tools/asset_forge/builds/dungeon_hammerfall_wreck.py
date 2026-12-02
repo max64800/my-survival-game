@@ -61,64 +61,111 @@ def rubble(x, z, n, spread, seed_m=0):
 			K.rng.uniform(0.2, 0.36), m=T("brick", "dark") if (i + seed_m) % 3 else T("brick", "a"), floor=0.0)
 
 
+def _sec(y, x0, x1, z0, z1, ch, jag0=0.0, jag1=0.0, jit=0.012):
+	"""One ring for a loft: a chamfered rectangle (x0..x1, z0..z1) at height y, 12 points; jag0/jag1 make the -x/+x
+	end ragged (a break), the rest gets a little hand wobble."""
+	def side(x, jag, zz):
+		return (x + J(jag) + J(jit), y + J(jit * 0.5), zz + J(jit))
+	zs = [z0 + ch + (z1 - z0 - 2 * ch) * k / 3 for k in (1, 2)]
+	pts = [(x0 + ch + J(jit), y, z0 + J(jit)), (x1 - ch + J(jit), y, z0 + J(jit)), side(x1, jag1, z0 + ch)]
+	pts += [side(x1, jag1, zz) for zz in zs]
+	pts += [side(x1, jag1, z1 - ch), (x1 - ch + J(jit), y, z1 + J(jit)), (x0 + ch + J(jit), y, z1 + J(jit)), side(x0, jag0, z1 - ch)]
+	pts += [side(x0, jag0, zz) for zz in reversed(zs)]
+	pts.append(side(x0, jag0, z0 + ch))
+	return pts
+
+
+def _moved(rings, c=(0, 0, 0), ry=0.0):
+	"""Rings turned ry degrees about the up axis, then moved to c."""
+	a = math.radians(ry)
+	ca, sa = math.cos(a), math.sin(a)
+	return [[(c[0] + x * ca + z * sa, c[1] + y, c[2] - x * sa + z * ca) for x, y, z in r] for r in rings]
+
+
 def crack_face(x, sgn, y0, y1, zw, n=7):
-	"""Jagged lumps of broken iron on a break at x (they stick out toward sgn), from y0 to y1, z within +-zw."""
+	"""Jagged shards of broken iron on a break at x (they stick out toward sgn), from y0 to y1, z within +-zw."""
 	for i in range(n):
 		y = y0 + (y1 - y0) * (i + 0.5) / n + J(0.05)
 		z = J(zw * 0.8)
-		s = K.rng.uniform(0.22, 0.38)
-		iron((x + sgn * (s * 0.3), y, z), (s, s * K.rng.uniform(0.6, 1.0), s * K.rng.uniform(0.9, 1.4)),
-			"dark" if i % 2 else "b", bevel=0.01, rx=J(25), ry=J(30), rz=J(25))
+		s = K.rng.uniform(0.13, 0.22)
+		o = S.boulder((x - sgn * 0.04, y, z), s * 1.2, s * K.rng.uniform(0.7, 1.1), s * K.rng.uniform(1.0, 1.5),
+			m=T("iron", "dark" if i % 2 else "b"), floor=-1.0)
+		o["role"] = "iron"
 
 
-# ================================================================ the broken giant anvil
+def _half(x0, x1, end, jag0, jag1):
+	"""One half of the giant anvil (its body lofted from the floor up: plinth, a waist that curves in, a body that
+	flares out under the face). end = the solid end's outward sign (-1 heel, +1 horn): that end flares the most."""
+	def xs(base, flare):   # move the solid end out by flare
+		return (x0 - flare, x1) if end < 0 else (x0, x1 + flare)
+	secs = [(0.0, 0.08, 1.64, 0.26), (0.38, 0.06, 1.6, 0.26), (0.47, -0.12, 1.42, 0.24), (0.7, -0.3, 1.12, 0.2),
+		(0.95, -0.36, 1.02, 0.18), (1.2, -0.26, 1.12, 0.18), (1.5, -0.06, 1.26, 0.16), (1.85, 0.06, 1.32, 0.14), (2.3, 0.12, 1.34, 0.12)]
+	rings = []
+	for y, fl, zh, ch in secs:
+		a, b = xs(0, fl)
+		rings.append(_sec(y, a, b, -zh, zh, ch, jag0, jag1))
+	F.loft(rings, T("iron", "dark" if end < 0 else "a"))
+	# the steel face, 2 cm into the body, a hair wider all round, its edges worn round
+	a, b = xs(0, 0.2)
+	if end < 0:
+		a = x0 - 0.12
+	face = F.loft([_sec(2.28, a + 0.03, b - 0.03, -1.36, 1.36, 0.16, jag0, jag1), _sec(2.44, a, b, -1.38, 1.38, 0.14, jag0, jag1),
+		_sec(A_TOP, a + 0.05, b - 0.05, -1.33, 1.33, 0.12, jag0 * 0.5, jag1 * 0.5, 0.004)], T("iron", "b"))
+	face["role"] = "iron"
+	for k in range(int((x1 - x0) / 0.75)):   # rivets round the plinth band
+		for sz in (-1, 1):
+			rivet((x0 + 0.5 + k * 0.75, 0.3, sz * 1.615), 0.035)
+
+
 def hw_giant_anvil():
 	g = A_GAP / 2
-	# --- the heel half (stands): x from the heel end (-5.1) to the break (-g)
-	x0, x1 = -4.5, -g
-	cx, w = (x0 + x1) / 2, x1 - x0
-	iron((cx, A_PLINTH / 2, 0), (w, A_PLINTH, 3.2), "dark", bevel=0.02)                   # the plinth
-	for sz in (-1, 1):                                                                       # its splayed feet
-		iron((x0 + 0.35, 0.19, sz * 1.55), (1.0, 0.38, 0.7), "a", bevel=0.02, ry=sz * 8)
-	kit.taper(w - 0.5, 2.0, w - 0.1, 2.4, A_BODY0 + 0.02 - A_PLINTH, K.G((cx + 0.2, A_PLINTH - 0.01, 0)), T("iron", "dark"), bevel=0.02)  # the waist
-	iron((cx - 0.05, (A_BODY0 + A_BODY1) / 2, 0), (w + 0.1, A_BODY1 - A_BODY0, 2.6), "a", bevel=0.025)   # the body
-	face = iron((cx - 0.1, (A_BODY1 + A_TOP) / 2, 0), (w + 0.3, A_TOP - A_BODY1, 2.72), "b", bevel=0.02)  # the steel face
-	face["role"] = "iron"
-	iron((x0 - 0.5, A_BODY1 - 0.3, 0), (0.9, 0.62, 1.6), "dark", bevel=0.02)                 # the heel
-	iron((cx - 1.0, A_TOP + 0.005, 0.3), (0.34, 0.012, 0.34), "dark", bevel=0.002)          # the hardy hole's plate
-	for k in range(5):                                                                       # rivets on the plinth band
-		for sz in (-1, 1):
-			rivet((x0 + 0.5 + k * 0.75, A_PLINTH - 0.12, sz * 1.605), 0.035)
-	crack_face(x1 + 0.02, 1, 0.1, A_TOP - 0.1, 1.2, n=9)
+	# --- the heel half (stands): the heel end at -4.5, the break at -g
+	_half(-4.5, -g, -1, 0.0, 0.14)
+	# the heel: a lower step sticking out of the body under the face, its underside curving in
+	F.loft([_sec(1.69, -5.05, -4.3, -0.55, 0.55, 0.12), _sec(1.85, -5.3, -4.3, -0.72, 0.72, 0.14),
+		_sec(2.31, -5.45, -4.3, -0.8, 0.8, 0.12)], T("iron", "dark"))
+	iron((-3.5, A_TOP + 0.004, 0.3), (0.34, 0.012, 0.34), "dark", bevel=0.002)          # the hardy hole's plate
+	crack_face(-g + 0.02, 1, 0.1, A_TOP - 0.1, 1.2, n=12)
 	# the fallen chunk (a lump of face and body broken off at the crack) and a rubble step: the way up
-	iron((-1.9, A_BODY0 / 2, 2.27), (1.5, A_BODY0, 1.15), "a", bevel=0.03, ry=10)
-	iron((-1.85, A_BODY0 - 0.06, 2.24), (1.42, 0.14, 1.1), "b", bevel=0.015, ry=12)          # its steel top
-	iron((-0.45, 0.22, 3.05), (0.9, 0.44, 0.85), "dark", bevel=0.03, ry=25)
+	chunk = [(0.0, 0.66, 0.5, 0.2), (0.35, 0.78, 0.6, 0.24), (0.8, 0.74, 0.58, 0.26), (1.12, 0.7, 0.54, 0.2), (1.3, 0.62, 0.46, 0.16)]
+	F.loft(_moved([_sec(y, -hx, hx, -hz, hz, ch, 0.22, 0.2, 0.05) for y, hx, hz, ch in chunk], (-1.9, 0, 2.27), 10), T("iron", "a"))
+	F.loft(_moved([_sec(1.22, -0.68, 0.68, -0.52, 0.52, 0.1, 0.08, 0.08), _sec(A_BODY0, -0.64, 0.64, -0.5, 0.5, 0.08, 0.06, 0.06)],
+		(-1.85, 0, 2.24), 12), T("iron", "b"))["role"] = "iron"                               # its steel top
+	S.boulder((-0.45, 0.0, 3.05), 0.48, 0.44, 0.44, m=T("iron", "dark"), floor=0.0)["role"] = "iron"
 	rubble(-0.2, 3.6, 5, 0.6)
 	# --- the horn half (slid away and slumped): built level, then tipped
 	before = {o.name for o in bpy.data.objects}
 	h0, h1 = g, 3.4
-	hx, hw = (h0 + h1) / 2, h1 - h0
-	iron((hx + 0.1, A_PLINTH / 2, 0), (hw + 0.2, A_PLINTH, 3.2), "dark", bevel=0.02)
-	for sz in (-1, 1):
-		iron((h1 - 0.15, 0.19, sz * 1.55), (1.0, 0.38, 0.7), "a", bevel=0.02, ry=-sz * 8)
-	kit.taper(hw - 0.4, 2.0, hw, 2.4, A_BODY0 + 0.02 - A_PLINTH, K.G((hx, A_PLINTH - 0.01, 0)), T("iron", "dark"), bevel=0.02)
-	iron((hx, (A_BODY0 + A_BODY1) / 2, 0), (hw, A_BODY1 - A_BODY0, 2.6), "a", bevel=0.025)
-	iron((hx + 0.1, (A_BODY1 + A_TOP) / 2, 0), (hw + 0.2, A_TOP - A_BODY1, 2.72), "b", bevel=0.02)
-	kit.cone(0.95, 0.1, 2.6, K.G((h1 + 0.1 + 1.3, A_TOP - 0.55, 0)), T("iron", "b"), rot=(0, 90, 0), verts=12, bevel=0.02)   # the horn
-	kit.taper(1.6, 1.8, 0.4, 0.9, 1.0, K.G((h1 + 0.4, A_BODY0 - 0.1 - 1.0 + 0.05, 0)), T("iron", "dark"), bevel=0.02)          # the throat under it
-	for k in range(4):
-		for sz in (-1, 1):
-			rivet((h0 + 0.5 + k * 0.75, A_PLINTH - 0.12, sz * 1.605), 0.035)
-	crack_face(h0 - 0.02, -1, 0.1, A_TOP - 0.1, 1.2, n=9)
+	_half(h0, h1, 1, 0.14, 0.0)
+	# the horn: rings along x, round on top, its top line flush with the face, curving down to a blunt tip
+	horn = []
+	for i in range(9):
+		t = i / 8
+		x = h1 - 0.3 + t * 2.9
+		top = A_TOP - 0.02 - 0.32 * t * t
+		ry = 0.56 * (1 - t) ** 0.9 + 0.07
+		rz = 0.78 * (1 - t) ** 0.85 + 0.07
+		cy = top - ry
+		ring = []
+		for k in range(10):
+			a = 2 * math.pi * k / 10
+			sq = 0.25 if math.sin(a) < 0 else 0.0   # flatter underneath
+			ring.append((x + J(0.006), cy + ry * math.sin(a) * (1 - sq) + J(0.006), rz * math.cos(a) + J(0.006)))
+		horn.append(ring)
+	F.loft(horn, T("iron", "b"))["role"] = "iron"
+	# the throat: from the plinth front up under the horn
+	F.loft([_sec(0.4, h1 - 0.4, h1 + 0.5, -1.0, 1.0, 0.2), _sec(0.8, h1 - 0.4, h1 + 0.35, -0.62, 0.62, 0.16),
+		_sec(1.25, h1 - 0.4, h1 + 0.75, -0.55, 0.55, 0.14), _sec(1.75, h1 - 0.4, h1 + 1.3, -0.5, 0.5, 0.12)], T("iron", "dark"))
+	crack_face(h0 - 0.02, -1, 0.1, A_TOP - 0.1, 1.2, n=12)
 	# tip it round its far bottom edge: the broken end sinks ~0.3 m into the floor
 	pv = Vector((h1 + 0.5, 0, 0))
 	_turn(_new_since(before), Matrix.Translation(pv) @ Matrix.Rotation(math.radians(A_SLUMP), 4, "Z") @ Matrix.Translation(-pv))
 	# the cracked floor round the sunk end and iron shards in the gap
 	rubble(g + 0.3, 1.9, 6, 0.7, 1)
 	rubble(g + 0.3, -1.9, 6, 0.7, 2)
-	for i in range(5):
-		iron((J(0.35), 0.06, -1.0 + i * 0.5), (0.3, 0.12, 0.22), "dark", bevel=0.01, ry=J(60), rx=J(10))
+	for i in range(6):
+		S.boulder((J(0.35), 0.0, -1.2 + i * 0.48), K.rng.uniform(0.12, 0.2), 0.1, K.rng.uniform(0.1, 0.16),
+			m=T("iron", "dark"), floor=0.0)["role"] = "iron"
 
 
 # ================================================================ broken giant gears

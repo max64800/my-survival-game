@@ -386,7 +386,7 @@ func test_the_new_traps_are_placed() -> void:
 	var db: DungeonBuild = r.db
 	var d: Dictionary = r.d
 	for want in [["trap_swing_anvil", 3, "gatehouse_tunnel"], ["trap_pendulum_blade", 3, "bridge_of_chains"],
-			["trap_spiked_flail", 1, "belt_walk"], ["trap_tipping_brazier", 3, "furnace_undercroft"],
+			["trap_spiked_flail", 3, "belt_walk"], ["trap_tipping_brazier", 3, "furnace_undercroft"],
 			["trap_plank_drop", 1, "molten_hall"], ["trap_push_wall_brick", 7, "gear_walk"]]:
 		var ids := _all(db, want[0])
 		check_eq(ids.size(), want[1], "%d %s" % [want[1], want[0]])
@@ -488,6 +488,47 @@ func test_the_spiked_flail() -> void:
 	db.mine._flail_hit.clear()
 	db.mine.step(0.5)
 	check_eq(ps.vitals.health, hp0, "stopped, it hurts nobody")
+	r.root.free()
+
+
+## F1082: three flails; their balls stay in the room and never meet each other or the other posts; the spiked post
+## pricks you; the spike pits round the edge bite (never kill), the walk's middle does not.
+func test_the_belt_walk_flails_and_pits() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var ps: GameAuthority.PlayerState = r.ps
+	var ids := _all(db, "trap_spiked_flail")
+	var worst := 99.0
+	for step in 72:
+		var now := 2.4 * step / 72.0
+		var balls := []
+		for id in ids:
+			balls.append(db.mine.flail_ball_at(db.things[id], MineTraps.flail_angle(db.things[id], now)))
+		for i in ids.size():
+			if step % 18 == 0:
+				check_eq(DungeonMap.space_at(d, balls[i]), "belt_walk", "ball %d stays in the Belt Walk" % i)
+			for j in ids.size():
+				if i == j:
+					continue
+				var post: Vector3 = (db.things[ids[j]].xform as Transform3D).origin
+				worst = minf(worst, Vector2(balls[i].x - post.x, balls[i].z - post.z).length() - 0.8)
+				if i < j:
+					worst = minf(worst, (balls[i] as Vector3).distance_to(balls[j]) - 0.9)
+	check(worst > 0.3, "balls never touch each other or a post (%.2f m to spare)" % worst)
+	var th: Dictionary = db.things[ids[0]]
+	(r.player as Node3D).global_position = (th.xform as Transform3D).origin + Vector3(0.5, 0.0, 0.0)
+	var hp0: float = ps.vitals.health
+	db.mine._flail_hit.clear()
+	db.mine._spiked_post(ids[0], th, r.auth)
+	check_eq(ps.vitals.health, hp0 - MineTraps.FLAIL_POST_DAMAGE, "hugging the post: its spikes prick you")
+	var pit := DungeonMap.to_world(d, Vector3(19.0, DungeonMap.GEARS - 1.0 + 0.25, 20.0))
+	check_eq(DungeonBuild.biting_space(d, pit), "belt_pit_w", "the west spike pit bites")
+	check_eq(DungeonBuild.deadly_space(d, pit), "", "it never kills")
+	check_eq(DungeonBuild.biting_space(d, DungeonMap.to_world(d, Vector3(25.0, DungeonMap.GEARS + 0.25, 25.0))), "",
+		"the south doorway's tile is floor, not pit")
+	check_eq(DungeonBuild.biting_space(d, DungeonMap.to_world(d, Vector3(29.0, DungeonMap.GEARS + 0.25, 18.0))), "",
+		"the east doorway's tiles are floor, not pit")
 	r.root.free()
 
 

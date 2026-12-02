@@ -1263,7 +1263,8 @@ func _check_bites(auth: GameAuthority, pid: int, p: Vector3) -> void:
 			_bit_at[pid] = _clock
 			print("DUNGEON %s: player %d bitten in the %s" % [d.id, pid, where])
 			auth.hurt(pid, float(d.map.bites[where]))
-			auth.tell(pid, String(d.map.get("bite_say", "The broken gear teeth bite!")))
+			var say: Variant = d.map.get("bite_say", "The broken gear teeth bite!")
+			auth.tell(pid, String((say as Dictionary).get(where, "Ouch!")) if say is Dictionary else String(say))
 			return
 
 

@@ -9,7 +9,7 @@ extends Node3D
 const LIFE := 120.0     ## s the embers glow
 const RADIUS := 2.0     ## m: stand this close to the middle and you burn
 const MOST := 14
-const BITS := 30        ## coals in a patch
+const BITS := 64        ## coals in a patch
 const EVERY := 1.0      ## s between burns
 const DAMAGE := 4.0
 const BURN := 15.0      ## fire buildup each burn
@@ -46,28 +46,45 @@ static func drop(parent: Node, manager: Node, at: Vector3) -> SlagEmbers:
 
 
 func _ready() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = HOT
+	# F1099 (owner, Dec 2: "a puddle of junk"): coals of three heats and black cinders, white-hot in the middle and
+	# blacker toward the edge, some in little clumps; faceted lumps lying flat, sunk a little into the floor.
+	var heats: Array[StandardMaterial3D] = []
+	for c in [Color(1.0, 0.85, 0.45), HOT, Color(0.62, 0.16, 0.05)]:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c.darkened(0.3)
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = 2.6 if heats.is_empty() else 1.6
+		m.roughness = 0.7
+		heats.append(m)
 	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color(0.13, 0.1, 0.09)
-	dark.roughness = 1.0
-	for i in BITS:  # (a scatter of lumpy coals: some glowing, some already black)
+	dark.albedo_color = Color(0.09, 0.08, 0.075)
+	dark.roughness = 0.95
+	var clumps: Array[Vector2] = [Vector2.ZERO]
+	for k in 4:
+		clumps.append(Vector2.from_angle(randf() * TAU) * randf_range(0.6, 1.4))
+	for i in BITS:
 		var m := MeshInstance3D.new()
 		var s := SphereMesh.new()
-		var r := randf_range(0.06, 0.14)
+		var at: Vector2
+		if i % 2 == 0:   # (half in the clumps, half scattered)
+			at = clumps[i % clumps.size()] + Vector2.from_angle(randf() * TAU) * randf() * 0.35
+		else:
+			at = Vector2.from_angle(randf() * TAU) * sqrt(randf()) * RADIUS * 0.9
+		var heat := at.length() / RADIUS + randf_range(-0.15, 0.15)
+		var r := randf_range(0.04, 0.11) * (1.3 - 0.6 * clampf(heat, 0.0, 1.0))
 		s.radius = r
-		s.height = r * randf_range(0.9, 1.4)
-		s.radial_segments = 6
-		s.rings = 3
+		s.height = r * randf_range(0.8, 1.2)
+		s.radial_segments = 5
+		s.rings = 2
 		m.mesh = s
-		m.material_override = mat if i % 3 != 2 else dark
-		var a := randf() * TAU
-		var d := sqrt(randf()) * RADIUS * 0.8
-		m.position = Vector3(cos(a) * d, r * 0.35, sin(a) * d)
-		m.rotation = Vector3(randf(), randf() * TAU, randf())
+		m.scale = Vector3(1.0, 0.7, 1.0)
+		var hot := heat < 0.75
+		m.material_override = (heats[0] if heat < 0.2 else heats[1] if heat < 0.5 else heats[2]) if hot else dark
+		m.position = Vector3(at.x, r * 0.25, at.y)
+		m.rotation = Vector3(randf() * 0.4, randf() * TAU, randf() * 0.4)
 		add_child(m)
-		if i % 3 != 2:
+		if hot:
 			_bits.append(m)
 	_light = OmniLight3D.new()
 	_light.light_color = HOT
@@ -91,7 +108,7 @@ func step(delta: float) -> bool:
 	if _light:
 		_light.light_energy = (1.2 + sin(_left * 13.0) * 0.25) * fade
 	for b in _bits:
-		b.scale = Vector3.ONE * (0.6 + 0.4 * fade)
+		b.scale = Vector3(1.0, 0.7, 1.0) * (0.6 + 0.4 * fade)
 	_tick -= delta
 	if _tick > 0.0:
 		return true

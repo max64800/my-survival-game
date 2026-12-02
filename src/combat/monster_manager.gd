@@ -1610,16 +1610,20 @@ func _shock_ring(parent: Node, at: Vector3, radius: float, hit: Dictionary, skip
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(ring)
 	ring.global_position = at + Vector3.UP * 0.1
-	var state := [skip_me, 0.0]  # [this dwarf already checked off, radius of the last dust puffs]
+	var state := [skip_me, 0.0, 0.0]  # [this dwarf already checked off, radius of the last dust puffs, of the last shards]
 	var step := func(r: float) -> void:
 		if not is_instance_valid(ring):
 			return
 		ring.scale = Vector3(r, 2.5, r)
+		if r - float(state[2]) >= SHARD_EVERY:  # F1112: the floor heaves up along the ring as it rolls
+			state[2] = r
+			_shards(parent, at, r)
 		if r - float(state[1]) >= 1.2:  # dust kicked up along the ring as it rolls
 			state[1] = r
 			for k in 5:
 				var a := randf() * TAU
 				Fx.dust(parent, at + Vector3(cos(a) * r, 0.1, sin(a) * r), Color(0.6, 0.5, 0.4), 2, 0.5)
+			Fx.burst(parent, at + Vector3(cos(randf() * TAU) * r, 0.15, sin(randf() * TAU) * r), Color(1.0, 0.55, 0.15), 6, 2.5, Vector3.UP, 40.0, false, 0.4)
 		if not state[0]:
 			var me := player_node(auth.local_peer_id())
 			if me != null and me.is_inside_tree() and shock_catches(at, me.global_position, _grounded(me), r):
@@ -1630,6 +1634,73 @@ func _shock_ring(parent: Node, at: Vector3, radius: float, hit: Dictionary, skip
 	t.parallel().tween_property(mat, "albedo_color:a", 0.25, radius / SHOCK_SPEED).set_ease(Tween.EASE_IN)
 	t.tween_property(mat, "albedo_color:a", 0.0, 0.25)
 	t.tween_callback(ring.queue_free)
+
+
+## F1112 (owner, Dec 2: how the rings come up out of the ground was "too simple"): a ring of jagged floor slabs
+## bursts up along the shock ring's edge (tilted outward, glowing underneath), hangs a moment, then sinks back,
+## so the ring is a wave of breaking floor rolling out. Only looks.
+const SHARD_EVERY := 0.8   ## m the ring rolls between two bursts of slabs
+const SHARD_GAP := 0.75    ## m between slabs round the ring
+const SHARD_UP := 0.12     ## s a slab takes to burst up
+const SHARD_HOLD := 0.18
+const SHARD_DOWN := 0.45
+static var _shard_mesh: ArrayMesh
+static var _shard_mats: Array[StandardMaterial3D] = []
+
+
+func _shards(parent: Node, at: Vector3, r: float) -> void:
+	if not is_instance_valid(parent) or not parent.is_inside_tree():
+		return
+	if _shard_mesh == null:
+		_shard_mesh = _make_shard()
+		for c in [Color(0.3, 0.26, 0.23), Color(0.22, 0.19, 0.17)]:
+			var m := StandardMaterial3D.new()
+			m.albedo_color = c
+			m.roughness = 0.95
+			m.emission_enabled = true   # (lit from below by the fire in the crack)
+			m.emission = Color(0.9, 0.3, 0.05)
+			m.emission_energy_multiplier = 0.35
+			_shard_mats.append(m)
+	var n := clampi(int(TAU * r / SHARD_GAP), 6, 56)
+	var a0 := randf() * TAU
+	for k in n:
+		var a := a0 + TAU * k / n + randf_range(-0.2, 0.2) / maxf(r, 1.0)
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var mi := MeshInstance3D.new()
+		mi.mesh = _shard_mesh
+		mi.material_override = _shard_mats[k % 2]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi)
+		var size := randf_range(0.7, 1.15)
+		var base := at + out * (r + randf_range(-0.15, 0.15))
+		# tipped outward (the wave pushes it), turned a little at random
+		var b := Basis(out.cross(Vector3.UP).normalized(), -deg_to_rad(randf_range(15.0, 35.0))) * Basis(Vector3.UP, randf() * TAU)
+		mi.global_transform = Transform3D(b.scaled(Vector3.ONE * size), base + Vector3.DOWN * 0.55 * size)
+		var t := mi.create_tween()
+		t.tween_property(mi, "global_position", base + Vector3.DOWN * 0.08 * size, SHARD_UP).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		t.tween_interval(SHARD_HOLD + randf() * 0.1)
+		t.tween_property(mi, "global_position", base + Vector3.DOWN * 0.6 * size, SHARD_DOWN).set_ease(Tween.EASE_IN)
+		t.tween_callback(mi.queue_free)
+
+
+## A jagged slab of broken floor: a lumpy five-sided point, ~0.5 m tall, flat shaded.
+static func _make_shard() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var low: Array[Vector3] = []
+	var mid: Array[Vector3] = []
+	for k in 5:
+		var a := TAU * k / 5 + 0.3
+		low.append(Vector3(cos(a) * 0.22, 0.0, sin(a) * 0.16))
+		mid.append(Vector3(cos(a + 0.4) * 0.15, 0.3, sin(a + 0.4) * 0.11))
+	var tip := Vector3(0.03, 0.55, 0.02)
+	for k in 5:
+		var k2 := (k + 1) % 5
+		for tri in [[low[k2], mid[k], low[k]], [mid[k2], mid[k], low[k2]], [mid[k2], tip, mid[k]]]:  # (clockwise from outside: Godot's front)
+			for v in tri:
+				st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
 
 
 ## One stone shaken loose from the ceiling: after `delay` s its shadow shows at `spot`, STONE_WARN s later the stone

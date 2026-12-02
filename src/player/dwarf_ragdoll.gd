@@ -28,6 +28,9 @@ const PARTS := {
 }
 
 var dwarf: Dwarf
+var model: DwarfModel  ## (set instead of dwarf for a King's Guard's death: for_dead)
+var dead := false      ## he never gets up: the pieces freeze once he lies still (settled)
+var settled := false
 var _bodies := {}  ## bone index -> RigidBody3D (parents first)
 var _q0 := {}      ## bone index -> the piece's world turn at the hit
 var _r0 := {}      ## bone index -> the bone's skeleton-space turn at the hit
@@ -43,6 +46,24 @@ var _box: Node3D
 
 func _ready() -> void:
 	active = false
+
+
+## A King's Guard beaten (F1106, owner Dec 2: "they fall stiff like stone"): his body goes loose and crumples to the
+## floor, pushed a little (push, m/s), and stays where it lands (settled once still).
+static func for_dead(dm: DwarfModel, push: Vector3) -> DwarfRagdoll:
+	if dm == null or dm.dwarf_rig == null or dm.dwarf_rig.skeleton == null:
+		return null
+	var r := DwarfRagdoll.new()
+	r.model = dm
+	r.dead = true
+	var sk: Skeleton3D = dm.dwarf_rig.skeleton
+	sk.add_child(r)
+	for c in sk.get_children():  # before DwarfProportions, so he stays dwarf-shaped
+		if c is SkeletonModifier3D and c != r:
+			sk.move_child(r, c.get_index())
+			break
+	r.start(push)
+	return r
 
 
 ## Lying floppy or getting up (the Dwarf doesn't walk or act meanwhile).
@@ -114,11 +135,12 @@ func start(push: Vector3) -> void:
 		_bodies[i] = b
 		_q0[i] = b.global_basis.get_rotation_quaternion()
 		_r0[i] = sk.get_bone_global_pose(i).basis.get_rotation_quaternion()
-	_offset = _bodies[_pelvis].global_position - dwarf.global_position
-	_offset.y = 0.0
+	if dwarf:
+		_offset = _bodies[_pelvis].global_position - dwarf.global_position
+		_offset.y = 0.0
 	influence = 1.0
 	active = true
-	dwarf.model.dwarf_rig.play_full("knock", 0.9)  # (the bones the pieces don't steer: neck, hands, feet)
+	(dwarf.model if dwarf else model).dwarf_rig.play_full("knock", 0.9)  # (the bones the pieces don't steer: neck, hands, feet)
 
 
 func _physics_process(delta: float) -> void:
@@ -126,6 +148,12 @@ func _physics_process(delta: float) -> void:
 		return
 	_t += delta
 	var hips: RigidBody3D = _bodies[_pelvis]
+	if dead:  # (a beaten guard: lies where he lands)
+		if not settled and _t > 0.8 and (hips.linear_velocity.length() < 0.15 or _t > 5.0):
+			settled = true
+			for i in _bodies:
+				_bodies[i].freeze = true
+		return
 	if not dwarf.is_local:  # a friend's dwarf: drift the hips sideways toward where its owner has them
 		var off := dwarf._net_pos + _offset - hips.global_position
 		hips.global_position += Vector3(off.x, 0.0, off.z) * minf(1.0, PULL * delta)

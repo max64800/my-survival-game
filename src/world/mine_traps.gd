@@ -139,6 +139,9 @@ const FLAIL_SAG := -17.0      ## degrees the shot flail sags (its ball rests on 
 const FLAIL_HIT := 0.85
 const FLAIL_DAMAGE := 25.0
 const FLAIL_SPARE := 3.0
+const FLAIL_THROW := 11.0  ## m/s sideways a hit throws you (F1082: far, maybe into the Belt Walk's spike pits)
+const FLAIL_POST_HIT := 0.75  ## m from the post's middle: its spiked collars (F1082: no safe spot by the post)
+const FLAIL_POST_DAMAGE := 15.0
 ## The tipping brazier (F984): walk under it and it creaks, then tips its burning coals onto the floor in front of it.
 const BRAZIER_PIN := Vector3(0.0, 3.0, 0.0)  ## the pins it tips on (dungeon_forge_traps.py BRAZIER_PIN)
 const BRAZIER_NEAR := 1.8     ## m (sideways) from under the bowl that you set it off
@@ -490,6 +493,7 @@ func step(delta: float) -> void:
 			"flail":
 				if not th.get("gone", false):
 					_move_flail(id, th, now, auth)
+				_spiked_post(id, th, auth)
 			"lamp":
 				if not th.get("lit", false) and lit(id):
 					_light(th, false)
@@ -882,7 +886,7 @@ func _move_flail(id: int, th: Dictionary, now: float, auth: GameAuthority) -> vo
 		return
 	var ball := flail_ball_at(th, deg)
 	var throw := flail_ball_at(th, deg + 5.0) - ball
-	throw = Vector3(throw.x, 0.0, throw.z).normalized() * 8.0
+	throw = Vector3(throw.x, 0.0, throw.z).normalized() * FLAIL_THROW
 	for pid in auth.players:
 		var node: Node3D = auth.players[pid].node
 		var key := "%d:%d" % [id, pid]
@@ -896,6 +900,28 @@ func _move_flail(id: int, th: Dictionary, now: float, auth: GameAuthority) -> vo
 				node.big_hit(throw + Vector3.UP * 3.0)
 	_knock_creatures(auth, func(mon: Monster) -> bool: return (mon.global_position + Vector3.UP * 0.8).distance_to(ball) < FLAIL_HIT + 0.2,
 		throw * 1.1, "f%d:" % id)
+
+
+## Host: the post's spiked collars prick anyone hugging it and push them out (into the ball's path).
+func _spiked_post(id: int, th: Dictionary, auth: GameAuthority) -> void:
+	if auth == null or not auth.is_host():
+		return
+	var post := (th.xform as Transform3D).origin
+	for pid in auth.players:
+		var node: Node3D = auth.players[pid].node
+		var key := "%d:%d" % [id, pid]
+		if node == null or _clock - float(_flail_hit.get(key, -100.0)) < 1.0:
+			continue
+		var off := node.global_position - post
+		if off.y < -0.5 or off.y > 1.8 or Vector2(off.x, off.z).length() > FLAIL_POST_HIT:
+			continue
+		_flail_hit[key] = _clock
+		print("MINE: player %d pricked by the flail's spiked post" % pid)
+		auth.hurt(pid, FLAIL_POST_DAMAGE)
+		auth.tell(pid, "The post is spiked!")
+		if node.has_method("big_hit"):
+			var out := Vector3(off.x, 0.0, off.z)
+			node.big_hit((out.normalized() if out.length() > 0.05 else Vector3.FORWARD) * 5.0 + Vector3.UP * 1.5)
 
 
 ## The shot flail runs down and its arm sags until the ball rests on the floor (`now` 1 = at once).
@@ -982,8 +1008,10 @@ func _tip_brazier(th: Dictionary, now: float) -> void:
 
 
 ## A "spread" brazier's coals lie over a wider patch (they land round brazier_spill, BRAZIER_SPILL_R x spread across).
+## F1099 (owner, Dec 2: "a puddle of junk"): the model's spill is now built BRAZIER_SPREAD_MIN wide, so it is only
+## stretched (flattening its coals) for a brazier asking for more than that.
 func _spread_embers(th: Dictionary) -> void:
-	var k := brazier_spread(th)
+	var k := brazier_spread(th) / BRAZIER_SPREAD_MIN
 	var e := th.get("embers") as Node3D
 	if e == null or k == 1.0 or e.has_meta("spread"):
 		return

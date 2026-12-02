@@ -1035,6 +1035,31 @@ def tool(kind):
 		kit.box((0.2, 0.05, 0.035), (0, -0.19, 0), wood, bevel=0.01, wobble=0.004)  # the D-grip's bar
 		kit.box((0.06, 0.24, 0.17), (0, 0.67, 0), ir, bevel=0.01, wobble=0.006)  # socket
 		kit.box((0.28, 0.32, 0.035), (0, 0.92, 0.02), ir, bevel=0.02, wobble=0.012)  # the dented blade
+		# F1107 (owner, Dec 2): the Bone Rots poison you, so their blades wear a glowing green slime: smears on both faces,
+		# thick at the cutting edge, with drips running back down the blade (blobs sunk half into the iron: no flicker)
+		goo = glow_mat("poison_goo", (0.35, 0.95, 0.12), 2.2)
+		rng = random.Random(1107)
+		for zf, s in ((0.0375, 1), (0.0025, -1)):
+			for k in range(7):  # the edge band
+				x = -0.12 + 0.04 * k + rng.uniform(-0.012, 0.012)
+				r = rng.uniform(0.022, 0.034)
+				bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=(x, 1.05 - rng.uniform(0, 0.03), zf + s * r * 0.15))
+				o = bpy.context.active_object
+				o.scale = (r * 1.3, r, r * 0.45)
+				o.data.materials.append(goo)
+				bpy.ops.object.shade_smooth()
+			for x in (-0.08, 0.01, 0.09) if s > 0 else (-0.04, 0.06):  # drips: long thin runs with a fat drop at the end
+				ln = rng.uniform(0.09, 0.17)
+				bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=(x, 1.03 - ln / 2, zf + s * 0.002))
+				o = bpy.context.active_object
+				o.scale = (0.011, ln / 2, 0.006)
+				o.data.materials.append(goo)
+				bpy.ops.object.shade_smooth()
+				bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=(x, 1.03 - ln, zf + s * 0.004))
+				o = bpy.context.active_object
+				o.scale = (0.02, 0.024, 0.011)
+				o.data.materials.append(goo)
+				bpy.ops.object.shade_smooth()
 	elif kind == "felling_axe":  # the Prop Warden's: a long timberman's handle, a double-bit iron head (two blades)
 		L, r = 1.3, 0.05
 		kit.cylinder(r, L, (0, L / 2 - 0.2, 0), wood, rot=(90, 0, 0), verts=7, bevel=0.006)
