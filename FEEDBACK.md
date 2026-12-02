@@ -130,7 +130,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - 🔁 F1041 again (3rd time): the Forge Foreman's boss bar keeps a sliver after the kill (pictures 8-10). Left to the Orrin 2nd round chat, which has it.
 
 **Dec 2 play test: The Hammerfall Works (dungeon 11), 1st round (owner, 7 pictures):** 🛠 in progress (Hammerfall 1st round chat, Dec 2; handed to the next Hammerfall chat)
-- [ ] **F1075. The 4th player look: his beard pokes through his body all the way to the back** (like the 3rd look, F1042). *From: you (PC, Dec 2). Said: 1×*
+- [ ] **F1075. The 4th player look: his beard pokes through his body all the way to the back** (like the 3rd look, F1042). *From: you (PC, Dec 2). Said: 1×* 🛠 in progress (Old Sly braids chat, Dec 2: same cause as F1042, the helmet's hat hair is face 1's head on every face)
 - [ ] **F1076. Stone and brick dungeons: small skeletons come in bigger packs (8-10)**; now they're too easy with good gear. *From: you (PC, Dec 2). Said: 1×* **Done in Hammerfall (Dec 2):** 6 rooms now hold packs of 8-9 Bone Rots. The other stone/brick dungeons are still left.
 - [ ] **F1077. Hammerfall's swinging anvils (Gatehouse Tunnel): a much better anvil look, and not all in one straight line** (picture 2; same ask as F1068 for Emberdeep). *From: you (PC, Dec 2). Said: 1×* **Half done (Dec 2):** a new model, trap_swing_anvil_side, hangs 1 m off the middle, so the 4 anvils sit left, right, left, right (no straight line). The better anvil look is still left.
 - [ ] **F1078. The King's Guards with the spear and the mace attack way too fast** (same as F1064, the sword guard). *From: you (PC, Dec 2). Said: 1×*
