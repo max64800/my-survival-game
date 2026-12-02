@@ -65,6 +65,7 @@ var _weight_dial: Control  ## carry weight dial above hunger + thirst: green / y
 var _bag_weight: Label  ## "Weight 142 / 200" under the Bag title (F793)
 var _food_slots: FoodSlots  ## the eaten foods + drink as dial-sized rings right of the hotbar, the dials' mirror (F426, F835)
 var boss_bar: BossBar  ## F1031
+var _stun_feel := StunFeel.new()  ## F1133: the ear-ringing as your stun meter fills
 var _edge_flash: ScreenEdgeFlash  ## red flash on a hit, green/orange/blue glow while poisoned/burning/chilled (F695)
 var edge_fake := ""  ## dev: show this status look at the screen edges without any ailment ("" = off)
 var _edge_flash_vitals: Vitals  ## whose "damaged" signal _edge_flash is listening to right now
@@ -1468,7 +1469,11 @@ func _process(delta: float) -> void:
 		# (F870: no well-fed / peckish words: the hunger dial shows it)
 		_buff_label.text = "\n".join(buffs + Array(v.ailments.describe(false)))
 		_ailment_badges.show_ailments(v.ailments)
-		_ailment_badges.show_extras(v, sm)  # healing + stun circles (F1007, F1008)
+		_ailment_badges.show_extras(v, sm, fighter.fight if fighter != null else null)  # healing + stun circles (F1007, F1008)
+		_edge_flash.set_daze(StunFeel.daze_level(fighter.fight if fighter != null else null), StunFeel.beat_hz(fighter.fight if fighter != null else null))  # F1133: hazy edges
+		if _stun_feel.get_parent() == null:
+			add_child(_stun_feel)
+		_stun_feel.update(fighter, delta)  # F1133: ringing ears as the stun fills
 		skill_popup.watch(ps.progress, delta)  # (F870: no skills list in the corner; K shows them all)
 		if craft.visible and craft.station:
 			craft._status.text = craft.station.busy_text()

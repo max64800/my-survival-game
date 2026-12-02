@@ -206,6 +206,7 @@ All CC0 (public domain), checked on each page. Trimmed, loudness-matched and con
 | Title | Author | Link | Licence | Used as |
 |---|---|---|---|---|
 | Single Sword Clash.MP3 | FunWithSound | https://freesound.org/s/361482/ | CC0 | parry_ring_0 (two real swords; one clash cut out, clock rumble filtered, faded) |
+| Single Sword Clash.MP3 | FunWithSound | https://freesound.org/s/361482/ | CC0 | ear_ring_0 (F1133 stun ear-ringing: the clash's ring tail slowed 8x, high-passed, echoed; tools/audio/make_ear_ring.sh) |
 | Sword Thud.wav | sefu2010 | https://freesound.org/s/435210/ | CC0 | block_thud_0 (cut to one hit, softened) |
 
 ## Nov 25 play-note sounds (F854 mace, F881 bat and snail deaths, F883 lantern refill)

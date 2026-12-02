@@ -6,6 +6,7 @@ extends HBoxContainer
 ## stun meter as a purple circle that fills up (it was a bar).
 
 const SIZE := 44.0
+const WARN_AT := StunFeel.WARN_AT  ## F1133: the stun circle throbs from this full (faster the fuller)
 const ICONS := {"burn": "burn", "chill": "chill", "poison": "poison", "frozen": "frozen"}
 const RING := {"burn": Color(1.0, 0.6, 0.2), "chill": Color(0.6, 0.8, 1.0), "poison": Color(0.55, 0.95, 0.35), "frozen": Color(0.85, 0.97, 1.0)}
 
@@ -37,7 +38,7 @@ func show_ailments(a: Ailments) -> void:
 
 
 ## Call every frame after show_ailments: the healing circle (F1007) and the stun circle (F1008).
-func show_extras(v: Vitals, stun: StunMeter) -> void:
+func show_extras(v: Vitals, stun: StunMeter, fight: DwarfFight = null) -> void:
 	var left := 0.0
 	var full := 0.0
 	for k in v.effects:
@@ -49,7 +50,13 @@ func show_extras(v: Vitals, stun: StunMeter) -> void:
 				full = maxf(l, float(e.get("full", l)))
 	_extra("heal", left > 0.0, left / maxf(full, 0.01), "")  # (F1049, owner Dec 2: no seconds, only the emptying ring like the buffs)
 	var f := stun.fraction() if stun else 0.0
+	var down := fight != null and fight.is_stunned()
+	if down:  # F1133 round 2 (owner, Dec 2): while stunned it's the get-up circle: it fills, taps fill it faster
+		f = 1.0 if fight.stun_phase == "rise" else maxf(fight.stun_wake, 0.02)
 	_extra("stun", f > 0.0, f, "")
+	if _badges.has("stun"):
+		_badges.stun.stun_state = 2 if down else (1 if f >= WARN_AT else 0)
+		_badges.stun.warn = StunFeel.warn(fight)
 
 
 func _extra(k: String, on: bool, ring_left: float, text: String) -> void:
@@ -77,8 +84,26 @@ class Badge:
 	var _stacks := 0
 	var glyph := ""  ## "heal" = a green cross, "stun" = little stars (no picture file)
 	var _text := ""  ## seconds left, in the middle
+	var stun_state := 0  ## F1133: 0 = filling, 1 = nearly full (throbs), 2 = stunned (stars spin, bright)
+	var warn := 0.0  ## 0..1: how close the stun is (it throbs faster and bigger the closer)
+	var _throb := 0.0
+	var _pop := 0.0  ## a little bounce when a tap fills the get-up circle
+
+	func _process(d: float) -> void:
+		_pop = maxf(0.0, _pop - d * 5.0)
+		if glyph == "stun" and (stun_state > 0 or _pop > 0.0):
+			_throb += d * (lerpf(3.0, 13.0, warn) if stun_state == 1 else 4.0)
+			var pulse := 0.5 + 0.5 * sin(_throb)
+			pivot_offset = size * 0.5
+			scale = Vector2.ONE * (1.0 + (lerpf(0.06, 0.18, warn) if stun_state == 1 else 0.06) * pulse + 0.2 * _pop)
+			queue_redraw()
+		elif scale != Vector2.ONE:
+			scale = Vector2.ONE
+			queue_redraw()
 
 	func set_state(left: float, stacks: int, text: String = "") -> void:
+		if glyph == "stun" and stun_state == 2 and left > _left + 0.05:
+			_pop = 1.0  # (a tap: much more than a frame's own filling)
 		if not is_equal_approx(left, _left) or stacks != _stacks or text != _text:
 			_left = left
 			_stacks = stacks
@@ -90,8 +115,13 @@ class Badge:
 		var r := minf(size.x, size.y) * 0.5 - 2.0
 		if icon:
 			draw_texture_rect(icon, Rect2(c - Vector2.ONE * (r - 3.0), Vector2.ONE * (r - 3.0) * 2.0), false)
+		var tt := Time.get_ticks_msec() * 0.001
 		if glyph != "":
 			draw_circle(c, r - 2.0, Color(0, 0, 0, 0.45))
+		if glyph == "stun" and stun_state > 0:  # F1133: a violet glow behind it when close, bright when stunned
+			var pulse := 0.5 + 0.5 * sin(tt * (9.0 if stun_state == 1 else 4.0))
+			draw_circle(c, r + 3.0, Color(0.72, 0.5, 1.0, (0.25 + 0.35 * pulse) if stun_state == 1 else 0.55))
+			draw_circle(c, r - 2.0, Color(0.16, 0.08, 0.26, 0.9))
 		if glyph == "heal":
 			var a := r * 0.55
 			var t := r * 0.2
@@ -99,8 +129,9 @@ class Badge:
 			draw_rect(Rect2(c.x - t, c.y - a, t * 2.0, a * 2.0), g)
 			draw_rect(Rect2(c.x - a, c.y - t, a * 2.0, t * 2.0), g)
 		elif glyph == "stun":
+			var spin := tt * 3.0 if stun_state == 2 else 0.0  # (stunned: the stars go round)
 			for i in 3:  # three little stars going round, like a dizzy head
-				var at := c + Vector2.from_angle(TAU * i / 3.0 - PI * 0.5) * r * 0.42
+				var at := c + Vector2.from_angle(TAU * i / 3.0 - PI * 0.5 + spin) * r * 0.42
 				var pts := PackedVector2Array()
 				for j in 10:
 					pts.append(at + Vector2.from_angle(TAU * j / 10.0 - PI * 0.5) * (r * 0.26 if j % 2 == 0 else r * 0.11))

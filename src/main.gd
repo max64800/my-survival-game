@@ -244,6 +244,12 @@ func _ready() -> void:
 			debug_script = "res://src/debug/laddercheck.gd"
 			_saving = false
 			_monsters = false
+		elif arg == "stuncheck":  # photos of your dwarf's stun: the warning, the fall, the get-up (F1133)
+			debug_script = "res://src/debug/stuncheck.gd"
+			_saving = false
+			_monsters = false
+			if mode == "menu":
+				mode = "solo"
 		elif arg == "jumpcheck":  # photos of a sprinting long jump, shot by shot, to check the jump pose (F807)
 			debug_script = "res://src/debug/jumpcheck.gd"
 			_saving = false

@@ -1053,8 +1053,18 @@ func stop_upper() -> void:
 	_upper_clip = ""
 
 
-## Whole-body action: roll, get hit.
-func play_full(what: String, duration: float = 0.0) -> void:
+## Whole-body action: roll, get hit. fade_in: seconds to blend in from the pose he's in (F1133: the knock-back clip
+## starts already leaning back and 27 cm lower, so the usual 0.08 s blend popped him there like a teleport).
+const FULL_FADE_IN := 0.08
+var _full_hold := 0.0
+
+
+## hold: seconds to stay in the clip's last pose after it ends (F1133: lying on the floor until the get-up comes).
+func play_full(what: String, duration: float = 0.0, fade_in: float = FULL_FADE_IN, hold: float = 0.0) -> void:
+	var shot := (tree.tree_root as AnimationNodeBlendTree).get_node("full") as AnimationNodeOneShot
+	if shot:
+		shot.fadein_time = fade_in
+	_full_hold = hold
 	_play("full", what, duration)
 
 
@@ -1132,6 +1142,12 @@ func _play(layer: String, what: String, duration: float) -> void:
 		_full_clip = anim_name
 		_full_start = Time.get_ticks_msec() / 1000.0
 		_full_length = duration if duration > 0.0 else tree.get_animation(anim_name).length
+		var clip_len := tree.get_animation(anim_name).length
+		node.use_custom_timeline = _full_hold > 0.0  # (a longer timeline, not stretched: the last pose holds)
+		node.start_offset = 0.0
+		node.timeline_length = clip_len + _full_hold * clip_len / maxf(_full_length, 0.01)
+		node.stretch_time_scale = false
+		_full_hold = 0.0
 	var anim := tree.get_animation(anim_name)
 	# A one-shot must end. Some animations from the pack are made as loops (the axe's TreeChopping), and a
 	# looping one never finishes, so the dwarf kept chopping forever (owner F128).

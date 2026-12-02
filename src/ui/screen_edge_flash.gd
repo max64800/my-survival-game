@@ -71,6 +71,23 @@ func set_status(kind: String, level: float = 1.0) -> void:
 		_status_level = clampf(level, 0.0, 1.0)
 
 
+## F1133: how dazed you are (0..1): the screen edges go blurry, grey and doubled. Follows smoothly.
+var _daze_target := 0.0
+var _daze := 0.0
+const DAZE_IN := 4.0  ## per second
+const DAZE_OUT := 1.2
+
+
+var _beat_hz := 1.0
+var _beat_phase := 0.0
+
+
+## level 0..1; beat_hz: how fast the purple beats (F1133 round 2: faster the closer the stun is).
+func set_daze(level: float, beat_hz: float = 1.0) -> void:
+	_daze_target = clampf(level, 0.0, 1.0)
+	_beat_hz = beat_hz
+
+
 ## Your health share (0..1) for the low-health screen (F802).
 func set_health(share: float) -> void:
 	# sqrt: the red shows clearly right from half health instead of creeping in (owner, Nov 23)
@@ -97,3 +114,7 @@ func _process(delta: float) -> void:
 	_mat.set_shader_parameter("status_level", _status_level)
 	_mat.set_shader_parameter("low_health", _low)
 	_mat.set_shader_parameter("blood_seed", _blood_seed)
+	_daze = move_toward(_daze, _daze_target, delta * (DAZE_IN if _daze_target > _daze else DAZE_OUT))
+	_mat.set_shader_parameter("daze", _daze)
+	_beat_phase = fmod(_beat_phase + delta * _beat_hz * TAU, TAU)  # (its own clock, so a speed change never jumps)
+	_mat.set_shader_parameter("daze_beat", 0.5 + 0.5 * sin(_beat_phase))

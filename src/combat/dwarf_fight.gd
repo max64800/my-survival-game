@@ -191,12 +191,87 @@ func defense_state() -> Dictionary:
 
 
 ## Fills your stun meter; full: stunned — falls down and gets back up (owner, Nov 22: "just freezing" was wrong).
+## F1133 (owner, Dec 2: "it teleports you, then you fall over ... no warning"): one clock for the whole stun: he tips
+## back (STUN_FALL), lies dazed, then gets up (STUN_RISE); you get him back exactly when he's standing. (It gave control
+## back at 1.2 s while he was still rising.) Round 2 (owner, Dec 2: "I can only tap the space once ... a circle, once
+## it's completed he gets up, tap to get up faster"): the get-up circle (stun_wake) fills by itself over the fall and
+## STUN_LIE; every tap of Space or a move key fills STUN_TAP more. Full: he gets up (never before the fall is done).
+const STUN_FALL := 0.8  ## the knock-back clip (0.83 s long)
+const STUN_LIE := 1.4  ## lying dazed if you never tap (the circle fills by itself over STUN_FALL + STUN_LIE)
+const STUN_TAP := 0.1  ## how much of the get-up circle one tap fills
+const STUN_RISE := 0.8  ## the get-up (LayToIdle, 1.53 s clip played quicker)
+var stun_phase := ""  ## "" / "fall" / "lie" / "rise"
+var stun_wake := 0.0  ## the get-up circle, 0..1 (the stun badge shows it)
+var _stun_phase_left := 0.0
+var stun_total := 0.0  ## how long this stun lasts (shrinks with taps)
+var stun_left := 0.0
+
+
 func take_stun(amount: float) -> void:
 	if stun_meter.add(amount):
-		stagger = 0.0  # bypass the "already in brief stagger" guard so knock_down always plays the fall
-		knock_down()
-		stagger = 1.2  # stun recovers faster than a full knockdown (fall + get_up in ~1.2 s, not 2 s)
-		message.emit("Stunned!", Color(1.0, 0.4, 0.3))
+		_start_stun()
+
+
+func _start_stun() -> void:
+	stagger = 0.0
+	dwarf.model.react("stun_fall", STUN_FALL)
+	stun_phase = "fall"
+	_stun_phase_left = STUN_FALL
+	if dwarf.is_local:  # (a heavy thud and a jolt, so the moment itself lands; the ringing comes from StunFeel)
+		dwarf.add_shake(0.7)
+		Sfx.play("thud", dwarf.global_position, -2.0, 0.8)
+	stun_wake = 0.0
+	_stun_sync()
+	message.emit("Stunned! Tap SPACE to get up", Color(0.78, 0.6, 1.0))
+
+
+## A tap of Space or a move key while stunned (Dwarf calls it): fills the get-up circle faster.
+func stun_tap() -> void:
+	if stun_phase != "fall" and stun_phase != "lie":
+		return
+	stun_wake = minf(1.0, stun_wake + STUN_TAP)
+	_stun_sync()
+
+
+func is_stunned() -> bool:
+	return stun_phase != ""
+
+
+func _stun_sync() -> void:
+	var down := (1.0 - stun_wake) * (STUN_FALL + STUN_LIE)  # (how long the circle still takes to fill by itself)
+	match stun_phase:
+		"fall": stun_left = maxf(_stun_phase_left, down) + STUN_RISE
+		"lie": stun_left = down + STUN_RISE
+		"rise": stun_left = _stun_phase_left
+		_: stun_left = 0.0
+	if stun_phase == "fall" and _stun_phase_left >= STUN_FALL:
+		stun_total = stun_left
+	stun_total = maxf(stun_total, stun_left)
+	stagger = stun_left
+	stun_meter.stunned_left = maxf(stun_left, 0.001) if stun_phase != "" else 0.0
+
+
+func _stun_step(delta: float) -> void:
+	if stun_phase == "fall" or stun_phase == "lie":
+		stun_wake = minf(1.0, stun_wake + delta / (STUN_FALL + STUN_LIE))
+	_stun_phase_left -= delta
+	match stun_phase:
+		"fall":
+			if _stun_phase_left <= 0.0:
+				stun_phase = "lie"
+		"lie":
+			if stun_wake >= 1.0:
+				stun_phase = "rise"
+				_stun_phase_left = STUN_RISE
+				dwarf.model.react("get_up", STUN_RISE)
+		_:
+			if _stun_phase_left <= 0.0:
+				stun_phase = ""
+				stun_total = 0.0
+				stagger = 0.0
+				stun_meter.stunned_left = 0.0001  # (its tick ends the stun and starts the short no-stun time after)
+				return
+	_stun_sync()
 
 
 func guard_break() -> void:
@@ -208,7 +283,7 @@ func guard_break() -> void:
 ## Knocked down (owner, Nov 19, F234: "fly a couple of metres at most, go limp, then get back up"): he falls back,
 ## lies a moment, then gets up; no fighting or walking meanwhile.
 func knock_down() -> void:
-	if stagger > 0.5:
+	if stagger > 0.5 or stun_phase != "":
 		return  # (already down)
 	if clock < _heavy_until and weapon() == "mace_2h" and _ps() and _ps().progress.has_star("warhammer", 25):
 		return  # Warhammer ★25: heavy swings can't be interrupted
@@ -230,8 +305,12 @@ func got_parry() -> void:
 ## Called every physics frame by the dwarf. Returns a speed multiplier for walking.
 func step(delta: float, playing: bool, move_dir: Vector3) -> float:
 	clock += delta
+	if stun_phase != "":
+		_stun_step(delta)
 	stun_meter.tick(delta)
 	_busy = maxf(0.0, _busy - delta)
+	if stun_phase != "":
+		return 0.0
 	if stagger > 0.0:
 		stagger -= delta
 		return 0.0

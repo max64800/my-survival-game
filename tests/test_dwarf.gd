@@ -867,8 +867,8 @@ func test_your_own_stun_meter() -> void:
 	# (owner, Nov 22: a full stun knocks you down and you get back up (~1.2 s), not "just freezing" in the Shield
 	# broken move; the test still expected the old freeze until Dec 1)
 	check(dwarf.fight.stagger > 1.0, "the next big hit stuns you: down for a moment (%.1f s)" % dwarf.fight.stagger)
-	check("knock" in said and not "stunned" in said, "you fall down instead of freezing (moves: %s)" % [said])
-	var t := DwarfFight.STUN_TIME + 0.3
+	check("stun_fall" in said and not "stunned" in said, "you fall down instead of freezing (moves: %s)" % [said])
+	var t := DwarfFight.STUN_FALL + DwarfFight.STUN_LIE + DwarfFight.STUN_RISE + 0.3  # (F1133: one clock: fall, lie, get up)
 	while t > 0.0:
 		await tree.physics_frame
 		t -= 1.0 / 60.0
@@ -878,6 +878,65 @@ func test_your_own_stun_meter() -> void:
 	dwarf.fight.guard_break()
 	check(said.count("stunned") == 1 and dwarf.model.dwarf_rig.tree.has_animation(DwarfRig.ANIMS.stunned),
 		"a guard break plays the Shield broken move")
+	root.queue_free()
+
+
+## F1133 (owner, Dec 2: "it teleports you, then you fall over ... you cannot control your character ... no warning"):
+## the fall blends in, you get up exactly when control comes back, tapping gets you up sooner, and it warns you first.
+func test_stun_falls_smoothly_taps_shake_it_off_and_warns() -> void:
+	Controls.setup()
+	var root := _room([])
+	var auth := GameAuthority.new()
+	auth.drops_root = root
+	root.add_child(auth)
+	var dwarf := _dwarf_in(root)
+	auth.add_player(1, dwarf)
+	for i in 10:
+		await tree.physics_frame
+	var said := []
+	dwarf.model.reacted.connect(func(what: String, _d: float) -> void: said.append(what))
+	var fight := dwarf.fight
+	fight.take_stun(DwarfFight.STUN_MAX * 0.6)
+	var haze_60 := StunFeel.daze_level(fight)
+	var beat_60 := StunFeel.beat_hz(fight)
+	fight.take_stun(DwarfFight.STUN_MAX * 0.3)
+	check(not fight.is_stunned() and StunFeel.daze_level(fight) > 0.0 and StunFeel.ring_db(fight) > -60.0,
+		"nearly full: the edges go hazy and the ears ring before the stun (haze %.2f, ring %.0f dB)" % [StunFeel.daze_level(fight), StunFeel.ring_db(fight)])
+	# (round 2, owner: "the closer it is to 100%, the faster, the more purple you see")
+	check(haze_60 > 0.0 and StunFeel.daze_level(fight) > haze_60 * 2.0 and StunFeel.beat_hz(fight) > beat_60 * 2.0,
+		"the warning grows the closer it gets (60%%: %.2f, %.1f/s -> 90%%: %.2f, %.1f/s)" % [haze_60, beat_60, StunFeel.daze_level(fight), StunFeel.beat_hz(fight)])
+	fight.take_stun(DwarfFight.STUN_MAX)
+	var shot := (dwarf.model.dwarf_rig.tree.tree_root as AnimationNodeBlendTree).get_node("full") as AnimationNodeOneShot
+	check(fight.is_stunned() and shot.fadein_time >= 0.2, "the fall blends in over %.2f s (it popped in 0.08 s)" % shot.fadein_time)
+	check(StunFeel.daze_level(fight) == 1.0, "stunned: the whole look")
+	var untapped := fight.stun_left
+	for i in 4:
+		fight.stun_tap()
+	check(fight.stun_left < untapped - 0.4 and fight.stun_wake >= 0.4, "4 taps fill the get-up circle (%.2f s -> %.2f s)" % [untapped, fight.stun_left])
+	var t := 0.0
+	var rose_at := -1.0
+	var lowest := INF
+	var taps_counted := 0
+	var tapped := 0
+	while fight.is_stunned() and t < 6.0:
+		await tree.physics_frame
+		t += 1.0 / 60.0
+		if rose_at < 0.0 and "get_up" in said:
+			rose_at = t
+		if fight.stun_phase == "lie":
+			# (round 1: one fixed 33 cm lift; his legs still went through the floor)
+			lowest = minf(lowest, BodyFloor.lowest(dwarf.model.dwarf_rig) + dwarf.model.dwarf_rig.position.y)
+			if int(t * 60.0) % 8 == 0:  # (round 2, owner: "I can only tap the space once")
+				var before := fight.stun_wake
+				fight.stun_tap()
+				tapped += 1
+				taps_counted += 1 if fight.stun_wake >= minf(1.0, before + DwarfFight.STUN_TAP * 0.99) else 0
+	check(lowest > -0.04 and lowest < 1.0, "lying, no bit of him goes through the floor (lowest %.2f m)" % lowest)
+	check(tapped >= 1 and taps_counted == tapped, "every tap while he lies counts (%d of %d)" % [taps_counted, tapped])
+	check(absf(dwarf.model.dwarf_rig.position.y) < 0.03, "and back to his normal height once up (%.3f)" % dwarf.model.dwarf_rig.position.y)
+	check(rose_at > 0.0 and absf((t - rose_at) - DwarfFight.STUN_RISE) < 0.1,
+		"control comes back right as the get-up ends (%.2f s after it started)" % (t - rose_at))
+	check(fight.stagger <= 0.0 and not fight.is_stunned(), "and you can fight again")
 	root.queue_free()
 
 # ---------------------------------------------------------------- camera (F469, F766) and sprint feel (F775)

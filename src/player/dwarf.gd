@@ -386,6 +386,8 @@ func _physics_process(delta: float) -> void:
 		var real_dir3 := Vector3(real_v.x, 0, real_v.y)
 		if dodge_dir.normalized().dot(real_dir3.normalized()) < -0.5:
 			dodge_dir = real_dir3
+	if fight and fight.is_stunned() and playing and (Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("move_forward") 			or Input.is_action_just_pressed("move_back") or Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right")):
+		fight.stun_tap()  # F1133: tap Space or a move key to shake the stun off sooner
 	var fight_mult := fight.step(delta, playing, dodge_dir) if fight else 1.0
 	if fight and (fight.is_blocking() or fight.stagger > 0.0):
 		running = false
@@ -433,7 +435,7 @@ func _physics_process(delta: float) -> void:
 	if on_floor and _since_floor > 0.45:
 		Sfx.play("land", global_position, -8.0)  # (F707 round 11: boots hit the floor after a jump or a real fall, not a small step down)
 	_since_floor = 0.0 if on_floor else _since_floor + delta
-	if (playing and Input.is_action_just_pressed("jump")) or bot_jump:
+	if ((playing and Input.is_action_just_pressed("jump")) or bot_jump) and not (fight and fight.is_stunned()):  # (F1133: Space shakes off a stun, no jump)
 		_jump_wanted = JUMP_BUFFER
 		bot_jump = false
 	else:
@@ -593,6 +595,12 @@ func _process(delta: float) -> void:
 		tilt = lerpf(1.0, DwarfFeel.CAM_LOOK_UP_SQUEEZE, smoothstep(0.0, 1.1, _pitch))
 	var aim_in := AIM_UP_IN * aim_up * (1.0 - smoothstep(1.0, AIM_PITCH_MAX, _pitch))  # (F962: steeper, the arm no longer tips, so it can stay back)
 	var want_len := lerpf(_zoom * tilt, AIM_CAMERA.z - aim_in, aim_k)
+	# F1133: stunned, he falls back toward the camera and lay out of sight under it: the view eases back and
+	# tips down so you see him on the floor, then comes back as he gets up.
+	_stun_cam = move_toward(_stun_cam, 1.0 if fight and fight.stun_phase in ["fall", "lie"] else 0.0, delta * 2.5)
+	var stun_k := smoothstep(0.0, 1.0, _stun_cam)
+	want_len += STUN_CAM_BACK * stun_k
+	camera.rotation.x -= STUN_CAM_TIP * stun_k
 	_spring.spring_length = lerpf(_spring.spring_length, want_len, minf(1.0, delta * 10.0))  # smooth zoom
 	_place_camera(delta)
 	_kill_push_step(delta)
@@ -1197,6 +1205,9 @@ func add_shake(amount: float) -> void:
 	_shake = maxf(_shake, amount)
 
 
+var _stun_cam := 0.0  ## F1133: 0..1, how far the view has eased back to show you lying stunned
+const STUN_CAM_BACK := 1.4  ## m further back
+const STUN_CAM_TIP := 0.28  ## radians more downward
 var _kill_push_left := 0.0  ## F800: seconds left of the killing-blow camera push-in
 
 

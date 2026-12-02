@@ -341,6 +341,8 @@ func set_pose(blocking: bool, aiming: bool, shield: bool) -> void:
 ## A short reaction: "hit", "knock", "stunned", "die", "block", "eat", "throw", "whirlwind".
 ## duration: how long it plays (-1 = its usual time). The crossbow reload passes the real reload time.
 const WHIRL_TIME := 0.55
+const KNOCK_FADE_IN := 0.25  ## s the knock-back blends in (F1133)
+const STUN_HOLD_MAX := 3.0  ## s he can lie after a stun fall at most (the get-up always comes sooner)
 
 
 func react(what: String, duration := -1.0) -> void:
@@ -350,12 +352,17 @@ func react(what: String, duration := -1.0) -> void:
 	match what:
 		"hit":
 			dwarf_rig.play_full("hit", 0.45)
-		"knock":
-			dwarf_rig.play_full("knock", 0.9)
+		"knock":  # (F1133: blends in over 0.25 s, so he tips back instead of popping into the clip's first pose)
+			dwarf_rig.play_full("knock", 0.9, KNOCK_FADE_IN)
+			_down_left = INF
+		"stun_fall":  # F1133: the same fall, then he lies there until "get_up" comes (taps make that sooner)
+			dwarf_rig.play_full("knock", duration if duration > 0.0 else 0.8, KNOCK_FADE_IN, STUN_HOLD_MAX)
+			_down_left = INF
 		"stunned":  # (owner, chat 15: UAL 2's Shield broken when you're stunned or your guard breaks)
 			dwarf_rig.play_full("stunned", duration if duration > 0.0 else 1.1)
 		"die":  # (owner, chat 15: the knock-back for dying, for now)
 			dwarf_rig.play_full("knock", DwarfFight.DEATH_FALL)
+			_down_left = 0.0  # (F1133: never left lifted from a stun, or he'd float after coming back)
 		"eat":
 			dwarf_rig.play_upper("eat", 1.2)
 		"throw":
@@ -363,7 +370,8 @@ func react(what: String, duration := -1.0) -> void:
 		"wake":
 			dwarf_rig.play_full("wake", 1.6)
 		"get_up":  # after a knock-down (F234): the waking-up move, a bit quicker
-			dwarf_rig.play_full("wake", 1.1)
+			dwarf_rig.play_full("wake", duration if duration > 0.0 else 1.1, 0.2)
+			_down_left = duration if duration > 0.0 else 1.1  # (kept off the floor until he's up)
 		"shoot":
 			dwarf_rig.play_upper("c/Shoot", 0.4)
 		"reload":
@@ -377,6 +385,25 @@ func react(what: String, duration := -1.0) -> void:
 			var tw := dwarf_rig.create_tween()
 			tw.tween_property(dwarf_rig, "rotation:y", TAU, WHIRL_TIME).from(0.0).set_trans(Tween.TRANS_SINE)
 			tw.tween_callback(func(): dwarf_rig.rotation.y = 0.0)
+
+
+## F1133: the pack's fall was made for a thinner body: lying, our chunky dwarf's back, seat and legs sank into the
+## floor (he looked gone). While he's down (and getting up) he's lifted every frame by just what his lowest bit of skin
+## needs (BodyFloor), so no pose goes through the floor. (Round 1 was one fixed 33 cm lift: his legs still sank.)
+const FLOOR_GAP := 0.02  ## how far above the floor his lowest bit stays
+const LIFT_UP := 6.0  ## m/s the lift can rise (fast: a fall drops him quickly)
+const LIFT_DOWN := 2.0  ## m/s it settles back
+var _down_left := 0.0  ## s more he's kept off the floor (INF while lying, until "get_up")
+var lift_need := 0.0  ## (for the tests) the lift the last frame asked for
+
+
+func _process(delta: float) -> void:
+	if dwarf_rig == null or (_down_left <= 0.0 and dwarf_rig.position.y == 0.0):
+		return
+	_down_left -= delta
+	lift_need = maxf(0.0, FLOOR_GAP - BodyFloor.lowest(dwarf_rig)) if _down_left > 0.0 else 0.0
+	var y := dwarf_rig.position.y
+	dwarf_rig.position.y = move_toward(y, lift_need, delta * (LIFT_UP if lift_need > y else LIFT_DOWN))
 
 
 ## The real dwarf (see DwarfRig). Tools go in its right hand, the lantern in its left.

@@ -16,6 +16,11 @@ uniform float status_fade : hint_range(0.0, 1.0) = 0.0;
 uniform float status_level : hint_range(0.0, 1.0) = 0.0;
 uniform float low_health : hint_range(0.0, 1.0) = 0.0;
 uniform float blood_seed = 0.0;  // picks the corners of the long blood slashes
+// F1133: dazed (stun close, or stunned): the edges go blurry, greyer and doubled, swaying. Game only (not on the
+// preview page: it needs the picture behind it).
+uniform float daze : hint_range(0.0, 1.0) = 0.0;
+uniform float daze_beat : hint_range(0.0, 1.0) = 0.5;  // the purple beating, faster the closer the stun (round 2)
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 
 // --- shared ---
 float hash(vec2 p) {
@@ -586,6 +591,28 @@ vec4 edge_fx(vec2 uv, float aspect, float t) {
 }
 // --- end shared ---
 
+vec4 daze_fx(vec2 suv, float lvl, float t) {
+	vec2 c = suv - 0.5;
+	// a faint rim at first, reaching further in the closer the stun gets (round 2: "the more purple you see")
+	float edge = smoothstep(mix(0.5, 0.14, lvl), 0.62, length(c * vec2(1.0, 0.85)));
+	float beat = mix(0.7, 1.15, daze_beat);
+	float k = clamp(edge * lvl * beat, 0.0, 1.0);
+	vec2 sway = vec2(sin(t * 2.3), cos(t * 1.7)) * 0.014 * lvl * lvl * (0.3 + edge);  // seeing double, swaying
+	float lod = k * 4.0;
+	vec3 a = textureLod(screen_tex, suv + sway, lod).rgb;
+	vec3 b = textureLod(screen_tex, suv - sway, lod).rgb;
+	vec3 hz = mix(a, b, 0.5);
+	float g = dot(hz, vec3(0.3, 0.59, 0.11));
+	vec3 violet = vec3(0.56, 0.36, 0.98) * (0.18 + 0.9 * g);  // the stun circle's violet
+	hz = mix(hz, violet, 0.7 * k);
+	hz *= 1.0 - 0.25 * k;
+	return vec4(hz, clamp(max(k * 1.6, lvl * 0.3 * edge), 0.0, 1.0));
+}
+
 void fragment() {
-	COLOR = edge_fx(UV, SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x, TIME);
+	vec4 fx = edge_fx(UV, SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x, TIME);
+	if (daze > 0.001) {
+		fx = over(daze_fx(SCREEN_UV, daze, TIME), fx);
+	}
+	COLOR = fx;
 }
