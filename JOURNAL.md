@@ -19899,3 +19899,43 @@ stunned a look like poison/cold/fire.
   used my test port, so I first saw *their* page. A test I ran said "1 check" and I thought it ran nothing, but that's
   just how it counts a single test. 3 other tests fail (aiming, camera near a rock, fist swing); they're in files other
   chats are changing right now, not the stun.
+
+
+## Dec 2, 2026: The freeze when you walk into a dungeon room (F1102)
+
+**What we did**
+- The owner said the game froze for a couple of seconds every time you walked into another room, in several dungeons.
+- A new robot, `perfcheck rooms layout=1024`, walks the dwarf into every room of Hammerfall in turn, stands 5 s in each
+  and prints every slow frame with the room it happened in.
+- Cause: when you come near a room, all its creatures were made in the same frame. A King's Guard or a shade is a
+  whole dwarf body inside, and each one worked out again how its body fits (hit balls, hair on the shirt, the balls his
+  hands keep off his body). On top of that, the engine forgot a guard's armour files as soon as no guard was around, so
+  the next guard read them all from the drive again. One guard took about 1.2 s.
+- Fixes:
+  - The body fit is worked out once and remembered (a "memo", like writing an answer on a sticky note): `DwarfRig`
+    (`_fit_colliders`, `_hair_on_shirt`) and `DwarfFist._fit_shapes`. Each new guard gets its own copy.
+  - A room's creatures now come one per physics step instead of all at once (`MonsterManager._pending`,
+    `_spawn_one`). A room of 8 is complete in about 0.13 s, and the room counts them as there from the start.
+  - Behind the loading screen, one of each guard and shade kind in the world's dungeons is made out of sight
+    (`LookWarmup._warm_bodies`), and the files they used are kept for the whole game (`LookWarmup.held`).
+    Loading takes about 8 s longer.
+- Result in Hammerfall: a King's Guard appears in about 60 ms instead of 1,200 ms, a shade in about 40 ms. Rooms with
+  a freeze of half a second or more went from 7 to 0.
+- Test: `test_kings_guard.test_a_second_guard_reuses_the_first_ones_fit`.
+
+**Mistakes and hurdles (and fixes)**
+- The first robot runs timed out: the world took over 5 minutes to load while other chats ran tests. I gave it 15 minutes
+  and ran it in the background.
+- My first test program read every guard file fresh, so builds looked like 2 s each. I had it hold all the files first.
+  Later I learned that this hid the real problem: in the game nothing held the guard's files either. Only the real room
+  tour showed it (guards still at 1.2 s after the memo).
+- My memo key first used the mesh's ID in memory. A reloaded file gets a new ID, so the memo never matched. I switched
+  to the file path.
+- A whole room tour looked far worse once: 4-15 s frames everywhere. I was running three test sets at the same time and
+  another chat had a game open. The robot also jumps the dwarf into world parts that aren't built yet. I compared the
+  frames right after each spawn instead, and timed each creature directly.
+- One test reads the code's own text and broke when I moved the code to a new function. I updated the text it looks for.
+- Two guards side by side in a test make the stand-in renderer print "material is null" when they are freed, with or
+  without my change. My test builds them one after the other.
+- `test_ghost.test_the_mace_eases_back_without_a_jump` fails, with my change switched off too. It is probably the
+  stun chat's unfinished animation work in `dwarf_rig.gd`. Not mine, so I left it.
