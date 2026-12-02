@@ -480,7 +480,30 @@ const KEEP_ROUNDS := 20  ## pushes per frame at most (the Foreman's lift over th
 const KEEP_SKIP := ["arm", "hand", "index", "middle", "ring", "pinky", "thumb", "clavicle", "hair", "foot", "ball", "calf"]
 var _shapes: Array = []  ## [bone, middle (bone space), radius (m)]
 var keep_push := 0.0  ## m the guard moved the left fist this frame (the tools)
+## F1102 (Dec 2): fitting the balls walks every skin point in script (140 ms), and every King's Guard of a round did
+## it again in his first swing (a freeze as you walked into his room). The same body (same meshes, same size) gets
+## the same balls, so they are worked out once and handed out as a copy.
+static var _shape_memo := {}
+static var shape_memo_hits := 0  ## (for the tests)
 func _fit_shapes(sk: Skeleton3D) -> void:
+	var key := _shape_key(sk)
+	if _shape_memo.has(key):
+		shape_memo_hits += 1
+		_shapes = (_shape_memo[key] as Array).duplicate(true)
+		return
+	_fit_shapes_work(sk)
+	_shape_memo[key] = _shapes.duplicate(true)
+func _shape_key(sk: Skeleton3D) -> int:
+	var parts := [sk.get_bone_count(), sk.global_transform.basis.get_scale().snapped(Vector3.ONE * 0.001)]
+	for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", false, false):
+		if not mi.visible or mi.skin == null or mi.mesh == null or mi.has_meta("keep_skip"):
+			continue
+		var counts := []
+		for sf in mi.mesh.get_surface_count():
+			counts.append(mi.mesh.surface_get_array_len(sf))
+		parts.append([String(mi.name), mi.mesh.resource_path, mi.skin.get_bind_count(), counts])
+	return parts.hash()
+func _fit_shapes_work(sk: Skeleton3D) -> void:
 	var sk_world := sk.global_transform
 	var cells := {}  # Vector3i -> [bone, sum of points (world), count, points]
 	for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", false, false):

@@ -247,3 +247,36 @@ func test_guards_stand_in_dungeons_10_and_11_off_the_ways() -> void:
 			check(near > 3.0, "%s's %s at %s stands clear of stairs and doorways (%.1f m)" % [id, c.kind, c.pos, near])
 		check(count >= 4 and count <= 8, "%s has a few King's Guards (%d)" % [id, count])
 		check(kinds.size() >= 3, "%s mixes the guards (%d kinds)" % [id, kinds.size()])
+
+
+## F1102 (owner, Dec 2: "the game freezes for a couple of seconds every time you go into another room"): a second
+## guard of the same kind reuses the first one's fitted body (the balls, the hair on his shirt, the fist's keep-out
+## balls) instead of working them out again, and gets exactly the same answer.
+func test_a_second_guard_reuses_the_first_ones_fit() -> void:
+	# (one after the other: two guards side by side make the test's stand-in renderer complain about a null
+	# material when freed, with or without this memo)
+	var holder := Node3D.new()
+	tree.root.add_child(holder)
+	var a := KingsGuard.new(3)
+	holder.add_child(a)
+	for i in 3:
+		await tree.process_frame
+	var first: Array = a.dm.dwarf_rig.fist._shapes.duplicate(true)
+	var first_ref: Array = a.dm.dwarf_rig.fist._shapes
+	holder.remove_child(a)
+	a.free()
+	var hits := DwarfRig.memo_hits
+	var fist_hits := DwarfFist.shape_memo_hits
+	var t := Time.get_ticks_usec()
+	var b := KingsGuard.new(3)
+	holder.add_child(b)
+	for i in 3:
+		await tree.process_frame
+	var ms := (Time.get_ticks_usec() - t) / 1000.0
+	var mine: Array = b.dm.dwarf_rig.fist._shapes
+	check(DwarfRig.memo_hits > hits, "the second guard's body fit came from the memo (%d hits)" % (DwarfRig.memo_hits - hits))
+	check(DwarfFist.shape_memo_hits > fist_hits, "the second guard's fist balls came from the memo")
+	check(first.size() > 100 and mine == first, "both guards keep the same balls (%d)" % mine.size())
+	check(not is_same(mine, first_ref), "each has his own copy")
+	print("  second guard built in %.0f ms" % ms)
+	holder.free()

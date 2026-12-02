@@ -9,8 +9,9 @@ var _main: Node
 
 func _ready() -> void:
 	_main = get_parent()
-	if OS.get_cmdline_user_args().has("hitch"):
-		if OS.get_cmdline_user_args().has("monsters"):
+	var spots := OS.get_cmdline_user_args().any(func(a): return a.begins_with("spots="))
+	if OS.get_cmdline_user_args().has("hitch") or OS.get_cmdline_user_args().has("rooms") or spots:
+		if OS.get_cmdline_user_args().has("monsters") or OS.get_cmdline_user_args().has("rooms"):
 			_main._monsters = true
 		_hitch_start()
 	_run.call_deferred()
@@ -86,6 +87,15 @@ func _run() -> void:
 		return
 	if args.has("spawncost"):
 		await _spawn_cost()
+		get_tree().quit()
+		return
+	for a in args:  # F417 (Dec 2): fly to the spots from a play log and time the drawing there
+		if a.begins_with("spots="):
+			await _spot_tour(a.substr(6))
+			get_tree().quit()
+			return
+	if args.has("rooms"):  # F1102
+		await _room_tour()
 		get_tree().quit()
 		return
 	if args.has("hitch"):
@@ -647,6 +657,33 @@ func _split_avg(seconds: float) -> void:
 				print("    %6.2f  %s" % r)
 
 
+## F1102 (Dec 2: "the game freezes for a couple of seconds every time you go into another room"): in a dungeon test
+## world, step into each room of the dungeon in turn (map order), stand 5 s turning slowly, and print every frame over
+## 100 ms (the hitch loop) with the room it happened in. `perfcheck rooms layout=1024` (Hammerfall).
+func _room_tour() -> void:
+	var dwarf: Dwarf = _main.dwarf
+	var dungeons: Array = _main.world.maker.dungeons
+	if dungeons.is_empty():
+		print("ROOM TOUR: no dungeon in this world")
+		return
+	var d: Dictionary = dungeons[0]
+	await _wait(3.0)
+	print("\n===== ROOM TOUR %s (%d spaces) =====" % [d.id, d.map.spaces.size()])
+	var rounds := 2 if OS.get_cmdline_user_args().has("twice") else 1
+	for r in rounds:
+		for s in d.map.spaces:
+			var local := Vector3((float(s[1]) + float(s[3])) * 0.5, float(s[5]) + 1.0, (float(s[2]) + float(s[4])) * 0.5)
+			dwarf.global_position = DungeonMap.to_world(d, local)
+			dwarf.velocity = Vector3.ZERO
+			FreezeWatch.doing = "room %s" % s[0]
+			print("  %6.1f s  -> room %s" % [(Time.get_ticks_msec() - _ph_t0) / 1000.0, s[0]])
+			var t0 := Time.get_ticks_msec()
+			while Time.get_ticks_msec() - t0 < 5000:
+				await get_tree().physics_frame
+				dwarf._yaw += 0.01
+	print("======================================")
+
+
 ## Walk a slow circle for 90 s, then jump 60 m away twice (new cave to load), like exploring.
 func _hitch_walk() -> void:
 	var dwarf: Dwarf = _main.dwarf
@@ -883,3 +920,34 @@ func _hitches(dwarf: Dwarf) -> void:
 	var n := times.size()
 	print("  walking + digging, %d frames: median %.1f ms, 99%% %.1f ms, worst %.1f ms, frames over 33 ms: %d" % [
 		n, times[n / 2], times[int(n * 0.99)], times[n - 1], times.filter(func(t): return t > 33.0).size()])
+
+
+## F417 (Dec 2: "13 FPS flying around the world"): stand at each spot from the play log (`spots=x,y,z;x,y,z`), wait
+## for the rock to load, then look 4 ways for 2 s each and print graphics card ms, draw calls and triangles.
+func _spot_tour(list: String) -> void:
+	var dwarf: Dwarf = _main.dwarf
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	print("
+===== SPOT TOUR =====")
+	for txt in list.split(";"):
+		var n := txt.split_floats(",")
+		if n.size() < 3:
+			continue
+		var at := Vector3(n[0], n[1], n[2])
+		dwarf.global_position = at
+		dwarf.velocity = Vector3.ZERO
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 10000:  # rock and ruins near the spot load
+			await get_tree().physics_frame
+			dwarf.global_position = at
+			dwarf.velocity = Vector3.ZERO
+		for k in 4:
+			dwarf._yaw = k * PI * 0.5
+			var r := await _measure(2.0)
+			var tris := Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0
+			print("  %-18s look %d: %4.0f fps  gpu %5.1f ms  cpu-draw %4.1f  script %4.1f  draws %5.0f  %5.0fk triangles" % [
+				str(at.round()), k, r.fps, r.gpu, RenderingServer.viewport_get_measured_render_time_cpu(vp), r.proc, r.draws, tris])
+			dwarf.global_position = at
+			dwarf.velocity = Vector3.ZERO
+	print("======================================")

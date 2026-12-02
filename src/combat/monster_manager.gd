@@ -92,6 +92,11 @@ var _far_turn := 0
 
 
 func _host_step(delta: float) -> void:
+	if not _pending.is_empty():  # (a room's creatures come one per step: F1102)
+		var u: int = _pending.keys()[0]
+		var job: Callable = _pending[u]
+		_pending.erase(u)
+		job.call()
 	_update_boosts()
 	_statues_step(delta)
 	_far_turn = (_far_turn + 1) % FAR_EVERY
@@ -144,7 +149,7 @@ func _spawn_and_despawn() -> void:
 			var alive: Array = (_rooms[g.key] as Dictionary).alive.filter(func(u): return monsters.has(u) and (monsters[u] as Monster).is_alive())
 			if not alive.is_empty():
 				g.keep = alive.map(func(u): return int(g.get("uid_at", {}).get(u, -1)))
-		_group_step(g.key, g, near, INF if dev else DUNGEON_RESPAWN, _spawn_dungeon_group.bind(g), DUNGEON_NEAR)
+		_group_step(g.key, g, near, INF if dev else DUNGEON_RESPAWN, _spawn_dungeon_group.bind(g, true), DUNGEON_NEAR)
 		# Tell the dungeon when a room's creatures came, or were all killed (not when they just left: nobody near).
 		var st: Dictionary = _rooms[g.key]
 		var now: int = st.alive.size()
@@ -192,14 +197,17 @@ func _spawn_and_despawn() -> void:
 func _group_step(key: int, room: Dictionary, near: float, respawn: float, spawn: Callable, reach := SPAWN_NEAR) -> void:
 	var st: Dictionary = _rooms.get(key, {alive = [], cleared_at = -respawn})
 	_rooms[key] = st
-	st.alive = st.alive.filter(func(u): return monsters.has(u) and (monsters[u] as Monster).is_alive())  # (only the living count: Mossgate's loot door, Nov 20)
+	st.alive = st.alive.filter(func(u): return _pending.has(u) or (monsters.has(u) and (monsters[u] as Monster).is_alive()))  # (only the living count: Mossgate's loot door, Nov 20; still on their way count too: F1102)
 	if st.alive.is_empty() and near < reach and _clock - st.cleared_at >= respawn:
 		if auth.world.is_ready_at(room.center, 4.0):
 			st.alive = spawn.call(room)
 			st.cleared_at = _clock
 	elif not st.alive.is_empty() and near > DESPAWN_FAR:
 		for u in st.alive:
-			_ev_remove.rpc(u)
+			if _pending.has(u):
+				_pending.erase(u)  # (never came: F1102)
+			else:
+				_ev_remove.rpc(u)
 		st.alive = []
 		st.cleared_at = -respawn
 
@@ -241,7 +249,12 @@ func _dev_dungeon_world() -> bool:
 	return auth.world != null and auth.world.maker != null and CaveMaker.DUNGEON_TESTS.has(auth.world.maker.made_layout)
 
 
-func _spawn_dungeon_group(_room: Dictionary, g: Dictionary) -> Array:
+## F1102 (owner, Dec 2: "the game freezes for a couple of seconds every time you go into another room"): every
+## creature of a room was made in the same frame, and a King's Guard or a shade builds a whole dwarf body. With
+## `spread` (the game's own rooms) they come one per physics step instead (a room of 8 in ~0.13 s); their uids are
+## handed out at once and wait in _pending, so the room counts them as there.
+var _pending := {}  ## uid -> the call that makes it (in order)
+func _spawn_dungeon_group(_room: Dictionary, g: Dictionary, spread := false) -> Array:
 	var uids := []
 	g.uid_at = {}
 	for i in g.list.size():
@@ -264,20 +277,28 @@ func _spawn_dungeon_group(_room: Dictionary, g: Dictionary) -> Array:
 		var uid := _next_uid
 		_next_uid += 1
 		var variant: String = ["red", "blue"].pick_random() if randf() < DUNGEON_FIRE_ICE else ""
-		_ev_spawn.rpc(uid, kind, at, leader, g.key, variant, Vector3.ZERO, c[5] if c.size() > 5 else {})
-		var mon: Monster = monsters.get(uid)
-		if mon:  # (it stays in its room and only notices you there: Monster.may_step, nearest_noticer)
-			mon.dungeon = g.d
-			mon.dungeon_room = String(g.room)
-			mon.dungeon_wake = c[3] if c.size() > 3 else []
-			g.uid_at[uid] = i
-			if mon.data.get("statue", false) and c.size() > 4:
-				# a King's Guard statue faces the way the plan stands him (a prop's turn; a monster's model faces -Z:
-				# + PI). The host's model yaw reaches everyone in _ev_poses.
-				mon.model.rotation.y = float(g.d.turn) * PI / 2.0 + deg_to_rad(float(c[4])) + PI
+		g.uid_at[uid] = i
+		var job := _spawn_one.bind(g, c, uid, kind, at, leader, variant)
+		if spread:
+			_pending[uid] = job
+		else:
+			job.call()
 		uids.append(uid)
 	print("DUNGEON_MONSTERS %s: %d in the %s" % [g.d.id, uids.size(), g.room])
 	return uids
+
+
+func _spawn_one(g: Dictionary, c: Array, uid: int, kind: String, at: Vector3, leader: bool, variant: String) -> void:
+	_ev_spawn.rpc(uid, kind, at, leader, g.key, variant, Vector3.ZERO, c[5] if c.size() > 5 else {})
+	var mon: Monster = monsters.get(uid)
+	if mon:  # (it stays in its room and only notices you there: Monster.may_step, nearest_noticer)
+		mon.dungeon = g.d
+		mon.dungeon_room = String(g.room)
+		mon.dungeon_wake = c[3] if c.size() > 3 else []
+		if mon.data.get("statue", false) and c.size() > 4:
+			# a King's Guard statue faces the way the plan stands him (a prop's turn; a monster's model faces -Z:
+			# + PI). The host's model yaw reaches everyone in _ev_poses.
+			mon.model.rotation.y = float(g.d.turn) * PI / 2.0 + deg_to_rad(float(c[4])) + PI
 
 
 ## Which bats roost in room `i` (owner, Nov 19): one kind per cave, the same every visit and on every computer.

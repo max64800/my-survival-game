@@ -50,6 +50,7 @@ func start(cam: Camera3D, amb: Ambience) -> void:
 
 
 func _run() -> void:
+	await _warm_bodies()
 	var p0 := pipes()
 	var spots: Array = []
 	_collect_tree(get_tree().root, spots)
@@ -81,6 +82,62 @@ func _run() -> void:
 	for c in get_children():  # (main.gd frees this node itself)
 		c.queue_free()
 	done = true
+
+
+## F1102 (owner, Dec 2: "the game freezes for a couple of seconds every time you go into another room"): a King's
+## Guard or a shade wears a whole dwarf body, and the first one of each kind works out how it fits (~0.4 s; DwarfRig
+## and DwarfFist remember it after that). One of each kind in this world's dungeons is made here, out of sight
+## behind the loading screen, and swings once, so none of that happens when you walk into their room.
+const BODY_SHAPES := ["kings_guard", "ghost"]
+func _warm_bodies() -> void:
+	var t := Time.get_ticks_msec()
+	var kinds := {}
+	var maker: CaveMaker = GameAuthority.instance.world.maker if GameAuthority.instance and GameAuthority.instance.world else null
+	for d: Dictionary in (maker.dungeons if maker else []):
+		for c in DungeonBuild.load_plan(String(d.id)).get("creatures", []):
+			var k := String(c.kind)
+			if Monsters.LIST.has(k) and String(Monsters.LIST[k].get("shape", "")) in BODY_SHAPES:
+				kinds[k] = true
+	for k: String in kinds:
+		var data: Dictionary = Monsters.LIST[k]
+		var m := MonsterModel.build(data.shape, data.color, float(data.size), false, k)
+		add_child(m)
+		m.global_position = _cam.global_position + _cam.global_basis * Vector3(0.0, -1.0, -3.0)
+		for i in 3:  # (dressed, armed, then his first swing pose fits the balls)
+			await get_tree().process_frame
+		_hold_files(m)
+		m.queue_free()
+	if not kinds.is_empty():
+		print("BODY WARM-UP: %d kinds, %d ms" % [kinds.size(), Time.get_ticks_msec() - t])
+
+
+## Every file a warmed body was made from, kept for the whole game. (The room tour, Dec 2: with nothing holding them,
+## the engine forgot a guard's armour files once no guard was around, and the next guard read them all from the drive
+## again: 1.1-1.3 s each.)
+static var held := {}
+func _hold_files(root: Node) -> void:
+	for n: Node in [root] + root.find_children("*", "", true, false):
+		if n.scene_file_path != "" and not held.has(n.scene_file_path):
+			held[n.scene_file_path] = load(n.scene_file_path)
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var mats: Array = [mi.material_override, mi.material_overlay, mi.skin]
+		for sf in mi.mesh.get_surface_count():
+			mats.append(mi.get_surface_override_material(sf))
+			mats.append(mi.mesh.surface_get_material(sf))
+		mats.append(mi.mesh)
+		for r: Resource in mats:
+			if r == null:
+				continue
+			held[r] = r
+			# (a part taken out of a model file: keep the file itself, or the next guard reads it again)
+			var file := r.resource_path.get_slice("::", 0)
+			if file.begins_with("res://") and not held.has(file) and ResourceLoader.exists(file):
+				held[file] = load(file)
+			var tex = r.get("albedo_texture") if r is BaseMaterial3D else null
+			if tex:
+				held[tex] = tex
 
 
 ## Waits until the graphics card has made every look it needs for what's on screen now.

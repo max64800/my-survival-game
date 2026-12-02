@@ -553,7 +553,35 @@ func _bind_to_skeleton(mi: MeshInstance3D) -> void:
 
 ## Collision balls inside the torso for the swinging hair (HairSwing): a grid of points inside the shirt, each the
 ## biggest ball that fits there (touching the shirt), kept if it's big enough, riding on the nearest spine bone.
+## F1102 (Dec 2: "the game freezes every time you go into another room"): these balls and the hair-on-shirt spots
+## below take 70 + 22 ms to work out and come out the same for every dwarf built from the same body file in the same
+## standing pose. Each King's Guard and shade is a whole dwarf, so a room of them froze the game ~0.5-1.5 s. Worked
+## out once per (body file, pose, ...) and handed out as a fresh copy (callers change theirs: KingsGuard._swing_cape).
+static var _fit_memo := {}
+static var _hair_memo := {}
+static var memo_hits := 0  ## (for the tests)
+
+
 func _fit_colliders(src: Node, poses: Array, model_to_skel: Transform3D) -> Array:
+	var key := [src.scene_file_path, _torso_mesh_id(src), poses, model_to_skel].hash()
+	if _fit_memo.has(key):
+		memo_hits += 1
+		return (_fit_memo[key] as Array).duplicate(true)
+	var out := _fit_colliders_work(src, poses, model_to_skel)
+	_fit_memo[key] = out.duplicate(true)
+	return out
+
+
+## Which torso mesh the body brings (part of the memo key: two body files never share their balls).
+func _torso_mesh_id(src: Node) -> String:
+	var shirt := _torso_mesh(src)
+	if shirt == null or shirt.mesh == null:
+		return ""
+	# (the file it came from: the same each time it is read again; a mesh made in script has none, so its own id)
+	return shirt.mesh.resource_path if shirt.mesh.resource_path != "" else str(shirt.mesh.get_rid().get_id())
+
+
+func _fit_colliders_work(src: Node, poses: Array, model_to_skel: Transform3D) -> Array:
 	var out := []
 	var shirt := _torso_mesh(src)
 	if shirt == null:
@@ -654,6 +682,16 @@ func _add_swing_bones(src: Node, poses: Array, model_to_skel: Transform3D, built
 ## the beard and hair in dwarf_body.py (raising the arms tore the beard).
 ## Returns {chain: [{weights: {bone: weight}, out: direction (skeleton space)} per joint, the last bone's tip included]}.
 func _hair_on_shirt(src: Node, built: Dictionary, model_to_skel: Transform3D) -> Dictionary:
+	var key := [src.scene_file_path, _torso_mesh_id(src), built, model_to_skel, skeleton.get_bone_count()].hash()  # (F1102)
+	if _hair_memo.has(key):
+		memo_hits += 1
+		return (_hair_memo[key] as Dictionary).duplicate(true)
+	var out := _hair_on_shirt_work(src, built, model_to_skel)
+	_hair_memo[key] = out.duplicate(true)
+	return out
+
+
+func _hair_on_shirt_work(src: Node, built: Dictionary, model_to_skel: Transform3D) -> Dictionary:
 	var out := {}
 	var shirt := _torso_mesh(src)
 	var chest := skeleton.find_bone("spine_03")
