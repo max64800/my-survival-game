@@ -129,6 +129,14 @@ def face():
 	y0, x0 = max(0, y0 - pad), max(0, x0 - pad)
 	y1, x1 = min(img.shape[0], y1 + pad), min(w, x1 + pad)
 	save("face", col[y0:y1, x0:x1], nd.gaussian_filter(dep[y0:y1, x0:x1], 1.2), inside[y0:y1, x0:x1].astype(float), strength=4.0)
+	# the king statues' head: the same face without its stone niche (an oval inside the frame: helm band, ears, beard)
+	c, d = col[y0:y1, x0:x1], nd.gaussian_filter(dep[y0:y1, x0:x1], 1.2)
+	ky0, ky1, kx0, kx1 = 118, 802, 108, 714
+	c, d = c[ky0:ky1, kx0:kx1], d[ky0:ky1, kx0:kx1]
+	hh, ww = d.shape
+	Y, X = np.mgrid[0:hh, 0:ww]
+	oval = (((X - ww / 2) / (ww / 2)) ** 2 + ((Y - hh / 2) / (hh / 2)) ** 2) <= 1.0
+	save("kingface", c, d, oval.astype(float), strength=4.0)
 
 
 if __name__ == "__main__":

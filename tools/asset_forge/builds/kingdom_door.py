@@ -8,9 +8,9 @@
 #                    seven steps with rails and braziers. Origin: the floor, under the
 #                    door's middle, on the wall's front face (the wall goes back +Y into the rock, the steps come out -Y).
 #  kd_door_wheel    the round door alone (a full wheel), so the game can push it back and roll it away to the right.
-#  kd_king_statue    a dwarf king in stone (the game's dwarf, armoured, crowned) with a great hammer and a crowned shield,
-#                    on a tall carved plinth. Origin bottom centre.
-#  kd_pillar_broken  a fluted column standing on its base, snapped off part way up, chips round its foot.
+#  kd_king_statue    round 2: the concept's stone king (robe with gold inlay, fists on a head-down hammer, carved face,
+#                    braids, crown) on a knot-panel plinth. Origin bottom centre.
+#  kd_pillar_broken  round 2: squared drums with gold bands, snapped off, the top piece lying beside it.
 import math
 import sys
 from pathlib import Path
@@ -338,46 +338,6 @@ def kd_kingdom_door():
 	rough_chips([(-6.3, -6.6, 0.03), (5.8, -6.9, 0.025), (-1.6, -6.9, 0.02), (2.4, -6.4, 0.02)])
 
 
-def king_figure():
-	"""A stone king: the game's dwarf in his armour, a great hammer upright in the right fist, the crowned shield on the
-	left arm, a crown on his helm."""
-	m, ma = S("b"), S("a")
-	ms, j = real_dwarf([("upperarm_r", "Y", -74), ("lowerarm_r", "X", -82), ("upperarm_l", "Y", 70), ("lowerarm_l", "X", -78)] + curl("r") + curl("l"),
-		m=STONE_DWARF, files=(HEADLESS, ARMOUR), ratio=0.12, min_verts=1200)
-	g = palm(j, "r")
-	x, y = g.x, g.y
-	hd0 = j["Head"][0]
-	top = max((o.matrix_world @ v.co).z for o in ms for v in o.data.vertices
-		if abs((o.matrix_world @ v.co).x - hd0.x) < 0.12 and abs((o.matrix_world @ v.co).y - hd0.y) < 0.12)
-	log((x, y, 0.0), (x, y, 1.3), 0.026, ma, seg=8, rings=3, bend=0.0, ends=False)  # the great hammer's haft
-	B((0.34, 0.16, 0.16), (x, y, 1.38), ma, bevel=0.02)  # its head
-	for s_ in (-1, 1):
-		B((0.04, 0.18, 0.18), (x + s_ * 0.18, y, 1.38), m, bevel=0.012)  # the faces
-	kit.ring(0.032, 0.009, (x, y, 1.27), m, seg=10)
-	kit.cylinder(0.045, 0.03, (x, y, 0.015), m, verts=8)
-	for k in (-1, 1):
-		kit.ring(0.03, 0.008, (x, y, g.z + k * 0.07), m, seg=10)
-	# round shield on the left forearm, a crown cut into it
-	c = (j["lowerarm_l"][0] + j["hand_l"][0]) / 2
-	sx, sy, sz = c.x + 0.03, c.y - 0.12, c.z - 0.02
-	sh = kit.cylinder(0.27, 0.045, (sx, sy, sz), m, rot=(90, 0, 0), verts=28, bevel=0.008)
-	cz = sz - 0.06
-	carve(sh, gline([(sx - 0.12, cz), (sx + 0.12, cz), (sx + 0.13, cz + 0.13), (sx + 0.06, cz + 0.06), (sx, cz + 0.16),
-		(sx - 0.06, cz + 0.06), (sx - 0.13, cz + 0.13), (sx - 0.12, cz)], 0.012, sy - 0.0225, 0.008))
-	kit.ring(0.265, 0.016, (sx, sy - 0.02, sz), ma, rot=(90, 0, 0), seg=28)
-	for k in range(8):
-		a = 2 * math.pi * k / 8 + 0.2
-		kit.rivet((sx + math.cos(a) * 0.22, sy - 0.022, sz + math.sin(a) * 0.22), ma, r=0.012)
-	B((0.06, 0.12, 0.05), (sx - 0.02, (sy + c.y) / 2 + 0.01, sz + 0.02), ma, bevel=0.01)
-	# the crown on his helm: a band and five points all round
-	cx, cy_, cr = hd0.x, hd0.y - 0.01, 0.15
-	kit.cylinder(cr, 0.07, (cx, cy_, top - 0.03), ma, verts=16, bevel=0.008)  # sits down over the helm top
-	for k in range(5):
-		a = 2 * math.pi * k / 5 - math.pi / 2
-		px, py = cx + math.cos(a) * cr * 0.92, cy_ + math.sin(a) * cr * 0.92
-		kit.cone(0.045, 0.008, 0.13, (px, py, top + 0.06), ma, verts=6)
-
-
 def kd_door_wheel():
 	"""The round door itself, its own model so the game can move it: a full stone wheel (its bottom stands in a groove
 	under the landing). Opening (owner, Dec 2): the key goes in, the wheel pushes back 0.56 m, then rolls 7.4 m to the
@@ -415,24 +375,180 @@ def kd_door_wheel():
 	B((0.2, 0.03, 0.42), (0, dy - 0.005, ZC - 2.57), KEYGLOW(), bevel=0)  # the glow behind the keyhole
 
 
+def loft(rings, m, caps=True):
+	"""A solid through rings of points (each ring the same count, going round the same way): robes, bodies, drums.
+	The ends are closed with a fan to a middle point, so an uneven (broken) end still shades right."""
+	n, v, f = len(rings[0]), [p for r in rings for p in r], []
+	for k in range(len(rings) - 1):
+		f += [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for i in range(n)]
+	if caps:
+		for k, rev in ((0, True), (len(rings) - 1, False)):
+			r = rings[k]
+			v.append(tuple(sum(p[a] for p in r) / n for a in range(3)))
+			c = len(v) - 1
+			f += [((k * n + (i + 1) % n, k * n + i, c) if rev else (k * n + i, k * n + (i + 1) % n, c)) for i in range(n)]
+	return mesh(v, f, m)
+
+
+def oval(cx, cy, z, rx, ry, n=24, wob=0.0, lobes=0, amp=0.0, ph=0.0):
+	"""One ring round (cx, cy) at height z; lobes/amp give it the soft folds of cloth."""
+	out = []
+	for i in range(n):
+		a = 2 * math.pi * i / n
+		k = 1 + amp * math.cos(lobes * a + ph) + J(wob)
+		out.append((cx + math.cos(a) * rx * k, cy + math.sin(a) * ry * k, z))
+	return out
+
+
+def blob(c, r, m, n=10, sq=(1.0, 1.0, 1.0)):
+	"""A rough round lump (an elbow, a braid knot): never a perfect ball."""
+	cx, cy, cz = c
+	rings = []
+	for j in range(1, 6):
+		t = math.pi * j / 6
+		rings.append(oval(cx, cy, cz - math.cos(t) * r * sq[2], math.sin(t) * r * sq[0], math.sin(t) * r * sq[1], n=n, wob=0.05))
+	return loft(rings, m)
+
+
+def braid(x, y, z0, z1, r, m):
+	"""A stone beard braid: twisted lumps one under the other, a gold ring and a tassel at the end."""
+	k, z = 0, z0
+	step = r * 1.5
+	while z - step > z1 + 0.12:
+		blob((x + (0.3 if k % 2 else -0.3) * r, y, z - step / 2), r, m, n=8, sq=(1.0, 0.85, 1.1))
+		z -= step * 0.8
+		k += 1
+	kit.cylinder(r * 1.1, 0.1, (x, y, z - 0.03), CUB(), verts=10, bevel=0.01)
+	kit.cone(r * 0.95, r * 0.3, 0.2, (x, y, z - 0.18), m, verts=8)
+
+
+def fist(c, m, grip=True):
+	"""A big stone fist: a rounded block with four finger ridges across the front and a thumb on top."""
+	x, y, z = c
+	B((0.44, 0.34, 0.3), (x, y, z), m, bevel=0.07)
+	for i in range(4):
+		B((0.1, 0.06, 0.24), (x - 0.15 + 0.1 * i, y - 0.17, z - 0.01 + J(0.01)), m, bevel=0.03)
+	B((0.2, 0.12, 0.09), (x + (0.1 if grip else -0.1), y - 0.08, z + 0.15), m, bevel=0.035)
+
+
 def kd_king_statue():
-	body, top = plinth(2.3, 1.7, 1.0)
-	carve(body, runes(-0.9, 0.9, 0.55, -0.85, h=0.14, w=0.025, gap=0.13, depth=0.02))
-	group(king_figure, at=(0, 0.05, top - 0.01), scale=2.6)
+	"""Round 2 (owner Dec 2: 'statues blocky and not correct'): the concept's stone king. A long robe with gold-inlaid
+	folds, a belt with a knot buckle, broad shoulder plates, both fists stacked on a great hammer standing head-down on
+	the plinth, the carved guardian face (helm band, braided beard) and a broad gold crown."""
+	P = 1.45  # plinth top
+	B((3.0, 2.8, 0.3), (0, 0, 0.15), MS("c"), bevel=0.04)
+	B((2.6, 2.4, 0.97), (0, 0, 0.78), MS("a"), bevel=0.04)
+	relief("knot_square", 0, 0.79, 0.86, 0.85, -1.2, 0.06)
+	for s_ in (-1, 1):
+		relief("knot_tall", s_ * 0.85, 0.79, 0.34, 0.75, -1.2, 0.05)
+	B((2.8, 2.6, 0.2), (0, 0, P - 0.1), MS("moss"), bevel=0.04)
+	yc = 0.15
+
+	def rr(z):
+		t = (z - P) / 1.75
+		return 1.02 - 0.18 * t, 0.84 - 0.2 * t
+
+	# the robe: soft folds, gold hem, gold lines down the front and a zig-zag band across
+	zs = [P + 0.01, P + 0.12, P + 0.6, P + 1.2, P + 1.75]
+	loft([oval(0, yc, z, *rr(z), n=36, lobes=7, amp=0.05, ph=0.3) for z in zs], MS("b"))
+	loft([oval(0, yc, z, rr(z)[0] + 0.07, rr(z)[1] + 0.07, n=36) for z in (P + 0.03, P + 0.17)], CUB())
+
+	def on_robe(a, z, off=0.035):
+		rx, ry = rr(z)
+		k = 1 + 0.05 * math.cos(7 * a + 0.3)
+		return (math.cos(a) * (rx * k + off), yc + math.sin(a) * (ry * k + off), z)
+
+	front = -math.pi / 2
+	for da in (-0.42, 0.42):
+		pts = [on_robe(front + da, P + 0.17 + 1.5 * t / 6) for t in range(7)]
+		for a, b in zip(pts, pts[1:]):
+			log(a, b, 0.03, CUB(), seg=4, rings=1, bend=0.0, ends=False)
+	zig = [on_robe(front + 0.88 * (t - 6) / 6, P + 0.95 + (0.12 if t % 2 else -0.12)) for t in range(13)]
+	for a, b in zip(zig, zig[1:]):
+		log(a, b, 0.026, CUB(), seg=4, rings=1, bend=0.0, ends=False)
+	# belt and buckle
+	loft([oval(0, yc, z, 0.9, 0.71, n=28, wob=0.01) for z in (P + 1.7, P + 2.0)], MS("c"))
+	relief("knot_square", 0, P + 1.85, 0.42, 0.42, yc - 0.69, 0.06)
+	# the body up to the shoulders
+	T = [(P + 1.98, 0.86, 0.66), (P + 2.5, 0.98, 0.74), (P + 2.95, 0.95, 0.72), (P + 3.2, 0.62, 0.52)]
+	loft([oval(0, yc, z, rx, ry, n=28, wob=0.01) for z, rx, ry in T], MS("a"))
+	# broad shoulder plates with a gold rim and rivets
+	for s_ in (-1, 1):
+		sx = s_ * 0.86
+		rings = [oval(sx + s_ * 0.03, yc, P + 2.72, 0.42, 0.5, n=20),
+			oval(sx + s_ * 0.02, yc, P + 2.98, 0.4, 0.48, n=20),
+			oval(sx, yc, P + 3.14, 0.28, 0.36, n=20), oval(sx - s_ * 0.02, yc, P + 3.21, 0.1, 0.14, n=20)]
+		loft(rings, MS("c"))
+		loft([oval(sx + s_ * 0.03, yc, z, 0.45, 0.53, n=20) for z in (P + 2.7, P + 2.8)], CUB())
+		for k in range(5):
+			a = -math.pi / 2 + s_ * (k - 2) * 0.35
+			kit.rivet((sx + math.cos(a) * 0.39, yc + math.sin(a) * 0.46, P + 3.02), CUB(), r=0.035)
+	# the great hammer, head down on the plinth, both fists on top of the haft
+	hy = -0.9
+	B((1.0, 0.6, 0.62), (0, hy, P + 0.31), MS("c"), bevel=0.05)
+	relief("knot_square", 0, P + 0.31, 0.5, 0.5, hy - 0.3, 0.05)
+	for s_ in (-1, 1):
+		B((0.14, 0.72, 0.74), (s_ * 0.55, hy, P + 0.32), MS("a"), bevel=0.04)
+		B((0.07, 0.64, 0.66), (s_ * 0.41, hy, P + 0.31), CUB(), bevel=0.015)
+	zf1, zf2 = P + 2.07, P + 2.43  # the lower fist round the haft, the upper one on the pommel
+	log((0, hy, P + 0.6), (0, hy, zf2 - 0.12), 0.095, MS("b"), seg=8, rings=3, bend=0.0, ends=False)
+	for z in (P + 0.72, P + 1.1, P + 1.55):
+		kit.cylinder(0.12, 0.08, (0, hy, z), CUB(), verts=10, bevel=0.01)
+	kit.cylinder(0.16, 0.1, (0, hy, zf2 - 0.17), CUB(), verts=10, bevel=0.015)  # the pommel
+	fist((0, hy - 0.02, zf1), MS("b"))
+	fist((0, hy - 0.03, zf2), MS("b"), grip=False)
+	for s_, zf in ((-1, zf1), (1, zf2)):
+		sh, el, wr = (s_ * 0.95, yc - 0.05, P + 2.85), (s_ * 1.0, yc - 0.42, P + 2.1), (s_ * 0.22, hy + 0.02, zf)
+		log(sh, el, 0.27, MS("a"), seg=10, rings=3, bend=0.0, ends=False, r1=0.24)
+		blob(el, 0.25, MS("a"))
+		log(el, wr, 0.23, MS("a"), seg=10, rings=3, bend=0.0, ends=False, r1=0.2)
+		w = tuple(wr[i] + (el[i] - wr[i]) * 0.22 for i in range(3))
+		w2 = tuple(wr[i] + (el[i] - wr[i]) * 0.42 for i in range(3))
+		log(w, w2, 0.25, CUB(), seg=10, rings=1, bend=0.0, ends=True)  # the arm-ring
+	# the head: the carved guardian face (helm band, ears, braided beard), a skull behind it, the crown on top
+	# (big, like the concept: the beard with its ringed braids falls over the chest down to the fists)
+	hz = P + 3.36
+	relief("kingface", 0, hz, 1.4, 1.58, -0.5, 0.4, cut=True, per_m=100, cap=150)
+	loft([oval(0, 0.1, z, rx, ry, n=22, wob=0.02) for z, rx, ry in
+		((P + 2.95, 0.5, 0.5), (P + 3.45, 0.64, 0.6), (P + 3.9, 0.57, 0.56), (P + 4.08, 0.32, 0.32))], MS("b"))
+	cz = P + 3.86
+	loft([oval(0, 0.1, z, 0.66, 0.66, n=24, wob=0.01) for z in (cz, cz + 0.19)], CUB())
+	for k in range(7):
+		a = -math.pi / 2 + (k - 3) * 0.6
+		big = k == 3
+		px, py = math.cos(a) * 0.62, 0.1 + math.sin(a) * 0.62
+		h = 0.36 if big else 0.27
+		kit.cone(0.2 if big else 0.16, 0.03, h, (px, py, cz + 0.19 + h / 2 - 0.01), CUB(), rot=(0, 0, math.degrees(a) + 45), verts=4)
+		kit.gem((px * 0.97, py - 0.02 if k == 3 else py, cz + 0.19 + h + 0.02), (0.05, 0.05, 0.05), TEAL() if big else CUO(), seed=3 + k)
+	kit.gem((0, 0.1 - 0.68, cz + 0.1), (0.09, 0.05, 0.08), TEAL(), seed=3)
+
+
+def oct_ring(z, hw, ch, cx=0.0, cy=0.0, wob=0.0, dz=None):
+	"""A squared ring with cut corners (eight sides): the kingdom's pillars. dz: an uneven (broken) height per corner."""
+	pts = [(hw, -hw + ch), (hw, hw - ch), (hw - ch, hw), (-hw + ch, hw), (-hw, hw - ch), (-hw, -hw + ch), (-hw + ch, -hw), (hw - ch, -hw)]
+	return [(cx + x * (1 + J(wob)), cy + y * (1 + J(wob)), z + (dz[i] if dz else 0.0)) for i, (x, y) in enumerate(pts)]
 
 
 def kd_pillar_broken():
-	foot((1.3, 1.3, 0.14), (0, 0, 0.07), tone=S("c"), bevel=0.03)
-	B((1.1, 1.1, 0.22), (0, 0, 0.14 + 0.11), S("a"), bevel=0.025)
-	z = 0.36
-	for i, L in enumerate((1.3, 1.25, 0.7)):
-		d = group(lambda: drum(L, 0.45, S("b" if i % 2 else "c")), at=(0, 0, z + L / 2), rot=(0, 90, i * 13))
+	"""Round 2 (owner Dec 2): like the concept's broken pillars: squared cut-stone drums with gold bands, snapped off,
+	the broken top piece lying beside it, chips round the foot."""
+	B((1.55, 1.55, 0.24), (0, 0, 0.12), MS("c"), bevel=0.04)
+	B((1.28, 1.28, 0.36), (0, 0, 0.42), MS("a"), bevel=0.04)
+	loft([oct_ring(z, 0.62, 0.14) for z in (0.52, 0.64)], CUB())
+	z = 0.6
+	for i, L in enumerate((1.0, 0.9, 0.62)):
+		top = None if i < 2 else [0.0, 0.12, 0.05, -0.06, 0.16, 0.07, -0.03, 0.1]
+		loft([oct_ring(z, 0.5, 0.13, wob=0.015), oct_ring(z + L, 0.49, 0.13, wob=0.015, dz=top)], MS("moss" if i == 1 else "abc"[i]))
+		if i < 2:
+			loft([oct_ring(z + L - 0.06 + 0.006, 0.53, 0.14), oct_ring(z + L + 0.06 + 0.006, 0.53, 0.14)], CUB())
 		z += L + 0.012  # a thin seam between drums (no shared face)
-	# the jagged snapped top of the last drum
-	for k in range(7):
-		a = 2 * math.pi * k / 7
-		kit.gem((math.cos(a) * 0.28, math.sin(a) * 0.28, z - 0.02 + 0.08 * ((k * 3) % 4) / 3), (0.16, 0.14, 0.14 + 0.05 * (k % 3)), S("b"), seed=10 + k)
-	rough_chips([(0.9, -0.3, 0.04), (-0.8, 0.5, 0.035), (0.4, 0.85, 0.03), (-0.6, -0.8, 0.03)])
+	# the snapped-off top drum lying on the floor, its gold band still on
+	d = loft([oct_ring(-0.7, 0.48, 0.13, wob=0.015), oct_ring(0.7, 0.48, 0.13, wob=0.015, dz=[0.0, -0.08, 0.1, 0.0, -0.1, 0.05, 0.08, -0.04])], MS("b"))
+	g = loft([oct_ring(-0.42, 0.51, 0.14), oct_ring(-0.3, 0.51, 0.14)], CUB())
+	for o in (d, g):
+		o.rotation_euler = (0, math.radians(90), math.radians(-25))
+		o.location = (1.75, -0.6, 0.47)
+	rough_chips([(0.9, -0.3, 0.04), (-0.8, 0.5, 0.035), (0.4, 0.85, 0.03), (-0.6, -0.8, 0.03), (2.3, -1.0, 0.04), (2.0, 0.1, 0.03)])
 
 
 MODELS = {k: v for k, v in globals().items() if k.startswith("kd_") and callable(v)}
