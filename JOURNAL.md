@@ -19716,3 +19716,84 @@ The owner asked to fix the sliver of health that stays in the boss bar after the
 - The Blender build wrote its two preview pictures to `C:\assets\...` (the relative path didn't resolve from the tools folder). I deleted them; the model itself went to the right place.
 - In the bottom picture the timber posts were hard to see: close-up timber turns see-through (CameraFade) so the dwarf stays visible. Only their shadows showed. That's the normal game behaviour.
 - I told the other chat (columns / rock crumble) that I was taking layout 22, so its world changes can share it instead of making a 23.
+
+
+## Dec 2: Hammerfall art round (F1077, F1079, F1081, F1082, F1099, F1101, F1106, F1107, F1111, F1112)
+
+**What we did**
+- The art half of the Hammerfall 2nd-round play test, all ten items:
+  - **F1082 morning star room:** the owner picked (multiple choice) 3 flails in a zig-zag, spikes on the post, and a hit
+    that throws you far into spike pits. No floor circle any more; spiked iron collars touch the trunk; new spike pits
+    along the outer edges (`belt_pit_*` spaces in `dungeon_map.gd`) that hurt, each with its own message (`bite_say`).
+  - **F1077 swinging anvil:** a real smith's anvil (horn, heel, waist, steel face), 1.35x size, in a forged cradle.
+  - **F1079 giant anvil ("still very Roblox"):** rebuilt from lofted, curved shapes instead of boxes: waisted body,
+    flared foot, steel face, curving horn, ragged broken ends with iron shards, a fallen chunk and a rubble step.
+  - **F1081 gear teeth:** knife-edge pointed teeth (some chipped) with a new rust texture (`derive_tex_rust.py`, made
+    from our iron textures, logged in CREDITS.md); the blocky stones are now 12 smooth round boulders.
+  - **F1099 ember spill ("a puddle of junk"):** a heap of real coal lumps, glowing cracked chunks, scattered coals and
+    charred wood, white-hot in the middle fading dark at the edges. The game's own dropped coals (`slag_embers.gd`) got
+    the same look.
+  - **F1101 drawbridge spikes:** they were there all along, 16 of them, but in a floorless, unlit trench 2 m down, so
+    nobody could see them. Molten metal now fills the bottom and 3 lamps light it.
+  - **F1106 King's Guard death:** he goes limp like a knocked-down dwarf (the dwarf ragdoll, `DwarfRagdoll.for_dead`),
+    crumples with a clank and dust, lies still 3 s, then the stone creeps over him for 16 s.
+  - **F1107 Bone Rots:** glowing green slime on both sides of their shovel blades, with drips.
+  - **F1111 enemy health bars:** a new `EnemyBar` (one shader-drawn quad): a small copy of the boss bar, with an iron
+    frame, pointed ends, rivets, a bronze rim (gold for a pack leader), a blood-red fill with a sheen and quarter
+    notches. The part a hit takes turns pale, then drains away.
+  - **F1112 Master's shock rings:** each ring bursts up jagged dark stone slabs that tilt outward, hold, and sink.
+- Tests passed: `test_hammerfall` (full, 39 checks), `test_hammerfall_bosses`, `test_kings_guard`, `test_dungeon_keys`,
+  `test_ragdoll`, `test_emberdeep`, `test_cinderhold`. `test_hald` has 1 old failure that isn't from this work:
+  `test_the_tomb_is_dark` says Emberdeep, Hammerfall and Cinderhold must have no mood, but an earlier commit gave
+  them the "tomb" mood. Left for the owner to decide.
+
+**Mistakes and hurdles**
+- **The ember spill's real cause:** every brazier's spread is at least 2.5 m, and the game stretched the spill model
+  2.5x in width only. That squashed the coals and the ash disc into a flat brown patch. The fix is to build the spill
+  full size and stop stretching it.
+- **The giant anvil floated:** the crack shards sat 2-4 cm off the break face. They're now centred on the break.
+- **Rust texture changed every run:** I seeded it with Python's `hash()`, which is random per run. It now uses a
+  fixed seed.
+- **Gear teeth and stone slabs were inside-out at first:** wrong corner order (winding) on the faces. Fixed.
+- **The King's Guard test said he was still standing** although his body pieces lay on the floor. Godot puts the bones
+  back to the animation's pose after each frame's ragdoll step, so code reading the bones from outside sees him
+  upright. That also meant his stone collision box would have been a standing box. Fixed: `Statue._hips` and
+  `Statue.bone_box` now read the ragdoll's pieces.
+- **The molten tiles' random turns:** using the dungeon's shared dice would have moved every later piece (that
+  happened before). The tiles use their own dice, and the blueprint diff showed only 16 new tiles + 3 lamps.
+- **Tests waited** at first because RAM was at 88%. Later it was 79%.
+- **The first run of three other dungeons' tests failed 23 checks** (doors, signposts too). Another chat was editing
+  `game_authority.gd` at that moment. A re-run passed.
+- The Bone Rot model check shows a FLOAT and a SHIMMER on the bones/beard. The old model had the same ones, so they
+  aren't from the slime.
+
+
+## Dec 2: rock crumble, more columns, ruin guards (F1113, F1124, F1125)
+
+**What we did**
+- **F1113 🔁 rock no longer crumbles like Conan Exiles:** the cracks and the big double burst of chunks (F261, F329)
+  were still in the code. The real problem: out in the caves the rock has a thin skin of moss or dirt on top. The
+  dwarf judged the whole rock by that skin ("soft dirt"), so it skipped the cracks and the heavy chunks and only threw
+  small bits. Now the host also sends what the rock is *mostly* made of (`look`): `GameAuthority._bulk_rock` while
+  hitting, `most_dug` when it breaks. Stone cracks and bursts again; dirt and clay drop clods to the floor too.
+  Test: `test_rock_crumble.gd`.
+- **F1124 more stone columns:** a new pass `_plan_room_columns` in `cave_maker.gd` (layout 22, last of all, its own
+  dice) puts 1-2 columns in the middle of most wide, tall caves and 3-4 in big caverns. Went from about 5 to about 22
+  extra per world. It keeps the placement rule: no ruins, towers, dungeons, path, tunnels, ladder shafts, beacons,
+  or the start. Test: `test_room_columns.gd`.
+- **F1125 ruin guards:** the 10 brick and stone ruins each get 2 Bone Rot skeletons and 1-2 shades, at least 7 m
+  apart, standing on the ruin's floor, with 60% health. Their cave no longer gets a beetle or snail pack.
+  The Fallen Outpost keeps its beetles and the first-cave watchtower stays empty (older owner rules).
+  `monster_manager.gd _spawn_ruin_guards`. Test: `test_ruin_enemies.gd`.
+
+**Mistakes and hurdles**
+- My first check was in the start cave, which is all stone, so the chunks worked fine and I found nothing. I asked
+  the owner (multiple choice) which rock and what was missing. "Only small bits flew" pointed straight at the moss skin.
+- The autopilot robot never dug anything, so it gave no clues. I wrote a small probe in `main.gd` instead (removed again).
+- The first column pass only added 5 columns per world (the test failed: "16 → 21"). Counting why spots were
+  turned down showed it was mostly "too close to a path or a built place" with big safety gaps. Smaller gaps and more
+  tries per room got 22.
+- The column test made 6 worlds (3 seeds × 2 layouts) and took 11 minutes, longer than the 10-minute limit. Now it
+  checks one seed.
+- `monster_manager.gd`, `FEEDBACK.md` and `FEEDBACK-done.md` also had another chat's unsaved changes, so I committed
+  only my own parts.
