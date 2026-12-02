@@ -40,6 +40,23 @@ The skills window's Notes tab (F870) already keeps every hint card. Add:
   (`src/progress/quest.gd`, `game_authority.gd quest_start / quest_reach / quest_add_page`; pages go in `Quest.PAGES`).
   Until F1129, the quest starts by itself 4 s into a real game (`quest_auto`); F1129 should switch that to the door.
 
+## F1129 art: done and OK'd by the owner (Dec 2, Kingdom Door chat)
+Built by `tools/asset_forge/builds/kingdom_door.py` (run one with `-- <name>`), 3D page shown to the owner, 11 rounds:
+- `assets/models/decor/kd_kingdom_door.glb`: the gate wall (15.6 wide, 11.5 high, 2.3 deep; front of the wall = Blender
+  y 0 = Godot z 0, carvings stand out toward Godot +z), landing 1.4 m up with 7 steps down (stair 7.3 wide, front edge
+  Godot z +2.6 + 7 x 0.45), fire braziers on the stair posts, crystal braziers on the landing, glowing runes on the arch.
+  Fire spots (Godot, gate origin): fire bowls at (±3.95, 1.7, 6.35); crystal bowls on the landing at (±3.95, 2.6, 2.05).
+  The fire must be animated (owner: "it does not look like fire"): real flickering flames + light, not a still shape.
+- `kd_door_wheel.glb`: the round door, its own model (saved at the gate's origin, middle at x 0, y ZC 4.7). It is 1.1 m
+  thick. **Opening (owner):** the key goes in (a key turns 90°), the wheel pushes back 0.56 m (`PUSH`), then rolls
+  7.4 m (`ROLL`) to the right (+x), turning as it rolls (rotation = -distance / R, R 3.65). The slot inside the wall
+  stops 15 cm short of the wall's right end: in the game, cave rock must stand right of the gate (x 7.8 to 11.5)
+  so the rolled-away wheel is hidden.
+- `kd_king_statue.glb` (two, at x ±10.2, 4.2 in front of the wall, **both facing straight ahead**, owner: "one is twisted")
+  and `kd_pillar_broken.glb` (broken pillars; page spots (x, z, turn rad): (-10.5, 12.5, 0.6), (10, 11.2, 2.1), (-6.4, 15.6, 4.0)).
+- Opening timing the owner saw on the page (smoothstep each): key slides in 0-1.2 s (from 1.2 m out to 0.25 m, at
+  (0, ZC - 2.57)), turns 90° 1.2-1.8 s, wheel pushes back 2-3.5 s, rolls 3.8-8.8 s; key hidden after 3.9 s.
+
 ## Owner's picks, round 2 (Dec 2, multiple choice, all the recommended ones)
 - **Pages: every dungeon boss drops one** of the king's pages; the last one gives the King's Seal.
 - **Page texts: Claude drafts** short diary pages from the king (where he went, what he found, the curse creeping in);
