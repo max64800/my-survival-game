@@ -8,7 +8,7 @@
 # Stair, and down the Ore Stair to the Master's halls). The two keys open the two-lock gate; the treasury's portcullis
 # lifts when the Master falls; the chain hoist rises 10 m to the room behind the barred gate in the Works Gate.
 # Step 1 of the decisions file: rooms, stairs, hoist, monsters, the old traps. (The new traps and looks: steps 2-6.)
-import json, random, re, sys
+import json, math, random, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -127,6 +127,27 @@ for n in (1, 2, 3, 4):  # the King's Guards (F985): the game dresses them itself
 def creature(kind, x, z, yaw=0.0, floor=0.0, wake=None, up=0.25):
 	creatures.append({"kind": kind, "model": CREATURE_MODEL[kind], "pos": r3((x, floor + up, z)), "yaw": yaw, "scale": 1.0,
 		"floor": floor, **({"wake": wake} if wake else {})})
+
+
+def pack(kind, room, cx, cz, n, floor=0.0, avoid=(), gap=1.4, margin=1.2):
+	"""F1076 (owner, Dec 2): small skeletons come in packs of 8-10. `n` of `kind` round (cx, cz), about `gap` apart, in
+	rings outwards, all inside `room` (kept `margin` off its walls) and over 1 m from each `avoid` (x, z) spot."""
+	s, out, ring = SP[room], [], 0
+	while len(out) < n and ring < 8:
+		spots = [(cx, cz)] if ring == 0 else [(cx + ring * gap * math.cos(a), cz + ring * gap * math.sin(a))
+			for a in [2.0 * math.pi * i / (6 * ring) + ring * 0.4 for i in range(6 * ring)]]
+		for x, z in spots:
+			if len(out) >= n:
+				break
+			if not (s[1] + margin <= x <= s[3] - margin and s[2] + margin <= z <= s[4] - margin):
+				continue
+			if any(math.hypot(x - ax, z - az) < 1.0 for ax, az in avoid):
+				continue
+			out.append((x, z))
+		ring += 1
+	assert len(out) == n, "pack in %s: room for only %d of %d" % (room, len(out), n)
+	for x, z in out:
+		creature(kind, x, z, math.degrees(math.atan2(x - cx, z - cz)) + rng.uniform(-40.0, 40.0), floor=floor)
 
 
 def chest(kind, x, z, yaw, label, sure=False, loot="random", y=0.25):
@@ -391,13 +412,14 @@ COLUMNS = []   # (x, z, level): pillars, kept clear by the decor and the junk (n
 
 # The Works (level 1). 5 Gatehouse Tunnel: two anvils swing on chains along it (out of step: time your run).
 # (A bolt in a chain drops its anvil for good.)
-for z, ph in ((60.0, 0.0), (65.0, 1.7)):
-	prop("dungeon/trap_swing_anvil.glb", 60.0, F, z, 0.0, role="trap", phase=ph,
+# F1077 (owner, Dec 2): not in one straight line: each hangs off to one side, the next to the other, so you weave
+# between them (no walking past along one wall).
+for x, z, ph in ((59.0, 58.6, 0.0), (61.0, 62.0, 1.1), (59.0, 65.4, 2.3), (61.0, 68.6, 0.6)):
+	prop("dungeon/trap_swing_anvil_side.glb", x, F, z, 0.0 if x < 60.0 else 180.0, role="trap", phase=ph,
 		label="Swinging anvil (shoot its chain)" if ph == 0.0 else "")
 
 # 2 Yard: Bone Rots among the old carts; bear jaws in the dust.
-for x, z, yaw in [(55.0, 73.0, 30.0), (62.0, 72.6, 200.0), (55.6, 80.0, 150.0), (66.0, 79.0, 250.0)]:
-	creature("tunnel_rat", x, z, yaw)
+pack("tunnel_rat", "yard", 60.0, 77.0, 9, avoid=[(57.4, 76.2), (62.8, 73.6)])
 prop("dungeon/trap_bear_jaws.glb", 57.4, F - 0.01, 76.2, 40.0, role="trap", label="Bear jaws (a rusty glint in the dust)")
 prop("dungeon/trap_bear_jaws.glb", 62.8, F - 0.01, 73.6, 160.0, role="trap")
 
@@ -444,8 +466,7 @@ chest("chest_small", 71.0, 24.0, 270.0, "Alcove chest")
 creature("forge_guard", 42.0, 24.0, 270.0)
 for x, z, yaw in [(38.0, 19.0, 60.0), (46.0, 29.0, 240.0), (37.0, 29.0, 120.0)]:
 	creature("lost_miner", x, z, yaw)
-for x, z, yaw in [(45.0, 18.0, 300.0), (41.0, 30.0, 0.0), (47.5, 20.4, 270.0)]:
-	creature("tunnel_rat", x, z, yaw)
+pack("tunnel_rat", "proving_ground", 45.0, 26.0, 8, avoid=[(42.0, 24.0), (44.0, 21.6), (39.0, 26.6), (46.0, 29.0)])
 for x, z, yaw in [(44.0, 21.6, 210.0), (39.0, 26.6, 90.0)]:
 	creature("slag_thrower", x, z, yaw)
 
@@ -473,21 +494,23 @@ for z in (29.0, 31.0, 33.0, 35.0, 37.0):
 prop("dungeon/trap_spiked_flail.glb", 24.0, G, 20.0, 0.0, role="trap", label="Spiked flail (shoot its chain)")
 
 # 8 Gearworks: Bone Rots and Rune Callers among the broken gears.
-for x, z, yaw in [(22.0, 42.4, 60.0), (26.0, 47.6, 230.0), (23.0, 47.4, 150.0)]:
-	creature("tunnel_rat", x, z, yaw, floor=UP)
+pack("tunnel_rat", "gearworks", 24.0, 45.0, 8, floor=UP, avoid=[(28.4, 43.4), (30.0, 46.4)])
 for x, z, yaw in [(28.4, 43.4, 200.0), (30.0, 46.4, 270.0)]:
 	creature("rune_caller", x, z, yaw, floor=UP)
 
 # 11 Oil Store: Bone Rots among the oil jars; 12 the Oil Vault behind its cracked west wall.
-for x, z, yaw in [(12.0, 44.0, 40.0), (16.0, 48.4, 220.0)]:
-	creature("tunnel_rat", x, z, yaw, floor=UP)
+pack("tunnel_rat", "oil_store", 14.0, 46.0, 8, floor=UP, gap=1.3)
 chest("chest_small", 7.0, 46.0, 90.0, "The oil vault's chest (always)", True, "vault", y=G)
 
 # 10 Gearmaster's Loft: the Gearmaster (the Gear Key on him).
 creature("gearmaster", 39.0, 16.0, 270.0, floor=UP)
+# F1083 (owner, Dec 2): 2 King's Guards with him, one each side, between him and the round door.
+creature("kings_guard_1", 36.0, 12.6, 270.0, floor=UP)
+creature("kings_guard_2", 36.0, 19.4, 270.0, floor=UP)
 
 # The undercroft (level 2). 14 Furnace Undercroft: Drifting Shades among the cold furnaces.
-for x, z, yaw in [(92.0, 40.0, 30.0), (97.0, 44.0, 210.0), (93.0, 49.0, 150.0)]:
+# F1085 (owner, Dec 2: "ghosts are hard to beat"): 2 Drifting Shades + the King's Guard (was 3 + 1).
+for x, z, yaw in [(92.0, 40.0, 30.0), (93.0, 49.0, 150.0)]:
 	creature("ghost_a", x, z, yaw, floor=U)
 creature("kings_guard_3", 98.8, 37.2, 315.0, floor=U)  # a King's Guard in the north-east corner (the channel door: x 92-96)
 # Tipping braziers hang over the way through: walk under one and it creaks, then tips its burning coals in front of
@@ -506,10 +529,13 @@ for x, z, yaw in [(90.0, 20.0, 180.0), (99.0, 21.0, 180.0)]:
 creature("kings_guard_2", 100.8, 32.8, 315.0, floor=U)  # a King's Guard on the near (south) bank's east end
 # The drop plank stands on the far bank, held up by a chain: shoot the chain and it falls across as the bridge.
 prop("dungeon/trap_plank_drop.glb", 95.0, H, 23.9, 0.0, role="trap", label="Plank on a chain (shoot the chain)")
+# (F1086, owner Dec 2: "the pit should have spikes"): iron stakes stand up out of the molten channel all along it.
+for x in range(int(QUENCH[1]), int(QUENCH[3]), 2):
+	for z in (QUENCH[2] + 1.0, QUENCH[4] - 1.0):
+		prop("dungeon/trap_spikes.glb", x + 1.0, QUENCH[5], z, rng.choice([0, 90, 180, 270]), role="decor")
 
 # 17 Slag Cellar: Bone Rots; the tripwire runs south across the cellar from the dart hole in the north wall.
-for x, z, yaw in [(78.0, 22.0, 60.0), (78.6, 15.4, 120.0)]:
-	creature("tunnel_rat", x, z, yaw, floor=U)
+pack("tunnel_rat", "slag_cellar", 79.0, 21.5, 8, floor=U, gap=1.3, avoid=[(81.12, 19.0)])
 prop("dungeon/tripwire_iron.glb", 81.12, U + 0.24, 19.0, 90.0, role="trap", label="Tripwire (step over it, or cut it)",
 	stretch=round(10.0 - 0.3, 2))
 # The hidden boulder fills the gap to the Slag Nook (west wall, z 16-20); the chest on the spike holes waits behind it
@@ -530,8 +556,7 @@ for x, z, m, fl in [(17.0, 31.0, "trap_drip_fat", -3.0), (18.8, 33.4, "trap_drip
 		warn=0.35, fall=0.45, label="Loose bricks overhead (cracks and dust)" if m == "trap_drip_fat" else "")
 
 # 26 Antechamber: Bone Rots in rows, two Drifting Shades.
-for x, z, yaw in [(13.0, 45.0, 90.0), (23.0, 45.0, 270.0), (13.0, 51.0, 90.0), (23.0, 51.0, 270.0)]:
-	creature("tunnel_rat", x, z, yaw, floor=U)
+pack("tunnel_rat", "antechamber", 18.0, 44.6, 9, floor=U, avoid=[(18.0, 47.0), (18.0, 51.4)])
 for x, z, yaw in [(18.0, 47.0, 0.0), (18.0, 51.4, 180.0)]:
 	creature("ghost_a", x, z, yaw, floor=U)
 
@@ -541,6 +566,9 @@ lights.append([1.6, U + 1.6, 48.0])
 
 # 28 Masterwork Hall: the Master of the Works (the middle kept clear).
 creature("master_of_works", 18.0, 68.0, 0.0, floor=U)
+# F1094 (owner, Dec 2): a couple of King's Guards with him.
+creature("kings_guard_3", 13.0, 72.0, 0.0, floor=U)
+creature("kings_guard_4", 23.0, 72.0, 0.0, floor=U)
 
 # 31 Masterwork Treasury (behind the portcullis that lifts when the Master falls): the recipe stand on the north wall,
 # the big chest by the east wall.

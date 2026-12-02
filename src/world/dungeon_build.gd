@@ -98,6 +98,7 @@ const BOXES := {
 	# The Hammerfall Works' traps (F984): the anvil's girder, the blade's yoke, the flail's post, the brazier's chains
 	# and bowl (over your head), the drop plank's chain. (What swings or falls has its own moving box: MineTraps.)
 	"dungeon/trap_swing_anvil.glb": [[Vector3(0, 4.06, 0), Vector3(3.9, 0.24, 0.28)]],
+	"dungeon/trap_swing_anvil_side.glb": [[Vector3(1.0, 4.06, 0), Vector3(3.9, 0.24, 0.28)]],  # F1077: hung 1 m off the middle
 	"dungeon/trap_pendulum_blade.glb": [[Vector3(0, 5.55, 0), Vector3(0.7, 0.4, 0.5)]],
 	"dungeon/trap_spiked_flail.glb": [[Vector3(0, 1.0, 0), Vector3(0.5, 2.0, 0.5)], [Vector3(0, 0.09, 0), Vector3(0.9, 0.22, 0.9)]],
 	"dungeon/trap_tipping_brazier.glb": [[Vector3(0, 4.65, 0), Vector3(1.5, 4.2, 1.3)]],

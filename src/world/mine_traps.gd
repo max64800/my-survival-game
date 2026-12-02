@@ -119,7 +119,12 @@ const SWINGS := {
 	"dungeon/trap_swing_anvil.glb": {pivot = Vector3(0, 3.85, 0), ball = Vector3(0, 1.0, 0), period = 3.4, max = 55.0,
 		hit = 0.8, damage = 30.0, drop = 0.66, throw = 9.0, shoot = [Vector3(0, 2.75, 0), Vector3(0.3, 1.9, 0.3)]},
 	"dungeon/trap_pendulum_blade.glb": {pivot = Vector3(0, 5.35, 0), ball = Vector3(0, 0.85, 0), period = 4.2, max = 45.0,
-		hit = 0.55, half = 0.8, damage = 30.0, drop = 0.45, throw = 10.0, shoot = [Vector3(0, 3.1, 0), Vector3(0.3, 4.2, 0.3)]},
+	# F1077: the same anvil hung 1 m to one side (its girder still reaches wall to wall).
+	"dungeon/trap_swing_anvil_side.glb": {pivot = Vector3(0, 3.85, 0), ball = Vector3(0, 1.0, 0), period = 3.4, max = 55.0,
+		hit = 0.8, damage = 30.0, drop = 0.66, throw = 9.0, shoot = [Vector3(0, 2.75, 0), Vector3(0.3, 1.9, 0.3)]},
+	# F1092 (owner, Dec 2): the crescent now lies in its swing's plane, edge first: it hits round its middle (it was a
+	# wide bar across the swing, "half" 0.8, that hit with its flat face).
+		hit = 0.75, damage = 30.0, drop = 0.45, throw = 10.0, shoot = [Vector3(0, 3.1, 0), Vector3(0.3, 4.2, 0.3)]},
 	# Emberdeep's swinging crucible (F982): brim-full of glowing metal, across the Crucible Bridge, out over the pit.
 	# Shot, it drops onto the bridge (its bottom 0.78 m up: it lands flat).
 	"dungeon/trap_swing_crucible.glb": {pivot = Vector3(0, 5.35, 0), ball = Vector3(0, 1.15, 0), period = 4.4, max = 45.0,
@@ -192,7 +197,7 @@ static func kind_of(p: Dictionary) -> String:
 			return "cart" if p.has("path") else ""
 		"dungeon/rail_wedge.glb", "dungeon/beam_old.glb":  # (the beams under Orrin's bell, F1039)
 			return "wedge" if String(p.get("role", "")) == "trap" else ""
-		"dungeon/trap_swing_boulder.glb", "dungeon/trap_swing_boulder_big.glb", "dungeon/trap_swing_anvil.glb", "dungeon/trap_pendulum_blade.glb", \
+		"dungeon/trap_swing_boulder.glb", "dungeon/trap_swing_boulder_big.glb", "dungeon/trap_swing_anvil.glb", "dungeon/trap_swing_anvil_side.glb", "dungeon/trap_pendulum_blade.glb", \
 				"dungeon/trap_swing_crucible.glb":
 			return "swing"
 		"dungeon/trap_spiked_flail.glb":

@@ -32,7 +32,7 @@ import sys
 from pathlib import Path
 
 import bpy
-from mathutils import Vector, Quaternion
+from mathutils import Matrix, Vector, Quaternion
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -125,10 +125,12 @@ def anvil(c, s=1.0, horn=1):
 
 
 # ================================================================ the swinging anvil
-def trap_swing_anvil():
+def trap_swing_anvil(off=0.0):
+	"""`off`: the anvil hangs this far off the tunnel's middle (towards -x): the girder reaches from -2 + off to 2 + off
+	(trap_swing_anvil_side, F1077: Hammerfall's anvils hang 1 m to one side or the other, turned 180 for the far side)."""
 	f0 = meshes()
 	py = ANVIL_PIVOT[1]
-	girder(-1.97, 1.97, 4.06)           # bottom face at 3.94; its ends go 3 cm into the walls
+	girder(-1.97 + off, 1.97 + off, 4.06)           # bottom face at 3.94; its ends go 3 cm into the walls
 	iron((0, 3.92, 0), (0.22, 0.05, 0.2), "dark")  # the eye plate (into the girder's bottom flange)
 	for sx in (-1, 1):
 		rivet((sx * 0.08, 3.893, 0.06), 0.015)
@@ -205,11 +207,18 @@ def trap_pendulum_blade():
 	kit.cylinder(0.042, 4.27 - 0.98, K.G((0, (4.27 + 0.98) / 2, 0)), T("iron", "a"), verts=10)
 	for y in (1.25, 2.6, 3.9):
 		kit.ring(0.05, 0.012, K.G((0, y, 0)), T("iron", "dark"), seg=12)   # bands round the rod
+	b0 = meshes()
 	blade(BLADE_MID[1])
 	iron((0, 0.98, 0), (0.22, 0.2, 0.09), "dark")   # the socket the rod sits in, riveted to the blade
 	for sx in (-1, 1):
 		rivet((sx * 0.07, 1.0, 0.05), 0.017)
 		rivet((sx * 0.07, 1.0, -0.05), 0.017)
+	# F1092 (owner, Dec 2: "they push you with the side, not the blade"): the crescent turned a quarter round the rod, so it
+	# lies in the swing's own plane (y-z) and its edge cuts first both ways (was across it, x-y: a flat face first).
+	turn = Matrix.Rotation(math.radians(90.0), 4, "Z")   # (Blender's up is z)
+	for n in meshes() - b0:
+		o = bpy.data.objects[n]
+		o.matrix_world = turn @ o.matrix_world
 	swing = meshes() - s0
 	return {"frame": frame, "swing": swing}
 
@@ -682,7 +691,8 @@ def gear_roller():
 			rivet((sx * (t * 1.5 + 0.004), math.cos(a) * 0.075, math.sin(a) * 0.075), r=0.012)
 
 
-BUILDS = {"trap_swing_anvil": trap_swing_anvil, "trap_pendulum_blade": trap_pendulum_blade,
+BUILDS = {"trap_swing_anvil": trap_swing_anvil, "trap_swing_anvil_side": lambda: trap_swing_anvil(1.0),
+	"trap_pendulum_blade": trap_pendulum_blade,
 	"trap_spiked_flail": trap_spiked_flail, "trap_tipping_brazier": trap_tipping_brazier,
 	"trap_plank_drop": trap_plank_drop, "trough_gear_teeth": trough_gear_teeth,
 	"trap_tipping_brazier_low": trap_tipping_brazier_low, "trap_swing_crucible": trap_swing_crucible,

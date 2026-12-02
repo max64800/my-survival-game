@@ -371,7 +371,7 @@ func test_the_new_traps_are_placed() -> void:
 	var r := _rig()
 	var db: DungeonBuild = r.db
 	var d: Dictionary = r.d
-	for want in [["trap_swing_anvil", 2, "gatehouse_tunnel"], ["trap_pendulum_blade", 3, "bridge_of_chains"],
+	for want in [["trap_swing_anvil_side", 4, "gatehouse_tunnel"], ["trap_pendulum_blade", 3, "bridge_of_chains"],
 			["trap_spiked_flail", 1, "belt_walk"], ["trap_tipping_brazier", 3, "furnace_undercroft"],
 			["trap_plank_drop", 1, "molten_hall"], ["trap_push_wall_brick", 2, "gear_walk"]]:
 		var ids := _all(db, want[0])
@@ -418,10 +418,10 @@ func _swing_hits_and_drops(model: String) -> void:
 
 
 func test_the_swinging_anvils() -> void:
-	_swing_hits_and_drops("trap_swing_anvil")
+	_swing_hits_and_drops("trap_swing_anvil_side")
 	var r := _rig()
 	var db: DungeonBuild = r.db
-	for id in _all(db, "trap_swing_anvil"):
+	for id in _all(db, "trap_swing_anvil_side"):
 		var q := DungeonMap.to_local(r.d, db.mine.ball_at(db.things[id], 0.0))
 		check(q.y > 0.7 and q.y < 1.7, "an anvil swings chest high in the tunnel (%.2f)" % q.y)
 	r.root.free()
