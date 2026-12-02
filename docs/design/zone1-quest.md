@@ -35,8 +35,17 @@ The skills window's Notes tab (F870) already keeps every hint card. Add:
    the King's Seal opens Cinderhold Foundry.
 4. **F1131** The Iron King's ending: calm ghost, King's Key, he follows you; the door opens, he walks in; the Great Hall.
 
+## Done (Dec 2, zone 1 quest chat)
+- **F1132** Homing Stone and **F1128** quest + journal Quest/Creatures tabs + title card are in
+  (`src/progress/quest.gd`, `game_authority.gd quest_start / quest_reach / quest_add_page`; pages go in `Quest.PAGES`).
+  Until F1129, the quest starts by itself 4 s into a real game (`quest_auto`); F1129 should switch that to the door.
+
+## Owner's picks, round 2 (Dec 2, multiple choice, all the recommended ones)
+- **Pages: every dungeon boss drops one** of the king's pages; the last one gives the King's Seal.
+- **Page texts: Claude drafts** short diary pages from the king (where he went, what he found, the curse creeping in);
+  the owner OKs or changes them.
+- **Co-op: one key for everyone.** The door opens for the whole group, for good (like the seals).
+- **Great Hall: a big showpiece** (throne, pillars, statues), the stairs down to zone 2 at the far end.
+
 ## Still to decide (ask the owner when the step comes)
-- Which dungeon bosses drop the pages, and the page texts (short, 5th-grade, mostly mood).
 - Death must cost something, or players will die on purpose instead of using a Homing Stone.
-- The Great Hall's size and what's in it.
-- Co-op: everyone needs the Key? (Suggest: one key opens the door for everyone, for good, like the seals.)
