@@ -426,37 +426,173 @@ def fist(c, m, grip=True):
 	B((0.2, 0.12, 0.09), (x + (0.1 if grip else -0.1), y - 0.08, z + 0.15), m, bevel=0.035)
 
 
-def king_shells(P, scale=0.9, depth=0.34):
-	"""The king, carved the way the face was (owner Dec 2): ChatGPT's front and back pictures of the statue
-	(tools/art/cut_kingdom_sheets.py king_views) pushed out of the stone by their grey pictures, then each row bent round
-	a post as wide as the king is at that height, so every slice is round: the front picture makes the front half, the
-	back picture the back half, and they meet at his sides. A plain stone core fills in behind."""
-	Hm = 4.45 * scale
-	hws = {}
-	for view in ("front", "back"):
-		Hh = _height(f"king_{view}")
-		ih, iw = Hh.shape
-		w = Hm * iw / ih
-		cols = np.arange(iw)
-		hw = np.array([np.abs(cols[row > 0.02] - iw / 2).max() if (row > 0.02).any() else 0.0 for row in Hh]) * w / iw
-		k = max(3, ih // 40)  # smooth the width up the statue so the slices change gently
-		hw = np.convolve(np.pad(hw, k, mode="edge"), np.ones(2 * k + 1) / (2 * k + 1), "valid")
-		hws[view] = (np.maximum(hw, 0.05), ih, w)
-	hf, ih_f, _ = hws["front"]
-	rad = lambda zl: 0.64 * hf[int(min(max((zl / Hm + 0.5) * (ih_f - 1), 0), ih_f - 1))]  # noqa: E731
-	for view, sgn in (("front", -1), ("back", 1)):
-		hw, ih, w = hws[view]
-		o = relief(f"king_{view}", 0, P + Hm / 2, w, Hm, 0.0, depth, cut=True, per_m=60, cap=240, ratio=0.5)
-		for v in o.data.vertices:
-			x, y, z = v.co
-			row = int(min(max((z / Hm + 0.5) * (ih - 1), 0), ih - 1))
-			t = max(-1.0, min(1.0, x / hw[row])) * math.pi / 2
-			R = rad(z) - y
-			v.co = (-sgn * R * math.sin(t), sgn * R * math.cos(t), z)
-	# the stone core behind the carving
-	n = 40
-	loft([oval(0, 0, P + Hm * (i / n), max(0.05, rad(Hm * (i / n - 0.5)) - 0.04), max(0.05, rad(Hm * (i / n - 0.5)) - 0.04), n=28)
-		for i in range(1, n)], MS("b"))
+def _pixels(name, kind):
+	"""A cut sheet picture as an array (row 0 = the picture's bottom): kind 'col' gives RGB 0..1, 'h' the height."""
+	img = bpy.data.images.load(str(SHEETS / f"{name}_{kind}.png"), check_existing=False)
+	img.colorspace_settings.name = "Non-Color"
+	w, h = img.size
+	a = np.empty(w * h * 4, np.float32)
+	img.pixels.foreach_get(a)
+	bpy.data.images.remove(img)
+	a = a.reshape(h, w, 4)
+	return a[..., :3] if kind == "col" else a[..., 0]
+
+
+def _smooth(a, k):
+	return np.convolve(np.pad(a, k, mode="edge"), np.ones(2 * k + 1) / (2 * k + 1), "valid")
+
+
+def _runs(row):
+	"""The (start, end) of every solid stretch in one row of an outline."""
+	d = np.diff(np.concatenate([[0], row.astype(np.int8), [0]]))
+	return list(zip(np.where(d == 1)[0], np.where(d == -1)[0]))
+
+
+def _save_img(name, arr):
+	h, w = arr.shape[:2]
+	img = bpy.data.images.new(name, w, h, alpha=False)
+	img.colorspace_settings.name = "Non-Color"
+	img.pixels.foreach_set(np.dstack([arr, np.ones((h, w, 1))]).astype(np.float32).ravel())
+	img.filepath_raw = str(SHEETS / f"{name}.png")
+	img.file_format = "PNG"
+	img.save()
+	bpy.data.images.remove(img)
+
+
+def king_carved(P, Hm=4.0, depth=0.3, nt=360, nz=320):
+	"""The king, carved the way the face was (owner Dec 2), from ChatGPT's front, side and back pictures
+	(tools/art/cut_kingdom_sheets.py king_views). Each slice of him is an oval: as wide as the front picture and as deep
+	as the side picture at that height. Every spot round the oval is carved by the pictures that look most straight at
+	it (front, left side, back, right side), fading smoothly from one to the next, so there is no line where two
+	pictures meet (round 6 had one down each side). His colour is painted the same way into one wrap-round picture
+	(king_wrap_col.png, made here). The hammer is not carved from the pictures: it is built for real, straight, in front."""
+	V = {}
+	for v in ("front", "side", "back"):
+		Hh = _pixels(f"king_{v}", "h")
+		V[v] = (Hh, _pixels(f"king_{v}", "col"), Hh.shape[0] / Hm)  # height, colour, pixels per metre
+	zs = np.linspace(0, Hm, nz)
+
+	def rowof(v, z):
+		n = V[v][0].shape[0]
+		return np.clip(np.rint(z / Hm * (n - 1)), 0, n - 1).astype(int)
+
+	# how wide (front picture) and how deep (side picture: only his body, the biggest stretch, not the hammer)
+	Hf, _, pf = V["front"]
+	cols = np.arange(Hf.shape[1])
+	a = np.array([np.abs(cols[r > 0.02] - Hf.shape[1] / 2).max() if (r > 0.02).any() else 2.0 for r in Hf[rowof("front", zs)]]) / pf
+	Hs, _, ps = V["side"]
+	body, ham = [], []
+	for r in Hs:
+		rs = _runs(r > 0.02) or [(0, 1)]
+		big = max(rs, key=lambda q: q[1] - q[0])
+		body.append(big)
+		ham.append([q for q in rs if q[1] <= big[0] and q[1] - q[0] > 3])  # stretches in front of him: the hammer
+	body = np.array(body, float)
+	cs = float(np.median((body[:, 0] + body[:, 1]) / 2))  # the side picture's column that is his middle (y 0)
+	yf = (body[rowof("side", zs), 0] - cs) / ps
+	yb = (body[rowof("side", zs), 1] - cs) / ps
+	k = max(2, nz // 45)
+	a = np.maximum(_smooth(a, k), 0.04)
+	cy = _smooth((yf + yb) / 2, k)
+	b = np.maximum(_smooth((yb - yf) / 2, k), 0.04)
+
+	TH = {"front": 0.0, "sideL": math.pi / 2, "back": math.pi, "sideR": -math.pi / 2}
+
+	def look(th, z, x, y, what):
+		"""Blend the four pictures at these spots (arrays): what 0 = height, 1 = colour."""
+		tot, acc = 0.0, 0.0
+		for key, tv in TH.items():
+			w = np.maximum(0.0, np.cos(th - tv)) ** 10  # a narrow blend: wide ones showed both pictures' features (ghosts)
+			v = "side" if key.startswith("side") else key
+			Hh, Cc, p = V[v]
+			c = Hf.shape[1] / 2 + x * p if v == "front" else (Hh.shape[1] / 2 - x * p if v == "back" else cs + y * p)
+			c = np.clip(np.rint(c), 0, Hh.shape[1] - 1).astype(int)
+			r = rowof(v, z)
+			s = Hh[r, c] if what == 0 else Cc[r, c]
+			tot = tot + w
+			acc = acc + (w[..., None] * s if what else w * s)
+		return acc / (tot[..., None] if what else tot)
+
+	# --- the carved body ---
+	th = np.linspace(-math.pi, math.pi, nt, endpoint=False)
+	TT, ZZ = np.meshgrid(th, zs)
+	A, Bb, CY = a[:, None], b[:, None], cy[:, None]
+	X, Y = A * np.sin(TT), CY - Bb * np.cos(TT)
+	nx_, ny_ = np.sin(TT) / A, -np.cos(TT) / Bb
+	ln = np.hypot(nx_, ny_)
+	sink = np.minimum(depth * (1 - look(TT, ZZ, X, Y, 0)), 0.7 * np.minimum(A, Bb))  # never through the middle (thin helm top)
+	X, Y = X - nx_ / ln * sink, Y - ny_ / ln * sink
+	Zv = np.where(ZZ == 0, -0.03, ZZ)  # sunk 3 cm into the plinth's moss (no two faces in one place)
+	verts = [(float(X[j, i]), float(Y[j, i]), float(P + Zv[j, i])) for j in range(nz) for i in range(nt)]
+	faces, uvs = [], []
+	for j in range(nz - 1):
+		for i in range(nt):
+			i2 = (i + 1) % nt
+			faces.append((j * nt + i, j * nt + i2, (j + 1) * nt + i2, (j + 1) * nt + i))
+			u0, u1 = i / nt, (i + 1) / nt
+			v0, v1 = j / (nz - 1), (j + 1) / (nz - 1)
+			uvs += [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+	for j, rev in ((0, True), (nz - 1, False)):  # the top of the helm and the foot, closed with a fan
+		verts.append((float(X[j].mean()), float(Y[j].mean()), float(P + Zv[j, 0] + (0.02 if j else 0))))
+		c = len(verts) - 1
+		vv = j / (nz - 1)
+		for i in range(nt):
+			i2 = (i + 1) % nt
+			faces.append((j * nt + i2, j * nt + i, c) if rev else (j * nt + i, j * nt + i2, c))
+			uvs += [((i + 0.5) / nt, vv)] * 3
+	me = bpy.data.meshes.new("king")
+	me.from_pydata(verts, [], faces)
+	uvl = me.uv_layers.new(name="UVMap")
+	uvl.data.foreach_set("uv", np.array(uvs, np.float32).ravel())
+	# --- his paint, wrapped round in one picture (u round him, v up), and its chisel marks ---
+	TU, ZU = np.meshgrid(np.linspace(-math.pi, math.pi, 2048, endpoint=False), np.linspace(0, Hm, 1024))
+	au, bu, cu = np.interp(ZU, zs, a), np.interp(ZU, zs, b), np.interp(ZU, zs, cy)
+	col = look(TU, ZU, au * np.sin(TU), cu - bu * np.cos(TU), 1)
+	_save_img("king_wrap_col", col)
+	lum = col.mean(axis=2)
+	blur = lum.copy()
+	for ax in (0, 1):  # a soft copy (three box blurs) to take away: what is left is the fine chisel work
+		for _ in range(3):
+			blur = (np.roll(blur, 2, ax) + np.roll(blur, 1, ax) + blur + np.roll(blur, -1, ax) + np.roll(blur, -2, ax)) / 5
+	fine = lum - blur
+	gy, gx = np.gradient(fine)
+	nxm, nym = -gx * 7.0, -gy * 7.0
+	l2 = np.sqrt(nxm ** 2 + nym ** 2 + 1)
+	_save_img("king_wrap_n", np.dstack([(nxm / l2 + 1) / 2, (nym / l2 + 1) / 2, (1 / l2 + 1) / 2]))
+	o = bpy.data.objects.new("king", me)
+	bpy.context.scene.collection.objects.link(o)
+	o.data.materials.append(_img_mat("king_wrap", nstr=1.0))
+	for p_ in o.data.polygons:
+		p_.use_smooth = True
+	d = o.modifiers.new("dec", "DECIMATE")
+	d.ratio = 0.33
+	# --- the hammer, built for real: where the side picture shows it, standing head-down in front of him ---
+	zr = lambda j: j / (Hs.shape[0] - 1) * Hm  # noqa: E731
+	haft = [((q[0] + q[1]) / 2, q[1] - q[0], zr(j)) for j, qs in enumerate(ham) for q in qs]
+	mid = [h for h in haft if 0.18 * Hm < h[2] < 0.5 * Hm]
+	hy = (float(np.median([h[0] for h in mid])) - cs) / ps if mid else float(cy[nz // 3] - b[nz // 3] - 0.15)
+	hr = float(np.clip(np.median([h[1] for h in mid]) / ps / 2, 0.08, 0.13)) if mid else 0.1
+	top = max([h[2] for h in haft if h[2] < 0.75 * Hm] or [0.58 * Hm])  # where his fists close round it
+	low = [h for h in haft if h[2] < 0.22 * Hm and h[1] / ps > 4 * hr]
+	hh = max([h[2] for h in low] or [0.55])
+	hd = float(np.clip(np.median([h[1] for h in low]) / ps, 0.4, 0.7)) if low else 0.52
+	hw = 2.1 * hd
+	print(f"king hammer (before the fist fit): haft y {hy:.2f} r {hr:.2f} up to {top:.2f}, head {hw:.2f} x {hd:.2f} x {hh:.2f}")
+	hz = P + hh / 2 - 0.02
+	B((hw, hd, hh), (0, hy, hz), MS("a"), bevel=0.06)
+	relief("knot_square", 0, hz, hh * 0.78, hh * 0.78, hy - hd / 2 - 0.004, 0.05)
+	for s_ in (-1, 1):  # copper bands round both ends of the head
+		B((0.13, hd + 0.05, hh + 0.05), (s_ * (hw / 2 - 0.12), hy, hz), CUB(), bevel=0.02)
+		for zz in (hz - hh * 0.28, hz + hh * 0.28):
+			kit.rivet((s_ * (hw / 2 - 0.12), hy - hd / 2 - 0.03, zz), CUO(), r=0.03)
+	# the haft runs up INTO his fists (they are the front of his body at that height), and ends inside them
+	jt = int(np.argmin(np.abs(zs - (top - 0.15))))
+	hy = max(hy, float(cy[jt] - b[jt]) + hr + 0.08)
+	top -= 0.12
+	L = top - (hh - 0.05)
+	kit.cylinder(hr, L, (0, hy, P + hh - 0.05 + L / 2), MS("c"), verts=10, bevel=0.01)
+	for f_ in (0.08, 0.5, 0.9):  # copper rings up the haft
+		kit.cylinder(hr + 0.03, 0.1, (0, hy, P + hh + f_ * (top - hh)), CUB(), verts=12, bevel=0.01)
 
 
 def kd_king_statue():
@@ -471,10 +607,10 @@ def kd_king_statue():
 		relief("knot_tall", s_ * 0.85, 0.79, 0.34, 0.75, -1.2, 0.05)
 	B((2.8, 2.6, 0.2), (0, 0, P - 0.1), MS("moss"), bevel=0.04)
 	if (SHEETS / "king_front_h.png").exists():
-		# Round 6 (owner Dec 2: "use the same thing we used for the face for the entire statue"): the whole king is
-		# carved from ChatGPT's front and back pictures, wrapped round, like the face was. (A full picture-to-3D
-		# carving was tried first: Play-Doh, as the model rules warn.)
-		king_shells(P)
+		# Round 7 (owner Dec 2: "use the same thing we used for the face for the entire statue"; then "two sides, the
+		# hammer looks slapped on"): the whole king is carved from ChatGPT's front, side and back pictures, blended
+		# round him; a real hammer. (A full picture-to-3D carving was tried first: Play-Doh, as the model rules warn.)
+		king_carved(P)
 		return
 	yc = 0.15
 

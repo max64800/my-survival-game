@@ -140,9 +140,11 @@ def face():
 
 
 def king_views():
-	"""The king statue, front and back (owner Dec 2: carve the whole statue the way the face was carved). Each sheet:
-	the painting | its grey picture. Cropped to the statue (feet = bottom row), height = the grey picture."""
-	for view in ("front", "back"):
+	"""The king statue, front, side (facing left) and back (owner Dec 2: carve the whole statue the way the face was
+	carved). Each sheet: the painting | its grey picture. Cropped to the statue (feet = bottom row), height = the grey
+	picture. Outside the outline the painting is filled with the nearest statue colour, so no background shows where
+	the build's views blend."""
+	for view in ("front", "side", "back"):
 		src = SRC / f"sheet_king_{view}.png"
 		if not src.exists():
 			continue
@@ -163,6 +165,8 @@ def king_views():
 		h = np.clip((g - lo) / max(1e-6, hi - lo), 0, 1)
 		# the edge of the outline rounds down to nothing (the rim folds into the body, no step)
 		edge = np.clip(nd.distance_transform_edt(mm) / 14.0, 0, 1)
+		near = nd.distance_transform_edt(~mm, return_distances=False, return_indices=True)
+		c = c[near[0], near[1]]
 		save(f"king_{view}", c, np.clip(0.08 + 0.92 * h * edge, 0, 1), mm.astype(float), strength=4.0)
 
 
