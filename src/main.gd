@@ -782,10 +782,8 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	wayposts.name = "Signposts"
 	add_child(wayposts)
 	wayposts.build(world.maker)
-	var crumbs := Breadcrumbs.new()  # the glowing runes and crystals along the old path (F752)
-	crumbs.name = "Breadcrumbs"
-	add_child(crumbs)
-	crumbs.build(world.maker)
+	# (F1117, owner Dec 2: no breadcrumbs any more, neither the floor crystal rings nor the wall runes. The cave still
+	# plans their spots so nothing else in a world moves; they're just never built.)
 	beacons.set_found(authority.world_state.get("found", []))
 
 	players_root = Node3D.new()

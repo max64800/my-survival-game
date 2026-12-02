@@ -34,7 +34,7 @@ const PER_LETTER := 0.325  ## seconds between one letter starting and the next
 const FLICKS := 7  ## runes shown before the real letter
 const FLICK_TIME := 0.12
 const LAND_FLASH := 0.45
-const REVEAL_DELAY := 0.6  ## after "Ruin found" fades in
+const REVEAL_DELAY := 0.3  ## after the box fades in
 const HOLD := 3.5  ## the whole name stays this long before fading
 const RUNES := "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ"
 const RUNE_COLOR := Color(0.62, 0.82, 1.0)
@@ -234,15 +234,16 @@ func _on_discovered(ids: Array[int]) -> void:
 		return
 
 
-const KIND_WORDS := {"ruin": "Ruin found", "dungeon": "Dungeon found", "shrine": "Shrine found", "great_hall": "Found"}
+## F1114 (owner, Dec 2): no "Ruin found" / "Shrine found" line over the name any more, just the name.
 
 
-## The big name in the middle of the screen: "Ruin found" fades in, then the name is read out letter by letter
+## The big name in the middle of the screen: the name is read out letter by letter
 ## (each one flickers through runes first), stays a little, and fades out.
 func show_title(text: String, kind: String) -> void:
 	if _title == null or text == "":
 		return
-	_sub.text = KIND_WORDS.get(kind, "Found")
+	_sub.text = ""
+	_sub.visible = false
 	var col := (Landmarks.COLORS.get(kind, UiKit.AMBER) as Color).lerp(UiKit.AMBER, 0.45)
 	_reveal = {text = text, color = col, t0 = Time.get_ticks_msec() / 1000.0}
 	_title.text = reveal_bbcode(text, col, 0.0)

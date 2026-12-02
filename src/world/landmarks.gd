@@ -56,11 +56,12 @@ static func plan(maker: CaveMaker) -> Array[Dictionary]:
 		return out
 	var places: Array = []  # [kind, middle, how wide it is]
 	var doors: Array[Vector3] = []
-	for d: Dictionary in maker.dungeons:
+	for di in maker.dungeons.size():
+		var d: Dictionary = maker.dungeons[di]
 		var map: Dictionary = d.map
 		var door := DungeonMap.to_world(d, Vector3(map.mouth.x, 0.0, map.mouth.y + float(d.entry_out) + 1.0))
 		doors.append(door)
-		places.append(["dungeon", door, 4.5])
+		places.append(["dungeon", door, 4.5, Vector3.UP, di])
 	for z: Dictionary in maker.reserved:
 		var c: Vector3 = z.pos
 		var is_door := false
@@ -82,6 +83,8 @@ static func plan(maker: CaveMaker) -> Array[Dictionary]:
 			at = _edge_spot(maker, pl[1], float(pl[2]), out)
 		if at != Vector3.INF:
 			out.append({id = out.size(), kind = pl[0], pos = at, place = pl[1], name = place_name(maker, pl[0], pl[1])})
+			if pl.size() > 4:
+				out[-1].dungeon = int(pl[4])  # (F1116: stepping inside this dungeon finds it too)
 		elif pl[0] == "shrine":
 			# (most shrines are in narrow tunnels with no room for a bowl beside the path: the blue fire burns in the
 			# shrine's own wall nook instead)
@@ -435,15 +438,18 @@ static func icon(kind: String, outline := false) -> Texture2D:
 	return _icon_cache[key]
 
 
-## Host: the ids of beacons someone stands near that weren't found yet.
-static func newly_found(list: Array[Dictionary], found: Array, where: Array[Vector3]) -> Array[int]:
+## Host: the ids of beacons someone stands near that weren't found yet. A dungeon also counts as found the moment
+## someone stands inside one of its rooms (F1116, owner Dec 2: in through a shaft or a side way, it said nothing).
+static func newly_found(list: Array[Dictionary], found: Array, where: Array[Vector3], dungeons: Array = []) -> Array[int]:
 	var out: Array[int] = []
 	for s in list:
 		if found.has(s.id):
 			continue
 		var b: Vector3 = s.pos
+		var di: int = int(s.get("dungeon", -1))
+		var d: Dictionary = dungeons[di] if di >= 0 and di < dungeons.size() else {}
 		for p in where:
-			if Vector2(p.x - b.x, p.z - b.z).length() < FOUND_REACH and absf(p.y - b.y) < 6.0:
+			if Vector2(p.x - b.x, p.z - b.z).length() < FOUND_REACH and absf(p.y - b.y) < 6.0 					or (not d.is_empty() and DungeonMap.sdf(d, p) > 0.0):
 				out.append(int(s.id))
 				break
 	return out

@@ -127,10 +127,8 @@ func _make(p: Dictionary) -> Node3D:
 			_part(root, _box(Vector3(0.5, 0.05, 0.3)), _mat(Color(0.12, 0.1, 0.08)), Vector3(-0.8, 0.03, 0))  # ashes
 			RuinTreasure.dress(root, p, _on_floor)  # a traveller's mug, plate, map and pouch
 		"nest":
-			for i in 7:
-				var a := i * TAU / 7.0
-				_part(root, _sphere(0.3), _mat(Color(0.75, 0.72, 0.55)), Vector3(cos(a), 0.2, sin(a)) * 1.2)  # eggs
-			_part(root, _cyl(1.8, 2.2, 0.4), _mat(Color(0.35, 0.28, 0.18)), Vector3(0, 0.1, 0))
+			root.free()
+			return null  # (F1126, owner Dec 2: no beetle nest dish with eggs any more; its beetles still live there)
 		"great_hall":
 			var grng := _rng_for(p)
 			for i in 8:

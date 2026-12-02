@@ -198,3 +198,10 @@ func test_broken_wall_blocks_are_solid() -> void:
 	var hit := root.get_world_3d().direct_space_state.intersect_ray(q)
 	check(not hit.is_empty() and hit.collider == body, "walking into the wall stops at the blocks")
 	root.free()
+
+
+## F1126 (owner, Dec 2): no beetle nest dish with eggs (the nest room and its beetles stay).
+func test_no_beetle_nest_dish() -> void:
+	var pf := PoiField.new()
+	check(pf._make({id = 0, type = "nest", pos = Vector3.ZERO}) == null, "a nest makes no dish")
+	pf.free()

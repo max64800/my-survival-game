@@ -364,3 +364,29 @@ func test_breadcrumbs_dim_once_found() -> void:
 	check_eq(dim, leads, "everything found: every breadcrumb that leads somewhere goes dim")
 	bc.free()
 	lm.free()
+
+
+## F1116 (owner, Dec 2): stepping inside a dungeon finds it, even far from the beacon at its door (in by a shaft).
+func test_stepping_inside_a_dungeon_finds_it() -> void:
+	var m := _maker(SEEDS[0])
+	if m == null:
+		return
+	var tried := 0
+	for s in m.landmarks:
+		if s.kind != "dungeon":
+			continue
+		check(s.has("dungeon"), "dungeon beacon %s knows its dungeon" % s.name)
+		var d: Dictionary = m.dungeons[int(s.get("dungeon", 0))]
+		var b: Array = d.boxes[d.boxes.size() - 1]  # (the last room: the deepest, far from the door)
+		var inside := DungeonMap.to_world(d, ((b[0] as Vector3) + (b[1] as Vector3)) * 0.5)
+		check(DungeonMap.sdf(d, inside) > 0.0, "%s: the test spot is in a room" % s.name)
+		var got := Landmarks.newly_found(m.landmarks, [], [inside] as Array[Vector3], m.dungeons)
+		check(got.has(int(s.id)), "%s: found from inside its last room" % s.name)
+		tried += 1
+	check(tried >= 3, "several dungeons tried (%d)" % tried)
+
+
+## F1117 (owner, Dec 2): no breadcrumbs in the game any more (the cave still plans them, so nothing else moves).
+func test_no_breadcrumbs_are_built() -> void:
+	var src := FileAccess.get_file_as_string("res://src/main.gd")
+	check(not src.contains("Breadcrumbs.new()"), "the game doesn't build the breadcrumbs")

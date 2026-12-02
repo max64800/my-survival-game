@@ -3870,7 +3870,8 @@ func _check_landmarks() -> void:
 		if is_instance_valid(ps.node):
 			where.append(ps.node.global_position)
 	var found: Array = world_state.get("found", [])
-	var new_ids := Landmarks.newly_found(Landmarks.instance.spots, found, where)
+	var dungeons: Array = world.maker.dungeons if world and world.maker else []
+	var new_ids := Landmarks.newly_found(Landmarks.instance.spots, found, where, dungeons)
 	if new_ids.is_empty():
 		return
 	found = found.duplicate()
