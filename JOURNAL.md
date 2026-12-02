@@ -20090,3 +20090,27 @@ Fix: the body's shape is worked out once, and each piece's points are read from 
 - Quick test suite (Mac): 1158 checks, 22 failed in 5 tests, none in this chat's files: test_rune_crafts (ruin recipe
   count), test_save (robot folder), test_sfx (round 13 craft picks), test_skeleton_miners (Foreman has 2 attacks),
   test_stacked_stairs (pillar_spiral landing). Left for the chats that own them. The new test_kings_pages passes.
+
+
+## 2026-12-03 06:00: dungeons cost less each frame (night FPS pass)
+
+**What we did**
+- Measured the game on the Mac (great_hall, seed 42, perfcheck split). Game code ran at about 3.3 ms a frame, 60 fps (capped).
+  DungeonBuild was the biggest single script: 1.25 ms each physics step.
+- DungeonBuild walked every thing of all 12 dungeons each step (every stalactite, floor tile, door) just to move the
+  few doors and gates. Now it keeps a short list of only the kinds that move (doors, seals, gates, portcullises,
+  levers), rebuilt when the number of things changes. MineTraps.step() does the same for carts, swings, flails, etc.
+  Result: 1.25 → 0.63 ms per step.
+- The host's trap check (every 0.1 s per player) now skips the stalactite/floor/mine-trap loops when the player is not
+  within 12 m of any dungeon's box (out in the open cave nothing there can reach you).
+
+**Mistakes and hurdles**
+- My first test run cut the FAIL names off with `tail -3`; had to run test_dungeon again (20 min on the Mac).
+- test_dungeon: 2 fails, both from world-making, not this change: `test_dungeon_places.test_all_twelve_in_their_rings`
+  (14 "found a spot" misses over seeds 42/7/1234) and the seed-7 "rock beside the door" check (already in the journal).
+  Left for the dungeon-placement chat.
+- Looked at but left alone: the HUD's health text (Godot skips a Label update when the text is the same), the compass
+  redraw (it has to turn with the camera). HitShapes.sync() resizes capsules on every creature every physics step: next
+  to measure.
+
+**Checks:** test_dungeons 3/3, test_dungeon_keys 8/8, test_dungeon 78/80 (2 world-making fails above).
