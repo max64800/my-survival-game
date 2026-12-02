@@ -14,10 +14,10 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 
 ## Things that keep coming back 🔁
 
-- **F1097 🔁 (F1054), the tipping fire bowls (Dec 2, Hammerfall 2nd round).** F1054 (Dec 2): bowls tip in 0.2 s, swing back, embers 1.5x wider and hot while you're in the dungeon. But that was switched on for Emberdeep's bowls only; Hammerfall's Furnace Undercroft bowls kept the old way. Owner again: the bowl goes back, the embers much larger ("a lot"), they stay until you leave. Try: make it every bowl's default, and much wider (not 1.5x).
-- **F1098 🔁 (F1054 look), the ember spill on the floor "looks like a puddle of junk"** (picture 5: a flat brown patch with glowing dots). F1054's "detailed ember spill" (Dec 2 looks batch 2) is that patch. Needs a real redo (an art chat): no flat brown sheet, glowing coals and cracks lying on the bricks.
-- **F1099 🔁 (F1063), the copper scrap icon.** F1063 (Dec 2): a new painted icon was saved, but Godot never loaded it into the game (its imported copy is still from Nov 30), so the owner still saw the old one. Try: re-import, and a test that every icon was imported after it was last changed.
-- **F1100 🔁 (F1086), the drawbridge trap still has no spikes** (Hammerfall). F1086 (Dec 2) said spikes line the molten channel. Check where they are in the game, and why the owner can't see them.
+- **F1098 🔁 (F1054), the tipping fire bowls (Dec 2, Hammerfall 2nd round).** F1054 (Dec 2): bowls tip in 0.2 s, swing back, embers 1.5x wider and hot while you're in the dungeon. But that was switched on for Emberdeep's bowls only; Hammerfall's Furnace Undercroft bowls kept the old way. Owner again: the bowl goes back, the embers much larger ("a lot"), they stay until you leave. Try: make it every bowl's default, and much wider (not 1.5x).
+- **F1099 🔁 (F1054 look), the ember spill on the floor "looks like a puddle of junk"** (picture 5: a flat brown patch with glowing dots). F1054's "detailed ember spill" (Dec 2 looks batch 2) is that patch. Needs a real redo (an art chat): no flat brown sheet, glowing coals and cracks lying on the bricks.
+- **F1100 🔁 (F1063), the copper scrap icon.** F1063 (Dec 2): a new painted icon was saved, but Godot never loaded it into the game (its imported copy is still from Nov 30), so the owner still saw the old one. Try: re-import, and a test that every icon was imported after it was last changed.
+- **F1101 🔁 (F1086), the drawbridge trap still has no spikes** (Hammerfall). F1086 (Dec 2) said spikes line the molten channel. Check where they are in the game, and why the owner can't see them.
 
 - **F1028 🔁 (F999), the rolling boulder's sound (Dec 1, Barrows 2nd round).** F999 (Dec 1): the rumble was made to fade out when the boulder stops. Still: "the audio still doesn't work very well with the boulder, it stays there for a very long time after the boulder is finished rolling." Try: find what really keeps playing (maybe a second sound, or the boulder never counts as stopped), and cut it the moment it stops. **Dec 1 round 2 fix:** the boulder did stop; the two landing thuds are 4 s rumbles and played slow they rang 6-8 s. Now cut after ~0.5 s (Sfx.cut). If it comes back: record what sound is playing in game.
 - **F1030 🔁 (F1013), the moss/mushroom blobs (Dec 1, Barrows 2nd round, 2 pictures).** F1013 (Dec 1): remade as a low moss mat, a slab and mushroom clumps. Still blobs. Now the owner wants them **gone** from the dungeon, the boss room too: the moss mats with mushrooms, the big dark red round lump with stones and moss on top, and the flat red rubble patch (all circled). **Dec 1 round 2: removed** (no remake this time) from make_barrows.py, json rebuilt, test checks none are left.
@@ -136,18 +136,18 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1085. The room with 3 skeletons + 3 ghosts + King's Guards is too much: make it 2 ghosts + 1 King's Guard** (ghosts are hard to beat). *From: you (PC, Dec 2). Said: 1×* **Done (Dec 2):** the Furnace Undercroft now has 2 ghosts. Waiting for your look.
 - [ ] **F1092. The swinging axe blades face the wrong way: turn them 180°** (they push you with their flat side, not the edge). *From: you (PC, Dec 2). Said: 1×* **Done (Dec 2):** the blade is turned to swing edge first and only hurts with its middle. Waiting for your look.
 
-**Dec 2 play test: The Hammerfall Works (dungeon 11), 2nd round (owner, 5 pictures):** the hammer works; the horde of small skeletons is nice. 🛠 in progress (Hammerfall 3rd round chat, Dec 2). Also 🔁 F1097-F1100 (see "Things that keep coming back"), and F1077, F1079, F1080, F1081, F1082 said again.
-- [ ] **F1101. The game freezes for a couple of seconds every time you go into another room**, in several dungeons (no other Claude was running, the whole world wasn't even loaded). FPS overall isn't great either (related: F266, F417). *From: you (PC, Dec 2). Said: 1×*
-- [ ] **F1102. Stamina needs a reason to manage it:** (1) use it all up and you get Exhaustion, a debuff where stamina takes a while to come back; (2) every parry costs part of your stamina. *From: you (PC, Dec 2). Said: 1×*
-- [ ] **F1103. The Gearmaster is too strong now ("the hardest boss ever"): only one King's Guard with him, not two.** *From: you (PC, Dec 2). Said: 1×*
-- [ ] **F1104. A projectile you block with the shield should do very little damage.** *From: you (PC, Dec 2). Said: 1×*
-- [ ] **F1105. The King's Guard's death needs to be a lot better:** now they fall stiff like stone and turn to stone right away. *From: you (PC, Dec 2). Said: 1×*
-- [ ] **F1106. The small skeletons (Bone Rots): a little green poison on their weapons**, so you can see they poison you. *From: you (PC, Dec 2). Said: 1×*
-- [ ] **F1107. The boulder trap went off but didn't hit the owner** (a room with a boulder). *From: you (PC, Dec 2). Said: 1×*
-- [ ] **F1108. The Smeltwarden's attack shows under the floor:** it must be above the floor. *From: you (PC, Dec 2). Said: 1×*
-- [ ] **F1109. Dying in a dev dungeon: you get all your equipment back, and killed enemies stay dead** (the Smeltwarden's ghosts were back after a death). *From: you (PC, Dec 2). Said: 1×*
-- [ ] **F1110. The enemies' health bars look "Roblox": make them more epic and mature.** *From: you (PC, Dec 2). Said: 1×*
-- [ ] **F1111. The Master of the Works' jump: the lines (rings) running out along the floor don't stun; two of them hitting you sets you burning; a better animation for how they come up out of the ground** (now too simple). *From: you (PC, Dec 2). Said: 1×*
+**Dec 2 play test: The Hammerfall Works (dungeon 11), 2nd round (owner, 5 pictures):** the hammer works; the horde of small skeletons is nice. 🛠 in progress (Hammerfall 3rd round chat, Dec 2). Also 🔁 F1098-F1101 (see "Things that keep coming back"), and F1077, F1079, F1080, F1081, F1082 said again.
+- [ ] **F1102. The game freezes for a couple of seconds every time you go into another room**, in several dungeons (no other Claude was running, the whole world wasn't even loaded). FPS overall isn't great either (related: F266, F417). *From: you (PC, Dec 2). Said: 1×*
+- [ ] **F1103. Stamina needs a reason to manage it:** (1) use it all up and you get Exhaustion, a debuff where stamina takes a while to come back; (2) every parry costs part of your stamina. *From: you (PC, Dec 2). Said: 1×*
+- [ ] **F1104. The Gearmaster is too strong now ("the hardest boss ever"): only one King's Guard with him, not two.** *From: you (PC, Dec 2). Said: 1×*
+- [ ] **F1105. A projectile you block with the shield should do very little damage.** *From: you (PC, Dec 2). Said: 1×*
+- [ ] **F1106. The King's Guard's death needs to be a lot better:** now they fall stiff like stone and turn to stone right away. *From: you (PC, Dec 2). Said: 1×*
+- [ ] **F1107. The small skeletons (Bone Rots): a little green poison on their weapons**, so you can see they poison you. *From: you (PC, Dec 2). Said: 1×*
+- [ ] **F1108. The boulder trap went off but didn't hit the owner** (a room with a boulder). *From: you (PC, Dec 2). Said: 1×*
+- [ ] **F1109. The Smeltwarden's attack shows under the floor:** it must be above the floor. *From: you (PC, Dec 2). Said: 1×*
+- [ ] **F1110. Dying in a dev dungeon: you get all your equipment back, and killed enemies stay dead** (the Smeltwarden's ghosts were back after a death). *From: you (PC, Dec 2). Said: 1×*
+- [ ] **F1111. The enemies' health bars look "Roblox": make them more epic and mature.** *From: you (PC, Dec 2). Said: 1×*
+- [ ] **F1112. The Master of the Works' jump: the lines (rings) running out along the floor don't stun; two of them hitting you sets you burning; a better animation for how they come up out of the ground** (now too simple). *From: you (PC, Dec 2). Said: 1×*
 
 **Dec 1 play test: Brassgate Vault (axe dungeon, #7) (owner, 1 picture):** all fixed Dec 1 (F1020-F1026 in FEEDBACK-done).
 - Skeletons that aggroed near the healing shrine didn't leave their room: added to **F572 🔁** (4th time), see "Things that keep coming back".
