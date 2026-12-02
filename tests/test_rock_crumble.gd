@@ -19,6 +19,14 @@ func _clear_chunks() -> void:
 	RockShatter._alive.clear()
 
 
+## The chunks live under the test's own root, which is freed after: take them out of the pool, or the next test
+## (test_wood_and_plants) would be handed a freed chunk.
+func _done(root: Node3D) -> void:
+	_clear_chunks()
+	RockShatter._pool.assign(RockShatter._pool.filter(func(c): return is_instance_valid(c) and not root.is_ancestor_of(c)))
+	root.queue_free()
+
+
 func test_stone_under_a_moss_skin_cracks_and_bursts() -> void:
 	var root := Node3D.new()
 	tree.root.add_child(root)
@@ -37,9 +45,8 @@ func test_stone_under_a_moss_skin_cracks_and_bursts() -> void:
 		if c._size >= 0.6:
 			big += 1
 	check(big >= 4, "some heavy slabs among them (%d)" % big)
-	_clear_chunks()
 	DigCracks.clear()
-	root.queue_free()
+	_done(root)
 
 
 func test_dirt_breaks_into_clods_too() -> void:
@@ -50,8 +57,7 @@ func test_dirt_breaks_into_clods_too() -> void:
 	d._on_dig_feedback(7, {state = "dug", hits = 2, needed = 2, material = Mat.DIRT, look = Mat.DIRT, point = Vector3.ZERO, normal = Vector3.UP})
 	var n := RockShatter._alive.size()
 	check(n >= 12, "dug dirt still drops clods to the floor (%d)" % n)
-	_clear_chunks()
-	root.queue_free()
+	_done(root)
 
 
 func test_most_dug_picks_what_the_scoop_was_made_of() -> void:
