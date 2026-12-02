@@ -682,3 +682,56 @@ func test_climb_the_giant_anvil() -> void:
 	check(_blocked(db, t * Vector3(-2.6, 1.2, 0)), "the heel half is solid")
 	check(not _blocked(db, t * Vector3(-2.6, 2.9, 0)), "room to stand on it")
 	r.root.free()
+
+
+## F1086 (owner, Dec 2: "standing there nobody aggroed, not even the King's Guard close by in the corner; ghosts should
+## fly over the pit"): coming in by the Molten Hall's door wakes the King's Guard on the near bank; walking up to the
+## channel wakes the Wrathful Shades on the far bank, and one floats over the channel to you (and doesn't die in it).
+func test_the_molten_hall_wakes_and_its_shades_cross_the_channel() -> void:
+	var r := _rig()
+	var d: Dictionary = r.d
+	var mgr: MonsterManager = r.auth.monsters
+	await tree.physics_frame
+	await tree.physics_frame
+	var list := []
+	for c in DungeonBuild.load_plan(ID).creatures:
+		var fl := float(c.get("floor", 0.0))
+		if DungeonMap.space_at(d, DungeonMap.to_world(d, Vector3(c.pos[0], fl + 1.0, c.pos[2]))) == "molten_hall":
+			list.append([String(c.kind), Vector3(c.pos[0], c.pos[1], c.pos[2]), fl, c.get("wake", []), float(c.get("yaw", 0.0)), c.get("tough", {})])
+	r.player.global_position = DungeonMap.to_world(d, Vector3(94.0, DungeonMap.UNDER + 30.0, 50.0))  # (far away while they lie down)
+	var uids: Array = mgr._spawn_dungeon_group({}, {d = d, room = "molten_hall", key = 0, list = list})
+	var guard: Monster = null
+	var shades := []
+	for u in uids:
+		var m: Monster = mgr.get_monster(u)
+		if m.kind == "kings_guard_2":
+			guard = m
+		elif m.kind.begins_with("ghost_"):
+			shades.append(m)
+	check(guard != null and shades.size() >= 2, "a King's Guard and the Wrathful Shades (%d)" % shades.size())
+	if guard == null or shades.is_empty():
+		r.root.free()
+		return
+	for i in 20:
+		await tree.physics_frame
+	r.player.global_position = DungeonMap.to_world(d, Vector3(94.0, DungeonMap.UNDER + 0.05, 33.4))  # in the door
+	for i in 90:
+		await tree.physics_frame
+	check(guard.state != Monster.State.SLEEP, "the King's Guard gets up as you come in by the door")
+	r.player.global_position = DungeonMap.to_world(d, Vector3(94.0, DungeonMap.UNDER + 0.05, 29.5))  # the near bank
+	var best := INF
+	for i in 600:
+		await tree.physics_frame
+		for s: Monster in shades:
+			if is_instance_valid(s) and s.is_alive():
+				var gap: Vector3 = r.player.global_position - s.global_position
+				best = minf(best, Vector2(gap.x, gap.z).length())
+		if best < 2.5:
+			break
+	for s: Monster in shades:
+		check(not is_instance_valid(s) or s.state != Monster.State.SLEEP, "a Wrathful Shade wakes as you reach the channel")
+	check(shades.any(func(s): return is_instance_valid(s) and s.is_alive()), "the shades don't die in the channel")
+	check(best < 2.5, "a Wrathful Shade floats over the channel to you (closest %.1f m)" % best)
+	for mi: MeshInstance3D in r.root.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = null  # (let go of the ghost shader first, as Ghost.vanish does: freeing it upsets the renderer)
+	r.root.free()

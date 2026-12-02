@@ -52219,7 +52219,10 @@
 ],
 "yaw":180.0,
 "scale":1.0,
-"floor":-10.0
+"floor":-10.0,
+"tough":{
+"rise_near":10.5
+}
 },
 {
 "kind":"ghost_b",
@@ -52231,7 +52234,10 @@
 ],
 "yaw":180.0,
 "scale":1.0,
-"floor":-10.0
+"floor":-10.0,
+"tough":{
+"rise_near":10.5
+}
 },
 {
 "kind":"kings_guard_2",
@@ -52243,7 +52249,10 @@
 ],
 "yaw":315.0,
 "scale":1.0,
-"floor":-10.0
+"floor":-10.0,
+"tough":{
+"rise_near":8.0
+}
 },
 {
 "kind":"tunnel_rat",

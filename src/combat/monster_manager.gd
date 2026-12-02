@@ -435,7 +435,7 @@ func nearest_noticer(m: Monster) -> int:
 			# pile of bones also sees you from the next room, close by (owner, Nov 20: they lay there while shot at).
 			# F1027 (owner, Dec 1: "the spiders left and right of the boulder don't come out"): an awake one in a side
 			# alcove (a room of its own) sees you walk by in the next room, close by and in plain sight.
-			var near := float(m.data.get("rise_near", 4.0)) if m.state == Monster.State.SLEEP else NEXT_ROOM_SEE
+			var near := m.rise_near() if m.state == Monster.State.SLEEP else NEXT_ROOM_SEE
 			if room != m.dungeon_room and not (m.chases_out() and (room != "" or m.state == Monster.State.SLEEP)
 					and d <= near and _can_see(m.global_position + Vector3.UP * 0.5, p + Vector3.UP)):
 				continue
@@ -446,7 +446,7 @@ func nearest_noticer(m: Monster) -> int:
 		var running: bool = ps.node is CharacterBody3D and Vector2(ps.node.velocity.x, ps.node.velocity.z).length() > 5.0
 		var hear := Monsters.HEAR_RUN if running else Monsters.HEAR_WALK
 		if m.state == Monster.State.SLEEP:
-			sight = m.data.get("rise_near", 4.0)  # (a pile of bones gets up when you come this close, F462)
+			sight = m.rise_near()  # (a pile of bones gets up when you come this close, F462)
 			hear = sight
 		if lit and d <= m.data.get("wake_light", 0.0) and d < best_d and in_cave(m, p):
 			best = pid  # (F419: a light wakes bats anywhere in their cave, seen or not)

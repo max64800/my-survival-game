@@ -124,9 +124,10 @@ for n in (1, 2, 3, 4):  # the King's Guards (F985): the game dresses them itself
 	CREATURE_MODEL["kings_guard_%d" % n] = "creatures/foreman.glb"
 
 
-def creature(kind, x, z, yaw=0.0, floor=0.0, wake=None, up=0.25):
+def creature(kind, x, z, yaw=0.0, floor=0.0, wake=None, up=0.25, near=None):
+	"""`near`: wakes up when you come this close (m), instead of its kind's own rise_near (F1086)."""
 	creatures.append({"kind": kind, "model": CREATURE_MODEL[kind], "pos": r3((x, floor + up, z)), "yaw": yaw, "scale": 1.0,
-		"floor": floor, **({"wake": wake} if wake else {})})
+		"floor": floor, **({"wake": wake} if wake else {}), **({"tough": {"rise_near": near}} if near else {})})
 
 
 def pack(kind, room, cx, cz, n, floor=0.0, avoid=(), gap=1.4, margin=1.2):
@@ -525,8 +526,8 @@ lights.append([94.0, U + 1.6, 60.4])
 
 # 15 Molten Hall: the channel across the middle (falling in kills); Wrathful Shades on the far (north) side.
 for x, z, yaw in [(90.0, 20.0, 180.0), (99.0, 21.0, 180.0)]:
-	creature("ghost_b", x, z, yaw, floor=U)
-creature("kings_guard_2", 100.8, 32.8, 315.0, floor=U)  # a King's Guard on the near (south) bank's east end
+	creature("ghost_b", x, z, yaw, floor=U, near=10.5)  # F1086: they wake as you come up to the channel and float over it
+creature("kings_guard_2", 100.8, 32.8, 315.0, floor=U, near=8.0)  # a King's Guard on the near (south) bank's east end (F1086: wakes as you come in)
 # The drop plank stands on the far bank, held up by a chain: shoot the chain and it falls across as the bridge.
 prop("dungeon/trap_plank_drop.glb", 95.0, H, 23.9, 0.0, role="trap", label="Plank on a chain (shoot the chain)")
 # (F1086, owner Dec 2: "the pit should have spikes"): iron stakes stand up out of the molten channel all along it.

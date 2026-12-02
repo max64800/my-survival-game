@@ -1073,6 +1073,21 @@ func hurt_by_someone() -> void:
 	grudge_until = _clock + GRUDGE
 
 
+## How close you come before it wakes up while lying asleep (a pile of bones, a statue, a ghost). A plan may set it per
+## creature (its "tough": {rise_near}; F1086, owner Dec 2: the Molten Hall's guard and shades stood 7-10 m off the
+## door and the bridge, and slept through the visit).
+func rise_near() -> float:
+	return float(tough.get("rise_near", data.get("rise_near", 4.0)))
+
+
+## A ghost (mist) floats over a deadly pit of its dungeon instead of falling in (F1086, owner Dec 2: "ghosts should
+## fly over the pit"): over one, it doesn't sink below the floor it came from.
+func _over_pit() -> bool:
+	if not data.get("ghost", false) or dungeon.is_empty():
+		return false
+	return DungeonMap.space_at(dungeon, global_position + Vector3.DOWN * 0.3) in dungeon.map.get("deadly", [])
+
+
 func angry() -> bool:
 	return _clock < grudge_until
 
@@ -1144,6 +1159,8 @@ func _move(delta: float, dir: Vector3, speed: float) -> void:
 		velocity.y -= _gravity * delta
 		if is_on_floor():
 			velocity.y = maxf(velocity.y, -0.5)
+		elif _over_pit():
+			velocity.y = maxf(velocity.y, 0.0)
 	# Standing still (owner, Nov 19: 5 FPS, the physics step was too slow): a creature at rest on the floor (or a
 	# roosting bat) doesn't ask the physics engine to move it every step; twice a second it checks the floor is still
 	# there (a dwarf may have dug it away).

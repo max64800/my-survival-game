@@ -1152,7 +1152,7 @@ func _traps_hit_creatures(auth: GameAuthority) -> void:
 		for d in maker.dungeons:
 			if not DungeonMap.near_box(d, at, 2.0):
 				continue
-			var why := deadly_space(d, at)
+			var why := "" if mon.data.get("ghost", false) else deadly_space(d, at)  # (F1086: ghosts float over pits)
 			if why == "" and _under_crusher(at):
 				why = "crusher"
 			if why == "" and mine.press_creature(at):
