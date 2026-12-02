@@ -9,7 +9,7 @@ var _main: Node
 
 func _ready() -> void:
 	_main = get_parent()
-	var spots := OS.get_cmdline_user_args().any(func(a): return a.begins_with("spots="))
+	var spots := Array(OS.get_cmdline_user_args()).any(func(a): return str(a).begins_with("spots="))
 	if OS.get_cmdline_user_args().has("hitch") or OS.get_cmdline_user_args().has("rooms") or spots:
 		if OS.get_cmdline_user_args().has("monsters") or OS.get_cmdline_user_args().has("rooms"):
 			_main._monsters = true
