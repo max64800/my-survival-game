@@ -167,6 +167,13 @@ def king_views():
 		edge = np.clip(nd.distance_transform_edt(mm) / 14.0, 0, 1)
 		near = nd.distance_transform_edt(~mm, return_distances=False, return_indices=True)
 		c = c[near[0], near[1]]
+		# the same stone and gold all round (owner Dec 2: the back's colours differed): each view gets the front's
+		# average colour and contrast, channel by channel
+		mu, sd = c[mm].mean(axis=0), c[mm].std(axis=0)
+		if view == "front":
+			ref = (mu, sd)
+		else:
+			c = (c - mu) / np.maximum(sd, 1e-3) * ref[1] + ref[0]
 		save(f"king_{view}", c, np.clip(0.08 + 0.92 * h * edge, 0, 1), mm.astype(float), strength=4.0)
 
 
