@@ -161,7 +161,7 @@ func _spawn_and_despawn() -> void:
 			dungeon_room.emit(String(g.d.id), String(g.room), true)
 	if not dungeon_only:
 		for r in ruin_guard_spots(maker):
-			_group_step(RUIN_KEY + int(r.room), r, _nearest_player_dist(r.center), RESPAWN, _spawn_ruin_guards)
+			_group_step(RUIN_KEY + int(r.room), r, _nearest_player_dist(r.center), RESPAWN, _spawn_ruin_guards.bind(true))
 	for i in maker.rooms.size():
 		if dungeon_only:
 			break
@@ -170,23 +170,26 @@ func _spawn_and_despawn() -> void:
 			continue
 		var near := _nearest_player_dist(room.center)
 		# Every cave has a roost of sleeping bats, the first one too: they only wake if you come close or shoot them.
-		_group_step(BAT_KEY + i, room, near, RESPAWN, _spawn_roost.bind(i))
+		_group_step(BAT_KEY + i, room, near, RESPAWN, _spawn_roost.bind(i, true))
 		if ruin_guard_rooms(maker).has(i):
 			continue  # (F1125: a stone ruin's cave has its skeletons and ghosts instead of beetles or snails)
 		var st: Dictionary = _rooms.get(i, {alive = [], cleared_at = -RESPAWN})
 		_rooms[i] = st
 		var had: bool = not st.alive.is_empty()
-		st.alive = st.alive.filter(func(u): return monsters.has(u))
+		st.alive = st.alive.filter(func(u): return monsters.has(u) or _pending.has(u))  # (still on their way: F417)
 		if had and st.alive.is_empty():
 			st.cleared_at = _clock  # (F957: the wait starts when the last one dies, not when they came)
 		if st.alive.is_empty() and near < SPAWN_NEAR and _clock - st.cleared_at >= _room_respawn(room):
 			if not auth.world.is_ready_at(room.center, 4.0):
 				continue
-			st.alive = _spawn_pack(i, room)
+			st.alive = _spawn_pack(i, room, true)
 			st.cleared_at = _clock  # (also used as "last spawned")
 		elif not st.alive.is_empty() and near > DESPAWN_FAR:
 			for u in st.alive:
-				_ev_remove.rpc(u)
+				if _pending.has(u):
+					_pending.erase(u)  # (never came)
+				else:
+					_ev_remove.rpc(u)
 			st.alive = []
 			st.cleared_at = -RESPAWN  # nobody fought them: free to come back
 
@@ -254,6 +257,24 @@ func _dev_dungeon_world() -> bool:
 ## `spread` (the game's own rooms) they come one per physics step instead (a room of 8 in ~0.13 s); their uids are
 ## handed out at once and wait in _pending, so the room counts them as there.
 var _pending := {}  ## uid -> the call that makes it (in order)
+
+
+## F417 (Dec 2: 0.5-1 s pauses flying around the world): a cave's pack, a bat roost or a ruin's skeletons and shades
+## (each a whole dwarf body) all came in one frame (200-500 new nodes). With `spread` they wait in _pending too.
+## Make every waiting creature now (tests, and anything that needs them all at once).
+func spawn_pending_now() -> void:
+	while not _pending.is_empty():
+		var u: int = _pending.keys()[0]
+		var job: Callable = _pending[u]
+		_pending.erase(u)
+		job.call()
+
+
+func _now_or_later(uid: int, job: Callable, spread: bool) -> void:
+	if spread:
+		_pending[uid] = job
+	else:
+		job.call()
 func _spawn_dungeon_group(_room: Dictionary, g: Dictionary, spread := false) -> Array:
 	var uids := []
 	g.uid_at = {}
@@ -311,7 +332,7 @@ static func roost_variant(maker_seed: int, i: int, room: Dictionary) -> String:
 
 
 ## A roost of 4-6 sleeping bats hanging from the ceiling of room `i`, all the same kind.
-func _spawn_roost(room: Dictionary, i: int) -> Array:
+func _spawn_roost(room: Dictionary, i: int, spread := false) -> Array:
 	var maker: CaveMaker = auth.world.maker
 	var variant := roost_variant(maker.seed, i, room)
 	var uids := []
@@ -334,7 +355,8 @@ func _spawn_roost(room: Dictionary, i: int) -> Array:
 			continue
 		var uid := _next_uid
 		_next_uid += 1
-		_ev_spawn.rpc(uid, "cave_bat", ceiling + Vector3.DOWN * 0.3, false, BAT_KEY + i, variant)
+		var at := ceiling + Vector3.DOWN * 0.3
+		_now_or_later(uid, func() -> void: _ev_spawn.rpc(uid, "cave_bat", at, false, BAT_KEY + i, variant), spread)
 		uids.append(uid)
 	return uids
 
@@ -369,7 +391,7 @@ static func ruin_guard_kinds(roll: float) -> Array:
 
 
 ## A stone ruin's easy guards, spread over its ground (never together: RUIN_GUARD_APART), each on the ruin's floor.
-func _spawn_ruin_guards(r: Dictionary) -> Array:
+func _spawn_ruin_guards(r: Dictionary, spread := false) -> Array:
 	var maker: CaveMaker = auth.world.maker
 	var space := _root.get_world_3d().direct_space_state
 	var uids := []
@@ -403,13 +425,14 @@ func _spawn_ruin_guards(r: Dictionary) -> Array:
 		taken.append(at)
 		var uid := _next_uid
 		_next_uid += 1
-		_ev_spawn.rpc(uid, kind, at, false, RUIN_KEY + int(r.room), "", Vector3.ZERO, RUIN_GUARD_TOUGH)
+		var room_key := RUIN_KEY + int(r.room)
+		_now_or_later(uid, func() -> void: _ev_spawn.rpc(uid, kind, at, false, room_key, "", Vector3.ZERO, RUIN_GUARD_TOUGH), spread)
 		uids.append(uid)
 	print("RUIN_GUARDS room %d: %d" % [r.room, uids.size()])
 	return uids
 
 
-func _spawn_pack(room_i: int, room: Dictionary) -> Array:
+func _spawn_pack(room_i: int, room: Dictionary, spread := false) -> Array:
 	var maker: CaveMaker = auth.world.maker
 	var biome: String = room.get("biome", "mossy")
 	var lists: Dictionary = Monsters.SPAWNS[biome]
@@ -467,8 +490,10 @@ func _spawn_pack(room_i: int, room: Dictionary) -> Array:
 			at = ceiling + Vector3.DOWN * 0.3
 		var uid := _next_uid
 		_next_uid += 1
-		_ev_spawn.rpc(uid, kind, at, has_leader and k == 0, room_i, Monsters.roll_variant(biome, randf(), randf()),
-			high.get("normal", Vector3.ZERO))
+		var lead := has_leader and k == 0
+		var variant := Monsters.roll_variant(biome, randf(), randf())
+		var normal: Vector3 = high.get("normal", Vector3.ZERO)
+		_now_or_later(uid, func() -> void: _ev_spawn.rpc(uid, kind, at, lead, room_i, variant, normal), spread)
 		uids.append(uid)
 	return uids
 

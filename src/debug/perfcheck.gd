@@ -473,6 +473,9 @@ var _pr_start := 0
 var _pr_ms := 0.0
 
 
+var _new_where := {}  ## F417: new nodes this frame, by the first two names of their path under main
+
+
 func _hitch_start() -> void:
 	var first := _Stamp.new()
 	first.process_physics_priority = -1000000
@@ -494,6 +497,9 @@ func _hitch_start() -> void:
 	add_child(plast)
 	get_tree().node_added.connect(func(n: Node) -> void:
 		_new_nodes += 1
+		var where := String(n.get_path()).trim_prefix(String(_main.get_path()) + "/").get_slice("/", 0)
+		where += "/" + String(n.get_path()).trim_prefix(String(_main.get_path()) + "/").get_slice("/", 1)
+		_new_where[where] = _new_where.get(where, 0) + 1
 		if n is CollisionObject3D:
 			_new_bodies += 1
 		elif n is CollisionShape3D:
@@ -517,6 +523,11 @@ func _hitch_loop() -> void:
 			print("  HITCH %6.1f s  frame %6.0f ms · process scripts (last frame) %6.1f ms · physics scripts %6.1f ms · engine after scripts %6.1f ms · new: %d nodes, %d bodies, %d shapes, %d mesh faces · doing %s" % [
 				(Time.get_ticks_msec() - _ph_t0) / 1000.0, frame, _pr_ms, _ph_scripts, engine_after,
 				_new_nodes, _new_bodies, _new_shapes, _new_faces, FreezeWatch.doing])
+			if _new_nodes > 20:  # F417: which part of the world the new things are in
+				var w := _new_where.keys()
+				w.sort_custom(func(a, b): return _new_where[a] > _new_where[b])
+				print("        new things in: ", ", ".join(w.slice(0, 4).map(func(k): return "%s %d" % [k, _new_where[k]])))
+		_new_where.clear()
 		_new_nodes = 0
 		_new_bodies = 0
 		_new_shapes = 0

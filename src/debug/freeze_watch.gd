@@ -187,19 +187,97 @@ func _low_check(delta: float) -> void:
 	hits = 0
 	var cam := get_viewport().get_camera_3d()
 	var at := cam.global_position if cam else Vector3.ZERO
-	_say("[%s] LOW FPS %d at (%.0f, %.0f, %.0f) · slowest this second: game code %.1f ms, physics %.1f ms · drawing: cpu %.1f ms, graphics card %.1f ms · %d draw calls, %dk triangles · %d nodes, %d moving physics bodies, %d collision pairs · rock hits lately: %d, flying rock chunks: %d · doing: %s" % [
+	_say("[%s] LOW FPS %d at (%.0f, %.0f, %.0f) · slowest this second: game code %.1f ms, physics %.1f ms · drawing: cpu %.1f ms, graphics card %.1f ms · %d draw calls, %dk triangles · %d nodes, %d moving physics bodies, %d collision pairs · rock hits lately: %d, flying rock chunks: %d · other programs: %s · doing: %s" % [
 		_clock(), fps, at.x, at.y, at.z,
 		max_game, max_phys,
 		RenderingServer.viewport_get_measured_render_time_cpu(vp), RenderingServer.viewport_get_measured_render_time_gpu(vp),
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000,
 		Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS),
-		Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS), recent_hits, RockShatter._alive.size(), doing])
+		Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS), recent_hits, RockShatter._alive.size(), others, doing])
+	if Time.get_ticks_msec() - _gpu_said > 30000:
+		_gpu_said = Time.get_ticks_msec()
+		_want_gpu_users = true
+
+
+## F417 (Dec 2): other copies of the game, the Godot editor and Blender share the graphics card. A play session's
+## graphics card time went from ~15 ms to 70-100 ms a frame at the same spots where a robot alone measured 3-10 ms.
+## LOW FPS lines now say how many were running, e.g. "other programs: Godot x2, Blender x1".
+static var others := ""
+## F417 (Dec 2): after a LOW FPS line, the helper thread asks Windows which other programs keep the graphics card
+## busy (a robot run got 57 ms frames instead of 6 ms while a Zoom call's video helper used 23% of the card).
+static var _want_gpu_users := false
+var _gpu_said := -100000
+const GPU_USERS_PS := "$t=@{}; (Get-Counter '\\GPU Engine(*engtype_3D)\\Utilization Percentage' -ErrorAction SilentlyContinue).CounterSamples | ForEach-Object { if ($_.CookedValue -ge 2 -and $_.InstanceName -match 'pid_(\\d+)') { $t[$matches[1]] = [math]::Max($t[$matches[1]] + 0, $_.CookedValue) } }; $t.GetEnumerator() | ForEach-Object { $p = Get-Process -Id $_.Key -ErrorAction SilentlyContinue; if ($p) { '{0} {1} {2:N0}' -f $_.Key, $p.ProcessName, $_.Value } }"
+
+
+## "aomhost64 23%, chrome 8%" (Windows only; "" when nothing else uses it or it can't tell).
+static func _gpu_users() -> String:
+	if OS.get_name() != "Windows":
+		return ""
+	var out := []
+	OS.execute("powershell", ["-NoProfile", "-Command", GPU_USERS_PS], out)
+	return _gpu_users_from("".join(out), OS.get_process_id())
+
+
+static func _gpu_users_from(text: String, me: int) -> String:
+	var parts := []
+	for line in text.split("\n"):
+		var w := line.strip_edges().split(" ")
+		if w.size() >= 3 and int(w[0]) != me and w[1] != "dwm":  # (dwm: Windows drawing the desktop, always there)
+			parts.append("%s %s%%" % [w[1], w[2]])
+	return ", ".join(parts)
+
+
+static func _count_others() -> String:
+	var out := []
+	var me := OS.get_process_id()
+	var counts := {}
+	if OS.get_name() == "Windows":
+		OS.execute("tasklist", ["/fo", "csv", "/nh"], out)
+		for line in "".join(out).split("\n"):
+			var cols := line.split("\",\"")
+			if cols.size() < 2:
+				continue
+			var exe := cols[0].trim_prefix("\"").to_lower()
+			if int(cols[1]) != me:
+				_tally(counts, exe)
+	else:
+		OS.execute("ps", ["-A", "-o", "pid=,comm="], out)
+		for line in "".join(out).split("\n"):
+			var t := line.strip_edges()
+			var sp := t.find(" ")
+			if sp > 0 and int(t.substr(0, sp)) != me:
+				_tally(counts, t.substr(sp + 1).get_file().to_lower())
+	var parts := []
+	for k in counts:
+		parts.append("%s x%d" % [k, counts[k]])
+	return ", ".join(parts) if not parts.is_empty() else "none"
+
+
+static func _tally(counts: Dictionary, exe: String) -> void:
+	# (Godot's console build runs a second, tiny "Godot..." helper next to each game: count only the main ones)
+	var name := ""
+	if exe.begins_with("godot") and not "console" in exe:
+		name = "Godot"
+	elif exe.begins_with("blender") and not "launcher" in exe:
+		name = "Blender"
+	if name != "":
+		counts[name] = counts.get(name, 0) + 1
 
 
 ## The helper thread: checks twice a second whether the game is still finishing frames.
 func _watch() -> void:
+	var n := 0
 	while not _quit:
 		OS.delay_msec(500)
+		if n % 20 == 0:  # F417: every 10 s, who else is using the PC
+			others = _count_others()
+		if _want_gpu_users:
+			_want_gpu_users = false
+			var users := _gpu_users()
+			if users != "":
+				_say("[%s] GRAPHICS CARD also used by: %s" % [_clock(), users])
+		n += 1
 		var stuck := (Time.get_ticks_msec() - _beat_ms) / 1000.0
 		if stuck > FROZEN_AFTER and _frozen_since == 0:
 			_frozen_since = _beat_ms

@@ -325,6 +325,7 @@ func test_spawner_fills_nearby_caves() -> void:
 	await _setup()
 	auth.monsters.enabled = true
 	auth.monsters._spawn_and_despawn()
+	auth.monsters.spawn_pending_now()  # (they come one per step: F417)
 	var bats := 0
 	for m: Monster in auth.monsters.monsters.values():
 		var r: Dictionary = world.maker.rooms[0]
@@ -349,11 +350,31 @@ func test_spawner_fills_nearby_caves() -> void:
 		await tree.process_frame
 	for tries in 10:
 		auth.monsters._spawn_and_despawn()
+		auth.monsters.spawn_pending_now()
 		if auth.monsters.monsters.size() > 0:
 			break
 		for f in 30:
 			await tree.process_frame
 	check(auth.monsters.monsters.size() > 0, "monsters appeared in the next cave (%d)" % auth.monsters.monsters.size())
+	_teardown()
+
+
+## F417 (Dec 2: 0.5-1 s pauses flying around the world): a cave's pack used to be made in one frame. Now its
+## creatures wait in line and come one per step; the cave counts them as there from the start (no double pack).
+func test_a_pack_comes_one_per_step() -> void:
+	await _setup()
+	auth.monsters.enabled = true
+	auth.monsters._spawn_and_despawn()
+	var st: Dictionary = auth.monsters._rooms.get(0, {})
+	var want: int = st.get("alive", []).size()
+	check(want > 0, "the first cave has its pack")
+	check(auth.monsters.monsters.size() < want, "not all made in the same frame (%d of %d)" % [auth.monsters.monsters.size(), want])
+	auth.monsters._spawn_and_despawn()  # the next check before they came: no second pack
+	check_eq(st.alive.size(), want, "they count as there while on their way")
+	for f in want + 30:
+		await tree.physics_frame
+	check(auth.monsters._pending.is_empty(), "all came within a few steps")
+	check_eq(st.alive.filter(func(u): return auth.monsters.monsters.has(u)).size(), want, "every one of them")
 	_teardown()
 
 
@@ -363,6 +384,7 @@ func test_cleared_cave_waits_from_the_last_kill() -> void:
 	await _setup()
 	auth.monsters.enabled = true
 	auth.monsters._spawn_and_despawn()
+	auth.monsters.spawn_pending_now()  # (they come one per step: F417)
 	var st: Dictionary = auth.monsters._rooms.get(0, {})
 	check(not st.get("alive", []).is_empty(), "the first cave has its snails")
 	if st.get("alive", []).is_empty():
