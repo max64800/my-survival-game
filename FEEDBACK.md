@@ -118,10 +118,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - 🔁 F1041 (sliver of boss health after the kill, picture 4) and 🔁 F572 (Orrin skeletons don't leave their room while you stand in the fake-floor room): see "Things that keep coming back".
 
 **Dec 2 play test: Emberdeep Forge (dungeon 10), 1st round (owner, 10 pictures):**
-- [ ] **F1054. The ember trap (tipping fire bowls): tip a lot faster, go back to their place after spilling, embers much more detailed and cover a much bigger area.** Owner's pick: the embers stay hot (glow + burn) the whole time you're in the dungeon. *From: you (PC, Dec 2). Said: 1×* — Dec 2: DONE the behaviour (tip in 0.2 s, bowl swings back, embers 1.5x wider, stay hot while you're in the dungeon). LEFT for the looks chat: more detailed embers. 🛠 in progress (Emberdeep looks chat, Dec 2)
-- [ ] **F1063. Copper scrap needs a much better picture (icon).** *From: you (PC, Dec 2). Said: 1×* (left for the Emberdeep looks chat) 🛠 in progress (Emberdeep looks chat, Dec 2)
 - [ ] **F1072. A door on the left of the boss room wouldn't open.** *From: you (PC, Dec 2). Said: 1×* — Dec 2: no bug found: it is the treasury's locked door (the Forge Key, which the Foreman drops when he dies). Its sign now says who has the key. Waiting for your test.
-- [ ] **F1073. Doors need metal bands on both sides** (picture 10: plain planks on one side). *From: you (PC, Dec 2). Said: 1×* (left for the Emberdeep looks chat) 🛠 in progress (Emberdeep looks chat, Dec 2)
 - 🔁 F1041 again (3rd time): the Forge Foreman's boss bar keeps a sliver after the kill (pictures 8-10). Left to the Orrin 2nd round chat, which has it.
 
 **Dec 2 play test: The Hammerfall Works (dungeon 11), 1st round (owner, 7 pictures):** 🛠 Dec 2 (Hammerfall 2nd chat): F1078, F1083, F1084, F1086-F1091, F1093-F1096 done and moved to FEEDBACK-done.md. Left: F1076 (other stone/brick dungeons), F1077, F1079, F1080, F1081, F1082 (model items: an art chat), F1085 + F1092 wait for your look.
