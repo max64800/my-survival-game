@@ -669,7 +669,7 @@ const HAMMERFALL := {
 		["gear_e", 36, 44, 38, 48, 8, 6],
 		["gear_landing", 32, 40, 36, 52, GEARS, 6],
 		["gearworks", 20, 40, 32, 52, GEARS, 7],           # 8 broken giant gears; Bone Rots + Rune Callers
-		["gear_walk", 22, 26, 26, 40, GEARS, 4.5],         #   the push wall (west wall) shoves you east into the trough
+		["gear_walk", 24, 26, 26, 40, GEARS, 4.5],         #   one tile wide (F1081); push walls all along the west wall shove you into the trough
 		["gear_trough", 26, 28, 28, 38, GEARS - 1, 5.5],   #   1 m deep, teeth of broken gears: hurts, never kills
 		["belt_walk", 18, 14, 30, 26, GEARS, 6],           # 9 the spiked flail round a post in the middle
 		["loft_door", 30, 16, 32, 20, GEARS, 3.5],         #   a round door (boss room rule)

@@ -127,8 +127,16 @@ func _update_boosts() -> void:
 
 func _spawn_and_despawn() -> void:
 	var maker: CaveMaker = auth.world.maker
+	var dev := _dev_dungeon_world()
 	for g in _dungeon_groups():
-		_group_step(g.key, g, _nearest_player_dist(g.center), DUNGEON_RESPAWN, _spawn_dungeon_group.bind(g), DUNGEON_NEAR)
+		var near := _nearest_player_dist(g.center)
+		if dev and _rooms.has(g.key) and near > DESPAWN_FAR:
+			# F1110 (owner, Dec 2: "the enemies should not respawn" in the dev dungeons): before a room's group leaves
+			# (nobody near: you died and woke far off), note who still lives; only they come back.
+			var alive: Array = (_rooms[g.key] as Dictionary).alive.filter(func(u): return monsters.has(u) and (monsters[u] as Monster).is_alive())
+			if not alive.is_empty():
+				g.keep = alive.map(func(u): return int(g.get("uid_at", {}).get(u, -1)))
+		_group_step(g.key, g, near, INF if dev else DUNGEON_RESPAWN, _spawn_dungeon_group.bind(g), DUNGEON_NEAR)
 		# Tell the dungeon when a room's creatures came, or were all killed (not when they just left: nobody near).
 		var st: Dictionary = _rooms[g.key]
 		var now: int = st.alive.size()
@@ -215,9 +223,18 @@ func _dungeon_groups() -> Array:
 	return _dgroups
 
 
+## A dungeon test world (the dev menu's "Dungeon N"): killed creatures stay dead (F1110).
+func _dev_dungeon_world() -> bool:
+	return auth.world != null and auth.world.maker != null and CaveMaker.DUNGEON_TESTS.has(auth.world.maker.made_layout)
+
+
 func _spawn_dungeon_group(_room: Dictionary, g: Dictionary) -> Array:
 	var uids := []
-	for c in g.list:
+	g.uid_at = {}
+	for i in g.list.size():
+		var c: Array = g.list[i]
+		if g.has("keep") and not (g.keep as Array).has(i):
+			continue  # (a dev dungeon: killed before, stays dead: F1110)
 		var kind := String(c[0])
 		var leader := kind == "great_rock_beetle"
 		if leader:
@@ -240,6 +257,7 @@ func _spawn_dungeon_group(_room: Dictionary, g: Dictionary) -> Array:
 			mon.dungeon = g.d
 			mon.dungeon_room = String(g.room)
 			mon.dungeon_wake = c[3] if c.size() > 3 else []
+			g.uid_at[uid] = i
 			if mon.data.get("statue", false) and c.size() > 4:
 				# a King's Guard statue faces the way the plan stands him (a prop's turn; a monster's model faces -Z:
 				# + PI). The host's model yaw reaches everyone in _ev_poses.
@@ -1207,6 +1225,8 @@ func _judge_incoming() -> void:
 					result.damage *= 1.0 - Gems.bonus(me.inventory.get_slot(me.selected_slot)).get("guard", 0.0)  # Bulwark gem
 				if result.result == "block" and def.shield and hit.get("shield_stops", false):
 					result.damage = 0.0  # spit: a shield stops it completely (owner, Nov 17)
+				elif result.result == "block" and def.shield and hit.get("ranged", false) and not hit.get("wave", false):
+					result.damage = minf(result.damage, float(hit.damage) * Combat.SHIELD_RANGED_SHARE)  # F1105: thrown things barely hurt through a shield
 				if result.result == "block":
 					ask_blocked(hit.uid)  # the host wears the shield (and a Blight gem poisons the attacker)
 				result.damage *= 1.0 - me.vitals.buff_total("guard_" + Monsters.food_guard(m.kind))  # meat of its kind (food plan)
@@ -1228,8 +1248,8 @@ func _judge_incoming() -> void:
 					if started != "":
 						result.ailment = started
 				if result.stamina > 0.0:
-					me.vitals.stamina = maxf(0.0, me.vitals.stamina - result.stamina)
-					if me.vitals.stamina <= 0.0 and dwarf.has_method("guard_break"):
+					me.vitals.spend_stamina(result.stamina)  # (F1103: running dry leaves you Exhausted)
+					if me.vitals.stamina <= 0.0 and result.result != "parry" and dwarf.has_method("guard_break"):
 						dwarf.guard_break()
 				if result.result == "hit" and (hit.kd or hit.get("charge", false)) and dwarf.has_method("knock_down"):  # a charge knocks you down (F234)
 					dwarf.knock_down()
@@ -1391,7 +1411,8 @@ func hammer_land(uid: int, attack_name: String, stones: Array, dmg: float) -> Di
 		# F1094 (owner, Dec 2): each landing sends `shocks` rings, `shock_gap` s apart (jump each one), and a ring that
 		# catches you also burns (shock_buildup).
 		var sh := base.duplicate()
-		sh.merge({name = "Shock Ring", damage = float(atk.get("shock_damage", 10)) * m.damage_mult(), kd = true, knock = 2.0, wave = true,
+		# F1112 (owner, Dec 2 2nd round): the rings never knock you down (no stun); two of them set you burning.
+		sh.merge({name = "Shock Ring", damage = float(atk.get("shock_damage", 10)) * m.damage_mult(), kd = false, knock = 1.0, wave = true,
 			buildup = atk.get("shock_buildup", {}).duplicate()}, true)  # (overwrite: base already has a name and an empty buildup)
 		for k in maxi(1, int(atk.get("shocks", 1))):
 			_shock_ring_later(m.get_parent(), at, shock, sh, res.hit and k == 0, float(atk.get("shock_gap", 0.7)) * k)  # (already flattened by the landing: the first ring passes over him)
@@ -1428,7 +1449,9 @@ func rage_slam(uid: int, radius: float, hit: Dictionary) -> bool:
 	var me := player_node(auth.local_peer_id())
 	if me != null and me.has_method("add_shake") and me.global_position.distance_to(at) < 20.0:
 		me.add_shake(0.35)
-	_shock_ring(m.get_parent(), at, radius, hit)
+	var ring := hit.duplicate()
+	ring.kd = false   # (F1112: a ring never knocks you down; its burn does the work)
+	_shock_ring(m.get_parent(), at, radius, ring)
 	return true
 
 
@@ -1660,7 +1683,9 @@ func _splash_fx(m: Monster, spots: Array, seconds: float) -> void:
 			var hit := m.get_world_3d().direct_space_state.intersect_ray(q)
 			if not hit.is_empty():
 				floor_y = hit.position.y
-		var at := Vector3(s.x, floor_y, s.z)
+		# F1109 (owner, Dec 2 2nd round: "when he does his thing, it is under the floor"): the brick floor's top sits a
+		# little over its collision, so the puddle goes 8 cm up (it was 2 cm: hidden in the bricks).
+		var at := Vector3(s.x, floor_y + 0.08, s.z)
 		mid += at / spots.size()
 		Fx.burst(parent, at + Vector3.UP * 0.5, POUR_COLOR, 8, 3.0)
 		var pud := Node3D.new()

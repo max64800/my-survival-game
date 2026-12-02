@@ -3689,9 +3689,12 @@ func request_died(peer_id: int) -> void:
 	_death_skill_loss(ps, peer_id)
 	where = grave_spot(peer_id, where)
 	var grave := -1
+	# F1110 (owner, Dec 2: "anytime that I die in these dev dungeons, I want all of my equipment to be returned"):
+	# in a dungeon test world nothing goes in a grave.
+	var keep_all := world != null and world.maker != null and CaveMaker.DUNGEON_TESTS.has(world.maker.made_layout)
 	for i in ps.inventory.slots.size():
 		var s: Dictionary = ps.inventory.slots[i]
-		if s.is_empty() or (i < Inventory.HOTBAR_SIZE and Items.stack_size(s.id) == 1) or ps.inventory.is_worn(i):
+		if keep_all or s.is_empty() or (i < Inventory.HOTBAR_SIZE and Items.stack_size(s.id) == 1) or ps.inventory.is_worn(i):
 			continue  # hotbar tools and everything worn (F23, F825) stay with you
 		if grave < 0:
 			grave = storage.create_box("grave", where, 0.0, peer_id)

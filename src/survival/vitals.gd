@@ -18,6 +18,12 @@ const FOOD_CAP := 0.5  ## each kind of food effect stops at 50% (two dishes add 
 const HEALTH_REGEN_DELAY := 6.0  ## seconds after being hurt
 const STAMINA_REGEN := 25.0  ## per second
 const STAMINA_REGEN_DELAY := 0.8  ## seconds after using stamina
+## F1103 (owner, Dec 2: "use all of your stamina, then there is some kind of a debuff that takes a while for the stamina
+## to recover"): run dry and you are Exhausted: stamina waits longer to come back and fills slowly, until it is back
+## to EXHAUST_UNTIL of the bar.
+const EXHAUST_DELAY := 2.0
+const EXHAUST_REGEN := 0.35
+const EXHAUST_UNTIL := 0.5
 const HUNGER_DRAIN := 2.5 / 60.0  ## per second
 const THIRST_DRAIN := 2.8 / 60.0
 const FOOD_SLOTS := 2  ## 2 foods + 1 drink work at the same time (owner, Nov 19)
@@ -43,6 +49,7 @@ var unbreakable_cd := 0.0  ## Unbreakable perk: seconds until it can save you ag
 var second_wind_cd := 0.0  ## Running ★100: seconds until Second Wind works again
 var _since_damage := 999.0
 var _since_stamina := 999.0
+var exhausted := false  ## F1103: ran out of stamina, it comes back slowly (HUD greys the bar)
 
 
 # ---------------------------------------------------------------- numbers
@@ -120,6 +127,8 @@ func stamina_regen_mult() -> float:
 		m *= 0.7
 	if upset_time > 0.0:
 		m *= 0.75
+	if exhausted:
+		m *= EXHAUST_REGEN
 	return m
 
 
@@ -155,10 +164,12 @@ func tick(delta: float, resting: bool = false) -> void:
 		health = maxf(0.0, health - dot)
 	if _since_damage >= HEALTH_REGEN_DELAY and not ailments.blocks_regen() and not in_dark:
 		health += regen_per_second() * delta
-	if _since_stamina >= STAMINA_REGEN_DELAY:
+	if _since_stamina >= (EXHAUST_DELAY if exhausted else STAMINA_REGEN_DELAY):
 		stamina += STAMINA_REGEN * stamina_regen_mult() * delta
 	health = minf(health, max_health())
 	stamina = minf(stamina, max_stamina())
+	if exhausted and stamina >= max_stamina() * EXHAUST_UNTIL:
+		exhausted = false
 
 
 # ---------------------------------------------------------------- actions
@@ -168,17 +179,25 @@ func tick(delta: float, resting: bool = false) -> void:
 func use_stamina(amount: float) -> bool:
 	if stamina < amount:
 		return false
-	stamina = maxf(0.0, stamina - amount * (Darkness.STAMINA_MULT if in_dark else 1.0))
-	_since_stamina = 0.0
+	spend_stamina(amount * (Darkness.STAMINA_MULT if in_dark else 1.0))
 	return true
+
+
+## Takes stamina away (a swing, a block, a parry). Hitting empty makes you Exhausted (F1103).
+func spend_stamina(amount: float) -> void:
+	if amount <= 0.0:
+		return
+	stamina = maxf(0.0, stamina - amount)
+	_since_stamina = 0.0
+	if stamina <= 0.5:
+		exhausted = true
 
 
 ## Drains stamina for something you keep doing (running). False = ran out.
 func drain_stamina(per_second: float, delta: float) -> bool:
 	if stamina <= 0.0:
 		return false
-	stamina = maxf(0.0, stamina - per_second * delta * (Darkness.STAMINA_MULT if in_dark else 1.0))
-	_since_stamina = 0.0
+	spend_stamina(per_second * delta * (Darkness.STAMINA_MULT if in_dark else 1.0))
 	return true
 
 

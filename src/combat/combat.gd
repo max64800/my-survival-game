@@ -192,6 +192,14 @@ static func stun_value(w: String, heavy: bool, tier: int, combo_step: int = 0) -
 	return base * TIER_DAMAGE[clampi(tier, 0, 4)] * cm * STUN_FACTOR.get(wd.type, 1.0)
 
 
+## F1103 (owner, Dec 2: "anytime that you parry, it takes part of your stamina"): a parry costs this much stamina,
+## a shield parry a bit less. It never breaks your guard (MonsterManager).
+const PARRY_STAMINA := 14.0
+const PARRY_STAMINA_SHIELD := 10.0
+## F1105 (owner, Dec 2): a bolt, slag lump or thrown thing caught on the shield does very little: this share of it.
+const SHIELD_RANGED_SHARE := 0.1
+
+
 ## Judging a defense at the moment a hit lands (doc 2.4).
 ## pressed_ago = seconds since block was pressed (-1 = not holding block).
 ## Returns {result: "parry"|"block"|"hit", damage, stamina, stun}.
@@ -201,7 +209,8 @@ static func defend(hit: float, pressed_ago: float, holding: bool, w: String, has
 	var parry_ms: float = (WEAPONS.shield.parry_ms if has_shield else WEAPONS.get(w, WEAPONS.fists).parry_ms) * bonus.get("parry_mult", 1.0)
 	var in_window := pressed_ago >= 0.0 and pressed_ago * 1000.0 <= parry_ms
 	if holding and in_window and (has_shield or not crushing):
-		return {result = "parry", damage = 0.0, stamina = 0.0, stun = STUN_SHIELD_PARRY if has_shield else STUN_WEAPON_PARRY}
+		return {result = "parry", damage = 0.0, stamina = PARRY_STAMINA_SHIELD if has_shield else PARRY_STAMINA,
+			stun = STUN_SHIELD_PARRY if has_shield else STUN_WEAPON_PARRY}
 	if holding:
 		var reduction: float = SHIELD_BLOCK[clampi(tier, 0, 4)] if has_shield else WEAPONS.get(w, WEAPONS.fists).block
 		reduction = minf(0.9, reduction + bonus.get("block", 0.0))  # block reduction caps at 90%

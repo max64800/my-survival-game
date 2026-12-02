@@ -330,14 +330,11 @@ func test_the_chain_hoist() -> void:
 	await tree.physics_frame
 	check(_blocked(db, bottom + Vector3.UP * 0.1), "it is solid (you stand on it)")
 	r.player.global_position = bottom + Vector3(1.0, 0.3, -0.5)
-	for i in 5:
-		db._host_lift(lift, r.auth, 0.1)
-	check(not bool(db.lift_state(lift).get("up", false)), "half a second on it: still waiting")
-	for i in 6:
-		db._host_lift(lift, r.auth, 0.1)
+	db._host_lift(lift, r.auth, 0.1)
 	var st := db.lift_state(lift)
-	check(bool(st.get("up", false)), "a second on it: it goes up")
-	st["at"] = Time.get_unix_time_from_system() - DungeonBuild.LIFT_TIME - 0.5  # (as if it rose a while ago)
+	# (F1096: someone by the shaft starts it, and it goes round by itself from then on)
+	check(bool(st.get("loop", false)), "someone by it: it starts going round by itself")
+	st["at"] = Time.get_unix_time_from_system() - DungeonBuild.LIFT_WAIT - DungeonBuild.LIFT_TIME - 0.3  # (as if it rose a while ago)
 	await tree.physics_frame
 	await tree.physics_frame
 	var top := DungeonMap.to_world(d, Vector3(50.0, 0.0, 86.0))
@@ -388,9 +385,9 @@ func test_the_new_traps_are_placed() -> void:
 	var r := _rig()
 	var db: DungeonBuild = r.db
 	var d: Dictionary = r.d
-	for want in [["trap_swing_anvil_side", 4, "gatehouse_tunnel"], ["trap_pendulum_blade", 3, "bridge_of_chains"],
+	for want in [["trap_swing_anvil", 3, "gatehouse_tunnel"], ["trap_pendulum_blade", 3, "bridge_of_chains"],
 			["trap_spiked_flail", 1, "belt_walk"], ["trap_tipping_brazier", 3, "furnace_undercroft"],
-			["trap_plank_drop", 1, "molten_hall"], ["trap_push_wall_brick", 2, "gear_walk"]]:
+			["trap_plank_drop", 1, "molten_hall"], ["trap_push_wall_brick", 7, "gear_walk"]]:
 		var ids := _all(db, want[0])
 		check_eq(ids.size(), want[1], "%d %s" % [want[1], want[0]])
 		for id in ids:
@@ -435,12 +432,25 @@ func _swing_hits_and_drops(model: String) -> void:
 
 
 func test_the_swinging_anvils() -> void:
-	_swing_hits_and_drops("trap_swing_anvil_side")
+	_swing_hits_and_drops("trap_swing_anvil")
 	var r := _rig()
 	var db: DungeonBuild = r.db
-	for id in _all(db, "trap_swing_anvil_side"):
-		var q := DungeonMap.to_local(r.d, db.mine.ball_at(db.things[id], 0.0))
+	for id in _all(db, "trap_swing_anvil"):
+		var th: Dictionary = db.things[id]
+		var q := DungeonMap.to_local(r.d, db.mine.ball_at(th, 0.0))
 		check(q.y > 0.7 and q.y < 1.7, "an anvil swings chest high in the tunnel (%.2f)" % q.y)
+		# F1077 2nd round (owner, Dec 2): across the tunnel (not along it), never into a wall or the next room
+		var a := DungeonMap.to_local(r.d, db.mine.ball_at(th, float(th.sw.max)))
+		var b := DungeonMap.to_local(r.d, db.mine.ball_at(th, -float(th.sw.max)))
+		check(absf(a.z - b.z) < 0.05 and absf(a.x - b.x) > 1.5, "it swings across the tunnel (x %.1f to %.1f)" % [b.x, a.x])
+		check(minf(a.x, b.x) - 0.75 > 58.0 and maxf(a.x, b.x) + 0.75 < 62.0, "the anvil stays inside the tunnel's walls")
+		check(q.z - 2.0 > 56.0 and q.z + 2.0 < 70.0, "its girder stays inside the tunnel (z %.1f)" % q.z)
+		var hug_w := DungeonMap.to_world(r.d, Vector3(58.6, 1.15, q.z))
+		var hug_e := DungeonMap.to_world(r.d, Vector3(61.4, 1.15, q.z))
+		var max_deg := float(th.sw.max)
+		check((db.mine.swing_touches(th, max_deg, hug_w, 0.35) or db.mine.swing_touches(th, -max_deg, hug_w, 0.35))
+			and (db.mine.swing_touches(th, max_deg, hug_e, 0.35) or db.mine.swing_touches(th, -max_deg, hug_e, 0.35)),
+			"hugging either wall doesn't get you past: you must time it")
 	r.root.free()
 
 
@@ -481,7 +491,7 @@ func test_the_spiked_flail() -> void:
 	r.root.free()
 
 
-## Walk under a brazier: it creaks, then tips its coals in front of it; the coals burn a while, then go cold.
+## Walk under a brazier: it creaks, then tips its coals in front of it; the coals stay hot and cover a wide patch.
 func test_the_tipping_brazier() -> void:
 	var r := _rig()
 	var db: DungeonBuild = r.db
@@ -505,7 +515,12 @@ func test_the_tipping_brazier() -> void:
 	ps.vitals.health = hp0
 	db.mine.step(MineTraps.BRAZIER_BURN + 1.0)
 	db.mine.host_check(r.auth, 1, spill, 0.1)
-	check_eq(ps.vitals.health, hp0, "cold coals hurt nobody")
+	check(ps.vitals.health < hp0, "F1098: the coals stay hot as long as you are in the dungeon")
+	ps.vitals.health = hp0
+	var wide := spill + Vector3(MineTraps.BRAZIER_SPILL_R * 2.2, 0, 0)
+	db.mine.step(1.1)
+	db.mine.host_check(r.auth, 1, wide, 0.1)
+	check(ps.vitals.health < hp0, "F1098: they cover a much bigger patch (%.1f m out)" % (MineTraps.BRAZIER_SPILL_R * 2.2))
 	var other: int = _all(db, "trap_tipping_brazier")[1]
 	db.request_hit(1, other, true)
 	check(db.is_broken(other), "a bolt tips one early")
@@ -650,9 +665,12 @@ func test_the_wrecked_look() -> void:
 	check_eq(anvil.size(), 1, "one giant anvil")
 	if anvil.size() == 1:
 		check(Vector2(anvil[0].pos[0], anvil[0].pos[2]).distance_to(Vector2(60, 45)) < 1.5, "in the hall's middle: %s" % [anvil[0].pos])
-	var up: Array = plan.creatures.filter(func(c): return String(c.kind) == "slag_thrower" and float(c.pos[1]) > 2.4 \
-			and Vector2(c.pos[0], c.pos[2]).distance_to(Vector2(60, 45)) < 6.0)
-	check_eq(up.size(), 2, "two Slag Throwers up on the anvil")
+	# F1080 (owner, Dec 2 2nd round: "they throw ember through the big anvil"): the Slag Throwers stand on the floor,
+	# well off the anvil.
+	var throwers: Array = plan.creatures.filter(func(c): return String(c.kind) == "slag_thrower" 			and Vector2(c.pos[0], c.pos[2]).distance_to(Vector2(60, 45)) < 15.0)
+	check_eq(throwers.size(), 2, "two Slag Throwers in the anvil hall")
+	for c in throwers:
+		check(float(c.pos[1]) < 0.5 and Vector2(c.pos[0], c.pos[2]).distance_to(Vector2(59.5, 45.5)) > 7.0, "on the floor, off the anvil: %s" % [c.pos])
 	for g in ["hw_giant_gear_sunk", "hw_giant_gear_leaning", "hw_giant_gear_fallen", "hw_trip_hammer", "hw_jammed_hammer"]:
 		check_eq(of.call(g).size(), 1, "the %s" % g)
 	var kinds := {}

@@ -272,8 +272,9 @@ def wall_piece(x, y, z, rot, top_row=False, g=""):
 
 # The dart wall: the Slag Cellar's north wall at x 80-82 (a tripwire runs south across the cellar from its hole).
 DART = {("slag_cellar", "n", 14, 81.0)}
-# The push walls: the Gear Walk's west wall (z 30-32, 34-36) shoves you east into the gear trough.
-PUSH = {("gear_walk", "w", 22, 31.0), ("gear_walk", "w", 22, 35.0)}
+# The push walls: the Gear Walk's whole west wall (F1081, owner Dec 2: "pistons all along the walls") shoves you east
+# into the gear trough. The walk is one tile wide (x 24-26), so there's no dodging them.
+PUSH = {("gear_walk", "w", 24, z) for z in (27.0, 29.0, 31.0, 33.0, 35.0, 37.0, 39.0)}
 torch_every = {}
 for g, side, line, along, rot, key in rock_edges:
 	x, z = wall_pos(rot, line, along)
@@ -324,7 +325,8 @@ SPECIAL_J = {("oil_store", "oil_vault"): "cracked", ("gearmasters_loft", "loft_d
 	("master_door", "masterwork_hall"): "hand_door", ("great_anvil_hall", "lock_gate"): "locked",
 	("smelt_door", "smelters_hall"): "portcullis", ("masterwork_treasury", "treasury_gate"): "treasury",
 	("hoist_top", "works_gate"): "gate", ("gear_trough", "gear_walk"): "trough",
-	("furnace_undercroft", "under_stair"): "open", ("gear_landing", "gearworks"): "open", ("antechamber", "ore_stair"): "open"}
+	("furnace_undercroft", "under_stair"): "open",
+	("belt_walk", "gear_walk"): "narrow", ("gear_walk", "gearworks"): "narrow", ("gear_landing", "gearworks"): "open", ("antechamber", "ore_stair"): "open"}
 GATE_LEVER = None
 for (a, b, along_z, line, lvl), j in junctions.items():
 	spots = sorted(j["spots"])
@@ -337,6 +339,14 @@ for (a, b, along_z, line, lvl), j in junctions.items():
 	def p(al):
 		return wall_pos(rot, line, al)
 	if kind == "open":
+		continue
+	if kind == "narrow":   # (F1081: the one-tile Gear Walk's ends: open the walk's whole width, wall above its ceiling)
+		x, z = p(mid)
+		top = j["top"]
+		if top - y > 4.5:
+			piece("half_wall", x, y + 4.0, z, rot)
+		for wy in range(int(y + 5.0), int(top), 2):
+			piece("wall", x, float(wy), z, rot)
 		continue
 	if kind == "trough":   # (a 1 m brick lip under the walk's edge; over the trough, a half wall up to the walk's ceiling)
 		for al in spots:
@@ -415,8 +425,13 @@ COLUMNS = []   # (x, z, level): pillars, kept clear by the decor and the junk (n
 # (A bolt in a chain drops its anvil for good.)
 # F1077 (owner, Dec 2): not in one straight line: each hangs off to one side, the next to the other, so you weave
 # between them (no walking past along one wall).
-for x, z, ph in ((59.0, 58.6, 0.0), (61.0, 62.0, 1.1), (59.0, 65.4, 2.3), (61.0, 68.6, 0.6)):
-	prop("dungeon/trap_swing_anvil_side.glb", x, F, z, 0.0 if x < 60.0 else 180.0, role="trap", phase=ph,
+# F1077 2nd round (owner, Dec 2: "now they're all on the sides, I don't need to dodge them; they clip into the other
+# room"): they swung ALONG the tunnel, so the middle stayed free and they poked out of both ends. Now three hang in
+# the middle and swing ACROSS it (yaw 90; their girders run along the ceiling, end to end, inside the tunnel), only
+# 20 degrees each way so the anvil never goes into a wall: at the far side of its swing it still reaches the wall
+# you hug, so you must time each one (out of step).
+for z, ph in ((58.25, 0.0), (62.4, 1.2), (66.55, 2.3)):
+	prop("dungeon/trap_swing_anvil.glb", 60.0, F, z, 90.0, role="trap", phase=ph, max=20.0,
 		label="Swinging anvil (shoot its chain)" if ph == 0.0 else "")
 
 # 2 Yard: Bone Rots among the old carts; bear jaws in the dust.
@@ -442,8 +457,11 @@ ANVIL_TOP = {"heel": (-2.6, 2.5), "horn": (2.0, 2.33)}   # (x from the anvil's m
 prop("decor/hw_giant_anvil.glb", ANVIL[0], 0.25, ANVIL[1], 0.0, label="The broken giant anvil")
 for x, z, yaw in [(54.0, 40.0, 30.0), (66.0, 40.0, 210.0), (60.0, 51.0, 180.0)]:
 	creature("lost_miner", x, z, yaw)
-for half, yaw in (("heel", 160.0), ("horn", 200.0)):
-	creature("slag_thrower", ANVIL[0] + ANVIL_TOP[half][0], ANVIL[1] - 0.3, yaw, up=0.25 + ANVIL_TOP[half][1])
+# F1080 (owner, Dec 2 2nd round: "they throw ember through the big anvil, and some of them are in the big anvil"):
+# off the anvil, onto the floor in the hall's two south corners, either side of the way in: open floor between them
+# and you, nothing to throw through.
+for x, z, yaw in ((50.6, 53.6, 135.0), (65.2, 54.2, 225.0)):
+	creature("slag_thrower", x, z, yaw)
 
 # The King's Guards (F985, owner Nov 30): old armour on display, standing still until you come close. Two flank the
 # round gate to the Press Hall (gate: x 58-62 on the north wall), facing into the hall, off the way through.
@@ -505,9 +523,9 @@ chest("chest_small", 7.0, 46.0, 90.0, "The oil vault's chest (always)", True, "v
 
 # 10 Gearmaster's Loft: the Gearmaster (the Gear Key on him).
 creature("gearmaster", 39.0, 16.0, 270.0, floor=UP)
-# F1083 (owner, Dec 2): 2 King's Guards with him, one each side, between him and the round door.
+# F1083 (owner, Dec 2): a King's Guard with him. F1104 (owner, Dec 2 2nd round: "the hardest boss ever"): only one
+# (was one each side).
 creature("kings_guard_1", 36.0, 12.6, 270.0, floor=UP)
-creature("kings_guard_2", 36.0, 19.4, 270.0, floor=UP)
 
 # The undercroft (level 2). 14 Furnace Undercroft: Drifting Shades among the cold furnaces.
 # F1085 (owner, Dec 2: "ghosts are hard to beat"): 2 Drifting Shades + the King's Guard (was 3 + 1).
@@ -631,7 +649,7 @@ DECOR = [
 	("hw_giant_gear_sunk", "great_anvil_hall", decor.mid(_d("hw_giant_gear_sunk"), 68.8, 53.0, 200.0)),
 	# 8 Gearworks (x 20-32, z 40-52, up): the leaning giant gear on the south wall, the fallen one flat on the floor beside
 	# it, the gear train in the south-west corner, the signal levers by the way in from the Gear Walk.
-	("hw_giant_gear_leaning", "gearworks", W(_d("hw_giant_gear_leaning"), "s", 52, 25.0)),
+	("hw_giant_gear_leaning", "gearworks", W(_d("hw_giant_gear_leaning"), "s", 52, 24.4)),
 	("hw_giant_gear_fallen", "gearworks", decor.mid(_d("hw_giant_gear_fallen"), 28.8, 49.2, 15.0)),
 	("hw_gear_train", "gearworks", decor.corner(_d("hw_gear_train"), "s", 52, "w", 20)),
 	("hw_signal_lever_wall", "gearworks", W(_d("hw_signal_lever_wall"), "n", 40, 27.4), 0.2),

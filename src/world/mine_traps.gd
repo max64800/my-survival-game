@@ -156,16 +156,22 @@ const BRAZIER_TIP_FAST := 0.2
 const BRAZIER_BACK := 1.6     ## a "hot" one: seconds after spilling before it swings back up (it takes 1.2 s)
 
 
+## F1098 (owner, Dec 2, Hammerfall 2nd round: "the bowl goes back to its place, the embers' area a lot larger, they
+## stay until you leave the dungeon"): F1054's quick, hot, swing-back bowl is now every bowl's way (it was Emberdeep's
+## only), and the coals land at least BRAZIER_SPREAD_MIN x wider.
+const BRAZIER_SPREAD_MIN := 2.5
+
+
 static func brazier_wait(th: Dictionary) -> float:
-	return float((th.get("prop", {}) as Dictionary).get("wait", BRAZIER_WAIT))
+	return float((th.get("prop", {}) as Dictionary).get("wait", 0.3))
 
 
 static func brazier_spread(th: Dictionary) -> float:
-	return float((th.get("prop", {}) as Dictionary).get("spread", 1.0))
+	return maxf(BRAZIER_SPREAD_MIN, float((th.get("prop", {}) as Dictionary).get("spread", 1.0)))
 
 
 static func brazier_hot(th: Dictionary) -> bool:
-	return bool((th.get("prop", {}) as Dictionary).get("hot", false))
+	return bool((th.get("prop", {}) as Dictionary).get("hot", true))
 ## The Vigil's toppling wall (F980): a cracked brick wall leaning out over the Cells Way. Step in front of it and it
 ## creaks and sheds dust for TOPPLE_WAIT s, then falls flat across the corridor round its bottom front edge.
 const TOPPLE_PIN := Vector3(0.0, 0.0, 0.143)  ## its hinge, in the model (dungeon_orrin.py TOPPLE_FRONT)
@@ -302,6 +308,9 @@ func setup(id: int) -> void:
 				th.swing_rest = (th.swing as Node3D).transform
 			th.last_sign = 0.0
 			th.sw = SWINGS[String(th.model)]
+			if (th.prop as Dictionary).has("max"):  # F1077: a prop can swing less far than its model's usual (a narrow tunnel)
+				th.sw = (th.sw as Dictionary).duplicate()
+				th.sw.max = float(th.prop.max)
 			th.phase = float(th.prop.get("phase", 0.0))
 			if th.swing and (th.sw as Dictionary).has("shoot"):  # its chain, swinging with it, can be shot
 				_shoot_box(th.swing as Node3D, id, th.sw.shoot[0], th.sw.shoot[1])

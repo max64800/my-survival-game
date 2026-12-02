@@ -1426,6 +1426,9 @@ func _process(delta: float) -> void:
 		_update_ghost_bar(v)
 		_bars.stamina.max_value = v.max_stamina()
 		_bars.stamina.value = v.stamina
+		# F1103: Exhausted (ran dry): the bar goes a dull, slowly throbbing red-grey until it is half full again
+		var tired_pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006)
+		_bars.stamina.self_modulate = Color(0.75, 0.42, 0.38).lerp(Color(0.5, 0.4, 0.4), tired_pulse) if v.exhausted else Color.WHITE
 		_show_carry(_local_dwarf())
 		var fighter := _local_dwarf()
 		var sm: StunMeter = fighter.fight.stun_meter if fighter != null and fighter.fight != null else null
@@ -1438,6 +1441,8 @@ func _process(delta: float) -> void:
 		_food_slots.show_buffs(v)
 		if v.in_dark:
 			buffs.append("In the dark: no healing, tiring")  # F293
+		if v.exhausted:
+			buffs.append("Exhausted: stamina comes back slowly")  # F1103
 		if v.cozy_time > 0.0:
 			buffs.append("Cozy (comfort %d) %d:%02d" % [v.cozy_points, int(v.cozy_time) / 60, int(v.cozy_time) % 60])
 		var slots: Array = ps.progress.ability_slots()

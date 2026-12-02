@@ -454,12 +454,12 @@ static var LIST := {
 				follow = {tell = 0.9, damage = 22, knockdown = true, knock = 3.5}}}},
 			{name = "Hammer Chop", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 22, type = "blunt", reach = 2.8, parry = "any", knock = 2.5, rest = 5.0},
 			{name = "Hammerfall", anim = "2H_Melee_Attack_Chop", warn_sound = "beetle_rumble", tell = 1.7, damage = 24, type = "blunt", reach = 16.0, min_reach = 4.0, parry = "any",
-				knockdown = true, knock = 3.0, rest = 11.0, leap = 0.6, shock = 12.0, shock_damage = 14, shocks = 3, shock_gap = 0.75, shock_buildup = {burn = 30.0},
-				stones = 5, stone_damage = 15, daze_after = 3.0},  # (leap: s in the air)
+				knockdown = true, knock = 3.0, rest = 11.0, leap = 0.6, shock = 12.0, shock_damage = 14, shocks = 3, shock_gap = 0.75, shock_buildup = {burn = 50.0},
+				stones = 5, stone_damage = 15, daze_after = 3.0},  # (leap: s in the air; shock_buildup: 2 rings = burning, F1112)
 			# His rage (F1094, owner Dec 2: "he keeps slamming the floor and you must time every jump"): under half health he
 			# slams 5 times in an uneven beat; each slam sends a burning shock ring out (MonsterManager.rage_slam).
 			{name = "Rage Slams", anim = "2H_Melee_Attack_Chop", warn_sound = "beetle_rumble", tell = 1.1, damage = 12, type = "blunt", reach = 8.0, parry = "any",
-				rage_only = true, rest = 12.0, slam = 10.0, knock = 2.0, buildup = {burn = 25.0},
+				rage_only = true, rest = 12.0, slam = 10.0, knock = 2.0, buildup = {burn = 50.0},
 				follow = {tell = 0.8, warn_sound = null, follow = {tell = 1.2, follow = {tell = 0.7, follow = {tell = 1.0, damage = 16}}}}}],
 		drops = []},
 }

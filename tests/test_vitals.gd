@@ -89,6 +89,30 @@ func test_stamina_spend_and_regen() -> void:
 	check(v.stamina > 40.0, "regen after 0.8 s")
 
 
+## F1103 (owner, Dec 2): run dry and you are Exhausted: stamina waits 2 s, then fills slowly until half full.
+func test_running_dry_makes_you_exhausted() -> void:
+	var v := Vitals.new()
+	check(v.use_stamina(100.0), "spend it all")
+	check(v.exhausted, "exhausted at 0")
+	v.tick(1.5)
+	check_eq(v.stamina, 0.0, "nothing back after 1.5 s (a normal wait is 0.8 s)")
+	v.tick(1.0)
+	var slow := v.stamina
+	check(slow > 0.0 and slow < Vitals.STAMINA_REGEN * 0.5, "it fills slowly: %.1f" % slow)
+	for i in 60:
+		v.tick(0.25)
+	check(not v.exhausted, "no longer exhausted once half full")
+
+
+## F1103: a parry costs stamina now (a shield parry a bit less).
+func test_a_parry_costs_stamina() -> void:
+	var r := Combat.defend(20.0, 0.01, true, "sword", false, 0)
+	check_eq(r.result, "parry", "a parry")
+	check(r.stamina > 0.0, "it costs stamina")
+	var rs := Combat.defend(20.0, 0.01, true, "sword", true, 1)
+	check(rs.stamina > 0.0 and rs.stamina < r.stamina, "a shield parry costs less")
+
+
 func test_buff_food_raises_max_health() -> void:
 	var v := Vitals.new()
 	check(v.consume("dish_snail_stew"), "eat stew")

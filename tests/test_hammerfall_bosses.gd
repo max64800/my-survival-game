@@ -235,6 +235,8 @@ func test_hammerfall_and_his_look() -> void:
 	var hf := _attack("master_of_works", "Hammerfall")
 	check(hf.has("leap") and float(hf.get("tell", 0.0)) >= 1.4 and float(hf.get("tell", 9.0)) <= 1.8, "Hammerfall: a quick crouch, then a leap (%.1f s, F1094)" % float(hf.get("tell", 0.0)))
 	check(int(hf.get("shocks", 1)) == 3 and float(hf.get("shock_buildup", {}).get("burn", 0.0)) > 0.0, "3 shock rings per leap, and they burn (F1094)")
+	var ring_burn := float(hf.get("shock_buildup", {}).get("burn", 0.0))
+	check(ring_burn < Ailments.FULL and ring_burn * 2.0 >= Ailments.FULL, "two rings set you burning, one doesn't (F1112)")
 	check(float(hf.get("min_reach", 0.0)) >= 3.0 and float(hf.reach) >= 12.0, "he leaps at you from afar")
 	check(float(hf.get("shock", 0.0)) >= 8.0 and int(hf.get("stones", 0)) == 5, "a shock ring and 5 falling stones")
 	check_eq(float(hf.get("daze_after", 0.0)), 3.0, "then he is stuck 3 s")
@@ -316,6 +318,7 @@ func test_his_landing_ring_and_stones() -> void:
 	await tree.create_timer(0.8).timeout
 	mm._judge_incoming()
 	check(float(ps.vitals.health) < hp, "the shock ring caught you on the floor")
+	ps.vitals.ailments.clear()  # (two rings set you burning now, F1112: put it out so the burn doesn't count below)
 	hp = float(ps.vitals.health)
 	# A stone: its shadow shows first, then it hits whoever stays in it.
 	var stone := ring.duplicate()
