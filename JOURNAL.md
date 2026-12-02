@@ -19809,3 +19809,38 @@ The owner asked to fix the sliver of health that stays in the boss bar after the
 **Mistakes and hurdles (and fixes)**
 - Claude's review first called the Cinderhold seal item "missing"; it is a placeholder waiting for exactly this kind of quest item, so the plan uses it (the King's Seal).
 - Facts about other games were from memory (approximate); said so to the owner.
+
+
+## Dec 2, 2026: Zone 1 quest step 1: the Homing Stone and the quest journal (F1132, F1128)
+
+**What we did**
+- **F1132 Homing Stone.** The Gem Bench has a new button: any 3 Rough gems make a Homing Stone. It takes the gems you
+  have the most of first, and Cut gems never count. Right-click it and you glow blue (everyone sees the glow) for 5 s.
+  If you walk more than a step or get hit, it stops and you keep the stone. Then you're at your bed, or at the world
+  start if you have no bed. In co-op only you go. The icon is from ChatGPT (a little house with a round door on a
+  blue-grey stone). All 4 ideas are in `journey/icons/homing_stone_1..4.png`. Test: `test_homing_stone.gd`.
+- **F1128 the quest "The Lost King".**
+  - Its steps are saved in the world save and shared by the group. They only go forward:
+    1. find the lost king
+    2. open Cinderhold Foundry
+    3. free the Iron King
+    4. bring him home
+  - Each new step shows the big place-name card plus a card on the left.
+  - The journal (J) has two new tabs next to Notes:
+    - **Quest**: the step now, the steps done, and the king's pages.
+    - **Creatures**: each creature that spotted you, with its attacks and how to beat it. The tips are made from the
+      creature's own numbers, such as its best weapon, attacks that only a shield stops, poison, and a shield in front.
+  - The creatures you've met are saved per player.
+  - Until the Kingdom Door (F1129) is built, the quest starts by itself 4 s into a real game.
+  - Test: `test_quest.gd`.
+
+**Mistakes and hurdles (and fixes)**
+- The ChatGPT upload failed on the first try. I clicked the "Add files" button itself, but the file box is the
+  "Add photos & files" item inside its menu.
+- The tool that cuts the picture out (rembg) isn't in the normal Python. It is in the 3D helper's own Python
+  (`ai3d/venv-web`).
+- `git pull` wouldn't run because other chats had unsaved changes in the folder. Pushing still worked, and we never
+  stash other chats' work.
+- In the game, a monster's hit lands on the player's own computer, not the host's. So the Homing Stone listens for
+  hits on your own dwarf, and that tells the host to cancel. A hit from the host's side (falling rock) cancels it too.
+- `test_authority` fails on `craft_2.ogg` because another chat deleted that sound. My change didn't cause it.
