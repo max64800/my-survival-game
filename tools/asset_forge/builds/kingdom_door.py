@@ -45,7 +45,9 @@ R = 3.65
 CZ = 3.3  # door centre above the landing
 ZC = Z0 + CZ
 RING = 1.1  # how far the arch stones reach out from the door
-WALL_W, WALL_H, WALL_D = 15.6, 11.5, 1.4
+WALL_W, WALL_H, WALL_D = 15.6, 11.5, 2.3
+DOOR_T = 1.1  # the door wheel's thickness (owner Dec 2: 0.36 m 'looks like a pancake')
+PUSH = 0.56  # how far the wheel pushes back before it rolls
 LAND_Y = -2.6  # the landing's front edge
 STEPS, RISE, TREAD = 7, 0.2, 0.45
 STAIR_W = 7.3
@@ -274,10 +276,10 @@ def kd_kingdom_door():
 	hole = [(math.cos(2 * math.pi * k / 64) * (R + 0.03), ZC + math.sin(2 * math.pi * k / 64) * (R + 0.03)) for k in range(64)]
 	slot = [(ROLL + math.cos(math.pi * (k / 24 - 0.5)) * (R + 0.08), ZC + math.sin(math.pi * (k / 24 - 0.5)) * (R + 0.08)) for k in range(25)]
 	slot += [(math.cos(math.pi * (k / 24 + 0.5)) * (R + 0.08), ZC + math.sin(math.pi * (k / 24 + 0.5)) * (R + 0.08)) for k in range(25)]
-	cuts = [prism(hole, -0.05, 0.42, GROOVE())]
-	# the slot is deep enough for the whole wheel with its carvings (they stand 0.16 m proud: it pushes back 0.56 m first).
+	cuts = [prism(hole, -0.05, 0.75, GROOVE())]  # deep: the wheel's thick edge shows in the opening
+	# the slot is deep enough for the whole wheel with its carvings (they stand 0.16 m proud: it pushes back PUSH first).
 	# Past the gate's right edge the slot goes on inside the cave rock (the game keeps rock there), no block of its own.
-	cuts.append(prism(slot, 0.38, 1.12, GROOVE()))
+	cuts.append(prism(slot, 0.38, 0.14 + DOOR_T + PUSH + 0.08, GROOVE()))
 	for c, z in enumerate([Z0 + 1.15 * i for i in range(1, 8)]):
 		dz = z - ZC
 		xa = math.sqrt(max(0.0, (R + RING + 0.1) ** 2 - dz * dz)) + 0.05 if abs(dz) < R + RING + 0.1 else 0.0
@@ -344,12 +346,17 @@ def kd_door_wheel():
 	right into the slot in the wall. Built where it sits in the gate (save keeps the gate's origin); its middle is at
 	x 0, z ZC, its front face y 0.14."""
 	dy = 0.14
-	disc = kit.cylinder(R - 0.02, 0.36, (0, dy + 0.18, ZC), MS("c"), rot=(90, 0, 0), verts=72, bevel=0.0)
+	disc = kit.cylinder(R - 0.02, DOOR_T, (0, dy + DOOR_T / 2, ZC), MS("c"), rot=(90, 0, 0), verts=72, bevel=0.0)
 	cuts = []
 	for k in range(8):  # the door is laid of great wedge stones
 		a = 2 * math.pi * k / 8
 		cuts += gline([(math.cos(a) * 1.85, ZC + math.sin(a) * 1.85), (math.cos(a) * (R - 0.45), ZC + math.sin(a) * (R - 0.45))], 0.035, dy, 0.03)
 	carve(disc, cuts)
+	for t in (0.3, 0.72):  # two copper tyres round its thick edge, riveted (they stay inside the opening's 3 cm gap)
+		kit.cylinder(R + 0.01, 0.13, (0, dy + DOOR_T * t, ZC), CUB(), rot=(90, 0, 0), verts=72, bevel=0.01)
+		for k in range(24):
+			a = 2 * math.pi * k / 24
+			kit.rivet((math.cos(a) * (R + 0.015), dy + DOOR_T * t, ZC + math.sin(a) * (R + 0.015)), CUO(), r=0.035)
 	# the copper rim with square brackets round it
 	for k in range(40):
 		a0, a1 = 2 * math.pi * k / 40, 2 * math.pi * (k + 1) / 40
