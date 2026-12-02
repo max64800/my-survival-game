@@ -1045,6 +1045,27 @@ def shaft_collar(hole=2.0):
 		S.peg(x, 1.05, -o - 0.02 + 0.07, "z")
 
 
+SHAFT_RING_H = 3.0  # (MineshaftField.RING_EVERY: the rings stack every 3 m up a ladder shaft)
+
+
+def shaft_ring(hole=2.0, h=SHAFT_RING_H):
+	"""One 3 m set of timbering inside a 2 x 2 m ladder shaft (owner, Dec 2, F1121: "posts and beams round the tall
+	ladders as they go up"): four hewn corner posts in the shaft's corners, and at the top three beams pegged between
+	them (+x, -x, +z sides), half set into the rock wall. The ladder's side (-z) has no beam, so the ladder stays free.
+	Sets stack: each post stops 2 cm short of the next set's post (it reads as a joint; no two ends in one place)."""
+	c = hole / 2 - 0.2  # the posts' middles (0.2 m in from the corner, 0.12 m thick each way)
+	beam_y = h - 0.2
+	for x in (-c, c):
+		for z in (-c, c):
+			S.hewn((x, 0.02, z), (x + J(0.01), h - 0.02, z + J(0.01)), 0.12)
+	for x in (-c, c):  # the side beams, along z, butted into the posts (2 cm into each)
+		S.hewn((x + (0.05 if x > 0 else -0.05), beam_y, -c + 0.1), (x + (0.05 if x > 0 else -0.05) + J(0.01), beam_y + J(0.01), c - 0.1), 0.1)
+		S.peg(x + (0.17 if x > 0 else -0.17), beam_y, c - 0.18, "x", 1 if x > 0 else -1)
+	S.hewn((-c + 0.1, beam_y - 0.04, c + 0.05), (c - 0.1, beam_y - 0.04 + J(0.01), c + 0.05 + J(0.01)), 0.1)  # the back beam
+	for x in (-c + 0.18, c - 0.18):
+		S.peg(x, beam_y - 0.04, c + 0.17, "z")
+
+
 # The rope slide down from the Top Hall's winch house to Base Camp (owner, Nov 21: "a way to get down that rope back to
 # the first level"). Origin = the foot of the top post. Its numbers are the dungeon's (tools/dungeons/make_mossprop.py
 # SLIDE_TOP / SLIDE_BOT): the rope runs along +z (the dungeon turns it with yaw) and drops TOP_Y - BOT_Y.
@@ -1120,7 +1141,7 @@ BUILDS = {"wall_broken": wall_broken, "recipe_stand": recipe_stand, "recipe_scro
 	"wall_cracked": wall_cracked, "wall_old": wall_old, "floor_old": floor_old,
 	"floor_loose_stone": floor_loose_stone, "gate_round": gate_round, "lever": lever, "lift_post": lift_post, "railing_broken": railing_broken,
 	"bridge_plank": bridge, "bridge_plank_broken": lambda: bridge(True), "bridge_plank_gap": lambda: bridge(gap=True), "bridge_ropes": lambda: bridge(bare=True), "bridge_ropes_3m": lambda: bridge(bare=True, half=1.494), "dungeon_entrance": entrance,
-	"mine_frame": mine_frame, "mine_frame_cracked": mine_frame_cracked, "mine_frame_fallen": mine_frame_fallen, "shaft_collar": shaft_collar,
+	"mine_frame": mine_frame, "mine_frame_cracked": mine_frame_cracked, "mine_frame_fallen": mine_frame_fallen, "shaft_collar": shaft_collar, "shaft_ring": shaft_ring,
 	"door_loot": loot_door, "prop_old": prop_old, "brace_old": brace_old, "beam_old": beam_old, "rope_slide": rope_slide, "chain_hanging": chain_hanging, "trap_dart_plate": dart_plate, "trap_dart_wall": dart_wall, "trap_floor_break": floor_break, "trap_crusher": crusher}
 
 if __name__ == "__main__":
@@ -1135,7 +1156,7 @@ if __name__ == "__main__":
 		else:
 			S.paint3()
 			if name in ("wall_old", "floor_old", "prop_old", "brace_old", "beam_old", "rope_slide", "mine_frame", "mine_frame_cracked",
-					"mine_frame_fallen", "shaft_collar"):
+					"mine_frame_fallen", "shaft_collar", "shaft_ring"):
 				age_paint()
 		parts = save_parts(name, groups)
 		pictures(name, parts)

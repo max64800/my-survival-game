@@ -16,6 +16,8 @@ const CRACKED := "dungeon/mine_frame_cracked.glb"
 const FALLEN := "dungeon/mine_frame_fallen.glb"
 const COLLAR := "dungeon/shaft_collar.glb"
 const LADDER := "build/ladder__plank_root.glb"
+const RING := "dungeon/shaft_ring.glb"  ## (F1121) a 3 m set of corner posts and beams, stacked up each ladder shaft
+const RING_EVERY := 3.0
 const JUNK := ["dungeon/junk_pickaxe_broken.glb", "dungeon/junk_shovel_bent.glb", "dungeon/junk_lantern.glb",
 	"decor/timber_stack.glb", "decor/pit_bucket.glb", "dungeon/junk_beam_snapped.glb", "decor/coal_pile_shovel.glb"]
 const LOOT := ["decor/hw_ingot_cart.glb", "decor/ef_coal_scuttle.glb"]
@@ -60,8 +62,35 @@ func ladder_at(pos: Vector3) -> bool:
 	return false
 
 
+const LADDER_OVER := 1.2  ## m the ladder stands over the top floor (F1121: was 2-4 m, into the ceiling)
+
+
+## How far (m) to set a shaft's ladder off its wall so no rock pokes through it (F1121): the cave's 1 m blocks round a
+## turned shaft's wall bulge in by up to half a block. 0 where the wall is clean.
+static func _ladder_inset(maker: CaveMaker, bottom: Vector3, top: Vector3, z: Vector3) -> float:
+	var side := Vector3.UP.cross(z)
+	var best := 0.0
+	var least := 1 << 30
+	for inset: float in [0.0, 0.15, 0.3, 0.45, 0.6]:
+		var base := bottom - z * (CaveMaker.SHAFT_HALF - 0.12 - inset)
+		var hits := 0
+		var y := 0.5
+		while y < top.y - bottom.y + LADDER_OVER:
+			for s: float in [-0.3, 0.0, 0.3]:
+				for dz: float in [-0.08, 0.08]:
+					if maker.sdf_at(base + Vector3.UP * y + side * s + z * dz) <= 0.0:
+						hits += 1
+			y += 0.5
+		if hits == 0:
+			return inset
+		if hits < least:
+			least = hits
+			best = inset
+	return best
+
+
 ## Where everything goes (no nodes; the tests read it). {runs: [{model: [Transform3D]}], loot: [[key, model, xform]],
-## ladders: [[foot, tall, [Transform3D], shaft bottom middle]], collars: [Transform3D]}
+## ladders: [[foot, tall, [Transform3D], shaft bottom middle]], collars: [Transform3D], rings: [Transform3D]}
 static func plan(maker: CaveMaker) -> Dictionary:
 	var runs: Array = []
 	var loot: Array = []
@@ -125,20 +154,35 @@ static func plan(maker: CaveMaker) -> Dictionary:
 		runs.append(out)
 	var lads: Array = []
 	var collars: Array = []
+	var rings: Array = []
 	for sh in maker.shafts:
 		var dir: Vector2 = sh.dir
 		var z := Vector3(dir.x, 0.0, dir.y)
 		var basis := Basis(Vector3.UP.cross(z), Vector3.UP, z)
 		var bottom: Vector3 = sh.bottom
 		var top: Vector3 = sh.top
-		var foot := bottom - z * (CaveMaker.SHAFT_HALF - 0.12)
-		var tall := ceilf((top.y - bottom.y + 2.0) / 2.0) * 2.0
+		# (F1121, owner Dec 2: "some go through the stone, one floats". The ladder now stands on the real floor below (a
+		# deep tunnel's floor can lie metres under the planned one), stops 1.2 m over the top floor (it stuck 2-4 m up,
+		# into the top tunnel's ceiling), and steps off the wall where the blocky rock bulges into the shaft.)
+		var inset := _ladder_inset(maker, bottom, top, z)
+		var foot := bottom - z * (CaveMaker.SHAFT_HALF - 0.12 - inset)
+		var fl := maker.find_floor(foot.x, foot.z, bottom.y + 1.5)
+		if fl != Vector3.INF and fl.y < foot.y and fl.y > foot.y - 8.0:
+			foot.y = fl.y
+		var n := ceili((top.y + LADDER_OVER - foot.y) / 2.0)
+		var low := Vector3(foot.x, top.y + LADDER_OVER - 2.0 * n, foot.z)  # (the lowest piece sinks into the floor)
 		var pieces: Array = []
-		for i in int(tall / 2.0):
-			pieces.append(Transform3D(basis, foot + Vector3.UP * 2.0 * i))
-		lads.append([foot, tall, pieces, bottom])
+		for i in n:
+			pieces.append(Transform3D(basis, low + Vector3.UP * 2.0 * i))
+		lads.append([foot, top.y - foot.y + 2.0, pieces, bottom])  # (you can climb on to 2 m over the top floor)
 		collars.append(Transform3D(basis, top))
-	return {runs = runs, loot = loot, ladders = lads, collars = collars}
+		# (F1121, owner: "posts and beams round the tall ladders as they go up": a timber set every 3 m, from the floor
+		# below to just under the top floor)
+		var ry := foot.y
+		while ry + RING_EVERY <= top.y + 0.1:
+			rings.append(Transform3D(basis, Vector3(bottom.x, ry, bottom.z)))
+			ry += RING_EVERY
+	return {runs = runs, loot = loot, ladders = lads, collars = collars, rings = rings}
 
 
 ## The floor under p in mineshaft piece k (INF: a hole, or a drop: no frame there). The soft blend between tunnel
@@ -214,6 +258,7 @@ func build(maker: CaveMaker, auth: GameAuthority = null) -> void:
 			_draw(String(model), out[model], body)
 	var collars: Array = p.collars
 	_draw(COLLAR, collars, body)
+	_draw(RING, p.rings, null)  # (no collision: the corner posts never snag you on the ladder)
 	for l in p.ladders:
 		ladders.append(l[0])
 		ladder_tall.append(float(l[1]))

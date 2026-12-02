@@ -27,7 +27,7 @@ func test_about_a_quarter_of_tunnels_are_mineshafts() -> void:
 				runs += 1
 		var share := float(runs) / maxf(1.0, float(m.passages_dug))
 		print("        seed %d: %d of %d tunnels are mineshafts (%.0f%%)" % [sd, runs, m.passages_dug, share * 100.0])
-		check(share > 0.17 and share < 0.4, "seed %d: about a quarter of tunnels are mineshafts (got %.2f)" % [sd, share])
+		check(share > 0.17 and share < 0.5, "seed %d: about a quarter (layout 21: about 42%%, F991) of tunnels are mineshafts (got %.2f)" % [sd, share])
 
 
 ## 2-4 ladder shafts per zone, each a real drop with air all the way down (a dwarf fits) and its ladder.
@@ -42,7 +42,7 @@ func test_ladder_shafts_fit_a_dwarf() -> void:
 		for sh in m.shafts:
 			var top: Vector3 = sh.top
 			var bot: Vector3 = sh.bottom
-			check(top.y - bot.y >= 7.0, "seed %d: shaft at %s drops at least 7 m" % [sd, top])
+			check(top.y - bot.y >= 6.0, "seed %d: shaft at %s drops at least 6 m" % [sd, top])
 			var y := bot.y + 0.5
 			var blocked := 0
 			while y < top.y + 1.2:
@@ -95,3 +95,40 @@ func test_in_mineshaft_knows_inside_from_outside() -> void:
 			outside += 1
 	check(inside >= m.mine_runs.size() * 0.8, "mineshaft middles count as inside (%d of %d)" % [inside, m.mine_runs.size()])
 	check(outside <= m.mine_runs.size() * 0.1, "6 m to the side is outside (%d of %d)" % [outside, m.mine_runs.size()])
+
+
+## F1121 (owner, Dec 2): "some ladders go way too high, some go through the stone, one floats and leads nowhere".
+## Every shaft drops 12 m at most, no two stand side by side, each ladder stands on the real floor, stops 1.2 m over the
+## top floor, has no rock through it, and timber sets (posts and beams) go up the shaft every 3 m.
+func test_ladders_stand_right_f1121() -> void:
+	for sd in SEEDS:
+		var m := _maker(sd)
+		if m == null or m.made_layout < 22:
+			return
+		var plan := MineshaftField.plan(m)
+		check(plan.rings.size() >= m.shafts.size() * 2, "seed %d: timber sets go up the shafts (%d)" % [sd, plan.rings.size()])
+		for i in m.shafts.size():
+			var sh: Dictionary = m.shafts[i]
+			var top: Vector3 = sh.top
+			check(top.y - (sh.bottom as Vector3).y <= CaveMaker.SHAFT_DROP_V22.y + 0.01, "seed %d: shaft at %s is 12 m or less" % [sd, top.round()])
+			for j in range(i + 1, m.shafts.size()):
+				var t2: Vector3 = m.shafts[j].top
+				check(Vector2(t2.x - top.x, t2.z - top.z).length() >= CaveMaker.SHAFT_APART * 0.5,
+					"seed %d: shafts at %s and %s are not side by side" % [sd, top.round(), t2.round()])
+			var lad: Array = plan.ladders[i]
+			var foot: Vector3 = lad[0]
+			var pcs: Array = lad[2]
+			var fl := m.find_floor(foot.x, foot.z, foot.y + 1.5)
+			check(absf(fl.y - foot.y) < 0.3, "seed %d: ladder at %s stands on the floor (foot %.2f, floor %.2f)" % [sd, top.round(), foot.y, fl.y])
+			var high: float = (pcs[pcs.size() - 1] as Transform3D).origin.y + 2.0
+			check(absf(high - top.y - MineshaftField.LADDER_OVER) < 0.01, "seed %d: ladder at %s stops 1.2 m over the top floor" % [sd, top.round()])
+			var d := Vector3((sh.dir as Vector2).x, 0.0, (sh.dir as Vector2).y)
+			var side := Vector3.UP.cross(d)
+			var rock := 0
+			var y := 0.6
+			while y < high - foot.y:
+				for s: float in [-0.3, 0.0, 0.3]:
+					if m.sdf_at(foot + Vector3.UP * y + side * s) <= 0.0:
+						rock += 1
+				y += 0.5
+			check(rock == 0, "seed %d: no rock through the ladder at %s (%d spots)" % [sd, top.round(), rock])

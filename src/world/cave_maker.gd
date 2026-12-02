@@ -20,7 +20,7 @@ extends RefCounted
 ##   1 = the first caves: 400 m areas (Mossy x -200…200, Jungle x 220…620), squashed balls and tubes.
 ##   2 = real-shaped caves: 800 m areas (Mossy x -400…400, Jungle x 420…1220), about 4x the rooms,
 ##       passages and halls shaped the way water shapes real caves (see "layout 2" below).
-const LAYOUT_LATEST := 21
+const LAYOUT_LATEST := 22
 ## What brand-new worlds get. Layout 2: the real-shaped caves (F211 step 1, OK'd by the owner Nov 17). Layout 3: the
 ## same plus tall/wide/joined caverns and cliff exits with ledge paths (F230, F231). Old saves keep the layout they were
 ## made with; robots can try older caves with "-- layout=1" or "-- layout=2". Layout 4: the same plus a huge first
@@ -54,7 +54,9 @@ const LAYOUT_LATEST := 21
 ## Layout 21: every cave can really be walked to and back (owner, Dec 1, F989: "I had to go through walls"): the cave
 ## walker (CaveWalk) walks the real floor and digs a sloped old mineshaft wherever a cave is cut off. Also more
 ## mineshafts and ladder shafts (F991) and a smoother floor along the old path (F990).
-const LAYOUT_DEFAULT := 21
+## Layout 22: ladder shafts are 6-12 m tall at most and never two side by side (owner, Dec 2, F1121: "some go way too
+## high"; two shafts 3 m apart made a square pit with two ladders).
+const LAYOUT_DEFAULT := 22
 ## The dungeon test world (owner, Nov 20: "do not build any caves at all, the way in should be a small cave like where
 ## you spawn"): one small cave with Mossgate Hold behind its wall, nothing else. A layout number of its own (higher
 ## than every real one, so every "layout 14 or later" rule holds), so saves, friends and the planning caches keep it
@@ -1685,6 +1687,8 @@ const SHAFT_HALF := 1.0  ## a ladder shaft is 2 x 2 m
 const MINE_BLEND := 0.8  ## m: how softly mineshaft pieces join each other (rooms still blend BLEND)
 const SHAFTS_PER_BIOME := 2
 const SHAFTS_PER_BIOME_V21 := 4
+const SHAFT_DROP_V22 := Vector2(6.0, 12.0)  ## layout 22 (F1121): a ladder shaft's drop, m (was 7-22)
+const SHAFT_APART := 30.0  ## layout 22 (F1121): m between two ladder shafts (flat)
 var mine_runs: Array[Vector3i] = []  ## each mineshaft: (first piece, one past its last piece, its run number) in `segments`
 var passages_dug := 0  ## room-to-room tunnels dug (the mineshafts' share is out of these)
 var mine_rooms: Array[Vector2i] = []  ## the two rooms each mineshaft joins
@@ -2822,6 +2826,10 @@ func _plan_shafts() -> void:
 		if int(per_biome.get(biome, 0)) >= per:
 			continue
 		var top_floor := u.y - float(sg.r) * 0.6
+		if made_layout >= 22 and near_shaft(u, SHAFT_APART):
+			continue
+		var drop_lo := SHAFT_DROP_V22.x if made_layout >= 22 else 7.0
+		var drop_hi := SHAFT_DROP_V22.y if made_layout >= 22 else 22.0
 		var best := -1
 		for n in nat:
 			var lo: Dictionary = segments[n]
@@ -2830,7 +2838,7 @@ func _plan_shafts() -> void:
 			var l: Vector3 = (lo.a + lo.b) * 0.5
 			var flat := Vector2(l.x - u.x, l.z - u.z).length()
 			var drop := top_floor - (l.y - float(lo.r) * 0.6)
-			if flat < 7.0 or flat > 16.0 or drop < 7.0 or drop > 22.0 or biome_at(l) != biome:
+			if flat < 7.0 or flat > 16.0 or drop < drop_lo or drop > drop_hi or biome_at(l) != biome:
 				continue
 			if _shaft_fits(u, top_floor, l, l.y - float(lo.r) * 0.6):
 				best = n
@@ -2864,6 +2872,15 @@ func _plan_shafts() -> void:
 	if added:
 		_bake_shapes()
 	_index_mines()
+
+
+## Is there a ladder shaft within `apart` m (flat) of p? (Layout 22, F1121: never two side by side.)
+func near_shaft(p: Vector3, apart: float) -> bool:
+	for sh: Dictionary in shafts:
+		var t: Vector3 = sh.top
+		if Vector2(t.x - p.x, t.z - p.z).length() < apart:
+			return true
+	return false
 
 
 ## Is there room for a shaft from the mineshaft spot u down to the tunnel spot l (solid rock between, nothing built)?

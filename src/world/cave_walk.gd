@@ -565,6 +565,7 @@ func _best_path(area: Dictionary, home_cols: Dictionary, reach: int, stride: int
 func _best_ladder(area: Dictionary, home_cols: Dictionary) -> Array:
 	var pairs: Array = []  # [cost, area spot, home spot]
 	var n := 0
+	var max_dy := CaveMaker.SHAFT_DROP_V22.y if m.made_layout >= 22 else 24.0  # (F1121: "some go way too high")
 	for k: Vector3i in area:
 		n += 1
 		if n % 2 == 1 and area.size() > 400:
@@ -583,7 +584,7 @@ func _best_ladder(area: Dictionary, home_cols: Dictionary) -> Array:
 				for o: Vector3i in hc:
 					var dy := absf(height(o) - h)
 					var cost := absf(flat - 12.0) + dy * 0.3
-					if dy >= 3.0 and dy <= 24.0 and cost < best:
+					if dy >= 3.0 and dy <= max_dy and cost < best:
 						best = cost
 						bk = o
 		if best < INF:
@@ -611,6 +612,8 @@ func _best_ladder(area: Dictionary, home_cols: Dictionary) -> Array:
 		var c := Vector2(top.x, top.z).lerp(Vector2(bot.x, bot.z), 0.5)
 		var st := Vector3(c.x, top.y, c.y)
 		var sb := Vector3(c.x, bot.y, c.y)
+		if m.made_layout >= 22 and m.near_shaft(st, CaveMaker.SHAFT_APART * 0.5):
+			continue  # (F1121: never two ladders side by side in one pit)
 		if not _ladder_fits(c, top.y, bot.y, dir):
 			if debug:
 				print("    ladder %s -> %s: no room" % [top.round(), bot.round()])
