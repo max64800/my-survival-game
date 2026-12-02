@@ -17,6 +17,8 @@ var _base_y := 0.0
 var dust_puffs := 0  ## (the tests count them)
 const SLOW := 1.35  ## his swings run this much slower than the player's own (so you can see them coming)
 const SWORD_SLOW := 1.3  ## the sword guard's swings slower still (F1064, owner Dec 2: "way too fast")
+## ...and the mace (1) and spear (4) guards' too (F1078, owner Dec 2: "way too fast", same as F1064)
+const GUARD_SLOW := {1: SWORD_SLOW, 2: SWORD_SLOW, 4: SWORD_SLOW}
 const SHUDDER := 0.9  ## s of creaking shudder before he moves
 const DUST := Color(0.55, 0.5, 0.42)
 
@@ -88,7 +90,7 @@ func attack(clip: String, tell: float, _red := false, _again := false) -> void:
 		return
 	var heavy := clip == "kg_heavy"
 	var step := 0 if heavy else clip.trim_prefix("kg_light_").to_int()
-	var dur := KingsGuard.move_seconds(guard, heavy, step) * SLOW * (SWORD_SLOW if guard == 2 else 1.0)
+	var dur := KingsGuard.move_seconds(guard, heavy, step) * SLOW * float(GUARD_SLOW.get(guard, 1.0))
 	var skip := KingsGuard.COMBO_SKIP if (KingsGuard.MOVES[guard].get("combo", false) and step == 1) else 0.0
 	var lead := (DwarfOneSwing.HIT_AT - skip) * dur  # (s from the move's start to its blow)
 	var wait := 0.0

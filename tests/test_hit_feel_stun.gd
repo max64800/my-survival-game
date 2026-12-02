@@ -41,7 +41,7 @@ func test_sword_stuns_beetle_in_full_combo() -> void:
 
 func test_mace_stuns_beetle_fast() -> void:
 	var hits := _hits_to_stun("mace", false, 1, Monsters.info("rock_beetle").stun)
-	check(hits <= 2, "blunt weapon stuns the beetle in at most 2 hits (beetles are soft to blunt)")
+	check(hits <= 3, "blunt weapon stuns the beetle in at most 3 hits (beetles are soft to blunt)")
 
 
 # ------------------------------------------------------------------ cave_spider (hp 30, stun 13)
@@ -75,3 +75,29 @@ func test_boss_stun_harder_than_normal() -> void:
 func test_blunt_factor_higher_than_slash_higher_than_pierce() -> void:
 	check(Combat.STUN_FACTOR.blunt > Combat.STUN_FACTOR.slash, "blunt > slash stun factor")
 	check(Combat.STUN_FACTOR.slash > Combat.STUN_FACTOR.pierce, "slash > pierce stun factor")
+
+
+## F1084 (owner, Dec 2: "a mace + copper combo stuns them most of the time"): each stun makes the next one harder.
+func test_each_stun_makes_the_next_harder() -> void:
+	var meter := StunMeter.new(50.0, 3.0)
+	meter.grow = Monster.STUN_GROW
+	var needs := []
+	for n in 4:
+		var hits := 0
+		while not meter.add(Combat.stun_value("mace", false, 0, hits % 4)) and hits < 40:
+			hits += 1
+		needs.append(hits + 1)
+		meter.tick(3.1)
+		meter.tick(Combat.STUN_IMMUNE_AFTER + 0.1)
+	check(needs[1] > needs[0] and needs[2] > needs[1], "a copper mace needs more hits each time: %s" % [needs])
+	check_near(meter.max_value, 50.0 * StunMeter.GROW_CAP, 0.01, "but it stops growing at %.2fx" % StunMeter.GROW_CAP)
+
+
+## F1087 (owner, Dec 2): a Bone Rot's shovel poisons: 3 hits = 1 poison stack (2 hits: none yet).
+func test_bone_rots_poison_in_three_hits() -> void:
+	var chop: Dictionary = Monsters.info("tunnel_rat").attacks[0]
+	var a := Ailments.new()
+	var got := []
+	for i in 3:
+		got.append(a.add("poison", float(chop.get("buildup", {}).get("poison", 0.0))))
+	check_eq(got, ["", "", "poison"], "the 3rd hit starts the poison")

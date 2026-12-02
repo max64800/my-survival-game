@@ -111,7 +111,7 @@ func test_balance_plan_f532() -> void:
 	var plated := {armor = 50}
 	check(Combat.damage("spear", false, 1, plated) > Combat.damage("sword", false, 1, plated) * 1.05, "the spear goes through armor")
 	check(Combat.shot_damage(false, 1, "bolt_stone", plated, 5.0) > Combat.shot_damage(false, 1, "bolt_stone", {}, 5.0) * 0.75, "bolts pierce armor")
-	check(Combat.stun_value("mace", false, 1) > Combat.stun_value("sword", false, 1) * 1.4, "the mace stuns more per hit than a sword (blunt factor 1.5 vs slash 1.0)")
+	check(Combat.stun_value("mace", false, 1) > Combat.stun_value("sword", false, 1) * 1.3, "the mace stuns more per hit than a sword (blunt factor 1.25 vs slash 1.0, F1084)")
 
 
 func test_elemental_skips_armor() -> void:
@@ -152,8 +152,8 @@ func test_stun_meter() -> void:
 	check(not m.add(100), "can't add while stunned")
 	m.tick(3.1)
 	check(not m.is_stunned(), "stun wore off")
-	check(not m.add(100), "2 s of immunity after a stun")
-	m.tick(2.1)
+	check(not m.add(100), "%.0f s of immunity after a stun" % Combat.STUN_IMMUNE_AFTER)
+	m.tick(Combat.STUN_IMMUNE_AFTER + 0.1)
 	m.add(30)
 	m.tick(2.0)
 	check_near(m.value, 30.0, 0.01, "no drain in the first 2.5 s")

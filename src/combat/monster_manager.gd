@@ -1270,14 +1270,14 @@ func throw_bolt(uid: int, target: int, speed: float, hit: Dictionary) -> RuneBol
 	var look := String(atk.get("bolt_look", m.bolt_look()))
 	if look == "roller":
 		from = m.global_position + fwd * (0.9 * size) + Vector3.UP * RuneBolt.ROLL_HIGH
-	var fan := maxi(1, int(atk.get("fan", 1)))
+	var fan := fan_count(m, atk)
 	var first: RuneBolt = null
 	for i in fan:
 		var b := RuneBolt.new()
 		b.look = look
 		var dir := fwd if look == "roller" else (at - from).normalized()
 		if fan > 1:
-			dir = dir.rotated(Vector3.UP, deg_to_rad(FAN_SPREAD) * (i - (fan - 1) * 0.5))
+			dir = dir.rotated(Vector3.UP, deg_to_rad(FAN_SPREAD) * (i - fan / 2))  # (one gear always flies straight at you)
 		var v := dir * speed
 		if look == "slag":
 			v = lob(from, at, speed)
@@ -1293,6 +1293,18 @@ func throw_bolt(uid: int, target: int, speed: float, hit: Dictionary) -> RuneBol
 
 
 const FAN_SPREAD := 15.0  ## degrees between the Gear Fan's gears
+
+
+## How many bolts this throw sends. `fan` is a number, or a list taken in turn (F1083: the Gearmaster throws 3, then 5,
+## then 4 gears). Every computer counts the throws itself, so all of them pick the same number without a message.
+static func fan_count(m: Monster, atk: Dictionary) -> int:
+	var f: Variant = atk.get("fan", 1)
+	if f is Array and not f.is_empty():
+		var n := int(m.get_meta("fan_throws", 0)) if m else 0
+		if m:
+			m.set_meta("fan_throws", n + 1)
+		return maxi(1, int(f[n % f.size()]))
+	return maxi(1, int(f))
 
 
 ## The attack called `attack_name` in monster m's data ({} if none).
@@ -1534,8 +1546,12 @@ func _stone_node() -> Node3D:
 # ================================================================== the Ladle Splash (the Hammerfall Works' Smeltwarden, F984)
 
 const SPLASH_EVERY := 0.5  ## seconds between burns while the puddles glow
-const SPLASH_R := 0.8  ## a puddle burns feet this close to its middle
-const SPLASH_SPOTS := [[1.6, 0.0], [2.5, -30.0], [2.5, 30.0], [3.4, -12.0], [3.4, 14.0], [4.1, -38.0], [4.1, 36.0]]  ## [m ahead, degrees] of each puddle
+const SPLASH_R := 0.9  ## a puddle burns feet this close to its middle
+## [m ahead, degrees] of each puddle. F1090 (owner, Dec 2: "a lot more, spread much further"): 19 puddles out to 8 m in
+## rows, with gaps to step through (was 7 out to 4 m).
+const SPLASH_SPOTS := [[1.6, 0.0], [2.6, -32.0], [2.6, 30.0], [3.6, -10.0], [3.6, 14.0], [3.6, -50.0], [3.6, 52.0],
+	[4.8, -28.0], [4.8, 4.0], [4.8, 34.0], [6.0, -46.0], [6.0, -14.0], [6.0, 18.0], [6.0, 48.0],
+	[7.2, -30.0], [7.2, 0.0], [7.2, 28.0], [8.4, -12.0], [8.4, 16.0]]
 
 ## Where the puddles land: a fan in front of monster `m`, turned toward `target` (if known), on his floor.
 func splash_spots(m: Monster, target: int = 0) -> Array:
@@ -1594,11 +1610,13 @@ func splash_burn_once(spots: Array, dmg: float, buildup: Dictionary) -> Array:
 	return burnt
 
 
-## Only looks: a hiss and a splash of glowing drops, then lumpy glowing puddles on the floor that cool dark and go.
+## Only looks: a hiss and a splash of glowing drops, then lumpy puddles of molten metal (F1090: a dark crust round a
+## bright flickering middle, a few drops round it, sparks spitting up, a glow on the floor) that cool dark and go.
 func _splash_fx(m: Monster, spots: Array, seconds: float) -> void:
 	Sfx.play("beetle_hiss", m.global_position, 2.0, 0.8)
 	Sfx.play("thud", m.global_position, 0.0, 0.7)
 	var parent := m.get_parent()
+	var mid := Vector3.ZERO
 	for i in spots.size():
 		var s: Vector3 = spots[i]
 		var floor_y := s.y
@@ -1607,33 +1625,88 @@ func _splash_fx(m: Monster, spots: Array, seconds: float) -> void:
 			var hit := m.get_world_3d().direct_space_state.intersect_ray(q)
 			if not hit.is_empty():
 				floor_y = hit.position.y
-		Fx.burst(parent, Vector3(s.x, floor_y + 0.5, s.z), POUR_COLOR, 8, 3.0)
-		var mi := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = SPLASH_R * 0.85
-		cm.bottom_radius = SPLASH_R * 0.95
-		cm.height = 0.05
-		cm.radial_segments = 9  # (lumpy, no perfect circle)
-		cm.rings = 1
-		mi.mesh = cm
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.25, 0.1, 0.04)
-		mat.emission_enabled = true
-		mat.emission = POUR_COLOR
-		mat.emission_energy_multiplier = 2.5
-		mat.roughness = 0.6
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(mi)
-		mi.global_position = Vector3(s.x, floor_y + 0.03, s.z)
-		mi.rotation.y = i * 1.7
-		mi.scale = Vector3(0.2, 1.0, 0.2)
-		var sx := 0.85 + 0.3 * fmod(i * 0.37, 1.0)
-		var t := mi.create_tween()
-		t.tween_property(mi, "scale", Vector3(sx, 1.0, 1.9 - sx), 0.15)
-		t.tween_interval(maxf(0.1, seconds - 0.6))
-		t.tween_property(mat, "emission_energy_multiplier", 0.0, 0.6)
-		t.tween_callback(mi.queue_free)
+		var at := Vector3(s.x, floor_y, s.z)
+		mid += at / spots.size()
+		Fx.burst(parent, at + Vector3.UP * 0.5, POUR_COLOR, 8, 3.0)
+		var pud := Node3D.new()
+		parent.add_child(pud)
+		pud.global_position = at
+		pud.rotation.y = i * 1.7
+		var crust := _blob_mat(Color(0.16, 0.07, 0.04), Color(0.9, 0.25, 0.05), 0.6)
+		var hot := _blob_mat(Color(0.9, 0.5, 0.15), Color(1.0, 0.62, 0.18), 4.0)
+		_add_blob(pud, SPLASH_R * 1.05, 0.02, i * 7 + 1, crust, Vector2.ZERO)
+		_add_blob(pud, SPLASH_R * 0.62, 0.035, i * 7 + 2, hot, Vector2(0.08, -0.05))
+		for k in 2:  # a couple of drops beside it (1 cm apart from the floor, never inside the puddle)
+			var ang := float(i * 2.3 + k * 2.9)
+			_add_blob(pud, 0.16 + 0.06 * k, 0.025, i * 7 + 3 + k, hot, Vector2(cos(ang), sin(ang)) * SPLASH_R * (1.35 + 0.2 * k))
+		pud.scale = Vector3(0.2, 1.0, 0.2)
+		var t := pud.create_tween()
+		t.tween_property(pud, "scale", Vector3.ONE, 0.15)
+		t.tween_interval(maxf(0.1, seconds - 0.8))
+		t.tween_property(hot, "emission_energy_multiplier", 0.0, 0.8)
+		t.parallel().tween_property(crust, "emission_energy_multiplier", 0.0, 0.8)
+		t.parallel().tween_property(hot, "albedo_color", Color(0.12, 0.08, 0.06), 0.8)
+		t.tween_callback(pud.queue_free)
+		var flick := pud.create_tween().set_loops(int(seconds / 0.5) + 1)  # the middle flickers like a forge
+		flick.tween_property(hot, "emission_energy_multiplier", 2.6, 0.22 + 0.05 * (i % 3))
+		flick.tween_property(hot, "emission_energy_multiplier", 4.0, 0.25)
+		_puddle_sparks(pud, seconds, i)
+	if spots.is_empty():
+		return
+	var light := OmniLight3D.new()  # one warm glow over the whole splash
+	light.light_color = POUR_COLOR
+	light.light_energy = 2.0
+	light.omni_range = 7.0
+	light.shadow_enabled = false
+	parent.add_child(light)
+	light.global_position = mid + Vector3.UP * 0.8
+	var lt := light.create_tween()
+	lt.tween_interval(maxf(0.1, seconds - 0.8))
+	lt.tween_property(light, "light_energy", 0.0, 0.8)
+	lt.tween_callback(light.queue_free)
+
+
+func _blob_mat(albedo: Color, glow: Color, energy: float) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = albedo
+	mat.emission_enabled = true
+	mat.emission = glow
+	mat.emission_energy_multiplier = energy
+	mat.roughness = 0.45
+	return mat
+
+
+## One lumpy flat blob (no perfect circle): 11 corners at uneven distances, `lift` m over the floor, `off` m aside.
+func _add_blob(pud: Node3D, r: float, lift: float, seed_n: int, mat: Material, off: Vector2) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 11
+	var ring := []
+	for k in n:
+		var a := TAU * k / n
+		var lump := 0.75 + 0.35 * fmod(absf(sin(seed_n * 12.9898 + k * 78.233)) * 43758.5453, 1.0)
+		ring.append(Vector3(off.x + cos(a) * r * lump, lift, off.y + sin(a) * r * lump))
+	var c := Vector3(off.x, lift + 0.01, off.y)  # (the middle bulges a little)
+	for k in n:
+		st.set_normal(Vector3.UP)
+		st.add_vertex(c)
+		st.add_vertex(ring[(k + 1) % n])
+		st.add_vertex(ring[k])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pud.add_child(mi)
+
+
+## A few sparks spit up from a puddle now and then while it glows.
+func _puddle_sparks(pud: Node3D, seconds: float, i: int) -> void:
+	var left := seconds - 0.8
+	await get_tree().create_timer(0.3 + 0.15 * (i % 4), false).timeout
+	while left > 0.0 and is_instance_valid(pud) and pud.is_inside_tree():
+		Fx.burst(pud.get_parent(), pud.global_position + Vector3.UP * 0.1, Color(1.0, 0.75, 0.3), 3, 2.2, Vector3.UP, 25.0, false, 0.6)
+		await get_tree().create_timer(0.9, false).timeout
+		left -= 0.9
 
 
 # ================================================================== the Molten Pour (Emberdeep's Forge Foreman, F982)

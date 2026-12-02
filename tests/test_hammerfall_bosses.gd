@@ -102,7 +102,8 @@ func _bolts_of(m: Monster, look: String) -> Array:
 
 func test_their_moves() -> void:
 	var fan := _attack("gearmaster", "Gear Fan")
-	check(int(fan.get("fan", 0)) == 3 and fan.get("bolt_look", "") == "gear", "the Gearmaster throws a fan of 3 gears")
+	check_eq(fan.get("fan", []), [3, 5, 4], "the Gearmaster throws 3, 5, then 4 gears (F1083)")
+	check(fan.get("bolt_look", "") == "gear" and float(fan.get("tell", 9.0)) <= 0.8 and float(fan.get("rest", 9.0)) <= 2.5, "quick throws (F1083)")
 	check(float(fan.get("min_reach", 0.0)) >= 4.0 and fan.get("shield_stops", false), "from afar; a shield stops a gear")
 	var roll := _attack("gearmaster", "Rolling Gear")
 	check(roll.get("bolt_look", "") == "roller" and not roll.get("shield_stops", false), "his rolling gear: no shield stops it, jump it")
@@ -139,11 +140,13 @@ func test_the_gear_fan_throws_three() -> void:
 		_teardown()
 		return
 	var atk := _attack("gearmaster", "Gear Fan")
-	auth.monsters.throw_bolt(m.uid, 1, float(atk.bolt), _hit(m, atk))
-	var bolts := _bolts_of(m, "gear")
-	check_eq(bolts.size(), 3, "three gears fly")
-	await _fly(bolts)
-	check_eq(ps.vitals.health, 100.0 - float(atk.damage), "only the middle gear hits (the others fly wide)")
+	for n in [3, 5, 4]:
+		ps.vitals.health = 100.0
+		auth.monsters.throw_bolt(m.uid, 1, float(atk.bolt), _hit(m, atk))
+		var bolts := _bolts_of(m, "gear")
+		check_eq(bolts.size(), n, "%d gears fly" % n)
+		await _fly(bolts)
+		check_eq(ps.vitals.health, 100.0 - float(atk.damage), "only one of the %d gears hits (the others fly wide)" % n)
 	_teardown()
 
 
@@ -182,11 +185,15 @@ func test_the_ladle_splash_leaves_burning_puddles() -> void:
 		_teardown()
 		return
 	var spots: Array = auth.monsters.ladle_splash(m.uid, "Ladle Splash", 1)
-	check_eq(spots.size(), MonsterManager.SPLASH_SPOTS.size(), "the hot metal lands in puddles")
+	check(spots.size() >= 15 and spots.size() == MonsterManager.SPLASH_SPOTS.size(), "the hot metal lands in lots of puddles (%d, F1090)" % spots.size())
 	var toward := (player.global_position - m.global_position) * Vector3(1, 0, 1)
+	var far := 0.0
 	for s: Vector3 in spots:
 		var off := (s - m.global_position) * Vector3(1, 0, 1)
-		check(off.length() > 1.2 and off.length() < 4.6 and off.angle_to(toward) < deg_to_rad(45.0), "a puddle in front of him, toward you")
+		far = maxf(far, off.length())
+		check(off.length() > 1.2 and off.length() < 9.0 and off.angle_to(toward) < deg_to_rad(55.0), "a puddle in front of him, toward you")
+	check(far > 7.5, "they spread far from him (%.1f m, F1090)" % far)
+	check(float(_attack("smeltwarden", "Ladle Splash").puddle_damage) >= 8.0, "the puddles hurt a lot (F1090)")
 	var buildup: Dictionary = _attack("smeltwarden", "Ladle Splash").puddle_buildup
 	player.global_position = spots[0]
 	check_eq(auth.monsters.splash_burn_once(spots, 4.0, buildup), [1], "standing in a puddle burns")

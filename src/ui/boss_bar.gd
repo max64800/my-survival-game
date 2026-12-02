@@ -4,7 +4,7 @@ extends Control
 ## epic boss bar, not like a regular one, with the dwarf bar's effect"; picked "Iron frame"): a wide bar in a dark iron
 ## frame with rivets and pointed end caps, the name big in gold over a thin gold line. The part a hit takes turns white,
 ## waits a moment, then shrinks away (like the dwarf's own bar, Hud._update_ghost_bar).
-## It finds its boss itself: the nearest boss (Monsters.LIST `boss`) that is fighting, within NEAR m of the camera.
+## It finds its boss itself: the nearest boss or mini boss (Monsters.LIST `boss` / `mini_boss`, F1091) that is fighting, within NEAR m of the camera.
 ## That boss's little bar over its head is hidden (Monster._update_label).
 
 const WIDTH := 720.0      ## the bar itself
@@ -132,7 +132,7 @@ func _find() -> Monster:
 	var best: Monster = null
 	var best_d := NEAR
 	for m: Monster in auth.monsters.monsters.values():
-		if not m.data.get("boss", false) or not m.is_alive() or not fighting(m):
+		if not m.big_bar() or not m.is_alive() or not fighting(m):
 			continue
 		var d := eye.distance_to(m.global_position)
 		if d < best_d:

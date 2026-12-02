@@ -135,6 +135,19 @@ func test_a_boss_has_no_head_bar() -> void:
 	b.free()
 
 
+## F1091 (owner, Dec 2): mini bosses get the same big bar as the bosses.
+func test_mini_bosses_get_the_big_bar() -> void:
+	for kind in ["gearmaster", "smeltwarden", "shield_brother"]:
+		var m := Monster.new()
+		m.setup(1, kind, false, Vector3.ZERO)
+		tree.root.add_child(m)
+		check(m.big_bar(), "%s shows the big bar" % kind)
+		m.hp = m.max_hp() * 0.5
+		m._update_label()
+		check(not m._bars.visible, "%s: no little bar over its head" % kind)
+		m.free()
+
+
 ## Owner, Nov 20: the way out ends at a barred gate in the first room; a lever on the inside opens it, and it closes
 ## again when the dungeon refills (never while someone is near).
 func test_the_exit_gate_opens_with_its_lever_and_closes_on_refill() -> void:

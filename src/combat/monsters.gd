@@ -79,7 +79,8 @@ static var LIST := {
 		fire = 0.0, frost = 0.0, poison = 1.0, walk = 2.0, run = 5.0, pack = [3, 5], xp = 5,
 		color = Color(0.62, 0.56, 0.45), shape = "tunnel_rat", recover = 0.8,
 		# F606: only the overhand chop (readable wind-up); the stab had no warn_sound and was too fast.
-		attacks = [{name = "Shovel Chop", anim = "1H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.55, damage = 6, type = "slash", reach = 1.5, parry = "any"}],
+		# F1087 (owner, Dec 2): its rusty shovel poisons you: 3 hits = 1 poison stack.
+		attacks = [{name = "Shovel Chop", anim = "1H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.55, damage = 6, type = "slash", reach = 1.5, parry = "any", buildup = {poison = 34}}],
 		drops = []},
 	# F466/F467: the Lost Miner is slow and tough, and its pick is ice cold (chill buildup: 3 hits freeze you).
 	"lost_miner": {name = "Hollow Miner", dungeon_only = true, rises = true, rise_near = 11.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 2,
@@ -130,7 +131,7 @@ static var LIST := {
 	# Tomb of Hald Ironbrow (owner, Nov 24, F843). The mini boss: Hald's oath-brother, a big Bearded Shade who still
 	# guards the Honour Chapel. He blocks every hit from the front (front_shield, like the Prop Warden): walk round him.
 	# He holds the Bronze Key (DungeonKeys.KEYS.key_bronze) that opens the Bronze door behind Hald's tomb.
-	"shield_brother": {name = "The Shield-Brother", dungeon_only = true, sleeps = true, no_variant = true, ragdoll = false, ghost = true, rise_near = 7.0,
+	"shield_brother": {name = "The Shield-Brother", dungeon_only = true, mini_boss = true, sleeps = true, no_variant = true, ragdoll = false, ghost = true, rise_near = 7.0,
 		# F850 (owner, Nov 25: "he never turns his back"): he turns slowly (turns_in_place: step round him), his shield
 		# drops for a moment after each swing (GhostRig.shield_open: hit him then), and he charges behind his shield
 		# when you keep away (a dodge-able run; he stands dazed after it, his back open).
@@ -257,8 +258,8 @@ static var LIST := {
 		fire = 0.75, frost = 0.5, poison = 0.0, walk = 1.2, run = 2.8, pack = [1, 1], xp = 40,
 		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.3,
 		drops = [["copper_scrap", 2, 1.0], ["copper_scrap", 1, 0.5]],
-		attacks = [{name = "Guard's Mace", anim = "kg_light_0", warn_sound = "warn_bones", tell = 0.75, damage = 13, type = "blunt", reach = 2.2, parry = "any", rest = 3.0,
-				follow = {anim = "kg_light_1", tell = 0.55, damage = 16, warn_sound = null}},
+		attacks = [{name = "Guard's Mace", anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.0, damage = 13, type = "blunt", reach = 2.2, parry = "any", rest = 4.2,
+				follow = {anim = "kg_light_1", tell = 0.8, damage = 16, warn_sound = null}},
 			{name = "Guard's Smash", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.0, damage = 21, type = "blunt", reach = 2.3, parry = "any", knock = 2.5, rest = 6.0}]},
 	"kings_guard_2": {name = "King's Guard (sword)", guard = 2, hp = 250, dungeon_only = true, rises = true, sleeps = true, rise_near = 5.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
 		size = 1.0, height = 1.45, armor = 25, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
@@ -280,9 +281,9 @@ static var LIST := {
 		fire = 0.75, frost = 0.5, poison = 0.0, walk = 1.2, run = 2.8, pack = [1, 1], xp = 40,
 		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.3,
 		drops = [["copper_scrap", 2, 1.0], ["copper_scrap", 1, 0.5]],
-		attacks = [{name = "Guard's Thrusts", anim = "kg_light_0", warn_sound = "warn_bones", tell = 0.75, damage = 13, type = "pierce", reach = 2.8, parry = "any", rest = 3.0,
-				follow = {anim = "kg_light_1", tell = 0.5, damage = 13, warn_sound = null}},
-			{name = "Guard's Sweep", anim = "kg_light_2", warn_sound = "warn_bones", tell = 0.9, damage = 16, type = "blunt", reach = 2.4, parry = "any", rest = 5.0}]},
+		attacks = [{name = "Guard's Thrusts", anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.0, damage = 13, type = "pierce", reach = 2.8, parry = "any", rest = 4.2,
+				follow = {anim = "kg_light_1", tell = 0.8, damage = 13, warn_sound = null}},
+			{name = "Guard's Sweep", anim = "kg_light_2", warn_sound = "warn_bones", tell = 1.1, damage = 16, type = "blunt", reach = 2.4, parry = "any", rest = 5.0}]},
 	# Cinderhold Foundry (owner, Nov 30, F988). The two King's Captains: step 1 stand-ins = big King's Guards (1.3x) with
 	# the guards' normal moves (their own look and one special move each are build step 4). The Crucible Captain (shield +
 	# mace) holds the Foundry Key, the Watch Captain (great axe) the Crown Key: both open the Throne Door. Not bosses.
@@ -414,28 +415,30 @@ static var LIST := {
 	# at you: JUMP over it, a shield won't stop it). His own look: a brass helm crowned with gear teeth, a cog staff.
 	# He holds the Gear Key (DungeonKeys.KEYS.key_gear), one of the two locks on the hub gate. Not a boss (the way-out
 	# lever waits only for the Master of the Works).
-	"gearmaster": {name = "The Gearmaster", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 3,
-		no_push = true, key = "key_gear", size = 1.2, height = 2.1, hp = 300, armor = 30, stun = 160, slash = 1.0, blunt = 1.25, pierce = 0.75,
+	# F1083 (owner, Dec 2: "too easy, you can stun-lock him"): faster wind-ups and rests, the Gear Fan throws 3, then 5,
+	# then 4 gears (in turn, the same on every computer), faster gears, and a bigger stun bar (it also grows after each stun).
+	"gearmaster": {name = "The Gearmaster", dungeon_only = true, mini_boss = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 3,
+		no_push = true, key = "key_gear", size = 1.2, height = 2.1, hp = 300, armor = 30, stun = 280, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = 0.0, frost = 0.5, poison = 1.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 60,
 		color = Color(0.66, 0.6, 0.5), shape = "foreman", recover = 1.4, bolt_color = BOLT_AMBER, bolt_look = "gear",
-		attacks = [{name = "Gear Staff Crack", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 18, type = "blunt", reach = 2.3, parry = "any", knock = 2.5, rest = 4.0},
-			{name = "Gear Fan", anim = "1H_Melee_Attack_Stab", warn_sound = "shell_clank", tell = 1.1, damage = 12, type = "slash", reach = 13.0, min_reach = 4.5, parry = "any", shield_stops = true, rest = 4.0,
-				bolt = 9.0, fan = 3, bolt_look = "gear", knock = 2.0},
-			{name = "Rolling Gear", anim = "2H_Melee_Attack_Chop", warn_sound = "shell_clank", tell = 1.3, damage = 16, type = "blunt", reach = 14.0, min_reach = 3.5, parry = "shield", rest = 6.0,
-				bolt = 6.0, bolt_look = "roller", knockdown = true, knock = 3.0}],  # (no shield_stops: jump it)
+		attacks = [{name = "Gear Staff Crack", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.75, damage = 18, type = "blunt", reach = 2.3, parry = "any", knock = 2.5, rest = 2.6},
+			{name = "Gear Fan", anim = "1H_Melee_Attack_Stab", warn_sound = "shell_clank", tell = 0.75, damage = 12, type = "slash", reach = 13.0, min_reach = 4.5, parry = "any", shield_stops = true, rest = 2.2,
+				bolt = 13.0, fan = [3, 5, 4], bolt_look = "gear", knock = 2.0},
+			{name = "Rolling Gear", anim = "2H_Melee_Attack_Chop", warn_sound = "shell_clank", tell = 1.0, damage = 16, type = "blunt", reach = 14.0, min_reach = 3.5, parry = "shield", rest = 4.0,
+				bolt = 8.0, bolt_look = "roller", knockdown = true, knock = 3.0}],  # (no shield_stops: jump it)
 		drops = []},
 	# The Smeltwarden (owner, F984): the undercroft's mini boss, a big skeleton smith with a long ladle. Step 4 (owner's
 	# picks, Dec 1): up close a ladle crack; the Ladle Splash: a long wind-up (the ladle's metal glows brighter and
 	# hisses), then a wide sweep of hot metal in front of him (4.5 m: jump BACK) that leaves burning puddles on the floor
 	# for 5 s (MonsterManager.ladle_splash). His own look: a hooded leather mask with glowing eye slits, a long ladle.
 	# He holds the Hammer Key (key_hammer). Not a boss.
-	"smeltwarden": {name = "The Smeltwarden", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 3,
+	"smeltwarden": {name = "The Smeltwarden", dungeon_only = true, mini_boss = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 3,
 		no_push = true, key = "key_hammer", size = 1.25, height = 2.25, hp = 320, armor = 40, stun = 180, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = -0.5, frost = 0.5, poison = 1.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 60,
 		color = Color(0.6, 0.46, 0.36), shape = "foreman", recover = 1.4,
 		attacks = [{name = "Ladle Crack", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 18, type = "blunt", reach = 2.6, parry = "any", knock = 2.5, rest = 4.0},
 			{name = "Ladle Splash", anim = "2H_Melee_Attack_Chop", warn_sound = "beetle_hiss", tell = 1.5, damage = 20, type = "fire", reach = 4.5, parry = "shield", knock = 3.0, rest = 7.0,
-				buildup = {burn = 25.0}, splash = 5.0, puddle_damage = 4.0, puddle_buildup = {burn = 8.0}}],  # (puddles: 4 every half second)
+				buildup = {burn = 25.0}, splash = 7.0, puddle_damage = 9.0, puddle_buildup = {burn = 15.0}}],  # (puddles: 9 every half second, F1090)
 		drops = []},
 	# The Master of the Works (owner, F984): the Hammerfall Works' boss, a huge armoured skeleton smith with a giant
 	# hammer, bigger than the Forge Foreman. His own look (iron master smith, F984 step 5). Hammerfall (owner, Dec 1): he

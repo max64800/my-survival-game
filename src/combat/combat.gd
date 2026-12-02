@@ -82,9 +82,10 @@ const STUN_WEAPON_PARRY := 25.0
 const STUN_SHIELD_BLOCK := 5.0
 const STUN_DECAY := 8.0
 const STUN_DECAY_DELAY := 2.5
-const STUN_IMMUNE_AFTER := 2.0
+const STUN_IMMUNE_AFTER := 4.0  ## (F1084, owner Dec 2: "stunned too easily": was 2 s, you could stun-lock them)
 ## F594 Valheim-style: stun fill = damage dealt × this factor per weapon type.
-const STUN_FACTOR := {blunt = 1.5, slash = 1.0, pierce = 0.8}
+const STUN_FACTOR := {blunt = 1.25,  # (F1084: was 1.5; a copper mace combo stunned most enemies)
+	 slash = 1.0, pierce = 0.8}
 
 ## Situations that multiply damage (doc 2.3). They don't stack: the biggest one counts.
 const SNEAK := 2.0

@@ -32,7 +32,7 @@ const SPEAR_SPIN_STEP := 2  ## the spear's 3rd combo hit is a spin (owner, chat 
 const KNOCK_DOWN_TIME := 2.0  ## down 0.85 s, then 1.1 s getting up
 ## Your own stun meter (owner, chat 15: "you should have your own stun meter as well"): hits fill it, blocked hits a
 ## little; full = stunned (UAL 2's Shield broken move, no fighting or walking), then it can't fill for 2 s.
-const STUN_MAX := 100.0
+const STUN_MAX := 160.0  ## (F1093, owner Dec 2: "knocked down too easily": was 100, about 3 guard hits; now about 5)
 const STUN_TIME := 1.5  ## s stunned
 const STUN_PER_HIT := 2.5  ## stun per point of damage you take
 const STUN_PER_BLOCK := 1.0  ## per point of damage your block stopped

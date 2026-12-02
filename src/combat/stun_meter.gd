@@ -1,7 +1,8 @@
 class_name StunMeter
 extends RefCounted
 ## A monster's stun meter (doc 2.5). Parries and heavy hits fill it. Full = dazed.
-## It slowly drains if left alone, and after a stun the monster can't be stunned again for 2 s.
+## It slowly drains if left alone, and after a stun the monster can't be stunned again for a while
+## (Combat.STUN_IMMUNE_AFTER). With `grow` above 1, every stun makes the next one harder (F1084).
 
 var max_value := 100.0
 var value := 0.0
@@ -11,10 +12,14 @@ var immune_left := 0.0
 var decay_mult := 1.0  ## pack leaders' members drain ×2 faster
 var _since_fill := 999.0
 var _crush_used := false
+var grow := 1.0  ## each stun makes the meter this much bigger (monsters: Monster.STUN_GROW)
+const GROW_CAP := 2.25  ## ...up to this many times its first size
+var _first_max := 100.0
 
 
 func _init(p_max: float = 100.0, p_time: float = 3.0) -> void:
 	max_value = p_max
+	_first_max = p_max
 	stun_time = p_time
 
 
@@ -31,6 +36,7 @@ func add(amount: float) -> bool:
 	if value >= max_value:
 		value = 0.0
 		stunned_left = stun_time
+		max_value = minf(max_value * grow, maxf(_first_max * GROW_CAP, max_value))
 		_crush_used = false
 		return true
 	return false

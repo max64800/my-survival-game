@@ -110,6 +110,7 @@ func setup(p_uid: int, p_kind: String, p_leader: bool, p_home: Vector3, p_varian
 	variant = p_variant if Monsters.VARIANTS.has(p_variant) and not data.get("no_variant", false) else ""
 	hp = max_hp()  # (more players: more health, F532)
 	stun = StunMeter.new(data.stun * (Monsters.LEADER.stun if leader else 1.0) * (Monsters.VARIANT_STATS.stun if variant != "" else 1.0) 		* float(tough.get("stun", 1.0)), 3.0)
+	stun.grow = STUN_GROW
 	state = State.SLEEP if data.get("sleeps", false) else State.IDLE
 	_timer = randf_range(3.0, 8.0)
 	if data.get("ghost", false):
@@ -818,6 +819,12 @@ func _start_rise() -> void:
 	_rise_pending = true
 
 
+## F1084 (owner, Dec 2: "a mace + copper combo stuns them most of the time"): every stun makes this creature's next
+## one take 1.5x more (up to 2.25x, StunMeter.GROW_CAP): the first combo still drops a skeleton (the F594 plan), but
+## you can't keep it reeling all fight.
+const STUN_GROW := 1.5
+
+
 const RISE_TIME := 1.3  ## s: the getting-up move (Skeletons_Awaken_Floor is 2.29 s, played 1.8x fast: CreatureRig.RISE_SPEED, F1046)
 
 
@@ -1080,6 +1087,12 @@ func hurt_by_someone() -> void:
 ## How close you come before it wakes up while lying asleep (a pile of bones, a statue, a ghost). A plan may set it per
 ## creature (its "tough": {rise_near}; F1086, owner Dec 2: the Molten Hall's guard and shades stood 7-10 m off the
 ## door and the bridge, and slept through the visit).
+## Does this creature show the big iron bar at the top of the screen (BossBar)? Bosses, and mini bosses too (F1091,
+## owner Dec 2: "mini bosses get the same health bar as the big bosses").
+func big_bar() -> bool:
+	return bool(data.get("boss", false)) or bool(data.get("mini_boss", false))
+
+
 func rise_near() -> float:
 	return float(tough.get("rise_near", data.get("rise_near", 4.0)))
 
@@ -2046,7 +2059,7 @@ func _update_label() -> void:
 	# No names over creatures (owner, Nov 17), no "Dazed!" word and no stun meter (owner F449: stars show a daze).
 	_hp_label.text = ""
 	_hp_label.modulate = Color(1.0, 0.85, 0.3) if leader else Color(1, 1, 1, 0.75)
-	_bars.visible = hp < max_hp() and not data.get("boss", false)  # (a boss shows the big bar at the top, F1031)
+	_bars.visible = hp < max_hp() and not big_bar()  # (a boss shows the big bar at the top, F1031)
 	_set_bar(_bar_fill, clampf(hp / max_hp(), 0.0, 1.0))
 
 

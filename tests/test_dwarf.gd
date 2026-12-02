@@ -220,9 +220,15 @@ func test_hand_built_body_fits_the_skeleton() -> void:
 func test_hand_built_armor_fits_the_body() -> void:
 	for look: String in ["leather", "copper", "bronze"]:
 		await _armor_set_fits(look)
+	# (F1042/F1075, owner Dec 2: the 3rd and 4th looks had face 1's hat hair under a helmet: its braids had no bones on
+	# their skeletons and stretched out of his back as long bars. Every face wears its own: hathair/*_<face>.glb)
+	for f: String in DwarfRig.FACES:
+		if f != "happy":
+			for look: String in ["leather", "copper", "bronze"]:
+				await _armor_set_fits(look, f)
 
 
-func _armor_set_fits(look: String) -> void:
+func _armor_set_fits(look: String, face := "happy") -> void:
 	if not ResourceLoader.exists(DwarfRig.BODY) or not ResourceLoader.exists(DwarfRig.ARMOR_FILES[look]):
 		check(look != "copper", "the copper set's file is there (tools/asset_forge/builds/dwarf_armor.py copper)")
 		return
@@ -230,6 +236,7 @@ func _armor_set_fits(look: String) -> void:
 	tree.root.add_child(holder)
 	var rig := DwarfRig.new()
 	rig.use_body = true
+	rig.face = face
 	holder.add_child(rig)
 	rig.build(Color(0.6, 0.45, 0.3))
 	rig.set_wear(["armor_head_%s" % look, "armor_chest_%s" % look, "armor_feet_%s" % look])
@@ -243,6 +250,8 @@ func _armor_set_fits(look: String) -> void:
 		var longest := _longest_edge(mi.mesh)
 		# (F995, Dec 1: stray finger-plate points made 2.4 m triangles: "two thin dark lines follow me everywhere")
 		check(longest < 0.3, "%s: no stretched triangles (longest edge %.2f m)" % [mi.name, longest])
+		if String(mi.name).begins_with("armor_head_hair"):
+			check(int(mi.get_meta("stray_binds", 0)) == 0, "%s, %s: the hat hair is this face's own (all its hair bones are on his skeleton; %d aren't)" % [face, look, int(mi.get_meta("stray_binds", 0))])
 		for b in mi.skin.get_bind_count():
 			if rig.skeleton.find_bone(String(mi.skin.get_bind_name(b))) < 0:
 				bad.append(String(mi.skin.get_bind_name(b)))
@@ -854,7 +863,7 @@ func test_your_own_stun_meter() -> void:
 	dwarf.model.reacted.connect(func(what: String, _d: float) -> void: said.append(what))
 	dwarf.fight.take_stun(20.0 * DwarfFight.STUN_PER_HIT)
 	check(dwarf.fight.stagger <= 0.0 and dwarf.fight.stun_meter.fraction() > 0.0, "a 20-damage hit fills it, no stun yet")
-	dwarf.fight.take_stun(25.0 * DwarfFight.STUN_PER_HIT)
+	dwarf.fight.take_stun(45.0 * DwarfFight.STUN_PER_HIT)  # (F1093: the bar is bigger now, 160)
 	# (owner, Nov 22: a full stun knocks you down and you get back up (~1.2 s), not "just freezing" in the Shield
 	# broken move; the test still expected the old freeze until Dec 1)
 	check(dwarf.fight.stagger > 1.0, "the next big hit stuns you: down for a moment (%.1f s)" % dwarf.fight.stagger)
@@ -865,7 +874,7 @@ func test_your_own_stun_meter() -> void:
 		t -= 1.0 / 60.0
 	check(dwarf.fight.stagger <= 0.0, "and you can fight again")
 	dwarf.fight.take_stun(DwarfFight.STUN_MAX)
-	check(dwarf.fight.stagger <= 0.0, "not stunned again straight away (2 s rest)")
+	check(dwarf.fight.stagger <= 0.0, "not stunned again straight away (a short rest)")
 	dwarf.fight.guard_break()
 	check(said.count("stunned") == 1 and dwarf.model.dwarf_rig.tree.has_animation(DwarfRig.ANIMS.stunned),
 		"a guard break plays the Shield broken move")
