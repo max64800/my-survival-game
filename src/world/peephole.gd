@@ -63,6 +63,7 @@ func _ready() -> void:
 	add_child(_light)
 
 
+	GraphicsSettings.cheap_light(_light, 25.0)  # (F417, Dec 3: off smoothly when far away)
 func _process(delta: float) -> void:
 	_t += delta
 	_light.light_energy = 1.1 + 0.25 * sin(_t * 1.7)  # a slow shimmer

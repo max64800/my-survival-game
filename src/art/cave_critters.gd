@@ -92,6 +92,8 @@ func _beetle(b: Dictionary, cam: Vector3, delta: float) -> void:
 		b.dir = nr.cross(Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1))).normalized()
 		b.turn = 0.0
 		b.rest = 0.0
+		b.nrm = nr
+		b.feel = 0.2
 		n.visible = true
 	# Calm crawling (owner, Nov 18: "very sporadic... a little bit odd"): it keeps its heading and turns gently, and now
 	# and then stops for a few seconds.
@@ -101,7 +103,11 @@ func _beetle(b: Dictionary, cam: Vector3, delta: float) -> void:
 	if _rng.randf() < delta * 0.08:
 		b.rest = _rng.randf_range(1.5, 4.0)
 	var p := n.global_position
-	var nrm := _normal(p)
+	b.feel = b.get("feel", 0.0) - delta
+	if b.feel <= 0.0 or not b.has("nrm"):  # (F417, Dec 3: the wall's slope 5 times a second, not every frame: it crawls 8 cm/s)
+		b.nrm = _normal(p)
+		b.feel = 0.2
+	var nrm: Vector3 = b.nrm
 	b.turn = clampf(b.get("turn", 0.0) + _rng.randf_range(-1.0, 1.0) * delta * 1.5, -0.8, 0.8)  # a slowly changing turn
 	var dir: Vector3 = (b.dir as Vector3) - nrm * (b.dir as Vector3).dot(nrm)  # along the surface
 	if dir.length() < 0.05:
@@ -133,9 +139,13 @@ func _on_rock_changed(center: Vector3, radius: float) -> void:
 func _moth(m: Dictionary, cam: Vector3, delta: float) -> void:
 	var n: Node3D = m.node
 	if m.anchor == Vector3.INF or (m.anchor as Vector3).distance_to(cam) > NEAR:
+		if m.get("retry", 0.0) > 0.0:  # (F417, Dec 3: it found none a moment ago: 10 moths searched every frame, 1 ms)
+			m.retry -= delta
+			return
 		m.anchor = _moth_anchor(cam)
 		if m.anchor == Vector3.INF:
 			n.visible = false  # no crystal near: no moths
+			m.retry = _rng.randf_range(0.8, 1.2)
 			return
 		n.global_position = m.anchor
 		n.visible = true

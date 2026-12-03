@@ -514,6 +514,23 @@ func _build(d: Dictionary, plan: Dictionary) -> void:
 	root.name = String(d.id)
 	add_child(root)
 	var body := StaticBody3D.new()  # one body for every wall and floor: solid, and the pickaxe doesn't dig through it
+## F417 (Dec 3): the copies of one model, sorted into 16 m blocks (12 m tall, so each level is apart). One batch for a
+## whole dungeon was drawn whole, every copy at full detail, as soon as any of it was in view: Cinderhold's main wall
+## alone was 8.9 million triangles, the card took 27 ms a picture (36 fps). Per block the card skips the blocks out of
+## view or behind rock, and draws far blocks in less detail.
+const CELL := Vector3(16, 12, 16)
+
+
+static func batch_cells(xforms: Array) -> Array:
+	var by := {}
+	for t: Transform3D in xforms:
+		var k := Vector3i((t.origin / CELL).floor())
+		if not by.has(k):
+			by[k] = []
+		(by[k] as Array).append(t)
+	return by.values()
+
+
 	body.collision_layer = World.TERRAIN_LAYER
 	body.collision_mask = 0
 	body.add_to_group(RuinKit.GROUP)
@@ -529,21 +546,25 @@ func _build(d: Dictionary, plan: Dictionary) -> void:
 		var first := true
 		for mi in inst.find_children("*", "MeshInstance3D", true, false):
 			var m := mi as MeshInstance3D
+		var cells := batch_cells(xforms)
 			if m.mesh == null:
 				continue
 			var rel := _rel_xform(inst, m)
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = CameraFade.see_mesh(_own_mesh(m), lies_low(String(model)))  # (F766: walls fade like buildings)
-			mm.instance_count = xforms.size()
-			for i in xforms.size():
-				mm.set_instance_transform(i, (xforms[i] as Transform3D) * rel)
-			var mmi := MultiMeshInstance3D.new()
-			mmi.multimesh = mm
-			if String(model) in Lava.MODELS:  # (F1060: moving molten metal, one sea across the tiles)
-				mmi.material_override = Lava.material()
-				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			root.add_child(mmi)
+			var look := CameraFade.see_mesh(_own_mesh(m), lies_low(String(model)))  # (F766: walls fade like buildings)
+			for cell: Array in cells:
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = look
+				mm.instance_count = cell.size()
+				for i in cell.size():
+					mm.set_instance_transform(i, (cell[i] as Transform3D) * rel)
+				var mmi := MultiMeshInstance3D.new()
+				mmi.multimesh = mm
+				mmi.set_meta("model", model)
+				if String(model) in Lava.MODELS:  # (F1060: moving molten metal, one sea across the tiles)
+					mmi.material_override = Lava.material()
+					mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				root.add_child(mmi)
 			var box := rel * m.get_aabb()
 			whole = box if first else whole.merge(box)
 			first = false
@@ -575,6 +596,7 @@ func _build(d: Dictionary, plan: Dictionary) -> void:
 	print("DUNGEON_BUILD %s: %d models placed" % [d.id, built])
 
 
+		GraphicsSettings.cheap_light(o, 30.0)  # (F417, Dec 3: off smoothly when far: Cinderhold has 67 torches)
 ## The breakable things, each its own body (meta "dungeon_thing" = its id) so it can be hit, shot and taken away.
 func _build_things(di: int, d: Dictionary, plan: Dictionary) -> void:
 	var props: Array = plan.get("props", [])

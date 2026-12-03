@@ -114,6 +114,8 @@ func _ready() -> void:
 			_monsters = false
 			if mode == "menu":
 				mode = "solo"
+		elif arg == "withmonsters":  # (F417, Dec 3: after a robot's flag, keep the creatures on, e.g. to time their thinking)
+			_monsters = true
 		elif arg.begins_with("rock="):
 			CaveMaker.rock_style = arg.trim_prefix("rock=")  # compare rock styles (blocks, slabs, ledges, mixed)
 		elif arg.begins_with("layout="):

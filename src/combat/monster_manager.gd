@@ -1088,6 +1088,7 @@ func _ev_glow_bolt(at: Vector3, seconds: float) -> void:
 	l.light_color = Color(0.6, 0.9, 1.0)
 	l.omni_range = 6.0
 	l.light_energy = 1.6
+	GraphicsSettings.cheap_light(l, 40.0)  # (F417, Dec 3: off smoothly when far away)
 	_root.add_child(l)
 	l.global_position = at
 	get_tree().create_timer(seconds).timeout.connect(l.queue_free)

@@ -117,14 +117,14 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("at="):
 			place = a.substr(3)
-	if place == "dungeon":
-		dwarf.global_position = dungeon_room_spot(_main.world.maker.dungeons[0])
+	if place.begins_with("dungeon"):  # (`at=dungeon:cinderhold`: that dungeon's first room; Dec 3, F417 light check)
+		dwarf.global_position = dungeon_room_spot(_pick_dungeon(place))
 	else:
 		dwarf.global_position = hall_spot(place)
 	if args.has("base"):  # F777: a big finished base all round you (the biggest blueprints, side by side)
 		# (Not dwarf.global_position: read back in the same frame it still gave the wake-up spot, so until Nov 29 the
 		# base went up ~950 m away, out of sight, and every big-base number measured nothing.)
-		var stand := dungeon_room_spot(_main.world.maker.dungeons[0]) if place == "dungeon" else hall_spot(place)
+		var stand := dungeon_room_spot(_pick_dungeon(place)) if place.begins_with("dungeon") else hall_spot(place)
 		place += " + big base (%d pieces) round %s" % [stamp_big_base(stand), stand.round()]
 		dwarf.set_physics_process(false)  # stand still: far from the start the floor may not be solid yet, and a fall
 		# out of the cave sends the dwarf back to the start (that is what happened before Nov 29)
@@ -136,6 +136,10 @@ func _run() -> void:
 	dwarf._yaw = 0.0
 	dwarf._pitch = -0.1
 	await _wait(8.0 if place != "great_hall" else 4.0)  # let the cave around us finish building
+	if args.has("nofade"):  # F417 (Dec 3): every light's far fade off (to measure what the fade saves)
+		for l in _main.find_children("*", "Light3D", true, false):
+			(l as Light3D).distance_fade_enabled = false
+		place += " (no light fade)"
 	print("\n===== SPEED CHECK at %s (no frame cap) =====" % place)
 	var base := await _measure(4.0)
 	_line("everything on", base)
@@ -157,6 +161,11 @@ func _run() -> void:
 	if args.has("split"):  # F337: where the main processor's time goes, part by part (averaged)
 		await _split_avg(5.0)
 		print("  objects drawn: %d, draw calls %.0f, nodes %d" % [Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+		print("======================================")
+		get_tree().quit()
+		return
+	if args.has("tris"):  # F417 (Dec 3): which models make the most triangles in front of the camera
+		_tri_census()
 		print("======================================")
 		get_tree().quit()
 		return
@@ -264,6 +273,17 @@ static func dungeon_room_spot(d: Dictionary) -> Vector3:
 
 const BIG_BASE := [["stonehold_prow_hall", Vector2(0, -34)], ["hearthbrick_manor", Vector2(-40, 0)],
 	["hearthbrick_brewhall", Vector2(40, 0)], ["hearthbrick_smeltery", Vector2(0, 34)]]
+
+
+## `dungeon` = the first dungeon; `dungeon:<id part>` = the first whose id has that in it (e.g. dungeon:cinderhold).
+func _pick_dungeon(place: String) -> Dictionary:
+	var all: Array = _main.world.maker.dungeons
+	var want := place.get_slice(":", 1) if ":" in place else ""
+	for d: Dictionary in all:
+		if want == "" or want in String(d.id):
+			return d
+	push_warning("perfcheck: no dungeon called %s, using the first" % want)
+	return all[0]
 
 
 ## Where the speed check stands for `at=<place type>`: 12 m in front of the first (mossy, if any) place of that type.
@@ -748,6 +768,70 @@ func _lantern_modes(dwarf: Dwarf) -> void:
 	lamp.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
 
 
+## F417 (Dec 3): `tris`: every model in front of the camera (within 80 m), its triangles added up by model, biggest first;
+## also the lights by kind. (Full-detail triangles: the card may draw fewer far away. The rock is not counted.)
+func _tri_census() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var per_mesh := {}  # Mesh -> triangles
+	var sums := {}  # name -> [triangles, copies, nearest m, far-fade m]
+	var lights := {}
+	var stack: Array[Node] = [_main]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if n is Light3D and (n as Light3D).is_visible_in_tree():
+			var lt := n as Light3D
+			var lk := "%s %s fade %s" % [lt.get_class(), "shadow" if lt.shadow_enabled else "no-shadow", "on" if lt.distance_fade_enabled else "off"]
+			lights[lk] = int(lights.get(lk, 0)) + 1
+		if not (n is GeometryInstance3D) or not (n as Node3D).is_visible_in_tree():
+			continue
+		var g := n as GeometryInstance3D
+		var mesh: Mesh = null
+		var copies := 1
+		var where: Array[Vector3] = []
+		if g is MeshInstance3D:
+			mesh = (g as MeshInstance3D).mesh
+			where.append(g.global_position)
+		elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh:
+			var mm := (g as MultiMeshInstance3D).multimesh
+			mesh = mm.mesh
+			copies = 0
+			for i in mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count:
+				var p: Vector3 = g.global_transform * mm.get_instance_transform(i).origin
+				if p.distance_to(cam.global_position) < 80.0 and cam.is_position_in_frustum(p):
+					copies += 1
+					where.append(p)
+		if mesh == null:
+			continue
+		if g is MeshInstance3D:
+			var c := g.global_transform * mesh.get_aabb().get_center()
+			if c.distance_to(cam.global_position) > 80.0 or not cam.is_position_in_frustum(c):
+				continue
+		if copies == 0:
+			continue
+		if not per_mesh.has(mesh):
+			per_mesh[mesh] = mesh.get_faces().size() / 3
+		var key := mesh.resource_path.get_file() if mesh.resource_path != "" else String(g.get_meta("model", n.name))
+		if "::" in mesh.resource_path:
+			key = mesh.resource_path.get_slice("::", 0).get_file() + ":" + String(mesh.resource_name)
+		var s: Array = sums.get(key, [0, 0, 9999.0, g.visibility_range_end])
+		s[0] += int(per_mesh[mesh]) * copies
+		s[1] += copies
+		for p in where:
+			s[2] = minf(s[2], p.distance_to(cam.global_position))
+		sums[key] = s
+	var keys := sums.keys()
+	keys.sort_custom(func(a, b): return sums[a][0] > sums[b][0])
+	var total := 0
+	for k in keys:
+		total += int(sums[k][0])
+	print("  models in view: %d kinds, %dk triangles (full detail)" % [keys.size(), total / 1000])
+	for k in keys.slice(0, 25):
+		var s: Array = sums[k]
+		print("    %6dk  x%-4d  nearest %4.0f m  fade-out %s  %s" % [int(s[0]) / 1000, s[1], s[2], ("%.0f m" % s[3]) if s[3] > 0.0 else "never", k])
+	print("  lights: %s" % str(lights))
+
+
 ## F337 (Nov 28): `split`: the AVERAGE cost per frame of each part of the world, for game code (_process) and for
 ## physics scripts (_physics_process), over `seconds`. Same stamps as _split_process, but summed, not only spikes.
 func _split_avg(seconds: float) -> void:
@@ -1086,6 +1170,8 @@ func _spot_tour(list: String) -> void:
 	var dwarf: Dwarf = _main.dwarf
 	var vp := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)  # (no frame cap: the real speed)
+	Engine.max_fps = 0
 	print("
 ===== SPOT TOUR =====")
 	for txt in list.split(";"):
@@ -1104,8 +1190,11 @@ func _spot_tour(list: String) -> void:
 			dwarf._yaw = k * PI * 0.5
 			var r := await _measure(2.0)
 			var tris := Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0
-			print("  %-18s look %d: %4.0f fps  gpu %5.1f ms  cpu-draw %4.1f  script %4.1f  draws %5.0f  %5.0fk triangles" % [
-				str(at.round()), k, r.fps, r.gpu, RenderingServer.viewport_get_measured_render_time_cpu(vp), r.proc, r.draws, tris])
+			# (Dec 3: + the graphics card's memory and the node count, to see if they grow as you fly round: F417)
+			print("  %-18s look %d: %4.0f fps  gpu %5.1f ms  cpu-draw %4.1f  script %4.1f  draws %5.0f  %5.0fk triangles  card mem %4.0f MB (textures %4.0f, buffers %4.0f)  nodes %d" % [
+				str(at.round()), k, r.fps, r.gpu, RenderingServer.viewport_get_measured_render_time_cpu(vp), r.proc, r.draws, tris,
+				Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0,
+				Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 			dwarf.global_position = at
 			dwarf.velocity = Vector3.ZERO
 	print("======================================")

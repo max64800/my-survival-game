@@ -531,7 +531,7 @@ func _light(th: Dictionary, with_sound: bool) -> void:
 	o.light_color = Color(1.0, 0.7, 0.4)
 	o.light_energy = 1.5
 	o.omni_range = 8.0
-	o.shadow_enabled = false
+	GraphicsSettings.cheap_light(o, 30.0)  # (F417, Dec 3: off smoothly when far away; no shadow)
 	db.add_child(o)
 	o.global_position = at
 	Darkness.mark(o)  # (it counts as light: you heal by it)

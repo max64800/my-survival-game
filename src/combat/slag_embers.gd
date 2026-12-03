@@ -91,6 +91,7 @@ func _ready() -> void:
 	_light.light_energy = 1.4
 	_light.omni_range = RADIUS + 1.5
 	_light.position = Vector3.UP * 0.3
+	GraphicsSettings.cheap_light(_light, 30.0)  # (F417, Dec 3: off smoothly when far away)
 	add_child(_light)
 
 
