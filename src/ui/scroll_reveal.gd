@@ -12,7 +12,7 @@ const STYLE_NAMES := {
 	slide = "D. Simple: the open page slides up from below",
 	ember = "E. Ember: the page smoulders into view, the words glow like hot metal and cool to ink",
 }
-static var style := "unroll"  ## the opening in use (the owner's pick goes here)
+static var style := "ember"  ## the opening in use (owner picked Ember, Dec 3)
 
 const W := 640.0
 const H := 540.0
