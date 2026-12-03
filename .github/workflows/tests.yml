@@ -1,0 +1,23 @@
+# F753: runs the auto-checks on every upload, so one chat can't quietly break another's work.
+# A Mac runner, because the voxel add-on in addons/ has Mac and Windows files but no Linux ones.
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true  # (many pushes a night: only the newest one is checked)
+jobs:
+  tests:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Godot 4.7.2
+        run: |
+          curl -sSL -o godot.zip https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_macos.universal.zip
+          unzip -q godot.zip
+          echo "GODOT=$PWD/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+      - name: Run the checks (fails the upload's check on any FAIL)
+        run: sh tools/run_tests.sh
