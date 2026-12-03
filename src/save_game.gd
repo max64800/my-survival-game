@@ -87,6 +87,9 @@ static func save(main: Node) -> String:
 		var ps: GameAuthority.PlayerState = auth.players[pid]
 		var slot: int = main.player_slots.get(pid, 0)
 		players[slot] = player_data(ps)
+		var keys = main.get("player_keys")  # F348: whose dwarf it is (their Steam ID), so they get it back
+		if keys is Dictionary and keys.has(pid):
+			players[slot].key = keys[pid]
 	# Friends who are offline right now keep the dwarf they had when they left.
 	var offline = main.get("_loaded")
 	if offline is Dictionary:

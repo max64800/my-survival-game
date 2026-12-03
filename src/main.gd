@@ -44,6 +44,7 @@ var _menu: Node
 var world_file := ""  ## the save file of the world being played (F87)
 var world_name := ""
 var player_slots := {1: 0}
+var player_keys := {}  ## host: peer id -> "steam:<id>" (F348: who a saved dwarf belongs to)
 var player_faces := {}  ## (F737) peer id -> the face that friend picked (DwarfFace), as the host approved it
 var _monsters := true
 var _saving := true  ## off for robot test runs
@@ -988,6 +989,31 @@ func player_name(peer_id: int) -> String:
 	return "Host" if n == 0 else ("Friend %d" % n if n > 0 else "Friend")
 
 
+## Host: the friend's Steam ID as "steam:<id>" ("" on a direct IP game: there friends keep going by join order).
+func _peer_key(id: int) -> String:
+	var peer := multiplayer.multiplayer_peer
+	if peer and peer.has_method("get_steam64_from_peer_id"):  # (GodotSteam's peer; not yet tried with real accounts)
+		var sid: int = peer.get_steam64_from_peer_id(id)
+		if sid > 0:
+			return "steam:%d" % sid
+	return ""
+
+
+## F348: a friend's slot: the one their dwarf was saved in (same Steam ID), else a free one no other friend's dwarf
+## waits in, else any free one.
+func _slot_for(key: String) -> int:
+	var saved: Dictionary = _loaded.get("players", {})
+	var used := player_slots.values()
+	if key != "":
+		for slot in saved:
+			if str(saved[slot].get("key", "")) == key and not used.has(slot):
+				return slot
+	for n in range(1, Session.MAX_FRIENDS + 1):
+		if not used.has(n) and str(saved.get(n, {}).get("key", "")) == "":
+			return n
+	return _free_slot()
+
+
 func _free_slot() -> int:
 	for n in range(1, Session.MAX_FRIENDS + 1):
 		if not player_slots.values().has(n):
@@ -1020,7 +1046,8 @@ func _admit(id: int, face: String) -> void:
 	if player_slots.has(id) or world == null or not id in multiplayer.get_peers():
 		return  # already in (the hello came before the timer), or gone again
 	player_faces[id] = DwarfFace.valid(face)
-	player_slots[id] = _free_slot()
+	player_keys[id] = _peer_key(id)
+	player_slots[id] = _slot_for(player_keys[id])
 	var others := []
 	for d in players_root.get_children():
 		if d is Dwarf:  # dig sparkles live here too for a moment
@@ -1056,10 +1083,12 @@ func _on_peer_disconnected(id: int) -> void:
 			if not _loaded.has("players"):
 				_loaded.players = {}
 			_loaded.players[player_slots[id]] = SaveGame.player_data(ps)
+			_loaded.players[player_slots[id]].key = player_keys.get(id, "")
 		authority.remove_player(id)
 	if hud:
 		hud.show_toast("%s left." % player_name(id))
 	player_slots.erase(id)
+	player_keys.erase(id)
 
 
 func _on_server_disconnected() -> void:
