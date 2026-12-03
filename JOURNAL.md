@@ -20138,3 +20138,14 @@ Fix: the body's shape is worked out once, and each piece's points are read from 
 - `test_bats_stay_under_the_ceiling` failed (16 frames touching the ceiling). The bat's bumping body is a fixed-size capsule, not the model, and other chats are reshaping the start cave right now, so it is probably not from this change. Left for a check after those cave changes land.
 - The computer's memory was at 86-87% (other chats' test runs), so by the owner's rule Claude did not start a game to look at the bat in the cave.
 - The old "Cave Bat" 3D page has its own player built for the round bat, so it was not updated.
+
+
+## Dec 3: the real bat gets the OK (F1119 done)
+
+**What we did:** made a 3D page so the owner could look at the new Cave Bat before playing: still, flying (wings flap, body level) and asleep (hanging by its feet from a rock), in all 4 colours, with the ChatGPT picture underneath. The owner said "this is great", so F1119 is crossed out and moved to the done list. The bat was already in the game from the earlier commit.
+
+**Hurdles:**
+- The page server won't take `.glb` model files. Fix: packed each model as text (base64) inside a `.json` file and unpacked it in the page.
+- The old Cave Bat page has its own player made for the round bat, so instead of patching it we made a new page.
+- The models are ~6 MB each, so the page shows "Loading the bat… x MB" while it waits, so it doesn't look broken.
+- FEEDBACK.md had another chat's unsaved changes in it (F988 lines). Only the F1119 line was committed; theirs was left alone.
