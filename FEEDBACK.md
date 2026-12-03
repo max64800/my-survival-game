@@ -125,7 +125,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 
 **Dec 2 play test: the open world (owner, 10 pictures):** 🔁 F1113 (rock breaking, see "Things that keep coming back"); FPS → F417.
 - [ ] **F1118. The sand path (the old path) stops short: it should go on up to the mineshaft at the top (picture 2, green line).** Every mineshaft that leads somewhere gets the sand path. *From: you (PC, Dec 2, play test, 10 pictures). Said: 1×* 🛠 in progress (sand path chat, Dec 2)
-- [ ] **F1119. The bats are too round: make them more realistic, less round.** Goes with F314/F315. *From: you (PC, Dec 2, play test, 10 pictures). Said: 1×* 🛠 in progress (real bats chat, Dec 3)
+- [ ] **F1119. The bats are too round: make them more realistic, less round.** Goes with F314/F315. *From: you (PC, Dec 2, play test, 10 pictures). Said: 1×* ⏳ Dec 3: rebuilt as a real bat (slim body lying level in flight, own head and muzzle, big ears, legs trailing with the tail skin between them, hangs by its feet); waiting for your look in the game before crossing off
 - [ ] **F1120. Some caves are still hard to walk through: make them smoother.** (Goes with F109, the rock look.) *From: you (PC, Dec 2, play test, 10 pictures). Said: 1×* 🛠 in progress (smoother caves chat, Dec 3)
 - [ ] **F1122. The rune shrines need a much better place** (picture 3: a plain square pit with two ladders). *From: you (PC, Dec 2, play test, 10 pictures). Said: 1×*
 - [ ] **F1123. The rock cut round the ruins is too square and too neatly cut** (pictures 5-7: square pits round the Brick Brewhall and the ruin by the Rune Shrine, a straight trench). Should look natural. Goes with F657 (ruins built into the cave). *From: you (PC, Dec 2, play test, 10 pictures). Said: 1×*

@@ -1,13 +1,13 @@
 # Cave Bat, rebuilt the Rock Beetle way (Claude, Nov 18, 2026; docs/art/CREATURE-RECIPE.md).
-# Matches assets/concepts/creatures/cave_bat.png and its turnaround (cave_bat_turnaround.png); paint tiles from
+# Round 11 (Dec 3, F1119): a real bat, assets/concepts/creatures/cave_bat_real_ideas.png idea B and its turnaround
+# cave_bat_real_turnaround.png (the old round ball: cave_bat.png); paint tiles from
 # cave_bat_textures.png (assets/textures/creatures/batv2_*_tile.png).
 #
 #   blender --background --factory-startup --python tools/asset_forge/builds/monster_cave_bat.py -- <out.glb> [look=mossy] [grey]
 #
-# Upright like the picture (a fluffy ball, wings spread to the sides, swept back, feet hanging). Measured on the
-# turnaround at 443 px per metre (1.5 m from wing tip to wing tip); front = -Y, up = +Z.
+# Built in his flying pose: body level, head first, wings spread level, legs trailing behind; front = -Y, up = +Z.
 # Parts for the game (src/combat/monster_model.gd): body; wing_l / wing_r (flap, hinged at the shoulder);
-# fold_l / fold_r (the wings wrapped round him while he hangs asleep, hidden in flight); an empty "upright" marker
+# fold_l / fold_r (the wings wrapped round him while he hangs asleep, hidden in flight); an empty "hang_feet" marker
 # (he hangs upside down by his feet, not tipped on his face like the old lying-down bat). Eyes: material "eye*".
 import math
 import random
@@ -146,148 +146,176 @@ def claw(name, root, direction, length, r0, m=None, curl=Vector((0, 0, -1))):
 	return tube(name, [(p, r, r) for p, r in zip(pts, rs)], m or M["claw"], up=up, sides=8)
 
 
-# ================================================================== the body: a fluffy ball of leaf-shaped fur tufts
-BC = Vector((0, 0.02, 0.57))      # the ball's middle
-BR = Vector((0.27, 0.22, 0.3))    # its half-sizes (a little fuller than the turnaround: the approved picture's ball is bigger)
+# ================================================================== the body: a slim real bat (F1119, owner Dec 3: "less round")
+# Round 11 (Dec 3): the fluffy ball became a real bat, idea B of assets/concepts/creatures/cave_bat_real_ideas.png and its
+# turnaround (cave_bat_real_turnaround.png): a slim furry body lying level in flight (head first, legs trailing), a head
+# of its own with a short muzzle and the pink nose, big pointed ears, a fur ruff round the neck, skinny legs with
+# backward feet and the tail skin between them.
+BODY_Z = 0.638                    # the body's middle line (the wings lie level at about 0.66)
+TORSO = [  # (y, half-width, half-height): neck -> chest -> belly -> rump
+	(-0.13, 0.062, 0.06), (-0.085, 0.092, 0.084), (-0.02, 0.1, 0.088), (0.05, 0.09, 0.08), (0.12, 0.076, 0.068),
+	(0.18, 0.058, 0.052), (0.225, 0.034, 0.032), (0.245, 0.012, 0.012)]
+HEAD_C, HEAD_R = Vector((0, -0.19, 0.676)), Vector((0.084, 0.078, 0.074))
 
 
-def on_ball(d, out=0.0):
-	"""The ball's surface point for a unit direction d, and its outward normal."""
-	p = BC + Vector((d.x * BR.x, d.y * BR.y, d.z * BR.z))
-	n = Vector((d.x / BR.x, d.y / BR.y, d.z / BR.z)).normalized()
-	return p + n * out, n
+def torso_at(y):
+	"""The torso's half-width and half-height at y (0 outside it)."""
+	for (y0, w0, h0), (y1, w1, h1) in zip(TORSO, TORSO[1:]):
+		if y0 <= y <= y1:
+			t = (y - y0) / (y1 - y0)
+			return w0 + (w1 - w0) * t, h0 + (h1 - h0) * t
+	return 0.0, 0.0
 
 
-def in_face(d):
-	"""The face patch (eyes, snout, mouth): no tufts there, only short smooth fur."""
-	return d.y < -0.55 and -0.32 < d.z < 0.5 and abs(d.x) < 0.62
+def in_face(p):
+	"""The face (eyes, muzzle, nose, mouth): no fur leaves there, only short smooth fur."""
+	return p.y < -0.205 and abs(p.x) < 0.075 and p.z < 0.73
 
 
-# The fur (round 6): leaf-shaped tufts CARVED into the ball's own skin, not stuck on (tufts stuck on looked like
-# flakes on a bare ball). Each leaf rises toward its pointed tip and laps over the leaf below like a roof shingle;
-# the height is the highest leaf at each point, so the steps between leaves are the leaf outlines. Rows of leaves,
-# each row offset half a leaf, all pointing down; none on the face.
-ball = ell("ball", BC, BR, M["fur"], seg=64)
-ball = cs.melt([ball], voxel=0.007 if GREY else 0.0035, smooth=0, name="ball")
-LEAVES = []
-ROWS = 11
-for k in range(ROWS):
-	th = math.pi * (0.04 + 0.9 * k / (ROWS - 1))
-	n_row = max(4, round(2 * math.pi * math.sin(th) * 0.27 / 0.085))
-	for j in range(n_row):
-		ph = 2 * math.pi * (j + 0.5 * (k % 2) + rnd.uniform(-0.15, 0.15)) / n_row
-		tj = th + rnd.uniform(-0.04, 0.04)
-		d = Vector((math.sin(tj) * math.cos(ph), math.sin(tj) * math.sin(ph), math.cos(tj)))
-		if in_face(d):
-			continue
-		p, n = on_ball(d)
-		down = Vector((0, 0, -1)) - n * n.z
-		if down.length < 0.25:
-			down = Vector((math.cos(ph), math.sin(ph), 0)) - n * n.dot(Vector((math.cos(ph), math.sin(ph), 0)))  # (the crown: out from the top)
-		down.normalize()
-		LEAVES.append(dict(p=p, down=down, side=n.cross(down).normalized(), L=0.12 * rnd.uniform(0.85, 1.15) * (0.8 if d.z < -0.5 else 1.0),
-			W=0.105 * rnd.uniform(0.85, 1.15), H=rnd.uniform(0.034, 0.046), sk=rnd.uniform(-0.15, 0.15)))  # (round 7: deeper H, they read from afar)
+torso = tube("torso", [(Vector((0, y, BODY_Z - 0.006 * (1 - abs(y - 0.03) / 0.2))), w, h) for y, w, h in TORSO], M["fur"],
+	up=Vector((0, 0, 1)), sides=28)
+head = ell("head", tuple(HEAD_C), tuple(HEAD_R), M["fur"], seg=40)
+muzzle = tube("muzzle", [(Vector((0, -0.22, 0.664)), 0.052, 0.046), (Vector((0, -0.256, 0.656)), 0.04, 0.036),
+	(Vector((0, -0.282, 0.652)), 0.03, 0.027)], M["fur"], up=Vector((0, 0, 1)), sides=20)
+chin = ell("chin", (0, -0.232, 0.628), (0.04, 0.036, 0.024), M["fur"], seg=20)
+body = cs.melt([torso, head, muzzle, chin], voxel=0.006 if GREY else 0.003, smooth=2, name="body_skin")
+
+# The fur (round 6 way, smaller): leaf-shaped tufts CARVED into the skin like roof shingles, all flowing back from the
+# head along the body (real fur lies that way), none on the face.
 from mathutils import kdtree  # noqa: E402
+LEAVES = []
+pick = kdtree.KDTree(len(body.data.vertices))
+cand = list(body.data.vertices)
+rnd.shuffle(cand)
+taken = kdtree.KDTree(len(cand))
+nt = 0
+for v in cand:
+	p = v.co.copy()
+	if in_face(p):
+		continue
+	if nt:
+		taken.balance()
+		if taken.find(p)[2] < 0.034:
+			continue
+	taken.insert(p, nt)
+	nt += 1
+	n = v.normal.copy()
+	flow = Vector((0, 1, -0.15)) if p.y > -0.12 else Vector((p.x * 3, 0.7, 0.25 if p.z > HEAD_C.z else -0.6))
+	down = flow - n * n.dot(flow)
+	if down.length < 0.2:
+		down = Vector((0, 0, -1)) - n * n.z
+	down.normalize()
+	under = n.z < -0.4
+	LEAVES.append(dict(p=p, down=down, side=n.cross(down).normalized(), L=0.062 * rnd.uniform(0.85, 1.15) * (0.8 if under else 1.0),
+		W=0.052 * rnd.uniform(0.85, 1.15), H=rnd.uniform(0.014, 0.02) * (0.75 if under else 1.0), sk=rnd.uniform(-0.15, 0.15)))
 lkd = kdtree.KDTree(len(LEAVES))
 for i, lf in enumerate(LEAVES):
 	lkd.insert(lf["p"], i)
 lkd.balance()
 bm = bmesh.new()
-bm.from_mesh(ball.data)
+bm.from_mesh(body.data)
 bm.normal_update()
 moves = []
 for v in bm.verts:
 	best = 0.0
-	for _, i, _ in lkd.find_range(v.co, 0.16):
+	for _, i, _ in lkd.find_range(v.co, 0.08):
 		lf = LEAVES[i]
 		q = v.co - lf["p"]
-		u = q.dot(lf["down"]) / lf["L"]            # -0.35 at the root .. 0.75 at the tip
-		w = q.dot(lf["side"]) / (lf["W"] * 0.5) - lf["sk"] * (u + 0.35)  # (a slight lean, like brushed fur)
+		u = q.dot(lf["down"]) / lf["L"]
+		w = q.dot(lf["side"]) / (lf["W"] * 0.5) - lf["sk"] * (u + 0.35)
 		t = (u + 0.35) / 1.1
 		if not 0.0 <= t <= 1.0:
 			continue
-		hw = math.sin(math.pi * t ** 0.65)        # widest a third of the way, a pointed tip
+		hw = math.sin(math.pi * t ** 0.65)
 		if abs(w) >= hw:
 			continue
 		h = lf["H"] * t ** 1.7 * (1 - (w / hw) ** 2) ** 0.4
-		h -= 0.0016 * abs(math.sin(w * 6.0)) * t  # strands along the leaf
+		h -= 0.0009 * abs(math.sin(w * 6.0)) * t  # strands along the leaf
 		best = max(best, h)
 	moves.append((v, best))
 for v, h in moves:
 	v.co += v.normal * h
-bm.to_mesh(ball.data)
+bm.to_mesh(body.data)
 bm.free()
-fur_parts = [ball]
-# A spiky crown tuft on top of the head, between the ears (the picture's fluffy top).
-for k in range(7):
-	a = -0.55 + 1.1 * k / 6
-	root = BC + Vector((math.sin(a) * 0.09, -0.06 + abs(a) * 0.05, BR.z - 0.03))
-	dirn = Vector((math.sin(a) * 0.6, -0.25, 1)).normalized()
-	ln = 0.07 + 0.03 * (1 - abs(a) / 0.55)
-	fur_parts.append(tube(f"crown{k}", [(root, 0.022, 0.012), (root + dirn * ln * 0.5, 0.018, 0.01), (root + dirn * ln, 0.003, 0.003)],
-		M["fur"], up=Vector((0, -1, 0.2)), sides=6))
-# Cheek fluff: tufts sticking out sideways at the sides of the face (the picture's fluffy outline), melted in.
+fur_parts = [body]
+print("fur leaves", len(LEAVES))
+
+
+def tuft(name, root, dirn, ln, w0, d0, up):
+	dirn = dirn.normalized()
+	return tube(name, [(root - dirn * 0.012, w0, d0), (root + dirn * ln * 0.5, w0 * 0.8, d0 * 0.8), (root + dirn * ln, 0.0025, 0.0025)],
+		M["fur"], up=up, sides=6)
+
+
+# The ruff: a collar of long tufts round the neck, sweeping back over the shoulders and down the chest (the picture's
+# fluffy neck), and a small crown tuft between the ears.
+for k in range(22):
+	a = 2 * math.pi * k / 22
+	ca, sa = math.cos(a), math.sin(a)
+	y = -0.135 + rnd.uniform(-0.012, 0.012)
+	w, h = torso_at(-0.1)
+	root = Vector((ca * w * 0.92, y, BODY_Z + 0.01 + sa * h * 0.92))
+	out = Vector((ca, 0, sa))
+	fur_parts.append(tuft(f"ruff{k}", root, out * 0.55 + Vector((0, 1, 0)) + Vector((0, 0, -0.35 if sa < -0.3 else 0)), rnd.uniform(0.06, 0.085),
+		0.022, 0.011, up=out))
+for k in range(5):
+	a = -0.5 + k / 4
+	root = HEAD_C + Vector((math.sin(a) * 0.03, -0.01, HEAD_R.z - 0.012))
+	fur_parts.append(tuft(f"crown{k}", root, Vector((math.sin(a) * 0.5, 0.5, 1)), 0.05, 0.014, 0.008, up=Vector((0, -1, 0.2))))
+# Cheek fluff at the sides of the face.
 for s in (-1, 1):
-	for k in range(4):
-		zc = 0.56 + 0.06 * k
-		dz = (zc - BC.z) / BR.z
-		root = Vector((s * BR.x * math.sqrt(max(0.0, 1 - dz * dz)) * 0.93, BC.y - 0.08 + 0.02 * k, zc))  # (zc is already a height)
-		dirn = Vector((s * 1.0, -0.25, -0.35 + 0.15 * k)).normalized()
-		ln = 0.07 - 0.008 * abs(k - 1.5)
-		fur_parts.append(tube(f"cheek{s}_{k}", [(root - dirn * 0.02, 0.03, 0.016), (root + dirn * ln * 0.5, 0.024, 0.013), (root + dirn * ln, 0.003, 0.003)],
-			M["fur"], up=Vector((0, -1, 0)), sides=6))
-# Brows: thick fur ridges in a V over the eyes (lower on the nose side: grumpy), and the cheeks round the face.
-EYE_R = 0.056
+	for k in range(3):
+		root = HEAD_C + Vector((s * HEAD_R.x * 0.88, -0.03 + 0.025 * k, -0.03 + 0.012 * k))
+		fur_parts.append(tuft(f"cheek{s}_{k}", root, Vector((s, 0.5, -0.4 + 0.15 * k)), 0.045, 0.018, 0.01, up=Vector((0, -1, 0))))
+# Brows, eye cups, socket rims and heavy lids (the round 2 eyes, made smaller for the smaller head).
+EYE_R = 0.025
 EYES = []
 for s in (-1, 1):
-	ec = Vector((s * 0.115, -0.172, 0.70))  # (on the bigger face: they bulge a little, like the picture)
+	ec = Vector((s * 0.045, -0.247, 0.697))
 	EYES.append((s, ec))
-	for k in range(5):  # a brow is a row of short tufts pointing out and up
-		t = k / 4
-		bp = ec + Vector((s * (-0.045 + 0.1 * t), -0.04 + 0.01 * t, 0.045 + 0.035 * t))
-		dirn = Vector((s * 0.9, 0.1, 0.45)).normalized()
-		fur_parts.append(tube(f"brow{s}_{k}", [(bp - dirn * 0.02, 0.024, 0.014), (bp + dirn * 0.02, 0.02, 0.012), (bp + dirn * 0.05, 0.004, 0.003)],
-			M["fur"], up=Vector((0, -1, 0.3)), sides=6))
-	# a cup of fur round the back and sides of the eye, so only its front shows (round 2, owner: the sides showed)
-	look = Vector((s * 0.1, -1, 0.02)).normalized()
-	fur_parts.append(ell(f"cup{s}", tuple(ec - look * 0.02), (EYE_R * 1.18, EYE_R * 1.18, EYE_R * 1.18), M["fur"], seg=24))
-	# a socket rim round the eye (the fur folds round it) and a heavy lid shell over its top
-	bpy.ops.mesh.primitive_torus_add(major_radius=EYE_R * 0.95, minor_radius=0.012, major_segments=32, minor_segments=10,
-		location=ec + Vector((0, -0.016, 0)), rotation=(math.pi / 2, 0, 0))
+	look = Vector((s * 0.3, -1, 0.05)).normalized()
+	for k in range(4):  # a brow: short tufts in a V (lower on the nose side: grumpy)
+		t = k / 3
+		bp = ec + Vector((s * (-0.022 + 0.05 * t), -0.016 + 0.01 * t, 0.024 + 0.018 * t))
+		fur_parts.append(tuft(f"brow{s}_{k}", bp, Vector((s * 0.9, 0.2, 0.45)), 0.026, 0.012, 0.007, up=Vector((0, -1, 0.3))))
+	fur_parts.append(ell(f"cup{s}", tuple(ec - look * 0.009), (EYE_R * 1.18,) * 3, M["fur"], seg=20))
+	bpy.ops.mesh.primitive_torus_add(major_radius=EYE_R * 0.95, minor_radius=0.0055, major_segments=28, minor_segments=8,
+		location=ec - look * 0.007, rotation=(math.pi / 2, 0, -s * 0.29))
 	rim = bpy.context.object
 	rim.data.materials.append(M["fur"])
 	bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 	fur_parts.append(rim)
-	bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=EYE_R * 1.12, location=ec)
+	bpy.ops.mesh.primitive_uv_sphere_add(segments=36, ring_count=18, radius=EYE_R * 1.12, location=ec)
 	lid = bpy.context.object
 	lb = bmesh.new()
 	lb.from_mesh(lid.data)
-	bmesh.ops.bisect_plane(lb, geom=lb.verts[:] + lb.edges[:] + lb.faces[:], plane_co=Vector((0, 0, 0.022)),
+	bmesh.ops.bisect_plane(lb, geom=lb.verts[:] + lb.edges[:] + lb.faces[:], plane_co=Vector((0, 0, EYE_R * 0.39)),
 		plane_no=Vector((-s * 0.35, -0.12, 1)).normalized(), clear_inner=True)
 	lb.to_mesh(lid.data)
 	lb.free()
 	lid.data.materials.append(M["fur"])
 	sol = lid.modifiers.new("t", "SOLIDIFY")
-	sol.thickness = 0.016
+	sol.thickness = 0.008
 	sol.offset = -1
 	cs._apply_all(lid)
 	bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 	fur_parts.append(lid)
-fur = cs.melt(fur_parts, voxel=0.007 if GREY else 0.0035, smooth=1, name="fur_high")
-# The belly (tan) and the rest (rusty): a colour per point, soft border (the paint multiplies it)
+fur = cs.melt(fur_parts, voxel=0.006 if GREY else 0.0028, smooth=1, name="fur_high")
+# The chest and belly (tan) and the rest (rusty): a colour per point by which way the skin faces (the paint multiplies it)
 belly_ratio = [cs.lin(P["belly"][0])[i] / cs.lin(P["fur"][0])[i] for i in range(3)]
 at = fur.data.color_attributes.new("tint", "FLOAT_COLOR", "POINT")
 for v in fur.data.vertices:
-	d = Vector(((v.co.x - BC.x) / BR.x, (v.co.y - BC.y) / BR.y, (v.co.z - BC.z) / BR.z)).normalized()
-	k = min(1.0, max(0.0, (-d.y - 0.1) / 0.3)) * min(1.0, max(0.0, (0.05 - d.z) / 0.25)) * min(1.0, max(0.0, (0.8 - abs(d.x)) / 0.25))
-	k *= 1.0 + 0.15 * noise.noise(v.co * 18)
+	n = v.normal
+	k = min(1.0, max(0.0, (-n.z - 0.05) / 0.4))                       # facing down: the belly
+	k = max(k, min(1.0, max(0.0, (-n.y - 0.3) / 0.3)) * min(1.0, max(0.0, (0.66 - v.co.z) / 0.03)) * (1.0 if v.co.y > -0.215 else 0.0))  # the chest under the chin
+	k *= 1.0 + 0.15 * noise.noise(v.co * 30)
 	k = min(1.0, max(0.0, k))
 	at.data[v.index].color = tuple(1 + (belly_ratio[i] - 1) * k for i in range(3)) + (1.0,)
 
 # ---- the eyes: balls painted with a brown iris (the lid and socket are part of the fur above)
 eyeballs = []
 for s, ec in EYES:
-	bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=EYE_R, location=ec)
+	bpy.ops.mesh.primitive_uv_sphere_add(segments=28, ring_count=14, radius=EYE_R, location=ec)
 	e = bpy.context.object
 	e.name = f"eyeball{s}"
 	e.data.materials.append(M["eye"])
@@ -296,10 +324,10 @@ for s, ec in EYES:
 		p_.use_smooth = True
 	eyeballs.append(e)
 
-# ---- the pig snout with two nostril holes, the fangs
-snout = ell("snout", (0, -0.212, 0.655), (0.062, 0.042, 0.044), M["snout"], seg=24)
+# ---- the pink nose pad on the end of the muzzle (with two nostril holes), the fangs
+snout = ell("snout", (0, -0.291, 0.662), (0.028, 0.017, 0.021), M["snout"], seg=24)
 for s in (-1, 1):
-	hole = ell(f"nostril{s}", (s * 0.022, -0.256, 0.657), (0.012, 0.02, 0.016), M["snout"], seg=12)
+	hole = ell(f"nostril{s}", (s * 0.0105, -0.307, 0.661), (0.0058, 0.009, 0.0078), M["snout"], seg=12)
 	bo = snout.modifiers.new("hole", "BOOLEAN")
 	bo.operation = "DIFFERENCE"
 	bo.object = hole
@@ -307,29 +335,31 @@ for s in (-1, 1):
 	bpy.data.objects.remove(hole)
 fangs = []
 for s in (-1, 1):
-	fangs.append(claw(f"fang{s}", Vector((s * 0.036, -0.2, 0.62)), Vector((0, -0.3, -1)), 0.055, 0.012, curl=Vector((0, 1, 0))))
+	fangs.append(claw(f"fang{s}", Vector((s * 0.017, -0.27, 0.64)), Vector((0, -0.25, -1)), 0.03, 0.0065, curl=Vector((0, 1, 0))))
 
-# ---- the ears: chiselled slabs, cupped in front, pink inside, leaning out and back
+# ---- the ears: tall chiselled leaves, cupped in front, pink inside, leaning out and back (bigger than the old bat's:
+# real bats are mostly ears)
 ear_shells, ear_ins = [], []
 for s in (-1, 1):
-	base = Vector((s * 0.12, 0.03, 0.76))
-	upv = Vector((s * 0.42, 0.25, 1)).normalized()
+	base = HEAD_C + Vector((s * 0.045, 0.012, HEAD_R.z * 0.62))
+	upv = Vector((s * 0.5, 0.32, 1)).normalized()
 	side = Vector((1, 0, 0)) - upv * upv.x
 	side.normalize()
 	fwd = side.cross(upv).normalized()
 	if fwd.y > 0:
 		fwd = -fwd
-	H, Wd = 0.31, 0.125  # (wider, rounder tips, a thicker rim: like the picture)
+	H, Wd = 0.25, 0.092
+	ek = Wd / 0.125  # (the old ear's cup depths, scaled)
 	nu, nv = 6, 9
 	vs, fs = [], []
 	for face_k, off in ((0, 1), (1, -1)):  # front (cupped) and back surfaces
 		for j in range(nv + 1):
 			v = j / nv
-			hw = Wd * (1.0 - v ** 2.6) ** 0.8 * (0.75 + 0.45 * math.sin(math.pi * min(1.0, v * 1.4)))
+			hw = Wd * (1.0 - v ** 2.2) ** 0.8 * (0.8 + 0.4 * math.sin(math.pi * min(1.0, v * 1.4)))
 			for i in range(nu + 1):
 				u = -1 + 2 * i / nu
-				dish = 0.022 * (1 - u * u) * math.sin(math.pi * v) if off > 0 else -0.012 * (1 - u * u)
-				vs.append(base + upv * H * v + side * hw * u + fwd * (off * 0.02 - dish))
+				dish = 0.022 * ek * (1 - u * u) * math.sin(math.pi * v) if off > 0 else -0.012 * ek * (1 - u * u)
+				vs.append(base + upv * H * v + side * hw * u + fwd * (off * 0.02 * ek - dish))
 	row = nu + 1
 	half = row * (nv + 1)
 	for j in range(nv):
@@ -343,48 +373,93 @@ for s in (-1, 1):
 			fs.append((a, a + row, half + a + row, half + a) if i == 0 else (a, half + a, half + a + row, a + row))
 	for i in range(nu):
 		fs.append((i, half + i, half + i + 1, i + 1))
-	ear_shells.append(mesh_obj(f"ear{s}", vs, fs, M["bone"], smooth=False))  # (flat facets: chiselled, like the picture)
-	# the pink inside: a smaller leaf lying in the cup, 3 mm in front of it
+	ear_shells.append(mesh_obj(f"ear{s}", vs, fs, M["bone"], smooth=False))  # (flat facets: chiselled)
 	vs2, fs2 = [], []
 	for j in range(nv + 1):
-		v = 0.06 + 0.8 * j / nv
-		hw = 0.72 * Wd * (1.0 - v ** 2.6) ** 0.8 * (0.75 + 0.45 * math.sin(math.pi * min(1.0, v * 1.4)))
+		v = 0.08 + 0.78 * j / nv
+		hw = 0.72 * Wd * (1.0 - v ** 2.2) ** 0.8 * (0.8 + 0.4 * math.sin(math.pi * min(1.0, v * 1.4)))
 		for i in range(nu + 1):
 			u = -1 + 2 * i / nu
-			dish = 0.022 * (1 - u * u) * math.sin(math.pi * v)
-			vs2.append(base + upv * H * v + side * hw * u + fwd * (0.02 - dish + 0.003))
+			dish = 0.022 * ek * (1 - u * u) * math.sin(math.pi * v)
+			vs2.append(base + upv * H * v + side * hw * u + fwd * (0.02 * ek - dish + 0.003))
 	for j in range(nv):
 		for i in range(nu):
 			a = j * row + i
 			fs2.append((a, a + 1, a + row + 1, a + row))
 	inner = mesh_obj(f"earin{s}", vs2, fs2, M["ear_in"], smooth=False)
 	sol = inner.modifiers.new("t", "SOLIDIFY")
-	sol.thickness = 0.004
+	sol.thickness = 0.003
 	cs._apply_all(inner)
 	ear_ins.append(inner)
 
-# ---- the legs (round 2, owner: "4 bubbles"): a thigh out of the fur, a knee, a shin, a padded foot and three jointed
-# toes, each ending in a cream claw. Faceted, like the wing bones.
+# ---- the legs: skinny, trailing behind in flight (a real bat's knees bend backward); thigh, knee, shin, a small foot
+# whose three toes point back, each with a hooked cream claw; and the tail skin with its thin tail bone between them.
+ANKLE = {}
 feet, foot_claws = [], []
 for s in (-1, 1):
-	hip, knee, ankle = Vector((s * 0.1, 0.0, 0.37)), Vector((s * 0.135, -0.035, 0.29)), Vector((s * 0.125, -0.03, 0.235))
-	feet.append(tube(f"thigh{s}", [(hip, 0.034, 0.034), (knee, 0.027, 0.027)], M["foot"], up=Vector((0, -1, 0)), sides=6, smooth=False))
-	feet.append(tube(f"shin{s}", [(knee, 0.025, 0.025), (ankle, 0.02, 0.02)], M["foot"], up=Vector((0, -1, 0)), sides=6, smooth=False))
-	kn = ell(f"knee{s}", knee, (0.03, 0.03, 0.03), M["foot"], seg=8)
+	hip, knee, ankle = Vector((s * 0.05, 0.165, BODY_Z - 0.01)), Vector((s * 0.088, 0.245, BODY_Z - 0.006)), Vector((s * 0.1, 0.315, BODY_Z - 0.004))
+	ANKLE[s] = ankle
+	feet.append(tube(f"thigh{s}", [(hip, 0.02, 0.018), (knee, 0.015, 0.014)], M["foot"], up=Vector((0, 0, 1)), sides=6, smooth=False))
+	feet.append(tube(f"shin{s}", [(knee, 0.014, 0.013), (ankle, 0.011, 0.011)], M["foot"], up=Vector((0, 0, 1)), sides=6, smooth=False))
+	kn = ell(f"knee{s}", knee, (0.017, 0.017, 0.016), M["foot"], seg=8)
 	for f_ in kn.data.polygons:
 		f_.use_smooth = False
 	feet.append(kn)
-	pad = ell(f"pad{s}", ankle + Vector((0, -0.012, -0.008)), (0.034, 0.03, 0.022), M["foot"], seg=10)
+	pad = ell(f"pad{s}", ankle + Vector((0, 0.012, -0.002)), (0.017, 0.02, 0.011), M["foot"], seg=10)
 	for f_ in pad.data.polygons:
 		f_.use_smooth = False
 	feet.append(pad)
-	for k, ang in enumerate((-0.45, 0.0, 0.45)):
-		dirn = Vector((math.sin(ang) * 0.7, -math.cos(ang), -0.55)).normalized()
-		t0_ = ankle + Vector((0, -0.02, -0.012))
-		t1_ = t0_ + dirn * 0.03
-		t2_ = t1_ + (dirn + Vector((0, 0, -0.5))).normalized() * 0.024
-		feet.append(tube(f"toe{s}{k}", [(t0_, 0.012, 0.011), (t1_, 0.011, 0.01), (t2_, 0.009, 0.008)], M["foot"], up=Vector((0, 0, 1)), sides=6, smooth=False))
-		foot_claws.append(claw(f"toeclaw{s}{k}", t2_, (dirn + Vector((0, 0, -1.2))).normalized(), 0.04, 0.009, curl=Vector((0, 1, 0))))
+	for k, ang in enumerate((-0.35, 0.0, 0.35)):
+		dirn = Vector((math.sin(ang) * 0.6 + s * 0.1, math.cos(ang), -0.25)).normalized()
+		t0_ = ankle + Vector((0, 0.022, -0.004))
+		t1_ = t0_ + dirn * 0.018
+		t2_ = t1_ + (dirn + Vector((0, 0, -0.5))).normalized() * 0.014
+		feet.append(tube(f"toe{s}{k}", [(t0_, 0.0065, 0.006), (t1_, 0.006, 0.0055), (t2_, 0.005, 0.0045)], M["foot"], up=Vector((0, 0, 1)), sides=6, smooth=False))
+		foot_claws.append(claw(f"toeclaw{s}{k}", t2_, (dirn + Vector((0, 0, -0.9))).normalized(), 0.022, 0.005, curl=Vector((0, -1, 0))))
+TAIL = [Vector((0, 0.225, BODY_Z - 0.008)), Vector((0, 0.3, BODY_Z - 0.012)), Vector((0, 0.37, BODY_Z - 0.016))]
+feet.append(tube("tail", [(TAIL[0], 0.011, 0.01), (TAIL[1], 0.007, 0.0065), (TAIL[2], 0.003, 0.003)], M["foot"], up=Vector((0, 0, 1)), sides=6, smooth=False))
+
+
+def sheet(name, outline, m, thick=0.006, rings=5, sag=0.008):
+	"""A thin skin filling a level outline (points in metres), sagging a little in the middle."""
+	c = sum(outline, Vector()) / len(outline)
+	n_o = len(outline)
+	vs, fs = [], []
+	for off in (thick / 2, -thick / 2):
+		vs.append(c + Vector((0, 0, off - sag)))
+		for r in range(1, rings + 1):
+			k = r / rings
+			for p in outline:
+				q = c + (p - c) * k
+				vs.append(q + Vector((0, 0, off - sag * (1 - k * k))))
+	per = 1 + rings * n_o
+	for layer in (0, 1):
+		o = layer * per
+		for i in range(n_o):
+			j = (i + 1) % n_o
+			f = (o, o + 1 + i, o + 1 + j)
+			fs.append(f if layer == 0 else f[::-1])
+			for r in range(rings - 1):
+				a, b = o + 1 + r * n_o + i, o + 1 + r * n_o + j
+				q = (a, b, b + n_o, a + n_o)
+				fs.append(q if layer == 0 else q[::-1])
+	outer0, outer1 = 1 + (rings - 1) * n_o, per + 1 + (rings - 1) * n_o
+	for i in range(n_o):
+		j = (i + 1) % n_o
+		fs.append((outer0 + i, outer1 + i, outer1 + j, outer0 + j))
+	return mesh_obj(name, vs, fs, m)
+
+
+# the tail skin: from the rump out to each ankle and back in to the tail tip, its back edge scalloped in between
+tail_line = [Vector((-0.04, 0.18, BODY_Z - 0.012)), ANKLE[-1] + Vector((0, 0.004, -0.006))]
+for k in range(1, 6):
+	t = k / 6
+	p = ANKLE[-1].lerp(TAIL[2], t)
+	tail_line.append(p + Vector((0, -0.028 * math.sin(math.pi * t), -0.006)))
+tail_line.append(TAIL[2] + Vector((0, 0.0, -0.004)))
+tail_line += [Vector((-q.x, q.y, q.z)) for q in reversed(tail_line[1:-1])]
+tail_line.append(Vector((0.04, 0.18, BODY_Z - 0.012)))
+tailskin = sheet("tailskin", tail_line, M["membrane"], thick=0.005, sag=0.006)
 print("body", round(time.time() - t0), "s")
 
 
@@ -393,8 +468,8 @@ print("body", round(time.time() - t0), "s")
 BLINK_OPEN = -2.6
 BLINKS = []
 for s, ec in EYES:
-	look = Vector((s * 0.1, -1, 0.02)).normalized()
-	bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, radius=EYE_R * 1.04, location=ec)
+	look = Vector((s * 0.3, -1, 0.05)).normalized()
+	bpy.ops.mesh.primitive_uv_sphere_add(segments=36, ring_count=18, radius=EYE_R * 1.04, location=ec)
 	bl = bpy.context.object
 	bl.name = f"blink_{'l' if s < 0 else 'r'}"
 	bb = bmesh.new()
@@ -404,7 +479,7 @@ for s, ec in EYES:
 	bb.free()
 	bl.data.materials.append(mat("fur_lid", P["fur"][0]))
 	sol = bl.modifiers.new("t", "SOLIDIFY")
-	sol.thickness = 0.004
+	sol.thickness = 0.0025
 	sol.offset = 1
 	cs._apply_all(bl)
 	for p_ in bl.data.polygons:
@@ -423,9 +498,11 @@ def W(s, x, z):
 	(arm and wrist) leads in front, the claws trail behind, the outer part sweeps back and tilts up a little."""
 	out = min(1.0, max(0.0, (x - 0.24) / 0.16))
 	out = out * out * (3 - 2 * out)
-	y = 0.03 - 0.8 * (z - 0.62) + 0.12 * max(0.0, x - 0.22) * out
-	h = 0.66 + (0.1 * max(0.0, x - 0.22) - 0.05 * max(0.0, x - 0.62)) * out
-	return Vector((s * x, y, h))
+	y = -0.04 - 0.85 * (z - 0.62) + 0.12 * max(0.0, x - 0.22) * out
+	h = 0.66 + (0.1 * max(0.0, x - 0.22) - 0.05 * max(0.0, x - 0.62)) * out - 0.15 * max(0.0, 0.45 - z) * (1 - out)
+	# (round 11, F1119: the body is slim now, so the wing starts at its side (x 0.085 m, not 0.22) and reaches back
+	# to the ankles; near the body it dips to meet the tail skin)
+	return Vector((s * (0.085 + (x - 0.22) * 1.15), y, h))
 
 
 def wing_normal(s, x, z):
@@ -455,7 +532,7 @@ def bez(a, c, b, n=6):
 
 # (round 8: 12% bigger than the turnaround: the approved picture's wings are bigger next to its fuller body)
 SHOULDER, ELBOW, WRIST = (0.22, 0.63), (0.36, 0.82), (0.47, 0.94)
-TIP_OUT, TIP_MID, TIP_LOW, FLANK = (0.84, 0.6), (0.7, 0.46), (0.55, 0.39), (0.22, 0.42)
+TIP_OUT, TIP_MID, TIP_LOW, FLANK = (0.84, 0.6), (0.7, 0.46), (0.55, 0.39), (0.235, 0.22)
 
 
 def membrane(s, name, outline2d, m, thick=0.01, rings=7):
@@ -521,9 +598,9 @@ def tag(objs, sec):
 # the ARM (upper arm, forearm, the new 4th finger along its outer edge, the thumb, the skin to the body), the MIDDLE web
 # (between the 4th and 3rd fingers) and the OUTER web (fingers 1-3' tips). Middle and outer both turn at the wrist.
 F3_PATH = [WRIST, (0.51, 0.63), TIP_LOW]
-F4 = (0.458, 0.433)                 # where the new 4th finger meets the trailing edge
-F4_PATH = [WRIST, (0.47, 0.68), F4]
-TRAIL = (TIP_LOW, (0.36, 0.5), FLANK)  # the trailing edge, outer to inner (F4 sits at t = 0.25 on it)
+F4 = (0.4591, 0.3456)               # where the new 4th finger meets the trailing edge
+F4_PATH = [WRIST, (0.47, 0.64), F4]
+TRAIL = (TIP_LOW, (0.36, 0.3), FLANK)  # the trailing edge, outer to inner (F4 sits at t = 0.25 on it)
 def _on_skin(s, outline, k, t, face):
 	"""A point on a section's wing skin, the way membrane() builds it: `k` 0 (its middle) .. 1 (its edge), `t` along its
 	outline (0 .. len), `face` +1 top / -1 under; lifted 3 mm off the skin. Returns (point, the skin's normal there)."""
@@ -580,13 +657,13 @@ def wing_glow(s, name, outline, kind, rgb):
 
 WINGS = {}
 for s, side in ((-1, "l"), (1, "r")):
-	arm = bone(f"upperarm_{side}", [SHOULDER, ((SHOULDER[0] + ELBOW[0]) / 2 + 0.01, (SHOULDER[1] + ELBOW[1]) / 2), ELBOW], 0.042, 0.037, s)
-	arm += bone(f"forearm_{side}", [ELBOW, WRIST], 0.037, 0.034, s)
-	arm += bone(f"finger4_{side}", F4_PATH, 0.026, 0.018, s)
-	mid = bone(f"finger3_{side}", F3_PATH, 0.027, 0.02, s)
-	tip = bone(f"finger1_{side}", [WRIST, (0.66, 0.78), TIP_OUT], 0.03, 0.022, s)
-	tip += bone(f"finger2_{side}", [WRIST, (0.59, 0.68), TIP_MID], 0.027, 0.019, s)
-	out_a = [SHOULDER, ELBOW, WRIST] + poly(F4_PATH) + bez_part(*TRAIL, 0.25, 1.0, 5) + bez(FLANK, (0.17, 0.52), SHOULDER, 3)[:-1]
+	arm = bone(f"upperarm_{side}", [SHOULDER, ((SHOULDER[0] + ELBOW[0]) / 2 + 0.01, (SHOULDER[1] + ELBOW[1]) / 2), ELBOW], 0.03, 0.027, s)
+	arm += bone(f"forearm_{side}", [ELBOW, WRIST], 0.027, 0.024, s)
+	arm += bone(f"finger4_{side}", F4_PATH, 0.018, 0.013, s)
+	mid = bone(f"finger3_{side}", F3_PATH, 0.019, 0.014, s)
+	tip = bone(f"finger1_{side}", [WRIST, (0.66, 0.78), TIP_OUT], 0.021, 0.015, s)
+	tip += bone(f"finger2_{side}", [WRIST, (0.59, 0.68), TIP_MID], 0.019, 0.013, s)
+	out_a = [SHOULDER, ELBOW, WRIST] + poly(F4_PATH) + bez_part(*TRAIL, 0.25, 1.0, 5) + bez(FLANK, (0.2, 0.42), SHOULDER, 4)[:-1]
 	out_m = [WRIST] + poly(F3_PATH) + bez_part(*TRAIL, 0.0, 0.25, 2) + poly(F4_PATH[::-1])[:-1]
 	out_t = [WRIST] + bez(WRIST, (0.66, 0.8), TIP_OUT, 5) + bez(TIP_OUT, (0.69, 0.6), TIP_MID, 5) + bez(TIP_MID, (0.58, 0.52), TIP_LOW, 4) 		+ poly(F3_PATH[::-1])[:-1]
 	skins = [membrane(s, f"membrane_{side}{k}", o, M["membrane"]) for k, o in enumerate((out_a, out_m, out_t))]
@@ -594,45 +671,45 @@ for s, side in ((-1, "l"), (1, "r")):
 	if "glow" in P:
 		for k, o in enumerate((out_a, out_m, out_t)):
 			glows += tag(wing_glow(s, f"{side}{k}", o, *P["glow"]), k)
-	thumb = claw(f"thumb_{side}", W(s, *WRIST) + Vector((0, -0.02, 0.01)), Vector((-s * 0.25, -1, 0.35)), 0.075, 0.018, curl=Vector((-s, 0, -0.4)))
-	c_out = claw(f"tipclaw_out_{side}", W(s, *TIP_OUT), Vector((s * 0.5, 0.7, -0.4)), 0.065, 0.015, curl=Vector((0, 0, -1)))
-	c_low = claw(f"tipclaw_low_{side}", W(s, *TIP_LOW), Vector((s * 0.15, 1, -0.4)), 0.06, 0.014, curl=Vector((0, 0, -1)))
+	thumb = claw(f"thumb_{side}", W(s, *WRIST) + Vector((0, -0.02, 0.01)), Vector((-s * 0.25, -1, 0.35)), 0.06, 0.014, curl=Vector((-s, 0, -0.4)))
+	c_out = claw(f"tipclaw_out_{side}", W(s, *TIP_OUT), Vector((s * 0.5, 0.7, -0.4)), 0.05, 0.011, curl=Vector((0, 0, -1)))
+	c_low = claw(f"tipclaw_low_{side}", W(s, *TIP_LOW), Vector((s * 0.15, 1, -0.4)), 0.045, 0.01, curl=Vector((0, 0, -1)))
 	for objs, sec in ((arm + [skins[0], thumb], 0), (mid + [skins[1], c_low], 1), (tip + [skins[2], c_out], 2)):
 		tag(objs, sec)
 	WINGS[side] = dict(bones=arm + mid + tip, skins=skins, claws=[thumb, c_low, c_out], hinge=W(s, *SHOULDER), wrist=W(s, *WRIST), glows=glows)
 
-# The folded wings (asleep, hanging): a cloak of wing skin round each side of the body, the arm bone along its edge.
+# The folded wings (asleep, hanging): a cloak of wing skin wrapped round each side of the slim body (round 11: along
+# the body, head to rump), the arm bone along its edge and the thumb claw at the head end.
 FOLDS = {}
 for s, side in ((-1, "l"), (1, "r")):
 	vs, fs = [], []
-	zs = [0.3 + 0.62 * k / 8 for k in range(9)]
-	angs = [-1.3 + 2.95 * j / 12 for j in range(13)]  # (round the front too: a wrapped bundle)
-	for layer, off in enumerate((0.0, -0.012)):
-		for z in zs:
-			dz = (z - BC.z) / BR.z
-			rr = math.sqrt(max(0.05, 1 - dz * dz))
+	ys = [-0.115 + 0.37 * k / 8 for k in range(9)]
+	angs = [-1.5 + 3.0 * j / 12 for j in range(13)]  # (from under the belly, round the side, over the back)
+	for layer, off in enumerate((0.0, -0.01)):
+		for y in ys:
+			w, h = torso_at(min(y, 0.2))
+			w, h = max(w, 0.06), max(h, 0.055)
 			for a in angs:
-				rx, ry = BR.x * rr * 1.18 + 0.06 + off, BR.y * rr * 1.18 + 0.06 + off  # (clear of the fur's leaf tips)
-				vs.append(Vector((s * math.cos(a) * rx, BC.y + math.sin(a) * ry, z)))
+				vs.append(Vector((s * math.cos(a) * (w + 0.05 + off), y, BODY_Z + math.sin(a) * (h + 0.045 + off))))
 	nc = len(angs)
-	per = len(zs) * nc
-	for i in range(len(zs) - 1):
+	per = len(ys) * nc
+	for i in range(len(ys) - 1):
 		for j in range(nc - 1):
 			a, b, c, d = i * nc + j, i * nc + j + 1, (i + 1) * nc + j + 1, (i + 1) * nc + j
 			fs.append((a, b, c, d))
 			fs.append((per + d, per + c, per + b, per + a))
-	for i in range(len(zs) - 1):
+	for i in range(len(ys) - 1):
 		for j in (0, nc - 1):
 			a, d = i * nc + j, (i + 1) * nc + j
 			fs.append((a, d, per + d, per + a))
 	for j in range(nc - 1):
-		for i in (0, len(zs) - 1):
+		for i in (0, len(ys) - 1):
 			a, b = i * nc + j, i * nc + j + 1
 			fs.append((a, per + a, per + b, b))
 	cloak = mesh_obj(f"cloak_{side}", vs, fs, M["membrane"])
-	arm = tube(f"foldarm_{side}", [(Vector((s * 0.24, -0.12, 0.66)), 0.03, 0.03), (Vector((s * 0.29, -0.14, 0.8)), 0.028, 0.028),
-		(Vector((s * 0.25, -0.12, 0.93)), 0.025, 0.025)], M["bone"], up=Vector((0, -1, 0)), sides=6, smooth=False)
-	thumb = claw(f"foldthumb_{side}", Vector((s * 0.25, -0.12, 0.95)), Vector((-s * 0.3, -0.2, 1)), 0.06, 0.016, curl=Vector((-s, 0, 0)))
+	arm = tube(f"foldarm_{side}", [(Vector((s * 0.165, 0.2, BODY_Z + 0.03)), 0.022, 0.022), (Vector((s * 0.175, 0.04, BODY_Z + 0.04)), 0.022, 0.022),
+		(Vector((s * 0.165, -0.12, BODY_Z + 0.035)), 0.019, 0.019)], M["bone"], up=Vector((0, 0, 1)), sides=6, smooth=False)
+	thumb = claw(f"foldthumb_{side}", Vector((s * 0.16, -0.13, BODY_Z + 0.035)), Vector((-s * 0.3, -1, 0.1)), 0.045, 0.012, curl=Vector((-s, 0, 0)))
 	FOLDS[side] = dict(pieces=[cloak, arm, thumb], hinge=W(s, *SHOULDER))
 print("shape", round(time.time() - t0), "s")
 
@@ -655,6 +732,7 @@ ears = join_objs(ear_shells, "ears")
 earins = join_objs(ear_ins, "earins")
 feet = join_objs(feet, "feet")
 cream = join_objs(fangs + foot_claws, "cream")
+feet_at = Vector((0, ANKLE[1].y + 0.035, ANKLE[1].z - 0.01))  # (where he grips the roof when he hangs: the hang_feet marker)
 eyes = join_objs(eyeballs, "eyes")
 for side in WINGS:
 	WINGS[side]["bones"] = join_objs(WINGS[side]["bones"], f"bones_{side}")
@@ -688,6 +766,7 @@ if not GREY:
 	small(earins, "ear_in", "earin_baked", None, 512, carve=0.001, strokes=0.14, edge=0.3)
 	small(snout, "snout", "snout_baked", None, 512, levels=2, carve=0.0012, strokes=0.12, edge=0.5)
 	small(feet, "foot", "feet_baked", None, 512, carve=0.0015, strokes=0.12, edge=0.6)
+	small(tailskin, "membrane", "tailskin_baked", "batv2_membrane_tile.png", 512, carve=0.001, scale=2.5, strokes=0.12, edge=0.3, amount=0.22)
 	small(cream, "claw", "claws_baked", None, 512, carve=0.0006, strokes=0.08, edge=0.5)
 	for side in WINGS:
 		w = WINGS[side]
@@ -699,13 +778,13 @@ if not GREY:
 		small(f["cloak"], "membrane", f"cloak_baked_{side}", "batv2_membrane_tile.png", 512, carve=0.001, scale=2.5, strokes=0.12, edge=0.3)
 		small(f["bone"], "bone", f"foldbone_baked_{side}", "batv2_bone_tile.png", 512, carve=0.002, scale=5.0, strokes=0.14, edge=0.8)
 	eh = cs.detail_copy(eyes, 2, "eyes_high")
-	cs.eye_attrs(eh, lambda sd: (sd * 0.1, -1, 0.02))
+	cs.eye_attrs(eh, lambda sd: (sd * 0.3, -1, 0.05))
 	eh.data.materials.clear()
 	eh.data.materials.append(cs.paint_eye("paint_eye", iris_out=P["iris"][0], iris_in=P["iris"][1], ring=P["iris"][2], iris_deg=34.0, pupil_deg=19.0, shine_deg=8.0))
 	cs.uv_only(eyes)
 	print("sculpt", round(time.time() - t0), "s")
 	low_fur = cs.game_copy(fur, 14000, "fur_low")
-	cs.bake(fur, low_fur, 2048, "fur_baked", ext=0.045)  # (the leaf tips stand 1.5 cm off; a short reach baked black sides)
+	cs.bake(fur, low_fur, 2048, "fur_baked", ext=0.035)  # (the leaf tips stand 1.5-2 cm off; a short reach baked black sides)
 	for hi, lo, name, size, nrm in jobs:
 		cs.bake(hi, lo, size, name, normal=nrm, ext=0.012)
 	cs.bake(eh, eyes, 256, "eye_baked", normal=False, ext=0.01)
@@ -727,7 +806,7 @@ def part(objs, name, hinge):
 	return o
 
 
-final = [part([fur, ears, earins, snout, feet, cream, eyes], "body", (0, 0, 0))]
+final = [part([fur, ears, earins, snout, feet, cream, eyes, tailskin], "body", (0, 0, 0))]
 for bl in BLINKS:  # children of the body: they move with it
 	bl.parent = final[0]
 	bl.matrix_parent_inverse = final[0].matrix_world.inverted()
@@ -767,8 +846,9 @@ for side in ("l", "r"):
 			bpy.data.objects.remove(o)
 	else:
 		final.append(part([f["cloak"], f["bone"]], f"fold_{side}", f["hinge"]))
-marker = bpy.data.objects.new("upright", None)  # (tells the game he hangs upside down by his feet, not on his face)
+marker = bpy.data.objects.new("hang_feet", None)  # (round 11: where his feet grip the roof; the game hangs him from it)
 scene.collection.objects.link(marker)
+marker.location = feet_at
 bpy.ops.object.select_all(action="DESELECT")
 for o in final + [marker]:
 	o.hide_set(False)

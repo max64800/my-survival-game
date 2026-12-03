@@ -563,11 +563,17 @@ func test_bat_wings_and_roost() -> void:
 	var model := m.model
 	check_eq((model.get_meta("wings", []) as Array).size(), 2, "two flapping wings")
 	check_eq((model.get_meta("folds", []) as Array).size(), 2, "two folded wings for roosting")
-	check(model.has_meta("upright"), "built upright: it hangs by its feet")
+	check(model.has_meta("hang_feet"), "the real bat (F1119): it knows where its feet are, to hang by them")
 	m.set_process(false)
 	model.set_meta("roosting", true)
 	MonsterModel.animate(model, 0.0, 1.0, 1.0)
-	check_near(absf(model.rotation.z), PI, 0.01, "roosting: upside down")
+	check_near(model.rotation.x, PI / 2.0, 0.01, "roosting: tipped nose-down, hanging")
+	var grip: Vector3 = model.position + model.basis * (model.get_meta("hang_feet") as Vector3)
+	check(grip.distance_to(Vector3(0, float(model.get_meta("rest_y")), 0)) < 0.01, "roosting: its feet are at the anchor")
+	var head_y := INF
+	for mi: MeshInstance3D in model.find_children("body", "MeshInstance3D", true, false):
+		head_y = minf(head_y, (mi.global_transform * mi.get_aabb().get_center()).y)
+	check(head_y < grip.y - 0.1, "roosting: its body hangs below its feet")
 	var f: MeshInstance3D = (model.get_meta("folds") as Array)[0]
 	check(f.visible, "roosting: the wings are folded round it")
 	var lids: Array = model.get_meta("blinks", [])

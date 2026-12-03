@@ -249,7 +249,8 @@ func test_forged_creatures() -> void:
 	check((bat.get_meta("wings") as Array).size() == 2, "bat has two flapping wings")
 	bat.set_meta("roosting", true)
 	MonsterModel.animate(bat, 0.0, 1.0, 0.3)
-	# (the Nov 18 bats are built upright and flip head-down; older forged bats tip forward)
-	check(absf(absf(bat.rotation.z) - PI) < 0.01 or absf(bat.rotation.x + PI / 2.0) < 0.01, "asleep: hanging head-down")
+	# (the Nov 18 bats were built upright and flip head-down; the Dec 3 real bats are level and tip nose-down)
+	check(absf(absf(bat.rotation.z) - PI) < 0.01 or absf(bat.rotation.x + PI / 2.0) < 0.01 or absf(bat.rotation.x - PI / 2.0) < 0.01,
+		"asleep: hanging head-down")
 	for n in [beetle, great, bat]:
 		n.free()

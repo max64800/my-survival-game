@@ -349,6 +349,14 @@ static func _tag_forged(holder: Node3D, forged: Node3D, shape: String) -> void:
 	holder.set_meta("peek", peek)
 	holder.set_meta("blinks", blinks)
 	holder.set_meta("folds", folds)
+	var feet := forged.find_child("hang_feet", true, false) as Node3D
+	if feet:  # (F1119, Dec 3: the real bat is built level, as it flies) where its feet are, so it hangs by them
+		var at := feet.position
+		var n := feet.get_parent() as Node3D
+		while n and n != holder:
+			at = n.transform * at
+			n = n.get_parent() as Node3D
+		holder.set_meta("hang_feet", at)
 	var marker := forged.find_child("upright", true, false) as Node3D
 	if marker:  # an upright-built creature (the Nov 18 bat): how high its feet are, so it hangs by them
 		var low := INF
@@ -478,7 +486,11 @@ static func animate(model: Node3D, speed: float, size: float, clock: float) -> v
 	var rest_y: float = model.get_meta("rest_y")
 	if roosting:
 		model.position.y = rest_y
-		if model.has_meta("upright"):
+		if model.has_meta("hang_feet"):
+			# The real bat (F1119) is built level, head first: tip it nose-down so it hangs by its feet at the anchor
+			model.rotation = Vector3(PI / 2.0, model.rotation.y, 0.0)
+			model.position = Vector3(0, rest_y, 0) - model.basis * (model.get_meta("hang_feet") as Vector3)
+		elif model.has_meta("upright"):
 			# The Nov 18 bat is built upright (like the picture): flip it head-down, its feet up at the anchor
 			model.rotation = Vector3(0, model.rotation.y, PI)
 			model.position.y = rest_y + float(model.get_meta("upright")) * model.scale.y
@@ -491,6 +503,9 @@ static func animate(model: Node3D, speed: float, size: float, clock: float) -> v
 		model.position.y = rest_y + sin(clock * 2.2) * 0.12 * size + sin(clock * 9.0) * 0.03 * size  # hovering, lifts with each beat
 		if absf(model.rotation.z) > 3.0:
 			model.rotation.z = 0.0  # woke up: right way up again
+		if model.has_meta("hang_feet"):
+			model.position.x = 0.0  # (woke up: back from hanging by its feet)
+			model.position.z = 0.0
 	else:
 		var bob := absf(sin(stride)) * 0.06 * size * go
 		var breath := sin(clock * 2.0) * 0.012 * size * (1.0 - go)
