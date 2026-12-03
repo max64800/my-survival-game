@@ -64,3 +64,11 @@ lantern_at={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+
+[importer_defaults]
+
+texture={
+"compress/high_quality": true,
+"compress/mode": 2,
+"mipmaps/generate": true
+}
