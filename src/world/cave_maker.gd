@@ -567,9 +567,75 @@ func is_trail_floor(p: Vector3i) -> bool:
 ## The ruined watchtower by the first cavern (owner F254): it always picks the same spot from the cave (RuinTower.
 ## find_spot), so its ground is known here. Its round body, and the steps in front of its door, plus a little room.
 ## (Worlds made before the tower existed just get an empty patch there.)
+## F309 (Mac load 115 s, Dec 4): finding the 12 ruins' spots took 50 s on the Mac (10 s each for the Twin Gate, Prow
+## Hall and Smeltery), every load. The answer is always the same for the same seed and code, so it is remembered in
+## user://cave_cache and the next load of that world reads it back. Any change to the game's code or ruin plans
+## gives a new fingerprint, so a stale answer is never used. test_cave_cache checks a remembered world is identical.
+const SPOT_CACHE := "user://cave_cache"
+static var spot_cache_used := false  ## (tests: did the last cave read its ruin spots back?)
+
+
 func _reserve_tower() -> void:
 	if made_layout < 3:
 		return
+	var key := _spot_cache_key()
+	var path := "%s/%s.bin" % [SPOT_CACHE, key]
+	spot_cache_used = false
+	if key != "" and FileAccess.file_exists(path):
+		var f := FileAccess.open(path, FileAccess.READ)
+		var d = f.get_var() if f else null
+		if d is Dictionary and d.get("key", "") == key:
+			for n in d.spots:
+				set(n, d.spots[n])
+			reserved.assign(d.reserved)
+			ruin_taken.assign(d.ruin_taken)
+			_cols.assign(d.cols)
+			spot_cache_used = true
+			return
+	_reserve_tower_now()
+	if key != "":
+		DirAccess.make_dir_recursive_absolute(SPOT_CACHE)
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		if f:
+			var spots := {}
+			for pr in get_property_list():
+				if String(pr.name).ends_with("_spot"):
+					spots[pr.name] = get(pr.name)
+			f.store_var({key = key, spots = spots, reserved = reserved, ruin_taken = ruin_taken, cols = _cols})
+
+
+## Seed + layout + a fingerprint of every script and ruin plan; "" = don't remember (the code can't be read, as in an
+## exported game, where a game update could not be told apart). shortcut: dev runs only; save the spots in the
+## world's save file if exported games load slowly too.
+func _spot_cache_key() -> String:
+	var files: Array[String] = []
+	_list_files("res://src", ".gd", files)
+	_list_files("res://blueprints/ruins", ".json", files)
+	files.sort()
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_MD5)
+	var code := 0
+	for f in files:
+		var b := FileAccess.get_file_as_bytes(f)
+		if f.ends_with(".gd"):
+			code += b.size()
+		h.update(f.to_utf8_buffer())
+		h.update(b)
+	if code == 0:
+		return ""
+	h.update(("%d|%d|%d|%d" % [seed, made_layout, rooms.size(), segments.size()]).to_utf8_buffer())
+	return h.finish().hex_encode()
+
+
+static func _list_files(dir: String, ext: String, out: Array[String]) -> void:
+	for d in DirAccess.get_directories_at(dir):
+		_list_files(dir.path_join(d), ext, out)
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(ext):
+			out.append(dir.path_join(f))
+
+
+func _reserve_tower_now() -> void:
 	var plan := RuinTower.load_plan()
 	if plan.is_empty():
 		return

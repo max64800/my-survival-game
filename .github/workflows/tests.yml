@@ -7,7 +7,7 @@ on:
   pull_request:
 concurrency:
   group: tests-${{ github.ref }}
-  cancel-in-progress: true  # (many pushes a night: only the newest one is checked)
+  cancel-in-progress: false  # (a running check finishes; of the uploads waiting behind it, only the newest is checked)
 jobs:
   tests:
     runs-on: macos-latest

@@ -1188,6 +1188,10 @@ func _process(delta: float) -> void:
 			_look_warmup = null
 		_ready_to_play = true
 		print("[%s] ready to play" % Time.get_time_string_from_system())
+		if OS.get_cmdline_user_args().has("loadtime"):  # F309: time a load, then close (dev runs only)
+			print("LOADTIME %.1f s" % (Time.get_ticks_msec() / 1000.0))
+			get_tree().quit()
+			return
 		# F417: a 1.4 s hitch lands right here in many sessions. Each piece is timed, and the first 3 s of play get
 		# their own name in the watch log, so the next session says which part is slow.
 		var t := Time.get_ticks_usec()
