@@ -1,0 +1,3 @@
+#!/bin/sh
+# F754: no personal paths, user names or keys in commits (the repo is public). Switched on by the session-start hook.
+exec python3 "$(git rev-parse --show-toplevel)/tools/hooks/guard.py" commit
