@@ -590,7 +590,11 @@ func test_a_bolt_knocks_the_leaning_wall_over() -> void:
 		r.root.free()
 		check(false, "the leaning wall is built")
 		return
+	var shooter8: Node3D = GameAuthority.instance.get_player(1).node  # F755: a bolt needs its shooter within range
+	var was8 := shooter8.global_position
+	shooter8.global_position = db.things[id].centre + Vector3.UP * 30.0
 	db.request_hit(1, id, true)
+	shooter8.global_position = was8
 	check(db.is_broken(id), "a bolt drops it early (from a safe spot)")
 	r.root.free()
 

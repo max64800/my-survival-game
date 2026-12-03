@@ -2407,7 +2407,7 @@ func request_use(peer_id: int, aim_point: Vector3, aim_normal: Vector3, yaw: flo
 	match Items.kind(id):
 		"waterskin":  # F401 (owner, Nov 20): an empty waterskin fills at a pool or under a waterfall
 			var water := CaveWater.instance
-			var at_water := water != null and ((aim_point != Vector3.INF and water.water_near(aim_point)) or water.water_near(ps.node.global_position))
+			var at_water := water != null and ((aim_point != Vector3.INF and aim_point.distance_to(ps.node.global_position) <= REACH + 3.0 and water.water_near(aim_point)) or water.water_near(ps.node.global_position))
 			if not at_water:
 				tell(peer_id, "Look at a pool or a waterfall to fill your waterskin.")
 				return ""
@@ -3873,7 +3873,12 @@ func request_died(peer_id: int) -> void:
 	if ps == null:
 		return
 	var where: Vector3 = ps.node.global_position
-	_bond_of_the_clan(peer_id, where)
+	# F755: the host can't see a friend's health (it lives on their computer), so a faked death can't be refused;
+	# it only costs the faker. The boost it gives others counts once a minute.
+	var now := Time.get_ticks_msec()
+	if now - int(ps.get_meta("bond_at", -60000)) >= 60000:
+		ps.set_meta("bond_at", now)
+		_bond_of_the_clan(peer_id, where)
 	_death_skill_loss(ps, peer_id)
 	where = grave_spot(peer_id, where)
 	var grave := -1

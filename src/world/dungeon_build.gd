@@ -765,6 +765,8 @@ func request_hit(peer_id: int, id: int, by_bolt := false) -> void:
 	var th: Dictionary = things.get(id, {})
 	if ps == null or th.is_empty():
 		return
+	if by_bolt and ps.node.global_position.distance_to(th.centre) > Combat.BOLT_MAX + float(th.get("radius", 1.0)):
+		return  # F755: a friend's "my bolt hit it" must at least be within a bolt's flight
 	if not by_bolt and mine.mine_bell(peer_id, id):  # (Orrin's fallen bell: mined for copper, F1039)
 		return
 	if is_broken(id):

@@ -422,7 +422,11 @@ func _swing_hits_and_drops(model: String) -> void:
 	var hp0: float = ps.vitals.health
 	db.mine.step(0.0)
 	check(ps.vitals.health < hp0, "standing where it swings: it hits you (%.0f)" % (hp0 - ps.vitals.health))
+	var shooter1: Node3D = GameAuthority.instance.get_player(1).node  # F755: a bolt needs its shooter within range
+	var was1 := shooter1.global_position
+	shooter1.global_position = db.things[id].centre + Vector3.UP * 30.0
 	db.request_hit(1, id, true)
+	shooter1.global_position = was1
 	check(db.is_broken(id), "a bolt in its chain drops it")
 	ps.vitals.health = hp0
 	db.mine._swing_hit.clear()
@@ -482,7 +486,11 @@ func test_the_spiked_flail() -> void:
 	var hp0: float = ps.vitals.health
 	db.mine.step(0.0)
 	check(ps.vitals.health < hp0, "in its ring: the ball hits you (%.0f)" % (hp0 - ps.vitals.health))
+	var shooter2: Node3D = GameAuthority.instance.get_player(1).node  # F755: a bolt needs its shooter within range
+	var was2 := shooter2.global_position
+	shooter2.global_position = db.things[id].centre + Vector3.UP * 30.0
 	db.request_hit(1, id, true)
+	shooter2.global_position = was2
 	check(db.is_broken(id), "a bolt in its chain stops it")
 	ps.vitals.health = hp0
 	db.mine._flail_hit.clear()
@@ -563,7 +571,11 @@ func test_the_tipping_brazier() -> void:
 	db.mine.host_check(r.auth, 1, wide, 0.1)
 	check(ps.vitals.health < hp0, "F1098: they cover a much bigger patch (%.1f m out)" % (MineTraps.BRAZIER_SPILL_R * 2.2))
 	var other: int = _all(db, "trap_tipping_brazier")[1]
+	var shooter3: Node3D = GameAuthority.instance.get_player(1).node  # F755: a bolt needs its shooter within range
+	var was3 := shooter3.global_position
+	shooter3.global_position = db.things[other].centre + Vector3.UP * 30.0
 	db.request_hit(1, other, true)
+	shooter3.global_position = was3
 	check(db.is_broken(other), "a bolt tips one early")
 	r.root.free()
 
@@ -578,7 +590,11 @@ func test_the_drop_plank_becomes_the_bridge() -> void:
 	await tree.physics_frame
 	await tree.physics_frame
 	check(not _blocked(db, over), "standing up: no way across yet")
+	var shooter4: Node3D = GameAuthority.instance.get_player(1).node  # F755: a bolt needs its shooter within range
+	var was4 := shooter4.global_position
+	shooter4.global_position = db.things[id].centre + Vector3.UP * 30.0
 	db.request_hit(1, id, true)
+	shooter4.global_position = was4
 	check(db.is_broken(id), "a bolt in its chain lets it go")
 	await tree.create_timer(MineTraps.PLANK_FALL + 0.2).timeout  # (the fall takes 0.8 s)
 	await tree.physics_frame

@@ -274,7 +274,11 @@ func test_the_swinging_boulder_hits_and_can_be_shot_down() -> void:
 	var hp0: float = ps.vitals.health
 	db.mine.step(0.0)
 	check(ps.vitals.health < hp0, "standing where it swings: it hits you")
+	var shooter5: Node3D = GameAuthority.instance.get_player(1).node  # F755: a bolt needs its shooter within range
+	var was5 := shooter5.global_position
+	shooter5.global_position = db.things[id].centre + Vector3.UP * 30.0
 	db.request_hit(1, id, true)
+	shooter5.global_position = was5
 	check(db.is_broken(id), "a bolt in its chain drops it")
 	ps.vitals.health = hp0
 	db.mine._swing_hit.clear()
@@ -349,7 +353,11 @@ func test_the_vault_chest_spikes() -> void:
 	var id2: int = _all(db2, "chest_spikes")[0]
 	var chest_at: Vector3 = (db2.things[id2].xform as Transform3D) * Vector3(0, 0.6, -1.0)
 	check_eq(db2.mine.spikes_near(chest_at), id2, "a bolt at the chest finds its spikes")
+	var shooter6: Node3D = GameAuthority.instance.get_player(1).node  # F755: a bolt needs its shooter within range
+	var was6 := shooter6.global_position
+	shooter6.global_position = db2.things[id2].centre + Vector3.UP * 30.0
 	db2.request_hit(1, id2, true)
+	shooter6.global_position = was6
 	check(db2.is_broken(id2), "shot: they slam up with nobody on them")
 	await tree.create_timer(0.3).timeout  # (you shot it from across the vault: you walk on after)
 	var ps2: GameAuthority.PlayerState = r2.ps
@@ -379,7 +387,11 @@ func test_bear_jaws_can_be_sprung_safely() -> void:
 	var db: DungeonBuild = r.db
 	var ps: GameAuthority.PlayerState = r.ps
 	var jaws := _all(db, "jaws")
+	var shooter7: Node3D = GameAuthority.instance.get_player(1).node  # F755: a bolt needs its shooter within range
+	var was7 := shooter7.global_position
+	shooter7.global_position = db.things[jaws[0]].centre + Vector3.UP * 30.0
 	db.request_hit(1, jaws[0], true)
+	shooter7.global_position = was7
 	check(db.is_broken(jaws[0]), "a bolt springs them")
 	(r.player as Node3D).global_position = db.things[jaws[1]].centre
 	db.request_hit(1, jaws[1])
