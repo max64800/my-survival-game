@@ -20114,3 +20114,10 @@ Fix: the body's shape is worked out once, and each piece's points are read from 
   to measure.
 
 **Checks:** test_dungeons 3/3, test_dungeon_keys 8/8, test_dungeon 78/80 (2 world-making fails above).
+
+
+## 2026-12-03: the king's pages use the Ember opening
+
+**What we did:** The king's pages chat built 5 ways for a page to open on screen. The owner picked **E. Ember**: the page smoulders into view and the words glow like hot metal, then cool to ink. One line changed (`ScrollReveal.style` is now "ember"). The pages test still passes.
+
+**Hurdles:** None. The king's pages chat was no longer running, so there was nobody to tell. The choice is written on F1130 in FEEDBACK-done.md.
