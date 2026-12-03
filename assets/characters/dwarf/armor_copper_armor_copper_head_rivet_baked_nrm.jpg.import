@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckaj813qpubda"
-path="res://.godot/imported/armor_copper_armor_copper_head_rivet_baked_nrm.jpg-d694b1ca451b69699819ea6428ca3e61.ctex"
+path.bptc="res://.godot/imported/armor_copper_armor_copper_head_rivet_baked_nrm.jpg-d694b1ca451b69699819ea6428ca3e61.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d8e101d7493d399b35390aabc870a196"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/armor_copper_armor_copper_head_rivet_baked_nrm.jpg"
-dest_files=["res://.godot/imported/armor_copper_armor_copper_head_rivet_baked_nrm.jpg-d694b1ca451b69699819ea6428ca3e61.ctex"]
+dest_files=["res://.godot/imported/armor_copper_armor_copper_head_rivet_baked_nrm.jpg-d694b1ca451b69699819ea6428ca3e61.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

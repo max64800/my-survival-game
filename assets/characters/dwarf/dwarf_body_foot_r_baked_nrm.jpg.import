@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvr8jgarmh32p"
-path="res://.godot/imported/dwarf_body_foot_r_baked_nrm.jpg-2238934d3f06fef6c2b9c8486718529a.ctex"
+path.bptc="res://.godot/imported/dwarf_body_foot_r_baked_nrm.jpg-2238934d3f06fef6c2b9c8486718529a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "230d6a9584bd0cbba070c7411bdcdd3f"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/dwarf_body_foot_r_baked_nrm.jpg"
-dest_files=["res://.godot/imported/dwarf_body_foot_r_baked_nrm.jpg-2238934d3f06fef6c2b9c8486718529a.ctex"]
+dest_files=["res://.godot/imported/dwarf_body_foot_r_baked_nrm.jpg-2238934d3f06fef6c2b9c8486718529a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

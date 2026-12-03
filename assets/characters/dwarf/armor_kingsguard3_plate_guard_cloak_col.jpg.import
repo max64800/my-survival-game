@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4gwqauh3w1js"
-path="res://.godot/imported/armor_kingsguard3_plate_guard_cloak_col.jpg-ffa905fa1830e00a7ff9256bd1c73b4a.ctex"
+path.bptc="res://.godot/imported/armor_kingsguard3_plate_guard_cloak_col.jpg-ffa905fa1830e00a7ff9256bd1c73b4a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ebd9f83b0b71223dab48e576edaa3339"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/armor_kingsguard3_plate_guard_cloak_col.jpg"
-dest_files=["res://.godot/imported/armor_kingsguard3_plate_guard_cloak_col.jpg-ffa905fa1830e00a7ff9256bd1c73b4a.ctex"]
+dest_files=["res://.godot/imported/armor_kingsguard3_plate_guard_cloak_col.jpg-ffa905fa1830e00a7ff9256bd1c73b4a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

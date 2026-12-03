@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ca5j4u7o0mcqn"
-path="res://.godot/imported/dwarf_body_hand_l_baked_col.jpg-64aff92e0fe5098d7c290e676e63e592.ctex"
+path.bptc="res://.godot/imported/dwarf_body_hand_l_baked_col.jpg-64aff92e0fe5098d7c290e676e63e592.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a4252aaf1dfd48d1ec631971272342f4"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/dwarf_body_hand_l_baked_col.jpg"
-dest_files=["res://.godot/imported/dwarf_body_hand_l_baked_col.jpg-64aff92e0fe5098d7c290e676e63e592.ctex"]
+dest_files=["res://.godot/imported/dwarf_body_hand_l_baked_col.jpg-64aff92e0fe5098d7c290e676e63e592.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

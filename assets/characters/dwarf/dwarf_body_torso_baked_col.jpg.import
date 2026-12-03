@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d20xpyfvwk2xa"
-path="res://.godot/imported/dwarf_body_torso_baked_col.jpg-90e7fdf39a9d6e1aa6247a21823b0677.ctex"
+path.bptc="res://.godot/imported/dwarf_body_torso_baked_col.jpg-90e7fdf39a9d6e1aa6247a21823b0677.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "37cca4ca61c5c264fb4c9a0b01b6f8f7"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/dwarf_body_torso_baked_col.jpg"
-dest_files=["res://.godot/imported/dwarf_body_torso_baked_col.jpg-90e7fdf39a9d6e1aa6247a21823b0677.ctex"]
+dest_files=["res://.godot/imported/dwarf_body_torso_baked_col.jpg-90e7fdf39a9d6e1aa6247a21823b0677.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b3ldi0naqr2b5"
-path="res://.godot/imported/dwarf_body_blond_shirt_baked_col.jpg-ed4e33d976a3fb231050d9c470362865.ctex"
+path.bptc="res://.godot/imported/dwarf_body_blond_shirt_baked_col.jpg-ed4e33d976a3fb231050d9c470362865.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "da933192a663571a0628812fe09f176f"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/dwarf_body_blond_shirt_baked_col.jpg"
-dest_files=["res://.godot/imported/dwarf_body_blond_shirt_baked_col.jpg-ed4e33d976a3fb231050d9c470362865.ctex"]
+dest_files=["res://.godot/imported/dwarf_body_blond_shirt_baked_col.jpg-ed4e33d976a3fb231050d9c470362865.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

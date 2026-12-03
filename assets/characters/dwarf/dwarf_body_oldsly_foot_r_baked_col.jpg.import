@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ci8h815if8s6a"
-path="res://.godot/imported/dwarf_body_oldsly_foot_r_baked_col.jpg-b507fa1033d3ae207ae49dd73e44ea48.ctex"
+path.bptc="res://.godot/imported/dwarf_body_oldsly_foot_r_baked_col.jpg-b507fa1033d3ae207ae49dd73e44ea48.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "62f44c8b4633b09fea0ed6cab61f3efb"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/dwarf_body_oldsly_foot_r_baked_col.jpg"
-dest_files=["res://.godot/imported/dwarf_body_oldsly_foot_r_baked_col.jpg-b507fa1033d3ae207ae49dd73e44ea48.ctex"]
+dest_files=["res://.godot/imported/dwarf_body_oldsly_foot_r_baked_col.jpg-b507fa1033d3ae207ae49dd73e44ea48.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

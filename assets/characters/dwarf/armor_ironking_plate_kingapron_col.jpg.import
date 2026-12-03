@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://mwbhxwqjsmy6"
-path="res://.godot/imported/armor_ironking_plate_kingapron_col.jpg-04ad110d5e8008d6bc23c8ad40756fb3.ctex"
+path.bptc="res://.godot/imported/armor_ironking_plate_kingapron_col.jpg-04ad110d5e8008d6bc23c8ad40756fb3.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ff2deb6b695650b04bddf239165867ba"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/armor_ironking_plate_kingapron_col.jpg"
-dest_files=["res://.godot/imported/armor_ironking_plate_kingapron_col.jpg-04ad110d5e8008d6bc23c8ad40756fb3.ctex"]
+dest_files=["res://.godot/imported/armor_ironking_plate_kingapron_col.jpg-04ad110d5e8008d6bc23c8ad40756fb3.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

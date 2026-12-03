@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ba8nmiv16exj6"
-path="res://.godot/imported/dwarf_body_blond_pants_baked_nrm.jpg-a7761bddb32e304d7e84897c70299285.ctex"
+path.bptc="res://.godot/imported/dwarf_body_blond_pants_baked_nrm.jpg-a7761bddb32e304d7e84897c70299285.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2b74ce9bdc1f9b8b997dcd83c7816140"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/dwarf_body_blond_pants_baked_nrm.jpg"
-dest_files=["res://.godot/imported/dwarf_body_blond_pants_baked_nrm.jpg-a7761bddb32e304d7e84897c70299285.ctex"]
+dest_files=["res://.godot/imported/dwarf_body_blond_pants_baked_nrm.jpg-a7761bddb32e304d7e84897c70299285.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

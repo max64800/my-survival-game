@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cpb7hlx084r72"
-path="res://.godot/imported/armor_copper_armor_copper_chest_plate_baked_col.jpg-dcab72fd56ecdecf4a124487b0d570eb.ctex"
+path.bptc="res://.godot/imported/armor_copper_armor_copper_chest_plate_baked_col.jpg-dcab72fd56ecdecf4a124487b0d570eb.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8fa9b6319a457579f6f22e1ac33e4666"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/armor_copper_armor_copper_chest_plate_baked_col.jpg"
-dest_files=["res://.godot/imported/armor_copper_armor_copper_chest_plate_baked_col.jpg-dcab72fd56ecdecf4a124487b0d570eb.ctex"]
+dest_files=["res://.godot/imported/armor_copper_armor_copper_chest_plate_baked_col.jpg-dcab72fd56ecdecf4a124487b0d570eb.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

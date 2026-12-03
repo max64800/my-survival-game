@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dthcc55727vq5"
-path="res://.godot/imported/armor_copper_armor_copper_feet_plate_baked_nrm.jpg-abe5a3ee4c6efc972392ba258c27bade.ctex"
+path.bptc="res://.godot/imported/armor_copper_armor_copper_feet_plate_baked_nrm.jpg-abe5a3ee4c6efc972392ba258c27bade.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e8996fa4f25d0fe04ba5d22da9891439"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/armor_copper_armor_copper_feet_plate_baked_nrm.jpg"
-dest_files=["res://.godot/imported/armor_copper_armor_copper_feet_plate_baked_nrm.jpg-abe5a3ee4c6efc972392ba258c27bade.ctex"]
+dest_files=["res://.godot/imported/armor_copper_armor_copper_feet_plate_baked_nrm.jpg-abe5a3ee4c6efc972392ba258c27bade.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

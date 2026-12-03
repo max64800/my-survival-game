@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bigkvspolouwd"
-path="res://.godot/imported/armor_bronze_armor_bronze_chest_gauntlet_rivet_baked_col.jpg-e75f6e5635f3672597e3da56c6120e9c.ctex"
+path.bptc="res://.godot/imported/armor_bronze_armor_bronze_chest_gauntlet_rivet_baked_col.jpg-e75f6e5635f3672597e3da56c6120e9c.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "40e454a529a6ca2103f57c7e22ede625"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/armor_bronze_armor_bronze_chest_gauntlet_rivet_baked_col.jpg"
-dest_files=["res://.godot/imported/armor_bronze_armor_bronze_chest_gauntlet_rivet_baked_col.jpg-e75f6e5635f3672597e3da56c6120e9c.ctex"]
+dest_files=["res://.godot/imported/armor_bronze_armor_bronze_chest_gauntlet_rivet_baked_col.jpg-e75f6e5635f3672597e3da56c6120e9c.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

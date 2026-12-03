@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://e2gapfdssoo8"
-path="res://.godot/imported/armor_hide_armor_hide_chest_leather_baked_col.jpg-9585f9d3dac072a45f3351fffacd09f8.ctex"
+path.bptc="res://.godot/imported/armor_hide_armor_hide_chest_leather_baked_col.jpg-9585f9d3dac072a45f3351fffacd09f8.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "76eb8c12e45c7caca0ee47a1d930f7ab"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/armor_hide_armor_hide_chest_leather_baked_col.jpg"
-dest_files=["res://.godot/imported/armor_hide_armor_hide_chest_leather_baked_col.jpg-9585f9d3dac072a45f3351fffacd09f8.ctex"]
+dest_files=["res://.godot/imported/armor_hide_armor_hide_chest_leather_baked_col.jpg-9585f9d3dac072a45f3351fffacd09f8.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

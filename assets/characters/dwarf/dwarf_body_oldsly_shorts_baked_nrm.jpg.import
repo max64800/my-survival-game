@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dtfbs1fdolkg6"
-path="res://.godot/imported/dwarf_body_oldsly_shorts_baked_nrm.jpg-38bdb05c89bafb70ade0aa587a280dd0.ctex"
+path.bptc="res://.godot/imported/dwarf_body_oldsly_shorts_baked_nrm.jpg-38bdb05c89bafb70ade0aa587a280dd0.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5379a7c93193b3aa64462645f8dd3586"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/dwarf_body_oldsly_shorts_baked_nrm.jpg"
-dest_files=["res://.godot/imported/dwarf_body_oldsly_shorts_baked_nrm.jpg-38bdb05c89bafb70ade0aa587a280dd0.ctex"]
+dest_files=["res://.godot/imported/dwarf_body_oldsly_shorts_baked_nrm.jpg-38bdb05c89bafb70ade0aa587a280dd0.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

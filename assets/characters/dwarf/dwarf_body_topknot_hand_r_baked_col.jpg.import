@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6e05easa8kqm"
-path="res://.godot/imported/dwarf_body_topknot_hand_r_baked_col.jpg-e46abfa31d90ec8f4d382e517ce258d6.ctex"
+path.bptc="res://.godot/imported/dwarf_body_topknot_hand_r_baked_col.jpg-e46abfa31d90ec8f4d382e517ce258d6.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e24367c4372d80745954074000a8f60e"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/dwarf_body_topknot_hand_r_baked_col.jpg"
-dest_files=["res://.godot/imported/dwarf_body_topknot_hand_r_baked_col.jpg-e46abfa31d90ec8f4d382e517ce258d6.ctex"]
+dest_files=["res://.godot/imported/dwarf_body_topknot_hand_r_baked_col.jpg-e46abfa31d90ec8f4d382e517ce258d6.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

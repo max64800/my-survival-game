@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bhhvvw7r3hs5e"
-path="res://.godot/imported/armor_copper_armor_copper_chest_gauntlets_baked_col.jpg-840b92f21cc4d44e162737c1300ea28d.ctex"
+path.bptc="res://.godot/imported/armor_copper_armor_copper_chest_gauntlets_baked_col.jpg-840b92f21cc4d44e162737c1300ea28d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "da1a791a623354a1b97b1f8c633a70a6"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/armor_copper_armor_copper_chest_gauntlets_baked_col.jpg"
-dest_files=["res://.godot/imported/armor_copper_armor_copper_chest_gauntlets_baked_col.jpg-840b92f21cc4d44e162737c1300ea28d.ctex"]
+dest_files=["res://.godot/imported/armor_copper_armor_copper_chest_gauntlets_baked_col.jpg-840b92f21cc4d44e162737c1300ea28d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

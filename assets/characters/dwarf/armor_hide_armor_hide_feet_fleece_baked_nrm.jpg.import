@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0p6q3pxyj2d7"
-path="res://.godot/imported/armor_hide_armor_hide_feet_fleece_baked_nrm.jpg-ba2d9eed38f964e67b8dea0efd6e77b2.ctex"
+path.bptc="res://.godot/imported/armor_hide_armor_hide_feet_fleece_baked_nrm.jpg-ba2d9eed38f964e67b8dea0efd6e77b2.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3b871b3c0e7e10340f7619a422f4b3ba"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/armor_hide_armor_hide_feet_fleece_baked_nrm.jpg"
-dest_files=["res://.godot/imported/armor_hide_armor_hide_feet_fleece_baked_nrm.jpg-ba2d9eed38f964e67b8dea0efd6e77b2.ctex"]
+dest_files=["res://.godot/imported/armor_hide_armor_hide_feet_fleece_baked_nrm.jpg-ba2d9eed38f964e67b8dea0efd6e77b2.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

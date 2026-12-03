@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bxsd5ydv5wuwe"
-path="res://.godot/imported/armor_copper_armor_copper_head_plate_baked_col.jpg-9dbc5aa9083deb5685615d6ca71b8509.ctex"
+path.bptc="res://.godot/imported/armor_copper_armor_copper_head_plate_baked_col.jpg-9dbc5aa9083deb5685615d6ca71b8509.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a60f1d97b2de5cb2e0c766f4f9c61683"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/armor_copper_armor_copper_head_plate_baked_col.jpg"
-dest_files=["res://.godot/imported/armor_copper_armor_copper_head_plate_baked_col.jpg-9dbc5aa9083deb5685615d6ca71b8509.ctex"]
+dest_files=["res://.godot/imported/armor_copper_armor_copper_head_plate_baked_col.jpg-9dbc5aa9083deb5685615d6ca71b8509.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

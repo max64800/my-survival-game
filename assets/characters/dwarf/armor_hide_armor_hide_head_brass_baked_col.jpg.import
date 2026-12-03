@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvbwfrlalvr38"
-path="res://.godot/imported/armor_hide_armor_hide_head_brass_baked_col.jpg-a6fcb92e0f34b0e5e5256987216d460d.ctex"
+path.bptc="res://.godot/imported/armor_hide_armor_hide_head_brass_baked_col.jpg-a6fcb92e0f34b0e5e5256987216d460d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5560cee1c357fe6d48539f8b618b74f8"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/armor_hide_armor_hide_head_brass_baked_col.jpg"
-dest_files=["res://.godot/imported/armor_hide_armor_hide_head_brass_baked_col.jpg-a6fcb92e0f34b0e5e5256987216d460d.ctex"]
+dest_files=["res://.godot/imported/armor_hide_armor_hide_head_brass_baked_col.jpg-a6fcb92e0f34b0e5e5256987216d460d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

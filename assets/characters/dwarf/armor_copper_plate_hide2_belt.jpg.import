@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cpeha8gavt4qs"
-path="res://.godot/imported/armor_copper_plate_hide2_belt.jpg-b798abe8305f1ea2e7881681fe5786fc.ctex"
+path.bptc="res://.godot/imported/armor_copper_plate_hide2_belt.jpg-b798abe8305f1ea2e7881681fe5786fc.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "dab87e420b835cfc284212cf82f8b6de"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/armor_copper_plate_hide2_belt.jpg"
-dest_files=["res://.godot/imported/armor_copper_plate_hide2_belt.jpg-b798abe8305f1ea2e7881681fe5786fc.ctex"]
+dest_files=["res://.godot/imported/armor_copper_plate_hide2_belt.jpg-b798abe8305f1ea2e7881681fe5786fc.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

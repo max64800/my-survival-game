@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cyix5n4a8lkkm"
-path="res://.godot/imported/armor_bronze_armor_bronze_legs_rivet_baked_nrm.jpg-cc2d1b627952aac34bca65493d3e5b01.ctex"
+path.bptc="res://.godot/imported/armor_bronze_armor_bronze_legs_rivet_baked_nrm.jpg-cc2d1b627952aac34bca65493d3e5b01.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1f94078c683ea105ff3a8537d1eb9cfe"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/armor_bronze_armor_bronze_legs_rivet_baked_nrm.jpg"
-dest_files=["res://.godot/imported/armor_bronze_armor_bronze_legs_rivet_baked_nrm.jpg-cc2d1b627952aac34bca65493d3e5b01.ctex"]
+dest_files=["res://.godot/imported/armor_bronze_armor_bronze_legs_rivet_baked_nrm.jpg-cc2d1b627952aac34bca65493d3e5b01.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

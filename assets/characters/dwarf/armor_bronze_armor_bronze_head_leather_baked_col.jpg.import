@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ccreg2w67ynbg"
-path="res://.godot/imported/armor_bronze_armor_bronze_head_leather_baked_col.jpg-e0a9c4ca5287ef397944aa66b6e05f7b.ctex"
+path.bptc="res://.godot/imported/armor_bronze_armor_bronze_head_leather_baked_col.jpg-e0a9c4ca5287ef397944aa66b6e05f7b.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "470cc75cf53f8f69c175bf88649ce6eb"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/armor_bronze_armor_bronze_head_leather_baked_col.jpg"
-dest_files=["res://.godot/imported/armor_bronze_armor_bronze_head_leather_baked_col.jpg-e0a9c4ca5287ef397944aa66b6e05f7b.ctex"]
+dest_files=["res://.godot/imported/armor_bronze_armor_bronze_head_leather_baked_col.jpg-e0a9c4ca5287ef397944aa66b6e05f7b.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

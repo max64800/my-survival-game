@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://xk28cx025f5"
-path="res://.godot/imported/dwarf_body_topknot_hand_cuff_gold_l_baked_nrm.jpg-bc17886e5a6eae8925f1274ae8d2614d.ctex"
+path.bptc="res://.godot/imported/dwarf_body_topknot_hand_cuff_gold_l_baked_nrm.jpg-bc17886e5a6eae8925f1274ae8d2614d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "30b9cb79046fd8ab53f0d5e237691581"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/dwarf_body_topknot_hand_cuff_gold_l_baked_nrm.jpg"
-dest_files=["res://.godot/imported/dwarf_body_topknot_hand_cuff_gold_l_baked_nrm.jpg-bc17886e5a6eae8925f1274ae8d2614d.ctex"]
+dest_files=["res://.godot/imported/dwarf_body_topknot_hand_cuff_gold_l_baked_nrm.jpg-bc17886e5a6eae8925f1274ae8d2614d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

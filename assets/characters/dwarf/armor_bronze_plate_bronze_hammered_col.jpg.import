@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://8uti5eucqdwv"
-path="res://.godot/imported/armor_bronze_plate_bronze_hammered_col.jpg-2081642b34bb008c35262591b496841b.ctex"
+path.bptc="res://.godot/imported/armor_bronze_plate_bronze_hammered_col.jpg-2081642b34bb008c35262591b496841b.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "bb5bd62dd6a032d0ea2db02aabf90071"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/armor_bronze_plate_bronze_hammered_col.jpg"
-dest_files=["res://.godot/imported/armor_bronze_plate_bronze_hammered_col.jpg-2081642b34bb008c35262591b496841b.ctex"]
+dest_files=["res://.godot/imported/armor_bronze_plate_bronze_hammered_col.jpg-2081642b34bb008c35262591b496841b.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

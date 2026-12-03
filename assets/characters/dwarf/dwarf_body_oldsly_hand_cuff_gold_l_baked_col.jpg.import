@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://by18spf8t4bct"
-path="res://.godot/imported/dwarf_body_oldsly_hand_cuff_gold_l_baked_col.jpg-d538ddbc120608db6b816af29ceefbf0.ctex"
+path.bptc="res://.godot/imported/dwarf_body_oldsly_hand_cuff_gold_l_baked_col.jpg-d538ddbc120608db6b816af29ceefbf0.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e9f870122b981514c6eeb5bea1781002"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/dwarf_body_oldsly_hand_cuff_gold_l_baked_col.jpg"
-dest_files=["res://.godot/imported/dwarf_body_oldsly_hand_cuff_gold_l_baked_col.jpg-d538ddbc120608db6b816af29ceefbf0.ctex"]
+dest_files=["res://.godot/imported/dwarf_body_oldsly_hand_cuff_gold_l_baked_col.jpg-d538ddbc120608db6b816af29ceefbf0.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

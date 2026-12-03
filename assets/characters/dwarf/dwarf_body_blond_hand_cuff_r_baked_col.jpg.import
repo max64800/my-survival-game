@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxcjp7sa3otkl"
-path="res://.godot/imported/dwarf_body_blond_hand_cuff_r_baked_col.jpg-e3c19990c51f9c48e459db932b3a8b13.ctex"
+path.bptc="res://.godot/imported/dwarf_body_blond_hand_cuff_r_baked_col.jpg-e3c19990c51f9c48e459db932b3a8b13.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "20839139a65bb7c6a822cff0f397cef4"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/dwarf_body_blond_hand_cuff_r_baked_col.jpg"
-dest_files=["res://.godot/imported/dwarf_body_blond_hand_cuff_r_baked_col.jpg-e3c19990c51f9c48e459db932b3a8b13.ctex"]
+dest_files=["res://.godot/imported/dwarf_body_blond_hand_cuff_r_baked_col.jpg-e3c19990c51f9c48e459db932b3a8b13.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

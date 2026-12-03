@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://eitltmyrptvj"
-path="res://.godot/imported/dwarf_body_topknot_shirt_baked_col.jpg-33240388022f40fdd69118ec33ecc077.ctex"
+path.bptc="res://.godot/imported/dwarf_body_topknot_shirt_baked_col.jpg-33240388022f40fdd69118ec33ecc077.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d8570745e803416ff0c9093d041eab44"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/characters/dwarf/dwarf_body_topknot_shirt_baked_col.jpg"
-dest_files=["res://.godot/imported/dwarf_body_topknot_shirt_baked_col.jpg-33240388022f40fdd69118ec33ecc077.ctex"]
+dest_files=["res://.godot/imported/dwarf_body_topknot_shirt_baked_col.jpg-33240388022f40fdd69118ec33ecc077.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
