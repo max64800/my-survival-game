@@ -509,11 +509,6 @@ func _show_tick(sp: Node3D) -> void:
 	tick.visible = String(sp.get_meta("recipe", "")) in learned
 
 
-func _build(d: Dictionary, plan: Dictionary) -> void:
-	var root := Node3D.new()
-	root.name = String(d.id)
-	add_child(root)
-	var body := StaticBody3D.new()  # one body for every wall and floor: solid, and the pickaxe doesn't dig through it
 ## F417 (Dec 3): the copies of one model, sorted into 16 m blocks (12 m tall, so each level is apart). One batch for a
 ## whole dungeon was drawn whole, every copy at full detail, as soon as any of it was in view: Cinderhold's main wall
 ## alone was 8.9 million triangles, the card took 27 ms a picture (36 fps). Per block the card skips the blocks out of
@@ -531,6 +526,11 @@ static func batch_cells(xforms: Array) -> Array:
 	return by.values()
 
 
+func _build(d: Dictionary, plan: Dictionary) -> void:
+	var root := Node3D.new()
+	root.name = String(d.id)
+	add_child(root)
+	var body := StaticBody3D.new()  # one body for every wall and floor: solid, and the pickaxe doesn't dig through it
 	body.collision_layer = World.TERRAIN_LAYER
 	body.collision_mask = 0
 	body.add_to_group(RuinKit.GROUP)
@@ -544,9 +544,9 @@ static func batch_cells(xforms: Array) -> Array:
 		var inst := scene.instantiate() as Node3D
 		var whole := AABB()
 		var first := true
+		var cells := batch_cells(xforms)
 		for mi in inst.find_children("*", "MeshInstance3D", true, false):
 			var m := mi as MeshInstance3D
-		var cells := batch_cells(xforms)
 			if m.mesh == null:
 				continue
 			var rel := _rel_xform(inst, m)
@@ -591,12 +591,12 @@ static func batch_cells(xforms: Array) -> Array:
 		o.light_energy = float(d.map.get("torch_energy", 1.6))  # (the Tomb of Hald's are dimmer: F860)
 		o.omni_range = float(d.map.get("torch_range", 9.0))
 		o.position = DungeonMap.to_world(d, Vector3(l[0], l[1], l[2]))
+		GraphicsSettings.cheap_light(o, 30.0)  # (F417, Dec 3: off smoothly when far: Cinderhold has 67 torches)
 		root.add_child(o)
 		Darkness.mark(o)
 	print("DUNGEON_BUILD %s: %d models placed" % [d.id, built])
 
 
-		GraphicsSettings.cheap_light(o, 30.0)  # (F417, Dec 3: off smoothly when far: Cinderhold has 67 torches)
 ## The breakable things, each its own body (meta "dungeon_thing" = its id) so it can be hit, shot and taken away.
 func _build_things(di: int, d: Dictionary, plan: Dictionary) -> void:
 	var props: Array = plan.get("props", [])

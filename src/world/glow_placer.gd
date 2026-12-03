@@ -96,7 +96,7 @@ static func _place(maker: CaveMaker) -> Array[Dictionary]:
 	_thin_crystals_under_stars(maker, spots)
 	_add_wood_everywhere(maker, spots)
 	_move_roots_to_tunnels(maker, spots)
-	var trees := RootPillars.plan(maker) if maker.made_layout >= 13 else []
+	var trees: Array = RootPillars.plan(maker) if maker.made_layout >= 13 else []
 	# No little root, twig or fiber growing over a crystal (owner, Nov 19): the later passes add them without looking
 	# at the crystals, so one that lands right by a crystal is left out (kept in the list: ids stay the same).
 	var crystals := {}

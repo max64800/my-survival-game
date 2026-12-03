@@ -60,10 +60,10 @@ func _ready() -> void:
 	_light.light_energy = 1.2
 	_light.omni_range = 3.5
 	_light.position = Vector3(0, 0, -0.5)  # on the room side (-Z points back into the room)
+	GraphicsSettings.cheap_light(_light, 25.0)  # (F417, Dec 3: off smoothly when far away)
 	add_child(_light)
 
 
-	GraphicsSettings.cheap_light(_light, 25.0)  # (F417, Dec 3: off smoothly when far away)
 func _process(delta: float) -> void:
 	_t += delta
 	_light.light_energy = 1.1 + 0.25 * sin(_t * 1.7)  # a slow shimmer
