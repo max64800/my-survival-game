@@ -111,11 +111,15 @@ func _run() -> void:
 	var placed := []
 	for item in ["campfire", "workbench"]:
 		_to_hotbar(ps, item)
-		var fwd := -Basis(Vector3.UP, dwarf._yaw).z
-		var side := Basis(Vector3.UP, dwarf._yaw).x * (1.5 if item == "workbench" else -1.0)
-		var spot := dwarf.global_position + fwd * 2.8 + side
-		var floor_p: Vector3 = _main.world.maker.find_floor(spot.x, spot.z, dwarf.global_position.y + 1.5)
-		placed.append(auth.request_use(auth.local_peer_id(), floor_p, Vector3.UP, dwarf._yaw))
+		var got := ""
+		for turn in [0.0, 1.6, -1.6, 3.1]:  # (a spot in the cave wall is refused, like the red ghost: try other sides)
+			var b := Basis(Vector3.UP, dwarf._yaw + turn)
+			var spot: Vector3 = dwarf.global_position - b.z * 2.2 + b.x * (1.2 if item == "workbench" else -1.0)
+			var floor_p: Vector3 = _main.world.maker.find_floor(spot.x, spot.z, dwarf.global_position.y + 1.5)
+			got = auth.request_use(auth.local_peer_id(), floor_p, Vector3.UP, dwarf._yaw)
+			if got == "placed":
+				break
+		placed.append(got)
 	_to_hotbar(ps, "dish_hollowcap_stew")
 	var ate := auth.request_use(auth.local_peer_id(), Vector3.INF, Vector3.ZERO, 0.0)
 	auth.request_select_slot(auth.local_peer_id(), 0)
@@ -144,6 +148,8 @@ func _run() -> void:
 	ps.inventory.add("plank_root", 80)
 	ps.inventory.add("cut_stone", 40)
 	ps.inventory.add("copper_ingot", 6)
+	ps.inventory.add("mortar", 20)  # (stone pieces need mortar, wood ones rope)
+	ps.inventory.add("rope", 20)
 	# Stone pieces need a Mason's Table nearby (building polish spec §3).
 	var auth_ref: GameAuthority = _main.authority
 	auth_ref._ev_place_station(auth_ref._next_station_id, "masonry_table", dwarf.global_position + Vector3(-3, 0, -2), 0.0)
