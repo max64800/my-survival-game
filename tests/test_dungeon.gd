@@ -131,22 +131,7 @@ func test_the_plan_builds() -> void:
 
 # ---- The owner's first play of the dungeon test (Nov 19) ----
 
-## Note 1: no gaps beside the round door. The corridor ends at the door inside solid rock, and from there to the cave
-## the hole is smaller than the door's stone frame (3.07 x 2.64 m), so the frame covers its edges.
-func test_the_door_frame_covers_its_hole() -> void:
-	check(DungeonMap.DOOR_HOLE.x < 3.0 and DungeonMap.DOOR_HOLE.y < 2.6, "the hole is smaller than the frame")
-	for sd in SEEDS:
-		var m := _maker(sd)
-		if m.dungeons.is_empty():
-			continue
-		var d: Dictionary = m.dungeons[0]
-		var face := DungeonMap.mouth_z(d.map)
-		var mx: float = d.map.mouth.x
-		for q in [Vector3(mx - 1.7, 1.0, face + 0.5), Vector3(mx + 1.7, 1.0, face + 0.5), Vector3(mx, 2.8, face + 0.5),
-				Vector3(mx - 2.6, 1.0, face - 0.5), Vector3(mx + 2.6, 2.0, face - 1.0)]:
-			check(m.sdf_at(DungeonMap.to_world(d, q)) < 0.0, "seed %d: rock beside the door at %s" % [sd, q])
-		check(m.sdf_at(DungeonMap.to_world(d, Vector3(mx, 1.2, face + 0.5))) > 0.3, "seed %d: the door's hole is open" % sd)
-		check(m.sdf_at(DungeonMap.to_world(d, Vector3(mx, 1.2, face - 1.0))) > 0.3, "seed %d: the corridor reaches the door" % sd)
+## (Note 1, no gaps beside the round door: test_zone1_layout20.test_door_frames_cover_their_holes, on the real caves.)
 
 
 ## Note 7: the tunnels are 2 m+ high: corridors' root wood ceilings at 3 m (2.76 m to walk under), rooms' at 4 m,

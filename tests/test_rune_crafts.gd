@@ -105,7 +105,12 @@ func test_ore_crate_only_takes_ore() -> void:
 func test_recipe_pages_from_ruins() -> void:
 	await _setup()
 	var ruin_recipes := Recipes.LIST.keys().filter(func(r): return Recipes.LIST[r].unlock is String and Recipes.LIST[r].unlock == "ruin")
-	check(ruin_recipes.size() <= 2 * world.maker.pois_of("ruin").size(), "enough ruin pages to find every ruin recipe")
+	var pages := 0  # (counted in the ruins' own blueprints: since layout 20 a ruin is a "<name>_spot" place, not "ruin")
+	for f in DirAccess.get_files_at("res://blueprints/ruins"):
+		if f.ends_with(".json"):
+			for c in RuinTower.load_plan("res://blueprints/ruins/" + f).get("chests", []):
+				pages += int(c.get("loot", {}).get("recipe_page", 0))
+	check(ruin_recipes.size() <= pages, "enough ruin pages to find every ruin recipe (%d recipes, %d pages)" % [ruin_recipes.size(), pages])
 	ps.inventory.slots[2] = {id = "recipe_page", count = 2}
 	ps.selected_slot = 2
 	check_eq(auth.request_use(1, Vector3.INF, Vector3.ZERO, 0.0), "learned", "the page teaches a recipe")

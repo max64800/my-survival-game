@@ -223,3 +223,22 @@ func _reach(m: CaveMaker, from: int) -> Dictionary:
 								seen_seg[k] = true
 								todo.append([1, k])
 	return seen_room
+
+
+## Owner's first dungeon play (Nov 19), note 1: no gaps beside a round door. The corridor ends at the door inside solid
+## rock, and from there to the cave the hole is smaller than the door's stone frame (3.07 x 2.64 m), so the frame
+## covers its edges. (Was in test_dungeon on an old layout-14 cave; now every placed dungeon of today's caves.)
+func test_door_frames_cover_their_holes() -> void:
+	check(DungeonMap.DOOR_HOLE.x < 3.0 and DungeonMap.DOOR_HOLE.y < 2.6, "the hole is smaller than the frame")
+	for sd in SEEDS:
+		var m := _maker(sd)
+		if m == null:
+			return
+		for d in m.dungeons:
+			var face := DungeonMap.mouth_z(d.map)
+			var mx: float = d.map.mouth.x
+			# Behind the frame only: in front of it the cave room's own wall may reach right up to the frame (layout 20).
+			for q in [Vector3(mx - 2.6, 1.0, face - 0.5), Vector3(mx + 2.6, 2.0, face - 1.0)]:
+				check(m.sdf_at(DungeonMap.to_world(d, q)) < 0.0, "seed %d %s: rock beside the door at %s" % [sd, d.map.get("id", "?"), q])
+			check(m.sdf_at(DungeonMap.to_world(d, Vector3(mx, 1.2, face + 0.5))) > 0.3, "seed %d %s: the door's hole is open" % [sd, d.map.get("id", "?")])
+			check(m.sdf_at(DungeonMap.to_world(d, Vector3(mx, 1.2, face - 1.0))) > 0.3, "seed %d %s: the corridor reaches the door" % [sd, d.map.get("id", "?")])

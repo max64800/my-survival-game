@@ -113,8 +113,8 @@ func test_miner_numbers() -> void:
 	check(rat.attacks.all(func(a): return a.damage < 8), "the rat hits soft")
 	check(miner.attacks.all(func(a): return a.get("buildup", {}).get("chill", 0) > 0), "the Lost Miner's hits give frost")
 	check(boss.hp > miner.hp * 3, "the Foreman is the boss")
-	# F645 (Nov 22): only the spin — the Great Chop was removed (readable + parryable, broke the feel).
-	check_eq(boss.attacks.size(), 1, "the Foreman has only one attack (the Pick Whirl)")
+	# F645 removed the Great Chop; F679 (owner, Nov 22, later) wanted variety back: the spin + the Pick Crack.
+	check_eq(boss.attacks.size(), 2, "the Foreman has the Pick Whirl and the Pick Crack")
 	check(boss.attacks.any(func(a): return a.anim == "2H_Melee_Attack_Spin"), "the Foreman has the big spin")
 	var whirl: Dictionary = boss.attacks.filter(func(a): return a.anim == "2H_Melee_Attack_Spin")[0]
 	check(whirl.reach + 0.8 <= 2.7, "the spin only hits close (its hit range is reach + 0.8 m)")
