@@ -314,7 +314,6 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 
 
 
-- [ ] **F346. Old saves must keep working after an update.** *From: you (Mac, Nov 19, from the co-op research). Said: 1×* — `save_game.gd` rejects any save whose version isn't exactly 1, so the first save-format change hides every world and backup. Add step-by-step upgrades for old saves, a "made by a newer version" message, and a test that loads an old save. See `docs/research/coop-and-saves.md`. 🛠 in progress (night shift chat, Dec 4)
 - [ ] **F347. Friends must be able to join a big, well-dug world over Steam.** *From: you (Mac, Nov 19, from the co-op research). Said: 1×* — `_welcome` in `main.gd` sends every dig ever as one message; Steam caps one message at 512 KB (roughly 20–25k digs, estimate, measure first). Send it in pieces (later: only changed chunks). Direct-IP tests won't show it.
 - [ ] **F348. Rejoining friends get their own dwarf and bag back.** *From: you (Mac, Nov 19, from the co-op research). Said: 1×* — `_free_slot()` matches saved dwarves by join order, not Steam ID, so a friend can get someone else's bag. Match by Steam ID. 🛠 in progress (night shift chat, Dec 4)
 

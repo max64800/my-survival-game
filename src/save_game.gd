@@ -43,7 +43,7 @@ static func list_worlds() -> Array:
 			var d := read(candidate)
 			if not d.is_empty():
 				out.append({path = p, name = world_name(d), seed = d.seed, saved_at = str(d.saved_at),
-					time = FileAccess.get_modified_time(p)})
+					time = FileAccess.get_modified_time(p), newer = d.get("newer", false)})
 				break
 	out.sort_custom(func(a, b): return a.time > b.time)
 	return out
@@ -129,8 +129,21 @@ static func read(path: String) -> Dictionary:
 		return {}
 	var data = f.get_var(false)  # false = never create objects from the file
 	f.close()
-	if not data is Dictionary or data.get("version") != VERSION or not data.has("seed") or not data.has("snap"):
+	if not data is Dictionary or not data.has("seed") or not data.has("snap"):
 		return {}
+	if int(data.get("version", 0)) > VERSION:  # F346: made by a newer game: never load it (nor an older backup over it)
+		return {newer = true, seed = data.seed, name = str(data.get("name", "")), saved_at = str(data.get("saved_at", ""))}
+	return upgrade(data)
+
+
+## F346: lifts an older save up to VERSION one step at a time, so an update never hides a world.
+## When the save format changes: VERSION += 1 and add a step below that turns the old version into the new one.
+static func upgrade(data: Dictionary) -> Dictionary:
+	while int(data.get("version", 0)) < VERSION:
+		match int(data.get("version", 0)):
+			0:  # (a save from before the version number: nothing else differs)
+				pass
+		data.version = int(data.get("version", 0)) + 1
 	return data
 
 
@@ -151,6 +164,8 @@ static func newest() -> Dictionary:
 		return {}
 	for candidate in [best, best + ".1", best + ".2", best + ".3"]:
 		var d := read(candidate)
+		if d.get("newer", false):
+			return {}
 		if not d.is_empty():
 			d.path = best
 			return d

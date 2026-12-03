@@ -161,3 +161,29 @@ func test_claude_test_worlds_are_marked_and_only_they_get_deleted() -> void:
 	check(not FileAccess.file_exists(test_world), "old test world deleted")
 	check(FileAccess.file_exists(owner_world), "the owner's world is never touched")
 	DirAccess.remove_absolute(owner_world)
+
+
+## F346: an old save (here: one from before the version number) still loads; one made by a newer game is never loaded,
+## and its older backup isn't loaded in its place either (that would save over the newer world).
+func test_old_saves_load_and_newer_ones_are_kept_safe() -> void:
+	_clean()
+	DirAccess.make_dir_recursive_absolute(SaveGame.folder())
+	var p := SaveGame.path_for(SEED)
+	_write(p, {seed = SEED, snap = {}, players = {}, name = "Old cave", saved_at = "2026-11-19T10:00:00"})
+	var old := SaveGame.read(p)
+	check_eq(int(old.get("version", -1)), SaveGame.VERSION, "an old save is lifted to this version")
+	check_eq(str(old.get("name")), "Old cave", "and keeps everything in it")
+	_write(p + ".1", {version = SaveGame.VERSION, seed = SEED, snap = {}, players = {}})
+	_write(p, {version = SaveGame.VERSION + 1, seed = SEED, snap = {}, players = {}, name = "Future cave"})
+	check(SaveGame.read(p).get("newer", false), "a newer save is marked, not read")
+	check(SaveGame.load_world(p).get("newer", false), "Play refuses it (the menu says to update)")
+	check(SaveGame.newest().is_empty(), "Continue doesn't load the older backup over it")
+	var w: Array = SaveGame.list_worlds().filter(func(x): return x.path == p)
+	check(w.size() == 1 and w[0].newer and w[0].name == "Future cave", "it still shows in the world list")
+	_clean()
+
+
+func _write(path: String, data: Dictionary) -> void:
+	var f := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	f.store_var(data, false)
+	f.close()

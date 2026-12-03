@@ -196,6 +196,8 @@ func _fill_worlds() -> void:
 		row.add_child(info)
 		UiKit.label(info, str(w.name), 20, UiKit.AMBER).add_theme_font_override("font", UiKit.heading_font())
 		UiKit.label(info, "saved %s  ·  seed %d" % [str(w.saved_at).replace("T", " ").left(16), w.seed], 13, UiKit.DIM)
+		if w.newer:
+			UiKit.label(info, "Saved by a newer version of the game: update it to play this world.", 13, UiKit.MISSING)
 		var path: String = w.path
 		var play := _gold(row, "Play", func(): _open_world(path, false))
 		play.name = "Play"
@@ -212,6 +214,9 @@ func _open_world(path: String, host: bool) -> void:
 	var data := SaveGame.load_world(path)
 	if data.is_empty():
 		set_status("That world's save is broken and has no good backup.")
+		return
+	if data.get("newer", false):
+		set_status("That world was saved by a newer version of the game. Update the game to play it.")
 		return
 	if host:
 		host_world.emit(data)
