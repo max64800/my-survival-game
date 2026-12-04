@@ -79,6 +79,10 @@ func _run() -> void:
 	_main.hud.show_toast("Monster Arena: F10 = menu · F11 = reset everyone.", 6.0)
 	print("MONSTER_ARENA ready: %d creatures" % _uids.size())
 	for arg in OS.get_cmdline_user_args():  # robots: wait, check nobody walked off, kill one, reset, one picture, quit
+		if arg.begins_with("ailshots="):  # F461: close-up pictures of a burning, a frozen and a poisoned creature
+			await _ailment_shots(arg.trim_prefix("ailshots="))
+			get_tree().quit()
+			return
 		if arg.begins_with("shots="):
 			await get_tree().create_timer(6.0).timeout
 			var moved := 0
@@ -108,6 +112,31 @@ func _run() -> void:
 			await RenderingServer.frame_post_draw
 			print("MONSTER_ARENA shot ", _main.take_screenshot(arg.trim_prefix("shots=").path_join("monster_arena.png")))
 			get_tree().quit()
+
+
+## Robots (F461): set three creatures on fire, freeze one, poison one (through the host, like a real fight), then a
+## close-up picture of each.
+func _ailment_shots(dir: String) -> void:
+	await get_tree().create_timer(4.0).timeout
+	var kinds: Array = _uids.keys().slice(1, 4)
+	var how := [["burn", 100.0, "burning"], ["chill", 500.0, "frozen"], ["poison", 300.0, "poisoned"]]
+	var cam := Camera3D.new()
+	cam.fov = 50.0
+	add_child(cam)
+	for i in kinds.size():
+		var m: Monster = _mgr.monsters.get(_uids[kinds[i]])
+		if m == null:
+			continue
+		m.add_buildup(how[i][0], how[i][1])
+		_mgr.monster_ailments(m)
+		var h := float(m.data.get("height", 1.2)) * float(m.data.size)
+		var at := m.global_position + Vector3.UP * h * 0.5
+		cam.global_position = at + Vector3(0.6, 0.5 + h * 0.3, 1.6 + h * 1.2)
+		cam.look_at(at)
+		cam.make_current()
+		await get_tree().create_timer(0.8).timeout
+		await RenderingServer.frame_post_draw
+		print("MONSTER_ARENA ailment %s on %s: %s" % [how[i][2], kinds[i], _main.take_screenshot(dir.path_join("ail_%s.png" % how[i][2]))])
 
 
 func _build_floor() -> void:

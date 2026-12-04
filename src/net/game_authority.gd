@@ -4355,6 +4355,8 @@ func _tick_vitals(ps: PlayerState, delta: float) -> void:
 	var hunger_before := v.hunger
 	var thirst_before := v.thirst
 	v.tick(delta, resting)
+	if monsters:
+		monsters.dwarf_ailments(v.ailments)  # friends see our flames / ice / bubbles (F461)
 	# Survival skill and perks slow the drain.
 	v.hunger = hunger_before - (hunger_before - v.hunger) * ps.progress.hunger_drain_mult() * (1.0 + rune_slab.bonus("hunger_drain")) * (1.0 - v.buff_total("hunger_slow"))
 	v.thirst = thirst_before - (thirst_before - v.thirst) * ps.progress.thirst_drain_mult() * (1.0 + rune_slab.bonus("thirst_drain")) * (1.0 - v.buff_total("thirst_slow"))

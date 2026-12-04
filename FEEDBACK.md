@@ -105,8 +105,8 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 ## Open (still to do)
 
 **Dec 4 (owner OK'd a Claude-noticed item):**
-- [ ] **F461. You can't see poison, fire or frost on a creature (or on another dwarf).** Checked Nov 20: the effects all work (burning hurts, frost slows and freezes, poison stacks, armor gems lower them; tests pass), but a burning or frozen creature looks exactly like a normal one, and co-op friends' computers don't even know it. Add small flames / frost crust / green bubbles on whoever has it, shared in co-op. *Owner OK'd Dec 4.* 🛠 in progress (F461 ailment looks chat, Dec 4)
-- [ ] **F1145. Loading freezes for about 10 s** while crystals and roots are placed (the freeze watcher caught it in the test robot). Spread it over several frames. *From: Claude noticed; owner OK'd Dec 4.* 🛠 in progress (load freeze chat, Dec 4)
+- [ ] **F461. You can't see poison, fire or frost on a creature (or on another dwarf).** Checked Nov 20: the effects all work (burning hurts, frost slows and freezes, poison stacks, armor gems lower them; tests pass), but a burning or frozen creature looks exactly like a normal one, and co-op friends' computers don't even know it. Add small flames / frost crust / green bubbles on whoever has it, shared in co-op. *Owner OK'd Dec 4.* **Done Dec 4, waiting for your play test:** small flames on a burning creature or dwarf; ice shards, drifting frost and an icy sheen when chilled (a thick ice crust when frozen); green bubbles, drops and a sickly green sheen when poisoned (more with more stacks). The host tells every computer, so co-op friends see it on creatures and on each other.
+- [ ] **F1146. The end of loading still stops for a while** (after F1145): building the cave's rock, glow groves, puddles and mist, and setting up the game all happen in one frame (37 s on a very busy PC, Dec 4; much less on a quiet one). Spread them over several frames or a helper. *From: Claude noticed; owner said yes (new item), Dec 4.*
 
 **Dec 1 play test: The Quiet Barrows (spear dungeon) + copper armour (owner, 10 pictures):** all fixed Dec 1 (F995-F1019 in FEEDBACK-done).
 

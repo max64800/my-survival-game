@@ -554,6 +554,7 @@ func think(delta: float, mgr: Node) -> void:
 			_trail = 10.0
 			mgr.spawn_cloud(global_position, 2.0, 4.0, 25.0, 0.0)
 	var dot := ailments.tick(delta)
+	mgr.monster_ailments(self)  # everyone sees its flames / ice / bubbles (F461)
 	if dot > 0.0:
 		hp -= dot
 		_dot_sync -= delta

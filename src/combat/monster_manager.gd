@@ -699,6 +699,50 @@ func monster_changed(m: Monster) -> void:
 	_ev_hp.rpc(m.uid, m.hp, m.stun.fraction(), m.stun.is_stunned())
 
 
+# ================================================================== ailments everyone can see (F461)
+
+## Host, every step of a creature's think: if what its ailments look like changed (it caught fire, froze, a poison
+## stack wore off), tell everyone, so every computer shows the flames / ice / bubbles on it.
+func monster_ailments(m: Monster) -> void:
+	var l := AilmentLooks.looks_of(m.ailments)
+	if l == m.get_meta("ail_looks", {}):
+		return
+	m.set_meta("ail_looks", l)
+	_ev_ailments.rpc(m.uid, l)
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_ailments(uid: int, l: Dictionary) -> void:
+	var m: Monster = monsters.get(uid)
+	if m:
+		AilmentLooks.apply(m, l)
+
+
+var _my_ail_looks := {}  ## what our own dwarf's ailments looked like when we last told the host
+
+## Our dwarf's computer, every frame (its ailments live there): when they look different, ask the host to tell everyone.
+func dwarf_ailments(a: Ailments) -> void:
+	var l := AilmentLooks.looks_of(a)
+	if l == _my_ail_looks:
+		return
+	_my_ail_looks = l
+	if auth.is_host():
+		_ev_dwarf_ailments.rpc(auth.local_peer_id(), l)
+	else:
+		_rpc_dwarf_ailments.rpc_id(1, l)
+
+
+@rpc("any_peer", "reliable")
+func _rpc_dwarf_ailments(l: Dictionary) -> void:
+	if auth.is_host():
+		_ev_dwarf_ailments.rpc(multiplayer.get_remote_sender_id(), AilmentLooks.clean(l))
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_dwarf_ailments(peer: int, l: Dictionary) -> void:
+	AilmentLooks.apply(player_node(peer), l)  # (our own dwarf too: the camera is behind him)
+
+
 # ================================================================== players attacking
 
 ## Our dwarf's swing landed: ask the host to hurt these monsters.

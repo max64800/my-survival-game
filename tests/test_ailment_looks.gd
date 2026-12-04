@@ -1,0 +1,108 @@
+extends TestCase
+## F461: you can see poison, fire and frost on a creature or another dwarf, on every computer.
+
+
+## A stand-in body: a 1 m box to put the looks on.
+func _body() -> Node3D:
+	var b := Node3D.new()
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.8, 1.0, 0.8)
+	mi.mesh = box
+	mi.position = Vector3.UP * 0.5
+	b.add_child(mi)
+	tree.root.add_child(b)
+	return b
+
+
+func test_looks_follow_the_ailments() -> void:
+	var a := Ailments.new()
+	check(AilmentLooks.looks_of(a).is_empty(), "nothing on it: no looks")
+	a.add("poison", 200)
+	check_eq(AilmentLooks.looks_of(a), {"poison": 2}, "2 poison stacks")
+	a.add("burn", 100)
+	check_eq(AilmentLooks.looks_of(a), {"poison": 2, "burn": 1}, "burning too")
+	for i in 5:
+		a.add("chill", 100)
+	check(AilmentLooks.looks_of(a).has("frozen"), "5 chill stacks: frozen")
+	check(not AilmentLooks.looks_of(a).has("burn"), "frost put the fire out")
+
+
+func test_flames_ice_and_bubbles_go_on_and_come_off() -> void:
+	var b := _body()
+	var l := AilmentLooks.apply(b, {"burn": 1})
+	check(l != null and l._parts.has("burn") and l._parts.burn[1] is Fire, "burning: small flames on it")
+	check_near(l._box.size.y, 1.0, 0.05, "it measured the body (1 m tall)")
+	AilmentLooks.apply(b, {"chill": 2})
+	await tree.process_frame
+	check(not l._parts.has("burn"), "the fire went out")
+	var crust: Node3D = l._parts.frost[1]
+	check_eq(crust.find_children("*", "MeshInstance3D", false, false).size(), 6, "2 chill stacks: 6 ice shards")
+	var mi: MeshInstance3D = b.get_child(0)
+	check(mi.material_overlay == l._tint, "a cold tint on its body")
+	var chill_a := l._tint.albedo_color.a
+	AilmentLooks.apply(b, {"frozen": 1})
+	await tree.process_frame
+	crust = l._parts.frost[1]
+	check(crust.find_children("*", "MeshInstance3D", false, false).size() > 6, "frozen: a thick ice crust")
+	check(l._tint.albedo_color.a > chill_a, "frozen is icier than chilled")
+	mi.material_overlay = null  # a hit flash took the slot...
+	l._process(AilmentLooks.TINT_EVERY + 0.01)
+	check(mi.material_overlay == l._tint, "...the frost tint comes back after it")
+	AilmentLooks.apply(b, {"poison": 3})
+	await tree.process_frame
+	check(l._parts.has("poison") and not l._parts.has("frost"), "poisoned: green bubbles, the ice is gone")
+	check(mi.material_overlay == l._tint and l._tint.albedo_color.g > l._tint.albedo_color.b, "the cold tint turned sickly green")
+	var many: int = l._parts.poison[1].get_child(0).amount
+	AilmentLooks.apply(b, {"poison": 1})
+	check(l._parts.poison[1].get_child(0).amount < many, "fewer bubbles with fewer stacks")
+	AilmentLooks.apply(b, {})
+	await tree.process_frame
+	check(b.get_node_or_null(AilmentLooks.NODE_NAME) == null and mi.material_overlay == null, "all gone: the looks and the tint are taken off")
+	b.queue_free()
+
+
+func test_network_looks_are_cleaned() -> void:
+	check_eq(AilmentLooks.clean({"poison": 99, "burn": 1, "lava": 3, "chill": -2}), {"poison": 3, "burn": 1, "chill": 1},
+		"a friend's computer can't send odd kinds or huge stacks")
+
+
+func test_host_tells_everyone_about_a_burning_creature_and_a_poisoned_friend() -> void:
+	var root := Node3D.new()
+	tree.root.add_child(root)
+	var world := World.new()
+	root.add_child(world)
+	world.setup(42)
+	var auth := GameAuthority.new()
+	auth.world = world
+	auth.drops_root = Node3D.new()
+	root.add_child(auth.drops_root)
+	auth.stations_root = Node3D.new()
+	root.add_child(auth.stations_root)
+	root.add_child(auth)
+	var me := Node3D.new()
+	root.add_child(me)
+	me.global_position = world.maker.cavern_spawn
+	auth.add_player(1, me)
+	var friend := _body()
+	friend.reparent(root)
+	auth.add_player(7, friend)
+	var uid: int = auth.monsters._next_uid
+	auth.monsters._ev_spawn(uid, "cave_spider", me.global_position + Vector3(3, 0.3, 0), false, 0)
+	var m: Monster = auth.monsters.get_monster(uid)
+	check(m != null, "a creature to set on fire")
+	if m:
+		m.add_buildup("burn", Ailments.FULL)
+		auth.monsters.monster_ailments(m)
+		var l := m.get_node_or_null(AilmentLooks.NODE_NAME) as AilmentLooks
+		check(l != null and l.looks == {"burn": 1}, "the host sent it: the creature burns on every computer")
+		m.ailments.clear()
+		auth.monsters.monster_ailments(m)
+		await tree.process_frame
+		check(m.get_node_or_null(AilmentLooks.NODE_NAME) == null, "the fire is out on every computer too")
+	auth.monsters._ev_dwarf_ailments(7, {"poison": 2})
+	var fl := friend.get_node_or_null(AilmentLooks.NODE_NAME) as AilmentLooks
+	check(fl != null and fl.looks == {"poison": 2}, "a poisoned friend shows green bubbles")
+	auth.monsters._ev_dwarf_ailments(1, {"burn": 1})
+	check(me.get_node_or_null(AilmentLooks.NODE_NAME) != null, "our own dwarf burns too (the camera is behind him)")
+	root.queue_free()
