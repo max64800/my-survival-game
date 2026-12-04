@@ -1658,7 +1658,8 @@ static func high_spot_clear(maker: CaveMaker, at: Vector3, floor_below: Vector3)
 ## How high the rock is above this flyer (INF: more than 12 m of room).
 const CEILING_ROOM := 0.3  ## m a flyer keeps between its back and the ceiling
 const DIVE_SPEED := 2.0    ## a dive is this many times its normal flying speed (owner F460: "twice as fast")
-const DIVE_WIND := 0.25    ## s it glides slowly along its line before shooting down it (its screech warns you)
+const DIVE_WIND := 0.36    ## s it glides slowly along its line before shooting down it (its screech warns you; 0.36: the
+							## shortest dive still warns Monsters.MIN_TELL, F743)
 const DIVE_OUT := 1.1      ## s it flies on and climbs away after passing through you
 const DIVE_MIN := 3.0      ## m: it dives from this far away...
 const DIVE_MAX := 11.0     ## ...up to this far

@@ -8,6 +8,12 @@ class_name Monsters
 ## cloud = a spore cloud left when the attack lands: at "self", "target" or "between" them,
 ## radius m, time s, rate = poison buildup per second inside, dps = damage per second inside.
 
+## F743: every attack warns you first (one rule for every creature and boss, tests/test_attack_warnings.gd).
+const MIN_TELL := 0.5      ## s: an attack's first blow never warns less (the Iron King's floor too)
+const FOLLOW_TELL := 0.34  ## s: a combo's later blows (research: warning + swing at least about a third of a second)
+const HEAVY_HIT := 20.0    ## damage from which a blow counts as heavy...
+const HEAVY_TELL := 0.75   ## ...and warns at least this long
+
 const BOLT_SLAG := Color(1.0, 0.42, 0.12)  ## Emberdeep's hot slag glows deep orange (F982)
 const BOLT_AMBER := Color(1.0, 0.66, 0.3)  ## the Vigil of Orrin Stonejaw's temple runes glow amber (the Barrow's are pale blue)
 
