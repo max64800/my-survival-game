@@ -157,6 +157,11 @@ As the Nov 20 draft: side chests (Rusty Scrap, gold, Bandages or Metal Bolts, so
    falls on the floor (Anvil: Copper Pickaxe + Heartstone = Keeper's Pickaxe); the portcullis lifts. Checks:
    tests/test_iron_king_fight.gd; robot pictures `cindercheck kingonly`.
 4. **The two King's Captains**: their own look (bigger, a captain's crest or cloak) and one special move each (ask the owner).
+   **Owner's choices (Dec 4):** the Crucible Captain: a long deep-red royal cape + a tall iron fan crest on his helmet;
+   special move **Shield Charge** (crouches behind his shield, runs straight at you; a hit knocks you flat; dodge and he
+   crashes into the wall, dazed: your chance). The Watch Captain: a long dark blue-black cape + a helmet with two big
+   iron horns sweeping back; special move **Leap Slam** (from far away he jumps high and lands axe-first where you
+   stood, a shockwave knocks you down; his shadow grows on the floor first: roll away).
 5. **Still-burning royal look**: glowing moulds and channels, lit smelters and braziers, the King's banners, Guard
    statues in niches, junk on both sides (junk.py / decor.py).
 6. **Later (owner): the front door's key item** and where you find it; then real worlds (`since`) + the rock check
