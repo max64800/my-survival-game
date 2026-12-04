@@ -191,12 +191,13 @@ func test_crossbow_uses_its_own_moves() -> void:
 	rig.free()
 
 
-## F137: every weapon has a small critical-hit chance.
-func test_every_weapon_can_crit() -> void:
-	for w in Combat.WEAPONS:
-		var c := Combat.crit_chance(w)
-		check(c >= 0.03 and c <= 0.12, "%s crits sometimes, not often (%.2f)" % [w, c])
+## F594 step 4: crits are earned (behind, stunned, knocked down), never luck; the biggest bonus counts.
+func test_crits_are_earned_not_luck() -> void:
 	check(Combat.CRIT_MULT > 1.4 and Combat.CRIT_MULT < 2.1, "a critical hit hits clearly harder")
+	check_eq(Combat.situation(false, false, false, false, true), Combat.CRIT_MULT, "from behind or knocked down: a crit")
+	check_eq(Combat.situation(false, true, false, false), Combat.CRIT_MULT, "stunned: a crit")
+	check_eq(Combat.situation(true, false, false, false, true), Combat.SNEAK, "a sneak attack from behind: the bigger bonus only")
+	check_eq(Combat.situation(false, true, true, false, true), Combat.CRUSH, "crush beats the crit, no stacking")
 
 
 # ---------------------------------------------------------------- F790 soft lock-on, F800 killing blow

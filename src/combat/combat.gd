@@ -5,14 +5,9 @@ class_name Combat
 
 # --- Weapons (doc 3.2, Stone tier). speed = seconds per attack; hits land at 40% of that.
 # type: slash / blunt / pierce. armor_break = share of armor ignored. hands: 1 or 2.
-## Critical hits (owner, Nov 15, F137): every weapon has a small chance to hit much harder.
-## Quick, pointy weapons crit a bit more often; big slow ones a bit less.
+## Critical hits (F594 step 4, owner's pick: earned only, no luck; was a small random chance, F137): a hit from behind,
+## on a stunned enemy or on a knocked-down one hits this much harder (red "!" number). See situation().
 const CRIT_MULT := 1.75
-const CRIT := {"sword": 0.08, "spear": 0.10, "axe": 0.07, "mace": 0.06, "axe_2h": 0.06, "mace_2h": 0.05, "pickaxe": 0.05, "fists": 0.05, "shield": 0.04, "crossbow": 0.08}
-
-
-static func crit_chance(weapon: String) -> float:
-	return float(CRIT.get(weapon, 0.06))
 
 
 static var WEAPONS := {
@@ -89,7 +84,7 @@ const STUN_FACTOR := {blunt = 1.25,  # (F1084: was 1.5; a copper mace combo stun
 
 ## Situations that multiply damage (doc 2.3). They don't stack: the biggest one counts.
 const SNEAK := 2.0
-const STUNNED := 1.5
+const STUNNED := CRIT_MULT  ## a stunned enemy takes an earned crit (F594 step 4; was 1.5)
 const CRUSH := 2.0
 const RIPOSTE := 1.3
 
@@ -143,11 +138,12 @@ static func damage(w: String, heavy: bool, tier: int, target: Dictionary, combo_
 
 
 ## The biggest situation multiplier that applies (they don't stack).
-static func situation(sneak: bool, stunned: bool, first_heavy_on_stunned: bool, riposte: bool) -> float:
+## `exposed`: hit from behind or lying knocked down: an earned crit like a stunned one (F594 step 4).
+static func situation(sneak: bool, stunned: bool, first_heavy_on_stunned: bool, riposte: bool, exposed := false) -> float:
 	var m := 1.0
 	if sneak:
 		m = maxf(m, SNEAK)
-	if stunned:
+	if stunned or exposed:
 		m = maxf(m, STUNNED)
 	if first_heavy_on_stunned:
 		m = maxf(m, CRUSH)

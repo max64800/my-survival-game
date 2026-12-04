@@ -2,7 +2,7 @@ class_name StunMeter
 extends RefCounted
 ## A monster's stun meter (doc 2.5). Parries and heavy hits fill it. Full = dazed.
 ## It slowly drains if left alone, and after a stun the monster can't be stunned again for a while
-## (Combat.STUN_IMMUNE_AFTER). With `grow` above 1, every stun makes the next one harder (F1084).
+## (immune_time(): longer when stuns come close together). With `grow` above 1, every stun makes the next one harder (F1084).
 
 var max_value := 100.0
 var value := 0.0
@@ -15,6 +15,11 @@ var _crush_used := false
 var grow := 1.0  ## each stun makes the meter this much bigger (monsters: Monster.STUN_GROW)
 const GROW_CAP := 2.25  ## ...up to this many times its first size
 var _first_max := 100.0
+var _since_stun := 999.0  ## seconds since its last stun ended
+var _chain := 0  ## stuns in a row, each within CHAIN_WINDOW of the last one ending (F594 step 5)
+const CHAIN_WINDOW := 10.0
+const CHAIN_IMMUNE := 2.0  ## each stun in a row adds this many safe seconds...
+const CHAIN_MAX := 2  ## ...at most this many times (4 s, 6 s, 8 s)
 
 
 func _init(p_max: float = 100.0, p_time: float = 3.0) -> void:
@@ -36,6 +41,7 @@ func add(amount: float) -> bool:
 	if value >= max_value:
 		value = 0.0
 		stunned_left = stun_time
+		_chain = mini(_chain + 1, CHAIN_MAX) if _since_stun < CHAIN_WINDOW else 0
 		max_value = minf(max_value * grow, maxf(_first_max * GROW_CAP, max_value))
 		_crush_used = false
 		return true
@@ -55,12 +61,20 @@ func tick(delta: float) -> void:
 		stunned_left -= delta
 		if stunned_left <= 0.0:
 			stunned_left = 0.0
-			immune_left = Combat.STUN_IMMUNE_AFTER
+			immune_left = immune_time()
+			_since_stun = 0.0
 		return
+	_since_stun += delta
 	immune_left = maxf(0.0, immune_left - delta)
 	_since_fill += delta
 	if _since_fill >= Combat.STUN_DECAY_DELAY:
 		value = maxf(0.0, value - Combat.STUN_DECAY * decay_mult * delta)
+
+
+## The safe time after this stun: no cheap stun lock (F594 step 5). It grows when stuns come close together, and it
+## is the monster's own, so every player shares it.
+func immune_time() -> float:
+	return Combat.STUN_IMMUNE_AFTER + CHAIN_IMMUNE * _chain
 
 
 func fraction() -> float:

@@ -762,20 +762,21 @@ func request_attack(peer: int, uids: PackedInt32Array, heavy: bool, combo_step: 
 		var sneak: bool = m.state in [Monster.State.IDLE, Monster.State.WANDER, Monster.State.SLEEP]
 		var was_stunned := m.stun.is_stunned()  # (F594 step 3: a heavy hit or finisher on a stunned one knocks it down)
 		var crush := (heavy or finisher) and m.stun.take_crush()  # (the combo finisher Crushes too: owner, chat 16)
-		var sit := Combat.situation(sneak, m.stun.is_stunned(), crush, riposte)
+		var exposed := m.is_down() or m.is_behind(ps.node.global_position)  # (F594 step 4: an earned crit)
+		var earned := exposed or m.stun.is_stunned()
+		var sit := Combat.situation(sneak, m.stun.is_stunned(), crush, riposte, exposed)
 		var mult := 0.6 if (w == "axe" and n >= 2) else 1.0
 		var dist: float = ps.node.global_position.distance_to(m.global_position)
 		var star: float = ps.progress.star_damage_bonus(w, {combo_step = combo_step, riposte = riposte, stunned = m.stun.is_stunned(),
 			shelled = float(m.stats().get("armor", 0.0)) >= 20.0, airborne = airborne,
 			tip = dist >= wd.reach * ps.progress.reach_mult(w) * 0.8})  # skills.md ★ perks
 		var dmg := roundi(Combat.damage(w, heavy, tier, _pierced(ps, m, w), combo_step, sit, Items.boost(item), Upgrades.bonus(ps.inventory.get_slot(hand)), buff + auth.damage_boost(ps, m.kind) + ps.progress.weapon_damage_bonus(w) + _perk_buff(ps, peer, m, w) + star, elem) * mult)
-		var crit := false
-		if riposte and ps.progress.riposte_crits(w):  # Sword ★100: a perfect parry's counter is a critical
+		# Crits are earned, never luck (F594 step 4, owner): from behind, stunned or knocked down (the ×1.75 is in `sit`).
+		# The number itself shows it: bigger, red, with a "!" (F788).
+		var crit := earned
+		if riposte and ps.progress.riposte_crits(w) and not earned:  # Sword ★100: a perfect parry's counter is a critical
 			dmg = roundi(dmg * Combat.CRIT_MULT)
 			crit = true
-		elif not Controls.robot and randf() < Combat.crit_chance(w):  # now and then a critical hit (owner F137; never in tests: they need exact numbers)
-			dmg = roundi(dmg * Combat.CRIT_MULT)
-			crit = true  # (the number itself shows it now: bigger, red, with a "!" (F788); no separate "Critical!" word)
 		if bash:  # F841 (owner, Nov 24): a bash barely hurts; it shoves them away, harder the lower your health
 			dmg = maxi(1, roundi(dmg * BASH_DAMAGE))
 			crit = false
@@ -787,6 +788,8 @@ func request_attack(peer: int, uids: PackedInt32Array, heavy: bool, combo_step: 
 		var stun: float = Combat.stun_value(w, heavy, tier, combo_step) * (1.0 + gb.get("stun", 0.0) + (gb.get("bash_stun", 0.0) if bash else 0.0)) * (ps.progress.heavy_stun_mult() if heavy else 1.0) * ps.progress.skill_stun_mult(w)
 		if Progression.weapon_skill(w) == "mace" and ps.progress.has_star("mace", 75) and float(m.stats().get("armor", 0.0)) >= 20.0:
 			stun *= 1.25  # Mace ★75: armored enemies stagger
+		if m.data.get("boss", false) and not (heavy or finisher or riposte):
+			stun = 0.0  # F594 step 5: a boss's meter fills only from heavy hits, finishers and parries (no light-hit stun lock)
 		if heavy and Progression.weapon_skill(w) == "warhammer" and ps.progress.has_star("warhammer", 100):
 			stun += 999.0  # Warhammer ★100: the slam knocks them down
 		if not heavy and Progression.weapon_skill(w) == "spear" and ps.progress.has_star("spear", 25):
@@ -903,9 +906,7 @@ func _hurt_monster(m: Monster, peer: int, dmg: int, stun_amount: float, eff := 0
 	var back: float = m.data.get("soft_back", 0.0)
 	var hitter: Node3D = player_node(peer)
 	if back > 0.0 and hitter:
-		var facing := -Basis(Vector3.UP, m.model.rotation.y).z
-		var from := (hitter.global_position - m.global_position) * Vector3(1, 0, 1)
-		if from.length() > 0.01 and facing.dot(from.normalized()) < -0.25:
+		if m.is_behind(hitter.global_position):
 			dmg = roundi(dmg * back)
 			_ev_note.rpc(m.uid, "Weak spot!")
 	# Rock Snail: hiding in its shell = 90% less damage; it hides when its health drops to half, and again at 10%.
@@ -1045,13 +1046,17 @@ func request_shoot(peer: int, bolt: String, aimed: bool, uid: int, from: Vector3
 			if gb.has(e):
 				elem[e] = gb[e]
 		var sneak: bool = m.state in [Monster.State.IDLE, Monster.State.WANDER, Monster.State.SLEEP]
-		var sit := Combat.situation(sneak, m.stun.is_stunned(), false, false)
+		var exposed := m.is_down() or m.is_behind(ps.node.global_position)  # (F594 step 4: an earned crit)
+		var crit := exposed or m.stun.is_stunned()
+		var sit := Combat.situation(sneak, m.stun.is_stunned(), false, false, exposed)
 		dealt = Combat.shot_damage(aimed, tier, bolt, _pierced(ps, m, "crossbow"), dist, sit, gb.get("keen", 0.0) + Items.boost(ps.selected_item()) + auth.damage_boost(ps, m.kind) + ps.progress.weapon_damage_bonus("crossbow") + _perk_buff(ps, peer, m, "crossbow"), elem)
 		var stun_amount: float = (Combat.stun_value("crossbow", aimed, tier) + b.get("stun", 0.0)) * (1.0 + gb.get("stun", 0.0))
+		if m.data.get("boss", false) and not aimed:
+			stun_amount = 0.0  # F594 step 5: only an aimed (heavy) shot stuns a boss
 		for k in BOLT_BUILDUP.get(bolt, {}):
 			m.add_buildup(k, BOLT_BUILDUP[bolt][k])
 		_gem_buildup(m, gb)
-		_hurt_monster(m, peer, dealt, stun_amount, Combat.effect(String(Combat.BOLTS.get(bolt, Combat.BOLTS.bolt_stone).get("type", "pierce")), m.stats()))
+		_hurt_monster(m, peer, dealt, stun_amount, Combat.effect(String(Combat.BOLTS.get(bolt, Combat.BOLTS.bolt_stone).get("type", "pierce")), m.stats()), crit)
 		auth.heal(peer, dealt * gb.get("leech", 0.0))
 	if b.has("glow"):
 		_ev_glow_bolt.rpc(point, b.glow)

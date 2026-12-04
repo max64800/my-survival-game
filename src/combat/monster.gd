@@ -462,6 +462,16 @@ func is_down() -> bool:
 	return _kd_looks > 0.0 or _kd_daze > 0.0
 
 
+## Is `pos` behind it (in the back half-arc it isn't facing)? A hit from there is an earned crit (F594 step 4) and
+## finds the Rock Beetle's soft back.
+func is_behind(pos: Vector3) -> bool:
+	if model == null:
+		return false
+	var facing := -Basis(Vector3.UP, model.rotation.y).z
+	var from := (pos - global_position) * Vector3(1, 0, 1)
+	return from.length() > 0.01 and facing.dot(from.normalized()) < -0.25
+
+
 ## Looks: a red outline round the whole creature while it winds up an attack no weapon parries (only a shield).
 ## For the multi-spin chain: each follow turn calls _red_outline again; a generation counter stops the previous
 ## timer clearing the outline early (F646).
