@@ -38,6 +38,9 @@ extends Node
 ##   topple        the Vigil's leaning brick wall (F980): walk past in front of it, it creaks, then falls flat across
 ##                 the corridor (TOPPLE_DAMAGE). It stays lying there: you walk over it. A bolt drops it early.
 ##   drop_bridge   the Hammerfall drop plank: stands on its hinge, held by a chain; a bolt drops it across the channel.
+##   drop_deck     Cinderhold's dropping chain bridge (F988): step on its cracked plate (or shoot it, or hit it) and it
+##                 creaks, then swings down on its hinge into the chasm, hangs, and is winched back up; then it rests a
+##                 while (bait it, step back, wait for it to come up, run across). Never broken for good.
 ##   chest_spikes  the vault's spike floor: stand on it a moment (to open the chest) and the spikes slam up. Shoot the
 ##                 chest (or the floor) first: they slam up harmlessly and stay down.
 ##                 Brassgate's treasury chests (prop on_open): the spikes fire when you open the chest instead.
@@ -201,6 +204,17 @@ const PRESS_HOLD := 1.0
 const PRESS_RISE := 4.0       ## the slow climb back: your time to run under
 const PRESS_REST := 1.5       ## after it is up, before it can fall again
 const PRESS_TURNS := 2.0      ## turns of the screw for the whole drop
+## Cinderhold's dropping chain bridge (F988), in the model's own metres (builds/dungeon_cinderhold_traps.py).
+const DECK_WAIT := 0.6        ## the creak and the chains' clink before it drops (step back!)
+const DECK_FALL := 0.35
+const DECK_HOLD := 2.5        ## hanging down into the chasm
+const DECK_RISE := 3.0        ## winched back up
+const DECK_REST := 3.0        ## up again, before it can drop again: your time to run across
+const DECK_ANGLE := 85.0      ## degrees it swings down
+const DECK_PIVOT := Vector3(0, 0.24, 0)   ## its hinge line (its back top edge)
+const DECK_PLATE_Z := 2.9     ## the cracked plate: from here to its front end (z 3.98)
+const DECK_TOPS := [Vector3(-1.8, 2.57, -0.24), Vector3(1.8, 2.57, -0.24)]   ## the chains' tops (the posts' pulleys)
+const DECK_EYES := [Vector3(-1.8, 0.29, 3.85), Vector3(1.8, 0.29, 3.85)]     ## and their ends (the deck's front eyes)
 var db: DungeonBuild
 var _plate_cooling := {}  ## F618: host: plate/dart id -> unix time when it rearmed
 var _rumble := {}  ## cart/boulder id -> its rolling sound (faded out when it lands)
@@ -250,6 +264,8 @@ static func kind_of(p: Dictionary) -> String:
 			return "push"
 		"dungeon/trap_press.glb":
 			return "press"
+		"dungeon/trap_chain_drop.glb":
+			return "drop_deck"
 		"dungeon/lift_platform.glb":
 			return "lift" if p.has("travel") else ""
 		"dungeon/lift_winch.glb", "dungeon/lever.glb", "dungeon/lever_iron.glb":
@@ -263,7 +279,7 @@ static func kind_of(p: Dictionary) -> String:
 
 ## Kinds whose body melee hits do nothing to (the tripwire can be cut; bolts are handled in on_hit).
 const NO_MELEE := ["lamp", "cart", "wedge", "swing", "dart_wall", "chest_spikes", "slide", "flail", "brazier", "drop_bridge",
-	"topple", "press"]
+	"topple", "press", "drop_deck"]
 ## Mossprop Workings' rope slide (owner, Nov 21: "a way to get down that rope back to the first level"), in the
 ## model's own metres: where you grab the rope at the top post, and where you let go before the bottom post.
 const SLIDE_GRAB := Vector3(0, 1.85, 0.55)
@@ -397,6 +413,32 @@ func setup(id: int) -> void:
 			if th.platen:
 				th.platen_rest = (th.platen as Node3D).transform
 				_moving_box(th.platen as MeshInstance3D, id)
+		"drop_deck":
+			th.deck = inst.find_child("deck", true, false)
+			th.chains = [inst.find_child("chain_l", true, false), inst.find_child("chain_r", true, false)]
+			th.chain_rest = (th.chains as Array).map(func(c): return (c as Node3D).transform if c else Transform3D())
+			th.deck_t = -100.0
+			th.drops = 0
+			if th.deck:
+				th.deck_rest = (th.deck as Node3D).transform
+				var dbody := AnimatableBody3D.new()  # (the deck you walk on, moving with it)
+				dbody.sync_to_physics = false
+				dbody.collision_layer = World.TERRAIN_LAYER
+				dbody.collision_mask = 0
+				dbody.set_meta("dungeon_thing", id)
+				var to_deck := Transform3D()  # (the deck part's own origin is its middle: the body sits in the model's metres)
+				var up: Node = th.deck
+				while up != null and up != inst:
+					to_deck = (up as Node3D).transform * to_deck
+					up = up.get_parent()
+				dbody.transform = to_deck.affine_inverse()
+				var dcs := CollisionShape3D.new()
+				var dsh := BoxShape3D.new()
+				dsh.size = Vector3(3.96, 0.24, 3.98)
+				dcs.shape = dsh
+				dcs.position = Vector3(0.0, 0.12, 1.99)
+				dbody.add_child(dcs)
+				(th.deck as Node3D).add_child(dbody)
 		"lift":
 			th.rest = inst.transform
 			th.rope = inst.find_child("rope", true, false) as MeshInstance3D
@@ -477,7 +519,7 @@ func show_spent(id: int) -> bool:
 
 # ================================================================== everyone, every frame
 
-const MOVERS := ["cart", "swing", "flail", "lamp", "spears", "push", "press", "lift"]  ## the kinds step() moves
+const MOVERS := ["cart", "swing", "flail", "lamp", "spears", "push", "press", "lift", "drop_deck"]  ## the kinds step() moves
 var _ids: Array = []
 var _ids_of := -1
 
@@ -511,6 +553,8 @@ func step(delta: float) -> void:
 				_move_push(id, th, auth)
 			"press":
 				_move_press(id, th, auth)
+			"drop_deck":
+				_move_deck(th)
 			"lift":
 				_move_lift(id, th, now)
 
@@ -1450,6 +1494,10 @@ func on_hit(peer_id: int, id: int, by_bolt: bool) -> bool:
 			"swing", "flail", "brazier", "drop_bridge":
 				print("MINE: the chain of %s is shot" % String(th.model).get_file().get_basename())
 				db._break(id)
+			"drop_deck":
+				if deck_ready(th):
+					print("MINE: a bolt drops the chain bridge")
+					_ev_drop_deck.rpc(id)
 			"topple":
 				print("MINE: a bolt knocks the leaning wall over")
 				db._break(id)
@@ -1473,6 +1521,12 @@ func on_hit(peer_id: int, id: int, by_bolt: bool) -> bool:
 		if pb and pb.node.global_position.distance_to(th.centre) < GameAuthority.REACH + 3.0:
 			print("MINE: the drop plank knocked over by a hit")
 			db._break(id)
+		return true
+	if kind == "drop_deck":  # (a hit on it drops it too: from the edge, that is baiting it)
+		var pd := auth.get_player(peer_id)
+		if deck_ready(th) and pd and pd.node.global_position.distance_to(th.centre) < GameAuthority.REACH + 3.0:
+			print("MINE: the chain bridge dropped by a hit")
+			_ev_drop_deck.rpc(id)
 		return true
 	if kind == "jaws":  # any hit springs them too
 		print("MINE: bear jaws sprung by a hit")
@@ -1591,6 +1645,10 @@ func host_check(auth: GameAuthority, pid: int, p: Vector3, step: float) -> void:
 					if absf(q.x) < float(th.prop.get("zone", PUSH_ZONE.x)) and q.z > 0.0 and q.z < PUSH_ZONE.y and absf(q.y) < 1.0:
 						print("MINE: player %d stepped in front of a push wall" % pid)
 						_ev_push.rpc(id)
+			"drop_deck":
+				if deck_ready(th) and on_deck_plate(th, p):
+					print("MINE: player %d stepped on the chain bridge's cracked plate" % pid)
+					_ev_drop_deck.rpc(id)
 			"press":
 				if press_ready(th) and press_bait(th, p):
 					print("MINE: player %d baited the great press" % pid)
@@ -1904,6 +1962,83 @@ func press_creature(at: Vector3) -> bool:
 		if press_ready(th):
 			_ev_press.rpc(id)
 	return false
+
+
+# ------------------------------------------------------------------ Cinderhold's dropping chain bridge (F988)
+
+@rpc("authority", "call_local", "reliable")
+func _ev_drop_deck(id: int) -> void:
+	var th: Dictionary = db.things.get(id, {})
+	if th.is_empty():
+		return
+	th.deck_t = _clock
+	th.drops = int(th.get("drops", 0)) + 1
+	var at := (th.xform as Transform3D) * Vector3(0, 1.0, 2.0)
+	Sfx.play("ambient_wood", at, 4.0, 0.6, 22.0)  # the planks creak
+	Sfx.play("clink", at, 3.0, 0.5, 22.0)  # the chains slip
+
+
+## Can the deck drop again (it is up and has rested)?
+func deck_ready(th: Dictionary) -> bool:
+	return _clock - float(th.deck_t) > DECK_WAIT + DECK_FALL + DECK_HOLD + DECK_RISE + DECK_REST
+
+
+## Are feet at `p` on the deck's cracked plate (its front end)?
+static func on_deck_plate(th: Dictionary, p: Vector3) -> bool:
+	var q := (th.xform as Transform3D).affine_inverse() * p
+	return absf(q.x) < 2.0 and q.z > DECK_PLATE_Z and q.z < 4.0 and q.y > -0.4 and q.y < 0.9
+
+
+## How far down the deck is (0 up, 1 hanging), `e` seconds after it was set off.
+static func deck_down(e: float) -> float:
+	if e < DECK_WAIT:
+		return 0.0
+	e -= DECK_WAIT
+	if e < DECK_FALL:
+		return pow(e / DECK_FALL, 2.0)  # (it falls faster and faster)
+	e -= DECK_FALL
+	if e < DECK_HOLD:
+		return 1.0
+	e -= DECK_HOLD
+	if e < DECK_RISE:
+		return 1.0 - e / DECK_RISE
+	return 0.0
+
+
+## Everyone: the deck swings down on its hinge and is winched back up; its chains follow its front corners (turned and
+## stretched from their pulleys). Who stands on it falls into the chasm (the chasm kills: DungeonBuild.deadly_space).
+func _move_deck(th: Dictionary) -> void:
+	var dk := th.get("deck") as Node3D
+	if dk == null:
+		return
+	var e := _clock - float(th.deck_t)
+	var down := deck_down(e)
+	var shake := deg_to_rad(0.8) * sin(e * 60.0) if e < DECK_WAIT else 0.0  # (it shudders while it creaks)
+	if down == 0.0 and shake == 0.0 and bool(th.get("deck_still", false)):
+		return
+	th.deck_still = down == 0.0 and shake == 0.0
+	var r := Basis(Vector3.RIGHT, deg_to_rad(DECK_ANGLE) * down + shake)
+	var turn := Transform3D(r, DECK_PIVOT - r * DECK_PIVOT)
+	dk.transform = turn * (th.deck_rest as Transform3D)
+	for i in 2:
+		var ch := (th.chains as Array)[i] as Node3D
+		if ch == null:
+			continue
+		var top: Vector3 = DECK_TOPS[i]
+		var d0: Vector3 = DECK_EYES[i] - top
+		var d1: Vector3 = turn * DECK_EYES[i] - top
+		var a := d0.normalized()
+		var k := d1.length() / d0.length() - 1.0
+		var stretch := Basis(Vector3.RIGHT + a * a.x * k, Vector3.UP + a * a.y * k, Vector3.BACK + a * a.z * k)
+		var axis := d0.cross(d1)
+		var aim := Basis(axis.normalized(), d0.angle_to(d1)) if axis.length() > 0.0001 else Basis()
+		var b := aim * stretch
+		ch.transform = Transform3D(b, top - b * top) * (th.chain_rest[i] as Transform3D)
+	if down > 0.95 and int(th.get("clank", 0)) != int(th.drops):
+		th.clank = int(th.drops)
+		var at := (th.xform as Transform3D) * Vector3(0, -3.0, 1.0)
+		Sfx.play("shell_clank", at, 6.0, 0.5, 30.0)
+		Sfx.play("clink", at, 4.0, 0.6, 30.0)
 
 
 ## The rope lift: is it up (or on its way up)?

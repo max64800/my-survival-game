@@ -736,6 +736,9 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	if peephole:
 		peephole.name = "Peephole"
 		add_child(peephole)
+	var kdoor := KingdomDoor.make(world.maker)  # F1129: the Kingdom Door in the start hall (layout 23)
+	if kdoor:
+		add_child(kdoor)
 
 	var drops := Node3D.new()
 	drops.name = "Drops"
@@ -790,10 +793,15 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	var me := multiplayer.get_unique_id()
 	dwarf = _spawn_dwarf(me, _spawn_spot(me), true)
 	dwarf.set_physics_process(false)  # wait until the floor exists
+	if KingdomDoor.instance and not _robot_run and not _jungle_kit:  # F1129: you wake looking at the Kingdom Door
+		var u: Vector3 = world.maker.start.dir
+		dwarf._yaw = atan2(u.x, u.z)
+		dwarf.model.rotation.y = dwarf._yaw
 	var fresh := snap.is_empty() and save.is_empty() and authority.is_host()
 	authority.start_with_nothing = fresh and not _robot_run and not dungeon_test and not world.maker.start.is_empty()
 	authority.add_player(me, dwarf, authority.is_host())
-	authority.quest_auto = authority.is_host() and not _robot_run and not dungeon_test and ruin_test == ""  # F1128
+	# F1128: the quest starts by itself only where there's no Kingdom Door to touch (F1129: older worlds)
+	authority.quest_auto = authority.is_host() and not _robot_run and not dungeon_test and ruin_test == "" and KingdomDoor.instance == null
 	authority.monsters.enabled = (_monsters or dungeon_test) and ruin_test == ""  # (a ruin test world: no beetles)
 	authority.builder.instant_ruins = not RuinTests.of_layout(world.maker.made_layout).is_empty()  # (never a real world)
 	authority.monsters.dungeon_only = dungeon_test  # (the dungeon test: only the dungeon's own creatures)
@@ -1376,6 +1384,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			dwarf.model.react("use")  # reach out to open / touch it
 		if info.has("door_uid"):
 			authority.builder.ask_door(info.door_uid)
+			return
+		if info.has("kingdom_door"):  # F1129: touch the Kingdom Door (the host starts the quest)
+			dwarf.model.react("use")
+			authority.ask_touch_kingdom_door()
 			return
 		if info.has("dungeon_use") and DungeonBuild.instance:  # a dungeon's round door or the way out's lever
 			dwarf.model.react("use")

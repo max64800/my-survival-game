@@ -148,3 +148,35 @@ func test_road_runs_in_long_straight_stretches() -> void:
 		print("TRAIL seed %d: %d straight stretches, %.1f m each on average" % [sd, runs, metres])
 		check(metres >= 12.0, "seed %d: straight stretches %.1f m long on average (12+)" % [sd, metres])
 	CaveMaker.use_layout(was)
+
+
+## F1118 (owner, Dec 2: "the path stops short, it should go on up to the mineshaft"): every ladder shaft has the path
+## at its foot and at its top (layout 22), and no dirt is painted up the ladder itself.
+func test_trail_goes_to_every_ladder_f1118() -> void:
+	var was := CaveMaker.layout
+	for sd in [42, 7, 1234]:
+		var m := _maker(sd)
+		var n := 0
+		var missed := 0
+		for sh: Dictionary in m.shafts:
+			if int(m.segments[int(sh.seg) - 1].get("k", 0)) != CaveMaker.MINE:
+				continue  # (a cave walker's ladder, planned after the path)
+			n += 1
+			for end: Vector3 in [sh.top, sh.bottom]:
+				var near := false
+				for q in m.trail:
+					if Vector2(q.x - end.x, q.z - end.z).length() < 6.0 and absf(q.y - end.y) < 2.0:
+						near = true
+						break
+				if not near:
+					missed += 1
+					print("  seed %d: no path by the shaft %s at %s" % [sd, "top" if end == sh.top else "foot", str(end)])
+			var inside := 0
+			for q in m.trail:
+				if Vector2(q.x - sh.top.x, q.z - sh.top.z).length() < CaveMaker.SHAFT_HALF - 0.2 and q.y > sh.bottom.y + 1.0 and q.y < sh.top.y - 1.0:
+					inside += 1
+			check_eq(inside, 0, "seed %d: no dirt up the ladder shaft at %s" % [sd, str(sh.top)])
+		print("TRAIL seed %d: %d ladder shafts, %d ends without path" % [sd, n, missed])
+		check(n > 0, "seed %d: the world has ladder shafts" % sd)
+		check_eq(missed, 0, "seed %d: the path reaches the top and foot of every ladder" % sd)
+	CaveMaker.use_layout(was)

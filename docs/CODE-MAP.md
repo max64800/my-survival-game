@@ -38,19 +38,19 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/art/boulders.gd:310 set_broken
 - src/art/boulders.gd:331 _process
 
-## src/art/cave_critters.gd (246 lines) — Tiny harmless cave life (owner, Nov 18, F190): glowing beetles crawling over the walls, little moths flutterin
+## src/art/cave_critters.gd (256 lines) — Tiny harmless cave life (owner, Nov 18, F190): glowing beetles crawling over the walls, little moths flutterin
 - src/art/cave_critters.gd:1 CaveCritters
 - src/art/cave_critters.gd:28 setup
 - src/art/cave_critters.gd:55 _model
 - src/art/cave_critters.gd:64 _process
 - src/art/cave_critters.gd:81 _beetle
-- src/art/cave_critters.gd:119 _on_rock_changed
-- src/art/cave_critters.gd:133 _moth
-- src/art/cave_critters.gd:171 _moth_anchor
-- src/art/cave_critters.gd:182 _cricket
-- src/art/cave_critters.gd:217 _nearest_feet
-- src/art/cave_critters.gd:233 _ray_from
-- src/art/cave_critters.gd:241 _normal
+- src/art/cave_critters.gd:125 _on_rock_changed
+- src/art/cave_critters.gd:139 _moth
+- src/art/cave_critters.gd:181 _moth_anchor
+- src/art/cave_critters.gd:192 _cricket
+- src/art/cave_critters.gd:227 _nearest_feet
+- src/art/cave_critters.gd:243 _ray_from
+- src/art/cave_critters.gd:251 _normal
 
 ## src/art/cave_life.gd (839 lines) — Life on the cave floors and walls, only for looks (owner's cave-life plan, batch 1, F188): small roots poking 
 - src/art/cave_life.gd:1 CaveLife
@@ -122,7 +122,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/art/chest_open.gd:84 _pop
 - src/art/chest_open.gd:97 _look_of
 
-## src/art/clutter.gd (696 lines) — Small loose things on cave floors, only for looks: pebbles, chunky rocks,
+## src/art/clutter.gd (707 lines) — Small loose things on cave floors, only for looks: pebbles, chunky rocks,
 - src/art/clutter.gd:1 Clutter
 - src/art/clutter.gd:57 build
 - src/art/clutter.gd:69 is_built
@@ -146,9 +146,10 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/art/clutter.gd:529 _mesh
 - src/art/clutter.gd:581 _stalactite_mesh
 - src/art/clutter.gd:618 _on_rock_changed
-- src/art/clutter.gd:635 _hide_dug
-- src/art/clutter.gd:674 _roots_box
-- src/art/clutter.gd:684 _dug_near
+- src/art/clutter.gd:639 _hide_dug
+- src/art/clutter.gd:645 _hide_dug_now
+- src/art/clutter.gd:685 _roots_box
+- src/art/clutter.gd:695 _dug_near
 
 ## src/art/dig_cracks.gd (125 lines) — Cracks spreading on the rock you're digging (owner, Nov 17, F261: "the rock cracks in stages, then crumbles").
 - src/art/dig_cracks.gd:1 DigCracks
@@ -224,6 +225,12 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/art/ground_snap.gd:114 _settle
 - src/art/ground_snap.gd:153 floor_at
 
+## src/art/lava.gd (68 lines) — Molten metal (F1060, F1065, owner Dec 2): the moving lava look (src/art/lava.gdshader) and the sparks that dri
+- src/art/lava.gd:1 Lava
+- src/art/lava.gd:12 material
+- src/art/lava.gd:19 fresh
+- src/art/lava.gd:27 sparks
+
 ## src/art/look.gd (125 lines) — One place that decides how things look. Every prop, station, building piece, monster and
 - src/art/look.gd:1 Look
 - src/art/look.gd:20 mat
@@ -235,19 +242,21 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/art/look.gd:116 _collect
 - src/art/look.gd:121 _load
 
-## src/art/look_warmup.gd (262 lines) — F748 (Nov 29): the loading screen's last job. The graphics card makes a "look" (a pipeline: a program that pai
+## src/art/look_warmup.gd (319 lines) — F748 (Nov 29): the loading screen's last job. The graphics card makes a "look" (a pipeline: a program that pai
 - src/art/look_warmup.gd:1 LookWarmup
 - src/art/look_warmup.gd:33 pipes
 - src/art/look_warmup.gd:40 start
 - src/art/look_warmup.gd:52 _run
-- src/art/look_warmup.gd:87 _settle
-- src/art/look_warmup.gd:99 _set_situation
-- src/art/look_warmup.gd:128 _collect_tree
-- src/art/look_warmup.gd:143 _collect_models
-- src/art/look_warmup.gd:155 _add_mesh_instance
-- src/art/look_warmup.gd:163 _add_mesh
-- src/art/look_warmup.gd:194 _mat_key
-- src/art/look_warmup.gd:224 _lay_out
+- src/art/look_warmup.gd:92 _warm_bodies
+- src/art/look_warmup.gd:118 _hold_files
+- src/art/look_warmup.gd:144 _settle
+- src/art/look_warmup.gd:156 _set_situation
+- src/art/look_warmup.gd:185 _collect_tree
+- src/art/look_warmup.gd:200 _collect_models
+- src/art/look_warmup.gd:212 _add_mesh_instance
+- src/art/look_warmup.gd:220 _add_mesh
+- src/art/look_warmup.gd:251 _mat_key
+- src/art/look_warmup.gd:281 _lay_out
 
 ## src/art/mushroom_grass.gd (271 lines) — Mushroom grass in the first cave (owner, Nov 18: "a small mushroom grass just in the first cave on most of the
 - src/art/mushroom_grass.gd:1 MushroomGrass
@@ -877,25 +886,25 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/combat/ability_fx.gd:30 plant_banner
 - src/combat/ability_fx.gd:45 _ring
 
-## src/combat/combat.gd (258 lines) — Fighting rules (docs/design/combat-and-monsters.md sections 1-3).
+## src/combat/combat.gd (268 lines) — Fighting rules (docs/design/combat-and-monsters.md sections 1-3).
 - src/combat/combat.gd:1 Combat
 - src/combat/combat.gd:14 crit_chance
-- src/combat/combat.gd:101 combo_hits
-- src/combat/combat.gd:107 has_heavy
-- src/combat/combat.gd:112 is_finisher
-- src/combat/combat.gd:119 effect
-- src/combat/combat.gd:127 damage
-- src/combat/combat.gd:145 situation
-- src/combat/combat.gd:159 boost_block
-- src/combat/combat.gd:164 shot_damage
-- src/combat/combat.gd:180 range_falloff
-- src/combat/combat.gd:186 stun_value
-- src/combat/combat.gd:199 defend
-- src/combat/combat.gd:213 weapon_of
-- src/combat/combat.gd:235 type_text
-- src/combat/combat.gd:244 damage_text
+- src/combat/combat.gd:102 combo_hits
+- src/combat/combat.gd:108 has_heavy
+- src/combat/combat.gd:113 is_finisher
+- src/combat/combat.gd:120 effect
+- src/combat/combat.gd:128 damage
+- src/combat/combat.gd:146 situation
+- src/combat/combat.gd:160 boost_block
+- src/combat/combat.gd:165 shot_damage
+- src/combat/combat.gd:181 range_falloff
+- src/combat/combat.gd:187 stun_value
+- src/combat/combat.gd:208 defend
+- src/combat/combat.gd:223 weapon_of
+- src/combat/combat.gd:245 type_text
+- src/combat/combat.gd:254 damage_text
 
-## src/combat/creature_rig.gd (361 lines) — Creatures that move by a skeleton (the KayKit miners of Lampwick Drift and Old Pell's Diggings, Nov 20).
+## src/combat/creature_rig.gd (364 lines) — Creatures that move by a skeleton (the KayKit miners of Lampwick Drift and Old Pell's Diggings, Nov 20).
 - src/combat/creature_rig.gd:1 CreatureRig
 - src/combat/creature_rig.gd:49 find
 - src/combat/creature_rig.gd:84 hold_shield
@@ -904,19 +913,19 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/combat/creature_rig.gd:107 lie
 - src/combat/creature_rig.gd:113 rise
 - src/combat/creature_rig.gd:123 rise_time
-- src/combat/creature_rig.gd:128 attack
-- src/combat/creature_rig.gd:171 glint_wait
-- src/combat/creature_rig.gd:180 tool_tips
-- src/combat/creature_rig.gd:222 lead_tip
-- src/combat/creature_rig.gd:233 _glint_later
-- src/combat/creature_rig.gd:259 _swing_trail
-- src/combat/creature_rig.gd:279 hit
-- src/combat/creature_rig.gd:290 die
-- src/combat/creature_rig.gd:299 knock_down
-- src/combat/creature_rig.gd:313 get_up
-- src/combat/creature_rig.gd:326 step
+- src/combat/creature_rig.gd:131 attack
+- src/combat/creature_rig.gd:174 glint_wait
+- src/combat/creature_rig.gd:183 tool_tips
+- src/combat/creature_rig.gd:225 lead_tip
+- src/combat/creature_rig.gd:236 _glint_later
+- src/combat/creature_rig.gd:262 _swing_trail
+- src/combat/creature_rig.gd:282 hit
+- src/combat/creature_rig.gd:293 die
+- src/combat/creature_rig.gd:302 knock_down
+- src/combat/creature_rig.gd:316 get_up
+- src/combat/creature_rig.gd:329 step
 
-## src/combat/dwarf_fight.gd (640 lines) — The dwarf's fighting controls (combat doc 1.5), used while a weapon or shield is in hand:
+## src/combat/dwarf_fight.gd (719 lines) — The dwarf's fighting controls (combat doc 1.5), used while a weapon or shield is in hand:
 - src/combat/dwarf_fight.gd:1 DwarfFight
 - src/combat/dwarf_fight.gd:55 item
 - src/combat/dwarf_fight.gd:61 weapon_mode
@@ -936,28 +945,42 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/combat/dwarf_fight.gd:178 dodge_dir
 - src/combat/dwarf_fight.gd:182 invulnerable
 - src/combat/dwarf_fight.gd:187 defense_state
-- src/combat/dwarf_fight.gd:194 take_stun
-- src/combat/dwarf_fight.gd:202 guard_break
-- src/combat/dwarf_fight.gd:210 knock_down
-- src/combat/dwarf_fight.gd:223 got_parry
-- src/combat/dwarf_fight.gd:231 step
-- src/combat/dwarf_fight.gd:297 has_heavy
-- src/combat/dwarf_fight.gd:301 weapon_has_heavy
-- src/combat/dwarf_fight.gd:307 _shield_bash
-- src/combat/dwarf_fight.gd:325 dodge_velocity
-- src/combat/dwarf_fight.gd:332 dodge_expected_duration
-- src/combat/dwarf_fight.gd:343 _attack
-- src/combat/dwarf_fight.gd:380 swing_yaw
-- src/combat/dwarf_fight.gd:385 _lock_targets
-- src/combat/dwarf_fight.gd:402 soft_lock_yaw
-- src/combat/dwarf_fight.gd:424 _impact
-- src/combat/dwarf_fight.gd:505 _crossbow_step
-- src/combat/dwarf_fight.gd:530 start_reload
-- src/combat/dwarf_fight.gd:550 _bolt_wheel_step
-- src/combat/dwarf_fight.gd:574 bolt_choices
-- src/combat/dwarf_fight.gd:586 bolt
-- src/combat/dwarf_fight.gd:597 _shoot
-- src/combat/dwarf_fight.gd:638 _ps
+- src/combat/dwarf_fight.gd:210 take_stun
+- src/combat/dwarf_fight.gd:215 _start_stun
+- src/combat/dwarf_fight.gd:229 stun_tap
+- src/combat/dwarf_fight.gd:236 is_stunned
+- src/combat/dwarf_fight.gd:240 _stun_sync
+- src/combat/dwarf_fight.gd:254 _stun_step
+- src/combat/dwarf_fight.gd:277 guard_break
+- src/combat/dwarf_fight.gd:285 knock_down
+- src/combat/dwarf_fight.gd:298 got_parry
+- src/combat/dwarf_fight.gd:306 step
+- src/combat/dwarf_fight.gd:376 has_heavy
+- src/combat/dwarf_fight.gd:380 weapon_has_heavy
+- src/combat/dwarf_fight.gd:386 _shield_bash
+- src/combat/dwarf_fight.gd:404 dodge_velocity
+- src/combat/dwarf_fight.gd:411 dodge_expected_duration
+- src/combat/dwarf_fight.gd:422 _attack
+- src/combat/dwarf_fight.gd:459 swing_yaw
+- src/combat/dwarf_fight.gd:464 _lock_targets
+- src/combat/dwarf_fight.gd:481 soft_lock_yaw
+- src/combat/dwarf_fight.gd:503 _impact
+- src/combat/dwarf_fight.gd:584 _crossbow_step
+- src/combat/dwarf_fight.gd:609 start_reload
+- src/combat/dwarf_fight.gd:629 _bolt_wheel_step
+- src/combat/dwarf_fight.gd:653 bolt_choices
+- src/combat/dwarf_fight.gd:665 bolt
+- src/combat/dwarf_fight.gd:676 _shoot
+- src/combat/dwarf_fight.gd:717 _ps
+
+## src/combat/enemy_bar.gd (151 lines) — The little health bar over a creature's head (owner, Dec 2, F1111: the flat red strip looked "Roblox": "more e
+- src/combat/enemy_bar.gd:1 EnemyBar
+- src/combat/enemy_bar.gd:22 _init
+- src/combat/enemy_bar.gd:37 set_fill
+- src/combat/enemy_bar.gd:50 set_leader
+- src/combat/enemy_bar.gd:54 _process
+- src/combat/enemy_bar.gd:65 _push
+- src/combat/enemy_bar.gd:70 shader
 
 ## src/combat/gems.gd (225 lines) — Gems (owner's plan, Nov 20: docs/design/gems.md). Socketed at a Gem Bench into weapons, shields, tools
 - src/combat/gems.gd:1 Gems
@@ -980,7 +1003,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/combat/gems.gd:213 roll
 - src/combat/gems.gd:219 shield_slot
 
-## src/combat/ghost.gd (748 lines) — The dungeon ghosts of the medium dungeons (#5-#8, Claude, Nov 22, 2026; owner: "the ghost uses the dwarf's ske
+## src/combat/ghost.gd (762 lines) — The dungeon ghosts of the medium dungeons (#5-#8, Claude, Nov 22, 2026; owner: "the ghost uses the dwarf's ske
 - src/combat/ghost.gd:1 Ghost
 - src/combat/ghost.gd:40 build_model
 - src/combat/ghost.gd:55 _dress
@@ -999,20 +1022,20 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/combat/ghost.gd:322 rush
 - src/combat/ghost.gd:327 hidden
 - src/combat/ghost.gd:335 _dots
-- src/combat/ghost.gd:410 _body_point
-- src/combat/ghost.gd:420 _dot_mesh
-- src/combat/ghost.gd:450 vanish
-- src/combat/ghost.gd:476 boxes_at
-- src/combat/ghost.gd:488 links
-- src/combat/ghost.gd:517 way_to
-- src/combat/ghost.gd:551 first_door
-- src/combat/ghost.gd:583 clear_to
-- src/combat/ghost.gd:600 around
-- src/combat/ghost.gd:632 _open
-- src/combat/ghost.gd:652 _width
-- src/combat/ghost.gd:670 _plan_way
-- src/combat/ghost.gd:691 _plan
-- src/combat/ghost.gd:734 _unstick
+- src/combat/ghost.gd:424 _body_point
+- src/combat/ghost.gd:434 _dot_mesh
+- src/combat/ghost.gd:464 vanish
+- src/combat/ghost.gd:490 boxes_at
+- src/combat/ghost.gd:502 links
+- src/combat/ghost.gd:531 way_to
+- src/combat/ghost.gd:565 first_door
+- src/combat/ghost.gd:597 clear_to
+- src/combat/ghost.gd:614 around
+- src/combat/ghost.gd:646 _open
+- src/combat/ghost.gd:666 _width
+- src/combat/ghost.gd:684 _plan_way
+- src/combat/ghost.gd:705 _plan
+- src/combat/ghost.gd:748 _unstick
 
 ## src/combat/ghost_rig.gd (187 lines) — How a dungeon ghost moves (Ghost): the dwarf's own skeleton and moves under a ghost body. It floats with a slo
 - src/combat/ghost_rig.gd:1 GhostRig
@@ -1077,6 +1100,10 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/combat/hit_shapes.gd:756 _bone
 - src/combat/hit_shapes.gd:763 _unit
 - src/combat/hit_shapes.gd:772 _named
+
+## src/combat/homing_glow.gd (55 lines) — F1132: the Homing Stone's glow on a player (everyone sees it). A cool blue light that swells over the wait,
+- src/combat/homing_glow.gd:1 HomingGlow
+- src/combat/homing_glow.gd:9 set_on
 
 ## src/combat/iron_king.gd (802 lines) — The Iron King (F981, owner Nov 28; design: docs/design/combat-and-monsters.md 8.2). Step 1, the MOVES TEST:
 - src/combat/iron_king.gd:1 IronKing
@@ -1195,274 +1222,292 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/combat/kings_guard.gd:376 _tile_mat
 - src/combat/kings_guard.gd:383 _flat
 
-## src/combat/kings_guard_rig.gd (216 lines) — How a King's Guard moves in a fight (F985, owner Nov 30): the guard's own approved moves (KingsGuard.MOVES) on
+## src/combat/kings_guard_rig.gd (215 lines) — How a King's Guard moves in a fight (F985, owner Nov 30): the guard's own approved moves (KingsGuard.MOVES) on
 - src/combat/kings_guard_rig.gd:1 KingsGuardRig
-- src/combat/kings_guard_rig.gd:23 make
-- src/combat/kings_guard_rig.gd:37 hold_shield
-- src/combat/kings_guard_rig.gd:41 lower_shield
-- src/combat/kings_guard_rig.gd:45 shield_lowered
-- src/combat/kings_guard_rig.gd:50 lie
-- src/combat/kings_guard_rig.gd:60 rise
-- src/combat/kings_guard_rig.gd:76 rise_time
-- src/combat/kings_guard_rig.gd:83 attack
-- src/combat/kings_guard_rig.gd:115 _glint_later
-- src/combat/kings_guard_rig.gd:133 hit
-- src/combat/kings_guard_rig.gd:142 knock_down
-- src/combat/kings_guard_rig.gd:151 get_up
-- src/combat/kings_guard_rig.gd:159 die
-- src/combat/kings_guard_rig.gd:169 fall
-- src/combat/kings_guard_rig.gd:180 step
+- src/combat/kings_guard_rig.gd:26 make
+- src/combat/kings_guard_rig.gd:40 hold_shield
+- src/combat/kings_guard_rig.gd:44 lower_shield
+- src/combat/kings_guard_rig.gd:48 shield_lowered
+- src/combat/kings_guard_rig.gd:53 lie
+- src/combat/kings_guard_rig.gd:63 rise
+- src/combat/kings_guard_rig.gd:79 rise_time
+- src/combat/kings_guard_rig.gd:86 attack
+- src/combat/kings_guard_rig.gd:118 _glint_later
+- src/combat/kings_guard_rig.gd:136 hit
+- src/combat/kings_guard_rig.gd:145 knock_down
+- src/combat/kings_guard_rig.gd:154 get_up
+- src/combat/kings_guard_rig.gd:165 die
+- src/combat/kings_guard_rig.gd:179 step
 
-## src/combat/monster.gd (2147 lines) — One monster. On the host it thinks (states from combat doc 5.1); on other computers it
+## src/combat/monster.gd (2166 lines) — One monster. On the host it thinks (states from combat doc 5.1); on other computers it
 - src/combat/monster.gd:1 Monster
-- src/combat/monster.gd:101 setup
-- src/combat/monster.gd:122 _ready
-- src/combat/monster.gd:185 show_shell
-- src/combat/monster.gd:193 show_rise
-- src/combat/monster.gd:203 _awake_looks
-- src/combat/monster.gd:208 _voice
-- src/combat/monster.gd:213 hit_flash
-- src/combat/monster.gd:252 die_visual
-- src/combat/monster.gd:302 max_hp
-- src/combat/monster.gd:307 stats
-- src/combat/monster.gd:312 attack_options
-- src/combat/monster.gd:316 is_alive
-- src/combat/monster.gd:321 damage_mult
-- src/combat/monster.gd:336 knock
-- src/combat/monster.gd:343 start_knockdown
-- src/combat/monster.gd:360 _red_outline
-- src/combat/monster.gd:380 _clear_outline
-- src/combat/monster.gd:386 clear_red
-- src/combat/monster.gd:396 hit_stop
-- src/combat/monster.gd:400 think
-- src/combat/monster.gd:789 _perceive
-- src/combat/monster.gd:809 _start_rise
-- src/combat/monster.gd:819 alert
-- src/combat/monster.gd:841 _try_blink
-- src/combat/monster.gd:857 _circle_and_dive
-- src/combat/monster.gd:884 _new_circle
-- src/combat/monster.gd:893 _clear_line
-- src/combat/monster.gd:901 _start_dive
-- src/combat/monster.gd:913 _dive_step
-- src/combat/monster.gd:928 _charge_clear
-- src/combat/monster.gd:939 _pick_attack
-- src/combat/monster.gd:961 leap_spot
-- src/combat/monster.gd:973 _leap_step
-- src/combat/monster.gd:986 _start_attack
-- src/combat/monster.gd:1020 _drop_ahead
-- src/combat/monster.gd:1052 add_buildup
-- src/combat/monster.gd:1057 chases_out
-- src/combat/monster.gd:1067 hurt_by_someone
-- src/combat/monster.gd:1071 angry
-- src/combat/monster.gd:1079 may_step
-- src/combat/monster.gd:1094 _step_up
-- src/combat/monster.gd:1108 _move
-- src/combat/monster.gd:1196 climbs
-- src/combat/monster.gd:1200 clinging
-- src/combat/monster.gd:1205 may_cling
-- src/combat/monster.gd:1214 up_on
-- src/combat/monster.gd:1224 apply_surface
-- src/combat/monster.gd:1231 cling_to
-- src/combat/monster.gd:1240 let_go
-- src/combat/monster.gd:1254 knocked_off
-- src/combat/monster.gd:1259 _tell_surface
-- src/combat/monster.gd:1265 _set_surface
-- src/combat/monster.gd:1271 _feel
-- src/combat/monster.gd:1280 _try_cling
-- src/combat/monster.gd:1297 _cling_think
-- src/combat/monster.gd:1344 _crawl
-- src/combat/monster.gd:1405 _step_onto_floor
-- src/combat/monster.gd:1412 _landed
-- src/combat/monster.gd:1437 lunge_speed
-- src/combat/monster.gd:1443 mgr_target_near
-- src/combat/monster.gd:1449 _face_along
-- src/combat/monster.gd:1459 high_spot
-- src/combat/monster.gd:1488 high_spot_clear
-- src/combat/monster.gd:1504 _rock_above
-- src/combat/monster.gd:1511 _body_height
-- src/combat/monster.gd:1516 _face_way
-- src/combat/monster.gd:1524 _face
-- src/combat/monster.gd:1549 weave
-- src/combat/monster.gd:1553 _turn_toward
-- src/combat/monster.gd:1571 set_net
-- src/combat/monster.gd:1576 puppet_step
-- src/combat/monster.gd:1584 show_tell
-- src/combat/monster.gd:1639 _spit_fx
-- src/combat/monster.gd:1673 _bolt_glow
-- src/combat/monster.gd:1716 _ladle_glow
-- src/combat/monster.gd:1729 _leap_look
-- src/combat/monster.gd:1748 _ring_warning
-- src/combat/monster.gd:1778 bolt_look
-- src/combat/monster.gd:1783 bolt_color
-- src/combat/monster.gd:1787 _land_sound
-- src/combat/monster.gd:1795 _hang_body
-- src/combat/monster.gd:1821 _looks_rate
-- src/combat/monster.gd:1842 _set_looks_every
-- src/combat/monster.gd:1850 _process
-- src/combat/monster.gd:1913 show_cling
-- src/combat/monster.gd:1927 _lie_on_back
-- src/combat/monster.gd:1948 move_sound
-- src/combat/monster.gd:1961 _creature_fx
-- src/combat/monster.gd:2005 set_hp
-- src/combat/monster.gd:2017 _update_label
-- src/combat/monster.gd:2029 charge_line
-- src/combat/monster.gd:2039 daze_after_charge
-- src/combat/monster.gd:2049 charge_rear
-- src/combat/monster.gd:2057 daze_sway
-- src/combat/monster.gd:2062 _draw_trail
-- src/combat/monster.gd:2103 _daze_stars
-- src/combat/monster.gd:2121 _bar
-- src/combat/monster.gd:2143 _set_bar
+- src/combat/monster.gd:103 setup
+- src/combat/monster.gd:126 _ready
+- src/combat/monster.gd:190 show_shell
+- src/combat/monster.gd:198 show_rise
+- src/combat/monster.gd:208 _awake_looks
+- src/combat/monster.gd:213 _voice
+- src/combat/monster.gd:218 hit_flash
+- src/combat/monster.gd:257 die_visual
+- src/combat/monster.gd:309 max_hp
+- src/combat/monster.gd:314 stats
+- src/combat/monster.gd:319 attack_options
+- src/combat/monster.gd:327 is_alive
+- src/combat/monster.gd:332 damage_mult
+- src/combat/monster.gd:347 knock
+- src/combat/monster.gd:354 start_knockdown
+- src/combat/monster.gd:371 _red_outline
+- src/combat/monster.gd:391 _clear_outline
+- src/combat/monster.gd:397 clear_red
+- src/combat/monster.gd:407 hit_stop
+- src/combat/monster.gd:411 think
+- src/combat/monster.gd:800 _perceive
+- src/combat/monster.gd:820 _start_rise
+- src/combat/monster.gd:836 alert
+- src/combat/monster.gd:858 _try_blink
+- src/combat/monster.gd:874 _circle_and_dive
+- src/combat/monster.gd:901 _new_circle
+- src/combat/monster.gd:910 _clear_line
+- src/combat/monster.gd:918 _start_dive
+- src/combat/monster.gd:930 _dive_step
+- src/combat/monster.gd:945 _charge_clear
+- src/combat/monster.gd:956 _pick_attack
+- src/combat/monster.gd:981 leap_spot
+- src/combat/monster.gd:993 _leap_step
+- src/combat/monster.gd:1006 _start_attack
+- src/combat/monster.gd:1040 _drop_ahead
+- src/combat/monster.gd:1075 add_buildup
+- src/combat/monster.gd:1080 chases_out
+- src/combat/monster.gd:1090 hurt_by_someone
+- src/combat/monster.gd:1099 big_bar
+- src/combat/monster.gd:1103 rise_near
+- src/combat/monster.gd:1109 _over_pit
+- src/combat/monster.gd:1115 angry
+- src/combat/monster.gd:1123 may_step
+- src/combat/monster.gd:1138 _step_up
+- src/combat/monster.gd:1152 _move
+- src/combat/monster.gd:1242 climbs
+- src/combat/monster.gd:1246 clinging
+- src/combat/monster.gd:1251 may_cling
+- src/combat/monster.gd:1260 up_on
+- src/combat/monster.gd:1270 apply_surface
+- src/combat/monster.gd:1277 cling_to
+- src/combat/monster.gd:1286 let_go
+- src/combat/monster.gd:1300 knocked_off
+- src/combat/monster.gd:1305 _tell_surface
+- src/combat/monster.gd:1311 _set_surface
+- src/combat/monster.gd:1317 _feel
+- src/combat/monster.gd:1326 _try_cling
+- src/combat/monster.gd:1343 _cling_think
+- src/combat/monster.gd:1390 _crawl
+- src/combat/monster.gd:1451 _step_onto_floor
+- src/combat/monster.gd:1458 _landed
+- src/combat/monster.gd:1483 lunge_speed
+- src/combat/monster.gd:1489 mgr_target_near
+- src/combat/monster.gd:1495 _face_along
+- src/combat/monster.gd:1505 high_spot
+- src/combat/monster.gd:1534 high_spot_clear
+- src/combat/monster.gd:1550 _rock_above
+- src/combat/monster.gd:1557 _body_height
+- src/combat/monster.gd:1562 _face_way
+- src/combat/monster.gd:1570 _face
+- src/combat/monster.gd:1595 weave
+- src/combat/monster.gd:1599 _turn_toward
+- src/combat/monster.gd:1617 set_net
+- src/combat/monster.gd:1622 puppet_step
+- src/combat/monster.gd:1632 show_tell
+- src/combat/monster.gd:1687 _spit_fx
+- src/combat/monster.gd:1721 _bolt_glow
+- src/combat/monster.gd:1764 _ladle_glow
+- src/combat/monster.gd:1777 _leap_look
+- src/combat/monster.gd:1796 _ring_warning
+- src/combat/monster.gd:1826 bolt_look
+- src/combat/monster.gd:1831 bolt_color
+- src/combat/monster.gd:1835 _land_sound
+- src/combat/monster.gd:1843 _hang_body
+- src/combat/monster.gd:1869 _looks_rate
+- src/combat/monster.gd:1890 _set_looks_every
+- src/combat/monster.gd:1898 _process
+- src/combat/monster.gd:1961 show_cling
+- src/combat/monster.gd:1975 _lie_on_back
+- src/combat/monster.gd:1996 move_sound
+- src/combat/monster.gd:2009 _creature_fx
+- src/combat/monster.gd:2053 set_hp
+- src/combat/monster.gd:2065 _update_label
+- src/combat/monster.gd:2078 charge_line
+- src/combat/monster.gd:2088 daze_after_charge
+- src/combat/monster.gd:2098 charge_rear
+- src/combat/monster.gd:2106 daze_sway
+- src/combat/monster.gd:2111 _draw_trail
+- src/combat/monster.gd:2152 _daze_stars
 
-## src/combat/monster_manager.gd (2645 lines) — All monsters (Authority/Monsters on every computer).
+## src/combat/monster_manager.gd (3050 lines) — All monsters (Authority/Monsters on every computer).
 - src/combat/monster_manager.gd:1 MonsterManager
-- src/combat/monster_manager.gd:46 _ready
-- src/combat/monster_manager.gd:53 player_node
-- src/combat/monster_manager.gd:58 get_monster
-- src/combat/monster_manager.gd:62 uid_of
-- src/combat/monster_manager.gd:70 _physics_process
-- src/combat/monster_manager.gd:86 _host_step
-- src/combat/monster_manager.gd:118 _update_boosts
-- src/combat/monster_manager.gd:128 _spawn_and_despawn
-- src/combat/monster_manager.gd:171 _group_step
-- src/combat/monster_manager.gd:190 _dungeon_groups
-- src/combat/monster_manager.gd:218 _spawn_dungeon_group
-- src/combat/monster_manager.gd:254 roost_variant
-- src/combat/monster_manager.gd:262 _spawn_roost
-- src/combat/monster_manager.gd:290 _spawn_pack
-- src/combat/monster_manager.gd:355 knock_off_near
-- src/combat/monster_manager.gd:363 _built_near
-- src/combat/monster_manager.gd:377 monster_cling
-- src/combat/monster_manager.gd:382 _ev_cling
-- src/combat/monster_manager.gd:394 _room_respawn
-- src/combat/monster_manager.gd:403 _nearest_player_dist
-- src/combat/monster_manager.gd:411 ignores
-- src/combat/monster_manager.gd:416 nearest_noticer
-- src/combat/monster_manager.gd:461 in_cave
-- src/combat/monster_manager.gd:471 inside_room
-- src/combat/monster_manager.gd:481 seen_by_a_player
-- src/combat/monster_manager.gd:496 _can_see
-- src/combat/monster_manager.gd:501 alert_pack
-- src/combat/monster_manager.gd:508 send_tell
-- src/combat/monster_manager.gd:531 is_charge
-- src/combat/monster_manager.gd:535 _heaviest
-- src/combat/monster_manager.gd:542 monster_changed
-- src/combat/monster_manager.gd:550 ask_attack
-- src/combat/monster_manager.gd:558 _rpc_attack
-- src/combat/monster_manager.gd:570 request_attack
-- src/combat/monster_manager.gd:668 _shield_blocks
-- src/combat/monster_manager.gd:683 _shield_slot
-- src/combat/monster_manager.gd:696 _perk_buff
-- src/combat/monster_manager.gd:710 _pierced
-- src/combat/monster_manager.gd:720 whirlwind
-- src/combat/monster_manager.gd:733 _gem_buildup
-- src/combat/monster_manager.gd:741 _hurt_monster
-- src/combat/monster_manager.gd:797 ask_hit_friend
-- src/combat/monster_manager.gd:805 _rpc_hit_friend
-- src/combat/monster_manager.gd:810 request_hit_friend
-- src/combat/monster_manager.gd:843 ask_shoot
-- src/combat/monster_manager.gd:851 _rpc_shoot
-- src/combat/monster_manager.gd:858 request_shoot
-- src/combat/monster_manager.gd:910 _ev_shot
-- src/combat/monster_manager.gd:933 _ev_glow_bolt
-- src/combat/monster_manager.gd:944 max_targets_for
-- src/combat/monster_manager.gd:950 _kill
-- src/combat/monster_manager.gd:1010 _ev_tell
-- src/combat/monster_manager.gd:1061 spawn_cloud
-- src/combat/monster_manager.gd:1066 _ev_cloud
-- src/combat/monster_manager.gd:1117 _clouds_step
-- src/combat/monster_manager.gd:1149 _has_mask
-- src/combat/monster_manager.gd:1158 _judge_incoming
-- src/combat/monster_manager.gd:1247 throw_bolt
-- src/combat/monster_manager.gd:1293 attack_named
-- src/combat/monster_manager.gd:1315 stone_spots
-- src/combat/monster_manager.gd:1327 _ev_hammerfall
-- src/combat/monster_manager.gd:1345 hammer_land
-- src/combat/monster_manager.gd:1384 shock_catches
-- src/combat/monster_manager.gd:1390 stone_catches
-- src/combat/monster_manager.gd:1394 _grounded
-- src/combat/monster_manager.gd:1399 _land_fx
-- src/combat/monster_manager.gd:1409 _shadow
-- src/combat/monster_manager.gd:1436 _shock_ring
-- src/combat/monster_manager.gd:1478 _one_stone
-- src/combat/monster_manager.gd:1514 _stone_node
-- src/combat/monster_manager.gd:1535 splash_spots
-- src/combat/monster_manager.gd:1552 ladle_splash
-- src/combat/monster_manager.gd:1565 _splash_burns
-- src/combat/monster_manager.gd:1574 splash_burn_once
-- src/combat/monster_manager.gd:1592 _splash_fx
-- src/combat/monster_manager.gd:1642 pour_info
-- src/combat/monster_manager.gd:1659 pour_catches
-- src/combat/monster_manager.gd:1673 molten_pour
-- src/combat/monster_manager.gd:1694 _pour_burns
-- src/combat/monster_manager.gd:1703 pour_burn_once
-- src/combat/monster_manager.gd:1717 _pour_fx
-- src/combat/monster_manager.gd:1773 lob
-- src/combat/monster_manager.gd:1788 ring_wave
-- src/combat/monster_manager.gd:1808 ring_catches
-- src/combat/monster_manager.gd:1819 _ring_fx
-- src/combat/monster_manager.gd:1852 bolt_hit
-- src/combat/monster_manager.gd:1864 _parry_feel
-- src/combat/monster_manager.gd:1879 ask_hit_back
-- src/combat/monster_manager.gd:1887 _rpc_hit_back
-- src/combat/monster_manager.gd:1892 request_hit_back
-- src/combat/monster_manager.gd:1908 ask_blocked
-- src/combat/monster_manager.gd:1916 _rpc_blocked
-- src/combat/monster_manager.gd:1921 request_blocked
-- src/combat/monster_manager.gd:1939 standing_over
-- src/combat/monster_manager.gd:1955 may_dive
-- src/combat/monster_manager.gd:1963 note
-- src/combat/monster_manager.gd:1970 charge_smash
-- src/combat/monster_manager.gd:2006 smash_statues_in_reach
-- src/combat/monster_manager.gd:2023 attack_smash_things
-- src/combat/monster_manager.gd:2047 smash_statue
-- src/combat/monster_manager.gd:2062 charge_shove
-- src/combat/monster_manager.gd:2076 _charge_ran_into
-- src/combat/monster_manager.gd:2083 _in_reach
-- src/combat/monster_manager.gd:2095 ask_parried
-- src/combat/monster_manager.gd:2103 _rpc_parried
-- src/combat/monster_manager.gd:2111 request_parried
-- src/combat/monster_manager.gd:2135 _ev_spawn
-- src/combat/monster_manager.gd:2158 death_sound
-- src/combat/monster_manager.gd:2172 hurt_sound
-- src/combat/monster_manager.gd:2187 you_hit_sound
-- src/combat/monster_manager.gd:2193 hit_sound
-- src/combat/monster_manager.gd:2207 _ev_remove
-- src/combat/monster_manager.gd:2222 hitter_feel
-- src/combat/monster_manager.gd:2241 add_statue
-- src/combat/monster_manager.gd:2253 ask_hit_statue
-- src/combat/monster_manager.gd:2261 _rpc_hit_statue
-- src/combat/monster_manager.gd:2267 request_hit_statue
-- src/combat/monster_manager.gd:2305 raisable_statues
-- src/combat/monster_manager.gd:2336 start_raise
-- src/combat/monster_manager.gd:2346 combo_goes_on
-- src/combat/monster_manager.gd:2351 cancel_raise
-- src/combat/monster_manager.gd:2362 finish_raise
-- src/combat/monster_manager.gd:2389 _ev_stir
-- src/combat/monster_manager.gd:2395 _ev_statue_gone_raised
-- src/combat/monster_manager.gd:2400 _statues_step
-- src/combat/monster_manager.gd:2409 _ev_statue_hit
-- src/combat/monster_manager.gd:2414 _ev_statue_gone
-- src/combat/monster_manager.gd:2419 _ev_hp
-- src/combat/monster_manager.gd:2426 monster_shell
-- src/combat/monster_manager.gd:2436 _ev_shell
-- src/combat/monster_manager.gd:2450 ghost_owed_jump
-- src/combat/monster_manager.gd:2466 ghost_fade
-- src/combat/monster_manager.gd:2480 _ev_ghost_fade
-- src/combat/monster_manager.gd:2488 notice_sound
-- src/combat/monster_manager.gd:2501 monster_notice
-- src/combat/monster_manager.gd:2507 _ev_notice
-- src/combat/monster_manager.gd:2514 monster_rise
-- src/combat/monster_manager.gd:2519 _ev_rise
-- src/combat/monster_manager.gd:2527 _ev_note
-- src/combat/monster_manager.gd:2534 _ev_hit
-- src/combat/monster_manager.gd:2577 _ev_poses
-- src/combat/monster_manager.gd:2597 number_scale
-- src/combat/monster_manager.gd:2602 _float_number
-- src/combat/monster_manager.gd:2634 snapshot
-- src/combat/monster_manager.gd:2641 load_snapshot
+- src/combat/monster_manager.gd:54 _ready
+- src/combat/monster_manager.gd:61 player_node
+- src/combat/monster_manager.gd:66 get_monster
+- src/combat/monster_manager.gd:70 uid_of
+- src/combat/monster_manager.gd:78 _physics_process
+- src/combat/monster_manager.gd:94 _host_step
+- src/combat/monster_manager.gd:131 _update_boosts
+- src/combat/monster_manager.gd:141 _spawn_and_despawn
+- src/combat/monster_manager.gd:200 _group_step
+- src/combat/monster_manager.gd:222 _dungeon_groups
+- src/combat/monster_manager.gd:251 _dev_dungeon_world
+- src/combat/monster_manager.gd:265 spawn_pending_now
+- src/combat/monster_manager.gd:273 _now_or_later
+- src/combat/monster_manager.gd:278 _spawn_dungeon_group
+- src/combat/monster_manager.gd:312 _spawn_one
+- src/combat/monster_manager.gd:327 roost_variant
+- src/combat/monster_manager.gd:335 _spawn_roost
+- src/combat/monster_manager.gd:365 ruin_guard_spots
+- src/combat/monster_manager.gd:382 ruin_guard_rooms
+- src/combat/monster_manager.gd:389 ruin_guard_kinds
+- src/combat/monster_manager.gd:394 _spawn_ruin_guards
+- src/combat/monster_manager.gd:435 _spawn_pack
+- src/combat/monster_manager.gd:502 knock_off_near
+- src/combat/monster_manager.gd:510 _built_near
+- src/combat/monster_manager.gd:524 monster_cling
+- src/combat/monster_manager.gd:529 _ev_cling
+- src/combat/monster_manager.gd:541 _room_respawn
+- src/combat/monster_manager.gd:550 _nearest_player_dist
+- src/combat/monster_manager.gd:558 ignores
+- src/combat/monster_manager.gd:566 nearest_noticer
+- src/combat/monster_manager.gd:614 in_cave
+- src/combat/monster_manager.gd:624 inside_room
+- src/combat/monster_manager.gd:634 seen_by_a_player
+- src/combat/monster_manager.gd:649 _can_see
+- src/combat/monster_manager.gd:654 alert_pack
+- src/combat/monster_manager.gd:661 send_tell
+- src/combat/monster_manager.gd:684 is_charge
+- src/combat/monster_manager.gd:688 _heaviest
+- src/combat/monster_manager.gd:695 monster_changed
+- src/combat/monster_manager.gd:703 ask_attack
+- src/combat/monster_manager.gd:711 _rpc_attack
+- src/combat/monster_manager.gd:723 request_attack
+- src/combat/monster_manager.gd:821 _shield_blocks
+- src/combat/monster_manager.gd:836 _shield_slot
+- src/combat/monster_manager.gd:849 _perk_buff
+- src/combat/monster_manager.gd:863 _pierced
+- src/combat/monster_manager.gd:873 whirlwind
+- src/combat/monster_manager.gd:886 _gem_buildup
+- src/combat/monster_manager.gd:894 _hurt_monster
+- src/combat/monster_manager.gd:950 ask_hit_friend
+- src/combat/monster_manager.gd:958 _rpc_hit_friend
+- src/combat/monster_manager.gd:963 request_hit_friend
+- src/combat/monster_manager.gd:996 ask_shoot
+- src/combat/monster_manager.gd:1004 _rpc_shoot
+- src/combat/monster_manager.gd:1011 request_shoot
+- src/combat/monster_manager.gd:1063 _ev_shot
+- src/combat/monster_manager.gd:1086 _ev_glow_bolt
+- src/combat/monster_manager.gd:1098 max_targets_for
+- src/combat/monster_manager.gd:1104 _kill
+- src/combat/monster_manager.gd:1166 _ev_tell
+- src/combat/monster_manager.gd:1224 spawn_cloud
+- src/combat/monster_manager.gd:1229 _ev_cloud
+- src/combat/monster_manager.gd:1280 _clouds_step
+- src/combat/monster_manager.gd:1312 _has_mask
+- src/combat/monster_manager.gd:1321 _judge_incoming
+- src/combat/monster_manager.gd:1412 throw_bolt
+- src/combat/monster_manager.gd:1459 fan_count
+- src/combat/monster_manager.gd:1470 attack_named
+- src/combat/monster_manager.gd:1492 stone_spots
+- src/combat/monster_manager.gd:1504 _ev_hammerfall
+- src/combat/monster_manager.gd:1522 hammer_land
+- src/combat/monster_manager.gd:1564 _shock_ring_later
+- src/combat/monster_manager.gd:1575 rage_slam
+- src/combat/monster_manager.gd:1592 shock_catches
+- src/combat/monster_manager.gd:1598 stone_catches
+- src/combat/monster_manager.gd:1602 _grounded
+- src/combat/monster_manager.gd:1607 _land_fx
+- src/combat/monster_manager.gd:1617 _shadow
+- src/combat/monster_manager.gd:1644 _shock_ring
+- src/combat/monster_manager.gd:1700 _shards
+- src/combat/monster_manager.gd:1736 _make_shard
+- src/combat/monster_manager.gd:1757 _one_stone
+- src/combat/monster_manager.gd:1793 _stone_node
+- src/combat/monster_manager.gd:1818 splash_spots
+- src/combat/monster_manager.gd:1835 ladle_splash
+- src/combat/monster_manager.gd:1848 _splash_burns
+- src/combat/monster_manager.gd:1857 splash_burn_once
+- src/combat/monster_manager.gd:1876 _splash_fx
+- src/combat/monster_manager.gd:1932 _blob_mat
+- src/combat/monster_manager.gd:1943 _add_blob
+- src/combat/monster_manager.gd:1966 _puddle_sparks
+- src/combat/monster_manager.gd:1984 pour_info
+- src/combat/monster_manager.gd:2001 pour_catches
+- src/combat/monster_manager.gd:2015 molten_pour
+- src/combat/monster_manager.gd:2036 _pour_burns
+- src/combat/monster_manager.gd:2045 pour_burn_once
+- src/combat/monster_manager.gd:2059 _pour_fx
+- src/combat/monster_manager.gd:2154 lob
+- src/combat/monster_manager.gd:2169 ring_wave
+- src/combat/monster_manager.gd:2193 ring_catches
+- src/combat/monster_manager.gd:2204 _ring_reaches
+- src/combat/monster_manager.gd:2214 ring_jumped
+- src/combat/monster_manager.gd:2219 _ring_fx
+- src/combat/monster_manager.gd:2254 bolt_hit
+- src/combat/monster_manager.gd:2266 _parry_feel
+- src/combat/monster_manager.gd:2281 ask_hit_back
+- src/combat/monster_manager.gd:2289 _rpc_hit_back
+- src/combat/monster_manager.gd:2294 request_hit_back
+- src/combat/monster_manager.gd:2310 ask_blocked
+- src/combat/monster_manager.gd:2318 _rpc_blocked
+- src/combat/monster_manager.gd:2323 request_blocked
+- src/combat/monster_manager.gd:2341 standing_over
+- src/combat/monster_manager.gd:2357 may_dive
+- src/combat/monster_manager.gd:2365 note
+- src/combat/monster_manager.gd:2372 charge_smash
+- src/combat/monster_manager.gd:2408 smash_statues_in_reach
+- src/combat/monster_manager.gd:2425 attack_smash_things
+- src/combat/monster_manager.gd:2449 smash_statue
+- src/combat/monster_manager.gd:2464 charge_shove
+- src/combat/monster_manager.gd:2478 _charge_ran_into
+- src/combat/monster_manager.gd:2485 _in_reach
+- src/combat/monster_manager.gd:2497 ask_parried
+- src/combat/monster_manager.gd:2505 _rpc_parried
+- src/combat/monster_manager.gd:2513 request_parried
+- src/combat/monster_manager.gd:2537 _ev_spawn
+- src/combat/monster_manager.gd:2560 death_sound
+- src/combat/monster_manager.gd:2574 hurt_sound
+- src/combat/monster_manager.gd:2589 you_hit_sound
+- src/combat/monster_manager.gd:2595 hit_sound
+- src/combat/monster_manager.gd:2609 _ev_remove
+- src/combat/monster_manager.gd:2624 hitter_feel
+- src/combat/monster_manager.gd:2643 add_statue
+- src/combat/monster_manager.gd:2655 ask_hit_statue
+- src/combat/monster_manager.gd:2663 _rpc_hit_statue
+- src/combat/monster_manager.gd:2669 request_hit_statue
+- src/combat/monster_manager.gd:2707 raisable_statues
+- src/combat/monster_manager.gd:2738 start_raise
+- src/combat/monster_manager.gd:2748 combo_goes_on
+- src/combat/monster_manager.gd:2753 cancel_raise
+- src/combat/monster_manager.gd:2764 finish_raise
+- src/combat/monster_manager.gd:2791 _ev_stir
+- src/combat/monster_manager.gd:2797 _ev_statue_gone_raised
+- src/combat/monster_manager.gd:2802 _statues_step
+- src/combat/monster_manager.gd:2811 _ev_statue_hit
+- src/combat/monster_manager.gd:2816 _ev_statue_gone
+- src/combat/monster_manager.gd:2821 _ev_hp
+- src/combat/monster_manager.gd:2828 monster_shell
+- src/combat/monster_manager.gd:2838 _ev_shell
+- src/combat/monster_manager.gd:2852 ghost_owed_jump
+- src/combat/monster_manager.gd:2868 ghost_fade
+- src/combat/monster_manager.gd:2882 _ev_ghost_fade
+- src/combat/monster_manager.gd:2890 notice_sound
+- src/combat/monster_manager.gd:2903 monster_notice
+- src/combat/monster_manager.gd:2912 _ev_notice
+- src/combat/monster_manager.gd:2919 monster_rise
+- src/combat/monster_manager.gd:2924 _ev_rise
+- src/combat/monster_manager.gd:2932 _ev_note
+- src/combat/monster_manager.gd:2939 _ev_hit
+- src/combat/monster_manager.gd:2982 _ev_poses
+- src/combat/monster_manager.gd:3002 number_scale
+- src/combat/monster_manager.gd:3007 _float_number
+- src/combat/monster_manager.gd:3039 snapshot
+- src/combat/monster_manager.gd:3046 load_snapshot
 
-## src/combat/monster_model.gd (912 lines) — Placeholder monster looks made of simple shapes (until the art pack).
+## src/combat/monster_model.gd (927 lines) — Placeholder monster looks made of simple shapes (until the art pack).
 - src/combat/monster_model.gd:1 MonsterModel
 - src/combat/monster_model.gd:28 look_of
 - src/combat/monster_model.gd:32 build
@@ -1472,58 +1517,59 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/combat/monster_model.gd:232 variant_count
 - src/combat/monster_model.gd:246 _vary_stone
 - src/combat/monster_model.gd:266 _tag_forged
-- src/combat/monster_model.gd:366 _tag_parts
-- src/combat/monster_model.gd:389 _unbox
-- src/combat/monster_model.gd:409 animate
-- src/combat/monster_model.gd:514 _snail
-- src/combat/monster_model.gd:608 _blinks
-- src/combat/monster_model.gd:625 dazed_sway
-- src/combat/monster_model.gd:646 _shell_parts
-- src/combat/monster_model.gd:667 add_daze_stars
-- src/combat/monster_model.gd:693 spin_daze_stars
-- src/combat/monster_model.gd:704 _head_spot
-- src/combat/monster_model.gd:734 _in_model
-- src/combat/monster_model.gd:745 _star_mesh
-- src/combat/monster_model.gd:782 add_crystals
-- src/combat/monster_model.gd:809 _back_top
-- src/combat/monster_model.gd:841 set_glow
-- src/combat/monster_model.gd:856 set_angry
-- src/combat/monster_model.gd:867 _add
-- src/combat/monster_model.gd:878 _mat
-- src/combat/monster_model.gd:882 _sphere
-- src/combat/monster_model.gd:891 _capsule
-- src/combat/monster_model.gd:900 _cyl
-- src/combat/monster_model.gd:909 _box
+- src/combat/monster_model.gd:374 _tag_parts
+- src/combat/monster_model.gd:397 _unbox
+- src/combat/monster_model.gd:417 animate
+- src/combat/monster_model.gd:529 _snail
+- src/combat/monster_model.gd:623 _blinks
+- src/combat/monster_model.gd:640 dazed_sway
+- src/combat/monster_model.gd:661 _shell_parts
+- src/combat/monster_model.gd:682 add_daze_stars
+- src/combat/monster_model.gd:708 spin_daze_stars
+- src/combat/monster_model.gd:719 _head_spot
+- src/combat/monster_model.gd:749 _in_model
+- src/combat/monster_model.gd:760 _star_mesh
+- src/combat/monster_model.gd:797 add_crystals
+- src/combat/monster_model.gd:824 _back_top
+- src/combat/monster_model.gd:856 set_glow
+- src/combat/monster_model.gd:871 set_angry
+- src/combat/monster_model.gd:882 _add
+- src/combat/monster_model.gd:893 _mat
+- src/combat/monster_model.gd:897 _sphere
+- src/combat/monster_model.gd:906 _capsule
+- src/combat/monster_model.gd:915 _cyl
+- src/combat/monster_model.gd:924 _box
 
-## src/combat/monsters.gd (567 lines) — Monster data for Mossy Hollows and the Fungal Jungle (combat doc 5.2, 5.3, 6, 7).
+## src/combat/monsters.gd (577 lines) — Monster data for Mossy Hollows and the Fungal Jungle (combat doc 5.2, 5.3, 6, 7).
 - src/combat/monsters.gd:1 Monsters
-- src/combat/monsters.gd:460 info
-- src/combat/monsters.gd:508 roll_variant
-- src/combat/monsters.gd:521 target_stats
-- src/combat/monsters.gd:529 max_hp
-- src/combat/monsters.gd:535 rank
-- src/combat/monsters.gd:552 party
-- src/combat/monsters.gd:558 food_guard
+- src/combat/monsters.gd:470 info
+- src/combat/monsters.gd:518 roll_variant
+- src/combat/monsters.gd:531 target_stats
+- src/combat/monsters.gd:539 max_hp
+- src/combat/monsters.gd:545 rank
+- src/combat/monsters.gd:562 party
+- src/combat/monsters.gd:568 food_guard
 
-## src/combat/ragdoll.gd (458 lines) — When a creature dies it goes limp (owner, Nov 18; the Rock Beetle first, data.ragdoll): it keeps the speed it 
+## src/combat/ragdoll.gd (469 lines) — When a creature dies it goes limp (owner, Nov 18; the Rock Beetle first, data.ragdoll): it keeps the speed it 
 - src/combat/ragdoll.gd:1 Ragdoll
 - src/combat/ragdoll.gd:27 make
 - src/combat/ragdoll.gd:168 _close_eyes
 - src/combat/ragdoll.gd:187 _dead_pose
 - src/combat/ragdoll.gd:221 _settle
 - src/combat/ragdoll.gd:271 _sample_points
-- src/combat/ragdoll.gd:286 _in_solid
-- src/combat/ragdoll.gd:301 _drape_when_still
-- src/combat/ragdoll.gd:315 _later
-- src/combat/ragdoll.gd:320 lies_still
-- src/combat/ragdoll.gd:324 _redrape_when_still
-- src/combat/ragdoll.gd:336 _drape
-- src/combat/ragdoll.gd:397 _shin
-- src/combat/ragdoll.gd:406 _knee_pose
-- src/combat/ragdoll.gd:431 _shape_all
-- src/combat/ragdoll.gd:450 _shape
+- src/combat/ragdoll.gd:287 _in_solid
+- src/combat/ragdoll.gd:298 _eggs
+- src/combat/ragdoll.gd:309 _drape_when_still
+- src/combat/ragdoll.gd:323 _later
+- src/combat/ragdoll.gd:328 lies_still
+- src/combat/ragdoll.gd:332 _redrape_when_still
+- src/combat/ragdoll.gd:344 _drape
+- src/combat/ragdoll.gd:408 _shin
+- src/combat/ragdoll.gd:417 _knee_pose
+- src/combat/ragdoll.gd:442 _shape_all
+- src/combat/ragdoll.gd:461 _shape
 
-## src/combat/rune_bolt.gd (260 lines) — A glowing rune bolt a monster throws (the Barrow Keeper, F906, owner Nov 25: "a rune ghost who throws glowing 
+## src/combat/rune_bolt.gd (261 lines) — A glowing rune bolt a monster throws (the Barrow Keeper, F906, owner Nov 25: "a rune ghost who throws glowing 
 - src/combat/rune_bolt.gd:1 RuneBolt
 - src/combat/rune_bolt.gd:49 setup
 - src/combat/rune_bolt.gd:61 _build
@@ -1545,7 +1591,14 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/combat/shield_arm.gd:53 _face_front
 - src/combat/shield_arm.gd:79 _process_modification_with_delta
 
-## src/combat/statue.gd (303 lines) — A dead creature turns to stone (owner, Nov 18): it falls and lies still (Ragdoll), then dark cracks run out fr
+## src/combat/slag_embers.gd (129 lines) — Burning embers where a Slag Thrower's lump lands (F1061, owner Dec 2): a small glowing patch on the floor that
+- src/combat/slag_embers.gd:1 SlagEmbers
+- src/combat/slag_embers.gd:28 drop
+- src/combat/slag_embers.gd:48 _ready
+- src/combat/slag_embers.gd:98 _physics_process
+- src/combat/slag_embers.gd:103 step
+
+## src/combat/statue.gd (378 lines) — A dead creature turns to stone (owner, Nov 18): it falls and lies still (Ragdoll), then dark cracks run out fr
 - src/combat/statue.gd:1 Statue
 - src/combat/statue.gd:16 id_of
 - src/combat/statue.gd:25 claim
@@ -1562,16 +1615,19 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/combat/statue.gd:231 _free
 - src/combat/statue.gd:240 from_rig
 - src/combat/statue.gd:272 bone_box
-- src/combat/statue.gd:284 from_model
+- src/combat/statue.gd:295 from_guard
+- src/combat/statue.gd:339 _hips
+- src/combat/statue.gd:351 _ragdoll
+- src/combat/statue.gd:359 from_model
 
-## src/combat/stun_meter.gd (61 lines) — A monster's stun meter (doc 2.5). Parries and heavy hits fill it. Full = dazed.
+## src/combat/stun_meter.gd (67 lines) — A monster's stun meter (doc 2.5). Parries and heavy hits fill it. Full = dazed.
 - src/combat/stun_meter.gd:1 StunMeter
-- src/combat/stun_meter.gd:16 _init
-- src/combat/stun_meter.gd:21 is_stunned
-- src/combat/stun_meter.gd:26 add
-- src/combat/stun_meter.gd:40 take_crush
-- src/combat/stun_meter.gd:47 tick
-- src/combat/stun_meter.gd:60 fraction
+- src/combat/stun_meter.gd:20 _init
+- src/combat/stun_meter.gd:26 is_stunned
+- src/combat/stun_meter.gd:31 add
+- src/combat/stun_meter.gd:46 take_crush
+- src/combat/stun_meter.gd:53 tick
+- src/combat/stun_meter.gd:66 fraction
 
 ## src/debug/aimcheck.gd (82 lines) — Aim camera check (F452): photos while aiming the crossbow, zoomed right in and at the normal zoom, plus one no
 - src/debug/aimcheck.gd:10 _ready
@@ -1614,13 +1670,13 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/debug/bagcheck.gd:23 _shot
 - src/debug/bagcheck.gd:28 _run
 
-## src/debug/beaconcheck.gd (171 lines) — Robot (Nov 29, F970): pictures of a few landmark beacons (a ruin's, a dungeon's, a shrine's, the Great Hall's)
+## src/debug/beaconcheck.gd (185 lines) — Robot (Nov 29, F970): pictures of a few landmark beacons (a ruin's, a dungeon's, a shrine's, the Great Hall's)
 - src/debug/beaconcheck.gd:10 _ready
 - src/debug/beaconcheck.gd:20 _wait
 - src/debug/beaconcheck.gd:24 _shot
 - src/debug/beaconcheck.gd:30 _go
 - src/debug/beaconcheck.gd:44 _run
-- src/debug/beaconcheck.gd:142 _crumbs
+- src/debug/beaconcheck.gd:156 _crumbs
 
 ## src/debug/buildcheck.gd (504 lines) — Build check: puts every building piece in each Mossy material in rows, and each ready-made
 - src/debug/buildcheck.gd:11 _ready
@@ -1683,13 +1739,16 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/debug/dashcheck.gd:28 _photo
 - src/debug/dashcheck.gd:37 _run
 
-## src/debug/dungeon_test_start.gd (357 lines) — "Test the dungeon" (owner, Nov 19): the dev-only start menu button makes a new world, then this puts the dwarf
-- src/debug/dungeon_test_start.gd:27 _ready
-- src/debug/dungeon_test_start.gd:32 _run
-- src/debug/dungeon_test_start.gd:181 _pell_walks
-- src/debug/dungeon_test_start.gd:265 _walk_rails
-- src/debug/dungeon_test_start.gd:298 _walk_drips
-- src/debug/dungeon_test_start.gd:343 _name_tag
+## src/debug/dungeon_test_start.gd (409 lines) — "Test the dungeon" (owner, Nov 19): the dev-only start menu button makes a new world, then this puts the dwarf
+- src/debug/dungeon_test_start.gd:28 _ready
+- src/debug/dungeon_test_start.gd:33 _run
+- src/debug/dungeon_test_start.gd:197 _pell_walks
+- src/debug/dungeon_test_start.gd:281 _walk_rails
+- src/debug/dungeon_test_start.gd:314 _walk_drips
+- src/debug/dungeon_test_start.gd:359 _name_tag
+- src/debug/dungeon_test_start.gd:377 _arg_views
+- src/debug/dungeon_test_start.gd:389 _pour_now
+- src/debug/dungeon_test_start.gd:401 _free_cam
 
 ## src/debug/dungeoncam.gd (107 lines) — Camera check (F766, owner Nov 23): the dwarf stands with his back to a dungeon wall, then to cave rock, and th
 - src/debug/dungeoncam.gd:11 _ready
@@ -1729,7 +1788,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/debug/dwarf_studio.gd:538 _creature_shoot
 - src/debug/dwarf_studio.gd:617 _variety_shoot
 
-## src/debug/freeze_watch.gd (213 lines) — Writes slowdowns and freezes into the game's log, so a play session's log says what happened (owner, Nov 17:
+## src/debug/freeze_watch.gd (291 lines) — Writes slowdowns and freezes into the game's log, so a play session's log says what happened (owner, Nov 17:
 - src/debug/freeze_watch.gd:1 FreezeWatch
 - src/debug/freeze_watch.gd:39 open_player_file
 - src/debug/freeze_watch.gd:44 _say
@@ -1742,8 +1801,12 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/debug/freeze_watch.gd:117 _on_pre_draw
 - src/debug/freeze_watch.gd:150 _process
 - src/debug/freeze_watch.gd:170 _low_check
-- src/debug/freeze_watch.gd:200 _watch
-- src/debug/freeze_watch.gd:212 _clock
+- src/debug/freeze_watch.gd:214 _gpu_users
+- src/debug/freeze_watch.gd:222 _gpu_users_from
+- src/debug/freeze_watch.gd:231 _count_others
+- src/debug/freeze_watch.gd:257 _tally
+- src/debug/freeze_watch.gd:269 _watch
+- src/debug/freeze_watch.gd:290 _clock
 
 ## src/debug/gemcheck.gd (175 lines) — Gem check (Mac gem rebuild, Nov 20; docs/design/gems.md): in a real game, combine 3 Rough gems at a Gem Bench,
 - src/debug/gemcheck.gd:13 _ready
@@ -1934,31 +1997,37 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/debug/outpostcheck.gd:23 _run
 - src/debug/outpostcheck.gd:60 _teleport
 
-## src/debug/perfcheck.gd (885 lines) — Speed check: turns off the frame cap (vsync), stands in the first big cavern and measures
+## src/debug/perfcheck.gd (1200 lines) — Speed check: turns off the frame cap (vsync), stands in the first big cavern and measures
 - src/debug/perfcheck.gd:10 _ready
-- src/debug/perfcheck.gd:19 _wait
-- src/debug/perfcheck.gd:25 _measure
-- src/debug/perfcheck.gd:54 frame_stats
-- src/debug/perfcheck.gd:64 _line
-- src/debug/perfcheck.gd:70 _run
-- src/debug/perfcheck.gd:244 dungeon_room_spot
-- src/debug/perfcheck.gd:257 hall_spot
-- src/debug/perfcheck.gd:266 stamp_big_base
-- src/debug/perfcheck.gd:284 _base_why
-- src/debug/perfcheck.gd:356 _pipes
-- src/debug/perfcheck.gd:363 _shader_tour
-- src/debug/perfcheck.gd:410 _warmup
-- src/debug/perfcheck.gd:451 _Stamp
-- src/debug/perfcheck.gd:466 _hitch_start
-- src/debug/perfcheck.gd:499 _hitch_loop
-- src/debug/perfcheck.gd:523 _split_process
-- src/debug/perfcheck.gd:562 _lantern_modes
-- src/debug/perfcheck.gd:585 _split_avg
-- src/debug/perfcheck.gd:651 _hitch_walk
-- src/debug/perfcheck.gd:675 _spawn_cost
-- src/debug/perfcheck.gd:732 _fight
-- src/debug/perfcheck.gd:789 _looks_cost
-- src/debug/perfcheck.gd:831 _hitches
+- src/debug/perfcheck.gd:20 _wait
+- src/debug/perfcheck.gd:26 _measure
+- src/debug/perfcheck.gd:55 frame_stats
+- src/debug/perfcheck.gd:65 _line
+- src/debug/perfcheck.gd:71 _run
+- src/debug/perfcheck.gd:266 dungeon_room_spot
+- src/debug/perfcheck.gd:279 _pick_dungeon
+- src/debug/perfcheck.gd:290 hall_spot
+- src/debug/perfcheck.gd:299 stamp_big_base
+- src/debug/perfcheck.gd:317 _base_why
+- src/debug/perfcheck.gd:389 _pipes
+- src/debug/perfcheck.gd:396 _shader_tour
+- src/debug/perfcheck.gd:443 _warmup
+- src/debug/perfcheck.gd:484 _Stamp
+- src/debug/perfcheck.gd:508 _tw_scan
+- src/debug/perfcheck.gd:515 _tw_step_all
+- src/debug/perfcheck.gd:589 _hitch_start
+- src/debug/perfcheck.gd:654 _hitch_loop
+- src/debug/perfcheck.gd:709 _split_process
+- src/debug/perfcheck.gd:750 _lantern_modes
+- src/debug/perfcheck.gd:773 _tri_census
+- src/debug/perfcheck.gd:837 _split_avg
+- src/debug/perfcheck.gd:905 _room_tour
+- src/debug/perfcheck.gd:930 _hitch_walk
+- src/debug/perfcheck.gd:954 _spawn_cost
+- src/debug/perfcheck.gd:1011 _fight
+- src/debug/perfcheck.gd:1068 _looks_cost
+- src/debug/perfcheck.gd:1110 _hitches
+- src/debug/perfcheck.gd:1169 _spot_tour
 
 ## src/debug/photo.gd (370 lines) — Steam photographer (Nov 30): rides along with a start robot and shoots store pictures, no HUD, a bit brighter.
 - src/debug/photo.gd:22 _ready
@@ -2019,6 +2088,10 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/debug/savecheck.gd:18 _wait
 - src/debug/savecheck.gd:22 _run
 
+## src/debug/scroll_show.gd (43 lines) — F1130: shows the 5 ways a king's page can open (ScrollReveal.STYLES), one after another, then quits. Dev only:
+- src/debug/scroll_show.gd:14 _initialize
+- src/debug/scroll_show.gd:35 _run
+
 ## src/debug/shaftcheck.gd (110 lines) — Robot (Nov 29, F983): pictures inside a few old mineshafts (looking down the tunnel at the timber), then stand
 - src/debug/shaftcheck.gd:11 _ready
 - src/debug/shaftcheck.gd:21 _wait
@@ -2054,6 +2127,11 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/debug/steamshots.gd:112 _floor
 - src/debug/steamshots.gd:116 _mesh_around
 - src/debug/steamshots.gd:123 _shoot
+
+## src/debug/stuncheck.gd (65 lines) — Robot (F1133, dwarf stun): fills your stun meter to 85% (the warning: throbbing circle, hazy edges, ringing),
+- src/debug/stuncheck.gd:11 _ready
+- src/debug/stuncheck.gd:19 _photo
+- src/debug/stuncheck.gd:27 _run
 
 ## src/debug/tower_walk.gd (179 lines) — Robot (Nov 23, F783/F781/F803): walks the REAL dwarf (its own body, its own camera) over every flight of stair
 - src/debug/tower_walk.gd:17 run
@@ -2168,23 +2246,23 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/items/item_weights.gd:143 for_player
 - src/items/item_weights.gd:150 pretty
 
-## src/items/items.gd (340 lines) — The list of every item in the game, and what it is.
+## src/items/items.gd (343 lines) — The list of every item in the game, and what it is.
 - src/items/items.gd:1 Items
-- src/items/items.gd:244 _data
-- src/items/items.gd:270 exists
-- src/items/items.gd:274 info
-- src/items/items.gd:278 stack_size
-- src/items/items.gd:282 display_name
-- src/items/items.gd:286 color
-- src/items/items.gd:290 short_label
-- src/items/items.gd:300 icon
-- src/items/items.gd:309 kind
-- src/items/items.gd:314 dig_power
-- src/items/items.gd:319 tier
-- src/items/items.gd:325 boost
-- src/items/items.gd:330 rank
-- src/items/items.gd:335 fuel_seconds
-- src/items/items.gd:339 ids
+- src/items/items.gd:246 _data
+- src/items/items.gd:273 exists
+- src/items/items.gd:277 info
+- src/items/items.gd:281 stack_size
+- src/items/items.gd:285 display_name
+- src/items/items.gd:289 color
+- src/items/items.gd:293 short_label
+- src/items/items.gd:303 icon
+- src/items/items.gd:312 kind
+- src/items/items.gd:317 dig_power
+- src/items/items.gd:322 tier
+- src/items/items.gd:328 boost
+- src/items/items.gd:333 rank
+- src/items/items.gd:338 fuel_seconds
+- src/items/items.gd:342 ids
 
 ## src/items/recipes.gd (358 lines) — Every recipe (progression doc sections 1.6, 3.2, 4, 5.4, 6, 10.2).
 - src/items/recipes.gd:1 Recipes
@@ -2256,341 +2334,373 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/items/upgrades.gd:57 material_for
 - src/items/upgrades.gd:75 next_cost
 
-## src/main.gd (1460 lines) — Starts a game: makes the cave, the glow, the referee, the dwarf(s) and the screen.
+## src/main.gd (1466 lines) — Starts a game: makes the cave, the glow, the referee, the dwarf(s) and the screen.
 - src/main.gd:60 _ready
-- src/main.gd:394 _on_defended
-- src/main.gd:404 _start_ruin_test
-- src/main.gd:414 _show_menu
-- src/main.gd:543 _with_loading
-- src/main.gd:581 _prefetch
-- src/main.gd:591 _new_world
-- src/main.gd:599 pause_action
-- src/main.gd:623 _close_menu
-- src/main.gd:631 start_game
-- src/main.gd:938 _spawn_dwarf
-- src/main.gd:979 _spawn_spot
-- src/main.gd:993 player_name
-- src/main.gd:998 _free_slot
-- src/main.gd:1005 _on_peer_connected
-- src/main.gd:1015 _send_hello
-- src/main.gd:1020 _hello
-- src/main.gd:1026 _admit
-- src/main.gd:1055 _on_peer_disconnected
-- src/main.gd:1072 _on_server_disconnected
-- src/main.gd:1080 _on_connection_failed
-- src/main.gd:1089 _welcome
-- src/main.gd:1100 _player_joined
-- src/main.gd:1111 _make_environment
-- src/main.gd:1117 _process
-- src/main.gd:1194 saves_world
-- src/main.gd:1199 save_now
-- src/main.gd:1214 _notification
-- src/main.gd:1233 menu_wants_cursor
-- src/main.gd:1239 _turn_with_e
-- src/main.gd:1255 _unhandled_input
-- src/main.gd:1446 _set_bag
-- src/main.gd:1451 take_screenshot
-- src/main.gd:1459 is_ready_to_play
+- src/main.gd:402 _on_defended
+- src/main.gd:412 _start_ruin_test
+- src/main.gd:422 _show_menu
+- src/main.gd:551 _with_loading
+- src/main.gd:571 _prefetch
+- src/main.gd:581 _new_world
+- src/main.gd:589 pause_action
+- src/main.gd:613 _close_menu
+- src/main.gd:621 start_game
+- src/main.gd:939 _spawn_dwarf
+- src/main.gd:980 _spawn_spot
+- src/main.gd:994 player_name
+- src/main.gd:999 _free_slot
+- src/main.gd:1006 _on_peer_connected
+- src/main.gd:1016 _send_hello
+- src/main.gd:1021 _hello
+- src/main.gd:1027 _admit
+- src/main.gd:1056 _on_peer_disconnected
+- src/main.gd:1073 _on_server_disconnected
+- src/main.gd:1081 _on_connection_failed
+- src/main.gd:1090 _welcome
+- src/main.gd:1101 _player_joined
+- src/main.gd:1112 _make_environment
+- src/main.gd:1118 _process
+- src/main.gd:1196 saves_world
+- src/main.gd:1201 save_now
+- src/main.gd:1216 _notification
+- src/main.gd:1235 menu_wants_cursor
+- src/main.gd:1241 _turn_with_e
+- src/main.gd:1257 _unhandled_input
+- src/main.gd:1452 _set_bag
+- src/main.gd:1457 take_screenshot
+- src/main.gd:1465 is_ready_to_play
 
-## src/music.gd (178 lines) — The game's music (owner's picks, Nov 25): calm solo tracks while exploring, darker ones in caves and dungeons,
+## src/music.gd (181 lines) — The game's music (owner's picks, Nov 25): calm solo tracks while exploring, darker ones in caves and dungeons,
 - src/music.gd:1 Music
-- src/music.gd:44 stream
-- src/music.gd:50 state_for
-- src/music.gd:59 hold_time
-- src/music.gd:68 fade_db
-- src/music.gd:72 ruin_stinger
-- src/music.gd:76 _ready
-- src/music.gd:87 play_stinger
-- src/music.gd:97 _process
-- src/music.gd:123 _left
-- src/music.gd:130 _look
-- src/music.gd:150 _in_cave
-- src/music.gd:162 _play
+- src/music.gd:45 stream
+- src/music.gd:51 state_for
+- src/music.gd:60 hold_time
+- src/music.gd:69 fade_db
+- src/music.gd:73 ruin_stinger
+- src/music.gd:77 _ready
+- src/music.gd:88 play_stinger
+- src/music.gd:98 _process
+- src/music.gd:126 _left
+- src/music.gd:133 _look
+- src/music.gd:153 _in_cave
+- src/music.gd:165 _play
 
-## src/net/game_authority.gd (3994 lines) — The referee. Every action that changes the shared world goes through here:
+## src/net/game_authority.gd (4390 lines) — The referee. Every action that changes the shared world goes through here:
 - src/net/game_authority.gd:1 GameAuthority
-- src/net/game_authority.gd:110 PlayerState
-- src/net/game_authority.gd:206 _enter_tree
-- src/net/game_authority.gd:210 _ready
-- src/net/game_authority.gd:228 _exit_tree
-- src/net/game_authority.gd:233 is_host
-- src/net/game_authority.gd:237 local_peer_id
-- src/net/game_authority.gd:248 add_player
-- src/net/game_authority.gd:264 remove_player
-- src/net/game_authority.gd:268 get_player
-- src/net/game_authority.gd:272 _process
-- src/net/game_authority.gd:333 ask_select_slot
-- src/net/game_authority.gd:348 ask_hit
-- src/net/game_authority.gd:357 ask_hit_boulder
-- src/net/game_authority.gd:365 _rpc_hit_boulder
-- src/net/game_authority.gd:370 request_hit_boulder
-- src/net/game_authority.gd:406 ask_hit_column
-- src/net/game_authority.gd:414 _rpc_hit_column
-- src/net/game_authority.gd:419 request_hit_column
-- src/net/game_authority.gd:454 smash_boulder
-- src/net/game_authority.gd:473 smash_column
-- src/net/game_authority.gd:494 _ev_column
-- src/net/game_authority.gd:500 _ev_boulder
-- src/net/game_authority.gd:506 _tick_boulders
-- src/net/game_authority.gd:519 ask_chop_pillar
-- src/net/game_authority.gd:527 _rpc_chop_pillar
-- src/net/game_authority.gd:533 onyx_wood
-- src/net/game_authority.gd:539 request_chop_pillar
-- src/net/game_authority.gd:588 ask_chop_grove
-- src/net/game_authority.gd:596 _rpc_chop_grove
-- src/net/game_authority.gd:601 request_chop_grove
-- src/net/game_authority.gd:630 _ev_grove_used
-- src/net/game_authority.gd:637 _ev_grove_back
-- src/net/game_authority.gd:644 _ev_tree_used
-- src/net/game_authority.gd:655 _plant_seed
-- src/net/game_authority.gd:681 _ev_planted
-- src/net/game_authority.gd:687 _tick_trees
-- src/net/game_authority.gd:712 _ev_regrow
-- src/net/game_authority.gd:720 _ev_grow
-- src/net/game_authority.gd:727 ask_break_hanging
-- src/net/game_authority.gd:735 _rpc_break_hanging
-- src/net/game_authority.gd:740 request_break_hanging
-- src/net/game_authority.gd:764 _ev_break_hanging
-- src/net/game_authority.gd:782 ask_pick_plant
-- src/net/game_authority.gd:790 _rpc_pick_plant
-- src/net/game_authority.gd:795 request_pick_plant
-- src/net/game_authority.gd:805 ask_harvest
-- src/net/game_authority.gd:813 ask_use
-- src/net/game_authority.gd:821 ask_body_xp
-- src/net/game_authority.gd:829 ask_ability
-- src/net/game_authority.gd:837 ask_set_ability_key
-- src/net/game_authority.gd:845 ask_respec
-- src/net/game_authority.gd:852 ask_buy_perk
-- src/net/game_authority.gd:860 ask_poi
-- src/net/game_authority.gd:868 ask_socket
-- src/net/game_authority.gd:875 ask_unsocket
-- src/net/game_authority.gd:883 _rpc_socket
-- src/net/game_authority.gd:889 _rpc_unsocket
-- src/net/game_authority.gd:895 ask_combine
-- src/net/game_authority.gd:903 _rpc_combine
-- src/net/game_authority.gd:908 request_combine
-- src/net/game_authority.gd:931 _near_kind
-- src/net/game_authority.gd:939 request_socket
-- src/net/game_authority.gd:959 request_unsocket
-- src/net/game_authority.gd:985 taught_recipes
-- src/net/game_authority.gd:993 _ev_learned_blueprint
-- src/net/game_authority.gd:1000 _ev_ruin_rebuilt
-- src/net/game_authority.gd:1006 _ev_stinger
-- src/net/game_authority.gd:1013 _ev_learned
-- src/net/game_authority.gd:1020 give_stamina
-- src/net/game_authority.gd:1032 _rpc_stamina
-- src/net/game_authority.gd:1038 heal
-- src/net/game_authority.gd:1053 _rpc_heal
-- src/net/game_authority.gd:1059 ask_pickup_station
-- src/net/game_authority.gd:1067 _rpc_pickup_station
-- src/net/game_authority.gd:1072 request_pickup_station
-- src/net/game_authority.gd:1089 _ev_remove_station
-- src/net/game_authority.gd:1110 slot_of
-- src/net/game_authority.gd:1118 peer_of_slot
-- src/net/game_authority.gd:1125 slot_name
-- src/net/game_authority.gd:1130 bed_wake_spot
-- src/net/game_authority.gd:1140 bed_label
-- src/net/game_authority.gd:1150 set_bed
-- src/net/game_authority.gd:1163 ask_claim_bed
-- src/net/game_authority.gd:1171 _rpc_claim_bed
-- src/net/game_authority.gd:1177 request_claim_bed
-- src/net/game_authority.gd:1199 bed_gone
-- src/net/game_authority.gd:1215 _ev_bed_owner
-- src/net/game_authority.gd:1222 ask_carve
-- src/net/game_authority.gd:1229 ask_craft
-- src/net/game_authority.gd:1236 ask_pickup
-- src/net/game_authority.gd:1243 ask_refill
-- src/net/game_authority.gd:1251 ask_upgrade
-- src/net/game_authority.gd:1259 _rpc_upgrade
-- src/net/game_authority.gd:1265 request_upgrade
-- src/net/game_authority.gd:1296 ask_repair
-- src/net/game_authority.gd:1304 _rpc_repair
-- src/net/game_authority.gd:1310 request_repair
-- src/net/game_authority.gd:1333 ask_repair_all
-- src/net/game_authority.gd:1341 _rpc_repair_all
-- src/net/game_authority.gd:1347 request_repair_all
-- src/net/game_authority.gd:1369 thrifty_skips
-- src/net/game_authority.gd:1382 wear_slot
-- src/net/game_authority.gd:1396 ask_swap
-- src/net/game_authority.gd:1405 _rpc_select_slot
-- src/net/game_authority.gd:1411 _rpc_hit
-- src/net/game_authority.gd:1417 _rpc_harvest
-- src/net/game_authority.gd:1423 _rpc_use
-- src/net/game_authority.gd:1430 _rpc_body_xp
-- src/net/game_authority.gd:1436 _rpc_ability
-- src/net/game_authority.gd:1442 _rpc_set_ability_key
-- src/net/game_authority.gd:1448 _rpc_respec
-- src/net/game_authority.gd:1454 _rpc_low_health
-- src/net/game_authority.gd:1461 tell
-- src/net/game_authority.gd:1469 _rpc_tell
-- src/net/game_authority.gd:1478 send_cooldown
-- src/net/game_authority.gd:1486 _rpc_cooldown
-- src/net/game_authority.gd:1490 _cooldown_started
-- src/net/game_authority.gd:1495 cooldown_left
-- src/net/game_authority.gd:1504 send_effect
-- src/net/game_authority.gd:1515 _rpc_effect
-- src/net/game_authority.gd:1520 _rpc_buy_perk
-- src/net/game_authority.gd:1526 _rpc_poi
-- src/net/game_authority.gd:1532 _rpc_carve
-- src/net/game_authority.gd:1538 _rpc_craft
-- src/net/game_authority.gd:1544 _rpc_pickup
-- src/net/game_authority.gd:1550 _rpc_refill
-- src/net/game_authority.gd:1556 _rpc_swap
-- src/net/game_authority.gd:1563 request_select_slot
-- src/net/game_authority.gd:1573 ask_stow_lantern
-- src/net/game_authority.gd:1584 _rpc_stow_lantern
-- src/net/game_authority.gd:1589 request_stow_lantern
-- src/net/game_authority.gd:1596 ask_draw_weapon
-- src/net/game_authority.gd:1607 _rpc_draw_weapon
-- src/net/game_authority.gd:1612 request_draw_weapon
-- src/net/game_authority.gd:1625 ask_equip
-- src/net/game_authority.gd:1641 ask_equip_move
-- src/net/game_authority.gd:1658 _queue_equip
-- src/net/game_authority.gd:1669 _job_valid
-- src/net/game_authority.gd:1677 tick_equip
-- src/net/game_authority.gd:1698 cancel_equip
-- src/net/game_authority.gd:1705 _send_equip
-- src/net/game_authority.gd:1716 _rpc_equip
-- src/net/game_authority.gd:1722 request_equip
-- src/net/game_authority.gd:1739 ask_throw
-- src/net/game_authority.gd:1747 _rpc_throw
-- src/net/game_authority.gd:1753 request_throw
-- src/net/game_authority.gd:1771 request_swap
-- src/net/game_authority.gd:1778 ask_split
-- src/net/game_authority.gd:1785 ask_quick_move
-- src/net/game_authority.gd:1793 _rpc_split
-- src/net/game_authority.gd:1799 _rpc_quick_move
-- src/net/game_authority.gd:1804 request_split
-- src/net/game_authority.gd:1810 request_quick_move
-- src/net/game_authority.gd:1818 request_hit
-- src/net/game_authority.gd:1829 ore_too_hard
-- src/net/game_authority.gd:1838 _break_plant_at
-- src/net/game_authority.gd:1854 _judge_hit
-- src/net/game_authority.gd:1921 _judge_level
-- src/net/game_authority.gd:1968 _raise_ground
-- src/net/game_authority.gd:1998 host_fill
-- src/net/game_authority.gd:2018 _dig_ramp
-- src/net/game_authority.gd:2054 request_harvest
-- src/net/game_authority.gd:2122 _read_page
-- src/net/game_authority.gd:2131 _learn_from_page
-- src/net/game_authority.gd:2170 ask_eat
-- src/net/game_authority.gd:2178 _rpc_eat
-- src/net/game_authority.gd:2183 request_eat
-- src/net/game_authority.gd:2193 ask_read
-- src/net/game_authority.gd:2201 _rpc_read
-- src/net/game_authority.gd:2206 request_read
-- src/net/game_authority.gd:2217 request_use
-- src/net/game_authority.gd:2309 ask_farm
-- src/net/game_authority.gd:2317 _rpc_farm
-- src/net/game_authority.gd:2324 request_farm
-- src/net/game_authority.gd:2358 _ev_farm
-- src/net/game_authority.gd:2366 ask_collect_water
-- src/net/game_authority.gd:2374 _rpc_collect_water
-- src/net/game_authority.gd:2381 request_collect_water
-- src/net/game_authority.gd:2404 _ev_water
-- src/net/game_authority.gd:2413 now
-- src/net/game_authority.gd:2417 add_boost
-- src/net/game_authority.gd:2424 boost_total
-- src/net/game_authority.gd:2433 damage_boost
-- src/net/game_authority.gd:2451 _ev_horn
-- src/net/game_authority.gd:2460 _ev_throw
-- src/net/game_authority.gd:2481 ask_train
-- src/net/game_authority.gd:2489 _rpc_train
-- src/net/game_authority.gd:2494 request_train
-- src/net/game_authority.gd:2507 _take_sip
-- src/net/game_authority.gd:2523 raw_food_hint
-- src/net/game_authority.gd:2527 _eat
-- src/net/game_authority.gd:2570 request_poi
-- src/net/game_authority.gd:2594 request_carve
-- src/net/game_authority.gd:2618 request_body_xp
-- src/net/game_authority.gd:2633 request_ability
-- src/net/game_authority.gd:2684 _war_horn
-- src/net/game_authority.gd:2692 brew_flight
-- src/net/game_authority.gd:2697 _ev_ability
-- src/net/game_authority.gd:2716 request_respec
-- src/net/game_authority.gd:2732 request_set_ability_key
-- src/net/game_authority.gd:2746 request_buy_perk
-- src/net/game_authority.gd:2766 craft_sound_name
-- src/net/game_authority.gd:2770 _craft_sound
-- src/net/game_authority.gd:2781 craft_sound_delay
-- src/net/game_authority.gd:2792 request_craft
-- src/net/game_authority.gd:2874 _pull_for_craft
-- src/net/game_authority.gd:2916 request_pickup
-- src/net/game_authority.gd:2948 request_refill
-- src/net/game_authority.gd:2978 spawn_start_items
-- src/net/game_authority.gd:2994 start_lantern_spot
-- src/net/game_authority.gd:3003 _host_dig
-- src/net/game_authority.gd:3021 _host_remove_glow
-- src/net/game_authority.gd:3032 ready_spot
-- src/net/game_authority.gd:3043 spawn_drop
-- src/net/game_authority.gd:3050 _tell_feedback
-- src/net/game_authority.gd:3057 _send_inventory
-- src/net/game_authority.gd:3065 host_world_digs
-- src/net/game_authority.gd:3088 _ev_world_digs
-- src/net/game_authority.gd:3099 _ev_dig
-- src/net/game_authority.gd:3107 _apply_pending_digs
-- src/net/game_authority.gd:3143 _queue_pending_dig
-- src/net/game_authority.gd:3150 _wait_try_one
-- src/net/game_authority.gd:3179 _wait_older_touching
-- src/net/game_authority.gd:3196 _wait_gather
-- src/net/game_authority.gd:3211 _wait_gather_box
-- src/net/game_authority.gd:3219 _wait_sweep_some
-- src/net/game_authority.gd:3229 _start_regrow
-- src/net/game_authority.gd:3236 _root_regrow_mult
-- src/net/game_authority.gd:3241 _tick_regrow
-- src/net/game_authority.gd:3280 _ev_restore_glow
-- src/net/game_authority.gd:3287 _ev_restore_strands
-- src/net/game_authority.gd:3297 _ev_restore_plant
-- src/net/game_authority.gd:3304 _ev_break_plant
-- src/net/game_authority.gd:3310 _ev_remove_glow
-- src/net/game_authority.gd:3316 _ev_spot_chops
-- src/net/game_authority.gd:3322 wall_spot
-- src/net/game_authority.gd:3330 _ev_place_station
-- src/net/game_authority.gd:3343 _ev_spawn_drop
-- src/net/game_authority.gd:3361 _ev_remove_drop
-- src/net/game_authority.gd:3370 _ev_drop_count
-- src/net/game_authority.gd:3379 _rpc_feedback
-- src/net/game_authority.gd:3384 _rpc_inventory
-- src/net/game_authority.gd:3392 _ev_state
-- src/net/game_authority.gd:3408 _ev_slab
-- src/net/game_authority.gd:3413 rune_biome_at
-- src/net/game_authority.gd:3417 _seed_fungal_loot
-- src/net/game_authority.gd:3438 seed_poi_loot
-- src/net/game_authority.gd:3472 _rpc_consumed
-- src/net/game_authority.gd:3481 _rpc_progress
-- src/net/game_authority.gd:3488 _rpc_refilled
-- src/net/game_authority.gd:3493 _rpc_fuel
-- src/net/game_authority.gd:3503 snapshot
-- src/net/game_authority.gd:3527 load_snapshot
-- src/net/game_authority.gd:3628 _pay_hit
-- src/net/game_authority.gd:3636 _give_dig_drops
-- src/net/game_authority.gd:3668 ask_died
-- src/net/game_authority.gd:3676 _rpc_died
-- src/net/game_authority.gd:3683 request_died
-- src/net/game_authority.gd:3712 _banner_guard
-- src/net/game_authority.gd:3722 _death_skill_loss
-- src/net/game_authority.gd:3734 _track_safe_spots
-- src/net/game_authority.gd:3760 grave_spot
-- src/net/game_authority.gd:3772 _bond_of_the_clan
-- src/net/game_authority.gd:3786 _rpc_respawn
-- src/net/game_authority.gd:3790 _respawn_here
-- src/net/game_authority.gd:3805 hurt
-- src/net/game_authority.gd:3816 _rpc_hurt
-- src/net/game_authority.gd:3822 _take_hurt
-- src/net/game_authority.gd:3832 set_friendly_fire
-- src/net/game_authority.gd:3838 friendly_fire
-- src/net/game_authority.gd:3843 give_xp
-- src/net/game_authority.gd:3864 _check_landmarks
-- src/net/game_authority.gd:3882 _first_tower_point
-- src/net/game_authority.gd:3895 _peer_of
-- src/net/game_authority.gd:3906 _tick_vitals
-- src/net/game_authority.gd:3961 station_near
-- src/net/game_authority.gd:3972 pack_fill
-- src/net/game_authority.gd:3976 pack_dig
-- src/net/game_authority.gd:3981 unpack_dig
-- src/net/game_authority.gd:3985 drop_count
-- src/net/game_authority.gd:3989 pending_dig_count
-- src/net/game_authority.gd:3993 _chest
+- src/net/game_authority.gd:112 PlayerState
+- src/net/game_authority.gd:208 _enter_tree
+- src/net/game_authority.gd:212 _ready
+- src/net/game_authority.gd:230 _exit_tree
+- src/net/game_authority.gd:235 is_host
+- src/net/game_authority.gd:239 local_peer_id
+- src/net/game_authority.gd:254 add_player
+- src/net/game_authority.gd:274 remove_player
+- src/net/game_authority.gd:278 get_player
+- src/net/game_authority.gd:282 _process
+- src/net/game_authority.gd:347 ask_select_slot
+- src/net/game_authority.gd:362 ask_hit
+- src/net/game_authority.gd:371 ask_hit_boulder
+- src/net/game_authority.gd:379 _rpc_hit_boulder
+- src/net/game_authority.gd:384 request_hit_boulder
+- src/net/game_authority.gd:420 ask_hit_column
+- src/net/game_authority.gd:428 _rpc_hit_column
+- src/net/game_authority.gd:433 request_hit_column
+- src/net/game_authority.gd:468 smash_boulder
+- src/net/game_authority.gd:487 smash_column
+- src/net/game_authority.gd:508 _ev_column
+- src/net/game_authority.gd:514 _ev_boulder
+- src/net/game_authority.gd:520 _tick_boulders
+- src/net/game_authority.gd:533 ask_chop_pillar
+- src/net/game_authority.gd:541 _rpc_chop_pillar
+- src/net/game_authority.gd:547 onyx_wood
+- src/net/game_authority.gd:553 request_chop_pillar
+- src/net/game_authority.gd:602 ask_chop_grove
+- src/net/game_authority.gd:610 _rpc_chop_grove
+- src/net/game_authority.gd:615 request_chop_grove
+- src/net/game_authority.gd:644 _ev_grove_used
+- src/net/game_authority.gd:651 _ev_grove_back
+- src/net/game_authority.gd:658 _ev_tree_used
+- src/net/game_authority.gd:669 _plant_seed
+- src/net/game_authority.gd:695 _ev_planted
+- src/net/game_authority.gd:701 _tick_trees
+- src/net/game_authority.gd:726 _ev_regrow
+- src/net/game_authority.gd:734 _ev_grow
+- src/net/game_authority.gd:741 ask_break_hanging
+- src/net/game_authority.gd:749 _rpc_break_hanging
+- src/net/game_authority.gd:754 request_break_hanging
+- src/net/game_authority.gd:778 _ev_break_hanging
+- src/net/game_authority.gd:796 ask_pick_plant
+- src/net/game_authority.gd:804 _rpc_pick_plant
+- src/net/game_authority.gd:809 request_pick_plant
+- src/net/game_authority.gd:819 ask_harvest
+- src/net/game_authority.gd:827 ask_use
+- src/net/game_authority.gd:835 ask_body_xp
+- src/net/game_authority.gd:843 ask_ability
+- src/net/game_authority.gd:851 ask_set_ability_key
+- src/net/game_authority.gd:859 ask_respec
+- src/net/game_authority.gd:866 ask_buy_perk
+- src/net/game_authority.gd:874 ask_poi
+- src/net/game_authority.gd:882 ask_socket
+- src/net/game_authority.gd:889 ask_unsocket
+- src/net/game_authority.gd:897 _rpc_socket
+- src/net/game_authority.gd:903 _rpc_unsocket
+- src/net/game_authority.gd:909 ask_combine
+- src/net/game_authority.gd:917 _rpc_combine
+- src/net/game_authority.gd:922 request_combine
+- src/net/game_authority.gd:954 ask_homing_stone
+- src/net/game_authority.gd:962 _rpc_homing_stone
+- src/net/game_authority.gd:968 homing_gems
+- src/net/game_authority.gd:983 request_homing_stone
+- src/net/game_authority.gd:1002 request_homing
+- src/net/game_authority.gd:1014 ask_homing_cancel
+- src/net/game_authority.gd:1022 _rpc_homing_cancel
+- src/net/game_authority.gd:1027 _cancel_homing
+- src/net/game_authority.gd:1036 _tick_homing
+- src/net/game_authority.gd:1060 home_of
+- src/net/game_authority.gd:1065 _rpc_go_home
+- src/net/game_authority.gd:1069 _go_home_here
+- src/net/game_authority.gd:1081 _ev_homing
+- src/net/game_authority.gd:1092 _near_kind
+- src/net/game_authority.gd:1100 request_socket
+- src/net/game_authority.gd:1120 request_unsocket
+- src/net/game_authority.gd:1146 taught_recipes
+- src/net/game_authority.gd:1154 _ev_learned_blueprint
+- src/net/game_authority.gd:1161 _ev_ruin_rebuilt
+- src/net/game_authority.gd:1167 _ev_stinger
+- src/net/game_authority.gd:1174 _ev_learned
+- src/net/game_authority.gd:1181 give_stamina
+- src/net/game_authority.gd:1193 _rpc_stamina
+- src/net/game_authority.gd:1199 heal
+- src/net/game_authority.gd:1214 _rpc_heal
+- src/net/game_authority.gd:1220 ask_pickup_station
+- src/net/game_authority.gd:1228 _rpc_pickup_station
+- src/net/game_authority.gd:1233 request_pickup_station
+- src/net/game_authority.gd:1250 _ev_remove_station
+- src/net/game_authority.gd:1271 slot_of
+- src/net/game_authority.gd:1279 peer_of_slot
+- src/net/game_authority.gd:1286 slot_name
+- src/net/game_authority.gd:1291 bed_wake_spot
+- src/net/game_authority.gd:1301 bed_label
+- src/net/game_authority.gd:1311 set_bed
+- src/net/game_authority.gd:1324 ask_claim_bed
+- src/net/game_authority.gd:1332 _rpc_claim_bed
+- src/net/game_authority.gd:1338 request_claim_bed
+- src/net/game_authority.gd:1360 bed_gone
+- src/net/game_authority.gd:1376 _ev_bed_owner
+- src/net/game_authority.gd:1383 ask_carve
+- src/net/game_authority.gd:1390 ask_craft
+- src/net/game_authority.gd:1397 ask_pickup
+- src/net/game_authority.gd:1404 ask_refill
+- src/net/game_authority.gd:1412 ask_upgrade
+- src/net/game_authority.gd:1420 _rpc_upgrade
+- src/net/game_authority.gd:1426 request_upgrade
+- src/net/game_authority.gd:1457 ask_repair
+- src/net/game_authority.gd:1465 _rpc_repair
+- src/net/game_authority.gd:1471 request_repair
+- src/net/game_authority.gd:1494 ask_repair_all
+- src/net/game_authority.gd:1502 _rpc_repair_all
+- src/net/game_authority.gd:1508 request_repair_all
+- src/net/game_authority.gd:1530 thrifty_skips
+- src/net/game_authority.gd:1543 wear_slot
+- src/net/game_authority.gd:1557 ask_swap
+- src/net/game_authority.gd:1566 _rpc_select_slot
+- src/net/game_authority.gd:1572 _rpc_hit
+- src/net/game_authority.gd:1578 _rpc_harvest
+- src/net/game_authority.gd:1584 _rpc_use
+- src/net/game_authority.gd:1591 _rpc_body_xp
+- src/net/game_authority.gd:1597 _rpc_ability
+- src/net/game_authority.gd:1603 _rpc_set_ability_key
+- src/net/game_authority.gd:1609 _rpc_respec
+- src/net/game_authority.gd:1615 _rpc_low_health
+- src/net/game_authority.gd:1622 tell
+- src/net/game_authority.gd:1630 _rpc_tell
+- src/net/game_authority.gd:1639 send_cooldown
+- src/net/game_authority.gd:1647 _rpc_cooldown
+- src/net/game_authority.gd:1651 _cooldown_started
+- src/net/game_authority.gd:1656 cooldown_left
+- src/net/game_authority.gd:1665 send_effect
+- src/net/game_authority.gd:1676 _rpc_effect
+- src/net/game_authority.gd:1681 _rpc_buy_perk
+- src/net/game_authority.gd:1687 _rpc_poi
+- src/net/game_authority.gd:1693 _rpc_carve
+- src/net/game_authority.gd:1699 _rpc_craft
+- src/net/game_authority.gd:1705 _rpc_pickup
+- src/net/game_authority.gd:1711 _rpc_refill
+- src/net/game_authority.gd:1717 _rpc_swap
+- src/net/game_authority.gd:1724 request_select_slot
+- src/net/game_authority.gd:1734 ask_stow_lantern
+- src/net/game_authority.gd:1745 _rpc_stow_lantern
+- src/net/game_authority.gd:1750 request_stow_lantern
+- src/net/game_authority.gd:1757 ask_draw_weapon
+- src/net/game_authority.gd:1768 _rpc_draw_weapon
+- src/net/game_authority.gd:1773 request_draw_weapon
+- src/net/game_authority.gd:1786 ask_equip
+- src/net/game_authority.gd:1802 ask_equip_move
+- src/net/game_authority.gd:1819 _queue_equip
+- src/net/game_authority.gd:1830 _job_valid
+- src/net/game_authority.gd:1838 tick_equip
+- src/net/game_authority.gd:1859 cancel_equip
+- src/net/game_authority.gd:1866 _send_equip
+- src/net/game_authority.gd:1877 _rpc_equip
+- src/net/game_authority.gd:1883 request_equip
+- src/net/game_authority.gd:1900 ask_throw
+- src/net/game_authority.gd:1908 _rpc_throw
+- src/net/game_authority.gd:1914 request_throw
+- src/net/game_authority.gd:1932 request_swap
+- src/net/game_authority.gd:1939 ask_split
+- src/net/game_authority.gd:1946 ask_quick_move
+- src/net/game_authority.gd:1954 _rpc_split
+- src/net/game_authority.gd:1960 _rpc_quick_move
+- src/net/game_authority.gd:1965 request_split
+- src/net/game_authority.gd:1971 request_quick_move
+- src/net/game_authority.gd:1979 request_hit
+- src/net/game_authority.gd:1990 ore_too_hard
+- src/net/game_authority.gd:1999 _break_plant_at
+- src/net/game_authority.gd:2015 _judge_hit
+- src/net/game_authority.gd:2079 _bulk_rock
+- src/net/game_authority.gd:2085 most_dug
+- src/net/game_authority.gd:2104 _judge_level
+- src/net/game_authority.gd:2151 _raise_ground
+- src/net/game_authority.gd:2181 host_fill
+- src/net/game_authority.gd:2201 _dig_ramp
+- src/net/game_authority.gd:2237 request_harvest
+- src/net/game_authority.gd:2305 _read_page
+- src/net/game_authority.gd:2314 _learn_from_page
+- src/net/game_authority.gd:2353 ask_eat
+- src/net/game_authority.gd:2361 _rpc_eat
+- src/net/game_authority.gd:2366 request_eat
+- src/net/game_authority.gd:2376 ask_read
+- src/net/game_authority.gd:2384 _rpc_read
+- src/net/game_authority.gd:2389 request_read
+- src/net/game_authority.gd:2400 request_use
+- src/net/game_authority.gd:2494 ask_farm
+- src/net/game_authority.gd:2502 _rpc_farm
+- src/net/game_authority.gd:2509 request_farm
+- src/net/game_authority.gd:2543 _ev_farm
+- src/net/game_authority.gd:2551 ask_collect_water
+- src/net/game_authority.gd:2559 _rpc_collect_water
+- src/net/game_authority.gd:2566 request_collect_water
+- src/net/game_authority.gd:2589 _ev_water
+- src/net/game_authority.gd:2598 now
+- src/net/game_authority.gd:2602 add_boost
+- src/net/game_authority.gd:2609 boost_total
+- src/net/game_authority.gd:2618 damage_boost
+- src/net/game_authority.gd:2636 _ev_horn
+- src/net/game_authority.gd:2645 _ev_throw
+- src/net/game_authority.gd:2666 ask_train
+- src/net/game_authority.gd:2674 _rpc_train
+- src/net/game_authority.gd:2679 request_train
+- src/net/game_authority.gd:2692 _take_sip
+- src/net/game_authority.gd:2708 raw_food_hint
+- src/net/game_authority.gd:2712 _eat
+- src/net/game_authority.gd:2755 request_poi
+- src/net/game_authority.gd:2779 request_carve
+- src/net/game_authority.gd:2803 request_body_xp
+- src/net/game_authority.gd:2818 request_ability
+- src/net/game_authority.gd:2869 _war_horn
+- src/net/game_authority.gd:2877 brew_flight
+- src/net/game_authority.gd:2882 _ev_ability
+- src/net/game_authority.gd:2901 request_respec
+- src/net/game_authority.gd:2917 request_set_ability_key
+- src/net/game_authority.gd:2931 request_buy_perk
+- src/net/game_authority.gd:2951 craft_sound_name
+- src/net/game_authority.gd:2955 _craft_sound
+- src/net/game_authority.gd:2966 craft_sound_delay
+- src/net/game_authority.gd:2977 request_craft
+- src/net/game_authority.gd:3059 _pull_for_craft
+- src/net/game_authority.gd:3101 request_pickup
+- src/net/game_authority.gd:3137 request_refill
+- src/net/game_authority.gd:3167 spawn_start_items
+- src/net/game_authority.gd:3183 start_lantern_spot
+- src/net/game_authority.gd:3192 _host_dig
+- src/net/game_authority.gd:3210 _host_remove_glow
+- src/net/game_authority.gd:3221 ready_spot
+- src/net/game_authority.gd:3232 spawn_drop
+- src/net/game_authority.gd:3239 _tell_feedback
+- src/net/game_authority.gd:3246 _send_inventory
+- src/net/game_authority.gd:3254 host_world_digs
+- src/net/game_authority.gd:3277 _ev_world_digs
+- src/net/game_authority.gd:3288 _ev_dig
+- src/net/game_authority.gd:3296 _apply_pending_digs
+- src/net/game_authority.gd:3332 _queue_pending_dig
+- src/net/game_authority.gd:3339 _wait_try_one
+- src/net/game_authority.gd:3368 _wait_older_touching
+- src/net/game_authority.gd:3385 _wait_gather
+- src/net/game_authority.gd:3400 _wait_gather_box
+- src/net/game_authority.gd:3408 _wait_sweep_some
+- src/net/game_authority.gd:3418 _start_regrow
+- src/net/game_authority.gd:3425 _root_regrow_mult
+- src/net/game_authority.gd:3430 _tick_regrow
+- src/net/game_authority.gd:3469 _ev_restore_glow
+- src/net/game_authority.gd:3476 _ev_restore_strands
+- src/net/game_authority.gd:3486 _ev_restore_plant
+- src/net/game_authority.gd:3493 _ev_break_plant
+- src/net/game_authority.gd:3499 _ev_remove_glow
+- src/net/game_authority.gd:3505 _ev_spot_chops
+- src/net/game_authority.gd:3511 wall_spot
+- src/net/game_authority.gd:3519 _ev_place_station
+- src/net/game_authority.gd:3532 _ev_spawn_drop
+- src/net/game_authority.gd:3550 _ev_remove_drop
+- src/net/game_authority.gd:3559 _ev_drop_count
+- src/net/game_authority.gd:3568 _rpc_feedback
+- src/net/game_authority.gd:3573 _rpc_inventory
+- src/net/game_authority.gd:3581 _ev_state
+- src/net/game_authority.gd:3597 _ev_slab
+- src/net/game_authority.gd:3602 rune_biome_at
+- src/net/game_authority.gd:3606 _seed_fungal_loot
+- src/net/game_authority.gd:3627 seed_poi_loot
+- src/net/game_authority.gd:3661 _rpc_consumed
+- src/net/game_authority.gd:3670 _rpc_progress
+- src/net/game_authority.gd:3677 _rpc_refilled
+- src/net/game_authority.gd:3682 _rpc_fuel
+- src/net/game_authority.gd:3692 snapshot
+- src/net/game_authority.gd:3716 load_snapshot
+- src/net/game_authority.gd:3817 _pay_hit
+- src/net/game_authority.gd:3825 _give_dig_drops
+- src/net/game_authority.gd:3857 ask_died
+- src/net/game_authority.gd:3865 _rpc_died
+- src/net/game_authority.gd:3872 request_died
+- src/net/game_authority.gd:3904 _banner_guard
+- src/net/game_authority.gd:3914 _death_skill_loss
+- src/net/game_authority.gd:3926 _track_safe_spots
+- src/net/game_authority.gd:3952 grave_spot
+- src/net/game_authority.gd:3964 _bond_of_the_clan
+- src/net/game_authority.gd:3978 _rpc_respawn
+- src/net/game_authority.gd:3982 _respawn_here
+- src/net/game_authority.gd:3997 hurt
+- src/net/game_authority.gd:4010 _rpc_hurt
+- src/net/game_authority.gd:4016 _take_hurt
+- src/net/game_authority.gd:4026 set_friendly_fire
+- src/net/game_authority.gd:4032 friendly_fire
+- src/net/game_authority.gd:4037 give_xp
+- src/net/game_authority.gd:4060 quest_start
+- src/net/game_authority.gd:4069 quest_reach
+- src/net/game_authority.gd:4085 quest_add_page
+- src/net/game_authority.gd:4095 ask_touch_kingdom_door
+- src/net/game_authority.gd:4103 _rpc_touch_kingdom_door
+- src/net/game_authority.gd:4109 request_touch_kingdom_door
+- src/net/game_authority.gd:4121 open_kingdom_door
+- src/net/game_authority.gd:4128 kingdom_door_open
+- src/net/game_authority.gd:4134 quest_boss_beaten
+- src/net/game_authority.gd:4159 quest_read_page
+- src/net/game_authority.gd:4191 _show_page
+- src/net/game_authority.gd:4199 _ev_page
+- src/net/game_authority.gd:4205 _quest_settle_owed
+- src/net/game_authority.gd:4222 _quest_next_dungeon
+- src/net/game_authority.gd:4237 dungeon_at
+- src/net/game_authority.gd:4246 _quest_send
+- src/net/game_authority.gd:4254 _ev_quest
+- src/net/game_authority.gd:4259 _check_landmarks
+- src/net/game_authority.gd:4278 _first_tower_point
+- src/net/game_authority.gd:4291 _peer_of
+- src/net/game_authority.gd:4302 _tick_vitals
+- src/net/game_authority.gd:4357 station_near
+- src/net/game_authority.gd:4368 pack_fill
+- src/net/game_authority.gd:4372 pack_dig
+- src/net/game_authority.gd:4377 unpack_dig
+- src/net/game_authority.gd:4381 drop_count
+- src/net/game_authority.gd:4385 pending_dig_count
+- src/net/game_authority.gd:4389 _chest
 
 ## src/net/session.gd (137 lines) — Session: connects friends together.
 - src/net/session.gd:1 Session
@@ -2605,6 +2715,12 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/net/session.gd:115 _on_lobby_joined
 - src/net/session.gd:129 _on_join_requested
 - src/net/session.gd:133 leave
+
+## src/player/body_floor.gd (107 lines) — F1133 (owner, Dec 2: "he still falls through the ground"): how low the dwarf's skin reaches in the pose he's i
+- src/player/body_floor.gd:1 BodyFloor
+- src/player/body_floor.gd:21 lowest
+- src/player/body_floor.gd:39 _points
+- src/player/body_floor.gd:103 _soft
 
 ## src/player/camera_fade.gd (267 lines) — F807 (owner, Nov 23, "best case"): a built piece between the camera and the dwarf turns see-through, so you
 - src/player/camera_fade.gd:1 CameraFade
@@ -2639,87 +2755,96 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/player/chunk_swarm.gd:81 _process
 - src/player/chunk_swarm.gd:107 _write
 
-## src/player/controls.gd (104 lines) — The game's buttons. Kept in one place so a settings menu (Step 7) can change them.
+## src/player/controls.gd (195 lines) — The game's buttons. Kept in one place so the Settings panel can change them (F759).
 - src/player/controls.gd:1 Controls
-- src/player/controls.gd:61 captured
-- src/player/controls.gd:66 set_captured
-- src/player/controls.gd:73 setup
-- src/player/controls.gd:95 key_name
-- src/player/controls.gd:100 _ensure
+- src/player/controls.gd:84 captured
+- src/player/controls.gd:89 set_captured
+- src/player/controls.gd:97 setup
+- src/player/controls.gd:117 codes
+- src/player/controls.gd:124 event_for
+- src/player/controls.gd:135 code_of
+- src/player/controls.gd:144 code_name
+- src/player/controls.gd:149 key_name
+- src/player/controls.gd:156 set_key
+- src/player/controls.gd:171 reset_keys
+- src/player/controls.gd:177 _remappable
+- src/player/controls.gd:181 _save
+- src/player/controls.gd:191 _ensure
 
-## src/player/dwarf.gd (1469 lines) — The dwarf: walking, running, jumping, the camera behind them, and swinging the pickaxe.
+## src/player/dwarf.gd (1502 lines) — The dwarf: walking, running, jumping, the camera behind them, and swinging the pickaxe.
 - src/player/dwarf.gd:1 Dwarf
 - src/player/dwarf.gd:85 _notification
-- src/player/dwarf.gd:130 _ready
-- src/player/dwarf.gd:167 set_respawn
-- src/player/dwarf.gd:171 _build_camera
-- src/player/dwarf.gd:198 build_lifts
-- src/player/dwarf.gd:206 _input
-- src/player/dwarf.gd:212 shift_is_really_up
-- src/player/dwarf.gd:226 _unhandled_input
-- src/player/dwarf.gd:291 set_dev_fly
-- src/player/dwarf.gd:298 _fly
-- src/player/dwarf.gd:310 _physics_process
-- src/player/dwarf.gd:517 _process
-- src/player/dwarf.gd:607 _sprint_turn
-- src/player/dwarf.gd:621 _place_camera
-- src/player/dwarf.gd:635 _hide_if_camera_inside
-- src/player/dwarf.gd:656 _jump_hang_guess
-- src/player/dwarf.gd:670 aim_far
-- src/player/dwarf.gd:686 aim
-- src/player/dwarf.gd:708 _piece_of
-- src/player/dwarf.gd:715 _aim_info
-- src/player/dwarf.gd:789 _on_swing_impact
-- src/player/dwarf.gd:875 is_small_thing
-- src/player/dwarf.gd:879 _slide_off_small_things
-- src/player/dwarf.gd:897 _try_step_up
-- src/player/dwarf.gd:935 on_steep_stairs
-- src/player/dwarf.gd:943 step_down_steepest
-- src/player/dwarf.gd:953 _try_step_down
-- src/player/dwarf.gd:967 _grounded
-- src/player/dwarf.gd:983 _footsteps
-- src/player/dwarf.gd:1007 _kick_dust
-- src/player/dwarf.gd:1016 floor_surface
-- src/player/dwarf.gd:1048 defense_state
-- src/player/dwarf.gd:1052 is_invulnerable
-- src/player/dwarf.gd:1056 guard_break
-- src/player/dwarf.gd:1066 _guard_fall
-- src/player/dwarf.gd:1091 slide_down
-- src/player/dwarf.gd:1097 sliding
-- src/player/dwarf.gd:1101 _slide_step
-- src/player/dwarf.gd:1123 hold_legs
-- src/player/dwarf.gd:1136 shove
-- src/player/dwarf.gd:1141 knock_down
-- src/player/dwarf.gd:1152 big_hit
-- src/player/dwarf.gd:1158 _net_big_hit
-- src/player/dwarf.gd:1179 got_parry
-- src/player/dwarf.gd:1184 add_shake
-- src/player/dwarf.gd:1192 kill_push
-- src/player/dwarf.gd:1197 _kill_push_step
-- src/player/dwarf.gd:1212 got_hurt
-- src/player/dwarf.gd:1223 hit_stop
-- src/player/dwarf.gd:1236 _ladder_here
-- src/player/dwarf.gd:1254 face_camera
-- src/player/dwarf.gd:1258 _holding_hammer
-- src/player/dwarf.gd:1265 _send_body_xp
-- src/player/dwarf.gd:1278 _update_carry
-- src/player/dwarf.gd:1288 is_overloaded
-- src/player/dwarf.gd:1292 _progress
-- src/player/dwarf.gd:1298 _vitals
-- src/player/dwarf.gd:1305 _can_swing
-- src/player/dwarf.gd:1316 _on_dig_feedback
-- src/player/dwarf.gd:1364 vine_in_aim
-- src/player/dwarf.gd:1376 sit_on
-- src/player/dwarf.gd:1385 stand_up
-- src/player/dwarf.gd:1396 _sit_step
-- src/player/dwarf.gd:1411 sitting
-- src/player/dwarf.gd:1416 _net_sit
-- src/player/dwarf.gd:1422 _online
-- src/player/dwarf.gd:1427 _net_pose
-- src/player/dwarf.gd:1433 _net_swing
-- src/player/dwarf.gd:1439 _net_look
-- src/player/dwarf.gd:1448 _worn_items
-- src/player/dwarf.gd:1468 _net_react
+- src/player/dwarf.gd:132 _ready
+- src/player/dwarf.gd:169 set_respawn
+- src/player/dwarf.gd:173 _build_camera
+- src/player/dwarf.gd:200 build_lifts
+- src/player/dwarf.gd:208 _input
+- src/player/dwarf.gd:214 shift_is_really_up
+- src/player/dwarf.gd:228 _unhandled_input
+- src/player/dwarf.gd:293 set_dev_fly
+- src/player/dwarf.gd:300 _fly
+- src/player/dwarf.gd:312 _physics_process
+- src/player/dwarf.gd:521 _process
+- src/player/dwarf.gd:617 _head_bob
+- src/player/dwarf.gd:627 _sprint_turn
+- src/player/dwarf.gd:641 _place_camera
+- src/player/dwarf.gd:655 _hide_if_camera_inside
+- src/player/dwarf.gd:676 _jump_hang_guess
+- src/player/dwarf.gd:690 aim_far
+- src/player/dwarf.gd:706 aim
+- src/player/dwarf.gd:728 _piece_of
+- src/player/dwarf.gd:735 _aim_info
+- src/player/dwarf.gd:813 _on_swing_impact
+- src/player/dwarf.gd:899 is_small_thing
+- src/player/dwarf.gd:903 _slide_off_small_things
+- src/player/dwarf.gd:921 _try_step_up
+- src/player/dwarf.gd:959 on_steep_stairs
+- src/player/dwarf.gd:967 step_down_steepest
+- src/player/dwarf.gd:977 _try_step_down
+- src/player/dwarf.gd:991 _grounded
+- src/player/dwarf.gd:1007 _footsteps
+- src/player/dwarf.gd:1031 _kick_dust
+- src/player/dwarf.gd:1040 floor_surface
+- src/player/dwarf.gd:1072 defense_state
+- src/player/dwarf.gd:1076 is_invulnerable
+- src/player/dwarf.gd:1080 guard_break
+- src/player/dwarf.gd:1090 _guard_fall
+- src/player/dwarf.gd:1115 slide_down
+- src/player/dwarf.gd:1121 sliding
+- src/player/dwarf.gd:1125 _slide_step
+- src/player/dwarf.gd:1147 hold_legs
+- src/player/dwarf.gd:1160 shove
+- src/player/dwarf.gd:1165 knock_down
+- src/player/dwarf.gd:1176 big_hit
+- src/player/dwarf.gd:1182 _net_big_hit
+- src/player/dwarf.gd:1203 got_parry
+- src/player/dwarf.gd:1208 add_shake
+- src/player/dwarf.gd:1219 kill_push
+- src/player/dwarf.gd:1224 _kill_push_step
+- src/player/dwarf.gd:1239 got_hurt
+- src/player/dwarf.gd:1250 hit_stop
+- src/player/dwarf.gd:1263 _ladder_here
+- src/player/dwarf.gd:1281 face_camera
+- src/player/dwarf.gd:1285 _holding_hammer
+- src/player/dwarf.gd:1292 _send_body_xp
+- src/player/dwarf.gd:1305 _update_carry
+- src/player/dwarf.gd:1315 is_overloaded
+- src/player/dwarf.gd:1319 _progress
+- src/player/dwarf.gd:1325 _vitals
+- src/player/dwarf.gd:1332 _can_swing
+- src/player/dwarf.gd:1343 _on_dig_feedback
+- src/player/dwarf.gd:1397 vine_in_aim
+- src/player/dwarf.gd:1409 sit_on
+- src/player/dwarf.gd:1418 stand_up
+- src/player/dwarf.gd:1429 _sit_step
+- src/player/dwarf.gd:1444 sitting
+- src/player/dwarf.gd:1449 _net_sit
+- src/player/dwarf.gd:1455 _online
+- src/player/dwarf.gd:1460 _net_pose
+- src/player/dwarf.gd:1466 _net_swing
+- src/player/dwarf.gd:1472 _net_look
+- src/player/dwarf.gd:1481 _worn_items
+- src/player/dwarf.gd:1501 _net_react
 
 ## src/player/dwarf_face.gd (40 lines) — (F737, owner Nov 29: "remembered for me") which of the 4 dwarf faces you play. The menu's "Your Dwarf" picker 
 - src/player/dwarf_face.gd:1 DwarfFace
@@ -2729,10 +2854,10 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/player/dwarf_face.gd:30 remember
 - src/player/dwarf_face.gd:38 portrait
 
-## src/player/dwarf_feel.gd (75 lines) — THE KNOBS: how the camera and the sprint feel (F469, F766, F775).
+## src/player/dwarf_feel.gd (79 lines) — THE KNOBS: how the camera and the sprint feel (F469, F766, F775).
 - src/player/dwarf_feel.gd:1 DwarfFeel
 
-## src/player/dwarf_fist.gd (1095 lines) — The dwarf's fists (owner, Nov 19: "the handle runs past his hand and his fingers stay open; he isn't really gr
+## src/player/dwarf_fist.gd (1118 lines) — The dwarf's fists (owner, Nov 19: "the handle runs past his hand and his fingers stay open; he isn't really gr
 - src/player/dwarf_fist.gd:1 DwarfFist
 - src/player/dwarf_fist.gd:96 setup
 - src/player/dwarf_fist.gd:121 _bend_axis
@@ -2745,25 +2870,27 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/player/dwarf_fist.gd:406 _reach_shoulder
 - src/player/dwarf_fist.gd:424 _lay_weapon
 - src/player/dwarf_fist.gd:448 _arms
-- src/player/dwarf_fist.gd:483 _fit_shapes
-- src/player/dwarf_fist.gd:549 _keep_out
-- src/player/dwarf_fist.gd:590 _within_reach
-- src/player/dwarf_fist.gd:618 _clearance
-- src/player/dwarf_fist.gd:673 _to_sk_turn
-- src/player/dwarf_fist.gd:680 _fist_to
-- src/player/dwarf_fist.gd:708 _turn_fist
-- src/player/dwarf_fist.gd:720 _one_aim
-- src/player/dwarf_fist.gd:743 _tip_dir
-- src/player/dwarf_fist.gd:768 _clear_head
-- src/player/dwarf_fist.gd:807 _blade_of
-- src/player/dwarf_fist.gd:853 _set_turn
-- src/player/dwarf_fist.gd:860 _reach
-- src/player/dwarf_fist.gd:896 _guard
-- src/player/dwarf_fist.gd:932 _wear_shield
-- src/player/dwarf_fist.gd:1000 _handle_of
-- src/player/dwarf_fist.gd:1038 _old_hold
-- src/player/dwarf_fist.gd:1052 _measure
-- src/player/dwarf_fist.gd:1063 _measure_side
+- src/player/dwarf_fist.gd:488 _fit_shapes
+- src/player/dwarf_fist.gd:496 _shape_key
+- src/player/dwarf_fist.gd:506 _fit_shapes_work
+- src/player/dwarf_fist.gd:572 _keep_out
+- src/player/dwarf_fist.gd:613 _within_reach
+- src/player/dwarf_fist.gd:641 _clearance
+- src/player/dwarf_fist.gd:696 _to_sk_turn
+- src/player/dwarf_fist.gd:703 _fist_to
+- src/player/dwarf_fist.gd:731 _turn_fist
+- src/player/dwarf_fist.gd:743 _one_aim
+- src/player/dwarf_fist.gd:766 _tip_dir
+- src/player/dwarf_fist.gd:791 _clear_head
+- src/player/dwarf_fist.gd:830 _blade_of
+- src/player/dwarf_fist.gd:876 _set_turn
+- src/player/dwarf_fist.gd:883 _reach
+- src/player/dwarf_fist.gd:919 _guard
+- src/player/dwarf_fist.gd:955 _wear_shield
+- src/player/dwarf_fist.gd:1023 _handle_of
+- src/player/dwarf_fist.gd:1061 _old_hold
+- src/player/dwarf_fist.gd:1075 _measure
+- src/player/dwarf_fist.gd:1086 _measure_side
 
 ## src/player/dwarf_great_swing.gd (129 lines) — How the dwarf holds and swings the great axe and the great maul (F389, owner's decision Nov 20: "use the Lampw
 - src/player/dwarf_great_swing.gd:1 DwarfGreatSwing
@@ -2776,7 +2903,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/player/dwarf_great_swing.gd:108 clip_time
 - src/player/dwarf_great_swing.gd:117 blend
 
-## src/player/dwarf_model.gd (493 lines) — The dwarf's body. Normally the real rigged, animated dwarf (DwarfRig, src/player/dwarf_rig.gd).
+## src/player/dwarf_model.gd (520 lines) — The dwarf's body. Normally the real rigged, animated dwarf (DwarfRig, src/player/dwarf_rig.gd).
 - src/player/dwarf_model.gd:1 DwarfModel
 - src/player/dwarf_model.gd:51 _ready
 - src/player/dwarf_model.gd:106 hip_point
@@ -2794,17 +2921,18 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/player/dwarf_model.gd:314 set_wear
 - src/player/dwarf_model.gd:321 set_shield
 - src/player/dwarf_model.gd:336 set_pose
-- src/player/dwarf_model.gd:346 react
-- src/player/dwarf_model.gd:383 _build_dwarf_rig
-- src/player/dwarf_model.gd:408 hurt_flash
-- src/player/dwarf_model.gd:431 _rest
-- src/player/dwarf_model.gd:438 _part
-- src/player/dwarf_model.gd:448 _mat
-- src/player/dwarf_model.gd:452 _cyl
-- src/player/dwarf_model.gd:462 _capsule
-- src/player/dwarf_model.gd:471 _sphere
-- src/player/dwarf_model.gd:480 _hemisphere
-- src/player/dwarf_model.gd:490 _box
+- src/player/dwarf_model.gd:348 react
+- src/player/dwarf_model.gd:400 _process
+- src/player/dwarf_model.gd:410 _build_dwarf_rig
+- src/player/dwarf_model.gd:435 hurt_flash
+- src/player/dwarf_model.gd:458 _rest
+- src/player/dwarf_model.gd:465 _part
+- src/player/dwarf_model.gd:475 _mat
+- src/player/dwarf_model.gd:479 _cyl
+- src/player/dwarf_model.gd:489 _capsule
+- src/player/dwarf_model.gd:498 _sphere
+- src/player/dwarf_model.gd:507 _hemisphere
+- src/player/dwarf_model.gd:517 _box
 
 ## src/player/dwarf_one_swing.gd (89 lines) — How the dwarf swings the sword and the mace (F389, owner Nov 20: "do the same for the sword and the mace", he 
 - src/player/dwarf_one_swing.gd:1 DwarfOneSwing
@@ -2830,15 +2958,16 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/player/dwarf_proportions.gd:350 _lowest_foot
 - src/player/dwarf_proportions.gd:363 _pose_global
 
-## src/player/dwarf_ragdoll.gd (172 lines) — Big hits (F237: mine cart, swinging boulder or anvil, spiked flail): the dwarf goes floppy like a rag doll,
+## src/player/dwarf_ragdoll.gd (200 lines) — Big hits (F237: mine cart, swinging boulder or anvil, spiked flail): the dwarf goes floppy like a rag doll,
 - src/player/dwarf_ragdoll.gd:1 DwarfRagdoll
-- src/player/dwarf_ragdoll.gd:44 _ready
-- src/player/dwarf_ragdoll.gd:49 down
-- src/player/dwarf_ragdoll.gd:54 start
-- src/player/dwarf_ragdoll.gd:124 _physics_process
-- src/player/dwarf_ragdoll.gd:155 _process_modification_with_delta
+- src/player/dwarf_ragdoll.gd:47 _ready
+- src/player/dwarf_ragdoll.gd:53 for_dead
+- src/player/dwarf_ragdoll.gd:70 down
+- src/player/dwarf_ragdoll.gd:75 start
+- src/player/dwarf_ragdoll.gd:146 _physics_process
+- src/player/dwarf_ragdoll.gd:183 _process_modification_with_delta
 
-## src/player/dwarf_rig.gd (1917 lines) — The real dwarf: a rigged, animated model built from free CC0 Quaternius packs
+## src/player/dwarf_rig.gd (1997 lines) — The real dwarf: a rigged, animated model built from free CC0 Quaternius packs
 - src/player/dwarf_rig.gd:1 DwarfRig
 - src/player/dwarf_rig.gd:28 _face_from_cmdline
 - src/player/dwarf_rig.gd:36 body_path
@@ -2847,68 +2976,72 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/player/dwarf_rig.gd:368 _wear_body
 - src/player/dwarf_rig.gd:436 _hide_skin_under_shirt
 - src/player/dwarf_rig.gd:531 _bind_to_skeleton
-- src/player/dwarf_rig.gd:552 _fit_colliders
-- src/player/dwarf_rig.gd:611 _add_swing_bones
-- src/player/dwarf_rig.gd:652 _hair_on_shirt
-- src/player/dwarf_rig.gd:696 _torso_mesh
-- src/player/dwarf_rig.gd:706 _add_springs
-- src/player/dwarf_rig.gd:719 dwarf_rest_poses
-- src/player/dwarf_rig.gd:733 _process
-- src/player/dwarf_rig.gd:755 lower_foot
-- src/player/dwarf_rig.gd:763 _watch_feet
-- src/player/dwarf_rig.gd:788 hold_turn
-- src/player/dwarf_rig.gd:817 _lift_roll
-- src/player/dwarf_rig.gd:828 _update_grip
-- src/player/dwarf_rig.gd:847 great_two_hands
-- src/player/dwarf_rig.gd:853 great_pose
-- src/player/dwarf_rig.gd:880 own_stance
-- src/player/dwarf_rig.gd:897 one_pose
-- src/player/dwarf_rig.gd:931 grip_transform
-- src/player/dwarf_rig.gd:940 shield_transform
-- src/player/dwarf_rig.gd:946 snap_grip
-- src/player/dwarf_rig.gd:955 set_climbing
-- src/player/dwarf_rig.gd:961 set_sitting
-- src/player/dwarf_rig.gd:967 set_hold
-- src/player/dwarf_rig.gd:983 set_motion
-- src/player/dwarf_rig.gd:1042 play_upper
-- src/player/dwarf_rig.gd:1047 stop_upper
-- src/player/dwarf_rig.gd:1053 play_full
-- src/player/dwarf_rig.gd:1063 set_swing_rate
-- src/player/dwarf_rig.gd:1078 ual_slow
-- src/player/dwarf_rig.gd:1082 attack_seconds
-- src/player/dwarf_rig.gd:1095 attack
-- src/player/dwarf_rig.gd:1105 stab
-- src/player/dwarf_rig.gd:1109 _play
-- src/player/dwarf_rig.gd:1140 _build_tree
-- src/player/dwarf_rig.gd:1234 _add_oneshot
-- src/player/dwarf_rig.gd:1251 _arm_filter
-- src/player/dwarf_rig.gd:1263 _roll_on
-- src/player/dwarf_rig.gd:1268 _upper_filter
-- src/player/dwarf_rig.gd:1279 _hand_socket
-- src/player/dwarf_rig.gd:1289 _borrow_meshes
-- src/player/dwarf_rig.gd:1305 set_wear
-- src/player/dwarf_rig.gd:1402 _wear_armor
-- src/player/dwarf_rig.gd:1460 _dull_shine
-- src/player/dwarf_rig.gd:1475 _wear_built_armor
-- src/player/dwarf_rig.gd:1503 _helmet_shape
-- src/player/dwarf_rig.gd:1527 _on_bone
-- src/player/dwarf_rig.gd:1538 _head_space
-- src/player/dwarf_rig.gd:1551 _piece
-- src/player/dwarf_rig.gd:1562 _ball
-- src/player/dwarf_rig.gd:1572 _ring
-- src/player/dwarf_rig.gd:1581 _tube
-- src/player/dwarf_rig.gd:1593 _wear_spore_mask
-- src/player/dwarf_rig.gd:1629 _build_helmet
-- src/player/dwarf_rig.gd:1679 _build_beard
-- src/player/dwarf_rig.gd:1730 _quad
-- src/player/dwarf_rig.gd:1737 _big_beard
-- src/player/dwarf_rig.gd:1766 _add_rim
-- src/player/dwarf_rig.gd:1783 _tint_clothes
-- src/player/dwarf_rig.gd:1797 _made_library
-- src/player/dwarf_rig.gd:1835 _split_anim
-- src/player/dwarf_rig.gd:1865 _source
-- src/player/dwarf_rig.gd:1871 _library
-- src/player/dwarf_rig.gd:1884 _head_only
+- src/player/dwarf_rig.gd:565 _fit_colliders
+- src/player/dwarf_rig.gd:576 _torso_mesh_id
+- src/player/dwarf_rig.gd:584 _fit_colliders_work
+- src/player/dwarf_rig.gd:643 _add_swing_bones
+- src/player/dwarf_rig.gd:684 _hair_on_shirt
+- src/player/dwarf_rig.gd:694 _hair_on_shirt_work
+- src/player/dwarf_rig.gd:738 _torso_mesh
+- src/player/dwarf_rig.gd:748 _add_springs
+- src/player/dwarf_rig.gd:761 dwarf_rest_poses
+- src/player/dwarf_rig.gd:775 _process
+- src/player/dwarf_rig.gd:797 lower_foot
+- src/player/dwarf_rig.gd:805 _watch_feet
+- src/player/dwarf_rig.gd:830 hold_turn
+- src/player/dwarf_rig.gd:859 _lift_roll
+- src/player/dwarf_rig.gd:870 _update_grip
+- src/player/dwarf_rig.gd:889 great_two_hands
+- src/player/dwarf_rig.gd:895 great_pose
+- src/player/dwarf_rig.gd:922 own_stance
+- src/player/dwarf_rig.gd:939 one_pose
+- src/player/dwarf_rig.gd:973 grip_transform
+- src/player/dwarf_rig.gd:982 shield_transform
+- src/player/dwarf_rig.gd:988 snap_grip
+- src/player/dwarf_rig.gd:997 set_climbing
+- src/player/dwarf_rig.gd:1003 set_sitting
+- src/player/dwarf_rig.gd:1009 set_hold
+- src/player/dwarf_rig.gd:1025 set_motion
+- src/player/dwarf_rig.gd:1084 play_upper
+- src/player/dwarf_rig.gd:1089 stop_upper
+- src/player/dwarf_rig.gd:1101 play_full
+- src/player/dwarf_rig.gd:1115 set_swing_rate
+- src/player/dwarf_rig.gd:1130 ual_slow
+- src/player/dwarf_rig.gd:1134 attack_seconds
+- src/player/dwarf_rig.gd:1147 attack
+- src/player/dwarf_rig.gd:1157 stab
+- src/player/dwarf_rig.gd:1161 _play
+- src/player/dwarf_rig.gd:1198 _build_tree
+- src/player/dwarf_rig.gd:1292 _add_oneshot
+- src/player/dwarf_rig.gd:1309 _arm_filter
+- src/player/dwarf_rig.gd:1321 _roll_on
+- src/player/dwarf_rig.gd:1326 _upper_filter
+- src/player/dwarf_rig.gd:1337 _hand_socket
+- src/player/dwarf_rig.gd:1347 _borrow_meshes
+- src/player/dwarf_rig.gd:1363 set_wear
+- src/player/dwarf_rig.gd:1460 _wear_armor
+- src/player/dwarf_rig.gd:1518 _dull_shine
+- src/player/dwarf_rig.gd:1533 _wear_built_armor
+- src/player/dwarf_rig.gd:1573 _face_hat_hair
+- src/player/dwarf_rig.gd:1583 _helmet_shape
+- src/player/dwarf_rig.gd:1607 _on_bone
+- src/player/dwarf_rig.gd:1618 _head_space
+- src/player/dwarf_rig.gd:1631 _piece
+- src/player/dwarf_rig.gd:1642 _ball
+- src/player/dwarf_rig.gd:1652 _ring
+- src/player/dwarf_rig.gd:1661 _tube
+- src/player/dwarf_rig.gd:1673 _wear_spore_mask
+- src/player/dwarf_rig.gd:1709 _build_helmet
+- src/player/dwarf_rig.gd:1759 _build_beard
+- src/player/dwarf_rig.gd:1810 _quad
+- src/player/dwarf_rig.gd:1817 _big_beard
+- src/player/dwarf_rig.gd:1846 _add_rim
+- src/player/dwarf_rig.gd:1863 _tint_clothes
+- src/player/dwarf_rig.gd:1877 _made_library
+- src/player/dwarf_rig.gd:1915 _split_anim
+- src/player/dwarf_rig.gd:1945 _source
+- src/player/dwarf_rig.gd:1951 _library
+- src/player/dwarf_rig.gd:1964 _head_only
 
 ## src/player/dwarf_weight.gd (206 lines) — Makes the dwarf feel heavy and chunky (owner, Nov 19: "heavy + chunky"; F30, F342 squash and stretch).
 - src/player/dwarf_weight.gd:1 DwarfWeight
@@ -2990,80 +3123,98 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/player/station_links.gd:62 ghost_links
 - src/player/station_links.gd:73 _ribbon
 
-## src/progress/progression.gd (624 lines) — How a dwarf grows (progression doc section 7):
+## src/progress/progression.gd (645 lines) — How a dwarf grows (progression doc section 7):
 - src/progress/progression.gd:1 Progression
-- src/progress/progression.gd:131 xp_to_next
-- src/progress/progression.gd:135 _zeros
-- src/progress/progression.gd:143 skill_xp_to_next
-- src/progress/progression.gd:148 weapon_skill
-- src/progress/progression.gd:153 has_star
-- src/progress/progression.gd:157 total_xp_for_level
-- src/progress/progression.gd:165 points_for_level
-- src/progress/progression.gd:172 add_xp
-- src/progress/progression.gd:195 lose_skills_on_death
-- src/progress/progression.gd:210 points_total
-- src/progress/progression.gd:214 points_free
-- src/progress/progression.gd:218 perk_rank
-- src/progress/progression.gd:223 why_not
-- src/progress/progression.gd:236 buy_perk
-- src/progress/progression.gd:247 respec_cost
-- src/progress/progression.gd:252 respec
-- src/progress/progression.gd:259 ability_slots
-- src/progress/progression.gd:264 set_ability_key
-- src/progress/progression.gd:275 _fill_free_key
-- src/progress/progression.gd:284 dig_power_mult
-- src/progress/progression.gd:288 chop_power_mult
-- src/progress/progression.gd:293 swing_stamina_mult
-- src/progress/progression.gd:298 lantern_range_mult
-- src/progress/progression.gd:302 run_speed_mult
-- src/progress/progression.gd:306 run_stamina_mult
-- src/progress/progression.gd:310 jump_speed_mult
-- src/progress/progression.gd:314 jump_stamina_mult
-- src/progress/progression.gd:320 _lv
-- src/progress/progression.gd:325 attack_stamina_mult
-- src/progress/progression.gd:331 skill_armor_pierce
-- src/progress/progression.gd:341 skill_stun_mult
-- src/progress/progression.gd:354 reach_mult
-- src/progress/progression.gd:359 block_bonus
-- src/progress/progression.gd:364 parry_mult
-- src/progress/progression.gd:371 crossbow_reload_mult
-- src/progress/progression.gd:376 craft_time_mult
-- src/progress/progression.gd:382 star_damage_bonus
-- src/progress/progression.gd:407 riposte_crits
-- src/progress/progression.gd:412 extra_targets
-- src/progress/progression.gd:418 dig_swing_mult
-- src/progress/progression.gd:423 guard_walk_mult
-- src/progress/progression.gd:428 weapon_damage_bonus
-- src/progress/progression.gd:434 gather_extra_chance
-- src/progress/progression.gd:438 hunger_drain_mult
-- src/progress/progression.gd:442 thirst_drain_mult
-- src/progress/progression.gd:446 food_duration_mult
-- src/progress/progression.gd:451 max_health_bonus
-- src/progress/progression.gd:455 max_stamina_bonus
-- src/progress/progression.gd:459 health_regen_bonus
-- src/progress/progression.gd:464 ailment_resist
-- src/progress/progression.gd:471 armor_bonus
-- src/progress/progression.gd:476 perk_damage_bonus
-- src/progress/progression.gd:480 dodge_stamina_mult
-- src/progress/progression.gd:484 reload_mult
-- src/progress/progression.gd:489 armor_pierce
-- src/progress/progression.gd:493 heavy_stun_mult
-- src/progress/progression.gd:498 ore_power_mult
-- src/progress/progression.gd:502 smelt_time_mult
-- src/progress/progression.gd:506 extra_ore_chance
-- src/progress/progression.gd:510 save_material_chance
-- src/progress/progression.gd:514 extra_drop_chance
-- src/progress/progression.gd:519 quality_smithing
-- src/progress/progression.gd:524 roll_quality
-- src/progress/progression.gd:536 quality_bonus
-- src/progress/progression.gd:542 add_kill
-- src/progress/progression.gd:546 kills_of
-- src/progress/progression.gd:556 hunter_rank
-- src/progress/progression.gd:564 hunter_bonus
-- src/progress/progression.gd:569 hunter_title
-- src/progress/progression.gd:576 total_kills
-- src/progress/progression.gd:585 to_data
-- src/progress/progression.gd:595 load_data
+- src/progress/progression.gd:132 xp_to_next
+- src/progress/progression.gd:136 _zeros
+- src/progress/progression.gd:144 skill_xp_to_next
+- src/progress/progression.gd:149 weapon_skill
+- src/progress/progression.gd:154 has_star
+- src/progress/progression.gd:158 total_xp_for_level
+- src/progress/progression.gd:166 points_for_level
+- src/progress/progression.gd:173 add_xp
+- src/progress/progression.gd:196 lose_skills_on_death
+- src/progress/progression.gd:211 points_total
+- src/progress/progression.gd:215 points_free
+- src/progress/progression.gd:219 perk_rank
+- src/progress/progression.gd:224 why_not
+- src/progress/progression.gd:237 buy_perk
+- src/progress/progression.gd:248 respec_cost
+- src/progress/progression.gd:253 respec
+- src/progress/progression.gd:260 ability_slots
+- src/progress/progression.gd:265 set_ability_key
+- src/progress/progression.gd:276 _fill_free_key
+- src/progress/progression.gd:285 dig_power_mult
+- src/progress/progression.gd:289 chop_power_mult
+- src/progress/progression.gd:294 swing_stamina_mult
+- src/progress/progression.gd:299 lantern_range_mult
+- src/progress/progression.gd:303 run_speed_mult
+- src/progress/progression.gd:307 run_stamina_mult
+- src/progress/progression.gd:311 jump_speed_mult
+- src/progress/progression.gd:315 jump_stamina_mult
+- src/progress/progression.gd:321 _lv
+- src/progress/progression.gd:326 attack_stamina_mult
+- src/progress/progression.gd:332 skill_armor_pierce
+- src/progress/progression.gd:342 skill_stun_mult
+- src/progress/progression.gd:355 reach_mult
+- src/progress/progression.gd:360 block_bonus
+- src/progress/progression.gd:365 parry_mult
+- src/progress/progression.gd:372 crossbow_reload_mult
+- src/progress/progression.gd:377 craft_time_mult
+- src/progress/progression.gd:383 star_damage_bonus
+- src/progress/progression.gd:408 riposte_crits
+- src/progress/progression.gd:413 extra_targets
+- src/progress/progression.gd:419 dig_swing_mult
+- src/progress/progression.gd:424 guard_walk_mult
+- src/progress/progression.gd:429 weapon_damage_bonus
+- src/progress/progression.gd:435 gather_extra_chance
+- src/progress/progression.gd:439 hunger_drain_mult
+- src/progress/progression.gd:443 thirst_drain_mult
+- src/progress/progression.gd:447 food_duration_mult
+- src/progress/progression.gd:452 max_health_bonus
+- src/progress/progression.gd:456 max_stamina_bonus
+- src/progress/progression.gd:460 health_regen_bonus
+- src/progress/progression.gd:465 ailment_resist
+- src/progress/progression.gd:472 armor_bonus
+- src/progress/progression.gd:477 perk_damage_bonus
+- src/progress/progression.gd:481 dodge_stamina_mult
+- src/progress/progression.gd:485 reload_mult
+- src/progress/progression.gd:490 armor_pierce
+- src/progress/progression.gd:494 heavy_stun_mult
+- src/progress/progression.gd:499 ore_power_mult
+- src/progress/progression.gd:503 smelt_time_mult
+- src/progress/progression.gd:507 extra_ore_chance
+- src/progress/progression.gd:511 save_material_chance
+- src/progress/progression.gd:515 extra_drop_chance
+- src/progress/progression.gd:520 quality_smithing
+- src/progress/progression.gd:525 roll_quality
+- src/progress/progression.gd:537 quality_bonus
+- src/progress/progression.gd:543 add_kill
+- src/progress/progression.gd:548 meet
+- src/progress/progression.gd:556 creatures_met
+- src/progress/progression.gd:564 kills_of
+- src/progress/progression.gd:574 hunter_rank
+- src/progress/progression.gd:582 hunter_bonus
+- src/progress/progression.gd:587 hunter_title
+- src/progress/progression.gd:594 total_kills
+- src/progress/progression.gd:603 to_data
+- src/progress/progression.gd:613 load_data
+
+## src/progress/quest.gd (167 lines) — F1128 (owner, Dec 2): zone 1's quest, "The Lost King" (docs/design/zone1-quest.md). One quest per world, share
+- src/progress/quest.gd:1 Quest
+- src/progress/quest.gd:50 gives_piece
+- src/progress/quest.gd:55 next_page
+- src/progress/quest.gd:63 owed
+- src/progress/quest.gd:68 marks
+- src/progress/quest.gd:73 page_of_item
+- src/progress/quest.gd:78 item_data
+- src/progress/quest.gd:86 index_of
+- src/progress/quest.gd:93 started
+- src/progress/quest.gd:98 step
+- src/progress/quest.gd:102 step_id
+- src/progress/quest.gd:107 pages
+- src/progress/quest.gd:112 fresh
+- src/progress/quest.gd:128 creature_lines
 
 ## src/progress/rune_slab.gd (161 lines) — The world's Rune Slab (progression doc section 8). One per world, shared by every player.
 - src/progress/rune_slab.gd:1 RuneSlab
@@ -3096,15 +3247,16 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/save_game.gd:160 player_data
 - src/save_game.gd:165 apply_player
 
-## src/sfx.gd (85 lines) — Plays sound effects from assets/sfx (CC0 sounds by Kenney, see CREDITS.md).
+## src/sfx.gd (100 lines) — Plays sound effects from assets/sfx (CC0 sounds by Kenney, see CREDITS.md).
 - src/sfx.gd:1 Sfx
 - src/sfx.gd:15 _variants
-- src/sfx.gd:27 warm_up
-- src/sfx.gd:34 play
-- src/sfx.gd:54 fade_out
-- src/sfx.gd:63 has
-- src/sfx.gd:68 pick
-- src/sfx.gd:73 ui
+- src/sfx.gd:31 warm_up
+- src/sfx.gd:38 play
+- src/sfx.gd:58 fade_out
+- src/sfx.gd:68 cut
+- src/sfx.gd:78 has
+- src/sfx.gd:83 pick
+- src/sfx.gd:88 ui
 
 ## src/survival/ailments.gd (117 lines) — Poison, burn and chill on a dwarf or a creature (docs/design/gems.md, owner Nov 20).
 - src/survival/ailments.gd:1 Ailments
@@ -3143,41 +3295,42 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/survival/foods.gd:67 heart_halves
 - src/survival/foods.gd:74 effect_lines
 
-## src/survival/vitals.gd (314 lines) — A dwarf's body: health, stamina, hunger, thirst, and the food buffs (2 foods + 1 drink).
+## src/survival/vitals.gd (333 lines) — A dwarf's body: health, stamina, hunger, thirst, and the food buffs (2 foods + 1 drink).
 - src/survival/vitals.gd:1 Vitals
-- src/survival/vitals.gd:50 buff_total
-- src/survival/vitals.gd:61 _rank
-- src/survival/vitals.gd:66 status
-- src/survival/vitals.gd:77 is_tired
-- src/survival/vitals.gd:81 max_health
-- src/survival/vitals.gd:85 max_stamina
-- src/survival/vitals.gd:90 regen_per_second
-- src/survival/vitals.gd:94 health_regen_mult
-- src/survival/vitals.gd:104 set_cozy
-- src/survival/vitals.gd:111 stamina_regen_mult
-- src/survival/vitals.gd:128 tick
-- src/survival/vitals.gd:168 use_stamina
-- src/survival/vitals.gd:177 drain_stamina
-- src/survival/vitals.gd:186 take_damage
-- src/survival/vitals.gd:206 add_ailment
-- src/survival/vitals.gd:212 add_effect
-- src/survival/vitals.gd:220 consume
-- src/survival/vitals.gd:244 has_room_for
-- src/survival/vitals.gd:249 meal_fits
-- src/survival/vitals.gd:263 food_slots
-- src/survival/vitals.gd:267 _add_buff
-- src/survival/vitals.gd:284 respawn
-- src/survival/vitals.gd:298 is_dead
-- src/survival/vitals.gd:304 to_data
-- src/survival/vitals.gd:308 load_data
+- src/survival/vitals.gd:57 buff_total
+- src/survival/vitals.gd:68 _rank
+- src/survival/vitals.gd:73 status
+- src/survival/vitals.gd:84 is_tired
+- src/survival/vitals.gd:88 max_health
+- src/survival/vitals.gd:92 max_stamina
+- src/survival/vitals.gd:97 regen_per_second
+- src/survival/vitals.gd:101 health_regen_mult
+- src/survival/vitals.gd:111 set_cozy
+- src/survival/vitals.gd:118 stamina_regen_mult
+- src/survival/vitals.gd:137 tick
+- src/survival/vitals.gd:179 use_stamina
+- src/survival/vitals.gd:187 spend_stamina
+- src/survival/vitals.gd:197 drain_stamina
+- src/survival/vitals.gd:205 take_damage
+- src/survival/vitals.gd:225 add_ailment
+- src/survival/vitals.gd:231 add_effect
+- src/survival/vitals.gd:239 consume
+- src/survival/vitals.gd:263 has_room_for
+- src/survival/vitals.gd:268 meal_fits
+- src/survival/vitals.gd:282 food_slots
+- src/survival/vitals.gd:286 _add_buff
+- src/survival/vitals.gd:303 respawn
+- src/survival/vitals.gd:317 is_dead
+- src/survival/vitals.gd:323 to_data
+- src/survival/vitals.gd:327 load_data
 
-## src/ui/ailment_badges.gd (121 lines) — Round badges above the health bar for Burning / Chilled / Poisoned / Frozen (owner, Nov 20). A ring round each
+## src/ui/ailment_badges.gd (152 lines) — Round badges above the health bar for Burning / Chilled / Poisoned / Frozen (owner, Nov 20). A ring round each
 - src/ui/ailment_badges.gd:1 AilmentBadges
-- src/ui/ailment_badges.gd:15 _init
-- src/ui/ailment_badges.gd:21 show_ailments
-- src/ui/ailment_badges.gd:40 show_extras
-- src/ui/ailment_badges.gd:55 _extra
-- src/ui/ailment_badges.gd:72 Badge
+- src/ui/ailment_badges.gd:16 _init
+- src/ui/ailment_badges.gd:22 show_ailments
+- src/ui/ailment_badges.gd:41 show_extras
+- src/ui/ailment_badges.gd:62 _extra
+- src/ui/ailment_badges.gd:79 Badge
 
 ## src/ui/blueprint_menu.gd (201 lines) — The blueprint book (V while holding the Build Hammer). Blueprints that ship with the
 - src/ui/blueprint_menu.gd:1 BlueprintMenu
@@ -3207,11 +3360,18 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/ui/bolt_wheel.gd:34 slice_of
 - src/ui/bolt_wheel.gd:41 _draw
 
-## src/ui/boss_bar.gd (43 lines) — The mini boss's name and a long health bar at the top of the screen (owner, Nov 20, F237).
+## src/ui/boss_bar.gd (201 lines) — The boss's name and a long health bar at the top of the screen (owner, Nov 20, F237). Owner, Dec 1 (F1031: "a 
 - src/ui/boss_bar.gd:1 BossBar
-- src/ui/boss_bar.gd:15 _init
-- src/ui/boss_bar.gd:33 track
-- src/ui/boss_bar.gd:39 _process
+- src/ui/boss_bar.gd:37 _init
+- src/ui/boss_bar.gd:52 track
+- src/ui/boss_bar.gd:67 follow
+- src/ui/boss_bar.gd:85 _process
+- src/ui/boss_bar.gd:109 _clear
+- src/ui/boss_bar.gd:119 fighting
+- src/ui/boss_bar.gd:123 _eye
+- src/ui/boss_bar.gd:128 _still_on
+- src/ui/boss_bar.gd:139 _find
+- src/ui/boss_bar.gd:158 _draw
 
 ## src/ui/box_panel.gd (248 lines) — A chest, grave or Builder's Chest. Click a stack to move it to your bag;
 - src/ui/box_panel.gd:1 BoxPanel
@@ -3262,22 +3422,26 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/ui/build_menu.gd:499 missing
 - src/ui/build_menu.gd:511 needs_text
 
-## src/ui/compass.gd (231 lines) — The compass strip at the top of the screen (F970 part 3, owner, Nov 29: "compass like skyrim, when u get close
+## src/ui/compass.gd (299 lines) — The compass strip at the top of the screen (F970 part 3, owner, Nov 29: "compass like skyrim, when u get close
 - src/ui/compass.gd:1 Compass
-- src/ui/compass.gd:32 _ready
-- src/ui/compass.gd:62 _make_label
-- src/ui/compass.gd:74 _process
-- src/ui/compass.gd:80 _me
-- src/ui/compass.gd:85 strip_x
-- src/ui/compass.gd:93 bearing
-- src/ui/compass.gd:97 _draw
-- src/ui/compass.gd:165 _edge_fade
-- src/ui/compass.gd:169 _marker
-- src/ui/compass.gd:188 _bed
-- src/ui/compass.gd:200 _on_discovered
-- src/ui/compass.gd:219 show_title
+- src/ui/compass.gd:43 _ready
+- src/ui/compass.gd:82 _make_label
+- src/ui/compass.gd:94 _process
+- src/ui/compass.gd:102 _me
+- src/ui/compass.gd:107 strip_x
+- src/ui/compass.gd:115 bearing
+- src/ui/compass.gd:119 _draw
+- src/ui/compass.gd:187 _edge_fade
+- src/ui/compass.gd:191 _marker
+- src/ui/compass.gd:210 _bed
+- src/ui/compass.gd:222 _on_discovered
+- src/ui/compass.gd:243 show_title
+- src/ui/compass.gd:262 reveal_time
+- src/ui/compass.gd:268 reveal_bbcode
+- src/ui/compass.gd:290 _safe
+- src/ui/compass.gd:295 _title_font
 
-## src/ui/craft_panel.gd (877 lines) — The crafting list: by hand (shown next to the bag) or at a station (press E at it).
+## src/ui/craft_panel.gd (906 lines) — The crafting list: by hand (shown next to the bag) or at a station (press E at it).
 - src/ui/craft_panel.gd:1 CraftPanel
 - src/ui/craft_panel.gd:46 _ready
 - src/ui/craft_panel.gd:139 make_upgrade_panel
@@ -3285,32 +3449,32 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/ui/craft_panel.gd:165 tab_of
 - src/ui/craft_panel.gd:182 open_for
 - src/ui/craft_panel.gd:189 refresh
-- src/ui/craft_panel.gd:285 craft_time
-- src/ui/craft_panel.gd:297 stock_of
-- src/ui/craft_panel.gd:305 can_make_count
-- src/ui/craft_panel.gd:316 batch_time
-- src/ui/craft_panel.gd:322 start_making
-- src/ui/craft_panel.gd:347 cancel_making
-- src/ui/craft_panel.gd:356 _finish
-- src/ui/craft_panel.gd:361 _me
-- src/ui/craft_panel.gd:367 _process
-- src/ui/craft_panel.gd:396 _prog
-- src/ui/craft_panel.gd:405 _upgrade_rows
-- src/ui/craft_panel.gd:434 _upgrade_card
-- src/ui/craft_panel.gd:527 repairable_here
-- src/ui/craft_panel.gd:536 _ready_to_make
-- src/ui/craft_panel.gd:544 _can_chain
-- src/ui/craft_panel.gd:549 _chain_plan
-- src/ui/craft_panel.gd:561 chain_lines
-- src/ui/craft_panel.gd:579 _fuel_have
-- src/ui/craft_panel.gd:584 _card
-- src/ui/craft_panel.gd:653 _name_detail
-- src/ui/craft_panel.gd:663 timed_text
-- src/ui/craft_panel.gd:676 _show_detail
-- src/ui/craft_panel.gd:722 _gem_bench
-- src/ui/craft_panel.gd:789 _rune_slab
-- src/ui/craft_panel.gd:832 station_role
-- src/ui/craft_panel.gd:844 _food_lines
+- src/ui/craft_panel.gd:292 craft_time
+- src/ui/craft_panel.gd:304 stock_of
+- src/ui/craft_panel.gd:312 can_make_count
+- src/ui/craft_panel.gd:323 batch_time
+- src/ui/craft_panel.gd:329 start_making
+- src/ui/craft_panel.gd:354 cancel_making
+- src/ui/craft_panel.gd:363 _finish
+- src/ui/craft_panel.gd:368 _me
+- src/ui/craft_panel.gd:374 _process
+- src/ui/craft_panel.gd:403 _prog
+- src/ui/craft_panel.gd:412 _upgrade_rows
+- src/ui/craft_panel.gd:441 _upgrade_card
+- src/ui/craft_panel.gd:534 repairable_here
+- src/ui/craft_panel.gd:543 _ready_to_make
+- src/ui/craft_panel.gd:551 _can_chain
+- src/ui/craft_panel.gd:556 _chain_plan
+- src/ui/craft_panel.gd:568 chain_lines
+- src/ui/craft_panel.gd:586 _fuel_have
+- src/ui/craft_panel.gd:591 _card
+- src/ui/craft_panel.gd:665 _name_detail
+- src/ui/craft_panel.gd:675 timed_text
+- src/ui/craft_panel.gd:688 _show_detail
+- src/ui/craft_panel.gd:734 _gem_bench
+- src/ui/craft_panel.gd:818 _rune_slab
+- src/ui/craft_panel.gd:861 station_role
+- src/ui/craft_panel.gd:873 _food_lines
 
 ## src/ui/dev_items.gd (134 lines) — The owner's item menu (F8, Nov 19: "a menu where if I click an item, it just gets into my inventory so I don't
 - src/ui/dev_items.gd:1 DevItems
@@ -3356,7 +3520,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/ui/food_slots.gd:64 _fit
 - src/ui/food_slots.gd:77 Slot
 
-## src/ui/graphics_settings.gd (149 lines) — Graphics settings (owner, Nov 19: "optimize... for potato computers"; plan: docs/research/Voxel game performan
+## src/ui/graphics_settings.gd (151 lines) — Graphics settings (owner, Nov 19: "optimize... for potato computers"; plan: docs/research/Voxel game performan
 - src/ui/graphics_settings.gd:1 GraphicsSettings
 - src/ui/graphics_settings.gd:32 load_and_apply
 - src/ui/graphics_settings.gd:49 guess
@@ -3365,12 +3529,12 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/ui/graphics_settings.gd:74 set_fps
 - src/ui/graphics_settings.gd:81 apply
 - src/ui/graphics_settings.gd:102 apply_env
-- src/ui/graphics_settings.gd:113 light_count
-- src/ui/graphics_settings.gd:118 grass
-- src/ui/graphics_settings.gd:123 chunk_share
-- src/ui/graphics_settings.gd:129 lantern_shadow_mode
-- src/ui/graphics_settings.gd:135 cheap_light
-- src/ui/graphics_settings.gd:142 save
+- src/ui/graphics_settings.gd:115 light_count
+- src/ui/graphics_settings.gd:120 grass
+- src/ui/graphics_settings.gd:125 chunk_share
+- src/ui/graphics_settings.gd:131 lantern_shadow_mode
+- src/ui/graphics_settings.gd:137 cheap_light
+- src/ui/graphics_settings.gd:144 save
 
 ## src/ui/hitbox_debug.gd (418 lines) — Press F10 in-game to open/close this overlay (F9 is already "god mode").
 - src/ui/hitbox_debug.gd:1 HitboxDebug
@@ -3395,93 +3559,106 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/ui/hitbox_debug.gd:399 _print_final
 - src/ui/hitbox_debug.gd:414 _find_row
 
-## src/ui/hud.gd (1733 lines) — Everything drawn on top of the game: crosshair, what you're aiming at,
+## src/ui/hud.gd (1749 lines) — Everything drawn on top of the game: crosshair, what you're aiming at,
 - src/ui/hud.gd:1 Hud
-- src/ui/hud.gd:105 _ready
-- src/ui/hud.gd:122 _build
-- src/ui/hud.gd:507 _build_gear_panel
-- src/ui/hud.gd:543 aim_parts
-- src/ui/hud.gd:562 _label
-- src/ui/hud.gd:572 _overlay
-- src/ui/hud.gd:594 _make_slot
-- src/ui/hud.gd:628 _add_key_plate
-- src/ui/hud.gd:652 _size_slot
-- src/ui/hud.gd:686 _slot_style
-- src/ui/hud.gd:698 _refresh_slots
-- src/ui/hud.gd:767 _show_cooldown
-- src/ui/hud.gd:816 cooldown_seconds
-- src/ui/hud.gd:822 cooldown_shade_height
-- src/ui/hud.gd:830 _show_wear
-- src/ui/hud.gd:865 wear_bar_rect
-- src/ui/hud.gd:871 wear_color
-- src/ui/hud.gd:875 _on_slot_input
-- src/ui/hud.gd:941 _slot_drag
-- src/ui/hud.gd:952 _slot_can_drop
-- src/ui/hud.gd:956 _slot_drop
-- src/ui/hud.gd:971 drag_picture
-- src/ui/hud.gd:987 _slot_outline
-- src/ui/hud.gd:996 wants_equip_click
-- src/ui/hud.gd:1005 _quick_equip
-- src/ui/hud.gd:1018 _on_dig_feedback
-- src/ui/hud.gd:1032 show_first_card
-- src/ui/hud.gd:1039 show_toast
-- src/ui/hud.gd:1045 set_loading_progress
-- src/ui/hud.gd:1050 set_loading
-- src/ui/hud.gd:1056 is_bag_open
-- src/ui/hud.gd:1062 _layout_panels
-- src/ui/hud.gd:1101 _place_hotbar
-- src/ui/hud.gd:1118 _place_vitals
-- src/ui/hud.gd:1166 _size_hotbar
-- src/ui/hud.gd:1173 is_hotbar_in_bag
-- src/ui/hud.gd:1177 set_bag_open
-- src/ui/hud.gd:1192 open_farm
-- src/ui/hud.gd:1201 open_box
-- src/ui/hud.gd:1209 is_build_menu_open
-- src/ui/hud.gd:1213 set_build_menu_open
-- src/ui/hud.gd:1220 is_dev_menu_open
-- src/ui/hud.gd:1224 set_dev_menu_open
-- src/ui/hud.gd:1232 open_builder_chest
-- src/ui/hud.gd:1239 is_blueprints_open
-- src/ui/hud.gd:1243 set_blueprints_open
-- src/ui/hud.gd:1251 is_map_open
-- src/ui/hud.gd:1255 set_map_open
-- src/ui/hud.gd:1262 is_skills_open
-- src/ui/hud.gd:1266 set_skills_open
-- src/ui/hud.gd:1275 open_station
-- src/ui/hud.gd:1281 is_paused
-- src/ui/hud.gd:1285 set_paused
-- src/ui/hud.gd:1306 _build_pause
-- src/ui/hud.gd:1363 _update_work_bar
-- src/ui/hud.gd:1382 _update_bolt_wheel
-- src/ui/hud.gd:1394 _update_reload_bar
-- src/ui/hud.gd:1410 _process
-- src/ui/hud.gd:1526 _refresh_selection
-- src/ui/hud.gd:1535 _on_hurt
-- src/ui/hud.gd:1546 _update_edge_status
-- src/ui/hud.gd:1563 _update_ghost_bar
-- src/ui/hud.gd:1578 _show_carry
-- src/ui/hud.gd:1591 _local_dwarf
-- src/ui/hud.gd:1598 _exit_tree
-- src/ui/hud.gd:1603 _unhandled_input
-- src/ui/hud.gd:1616 _input
-- src/ui/hud.gd:1636 hotbar_key
-- src/ui/hud.gd:1644 take_down_text
-- src/ui/hud.gd:1652 steadiness_text
-- src/ui/hud.gd:1662 _show_worn_badge
-- src/ui/hud.gd:1696 _show_equip_ring
-- src/ui/hud.gd:1727 _draw_equip_ring
+- src/ui/hud.gd:106 _ready
+- src/ui/hud.gd:123 _build
+- src/ui/hud.gd:503 _build_gear_panel
+- src/ui/hud.gd:539 aim_parts
+- src/ui/hud.gd:558 _label
+- src/ui/hud.gd:568 _overlay
+- src/ui/hud.gd:590 _make_slot
+- src/ui/hud.gd:624 _add_key_plate
+- src/ui/hud.gd:648 _size_slot
+- src/ui/hud.gd:682 _slot_style
+- src/ui/hud.gd:694 _refresh_slots
+- src/ui/hud.gd:763 _show_cooldown
+- src/ui/hud.gd:812 cooldown_seconds
+- src/ui/hud.gd:818 cooldown_shade_height
+- src/ui/hud.gd:826 _show_wear
+- src/ui/hud.gd:861 wear_bar_rect
+- src/ui/hud.gd:867 wear_color
+- src/ui/hud.gd:871 _on_slot_input
+- src/ui/hud.gd:937 _slot_drag
+- src/ui/hud.gd:948 _slot_can_drop
+- src/ui/hud.gd:952 _slot_drop
+- src/ui/hud.gd:967 drag_picture
+- src/ui/hud.gd:983 _slot_outline
+- src/ui/hud.gd:992 wants_equip_click
+- src/ui/hud.gd:1001 _quick_equip
+- src/ui/hud.gd:1014 _on_dig_feedback
+- src/ui/hud.gd:1028 show_first_card
+- src/ui/hud.gd:1037 show_quest
+- src/ui/hud.gd:1046 show_toast
+- src/ui/hud.gd:1052 set_loading_progress
+- src/ui/hud.gd:1056 set_loading
+- src/ui/hud.gd:1063 is_bag_open
+- src/ui/hud.gd:1069 _layout_panels
+- src/ui/hud.gd:1108 _place_hotbar
+- src/ui/hud.gd:1125 _place_vitals
+- src/ui/hud.gd:1173 _size_hotbar
+- src/ui/hud.gd:1180 is_hotbar_in_bag
+- src/ui/hud.gd:1184 set_bag_open
+- src/ui/hud.gd:1199 open_farm
+- src/ui/hud.gd:1208 open_box
+- src/ui/hud.gd:1216 is_build_menu_open
+- src/ui/hud.gd:1220 set_build_menu_open
+- src/ui/hud.gd:1227 is_dev_menu_open
+- src/ui/hud.gd:1231 set_dev_menu_open
+- src/ui/hud.gd:1239 open_builder_chest
+- src/ui/hud.gd:1246 is_blueprints_open
+- src/ui/hud.gd:1250 set_blueprints_open
+- src/ui/hud.gd:1258 is_map_open
+- src/ui/hud.gd:1262 set_map_open
+- src/ui/hud.gd:1269 is_skills_open
+- src/ui/hud.gd:1273 set_skills_open
+- src/ui/hud.gd:1282 open_station
+- src/ui/hud.gd:1288 is_paused
+- src/ui/hud.gd:1292 set_paused
+- src/ui/hud.gd:1313 _build_pause
+- src/ui/hud.gd:1370 _update_work_bar
+- src/ui/hud.gd:1389 _update_bolt_wheel
+- src/ui/hud.gd:1401 _update_reload_bar
+- src/ui/hud.gd:1417 _process
+- src/ui/hud.gd:1542 _refresh_selection
+- src/ui/hud.gd:1551 _on_hurt
+- src/ui/hud.gd:1562 _update_edge_status
+- src/ui/hud.gd:1579 _update_ghost_bar
+- src/ui/hud.gd:1594 _show_carry
+- src/ui/hud.gd:1607 _local_dwarf
+- src/ui/hud.gd:1614 _exit_tree
+- src/ui/hud.gd:1619 _unhandled_input
+- src/ui/hud.gd:1632 _input
+- src/ui/hud.gd:1652 hotbar_key
+- src/ui/hud.gd:1660 take_down_text
+- src/ui/hud.gd:1668 steadiness_text
+- src/ui/hud.gd:1678 _show_worn_badge
+- src/ui/hud.gd:1712 _show_equip_ring
+- src/ui/hud.gd:1743 _draw_equip_ring
+
+## src/ui/ink_reveal_fx.gd (25 lines) — F1130: the king's page's words appear one after another ([ink]...[/ink]). Letters before `front` show; the las
+- src/ui/ink_reveal_fx.gd:1 InkRevealFx
+- src/ui/ink_reveal_fx.gd:14 _process_custom_fx
 
 ## src/ui/item_tip_slot.gd (37 lines) — A bag/hotbar slot whose hover tip is a framed box with coloured text (F831, owner Nov 24: "better explanation
 - src/ui/item_tip_slot.gd:1 ItemTipSlot
 - src/ui/item_tip_slot.gd:11 _make_custom_tooltip
 - src/ui/item_tip_slot.gd:30 _style
 
-## src/ui/learned_cards.gd (82 lines) — Owner (Nov 19): "any time you learn a recipe it should say on the left-hand side, like a pop-up, and actually 
+## src/ui/learned_cards.gd (83 lines) — Owner (Nov 19): "any time you learn a recipe it should say on the left-hand side, like a pop-up, and actually 
 - src/ui/learned_cards.gd:1 LearnedCards
 - src/ui/learned_cards.gd:12 _ready
 - src/ui/learned_cards.gd:28 show_card
-- src/ui/learned_cards.gd:71 show_recipe
-- src/ui/learned_cards.gd:81 show_blueprint
+- src/ui/learned_cards.gd:72 show_recipe
+- src/ui/learned_cards.gd:82 show_blueprint
+
+## src/ui/loading_screen.gd (135 lines) — The loading screen (owner F1097, Dec 2): real game pictures fading one into the next every few seconds, the ti
+- src/ui/loading_screen.gd:1 LoadingScreen
+- src/ui/loading_screen.gd:49 glide
+- src/ui/loading_screen.gd:57 _init
+- src/ui/loading_screen.gd:101 _text
+- src/ui/loading_screen.gd:109 _load_pic
+- src/ui/loading_screen.gd:114 _process
 
 ## src/ui/map_data.gd (128 lines) — The explored map: one parchment page per "floor" (20 m of height) in each biome, 1 pixel = 1 meter.
 - src/ui/map_data.gd:1 MapData
@@ -3497,15 +3674,38 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/ui/map_data.gd:107 load_data
 - src/ui/map_data.gd:120 seen_fraction
 
-## src/ui/map_panel.gd (208 lines) — The map screen (M). Shows one floor page at a time; arrows flip floors.
+## src/ui/map_panel.gd (104 lines) — The map screen (M). F1127 (owner, Dec 2): one hand-drawn parchment map of the biome (MapView): scroll to zoom,
 - src/ui/map_panel.gd:1 MapPanel
-- src/ui/map_panel.gd:26 _ready
-- src/ui/map_panel.gd:100 open
-- src/ui/map_panel.gd:109 show_floor
-- src/ui/map_panel.gd:127 _draw_old_path
-- src/ui/map_panel.gd:144 _places_seen
-- src/ui/map_panel.gd:162 _draw_marks
-- src/ui/map_panel.gd:183 _draw_places
+- src/ui/map_panel.gd:20 _ready
+- src/ui/map_panel.gd:82 open
+- src/ui/map_panel.gd:91 show_floor
+- src/ui/map_panel.gd:103 _places_seen
+
+## src/ui/map_view.gd (317 lines) — The map's paper (F1127, owner Dec 2): one hand-drawn parchment page for the whole biome, all depths on it at o
+- src/ui/map_view.gd:1 MapView
+- src/ui/map_view.gd:34 _init
+- src/ui/map_view.gd:49 show_map
+- src/ui/map_view.gd:69 set_focus
+- src/ui/map_view.gd:76 page_m
+- src/ui/map_view.gd:81 min_zoom
+- src/ui/map_view.gd:87 clamp_view
+- src/ui/map_view.gd:93 to_view
+- src/ui/map_view.gd:97 to_page
+- src/ui/map_view.gd:102 zoom_at
+- src/ui/map_view.gd:111 pan_by
+- src/ui/map_view.gd:117 refresh
+- src/ui/map_view.gd:126 _gui_input
+- src/ui/map_view.gd:146 seen
+- src/ui/map_view.gd:154 _maker
+- src/ui/map_view.gd:162 _old_path
+- src/ui/map_view.gd:186 places_seen
+- src/ui/map_view.gd:199 _marked_doors
+- src/ui/map_view.gd:212 _marked
+- src/ui/map_view.gd:223 ladders_seen
+- src/ui/map_view.gd:236 _draw_ink
+- src/ui/map_view.gd:262 _draw_depth
+- src/ui/map_view.gd:297 _arrow
+- src/ui/map_view.gd:309 _draw_hover
 
 ## src/ui/perk_tree_view.gd (224 lines) — The perk tree in the middle of the skills window (owner, Nov 19-20; mock-up: claude.ai/artifact/MBTFW9LdXc4mA3
 - src/ui/perk_tree_view.gd:1 PerkTreeView
@@ -3535,20 +3735,40 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/ui/pickup_feed.gd:130 _drop
 - src/ui/pickup_feed.gd:137 shown
 
-## src/ui/screen_edge_flash.gd (99 lines) — A glow along the screen edges (F695): a quick red flash the moment you lose health, and a look
+## src/ui/screen_edge_flash.gd (120 lines) — A glow along the screen edges (F695): a quick red flash the moment you lose health, and a look
 - src/ui/screen_edge_flash.gd:1 ScreenEdgeFlash
 - src/ui/screen_edge_flash.gd:49 _ready
 - src/ui/screen_edge_flash.gd:59 flash_hit
 - src/ui/screen_edge_flash.gd:68 set_status
-- src/ui/screen_edge_flash.gd:75 set_health
-- src/ui/screen_edge_flash.gd:80 _process
+- src/ui/screen_edge_flash.gd:86 set_daze
+- src/ui/screen_edge_flash.gd:92 set_health
+- src/ui/screen_edge_flash.gd:97 _process
 
-## src/ui/settings_panel.gd (229 lines) — The Settings panel (owner F187 mock-up): sound volume, mute, mouse speed and graphics (owner, Nov 19), remembe
+## src/ui/scroll_reveal.gd (277 lines) — F1130 (owner, Dec 3): a king's page you pick up opens on screen as a scroll, then goes into the journal (J).
+- src/ui/scroll_reveal.gd:1 ScrollReveal
+- src/ui/scroll_reveal.gd:42 open
+- src/ui/scroll_reveal.gd:53 _ready
+- src/ui/scroll_reveal.gd:62 _build
+- src/ui/scroll_reveal.gd:134 _rod
+- src/ui/scroll_reveal.gd:150 _center
+- src/ui/scroll_reveal.gd:159 _play
+- src/ui/scroll_reveal.gd:194 _fade_glow
+- src/ui/scroll_reveal.gd:200 _rolled
+- src/ui/scroll_reveal.gd:221 _write
+- src/ui/scroll_reveal.gd:227 _process
+- src/ui/scroll_reveal.gd:235 busy
+- src/ui/scroll_reveal.gd:239 show_all
+- src/ui/scroll_reveal.gd:246 close
+- src/ui/scroll_reveal.gd:262 _input
+
+## src/ui/settings_panel.gd (283 lines) — The Settings panel (owner F187 mock-up): sound volume, mute, mouse speed and graphics (owner, Nov 19), remembe
 - src/ui/settings_panel.gd:1 SettingsPanel
 - src/ui/settings_panel.gd:13 _ready
-- src/ui/settings_panel.gd:180 show_tab
-- src/ui/settings_panel.gd:201 _build_controls
-- src/ui/settings_panel.gd:225 _row
+- src/ui/settings_panel.gd:199 show_tab
+- src/ui/settings_panel.gd:213 _build_controls
+- src/ui/settings_panel.gd:259 _show_keys
+- src/ui/settings_panel.gd:265 _input
+- src/ui/settings_panel.gd:279 _row
 
 ## src/ui/skill_popup.gd (104 lines) — F870 (owner, Nov 25: "too much text"): the skills are no longer always on screen (top right). A skill only pop
 - src/ui/skill_popup.gd:1 SkillPopup
@@ -3560,36 +3780,44 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/ui/skill_popup.gd:88 _show_skill
 - src/ui/skill_popup.gd:99 _show_level
 
-## src/ui/skills_panel.gd (423 lines) — The K window, two tabs (owner, Nov 20, F445):
+## src/ui/skills_panel.gd (538 lines) — The K window, two tabs (owner, Nov 20, F445):
 - src/ui/skills_panel.gd:1 SkillsPanel
-- src/ui/skills_panel.gd:41 perk_icon
-- src/ui/skills_panel.gd:46 _ready
-- src/ui/skills_panel.gd:54 set_ui
-- src/ui/skills_panel.gd:63 _px
-- src/ui/skills_panel.gd:67 _lbl
-- src/ui/skills_panel.gd:74 _build
-- src/ui/skills_panel.gd:189 _framed
-- src/ui/skills_panel.gd:199 show_tab
-- src/ui/skills_panel.gd:217 _progress
-- src/ui/skills_panel.gd:223 refresh
-- src/ui/skills_panel.gd:256 _show_notes
-- src/ui/skills_panel.gd:290 _show_skills
-- src/ui/skills_panel.gd:341 _drag_key
-- src/ui/skills_panel.gd:351 _put_on_key
-- src/ui/skills_panel.gd:357 _show_detail
+- src/ui/skills_panel.gd:44 perk_icon
+- src/ui/skills_panel.gd:49 _ready
+- src/ui/skills_panel.gd:57 set_ui
+- src/ui/skills_panel.gd:66 _px
+- src/ui/skills_panel.gd:70 _lbl
+- src/ui/skills_panel.gd:77 _build
+- src/ui/skills_panel.gd:206 _framed
+- src/ui/skills_panel.gd:217 _scrolled
+- src/ui/skills_panel.gd:225 show_tab
+- src/ui/skills_panel.gd:251 _progress
+- src/ui/skills_panel.gd:257 refresh
+- src/ui/skills_panel.gd:290 _show_notes
+- src/ui/skills_panel.gd:326 show_quest
+- src/ui/skills_panel.gd:365 _show_creatures
+- src/ui/skills_panel.gd:391 _wrapped
+- src/ui/skills_panel.gd:400 _show_skills
+- src/ui/skills_panel.gd:451 _drag_key
+- src/ui/skills_panel.gd:461 _put_on_key
+- src/ui/skills_panel.gd:467 _show_detail
+- src/ui/skills_panel.gd:537 _ability_keys
 
-## src/ui/sound_settings.gd (95 lines) — Volume and mute (feedback F15) and mouse speed (F187), set on the Settings panel and remembered
+## src/ui/sound_settings.gd (121 lines) — Volume and mute (feedback F15) and mouse speed (F187), set on the Settings panel and remembered
 - src/ui/sound_settings.gd:1 SoundSettings
-- src/ui/sound_settings.gd:19 load_and_apply
-- src/ui/sound_settings.gd:32 apply
-- src/ui/sound_settings.gd:45 set_volume
-- src/ui/sound_settings.gd:51 set_music_volume
-- src/ui/sound_settings.gd:57 set_effects_volume
-- src/ui/sound_settings.gd:63 set_voice_volume
-- src/ui/sound_settings.gd:69 set_muted
-- src/ui/sound_settings.gd:75 set_mouse_scale
-- src/ui/sound_settings.gd:80 set_camera_shake
-- src/ui/sound_settings.gd:85 save
+- src/ui/sound_settings.gd:23 load_and_apply
+- src/ui/sound_settings.gd:39 apply
+- src/ui/sound_settings.gd:52 set_volume
+- src/ui/sound_settings.gd:58 set_music_volume
+- src/ui/sound_settings.gd:64 set_effects_volume
+- src/ui/sound_settings.gd:70 set_voice_volume
+- src/ui/sound_settings.gd:76 set_muted
+- src/ui/sound_settings.gd:82 set_mouse_scale
+- src/ui/sound_settings.gd:87 set_camera_shake
+- src/ui/sound_settings.gd:92 set_fov
+- src/ui/sound_settings.gd:97 set_head_bob
+- src/ui/sound_settings.gd:102 set_brightness
+- src/ui/sound_settings.gd:108 save
 
 ## src/ui/start_menu.gd (353 lines) — The first screen (F87): your saved worlds (play, host for friends, delete), a new world
 - src/ui/start_menu.gd:40 _ready
@@ -3607,6 +3835,14 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/ui/start_menu.gd:328 _field
 - src/ui/start_menu.gd:337 _button
 - src/ui/start_menu.gd:347 _gold
+
+## src/ui/stun_feel.gd (78 lines) — F1133 (owner, Dec 2: "there is no warning"): what you feel as your own stun meter fills.
+- src/ui/stun_feel.gd:1 StunFeel
+- src/ui/stun_feel.gd:24 daze_level
+- src/ui/stun_feel.gd:33 warn
+- src/ui/stun_feel.gd:40 beat_hz
+- src/ui/stun_feel.gd:47 ring_db
+- src/ui/stun_feel.gd:60 update
 
 ## src/ui/ui_kit.gd (187 lines) — The "dwarf workshop" look for every menu (owner F187): dark oak frames with iron brackets,
 - src/ui/ui_kit.gd:1 UiKit
@@ -3683,174 +3919,187 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/world/cave_generator.gd:13 _get_used_channels_mask
 - src/world/cave_generator.gd:17 _generate_block
 
-## src/world/cave_maker.gd (3791 lines) — Cave Maker: turns a seed number into a cave.
+## src/world/cave_maker.gd (4138 lines) — Cave Maker: turns a seed number into a cave.
 - src/world/cave_maker.gd:1 CaveMaker
-- src/world/cave_maker.gd:91 _static_init
-- src/world/cave_maker.gd:109 use_layout
-- src/world/cave_maker.gd:126 half_of
-- src/world/cave_maker.gd:131 _half_at_cx
-- src/world/cave_maker.gd:227 _init
-- src/world/cave_maker.gd:299 _lay_out
-- src/world/cave_maker.gd:317 _add_column
-- src/world/cave_maker.gd:332 _seg_inside_room
-- src/world/cave_maker.gd:361 _plan_dungeons
-- src/world/cave_maker.gd:377 _make_dungeon_only
-- src/world/cave_maker.gd:396 _make_ruin_only
-- src/world/cave_maker.gd:415 _dungeon_sdf
-- src/world/cave_maker.gd:423 in_dungeon_stone
-- src/world/cave_maker.gd:430 _overlaps_dungeon
-- src/world/cave_maker.gd:437 reserve
-- src/world/cave_maker.gd:442 is_reserved
-- src/world/cave_maker.gd:472 _plan_breadcrumbs
-- src/world/cave_maker.gd:478 _plan_mine_fires
-- src/world/cave_maker.gd:484 _plan_signposts
-- src/world/cave_maker.gd:490 _plan_landmarks
-- src/world/cave_maker.gd:497 _plan_trail
-- src/world/cave_maker.gd:512 on_trail
-- src/world/cave_maker.gd:517 _trail_dist2
-- src/world/cave_maker.gd:538 _trail_near_box
-- src/world/cave_maker.gd:553 is_trail_floor
-- src/world/cave_maker.gd:565 _reserve_tower
-- src/world/cave_maker.gd:684 _pick_pillar_spiral
-- src/world/cave_maker.gd:702 _plan_cavern_columns
-- src/world/cave_maker.gd:753 _plan_columns
-- src/world/cave_maker.gd:780 _column_fits
-- src/world/cave_maker.gd:806 _in_column
-- src/world/cave_maker.gd:825 _plan_bridges
-- src/world/cave_maker.gd:895 _plan_bridges_v11
-- src/world/cave_maker.gd:988 _over_tower_ground
-- src/world/cave_maker.gd:999 _first_cave_bridge
-- src/world/cave_maker.gd:1039 _bridge_has_room
-- src/world/cave_maker.gd:1056 guide_points
-- src/world/cave_maker.gd:1089 _rel
-- src/world/cave_maker.gd:1094 _leads_on
-- src/world/cave_maker.gd:1115 on_bridge
-- src/world/cave_maker.gd:1122 _bridge_blocks
-- src/world/cave_maker.gd:1150 _add_bridge
-- src/world/cave_maker.gd:1164 _bridge_dist
-- src/world/cave_maker.gd:1181 _bridges_min
-- src/world/cave_maker.gd:1191 _with_columns
-- src/world/cave_maker.gd:1214 _plan_colonnades
-- src/world/cave_maker.gd:1259 _plan_start
-- src/world/cave_maker.gd:1317 _start_fits
-- src/world/cave_maker.gd:1342 _place_start_things
-- src/world/cave_maker.gd:1383 _start_dist
-- src/world/cave_maker.gd:1396 _capsule_dist
-- src/world/cave_maker.gd:1404 _near_start
-- src/world/cave_maker.gd:1412 _start_overlaps
-- src/world/cave_maker.gd:1417 in_start_plug
-- src/world/cave_maker.gd:1431 _setup_noise
-- src/world/cave_maker.gd:1483 _place_rooms
-- src/world/cave_maker.gd:1503 _count_big
-- src/world/cave_maker.gd:1511 _far_from_rooms
-- src/world/cave_maker.gd:1521 _connect_rooms
-- src/world/cave_maker.gd:1569 _dig_gates
-- src/world/cave_maker.gd:1603 _nearest_room
-- src/world/cave_maker.gd:1620 mouth
-- src/world/cave_maker.gd:1626 _dig_worm
-- src/world/cave_maker.gd:1642 _clamp_inside
-- src/world/cave_maker.gd:1699 _place_rooms_v2
-- src/world/cave_maker.gd:1766 dist_scale
-- src/world/cave_maker.gd:1770 _place_rooms_v20
-- src/world/cave_maker.gd:1853 _place_live_halls
-- src/world/cave_maker.gd:1880 _keep_rock_for
-- src/world/cave_maker.gd:1922 _box_hits_room
-- src/world/cave_maker.gd:1927 _clear_of_keep
-- src/world/cave_maker.gd:1936 _before_keep_door
-- src/world/cave_maker.gd:1952 _off_keep
-- src/world/cave_maker.gd:1974 _crosses_keep
-- src/world/cave_maker.gd:1991 place_of
-- src/world/cave_maker.gd:2004 ruin_room_free
-- src/world/cave_maker.gd:2010 _take_ruin_room
-- src/world/cave_maker.gd:2025 _clear_of_first
-- src/world/cave_maker.gd:2033 huge_first
-- src/world/cave_maker.gd:2040 star_room
-- src/world/cave_maker.gd:2051 quiet_room
-- src/world/cave_maker.gd:2058 first_cavern
-- src/world/cave_maker.gd:2071 _set_proportions
-- src/world/cave_maker.gd:2134 _reshape
-- src/world/cave_maker.gd:2152 _is_tall
-- src/world/cave_maker.gd:2158 _cliff_mouth
-- src/world/cave_maker.gd:2170 _dig_ledge
-- src/world/cave_maker.gd:2179 _ledge_path
-- src/world/cave_maker.gd:2195 _ledge_points
-- src/world/cave_maker.gd:2208 _ledge_in_air
-- src/world/cave_maker.gd:2219 _link_cost
-- src/world/cave_maker.gd:2223 _connect_rooms_v2
-- src/world/cave_maker.gd:2302 _dig_passage
-- src/world/cave_maker.gd:2358 _pick_kind
-- src/world/cave_maker.gd:2372 _kind_size
-- src/world/cave_maker.gd:2388 _dig_worm_v2
-- src/world/cave_maker.gd:2417 _trim_in_rooms
-- src/world/cave_maker.gd:2439 _deep_inside
-- src/world/cave_maker.gd:2447 _assign_shapes
-- src/world/cave_maker.gd:2470 _sdf_with_v2
-- src/world/cave_maker.gd:2532 _room_dist_v2
-- src/world/cave_maker.gd:2555 _fallen_block
-- src/world/cave_maker.gd:2568 _shaft_dist
-- src/world/cave_maker.gd:2584 _seg_shape
-- src/world/cave_maker.gd:2625 _bake_shapes
-- src/world/cave_maker.gd:2688 _grid_add
-- src/world/cave_maker.gd:2701 _find_spawn
-- src/world/cave_maker.gd:2707 find_floor
-- src/world/cave_maker.gd:2718 _plan_pois
-- src/world/cave_maker.gd:2749 _plan_places_v20
-- src/world/cave_maker.gd:2770 _dungeon_live
-- src/world/cave_maker.gd:2775 _fill_empty_v20
-- src/world/cave_maker.gd:2794 _plan_shafts
-- src/world/cave_maker.gd:2870 _shaft_fits
-- src/world/cave_maker.gd:2899 _plan_walkfix
-- src/world/cave_maker.gd:2909 _index_mines
-- src/world/cave_maker.gd:2920 in_mineshaft
-- src/world/cave_maker.gd:2948 mine_floor
-- src/world/cave_maker.gd:2957 _plan_rooms_old
-- src/world/cave_maker.gd:3004 _plan_shrines
-- src/world/cave_maker.gd:3054 _shrine_wall_ok
-- src/world/cave_maker.gd:3075 _ramp_high_holes
-- src/world/cave_maker.gd:3114 _dig_ramp
-- src/world/cave_maker.gd:3132 _ramp_points
-- src/world/cave_maker.gd:3155 _ramp_badness
-- src/world/cave_maker.gd:3170 _add_poi
-- src/world/cave_maker.gd:3174 _far_from_pois
-- src/world/cave_maker.gd:3185 _solid_around
-- src/world/cave_maker.gd:3197 pois_of
-- src/world/cave_maker.gd:3202 biome_at
-- src/world/cave_maker.gd:3230 block_value
-- src/world/cave_maker.gd:3240 _hash01
-- src/world/cave_maker.gd:3247 _corner
-- src/world/cave_maker.gd:3260 sdf_at
-- src/world/cave_maker.gd:3280 _smooth_at
-- src/world/cave_maker.gd:3293 material_at
-- src/world/cave_maker.gd:3322 _wall_rock
-- src/world/cave_maker.gd:3330 _sdf_with
-- src/world/cave_maker.gd:3368 _wall_bumps
-- src/world/cave_maker.gd:3381 march_slack
-- src/world/cave_maker.gd:3390 _rock_detail
-- src/world/cave_maker.gd:3402 _ledge
-- src/world/cave_maker.gd:3410 _floor_guard
-- src/world/cave_maker.gd:3423 rockiness_at
-- src/world/cave_maker.gd:3428 gate_free_z
-- src/world/cave_maker.gd:3441 _room_dist
-- src/world/cave_maker.gd:3450 _seg_dist
-- src/world/cave_maker.gd:3462 _region_dist
-- src/world/cave_maker.gd:3473 _gate_dist
-- src/world/cave_maker.gd:3482 _smin
-- src/world/cave_maker.gd:3488 _is_clay
-- src/world/cave_maker.gd:3493 _is_patch
-- src/world/cave_maker.gd:3501 _pick_deeps
-- src/world/cave_maker.gd:3525 in_deeps
-- src/world/cave_maker.gd:3532 _is_ore
-- src/world/cave_maker.gd:3545 _is_tin
-- src/world/cave_maker.gd:3557 tin_kept_clear
-- src/world/cave_maker.gd:3571 generate_block
-- src/world/cave_maker.gd:3698 _coarse_sdf
-- src/world/cave_maker.gd:3751 _block_inside_a_biome
-- src/world/cave_maker.gd:3760 _fill_ore
-- src/world/cave_maker.gd:3770 _fill_tin
-- src/world/cave_maker.gd:3780 _fill_border
-- src/world/cave_maker.gd:3789 _overlaps
+- src/world/cave_maker.gd:98 _static_init
+- src/world/cave_maker.gd:116 use_layout
+- src/world/cave_maker.gd:133 half_of
+- src/world/cave_maker.gd:138 _half_at_cx
+- src/world/cave_maker.gd:234 _init
+- src/world/cave_maker.gd:308 _lay_out
+- src/world/cave_maker.gd:326 _add_column
+- src/world/cave_maker.gd:341 _seg_inside_room
+- src/world/cave_maker.gd:370 _plan_dungeons
+- src/world/cave_maker.gd:386 _make_dungeon_only
+- src/world/cave_maker.gd:405 _make_ruin_only
+- src/world/cave_maker.gd:424 _dungeon_sdf
+- src/world/cave_maker.gd:432 in_dungeon_stone
+- src/world/cave_maker.gd:439 _overlaps_dungeon
+- src/world/cave_maker.gd:446 reserve
+- src/world/cave_maker.gd:451 is_reserved
+- src/world/cave_maker.gd:484 _plan_breadcrumbs
+- src/world/cave_maker.gd:490 _plan_mine_fires
+- src/world/cave_maker.gd:496 _plan_signposts
+- src/world/cave_maker.gd:502 _plan_landmarks
+- src/world/cave_maker.gd:509 _plan_trail
+- src/world/cave_maker.gd:524 on_trail
+- src/world/cave_maker.gd:529 _trail_dist2
+- src/world/cave_maker.gd:550 _trail_near_box
+- src/world/cave_maker.gd:565 is_trail_floor
+- src/world/cave_maker.gd:577 _reserve_tower
+- src/world/cave_maker.gd:696 _pick_pillar_spiral
+- src/world/cave_maker.gd:714 _plan_cavern_columns
+- src/world/cave_maker.gd:766 _plan_room_columns
+- src/world/cave_maker.gd:832 _plan_columns
+- src/world/cave_maker.gd:859 _column_fits
+- src/world/cave_maker.gd:885 _in_column
+- src/world/cave_maker.gd:904 _plan_bridges
+- src/world/cave_maker.gd:974 _plan_bridges_v11
+- src/world/cave_maker.gd:1067 _over_tower_ground
+- src/world/cave_maker.gd:1078 _first_cave_bridge
+- src/world/cave_maker.gd:1118 _bridge_has_room
+- src/world/cave_maker.gd:1135 guide_points
+- src/world/cave_maker.gd:1168 _rel
+- src/world/cave_maker.gd:1173 _leads_on
+- src/world/cave_maker.gd:1194 on_bridge
+- src/world/cave_maker.gd:1201 _bridge_blocks
+- src/world/cave_maker.gd:1229 _add_bridge
+- src/world/cave_maker.gd:1243 _bridge_dist
+- src/world/cave_maker.gd:1260 _bridges_min
+- src/world/cave_maker.gd:1270 _with_columns
+- src/world/cave_maker.gd:1293 _plan_colonnades
+- src/world/cave_maker.gd:1338 _plan_start
+- src/world/cave_maker.gd:1416 hall_to_world
+- src/world/cave_maker.gd:1423 gate_xform
+- src/world/cave_maker.gd:1428 _plan_hall
+- src/world/cave_maker.gd:1474 _start_plan
+- src/world/cave_maker.gd:1492 _hall_fits
+- src/world/cave_maker.gd:1518 _hall_dist
+- src/world/cave_maker.gd:1537 _round_rect
+- src/world/cave_maker.gd:1543 _place_hall_things
+- src/world/cave_maker.gd:1583 _hall_floor_free
+- src/world/cave_maker.gd:1597 _start_fits
+- src/world/cave_maker.gd:1622 _place_start_things
+- src/world/cave_maker.gd:1663 _start_dist
+- src/world/cave_maker.gd:1680 _capsule_dist
+- src/world/cave_maker.gd:1688 _near_start
+- src/world/cave_maker.gd:1696 _start_overlaps
+- src/world/cave_maker.gd:1701 in_start_plug
+- src/world/cave_maker.gd:1715 _setup_noise
+- src/world/cave_maker.gd:1767 _place_rooms
+- src/world/cave_maker.gd:1787 _count_big
+- src/world/cave_maker.gd:1795 _far_from_rooms
+- src/world/cave_maker.gd:1805 _connect_rooms
+- src/world/cave_maker.gd:1853 _dig_gates
+- src/world/cave_maker.gd:1887 _nearest_room
+- src/world/cave_maker.gd:1904 mouth
+- src/world/cave_maker.gd:1910 _dig_worm
+- src/world/cave_maker.gd:1926 _clamp_inside
+- src/world/cave_maker.gd:1985 _place_rooms_v2
+- src/world/cave_maker.gd:2052 dist_scale
+- src/world/cave_maker.gd:2056 _place_rooms_v20
+- src/world/cave_maker.gd:2139 _place_live_halls
+- src/world/cave_maker.gd:2166 _keep_rock_for
+- src/world/cave_maker.gd:2208 _box_hits_room
+- src/world/cave_maker.gd:2213 _clear_of_keep
+- src/world/cave_maker.gd:2222 _before_keep_door
+- src/world/cave_maker.gd:2238 _off_keep
+- src/world/cave_maker.gd:2260 _crosses_keep
+- src/world/cave_maker.gd:2277 place_of
+- src/world/cave_maker.gd:2290 ruin_room_free
+- src/world/cave_maker.gd:2296 _take_ruin_room
+- src/world/cave_maker.gd:2311 _clear_of_first
+- src/world/cave_maker.gd:2319 huge_first
+- src/world/cave_maker.gd:2326 star_room
+- src/world/cave_maker.gd:2337 quiet_room
+- src/world/cave_maker.gd:2346 first_cavern
+- src/world/cave_maker.gd:2359 _set_proportions
+- src/world/cave_maker.gd:2422 _reshape
+- src/world/cave_maker.gd:2440 _is_tall
+- src/world/cave_maker.gd:2446 _cliff_mouth
+- src/world/cave_maker.gd:2458 _dig_ledge
+- src/world/cave_maker.gd:2467 _ledge_path
+- src/world/cave_maker.gd:2483 _ledge_points
+- src/world/cave_maker.gd:2496 _ledge_in_air
+- src/world/cave_maker.gd:2507 _link_cost
+- src/world/cave_maker.gd:2511 _connect_rooms_v2
+- src/world/cave_maker.gd:2590 _dig_passage
+- src/world/cave_maker.gd:2646 _pick_kind
+- src/world/cave_maker.gd:2660 _kind_size
+- src/world/cave_maker.gd:2676 _dig_worm_v2
+- src/world/cave_maker.gd:2705 _trim_in_rooms
+- src/world/cave_maker.gd:2727 _deep_inside
+- src/world/cave_maker.gd:2735 _assign_shapes
+- src/world/cave_maker.gd:2758 _sdf_with_v2
+- src/world/cave_maker.gd:2828 _floor_wear
+- src/world/cave_maker.gd:2859 _wear_at
+- src/world/cave_maker.gd:2866 _room_dist_v2
+- src/world/cave_maker.gd:2889 _fallen_block
+- src/world/cave_maker.gd:2902 _shaft_dist
+- src/world/cave_maker.gd:2918 _seg_shape
+- src/world/cave_maker.gd:2959 _bake_shapes
+- src/world/cave_maker.gd:3022 _grid_add
+- src/world/cave_maker.gd:3035 _find_spawn
+- src/world/cave_maker.gd:3041 find_floor
+- src/world/cave_maker.gd:3052 _plan_pois
+- src/world/cave_maker.gd:3083 _plan_places_v20
+- src/world/cave_maker.gd:3104 _dungeon_live
+- src/world/cave_maker.gd:3109 _fill_empty_v20
+- src/world/cave_maker.gd:3128 _plan_shafts
+- src/world/cave_maker.gd:3208 near_shaft
+- src/world/cave_maker.gd:3217 _shaft_fits
+- src/world/cave_maker.gd:3246 _plan_walkfix
+- src/world/cave_maker.gd:3256 _index_mines
+- src/world/cave_maker.gd:3267 in_mineshaft
+- src/world/cave_maker.gd:3295 mine_floor
+- src/world/cave_maker.gd:3304 _plan_rooms_old
+- src/world/cave_maker.gd:3351 _plan_shrines
+- src/world/cave_maker.gd:3401 _shrine_wall_ok
+- src/world/cave_maker.gd:3422 _ramp_high_holes
+- src/world/cave_maker.gd:3461 _dig_ramp
+- src/world/cave_maker.gd:3479 _ramp_points
+- src/world/cave_maker.gd:3502 _ramp_badness
+- src/world/cave_maker.gd:3517 _add_poi
+- src/world/cave_maker.gd:3521 _far_from_pois
+- src/world/cave_maker.gd:3532 _solid_around
+- src/world/cave_maker.gd:3544 pois_of
+- src/world/cave_maker.gd:3549 biome_at
+- src/world/cave_maker.gd:3577 block_value
+- src/world/cave_maker.gd:3587 _hash01
+- src/world/cave_maker.gd:3594 _corner
+- src/world/cave_maker.gd:3607 sdf_at
+- src/world/cave_maker.gd:3627 _smooth_at
+- src/world/cave_maker.gd:3640 material_at
+- src/world/cave_maker.gd:3669 _wall_rock
+- src/world/cave_maker.gd:3677 _sdf_with
+- src/world/cave_maker.gd:3715 _wall_bumps
+- src/world/cave_maker.gd:3728 march_slack
+- src/world/cave_maker.gd:3737 _rock_detail
+- src/world/cave_maker.gd:3749 _ledge
+- src/world/cave_maker.gd:3757 _floor_guard
+- src/world/cave_maker.gd:3770 rockiness_at
+- src/world/cave_maker.gd:3775 gate_free_z
+- src/world/cave_maker.gd:3788 _room_dist
+- src/world/cave_maker.gd:3797 _seg_dist
+- src/world/cave_maker.gd:3809 _region_dist
+- src/world/cave_maker.gd:3820 _gate_dist
+- src/world/cave_maker.gd:3829 _smin
+- src/world/cave_maker.gd:3835 _is_clay
+- src/world/cave_maker.gd:3840 _is_patch
+- src/world/cave_maker.gd:3848 _pick_deeps
+- src/world/cave_maker.gd:3872 in_deeps
+- src/world/cave_maker.gd:3879 _is_ore
+- src/world/cave_maker.gd:3892 _is_tin
+- src/world/cave_maker.gd:3904 tin_kept_clear
+- src/world/cave_maker.gd:3918 generate_block
+- src/world/cave_maker.gd:4045 _coarse_sdf
+- src/world/cave_maker.gd:4098 _block_inside_a_biome
+- src/world/cave_maker.gd:4107 _fill_ore
+- src/world/cave_maker.gd:4117 _fill_tin
+- src/world/cave_maker.gd:4127 _fill_border
+- src/world/cave_maker.gd:4136 _overlaps
 
-## src/world/cave_walk.gd (705 lines) — The cave walker (owner, Dec 1, F989: "some caves are not connected, I had to go through walls"). Layout 21's z
+## src/world/cave_walk.gd (708 lines) — The cave walker (owner, Dec 1, F989: "some caves are not connected, I had to go through walls"). Layout 21's z
 - src/world/cave_walk.gd:1 CaveWalk
 - src/world/cave_walk.gd:30 _init
 - src/world/cave_walk.gd:38 repair
@@ -3873,118 +4122,121 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/world/cave_walk.gd:472 _area_of
 - src/world/cave_walk.gd:493 _best_path
 - src/world/cave_walk.gd:565 _best_ladder
-- src/world/cave_walk.gd:633 _ladder_fits
-- src/world/cave_walk.gd:651 _badness
-- src/world/cave_walk.gd:689 _built
-- src/world/cave_walk.gd:699 _forget
+- src/world/cave_walk.gd:636 _ladder_fits
+- src/world/cave_walk.gd:654 _badness
+- src/world/cave_walk.gd:692 _built
+- src/world/cave_walk.gd:702 _forget
 
-## src/world/dungeon_build.gd (2025 lines) — Builds a dungeon's insides in the game (owner, Nov 19): the root wood floors, walls, ceilings and doorways, th
+## src/world/dungeon_build.gd (2149 lines) — Builds a dungeon's insides in the game (owner, Nov 19): the root wood floors, walls, ceilings and doorways, th
 - src/world/dungeon_build.gd:1 DungeonBuild
-- src/world/dungeon_build.gd:272 ladder_at
-- src/world/dungeon_build.gd:280 load_plan
-- src/world/dungeon_build.gd:290 thing_kind
-- src/world/dungeon_build.gd:323 _xform
-- src/world/dungeon_build.gd:330 placements
-- src/world/dungeon_build.gd:350 _ready
-- src/world/dungeon_build.gd:377 _hook
-- src/world/dungeon_build.gd:404 place_lootables
-- src/world/dungeon_build.gd:413 _exit_tree
-- src/world/dungeon_build.gd:420 sign_spot
-- src/world/dungeon_build.gd:439 sign_clear
-- src/world/dungeon_build.gd:447 _build_sign
-- src/world/dungeon_build.gd:492 update_signs
-- src/world/dungeon_build.gd:497 _show_tick
-- src/world/dungeon_build.gd:506 _build
-- src/world/dungeon_build.gd:567 _build_things
-- src/world/dungeon_build.gd:614 _scene
-- src/world/dungeon_build.gd:624 lies_low
-- src/world/dungeon_build.gd:635 _own_mesh
-- src/world/dungeon_build.gd:647 add_boxes
-- src/world/dungeon_build.gd:651 _add_boxes
-- src/world/dungeon_build.gd:675 surface_of
-- src/world/dungeon_build.gd:684 _is_flat_junk
-- src/world/dungeon_build.gd:688 _rel_xform
-- src/world/dungeon_build.gd:699 id_of
-- src/world/dungeon_build.gd:708 ask_hit
-- src/world/dungeon_build.gd:719 _rpc_hit
-- src/world/dungeon_build.gd:728 request_hit
-- src/world/dungeon_build.gd:778 request_monster_hit
-- src/world/dungeon_build.gd:803 _break
-- src/world/dungeon_build.gd:815 is_broken
-- src/world/dungeon_build.gd:821 _ev_hit
-- src/world/dungeon_build.gd:833 _ev_broke
-- src/world/dungeon_build.gd:876 _hide
-- src/world/dungeon_build.gd:895 _tumble
-- src/world/dungeon_build.gd:927 _free_later
-- src/world/dungeon_build.gd:938 _topple
-- src/world/dungeon_build.gd:985 _apply_broken
-- src/world/dungeon_build.gd:1000 _fall
-- src/world/dungeon_build.gd:1013 _drip_lands
-- src/world/dungeon_build.gd:1029 drip_damage
-- src/world/dungeon_build.gd:1040 _drop_drip
-- src/world/dungeon_build.gd:1067 _parts
-- src/world/dungeon_build.gd:1077 _physics_process
-- src/world/dungeon_build.gd:1137 _traps_hit_creatures
-- src/world/dungeon_build.gd:1161 near_crusher
-- src/world/dungeon_build.gd:1170 _under_crusher
-- src/world/dungeon_build.gd:1187 _check_deadly_drop
-- src/world/dungeon_build.gd:1200 _check_bites
-- src/world/dungeon_build.gd:1214 biting_space
-- src/world/dungeon_build.gd:1227 drip_time
-- src/world/dungeon_build.gd:1232 drip_warn
-- src/world/dungeon_build.gd:1236 drip_fall
-- src/world/dungeon_build.gd:1241 _check_heal
-- src/world/dungeon_build.gd:1280 basin_key
-- src/world/dungeon_build.gd:1287 _make_crusher
-- src/world/dungeon_build.gd:1312 crush_down
-- src/world/dungeon_build.gd:1325 crushing
-- src/world/dungeon_build.gd:1331 crushers_awake
-- src/world/dungeon_build.gd:1339 _check_crushers_wake
-- src/world/dungeon_build.gd:1350 set_crushers_awake
-- src/world/dungeon_build.gd:1368 _move_crusher
-- src/world/dungeon_build.gd:1409 _build_lift
-- src/world/dungeon_build.gd:1439 lift_up
-- src/world/dungeon_build.gd:1444 lift_state
-- src/world/dungeon_build.gd:1449 _move_lift
-- src/world/dungeon_build.gd:1455 on_lift
-- src/world/dungeon_build.gd:1463 _host_lift
-- src/world/dungeon_build.gd:1486 _set_lift
-- src/world/dungeon_build.gd:1497 list_id
-- src/world/dungeon_build.gd:1501 is_door_open
-- src/world/dungeon_build.gd:1507 is_seal_open
-- src/world/dungeon_build.gd:1514 _on_dungeon_room
-- src/world/dungeon_build.gd:1533 _sync_doors
-- src/world/dungeon_build.gd:1565 is_gate_open
-- src/world/dungeon_build.gd:1571 opened_by_hand
-- src/world/dungeon_build.gd:1577 use_info
-- src/world/dungeon_build.gd:1608 ask_use
-- src/world/dungeon_build.gd:1629 _rpc_use
-- src/world/dungeon_build.gd:1637 request_use
-- src/world/dungeon_build.gd:1660 _ev_hand_door
-- src/world/dungeon_build.gd:1674 is_secret_lever
-- src/world/dungeon_build.gd:1680 lever_door
-- src/world/dungeon_build.gd:1691 _pull_secret_lever
-- src/world/dungeon_build.gd:1709 _ev_secret_lever
-- src/world/dungeon_build.gd:1716 _on_gate_changed
-- src/world/dungeon_build.gd:1734 is_portcullis_shut
-- src/world/dungeon_build.gd:1743 _starts_shut
-- src/world/dungeon_build.gd:1748 _lift_won_gates
-- src/world/dungeon_build.gd:1757 _check_portcullises
-- src/world/dungeon_build.gd:1785 in_room
-- src/world/dungeon_build.gd:1794 _set_portcullis
-- src/world/dungeon_build.gd:1801 _store_portcullis
-- src/world/dungeon_build.gd:1812 _ev_portcullis
-- src/world/dungeon_build.gd:1822 _move_portcullis
-- src/world/dungeon_build.gd:1854 _pull_lever
-- src/world/dungeon_build.gd:1872 _on_seal_changed
-- src/world/dungeon_build.gd:1880 _on_door_changed
-- src/world/dungeon_build.gd:1892 _open_door
-- src/world/dungeon_build.gd:1914 _close_door
-- src/world/dungeon_build.gd:1927 deadly_space
-- src/world/dungeon_build.gd:1945 show_scroll
-- src/world/dungeon_build.gd:2002 add_chests
+- src/world/dungeon_build.gd:283 ladder_at
+- src/world/dungeon_build.gd:291 load_plan
+- src/world/dungeon_build.gd:301 thing_kind
+- src/world/dungeon_build.gd:334 _xform
+- src/world/dungeon_build.gd:341 placements
+- src/world/dungeon_build.gd:361 _ready
+- src/world/dungeon_build.gd:388 _hook
+- src/world/dungeon_build.gd:415 place_lootables
+- src/world/dungeon_build.gd:424 _exit_tree
+- src/world/dungeon_build.gd:431 sign_spot
+- src/world/dungeon_build.gd:450 sign_clear
+- src/world/dungeon_build.gd:458 _build_sign
+- src/world/dungeon_build.gd:503 update_signs
+- src/world/dungeon_build.gd:508 _show_tick
+- src/world/dungeon_build.gd:524 batch_cells
+- src/world/dungeon_build.gd:534 _build
+- src/world/dungeon_build.gd:606 _build_things
+- src/world/dungeon_build.gd:653 _scene
+- src/world/dungeon_build.gd:663 lies_low
+- src/world/dungeon_build.gd:674 _own_mesh
+- src/world/dungeon_build.gd:686 add_boxes
+- src/world/dungeon_build.gd:690 _add_boxes
+- src/world/dungeon_build.gd:714 surface_of
+- src/world/dungeon_build.gd:723 _is_flat_junk
+- src/world/dungeon_build.gd:727 _rel_xform
+- src/world/dungeon_build.gd:738 id_of
+- src/world/dungeon_build.gd:747 ask_hit
+- src/world/dungeon_build.gd:758 _rpc_hit
+- src/world/dungeon_build.gd:767 request_hit
+- src/world/dungeon_build.gd:821 request_monster_hit
+- src/world/dungeon_build.gd:846 _break
+- src/world/dungeon_build.gd:858 is_broken
+- src/world/dungeon_build.gd:864 _ev_hit
+- src/world/dungeon_build.gd:876 _ev_broke
+- src/world/dungeon_build.gd:925 _hide
+- src/world/dungeon_build.gd:944 _tumble
+- src/world/dungeon_build.gd:984 _chunk_fall
+- src/world/dungeon_build.gd:1015 _turned
+- src/world/dungeon_build.gd:1020 _free_later
+- src/world/dungeon_build.gd:1031 _topple
+- src/world/dungeon_build.gd:1078 _apply_broken
+- src/world/dungeon_build.gd:1093 _fall
+- src/world/dungeon_build.gd:1106 _drip_lands
+- src/world/dungeon_build.gd:1122 drip_damage
+- src/world/dungeon_build.gd:1133 _drop_drip
+- src/world/dungeon_build.gd:1160 _parts
+- src/world/dungeon_build.gd:1170 _physics_process
+- src/world/dungeon_build.gd:1235 _traps_hit_creatures
+- src/world/dungeon_build.gd:1259 near_crusher
+- src/world/dungeon_build.gd:1268 _under_crusher
+- src/world/dungeon_build.gd:1285 _check_deadly_drop
+- src/world/dungeon_build.gd:1298 _check_bites
+- src/world/dungeon_build.gd:1313 biting_space
+- src/world/dungeon_build.gd:1326 drip_time
+- src/world/dungeon_build.gd:1331 drip_warn
+- src/world/dungeon_build.gd:1335 drip_fall
+- src/world/dungeon_build.gd:1340 _check_heal
+- src/world/dungeon_build.gd:1379 basin_key
+- src/world/dungeon_build.gd:1386 _make_crusher
+- src/world/dungeon_build.gd:1411 crush_down
+- src/world/dungeon_build.gd:1424 crushing
+- src/world/dungeon_build.gd:1430 crushers_awake
+- src/world/dungeon_build.gd:1438 _check_crushers_wake
+- src/world/dungeon_build.gd:1449 set_crushers_awake
+- src/world/dungeon_build.gd:1467 _move_crusher
+- src/world/dungeon_build.gd:1514 _build_lift
+- src/world/dungeon_build.gd:1544 lift_up
+- src/world/dungeon_build.gd:1558 lift_state
+- src/world/dungeon_build.gd:1563 _move_lift
+- src/world/dungeon_build.gd:1569 on_lift
+- src/world/dungeon_build.gd:1577 _host_lift
+- src/world/dungeon_build.gd:1609 _set_lift
+- src/world/dungeon_build.gd:1620 list_id
+- src/world/dungeon_build.gd:1624 is_door_open
+- src/world/dungeon_build.gd:1630 is_seal_open
+- src/world/dungeon_build.gd:1637 _on_dungeon_room
+- src/world/dungeon_build.gd:1656 _sync_doors
+- src/world/dungeon_build.gd:1688 is_gate_open
+- src/world/dungeon_build.gd:1694 opened_by_hand
+- src/world/dungeon_build.gd:1700 use_info
+- src/world/dungeon_build.gd:1732 ask_use
+- src/world/dungeon_build.gd:1753 _rpc_use
+- src/world/dungeon_build.gd:1761 request_use
+- src/world/dungeon_build.gd:1784 _ev_hand_door
+- src/world/dungeon_build.gd:1798 is_secret_lever
+- src/world/dungeon_build.gd:1804 lever_door
+- src/world/dungeon_build.gd:1815 _pull_secret_lever
+- src/world/dungeon_build.gd:1833 _ev_secret_lever
+- src/world/dungeon_build.gd:1840 _on_gate_changed
+- src/world/dungeon_build.gd:1858 is_portcullis_shut
+- src/world/dungeon_build.gd:1867 _starts_shut
+- src/world/dungeon_build.gd:1872 _lift_won_gates
+- src/world/dungeon_build.gd:1881 _check_portcullises
+- src/world/dungeon_build.gd:1909 in_room
+- src/world/dungeon_build.gd:1918 _set_portcullis
+- src/world/dungeon_build.gd:1925 _store_portcullis
+- src/world/dungeon_build.gd:1936 _ev_portcullis
+- src/world/dungeon_build.gd:1946 _move_portcullis
+- src/world/dungeon_build.gd:1978 _pull_lever
+- src/world/dungeon_build.gd:1996 _on_seal_changed
+- src/world/dungeon_build.gd:2004 _on_door_changed
+- src/world/dungeon_build.gd:2016 _open_door
+- src/world/dungeon_build.gd:2038 _close_door
+- src/world/dungeon_build.gd:2051 deadly_space
+- src/world/dungeon_build.gd:2069 show_scroll
+- src/world/dungeon_build.gd:2126 add_chests
 
-## src/world/dungeon_keys.gd (332 lines) — Keys and locked round doors of the medium and big Zone 1 dungeons (owner, Nov 20, F237; key names from
+## src/world/dungeon_keys.gd (334 lines) — Keys and locked round doors of the medium and big Zone 1 dungeons (owner, Nov 20, F237; key names from
 - src/world/dungeon_keys.gd:1 DungeonKeys
 - src/world/dungeon_keys.gd:57 _ready
 - src/world/dungeon_keys.gd:61 _process
@@ -4012,10 +4264,10 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/world/dungeon_keys.gd:249 ask_unseal
 - src/world/dungeon_keys.gd:257 _rpc_unseal
 - src/world/dungeon_keys.gd:264 request_unseal
-- src/world/dungeon_keys.gd:283 _ev_seal
-- src/world/dungeon_keys.gd:295 tick
-- src/world/dungeon_keys.gd:314 _take_back
-- src/world/dungeon_keys.gd:328 _someone_near
+- src/world/dungeon_keys.gd:285 _ev_seal
+- src/world/dungeon_keys.gd:297 tick
+- src/world/dungeon_keys.gd:316 _take_back
+- src/world/dungeon_keys.gd:330 _someone_near
 
 ## src/world/dungeon_list.gd (39 lines) — The 12 dungeons of Zone 1 (owner, Nov 20, F237; docs/design/zone1-dungeons/). Only the list: placing and build
 - src/world/dungeon_list.gd:1 DungeonList
@@ -4028,27 +4280,27 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/world/dungeon_loot.gd:21 tick
 - src/world/dungeon_loot.gd:43 _someone_near
 
-## src/world/dungeon_map.gd (1165 lines) — Dungeons dug into solid rock (owner, Nov 19, 2026: docs/decisions/2026-11-19-dungeons.md).
+## src/world/dungeon_map.gd (1174 lines) — Dungeons dug into solid rock (owner, Nov 19, 2026: docs/decisions/2026-11-19-dungeons.md).
 - src/world/dungeon_map.gd:1 DungeonMap
-- src/world/dungeon_map.gd:822 place
-- src/world/dungeon_map.gd:864 mouth_z
-- src/world/dungeon_map.gd:869 to_local
-- src/world/dungeon_map.gd:875 to_world
-- src/world/dungeon_map.gd:880 near_box
-- src/world/dungeon_map.gd:889 sdf
-- src/world/dungeon_map.gd:902 covers
-- src/world/dungeon_map.gd:907 space_at
-- src/world/dungeon_map.gd:918 space_floor
-- src/world/dungeon_map.gd:927 _rough_in
-- src/world/dungeon_map.gd:939 rough_bump
-- src/world/dungeon_map.gd:953 _box_in
-- src/world/dungeon_map.gd:966 find_spot
-- src/world/dungeon_map.gd:997 _tries_v20
-- src/world/dungeon_map.gd:1023 _clear_of_keeps
-- src/world/dungeon_map.gd:1035 _solid_run
-- src/world/dungeon_map.gd:1044 _clear_of_dungeons
-- src/world/dungeon_map.gd:1060 _no
-- src/world/dungeon_map.gd:1066 _try
+- src/world/dungeon_map.gd:831 place
+- src/world/dungeon_map.gd:873 mouth_z
+- src/world/dungeon_map.gd:878 to_local
+- src/world/dungeon_map.gd:884 to_world
+- src/world/dungeon_map.gd:889 near_box
+- src/world/dungeon_map.gd:898 sdf
+- src/world/dungeon_map.gd:911 covers
+- src/world/dungeon_map.gd:916 space_at
+- src/world/dungeon_map.gd:927 space_floor
+- src/world/dungeon_map.gd:936 _rough_in
+- src/world/dungeon_map.gd:948 rough_bump
+- src/world/dungeon_map.gd:962 _box_in
+- src/world/dungeon_map.gd:975 find_spot
+- src/world/dungeon_map.gd:1006 _tries_v20
+- src/world/dungeon_map.gd:1032 _clear_of_keeps
+- src/world/dungeon_map.gd:1044 _solid_run
+- src/world/dungeon_map.gd:1053 _clear_of_dungeons
+- src/world/dungeon_map.gd:1069 _no
+- src/world/dungeon_map.gd:1075 _try
 
 ## src/world/dungeon_places.gd (125 lines) — Where the 12 Zone 1 dungeons (DungeonList) sit in a world (owner, Nov 20, F237). Only the world seed (through 
 - src/world/dungeon_places.gd:1 DungeonPlaces
@@ -4100,7 +4352,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/world/glow_field.gd:736 _make_root_mesh
 - src/world/glow_field.gd:753 _root_tube
 
-## src/world/glow_placer.gd (754 lines) — Glow Placer: picks spots on cave surfaces for things you can harvest:
+## src/world/glow_placer.gd (761 lines) — Glow Placer: picks spots on cave surfaces for things you can harvest:
 - src/world/glow_placer.gd:1 GlowPlacer
 - src/world/glow_placer.gd:56 place
 - src/world/glow_placer.gd:66 _place
@@ -4115,50 +4367,71 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/world/glow_placer.gd:316 _add_twigs
 - src/world/glow_placer.gd:346 _add_wood_everywhere
 - src/world/glow_placer.gd:380 _move_roots_to_tunnels
-- src/world/glow_placer.gd:411 _root_tunnels
-- src/world/glow_placer.gd:418 _tunnel_root
-- src/world/glow_placer.gd:460 _add_tunnel_roots
-- src/world/glow_placer.gd:486 _try_tunnel_root
-- src/world/glow_placer.gd:498 _in_kept_clear
-- src/world/glow_placer.gd:510 _add_first_drip
-- src/world/glow_placer.gd:539 _add_start_spots
-- src/world/glow_placer.gd:564 _spaced
-- src/world/glow_placer.gd:573 _grid_put
-- src/world/glow_placer.gd:580 _spaced_grid
-- src/world/glow_placer.gd:593 _add_spot
-- src/world/glow_placer.gd:598 _random_dir
-- src/world/glow_placer.gd:603 _try_add
-- src/world/glow_placer.gd:644 size_boost
-- src/world/glow_placer.gd:656 _solid_ground
-- src/world/glow_placer.gd:663 _pick_kind
-- src/world/glow_placer.gd:679 _pick_fungal
-- src/world/glow_placer.gd:696 _march
-- src/world/glow_placer.gd:709 normal_at
-- src/world/glow_placer.gd:723 drip_fall
-- src/world/glow_placer.gd:732 drip_near
-- src/world/glow_placer.gd:744 drips_above
-- src/world/glow_placer.gd:753 is_plant
+- src/world/glow_placer.gd:418 _root_tunnels
+- src/world/glow_placer.gd:425 _tunnel_root
+- src/world/glow_placer.gd:467 _add_tunnel_roots
+- src/world/glow_placer.gd:493 _try_tunnel_root
+- src/world/glow_placer.gd:505 _in_kept_clear
+- src/world/glow_placer.gd:517 _add_first_drip
+- src/world/glow_placer.gd:546 _add_start_spots
+- src/world/glow_placer.gd:571 _spaced
+- src/world/glow_placer.gd:580 _grid_put
+- src/world/glow_placer.gd:587 _spaced_grid
+- src/world/glow_placer.gd:600 _add_spot
+- src/world/glow_placer.gd:605 _random_dir
+- src/world/glow_placer.gd:610 _try_add
+- src/world/glow_placer.gd:651 size_boost
+- src/world/glow_placer.gd:663 _solid_ground
+- src/world/glow_placer.gd:670 _pick_kind
+- src/world/glow_placer.gd:686 _pick_fungal
+- src/world/glow_placer.gd:703 _march
+- src/world/glow_placer.gd:716 normal_at
+- src/world/glow_placer.gd:730 drip_fall
+- src/world/glow_placer.gd:739 drip_near
+- src/world/glow_placer.gd:751 drips_above
+- src/world/glow_placer.gd:760 is_plant
 
-## src/world/landmarks.gd (449 lines) — Landmark beacons (F970 part 1, owner, Nov 29): an old dwarf Fire Bowl stands beside the old path where it reac
+## src/world/kingdom_door.gd (251 lines) — F1129 (owner, Dec 2): the Kingdom Door in the start hall's back wall (layout 23, CaveMaker "the start hall").
+- src/world/kingdom_door.gd:1 KingdomDoor
+- src/world/kingdom_door.gd:49 make
+- src/world/kingdom_door.gd:59 is_door
+- src/world/kingdom_door.gd:63 _enter_tree
+- src/world/kingdom_door.gd:67 _exit_tree
+- src/world/kingdom_door.gd:72 _ready
+- src/world/kingdom_door.gd:103 _model
+- src/world/kingdom_door.gd:115 _body
+- src/world/kingdom_door.gd:127 _add_trimesh
+- src/world/kingdom_door.gd:140 _add_box
+- src/world/kingdom_door.gd:152 _add_fire
+- src/world/kingdom_door.gd:168 _add_crystal_glow
+- src/world/kingdom_door.gd:180 _process
+- src/world/kingdom_door.gd:194 _watch_state
+- src/world/kingdom_door.gd:209 open_door
+- src/world/kingdom_door.gd:218 _pose
+- src/world/kingdom_door.gd:231 _ease
+- src/world/kingdom_door.gd:236 _make_key
+- src/world/kingdom_door.gd:247 use_info
+
+## src/world/landmarks.gd (455 lines) — Landmark beacons (F970 part 1, owner, Nov 29): an old dwarf Fire Bowl stands beside the old path where it reac
 - src/world/landmarks.gd:1 Landmarks
 - src/world/landmarks.gd:42 _init
 - src/world/landmarks.gd:46 _exit_tree
 - src/world/landmarks.gd:53 plan
-- src/world/landmarks.gd:104 place_name
-- src/world/landmarks.gd:132 _spot
-- src/world/landmarks.gd:155 _edge_spot
-- src/world/landmarks.gd:184 wall_dist
-- src/world/landmarks.gd:201 plan_mine_fires
-- src/world/landmarks.gd:230 _mine_mouth_spot
-- src/world/landmarks.gd:259 _floor_at
-- src/world/landmarks.gd:264 _fits
-- src/world/landmarks.gd:290 build
-- src/world/landmarks.gd:346 _build_mine_fires
-- src/world/landmarks.gd:384 set_found
-- src/world/landmarks.gd:404 is_found
-- src/world/landmarks.gd:408 _show
-- src/world/landmarks.gd:430 icon
-- src/world/landmarks.gd:439 newly_found
+- src/world/landmarks.gd:107 place_name
+- src/world/landmarks.gd:135 _spot
+- src/world/landmarks.gd:158 _edge_spot
+- src/world/landmarks.gd:187 wall_dist
+- src/world/landmarks.gd:204 plan_mine_fires
+- src/world/landmarks.gd:233 _mine_mouth_spot
+- src/world/landmarks.gd:262 _floor_at
+- src/world/landmarks.gd:267 _fits
+- src/world/landmarks.gd:293 build
+- src/world/landmarks.gd:349 _build_mine_fires
+- src/world/landmarks.gd:387 set_found
+- src/world/landmarks.gd:407 is_found
+- src/world/landmarks.gd:411 _show
+- src/world/landmarks.gd:433 icon
+- src/world/landmarks.gd:443 newly_found
 
 ## src/world/loot_props.gd (302 lines) — Lootable decor (handover Nov 22, section 4): a coin chest, a charcoal bay, an ingot cart... You press E, you g
 - src/world/loot_props.gd:1 LootProps
@@ -4188,124 +4461,145 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/world/mat.gd:63 is_diggable
 - src/world/mat.gd:68 hits_needed
 
-## src/world/mine_traps.gd (1746 lines) — Lampwick Drift's mine traps and lamps (owner, Nov 20, F477; plan: docs/design/zone1-dungeons/02-lampwick-drift
+## src/world/mine_traps.gd (2147 lines) — Lampwick Drift's mine traps and lamps (owner, Nov 20, F477; plan: docs/design/zone1-dungeons/02-lampwick-drift
 - src/world/mine_traps.gd:1 MineTraps
-- src/world/mine_traps.gd:177 kind_of
-- src/world/mine_traps.gd:230 _ready
-- src/world/mine_traps.gd:237 setup
-- src/world/mine_traps.gd:383 show_spent
-- src/world/mine_traps.gd:426 step
-- src/world/mine_traps.gd:457 lit
-- src/world/mine_traps.gd:462 _light
-- src/world/mine_traps.gd:482 _ev_lamp
-- src/world/mine_traps.gd:497 cart_xform
-- src/world/mine_traps.gd:512 _place_cart
-- src/world/mine_traps.gd:528 cart_distance
-- src/world/mine_traps.gd:533 _run_cart
-- src/world/mine_traps.gd:575 _release_cart
-- src/world/mine_traps.gd:585 on_broke
-- src/world/mine_traps.gd:644 swing_angle
-- src/world/mine_traps.gd:649 swing_angle_of
-- src/world/mine_traps.gd:655 _swing_pose
-- src/world/mine_traps.gd:665 ball_at
-- src/world/mine_traps.gd:672 swing_touches
-- src/world/mine_traps.gd:684 _move_swing
-- src/world/mine_traps.gd:707 _knock_creatures
-- src/world/mine_traps.gd:723 _drop_swing
-- src/world/mine_traps.gd:744 flail_angle
-- src/world/mine_traps.gd:748 _flail_pose
-- src/world/mine_traps.gd:758 flail_ball_at
-- src/world/mine_traps.gd:762 _move_flail
-- src/world/mine_traps.gd:786 _stop_flail
-- src/world/mine_traps.gd:802 brazier_spill
-- src/world/mine_traps.gd:806 _brazier_pose
-- src/world/mine_traps.gd:816 _ev_creak
-- src/world/mine_traps.gd:826 _tip_brazier
-- src/world/mine_traps.gd:857 _cool_embers
-- src/world/mine_traps.gd:871 _check_brazier
-- src/world/mine_traps.gd:899 _topple_pose
-- src/world/mine_traps.gd:907 _ev_wobble
-- src/world/mine_traps.gd:920 _topple_wall
-- src/world/mine_traps.gd:933 topple_catches
-- src/world/mine_traps.gd:940 _check_topple
-- src/world/mine_traps.gd:969 _plank_fall
-- src/world/mine_traps.gd:975 _drop_plank
-- src/world/mine_traps.gd:994 _shut_jaws
-- src/world/mine_traps.gd:1020 _ev_slide
-- src/world/mine_traps.gd:1030 _ev_hold
-- src/world/mine_traps.gd:1041 _dart_of
-- src/world/mine_traps.gd:1055 dart_line
-- src/world/mine_traps.gd:1060 _fire_bolt
-- src/world/mine_traps.gd:1078 _trip
-- src/world/mine_traps.gd:1090 _fire_dart
-- src/world/mine_traps.gd:1117 is_crossbow
-- src/world/mine_traps.gd:1123 _slam_spikes
-- src/world/mine_traps.gd:1136 on_spike_floor
-- src/world/mine_traps.gd:1141 _fire_spikes
-- src/world/mine_traps.gd:1156 chest_by
-- src/world/mine_traps.gd:1168 fires_on_open
-- src/world/mine_traps.gd:1173 open_spikes_near
-- src/world/mine_traps.gd:1181 spikes_near
-- src/world/mine_traps.gd:1192 on_hit
-- src/world/mine_traps.gd:1236 use_info
-- src/world/mine_traps.gd:1253 request_use
-- src/world/mine_traps.gd:1299 host_check
-- src/world/mine_traps.gd:1355 _moving_box
-- src/world/mine_traps.gd:1374 _shoot_box
-- src/world/mine_traps.gd:1390 spear_out
-- src/world/mine_traps.gd:1405 in_spears
-- src/world/mine_traps.gd:1417 wakes_spears
-- src/world/mine_traps.gd:1423 _move_spears
-- src/world/mine_traps.gd:1462 _ev_spears_wake
-- src/world/mine_traps.gd:1470 _ev_push
-- src/world/mine_traps.gd:1480 push_out
-- src/world/mine_traps.gd:1496 in_push
-- src/world/mine_traps.gd:1503 _move_push
-- src/world/mine_traps.gd:1534 _ev_press
-- src/world/mine_traps.gd:1546 press_ready
-- src/world/mine_traps.gd:1551 press_bait
-- src/world/mine_traps.gd:1559 under_platen
-- src/world/mine_traps.gd:1564 press_down
-- src/world/mine_traps.gd:1580 press_slamming
-- src/world/mine_traps.gd:1587 _move_press
-- src/world/mine_traps.gd:1628 press_creature
-- src/world/mine_traps.gd:1644 lift_up
-- src/world/mine_traps.gd:1648 _lift_state
-- src/world/mine_traps.gd:1657 lift_frac
-- src/world/mine_traps.gd:1663 lift_moving
-- src/world/mine_traps.gd:1668 lift_pos
-- src/world/mine_traps.gd:1676 lift_of
-- src/world/mine_traps.gd:1692 lift_end_near
-- src/world/mine_traps.gd:1701 send_lift
-- src/world/mine_traps.gd:1717 _move_lift
+- src/world/mine_traps.gd:171 brazier_wait
+- src/world/mine_traps.gd:175 brazier_spread
+- src/world/mine_traps.gd:179 brazier_hot
+- src/world/mine_traps.gd:234 kind_of
+- src/world/mine_traps.gd:289 _ready
+- src/world/mine_traps.gd:296 setup
+- src/world/mine_traps.gd:474 show_spent
+- src/world/mine_traps.gd:527 step
+- src/world/mine_traps.gd:564 lit
+- src/world/mine_traps.gd:569 _light
+- src/world/mine_traps.gd:589 _ev_lamp
+- src/world/mine_traps.gd:604 cart_xform
+- src/world/mine_traps.gd:623 _flat_dir
+- src/world/mine_traps.gd:632 _place_cart
+- src/world/mine_traps.gd:654 cart_distance
+- src/world/mine_traps.gd:661 cart_motion
+- src/world/mine_traps.gd:675 _run_cart
+- src/world/mine_traps.gd:739 _release_cart
+- src/world/mine_traps.gd:749 on_broke
+- src/world/mine_traps.gd:816 swing_angle
+- src/world/mine_traps.gd:821 swing_angle_of
+- src/world/mine_traps.gd:827 _swing_pose
+- src/world/mine_traps.gd:837 ball_at
+- src/world/mine_traps.gd:844 swing_touches
+- src/world/mine_traps.gd:856 _move_swing
+- src/world/mine_traps.gd:879 _knock_creatures
+- src/world/mine_traps.gd:895 _drop_swing
+- src/world/mine_traps.gd:916 flail_angle
+- src/world/mine_traps.gd:920 _flail_pose
+- src/world/mine_traps.gd:930 flail_ball_at
+- src/world/mine_traps.gd:934 _move_flail
+- src/world/mine_traps.gd:958 _spiked_post
+- src/world/mine_traps.gd:980 _stop_flail
+- src/world/mine_traps.gd:996 brazier_spill
+- src/world/mine_traps.gd:1000 _brazier_pose
+- src/world/mine_traps.gd:1010 _ev_creak
+- src/world/mine_traps.gd:1020 _tip_brazier
+- src/world/mine_traps.gd:1065 _spread_embers
+- src/world/mine_traps.gd:1076 _cool_embers
+- src/world/mine_traps.gd:1090 _check_brazier
+- src/world/mine_traps.gd:1118 _topple_pose
+- src/world/mine_traps.gd:1126 _ev_wobble
+- src/world/mine_traps.gd:1139 _topple_wall
+- src/world/mine_traps.gd:1152 topple_catches
+- src/world/mine_traps.gd:1159 _check_topple
+- src/world/mine_traps.gd:1188 _plank_fall
+- src/world/mine_traps.gd:1194 _drop_plank
+- src/world/mine_traps.gd:1213 _shut_jaws
+- src/world/mine_traps.gd:1239 _ev_slide
+- src/world/mine_traps.gd:1249 _ev_hold
+- src/world/mine_traps.gd:1260 _dart_of
+- src/world/mine_traps.gd:1275 dart_line
+- src/world/mine_traps.gd:1280 _fire_bolt
+- src/world/mine_traps.gd:1298 _trip
+- src/world/mine_traps.gd:1310 _fire_dart
+- src/world/mine_traps.gd:1337 is_crossbow
+- src/world/mine_traps.gd:1343 _slam_spikes
+- src/world/mine_traps.gd:1356 on_spike_floor
+- src/world/mine_traps.gd:1361 _fire_spikes
+- src/world/mine_traps.gd:1376 chest_by
+- src/world/mine_traps.gd:1388 fires_on_open
+- src/world/mine_traps.gd:1393 open_spikes_near
+- src/world/mine_traps.gd:1401 spikes_near
+- src/world/mine_traps.gd:1415 bell_left
+- src/world/mine_traps.gd:1422 mine_bell
+- src/world/mine_traps.gd:1457 _ev_bell_hit
+- src/world/mine_traps.gd:1467 _ev_bell_mined
+- src/world/mine_traps.gd:1476 _bell_gone
+- src/world/mine_traps.gd:1484 on_hit
+- src/world/mine_traps.gd:1544 use_info
+- src/world/mine_traps.gd:1561 request_use
+- src/world/mine_traps.gd:1607 host_check
+- src/world/mine_traps.gd:1667 _moving_box
+- src/world/mine_traps.gd:1686 _shoot_box
+- src/world/mine_traps.gd:1702 spear_out
+- src/world/mine_traps.gd:1716 spear_reach
+- src/world/mine_traps.gd:1722 in_spears
+- src/world/mine_traps.gd:1734 wakes_spears
+- src/world/mine_traps.gd:1740 _move_spears
+- src/world/mine_traps.gd:1779 _ev_spears_wake
+- src/world/mine_traps.gd:1787 _ev_push
+- src/world/mine_traps.gd:1798 push_wait
+- src/world/mine_traps.gd:1803 push_out
+- src/world/mine_traps.gd:1819 in_push
+- src/world/mine_traps.gd:1826 _move_push
+- src/world/mine_traps.gd:1858 _ev_press
+- src/world/mine_traps.gd:1870 press_ready
+- src/world/mine_traps.gd:1875 press_bait
+- src/world/mine_traps.gd:1883 under_platen
+- src/world/mine_traps.gd:1888 press_down
+- src/world/mine_traps.gd:1904 press_slamming
+- src/world/mine_traps.gd:1911 _move_press
+- src/world/mine_traps.gd:1952 press_creature
+- src/world/mine_traps.gd:1970 _ev_drop_deck
+- src/world/mine_traps.gd:1982 deck_ready
+- src/world/mine_traps.gd:1987 on_deck_plate
+- src/world/mine_traps.gd:1993 deck_down
+- src/world/mine_traps.gd:2010 _move_deck
+- src/world/mine_traps.gd:2045 lift_up
+- src/world/mine_traps.gd:2049 _lift_state
+- src/world/mine_traps.gd:2058 lift_frac
+- src/world/mine_traps.gd:2064 lift_moving
+- src/world/mine_traps.gd:2069 lift_pos
+- src/world/mine_traps.gd:2077 lift_of
+- src/world/mine_traps.gd:2093 lift_end_near
+- src/world/mine_traps.gd:2102 send_lift
+- src/world/mine_traps.gd:2118 _move_lift
 
-## src/world/mineshaft_field.gd (271 lines) — Old mineshafts (owner, Nov 29, F983): about 1 in 4 room-to-room tunnels were dug out by old dwarves (CaveMaker
+## src/world/mineshaft_field.gd (316 lines) — Old mineshafts (owner, Nov 29, F983): about 1 in 4 room-to-room tunnels were dug out by old dwarves (CaveMaker
 - src/world/mineshaft_field.gd:1 MineshaftField
-- src/world/mineshaft_field.gd:44 _init
-- src/world/mineshaft_field.gd:48 _exit_tree
-- src/world/mineshaft_field.gd:55 ladder_at
-- src/world/mineshaft_field.gd:65 plan
-- src/world/mineshaft_field.gd:146 _floor
-- src/world/mineshaft_field.gd:159 _frame_fits
-- src/world/mineshaft_field.gd:181 _spot_free
-- src/world/mineshaft_field.gd:196 _add
-- src/world/mineshaft_field.gd:203 build
-- src/world/mineshaft_field.gd:228 _draw
+- src/world/mineshaft_field.gd:46 _init
+- src/world/mineshaft_field.gd:50 _exit_tree
+- src/world/mineshaft_field.gd:57 ladder_at
+- src/world/mineshaft_field.gd:70 _ladder_inset
+- src/world/mineshaft_field.gd:94 plan
+- src/world/mineshaft_field.gd:190 _floor
+- src/world/mineshaft_field.gd:203 _frame_fits
+- src/world/mineshaft_field.gd:225 _spot_free
+- src/world/mineshaft_field.gd:240 _add
+- src/world/mineshaft_field.gd:247 build
+- src/world/mineshaft_field.gd:273 _draw
 
-## src/world/old_trail.gd (299 lines) — The old worn dirt path (owner, Nov 25, F870 step 5): faint packed dirt that links the start with every ruin an
+## src/world/old_trail.gd (355 lines) — The old worn dirt path (owner, Nov 25, F870 step 5): faint packed dirt that links the start with every ruin an
 - src/world/old_trail.gd:1 OldTrail
-- src/world/old_trail.gd:33 plan
-- src/world/old_trail.gd:224 _straight_ok
-- src/world/old_trail.gd:244 _floor
-- src/world/old_trail.gd:256 _nearest
-- src/world/old_trail.gd:269 _push
-- src/world/old_trail.gd:281 _pop
+- src/world/old_trail.gd:34 plan
+- src/world/old_trail.gd:263 _tunnel_under
+- src/world/old_trail.gd:280 _straight_ok
+- src/world/old_trail.gd:300 _floor
+- src/world/old_trail.gd:312 _nearest
+- src/world/old_trail.gd:325 _push
+- src/world/old_trail.gd:337 _pop
 
-## src/world/peephole.gd (71 lines) — The glowing crack in the starting room's soft wall (feedback F10): "something is glowing
+## src/world/peephole.gd (75 lines) — The glowing crack in the starting room's soft wall (feedback F10): "something is glowing
 - src/world/peephole.gd:1 Peephole
 - src/world/peephole.gd:17 make
-- src/world/peephole.gd:39 _ready
-- src/world/peephole.gd:66 _process
+- src/world/peephole.gd:42 _ready
+- src/world/peephole.gd:70 _process
 
 ## src/world/plan_cache.gd (70 lines) — Faster second load (owner, Nov 19; docs/research/Voxel game performance plan.md): working out where every crys
 - src/world/plan_cache.gd:1 PlanCache
@@ -4314,30 +4608,30 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/world/plan_cache.gd:52 _fingerprint
 - src/world/plan_cache.gd:66 _clean_old
 
-## src/world/poi_field.gd (334 lines) — Shows the special places the Cave Maker planned (world doc 3.1): ruins, camps, rune
+## src/world/poi_field.gd (332 lines) — Shows the special places the Cave Maker planned (world doc 3.1): ruins, camps, rune
 - src/world/poi_field.gd:1 PoiField
 - src/world/poi_field.gd:22 build
 - src/world/poi_field.gd:45 _ground_shrine
 - src/world/poi_field.gd:58 poi_id_of
 - src/world/poi_field.gd:65 set_taken
 - src/world/poi_field.gd:71 _make
-- src/world/poi_field.gd:146 _col
-- src/world/poi_field.gd:165 base_drop
-- src/world/poi_field.gd:177 column_id_of
-- src/world/poi_field.gd:183 column
-- src/world/poi_field.gd:189 column_middle
-- src/world/poi_field.gd:197 set_column_broken
-- src/world/poi_field.gd:213 _settle_column
-- src/world/poi_field.gd:245 _on_rock_changed
-- src/world/poi_field.gd:265 _rng_for
-- src/world/poi_field.gd:272 _on_floor
-- src/world/poi_field.gd:278 _label
-- src/world/poi_field.gd:291 _shape
-- src/world/poi_field.gd:300 _part
-- src/world/poi_field.gd:309 _mat
-- src/world/poi_field.gd:313 _box
-- src/world/poi_field.gd:319 _cyl
-- src/world/poi_field.gd:328 _sphere
+- src/world/poi_field.gd:144 _col
+- src/world/poi_field.gd:163 base_drop
+- src/world/poi_field.gd:175 column_id_of
+- src/world/poi_field.gd:181 column
+- src/world/poi_field.gd:187 column_middle
+- src/world/poi_field.gd:195 set_column_broken
+- src/world/poi_field.gd:211 _settle_column
+- src/world/poi_field.gd:243 _on_rock_changed
+- src/world/poi_field.gd:263 _rng_for
+- src/world/poi_field.gd:270 _on_floor
+- src/world/poi_field.gd:276 _label
+- src/world/poi_field.gd:289 _shape
+- src/world/poi_field.gd:298 _part
+- src/world/poi_field.gd:307 _mat
+- src/world/poi_field.gd:311 _box
+- src/world/poi_field.gd:317 _cyl
+- src/world/poi_field.gd:326 _sphere
 
 ## src/world/rock_occluders.gd (346 lines) — F795 (owner, Nov 29): invisible blocker boxes inside solid rock, so the graphics card skips drawing caves,
 - src/world/rock_occluders.gd:1 RockOccluders
@@ -4853,32 +5147,36 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_barrels.gd:5 test_rows
 - tests/test_barrels.gd:11 test_barrel_can_be_made_and_placed
 
-## tests/test_barrows.gd (382 lines) — The Quiet Barrows, the sixth dungeon (owner, Nov 25, F906): Stonehold stone, three levels each older than the 
+## tests/test_barrows.gd (446 lines) — The Quiet Barrows, the sixth dungeon (owner, Nov 25, F906): Stonehold stone, three levels each older than the 
 - tests/test_barrows.gd:11 _test_world
 - tests/test_barrows.gd:20 _barrows
 - tests/test_barrows.gd:27 test_the_dungeon_6_test_world
 - tests/test_barrows.gd:45 test_the_plan
 - tests/test_barrows.gd:75 test_each_level_is_older_than_the_one_above
-- tests/test_barrows.gd:92 test_roots_on_level_2_earth_and_moss_on_level_3
-- tests/test_barrows.gd:110 test_creatures_stand_in_their_rooms
-- tests/test_barrows.gd:118 test_only_the_chasm_kills
-- tests/test_barrows.gd:125 test_the_kings_grave_needs_the_keepers_key
-- tests/test_barrows.gd:135 test_the_air_shaft_ladder_reaches_the_ledge
-- tests/test_barrows.gd:153 test_no_spiders_in_the_keepers_fight
-- tests/test_barrows.gd:162 _rig
-- tests/test_barrows.gd:179 _blocked
-- tests/test_barrows.gd:193 test_walk_up_every_stair
-- tests/test_barrows.gd:214 _ghost_follows
-- tests/test_barrows.gd:241 test_a_ghost_follows_you_up_the_spiral_stair
-- tests/test_barrows.gd:245 test_a_ghost_follows_you_up_the_deep_stair
-- tests/test_barrows.gd:249 test_the_warden_follows_you_up_the_spiral_stair
-- tests/test_barrows.gd:255 test_a_spike_trench_you_can_see
-- tests/test_barrows.gd:274 _boulder
-- tests/test_barrows.gd:281 _roll
-- tests/test_barrows.gd:288 test_the_boulder_comes_when_you_step_on_the_wrong_stone
-- tests/test_barrows.gd:317 test_the_alcoves_are_safe_from_the_boulder
-- tests/test_barrows.gd:334 test_the_boulder_has_room_to_roll
-- tests/test_barrows.gd:356 test_dec1_traps
+- tests/test_barrows.gd:92 test_roots_on_level_2_and_no_blobs
+- tests/test_barrows.gd:109 test_creatures_stand_in_their_rooms
+- tests/test_barrows.gd:117 test_only_the_chasm_kills
+- tests/test_barrows.gd:124 test_the_kings_grave_needs_the_keepers_key
+- tests/test_barrows.gd:134 test_the_air_shaft_ladder_reaches_the_ledge
+- tests/test_barrows.gd:152 test_no_spiders_in_the_keepers_fight
+- tests/test_barrows.gd:161 _rig
+- tests/test_barrows.gd:178 _blocked
+- tests/test_barrows.gd:192 test_walk_up_every_stair
+- tests/test_barrows.gd:213 _ghost_follows
+- tests/test_barrows.gd:240 test_a_ghost_follows_you_up_the_spiral_stair
+- tests/test_barrows.gd:244 test_a_ghost_follows_you_up_the_deep_stair
+- tests/test_barrows.gd:248 test_the_warden_follows_you_up_the_spiral_stair
+- tests/test_barrows.gd:254 test_a_spike_trench_you_can_see
+- tests/test_barrows.gd:273 _boulder
+- tests/test_barrows.gd:280 _roll
+- tests/test_barrows.gd:287 test_the_boulder_comes_when_you_step_on_the_wrong_stone
+- tests/test_barrows.gd:316 test_the_alcoves_are_safe_from_the_boulder
+- tests/test_barrows.gd:333 test_the_boulder_has_room_to_roll
+- tests/test_barrows.gd:355 test_dec1_traps
+- tests/test_barrows.gd:386 _notices_from_alcove
+- tests/test_barrows.gd:409 test_the_west_alcove_spider_comes_out
+- tests/test_barrows.gd:413 test_the_east_alcove_spider_comes_out
+- tests/test_barrows.gd:419 test_the_boulder_is_quiet_soon_after_it_lands
 
 ## tests/test_beds.gd (123 lines) — F727 (owner, Nov 22): "the bed is the spawn point, one per person". Each player owns one bed: their wake-up sp
 - tests/test_beds.gd:10 _setup
@@ -4890,7 +5188,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_beds.gd:97 test_bed_taken_down_sends_you_to_the_world_start
 - tests/test_beds.gd:119 test_owners_load_from_a_save
 
-## tests/test_bell_strike.gd (219 lines) — The Vigil of Orrin Stonejaw, step 2 (F980, owner Nov 28): the Rune Callers' and the Rune Elder's amber rune bo
+## tests/test_bell_strike.gd (242 lines) — The Vigil of Orrin Stonejaw, step 2 (F980, owner Nov 28): the Rune Callers' and the Rune Elder's amber rune bo
 - tests/test_bell_strike.gd:12 FakeDwarf
 - tests/test_bell_strike.gd:26 _setup
 - tests/test_bell_strike.gd:56 _teardown
@@ -4904,10 +5202,11 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_bell_strike.gd:137 test_the_bell_ringer_has_a_bell_strike
 - tests/test_bell_strike.gd:149 test_the_ring_knocks_you_flat_in_the_open_even_behind_a_shield
 - tests/test_bell_strike.gd:155 _the_ring_knocks_you_flat_in_the_open_even_behind_a_shield
-- tests/test_bell_strike.gd:173 test_a_pillar_between_you_keeps_you_safe
-- tests/test_bell_strike.gd:179 _a_pillar_between_you_keeps_you_safe
-- tests/test_bell_strike.gd:204 test_too_far_or_another_floor_is_safe
-- tests/test_bell_strike.gd:210 _too_far_or_another_floor_is_safe
+- tests/test_bell_strike.gd:176 test_a_pillar_between_you_keeps_you_safe
+- tests/test_bell_strike.gd:182 _a_pillar_between_you_keeps_you_safe
+- tests/test_bell_strike.gd:207 test_too_far_or_another_floor_is_safe
+- tests/test_bell_strike.gd:213 _too_far_or_another_floor_is_safe
+- tests/test_bell_strike.gd:226 test_jump_over_the_ring
 
 ## tests/test_blueprint.gd (75 lines) — Blueprints: capture, save, load (with the safety checks), and turning.
 - tests/test_blueprint.gd:7 _hut
@@ -5091,6 +5390,10 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_camera_room.gd:16 _spring_at
 - tests/test_camera_room.gd:29 test_thin_pieces_dont_push_the_camera_in
 
+## tests/test_card_memory.gd (33 lines) — F417 (Dec 3): the "13 FPS" was the graphics card running out of its own memory. The 3D models' pictures (12,00
+- tests/test_card_memory.gd:13 _jpg_imports
+- tests/test_card_memory.gd:21 test_model_pictures_use_card_compression
+
 ## tests/test_carry_weight.gd (171 lines) — Carry weight (F793): docs/decisions/2026-11-23-carry-weight.md
 - tests/test_carry_weight.gd:5 test_every_item_has_a_real_weight
 - tests/test_carry_weight.gd:13 test_owner_weight_table
@@ -5202,7 +5505,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_chunks.gd:5 test_burst_has_25_to_50_bits_that_fly_to_you_and_vanish
 - tests/test_chunks.gd:27 test_bits_are_only_for_looks
 
-## tests/test_cinderhold.gd (402 lines) — Cinderhold Foundry, the twelfth dungeon and zone 1's grand finale (owner, Nov 30, F988): the Iron King's found
+## tests/test_cinderhold.gd (542 lines) — Cinderhold Foundry, the twelfth dungeon and zone 1's grand finale (owner, Nov 30, F988): the Iron King's found
 - tests/test_cinderhold.gd:15 _test_world
 - tests/test_cinderhold.gd:24 _foundry
 - tests/test_cinderhold.gd:31 test_the_dungeon_12_test_world
@@ -5221,6 +5524,11 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_cinderhold.gd:325 test_a_guard_follows_you_up_the_ash_stair
 - tests/test_cinderhold.gd:351 test_the_lift
 - tests/test_cinderhold.gd:382 test_only_the_chasm_and_the_moulds_kill
+- tests/test_cinderhold.gd:407 _all
+- tests/test_cinderhold.gd:412 test_the_star_traps_are_placed
+- tests/test_cinderhold.gd:452 test_the_crucibles_sweep_the_first_bridge
+- tests/test_cinderhold.gd:476 test_the_mould_lids
+- tests/test_cinderhold.gd:503 test_the_chain_bridge_drops
 
 ## tests/test_cliff_galleries_design.gd (145 lines) — Ruin 13, the Cliff Galleries (owner, Nov 26, F913; plan: docs/design/ruin13/CLIFF-GALLERIES-PLAN.md). It stand
 - tests/test_cliff_galleries_design.gd:14 test_cliff_galleries_is_sound
@@ -5279,7 +5587,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_comfort.gd:12 test_comfort_counts_different_things
 - tests/test_comfort.gd:33 test_cozy_buff
 
-## tests/test_craft_play.gd (199 lines) — The owner's crafting notes from the tower-rebuild play (Nov 21): F561 (a free shield), F555 (craft many at onc
+## tests/test_craft_play.gd (222 lines) — The owner's crafting notes from the tower-rebuild play (Nov 21): F561 (a free shield), F555 (craft many at onc
 - tests/test_craft_play.gd:9 _setup
 - tests/test_craft_play.gd:32 test_no_free_shield
 - tests/test_craft_play.gd:50 test_craft_the_whole_amount_in_one_go
@@ -5289,6 +5597,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_craft_play.gd:147 test_stone_gear_upgrades_at_a_plain_workbench
 - tests/test_craft_play.gd:168 test_station_cards_say_upgrade_or_own_station
 - tests/test_craft_play.gd:178 test_stations_tab_does_not_stretch_the_menu
+- tests/test_craft_play.gd:203 test_locked_recipes_show_as_shadows
 
 ## tests/test_crafting.gd (170 lines)
 - tests/test_crafting.gd:4 test_every_recipe_uses_real_items
@@ -5396,7 +5705,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_dungeon_junk.gd:187 test_no_junk_twice_in_a_room
 - tests/test_dungeon_junk.gd:204 test_junk_has_no_body_but_old_props_still_smash
 
-## tests/test_dungeon_keys.gd (131 lines) — Dungeon keys and locked doors (owner, Nov 20, F237): one key per medium and big dungeon, a door opens only for
+## tests/test_dungeon_keys.gd (174 lines) — Dungeon keys and locked doors (owner, Nov 20, F237): one key per medium and big dungeon, a door opens only for
 - tests/test_dungeon_keys.gd:11 _setup
 - tests/test_dungeon_keys.gd:26 _teardown
 - tests/test_dungeon_keys.gd:30 test_one_key_per_medium_and_big_dungeon
@@ -5404,7 +5713,9 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_dungeon_keys.gd:55 test_two_friends_open_the_twin_locks
 - tests/test_dungeon_keys.gd:70 test_the_key_goes_back_to_its_boss_after_an_hour
 - tests/test_dungeon_keys.gd:97 test_the_boss_bar_follows_its_boss
-- tests/test_dungeon_keys.gd:115 test_the_exit_gate_opens_with_its_lever_and_closes_on_refill
+- tests/test_dungeon_keys.gd:126 test_a_boss_has_no_head_bar
+- tests/test_dungeon_keys.gd:144 test_mini_bosses_get_the_big_bar
+- tests/test_dungeon_keys.gd:158 test_the_exit_gate_opens_with_its_lever_and_closes_on_refill
 
 ## tests/test_dungeon_list.gd (54 lines) — The 12 Zone 1 dungeons (owner, Nov 20, F237): 4 small wooden, 5 medium stone, 3 big clay, and together they te
 - tests/test_dungeon_list.gd:6 test_twelve_dungeons_in_three_sizes
@@ -5440,7 +5751,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_durability.gd:58 test_repair_all_is_free_and_only_fixes_what_the_station_fixes
 - tests/test_durability.gd:85 test_thrifty_makes_gear_wear_slower
 
-## tests/test_dwarf.gd (1104 lines) — The dwarf standing in the real cave, with real physics.
+## tests/test_dwarf.gd (1176 lines) — The dwarf standing in the real cave, with real physics.
 - tests/test_dwarf.gd:5 test_dwarf_does_not_fall_through_floor
 - tests/test_dwarf.gd:43 _room
 - tests/test_dwarf.gd:52 _block
@@ -5454,37 +5765,38 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_dwarf.gd:170 test_lantern_ignores_dwarf_body_for_shadows
 - tests/test_dwarf.gd:194 test_hand_built_body_fits_the_skeleton
 - tests/test_dwarf.gd:220 test_hand_built_armor_fits_the_body
-- tests/test_dwarf.gd:225 _armor_set_fits
-- tests/test_dwarf.gd:263 _longest_edge
-- tests/test_dwarf.gd:278 test_braid_tufts_swing_when_moving
-- tests/test_dwarf.gd:332 test_dev_fly_floats_and_lands_again
-- tests/test_dwarf.gd:354 test_aim_skips_things_behind_the_dwarf
-- tests/test_dwarf.gd:382 test_holding_r_picks_the_bolt_type
-- tests/test_dwarf.gd:435 test_crossbow_reload_needs_standing_still
-- tests/test_dwarf.gd:489 test_holding_dodge_dashes_farther_than_a_tap
-- tests/test_dwarf.gd:526 test_held_dash_moves_at_the_same_speed_start_to_finish
-- tests/test_dwarf.gd:555 test_dodge_while_walking_forward_rolls_forward_not_back
-- tests/test_dwarf.gd:586 test_roll_snaps_to_face_its_real_direction_even_if_the_body_was_facing_elsewhere
-- tests/test_dwarf.gd:614 test_the_roll_cant_be_hurt_for_almost_all_of_it
-- tests/test_dwarf.gd:646 test_roll_animation_matches_how_long_the_dash_lasts
-- tests/test_dwarf.gd:691 test_held_dash_roll_still_has_recovery_left_when_the_dash_ends
-- tests/test_dwarf.gd:725 test_one_dropped_frame_doesnt_end_a_held_dash_early
-- tests/test_dwarf.gd:762 test_dodge_ignores_one_flipped_frame_and_rolls_with_your_real_momentum
-- tests/test_dwarf.gd:793 test_dodging_with_no_movement_key_rolls_forward_not_backstep
-- tests/test_dwarf.gd:819 test_beetle_charge_throws_a_couple_of_metres
-- tests/test_dwarf.gd:843 test_your_own_stun_meter
-- tests/test_dwarf.gd:875 _robot_room
-- tests/test_dwarf.gd:890 _flat_speed
-- tests/test_dwarf.gd:894 test_sprint_ramps_up_instead_of_snapping_to_full_speed
-- tests/test_dwarf.gd:913 test_sprint_turns_slower_than_walking
-- tests/test_dwarf.gd:936 test_letting_go_mid_sprint_skids_a_little
-- tests/test_dwarf.gd:955 test_sprinting_never_spends_the_last_dodge
-- tests/test_dwarf.gd:973 test_camera_comes_in_looking_up_and_out_looking_down
-- tests/test_dwarf.gd:989 test_camera_slides_in_for_rock_and_glides_back_out
-- tests/test_dwarf.gd:1009 test_sprint_dust_knows_wood_from_rock
-- tests/test_dwarf.gd:1041 test_jump_animation_is_stretched_to_match_how_long_hes_really_airborne
-- tests/test_dwarf.gd:1068 test_jump_hang_guess_accounts_for_landing_lower_than_launch
-- tests/test_dwarf.gd:1090 test_stuck_sprint_heals_on_the_next_mouse_move
+- tests/test_dwarf.gd:231 _armor_set_fits
+- tests/test_dwarf.gd:272 _longest_edge
+- tests/test_dwarf.gd:287 test_braid_tufts_swing_when_moving
+- tests/test_dwarf.gd:341 test_dev_fly_floats_and_lands_again
+- tests/test_dwarf.gd:363 test_aim_skips_things_behind_the_dwarf
+- tests/test_dwarf.gd:391 test_holding_r_picks_the_bolt_type
+- tests/test_dwarf.gd:444 test_crossbow_reload_needs_standing_still
+- tests/test_dwarf.gd:498 test_holding_dodge_dashes_farther_than_a_tap
+- tests/test_dwarf.gd:535 test_held_dash_moves_at_the_same_speed_start_to_finish
+- tests/test_dwarf.gd:564 test_dodge_while_walking_forward_rolls_forward_not_back
+- tests/test_dwarf.gd:595 test_roll_snaps_to_face_its_real_direction_even_if_the_body_was_facing_elsewhere
+- tests/test_dwarf.gd:623 test_the_roll_cant_be_hurt_for_almost_all_of_it
+- tests/test_dwarf.gd:655 test_roll_animation_matches_how_long_the_dash_lasts
+- tests/test_dwarf.gd:700 test_held_dash_roll_still_has_recovery_left_when_the_dash_ends
+- tests/test_dwarf.gd:734 test_one_dropped_frame_doesnt_end_a_held_dash_early
+- tests/test_dwarf.gd:771 test_dodge_ignores_one_flipped_frame_and_rolls_with_your_real_momentum
+- tests/test_dwarf.gd:802 test_dodging_with_no_movement_key_rolls_forward_not_backstep
+- tests/test_dwarf.gd:828 test_beetle_charge_throws_a_couple_of_metres
+- tests/test_dwarf.gd:852 test_your_own_stun_meter
+- tests/test_dwarf.gd:886 test_stun_falls_smoothly_taps_shake_it_off_and_warns
+- tests/test_dwarf.gd:947 _robot_room
+- tests/test_dwarf.gd:962 _flat_speed
+- tests/test_dwarf.gd:966 test_sprint_ramps_up_instead_of_snapping_to_full_speed
+- tests/test_dwarf.gd:985 test_sprint_turns_slower_than_walking
+- tests/test_dwarf.gd:1008 test_letting_go_mid_sprint_skids_a_little
+- tests/test_dwarf.gd:1027 test_sprinting_never_spends_the_last_dodge
+- tests/test_dwarf.gd:1045 test_camera_comes_in_looking_up_and_out_looking_down
+- tests/test_dwarf.gd:1061 test_camera_slides_in_for_rock_and_glides_back_out
+- tests/test_dwarf.gd:1081 test_sprint_dust_knows_wood_from_rock
+- tests/test_dwarf.gd:1113 test_jump_animation_is_stretched_to_match_how_long_hes_really_airborne
+- tests/test_dwarf.gd:1140 test_jump_hang_guess_accounts_for_landing_lower_than_launch
+- tests/test_dwarf.gd:1162 test_stuck_sprint_heals_on_the_next_mouse_move
 
 ## tests/test_dwarf_face.gd (24 lines) — F737 (owner, Nov 29): you pick one of the 4 dwarf faces on the menu; the game remembers it, and in co-op the h
 - tests/test_dwarf_face.gd:6 test_every_face_has_a_name_picture_and_body
@@ -5527,7 +5839,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_edge_flash.gd:134 test_low_health_screen_grows_from_half_health_down
 - tests/test_edge_flash.gd:151 test_the_edge_effect_covers_the_whole_screen_and_follows_resizing
 
-## tests/test_emberdeep.gd (628 lines) — Emberdeep Forge, the tenth dungeon (owner, Nov 28, F982): sooty but solid Hearthbrick, three levels going DOWN
+## tests/test_emberdeep.gd (667 lines) — Emberdeep Forge, the tenth dungeon (owner, Nov 28, F982): sooty but solid Hearthbrick, three levels going DOWN
 - tests/test_emberdeep.gd:12 _test_world
 - tests/test_emberdeep.gd:21 _forge
 - tests/test_emberdeep.gd:28 test_the_dungeon_10_test_world
@@ -5535,32 +5847,33 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_emberdeep.gd:64 test_sooty_but_solid_brick
 - tests/test_emberdeep.gd:82 test_skeletons_slag_throwers_guards_and_one_boss
 - tests/test_emberdeep.gd:99 test_creatures_stand_in_their_rooms
-- tests/test_emberdeep.gd:107 test_the_treasury_needs_the_forge_key
-- tests/test_emberdeep.gd:118 test_the_coal_chute
-- tests/test_emberdeep.gd:129 test_the_reused_traps
-- tests/test_emberdeep.gd:141 _rig
-- tests/test_emberdeep.gd:158 _blocked
-- tests/test_emberdeep.gd:172 test_walk_every_stair
-- tests/test_emberdeep.gd:193 _follows
-- tests/test_emberdeep.gd:218 test_a_skeleton_follows_you_down_the_deep_stair
-- tests/test_emberdeep.gd:222 test_a_skeleton_follows_you_up_the_back_stair
-- tests/test_emberdeep.gd:228 test_the_ember_lift
-- tests/test_emberdeep.gd:270 test_only_the_pit_and_the_channel_kill
-- tests/test_emberdeep.gd:291 _all
-- tests/test_emberdeep.gd:296 test_the_forge_traps_are_placed
-- tests/test_emberdeep.gd:326 _swing_hits_and_drops
-- tests/test_emberdeep.gd:356 test_the_hammer_row_anvils
-- tests/test_emberdeep.gd:371 test_the_crucible_sweeps_the_bridge
-- tests/test_emberdeep.gd:385 test_the_anvil_rolls_down_the_ramp
-- tests/test_emberdeep.gd:406 test_the_alcove_is_safe_from_the_anvil
-- tests/test_emberdeep.gd:421 test_the_low_braziers_tip
-- tests/test_emberdeep.gd:446 test_the_drop_plank_becomes_the_bridge
-- tests/test_emberdeep.gd:465 test_the_slag_trough_burns
-- tests/test_emberdeep.gd:484 test_the_secret_lever_opens_the_study
-- tests/test_emberdeep.gd:518 test_the_slag_thrower_lobs_slag
-- tests/test_emberdeep.gd:536 test_a_slag_lump_arcs_onto_the_spot
-- tests/test_emberdeep.gd:559 test_the_molten_pour
-- tests/test_emberdeep.gd:612 test_the_forge_look
+- tests/test_emberdeep.gd:110 test_big_skeletons_have_room
+- tests/test_emberdeep.gd:120 test_the_treasury_needs_the_forge_key
+- tests/test_emberdeep.gd:131 test_the_coal_chute
+- tests/test_emberdeep.gd:142 test_the_reused_traps
+- tests/test_emberdeep.gd:154 _rig
+- tests/test_emberdeep.gd:171 _blocked
+- tests/test_emberdeep.gd:185 test_walk_every_stair
+- tests/test_emberdeep.gd:206 _follows
+- tests/test_emberdeep.gd:231 test_a_skeleton_follows_you_down_the_deep_stair
+- tests/test_emberdeep.gd:235 test_a_skeleton_follows_you_up_the_back_stair
+- tests/test_emberdeep.gd:241 test_the_ember_lift
+- tests/test_emberdeep.gd:294 test_only_the_pit_and_the_channel_kill
+- tests/test_emberdeep.gd:315 _all
+- tests/test_emberdeep.gd:320 test_the_forge_traps_are_placed
+- tests/test_emberdeep.gd:358 _swing_hits_and_drops
+- tests/test_emberdeep.gd:388 test_the_hammer_row_anvils
+- tests/test_emberdeep.gd:403 test_the_crucible_sweeps_the_bridge
+- tests/test_emberdeep.gd:417 test_the_anvil_rolls_down_the_ramp
+- tests/test_emberdeep.gd:438 test_the_alcove_is_safe_from_the_anvil
+- tests/test_emberdeep.gd:453 test_the_low_braziers_tip
+- tests/test_emberdeep.gd:482 test_the_drop_plank_becomes_the_bridge
+- tests/test_emberdeep.gd:502 test_the_slag_trough_burns
+- tests/test_emberdeep.gd:521 test_the_secret_lever_opens_the_study
+- tests/test_emberdeep.gd:555 test_the_slag_thrower_lobs_slag
+- tests/test_emberdeep.gd:573 test_a_slag_lump_arcs_onto_the_spot
+- tests/test_emberdeep.gd:596 test_the_molten_pour
+- tests/test_emberdeep.gd:651 test_the_forge_look
 
 ## tests/test_equipment.gd (421 lines) — Equipment slots (feedback F23): pickaxe, lantern, weapon, shield, head, chest, legs, feet, pack.
 - tests/test_equipment.gd:5 _dwarf_inv
@@ -5599,15 +5912,15 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_farming.gd:76 test_more_fiber_and_roots_give_some
 - tests/test_farming.gd:89 test_plot_menu_plants_and_it_grows_on_the_plot
 
-## tests/test_first_cards.gd (111 lines) — F870 step 3 (owner, Nov 25: "teach with pictures, not words"): first-time picture cards, kept in the Notes tab
+## tests/test_first_cards.gd (110 lines) — F870 step 3 (owner, Nov 25: "teach with pictures, not words"): first-time picture cards, kept in the Notes tab
 - tests/test_first_cards.gd:9 _fresh
 - tests/test_first_cards.gd:15 test_a_card_shows_once
 - tests/test_first_cards.gd:33 test_every_card_has_a_picture
 - tests/test_first_cards.gd:43 test_hints_switch
-- tests/test_first_cards.gd:61 test_notes_tab
-- tests/test_first_cards.gd:79 test_no_old_teaching_text
-- tests/test_first_cards.gd:89 test_ore_glints_in_lantern_light
-- tests/test_first_cards.gd:99 test_settings_tabs
+- tests/test_first_cards.gd:60 test_notes_tab
+- tests/test_first_cards.gd:78 test_no_old_teaching_text
+- tests/test_first_cards.gd:88 test_ore_glints_in_lantern_light
+- tests/test_first_cards.gd:98 test_settings_tabs
 
 ## tests/test_first_cave_wood.gd (44 lines) — F557 (owner, Nov 21, said 3×): the wood in the first cave has to pay for rebuilding the tower in wood.
 - tests/test_first_cave_wood.gd:6 _in_first_cave
@@ -5624,6 +5937,10 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_free_turn_furniture.gd:22 test_furniture_snaps_where_you_aim_with_its_turn
 - tests/test_free_turn_furniture.gd:33 test_build_mode_turns_furniture_5_degrees_and_keeps_facing
 - tests/test_free_turn_furniture.gd:57 test_furniture_ghost_shows_its_real_model
+
+## tests/test_freeze_watch.gd (24 lines) — F417 (Dec 2): the play log's LOW FPS lines name the other programs sharing the graphics card (other Godots, Bl
+- tests/test_freeze_watch.gd:5 test_counts_other_godots_and_blender
+- tests/test_freeze_watch.gd:19 test_names_the_other_graphics_card_users
 
 ## tests/test_furniture.gd (39 lines) — The Furnish tab (owner, Nov 19): free CC0 furniture rebuilt in our paint. Every piece shows its own model (it 
 - tests/test_furniture.gd:6 _furniture
@@ -5736,7 +6053,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_hammer_no_blue.gd:46 _blue_things
 - tests/test_hammer_no_blue.gd:67 test_hammer_shows_nothing_blue
 
-## tests/test_hammerfall.gd (684 lines) — The Hammerfall Works, the eleventh dungeon (owner, Nov 28, F984): a giant old works of Hearthbrick, grand but 
+## tests/test_hammerfall.gd (813 lines) — The Hammerfall Works, the eleventh dungeon (owner, Nov 28, F984): a giant old works of Hearthbrick, grand but 
 - tests/test_hammerfall.gd:15 _test_world
 - tests/test_hammerfall.gd:24 _works
 - tests/test_hammerfall.gd:31 test_the_dungeon_11_test_world
@@ -5748,30 +6065,32 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_hammerfall.gd:134 test_one_key_opens_only_one_lock
 - tests/test_hammerfall.gd:161 test_the_treasury_portcullis_lifts_when_the_master_falls
 - tests/test_hammerfall.gd:203 test_the_reused_traps
-- tests/test_hammerfall.gd:224 _blocked
-- tests/test_hammerfall.gd:239 test_walk_every_stair
-- tests/test_hammerfall.gd:260 _follows
-- tests/test_hammerfall.gd:285 test_a_skeleton_follows_you_up_the_gear_stair
-- tests/test_hammerfall.gd:289 test_a_skeleton_follows_you_down_the_undercroft_stair
-- tests/test_hammerfall.gd:293 test_a_skeleton_follows_you_down_the_ore_stair
-- tests/test_hammerfall.gd:299 test_the_chain_hoist
-- tests/test_hammerfall.gd:345 test_only_the_chasm_and_the_channel_kill
-- tests/test_hammerfall.gd:365 _all
-- tests/test_hammerfall.gd:370 test_the_new_traps_are_placed
-- tests/test_hammerfall.gd:390 _swing_hits_and_drops
-- tests/test_hammerfall.gd:420 test_the_swinging_anvils
-- tests/test_hammerfall.gd:430 test_the_pendulum_blades_sweep_the_bridge
-- tests/test_hammerfall.gd:445 test_the_spiked_flail
-- tests/test_hammerfall.gd:468 test_the_tipping_brazier
-- tests/test_hammerfall.gd:499 test_the_drop_plank_becomes_the_bridge
-- tests/test_hammerfall.gd:518 test_the_gear_trough_bites
-- tests/test_hammerfall.gd:538 test_the_great_press_is_the_only_way_across
-- tests/test_hammerfall.gd:563 test_the_great_press_bait_slam_and_climb
-- tests/test_hammerfall.gd:607 test_the_great_press_squashes_creatures
-- tests/test_hammerfall.gd:628 test_the_wrecked_look
-- tests/test_hammerfall.gd:660 test_climb_the_giant_anvil
+- tests/test_hammerfall.gd:241 _blocked
+- tests/test_hammerfall.gd:256 test_walk_every_stair
+- tests/test_hammerfall.gd:277 _follows
+- tests/test_hammerfall.gd:302 test_a_skeleton_follows_you_up_the_gear_stair
+- tests/test_hammerfall.gd:306 test_a_skeleton_follows_you_down_the_undercroft_stair
+- tests/test_hammerfall.gd:310 test_a_skeleton_follows_you_down_the_ore_stair
+- tests/test_hammerfall.gd:316 test_the_chain_hoist
+- tests/test_hammerfall.gd:359 test_only_the_chasm_and_the_channel_kill
+- tests/test_hammerfall.gd:379 _all
+- tests/test_hammerfall.gd:384 test_the_new_traps_are_placed
+- tests/test_hammerfall.gd:404 _swing_hits_and_drops
+- tests/test_hammerfall.gd:434 test_the_swinging_anvils
+- tests/test_hammerfall.gd:457 test_the_pendulum_blades_sweep_the_bridge
+- tests/test_hammerfall.gd:472 test_the_spiked_flail
+- tests/test_hammerfall.gd:496 test_the_belt_walk_flails_and_pits
+- tests/test_hammerfall.gd:536 test_the_tipping_brazier
+- tests/test_hammerfall.gd:572 test_the_drop_plank_becomes_the_bridge
+- tests/test_hammerfall.gd:591 test_the_gear_trough_bites
+- tests/test_hammerfall.gd:611 test_the_great_press_is_the_only_way_across
+- tests/test_hammerfall.gd:636 test_the_great_press_bait_slam_and_climb
+- tests/test_hammerfall.gd:680 test_the_great_press_squashes_creatures
+- tests/test_hammerfall.gd:701 test_the_wrecked_look
+- tests/test_hammerfall.gd:736 test_climb_the_giant_anvil
+- tests/test_hammerfall.gd:766 test_the_molten_hall_wakes_and_its_shades_cross_the_channel
 
-## tests/test_hammerfall_bosses.gd (320 lines) — The Hammerfall Works' two mini bosses (F984 step 4, owner's picks Dec 1): the Gearmaster throws a fan of 3 spi
+## tests/test_hammerfall_bosses.gd (398 lines) — The Hammerfall Works' two mini bosses (F984 step 4, owner's picks Dec 1): the Gearmaster throws a fan of 3 spi
 - tests/test_hammerfall_bosses.gd:12 FakeDwarf
 - tests/test_hammerfall_bosses.gd:22 _setup
 - tests/test_hammerfall_bosses.gd:52 _teardown
@@ -5782,16 +6101,18 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_hammerfall_bosses.gd:91 _fly
 - tests/test_hammerfall_bosses.gd:99 _bolts_of
 - tests/test_hammerfall_bosses.gd:103 test_their_moves
-- tests/test_hammerfall_bosses.gd:117 test_their_own_looks
-- tests/test_hammerfall_bosses.gd:134 test_the_gear_fan_throws_three
-- tests/test_hammerfall_bosses.gd:150 test_jump_the_rolling_gear
-- tests/test_hammerfall_bosses.gd:177 test_the_ladle_splash_leaves_burning_puddles
-- tests/test_hammerfall_bosses.gd:201 test_the_ladle_glows_in_the_wind_up
-- tests/test_hammerfall_bosses.gd:227 test_hammerfall_and_his_look
-- tests/test_hammerfall_bosses.gd:253 test_he_leaps_to_where_you_stood
-- tests/test_hammerfall_bosses.gd:283 test_his_landing_ring_and_stones
+- tests/test_hammerfall_bosses.gd:118 test_their_own_looks
+- tests/test_hammerfall_bosses.gd:135 test_the_gear_fan_throws_three
+- tests/test_hammerfall_bosses.gd:153 test_jump_the_rolling_gear
+- tests/test_hammerfall_bosses.gd:180 test_the_ladle_splash_leaves_burning_puddles
+- tests/test_hammerfall_bosses.gd:208 test_the_ladle_glows_in_the_wind_up
+- tests/test_hammerfall_bosses.gd:234 test_hammerfall_and_his_look
+- tests/test_hammerfall_bosses.gd:263 test_he_leaps_to_where_you_stood
+- tests/test_hammerfall_bosses.gd:293 test_his_landing_ring_and_stones
+- tests/test_hammerfall_bosses.gd:339 test_three_burning_rings_and_his_rage
+- tests/test_hammerfall_bosses.gd:384 test_his_spin_keeps_spinning
 
-## tests/test_hit_feel_stun.gd (77 lines) — F594 Step 1: Valheim-style stun meter. Stun fill = weapon base damage × tier × combo mult × stun type factor.
+## tests/test_hit_feel_stun.gd (103 lines) — F594 Step 1: Valheim-style stun meter. Stun fill = weapon base damage × tier × combo mult × stun type factor.
 - tests/test_hit_feel_stun.gd:7 _hits_to_stun
 - tests/test_hit_feel_stun.gd:19 test_sword_stuns_skeleton_in_full_combo
 - tests/test_hit_feel_stun.gd:24 test_mace_stuns_skeleton_before_finisher
@@ -5803,6 +6124,8 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_hit_feel_stun.gd:61 test_normal_stun_max_is_about_45_pct_hp
 - tests/test_hit_feel_stun.gd:69 test_boss_stun_harder_than_normal
 - tests/test_hit_feel_stun.gd:75 test_blunt_factor_higher_than_slash_higher_than_pierce
+- tests/test_hit_feel_stun.gd:81 test_each_stun_makes_the_next_harder
+- tests/test_hit_feel_stun.gd:97 test_bone_rots_poison_in_three_hits
 
 ## tests/test_hit_fx.gd (59 lines) — F717 + F788 (owner, Nov 23): hits throw bits matched to what you hit, at the contact point; damage numbers pop
 - tests/test_hit_fx.gd:6 test_what_each_creature_is_made_of
@@ -5818,12 +6141,22 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_home_decor.gd:43 test_home_pieces_hang_the_catalogue_way
 - tests/test_home_decor.gd:55 test_trophies_cost_the_creature
 
-## tests/test_hud_cleanup.gd (76 lines) — F870 step 1 (owner, Nov 25: "the screen is all over the place, too much text"): the HUD clean-up.
+## tests/test_homing_stone.gd (109 lines) — F1132 (owner, Dec 2): the Homing Stone. Any 3 Rough gems at the Gem Bench make one. Using it: glow and hold
+- tests/test_homing_stone.gd:11 _setup
+- tests/test_homing_stone.gd:32 _teardown
+- tests/test_homing_stone.gd:36 _hold_stone
+- tests/test_homing_stone.gd:41 _time_up
+- tests/test_homing_stone.gd:46 test_three_rough_gems_make_a_stone
+- tests/test_homing_stone.gd:65 test_hold_still_then_home
+- tests/test_homing_stone.gd:81 test_goes_to_your_bed
+- tests/test_homing_stone.gd:91 test_moving_or_a_hit_cancels_and_keeps_the_stone
+
+## tests/test_hud_cleanup.gd (77 lines) — F870 step 1 (owner, Nov 25: "the screen is all over the place, too much text"): the HUD clean-up.
 - tests/test_hud_cleanup.gd:6 test_the_screen_has_less_text
 - tests/test_hud_cleanup.gd:16 test_controls_are_in_the_settings_page
-- tests/test_hud_cleanup.gd:29 test_skill_pops_up_when_it_grows
-- tests/test_hud_cleanup.gd:53 test_parry_is_a_spark_not_words
-- tests/test_hud_cleanup.gd:69 test_aim_prompt_is_key_cap_and_name
+- tests/test_hud_cleanup.gd:30 test_skill_pops_up_when_it_grows
+- tests/test_hud_cleanup.gd:54 test_parry_is_a_spark_not_words
+- tests/test_hud_cleanup.gd:70 test_aim_prompt_is_key_cap_and_name
 
 ## tests/test_hud_combat.gd (50 lines) — The owner's tower-rebuild play (Nov 21), the HUD part Claude 3 fixed: F504, F570, F571, F573, F574.
 - tests/test_hud_combat.gd:6 test_durability_bar_sits_inside_the_frame
@@ -5881,21 +6214,28 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_jungle.gd:69 test_jungle_runes_and_backfill
 - tests/test_jungle.gd:77 test_crystal_variants
 
-## tests/test_keep_clear.gd (370 lines) — The owner's placement rule (Nov 17): nothing the world grows stands inside something built. The ruined
+## tests/test_keep_clear.gd (371 lines) — The owner's placement rule (Nov 17): nothing the world grows stands inside something built. The ruined
 - tests/test_keep_clear.gd:6 test_tower_ground_is_kept_clear
-- tests/test_keep_clear.gd:44 test_root_curtains
-- tests/test_keep_clear.gd:64 test_root_pillars
-- tests/test_keep_clear.gd:81 test_puddles
-- tests/test_keep_clear.gd:93 test_boulders_keep_clear
-- tests/test_keep_clear.gd:111 test_mushroom_grass_keeps_clear
-- tests/test_keep_clear.gd:136 test_nothing_grows_inside_root_trees
-- tests/test_keep_clear.gd:170 test_waterfalls_keep_clear
-- tests/test_keep_clear.gd:194 test_no_roots_on_crystals
-- tests/test_keep_clear.gd:212 test_rune_shrines_stand_on_the_floor
-- tests/test_keep_clear.gd:237 test_clutter_keeps_clear_of_boxes
-- tests/test_keep_clear.gd:314 test_tin_keeps_out_of_built_places
+- tests/test_keep_clear.gd:45 test_root_curtains
+- tests/test_keep_clear.gd:65 test_root_pillars
+- tests/test_keep_clear.gd:82 test_puddles
+- tests/test_keep_clear.gd:94 test_boulders_keep_clear
+- tests/test_keep_clear.gd:112 test_mushroom_grass_keeps_clear
+- tests/test_keep_clear.gd:137 test_nothing_grows_inside_root_trees
+- tests/test_keep_clear.gd:171 test_waterfalls_keep_clear
+- tests/test_keep_clear.gd:195 test_no_roots_on_crystals
+- tests/test_keep_clear.gd:213 test_rune_shrines_stand_on_the_floor
+- tests/test_keep_clear.gd:238 test_clutter_keeps_clear_of_boxes
+- tests/test_keep_clear.gd:315 test_tin_keeps_out_of_built_places
 
-## tests/test_kings_guard.gd (240 lines) — The King's Guard (F985). Round 8 (owner, Nov 30): "the capes and beards should fly a little, swinging as they
+## tests/test_kingdom_door.gd (72 lines) — F1129 (owner, Dec 2): you wake in a big start hall with the Kingdom Door in its back wall. Touching it starts 
+- tests/test_kingdom_door.gd:9 _setup
+- tests/test_kingdom_door.gd:17 _teardown
+- tests/test_kingdom_door.gd:22 test_touch_starts_the_quest_once
+- tests/test_kingdom_door.gd:39 test_hall_and_door_in_the_world
+- tests/test_kingdom_door.gd:63 test_door_pose
+
+## tests/test_kings_guard.gd (282 lines) — The King's Guard (F985). Round 8 (owner, Nov 30): "the capes and beards should fly a little, swinging as they
 - tests/test_kings_guard.gd:8 test_capes_and_beards_swing
 - tests/test_kings_guard.gd:56 _binds
 - tests/test_kings_guard.gd:74 _setup
@@ -5906,8 +6246,18 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_kings_guard.gd:140 test_he_wears_his_own_looks_and_moves
 - tests/test_kings_guard.gd:151 test_a_statue_until_you_come_near_then_he_wakes
 - tests/test_kings_guard.gd:179 test_he_swings_his_own_moves
-- tests/test_kings_guard.gd:194 test_beaten_he_falls_and_drops_loose_scrap_no_statue
-- tests/test_kings_guard.gd:223 test_guards_stand_in_dungeons_10_and_11_off_the_ways
+- tests/test_kings_guard.gd:194 test_beaten_he_falls_and_turns_to_stone_with_his_scrap
+- tests/test_kings_guard.gd:232 test_guards_stand_in_dungeons_10_and_11_off_the_ways
+- tests/test_kings_guard.gd:255 test_a_second_guard_reuses_the_first_ones_fit
+
+## tests/test_kings_pages.gd (82 lines) — F1130 (owner, Dec 3): every dungeon's boss gives the next page of the lost king's journal (once per dungeon).
+- tests/test_kings_pages.gd:12 _setup
+- tests/test_kings_pages.gd:22 _teardown
+- tests/test_kings_pages.gd:26 test_wood_gives_a_page_stone_and_brick_also_a_piece
+- tests/test_kings_pages.gd:40 test_three_pieces_give_the_last_page
+- tests/test_kings_pages.gd:50 test_reading_the_last_page_gives_the_seal
+- tests/test_kings_pages.gd:66 test_a_lost_page_goes_into_the_journal_by_itself
+- tests/test_kings_pages.gd:76 test_every_page_is_two_short_paragraphs
 
 ## tests/test_lampwick.gd (500 lines) — Lampwick Drift, the second dungeon (owner, Nov 20, F477: "Dungeon 2 should be a new dungeon. We planned it.").
 - tests/test_lampwick.gd:11 _maker
@@ -5945,7 +6295,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_lampwick.gd:484 test_the_boulder_spares_you_while_you_get_up
 - tests/test_lampwick.gd:498 test_the_foremans_spin_shows_a_red_outline
 
-## tests/test_landmarks.gd (366 lines) — Landmark beacons (owner, Nov 29, F970 part 1): a coloured Fire Bowl beside the old path at every ruin, dungeon
+## tests/test_landmarks.gd (392 lines) — Landmark beacons (owner, Nov 29, F970 part 1): a coloured Fire Bowl beside the old path at every ruin, dungeon
 - tests/test_landmarks.gd:11 _maker
 - tests/test_landmarks.gd:20 test_every_place_has_a_beacon
 - tests/test_landmarks.gd:50 test_beacons_stand_beside_the_path
@@ -5961,6 +6311,12 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_landmarks.gd:268 test_nothing_grows_in_a_breadcrumb
 - tests/test_landmarks.gd:289 test_breadcrumbs_point_the_way
 - tests/test_landmarks.gd:334 test_breadcrumbs_dim_once_found
+- tests/test_landmarks.gd:370 test_stepping_inside_a_dungeon_finds_it
+- tests/test_landmarks.gd:390 test_no_breadcrumbs_are_built
+
+## tests/test_loading_screen.gd (30 lines) — F1097 (owner, Dec 2): the loading bar glides (never back, no jumps, always moving) and is full only when the
+- tests/test_loading_screen.gd:6 test_bar_glides_and_finishes_only_when_done
+- tests/test_loading_screen.gd:24 test_tips_and_pictures_exist
 
 ## tests/test_loot_props.gd (277 lines) — Lootable decor (handover Nov 22, section 4; LootProps): E gives the prop's few items once, the model swaps to 
 - tests/test_loot_props.gd:13 _setup
@@ -5979,12 +6335,15 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_loot_props.gd:252 test_the_spyhole_is_see_through
 - tests/test_loot_props.gd:269 test_small_loot_is_not_a_step
 
-## tests/test_map.gd (52 lines) — Pretend world: open air where x < 0, rock where x >= 0.
+## tests/test_map.gd (113 lines) — Pretend world: open air where x < 0, rock where x >= 0.
 - tests/test_map.gd:4 test_floors_cover_the_biome
 - tests/test_map.gd:10 test_reveal_draws_open_and_rock
 - tests/test_map.gd:26 test_each_biome_has_its_own_pages
 - tests/test_map.gd:41 test_climbing_leaves_markers
 - tests/test_map.gd:51 _same
+- tests/test_map.gd:56 test_old_save_still_loads
+- tests/test_map.gd:78 test_zoom_and_drag_limits
+- tests/test_map.gd:104 test_ladders_show_once_seen
 
 ## tests/test_menu.gd (205 lines) — The menus (F87): the main menu lists your worlds and can delete them (after asking);
 - tests/test_menu.gd:6 _fake_world
@@ -6008,12 +6367,13 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_minehead_design.gd:79 test_head_wheel_sits_on_its_bearing_beams
 - tests/test_minehead_design.gd:99 test_stone_below_wood_above
 
-## tests/test_mineshafts.gd (97 lines) — Old mineshafts (owner, Nov 29, F983): about 1 in 4 room-to-room tunnels are dug-out mineshafts with timber fra
+## tests/test_mineshafts.gd (134 lines) — Old mineshafts (owner, Nov 29, F983): about 1 in 4 room-to-room tunnels are dug-out mineshafts with timber fra
 - tests/test_mineshafts.gd:10 _maker
 - tests/test_mineshafts.gd:19 test_about_a_quarter_of_tunnels_are_mineshafts
 - tests/test_mineshafts.gd:34 test_ladder_shafts_fit_a_dwarf
 - tests/test_mineshafts.gd:60 test_frames_keep_off_built_things
 - tests/test_mineshafts.gd:81 test_in_mineshaft_knows_inside_from_outside
+- tests/test_mineshafts.gd:103 test_ladders_stand_right_f1121
 
 ## tests/test_model_pictures.gd (52 lines) — Models must arrive in the game WITH their pictures (F164, Nov 16). Blender 5.3 writes a colour profile into ev
 - tests/test_model_pictures.gd:8 _baked_without_picture
@@ -6039,7 +6399,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_monster_arena.gd:5 test_every_creature_has_its_own_spot_on_the_floor
 - tests/test_monster_arena.gd:18 test_a_standing_dummy_does_not_walk
 
-## tests/test_monsters.gd (1633 lines) — Monsters and fighting, with the real cave and referee.
+## tests/test_monsters.gd (1685 lines) — Monsters and fighting, with the real cave and referee.
 - tests/test_monsters.gd:11 FakeDwarf
 - tests/test_monsters.gd:30 _setup
 - tests/test_monsters.gd:59 _teardown
@@ -6060,58 +6420,60 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_monsters.gd:298 test_too_far_misses
 - tests/test_monsters.gd:307 test_pack_leader_boost_ends_when_it_dies
 - tests/test_monsters.gd:324 test_spawner_fills_nearby_caves
-- tests/test_monsters.gd:362 test_cleared_cave_waits_from_the_last_kill
-- tests/test_monsters.gd:385 test_attack_animation_keeps_monster_size
-- tests/test_monsters.gd:397 test_rock_snail_hides_in_its_shell
-- tests/test_monsters.gd:423 test_rock_beetle_soft_back
-- tests/test_monsters.gd:445 test_creature_sounds_and_tells
-- tests/test_monsters.gd:473 test_shield_stops_snail_spit
-- tests/test_monsters.gd:496 test_snail_foot_stays_put
-- tests/test_monsters.gd:538 test_bat_wings_and_roost
-- tests/test_monsters.gd:563 test_snail_turns_before_it_moves
-- tests/test_monsters.gd:583 test_beetles_and_bats_turn_before_moving
-- tests/test_monsters.gd:609 test_beetle_ragdoll_on_death
-- tests/test_monsters.gd:657 test_snail_ragdoll_leaves_its_foot
-- tests/test_monsters.gd:690 _settled_clear
-- tests/test_monsters.gd:696 test_bat_ragdoll_falls_out_of_the_air
-- tests/test_monsters.gd:741 test_running_away_from_a_lost_miner
-- tests/test_monsters.gd:760 start_hits
-- tests/test_monsters.gd:765 test_dead_creature_turns_to_stone_and_is_mined
-- tests/test_monsters.gd:824 test_dead_snails_can_be_mined
-- tests/test_monsters.gd:866 test_bat_shot_down_from_high_turns_to_stone
-- tests/test_monsters.gd:900 test_cave_spider_walks_pounces_and_turns_to_stone
-- tests/test_monsters.gd:936 test_no_broken_numbers_when_creatures_die
-- tests/test_monsters.gd:959 _all_nodes
-- tests/test_monsters.gd:967 test_a_hit_pushes_and_freezes
-- tests/test_monsters.gd:989 test_every_cave_has_its_own_bat_roost
-- tests/test_monsters.gd:1006 _solid_ground
-- tests/test_monsters.gd:1018 test_beetles_and_snails_climb_out_of_holes
-- tests/test_monsters.gd:1051 test_beetles_bump_never_overlap
-- tests/test_monsters.gd:1070 test_spider_pounce_doesnt_knock_down
-- tests/test_monsters.gd:1080 test_bats_wake_to_light_and_stay_until_you_leave
-- tests/test_monsters.gd:1113 test_bats_stay_under_the_ceiling
-- tests/test_monsters.gd:1131 test_leaders_are_big_without_a_crown
-- tests/test_monsters.gd:1143 test_sword_star_perks_in_a_real_fight
-- tests/test_monsters.gd:1163 test_no_bat_roost_by_the_start
-- tests/test_monsters.gd:1184 test_beetle_rears_up_then_charges_flat
-- tests/test_monsters.gd:1206 test_charging_beetle_smashes_a_stone_body
-- tests/test_monsters.gd:1234 test_daze_ends_cleanly
-- tests/test_monsters.gd:1252 test_dazed_shows_stars_and_sways
-- tests/test_monsters.gd:1294 test_bat_circles_then_dives_through_you
-- tests/test_monsters.gd:1342 test_sidestep_a_bat_dive
-- tests/test_monsters.gd:1361 test_bats_take_turns_diving
-- tests/test_monsters.gd:1375 test_beetle_charge_runs_its_full_length_then_is_dazed
-- tests/test_monsters.gd:1407 test_beetle_charge_hits_you_when_you_stand_still
-- tests/test_monsters.gd:1438 test_stuck_dungeon_creature_only_jumps_home_unseen
-- tests/test_monsters.gd:1469 test_shift_crested_bat_stays_finite_and_never_blinks
-- tests/test_monsters.gd:1492 test_a_creature_at_a_broken_place_goes_home
-- tests/test_monsters.gd:1507 test_bat_dive_trail_is_pale_air
-- tests/test_monsters.gd:1526 test_a_hit_from_another_room_makes_it_come_after_you
-- tests/test_monsters.gd:1552 test_hollow_miner_no_push
-- tests/test_monsters.gd:1560 test_last_swing_heals_on_a_kill
-- tests/test_monsters.gd:1580 test_crest_crystals_sit_on_the_back
-- tests/test_monsters.gd:1598 test_beetle_goes_over_a_rock
-- tests/test_monsters.gd:1623 _block
+- tests/test_monsters.gd:364 test_a_pack_comes_one_per_step
+- tests/test_monsters.gd:383 test_cleared_cave_waits_from_the_last_kill
+- tests/test_monsters.gd:407 test_attack_animation_keeps_monster_size
+- tests/test_monsters.gd:419 test_rock_snail_hides_in_its_shell
+- tests/test_monsters.gd:445 test_rock_beetle_soft_back
+- tests/test_monsters.gd:467 test_creature_sounds_and_tells
+- tests/test_monsters.gd:495 test_shield_stops_snail_spit
+- tests/test_monsters.gd:518 test_snail_foot_stays_put
+- tests/test_monsters.gd:560 test_bat_wings_and_roost
+- tests/test_monsters.gd:591 test_snail_turns_before_it_moves
+- tests/test_monsters.gd:611 test_beetles_and_bats_turn_before_moving
+- tests/test_monsters.gd:637 test_beetle_ragdoll_on_death
+- tests/test_monsters.gd:685 test_snail_ragdoll_leaves_its_foot
+- tests/test_monsters.gd:718 _settled_clear
+- tests/test_monsters.gd:724 test_bat_ragdoll_falls_out_of_the_air
+- tests/test_monsters.gd:769 test_running_away_from_a_lost_miner
+- tests/test_monsters.gd:788 start_hits
+- tests/test_monsters.gd:793 test_dead_creature_turns_to_stone_and_is_mined
+- tests/test_monsters.gd:852 test_dead_snails_can_be_mined
+- tests/test_monsters.gd:894 test_bat_shot_down_from_high_turns_to_stone
+- tests/test_monsters.gd:928 test_cave_spider_walks_pounces_and_turns_to_stone
+- tests/test_monsters.gd:964 test_no_broken_numbers_when_creatures_die
+- tests/test_monsters.gd:987 _all_nodes
+- tests/test_monsters.gd:995 test_a_hit_pushes_and_freezes
+- tests/test_monsters.gd:1017 test_every_cave_has_its_own_bat_roost
+- tests/test_monsters.gd:1034 _solid_ground
+- tests/test_monsters.gd:1046 test_beetles_and_snails_climb_out_of_holes
+- tests/test_monsters.gd:1079 test_beetles_bump_never_overlap
+- tests/test_monsters.gd:1098 test_spider_pounce_doesnt_knock_down
+- tests/test_monsters.gd:1108 test_bats_wake_to_light_and_stay_until_you_leave
+- tests/test_monsters.gd:1141 test_bats_stay_under_the_ceiling
+- tests/test_monsters.gd:1159 test_leaders_are_big_without_a_crown
+- tests/test_monsters.gd:1171 test_sword_star_perks_in_a_real_fight
+- tests/test_monsters.gd:1191 test_no_bat_roost_by_the_start
+- tests/test_monsters.gd:1212 test_beetle_rears_up_then_charges_flat
+- tests/test_monsters.gd:1234 test_charging_beetle_smashes_a_stone_body
+- tests/test_monsters.gd:1262 test_daze_ends_cleanly
+- tests/test_monsters.gd:1280 test_dazed_shows_stars_and_sways
+- tests/test_monsters.gd:1322 test_bat_circles_then_dives_through_you
+- tests/test_monsters.gd:1370 test_sidestep_a_bat_dive
+- tests/test_monsters.gd:1389 test_bats_take_turns_diving
+- tests/test_monsters.gd:1403 test_beetle_charge_runs_its_full_length_then_is_dazed
+- tests/test_monsters.gd:1435 test_beetle_charge_hits_you_when_you_stand_still
+- tests/test_monsters.gd:1466 test_stuck_dungeon_creature_only_jumps_home_unseen
+- tests/test_monsters.gd:1497 test_shift_crested_bat_stays_finite_and_never_blinks
+- tests/test_monsters.gd:1520 test_a_creature_at_a_broken_place_goes_home
+- tests/test_monsters.gd:1535 test_bat_dive_trail_is_pale_air
+- tests/test_monsters.gd:1554 test_a_hit_from_another_room_makes_it_come_after_you
+- tests/test_monsters.gd:1580 test_hollow_miner_no_push
+- tests/test_monsters.gd:1588 test_last_swing_heals_on_a_kill
+- tests/test_monsters.gd:1608 test_crest_crystals_sit_on_the_back
+- tests/test_monsters.gd:1627 test_crested_spiders_and_bats_have_no_glow
+- tests/test_monsters.gd:1650 test_beetle_goes_over_a_rock
+- tests/test_monsters.gd:1675 _block
 
 ## tests/test_mossprop.gd (612 lines) — Mossprop Workings, the fourth dungeon (owner, Nov 21: skeletons again, a timber prop tower to climb, a new bos
 - tests/test_mossprop.gd:11 _maker
@@ -6142,7 +6504,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_mossprop.gd:560 test_the_rope_slide
 - tests/test_mossprop.gd:598 test_the_prop_warden
 
-## tests/test_music.gd (58 lines) — The music (owner, Nov 25): every file loads, the right kind plays, the Music slider is remembered.
+## tests/test_music.gd (63 lines) — The music (owner, Nov 25): every file loads, the right kind plays, the Music slider is remembered.
 - tests/test_music.gd:7 test_every_track_and_jingle_loads
 - tests/test_music.gd:16 test_the_right_music_for_the_moment
 - tests/test_music.gd:26 test_music_volume_is_remembered
@@ -6163,7 +6525,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_new_pieces.gd:254 test_dwarf_walks_up_every_tower_flight
 - tests/test_new_pieces.gd:296 test_head_wheel_hangs_between_two_beams
 
-## tests/test_old_trail.gd (150 lines) — The old worn dirt path (owner, Nov 25, F870 step 5): faint packed dirt from the start to every ruin and place.
+## tests/test_old_trail.gd (182 lines) — The old worn dirt path (owner, Nov 25, F870 step 5): faint packed dirt from the start to every ruin and place.
 - tests/test_old_trail.gd:7 _maker
 - tests/test_old_trail.gd:12 test_trail_links_the_places
 - tests/test_old_trail.gd:42 test_trail_keeps_off_built_things
@@ -6171,12 +6533,13 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_old_trail.gd:113 test_trail_decor_along_the_path
 - tests/test_old_trail.gd:131 _path_near
 - tests/test_old_trail.gd:139 test_road_runs_in_long_straight_stretches
+- tests/test_old_trail.gd:155 test_trail_goes_to_every_ladder_f1118
 
 ## tests/test_open_stairs.gd (58 lines) — F169 / F626 (owner, Nov 22): stairs are only the steps on a thin slanted underside, open below, so you can
 - tests/test_open_stairs.gd:13 test_furniture_fits_under_the_stairs
 - tests/test_open_stairs.gd:35 test_the_space_under_the_stairs_is_empty
 
-## tests/test_orrin.gd (449 lines) — The Vigil of Orrin Stonejaw, the ninth dungeon (owner, Nov 28, F980): very old Hearthbrick brick with a little
+## tests/test_orrin.gd (656 lines) — The Vigil of Orrin Stonejaw, the ninth dungeon (owner, Nov 28, F980): very old Hearthbrick brick with a little
 - tests/test_orrin.gd:12 _test_world
 - tests/test_orrin.gd:21 _vigil
 - tests/test_orrin.gd:29 _tower_top
@@ -6192,18 +6555,30 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_orrin.gd:167 _blocked
 - tests/test_orrin.gd:181 test_walk_up_every_stair
 - tests/test_orrin.gd:202 _follows
-- tests/test_orrin.gd:228 test_a_skeleton_follows_you_up_the_first_stair
-- tests/test_orrin.gd:232 test_a_skeleton_follows_you_up_the_tower_stair
-- tests/test_orrin.gd:236 _all
-- tests/test_orrin.gd:241 test_the_tripwire_fires_the_darts
-- tests/test_orrin.gd:265 test_only_the_pit_and_the_chasm_kill
-- tests/test_orrin.gd:285 test_the_new_traps_are_placed
-- tests/test_orrin.gd:315 _first
-- tests/test_orrin.gd:323 test_the_bell_rolls_down_the_run
-- tests/test_orrin.gd:348 test_the_alcove_is_safe_from_the_bell
-- tests/test_orrin.gd:369 test_the_leaning_wall_falls_on_you
-- tests/test_orrin.gd:408 test_a_bolt_knocks_the_leaning_wall_over
-- tests/test_orrin.gd:423 test_the_temple_look
+- tests/test_orrin.gd:231 test_orrins_skeletons_are_tougher
+- tests/test_orrin.gd:260 test_a_skeleton_follows_you_up_the_first_stair
+- tests/test_orrin.gd:264 test_a_skeleton_follows_you_up_the_tower_stair
+- tests/test_orrin.gd:268 _all
+- tests/test_orrin.gd:273 test_the_tripwire_fires_the_darts
+- tests/test_orrin.gd:297 test_only_the_pit_and_the_chasm_kill
+- tests/test_orrin.gd:318 test_spear_gates_and_bear_jaws
+- tests/test_orrin.gd:353 test_the_new_traps_are_placed
+- tests/test_orrin.gd:388 _first
+- tests/test_orrin.gd:397 test_the_bell_waits_up_in_its_belfry
+- tests/test_orrin.gd:436 test_the_bell_drops_rolls_and_falls_over
+- tests/test_orrin.gd:478 th_inst
+- tests/test_orrin.gd:484 test_mine_the_fallen_bell_for_copper
+- tests/test_orrin.gd:517 _copper
+- tests/test_orrin.gd:525 test_the_alcove_is_safe_from_the_bell
+- tests/test_orrin.gd:546 test_the_leaning_wall_falls_on_you
+- tests/test_orrin.gd:585 test_a_bolt_knocks_the_leaning_wall_over
+- tests/test_orrin.gd:600 test_the_temple_look
+- tests/test_orrin.gd:632 test_a_skeleton_follows_you_onto_the_echo_edge
+- tests/test_orrin.gd:636 test_a_skeleton_follows_you_onto_the_crumbling_floor
+- tests/test_orrin.gd:640 test_a_skeleton_follows_you_from_the_sanctum
+- tests/test_orrin.gd:644 test_a_bone_rot_follows_you_from_the_cells
+- tests/test_orrin.gd:649 test_a_rune_caller_follows_you_from_the_gallery
+- tests/test_orrin.gd:653 test_a_rune_caller_follows_you_from_the_sanctum
 
 ## tests/test_pell.gd (403 lines) — Old Pell's Diggings, the third dungeon (owner, Nov 20: "start working on dung 3"; the Foreman again as its bos
 - tests/test_pell.gd:12 _maker
@@ -6279,10 +6654,15 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_pillar_spiral_design.gd:325 _frame_of
 - tests/test_pillar_spiral_design.gd:335 _ps_local
 
+## tests/test_place_title_reveal.gd (32 lines) — The place name that comes up when you find a place (owner, Dec 2): read out letter by letter, each letter
+- tests/test_place_title_reveal.gd:6 test_letters_come_one_by_one_through_runes
+- tests/test_place_title_reveal.gd:19 test_every_place_name_reads_out_in_good_time
+- tests/test_place_title_reveal.gd:29 test_the_title_font_has_runes
+
 ## tests/test_plan_cache.gd (27 lines) — Faster second load (owner, Nov 19): a cave's plans are saved the first time and read back the next time; a pla
 - tests/test_plan_cache.gd:6 test_saved_plan_is_read_back_and_code_changes_plan_fresh
 
-## tests/test_pois.gd (200 lines) — Special places: rune shrines, ruin loot, carving runes.
+## tests/test_pois.gd (207 lines) — Special places: rune shrines, ruin loot, carving runes.
 - tests/test_pois.gd:10 _setup
 - tests/test_pois.gd:31 _teardown
 - tests/test_pois.gd:35 test_shrine_gives_one_rune
@@ -6293,6 +6673,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_pois.gd:119 test_ruin_column_sits_on_the_real_floor
 - tests/test_pois.gd:149 test_columns_stand_on_rock
 - tests/test_pois.gd:180 test_broken_wall_blocks_are_solid
+- tests/test_pois.gd:204 test_no_beetle_nest_dish
 
 ## tests/test_progression.gd (285 lines) — Rows from progression doc 7.3 (skipping level 1, which sits exactly on a .5 rounding edge).
 - tests/test_progression.gd:4 test_level_curve_matches_doc_table
@@ -6319,6 +6700,15 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_progression.gd:255 test_kill_counts
 - tests/test_progression.gd:272 test_kill_rewards
 
+## tests/test_quest.gd (79 lines) — F1128 (owner, Dec 2): zone 1's quest. One per world (saved in world_state), moves forward only, shows the big
+- tests/test_quest.gd:9 _setup
+- tests/test_quest.gd:16 _teardown
+- tests/test_quest.gd:20 test_starts_once_and_only_moves_forward
+- tests/test_quest.gd:40 test_auto_start_in_a_real_game
+- tests/test_quest.gd:52 test_creatures_met_are_saved
+- tests/test_quest.gd:62 test_every_creature_has_tips
+- tests/test_quest.gd:67 test_journal_pages
+
 ## tests/test_ragdoll.gd (54 lines) — Big hits (F237): the dwarf goes floppy, tumbles the way he was pushed, stays on the floor, then gets back up.
 - tests/test_ragdoll.gd:5 _room
 - tests/test_ragdoll.gd:20 test_big_hit_tumbles_and_gets_up
@@ -6327,6 +6717,14 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_regrow.gd:5 test_roots_grow_back
 - tests/test_regrow.gd:46 test_glow_light_search_matches_the_full_search
 
+## tests/test_rock_crumble.gd (65 lines) — F1113 (Dec 2, 🔁 of F261/F329): breaking rock crumbles like Conan Exiles: cracks grow with each hit, and the
+- tests/test_rock_crumble.gd:8 _dwarf
+- tests/test_rock_crumble.gd:15 _clear_chunks
+- tests/test_rock_crumble.gd:24 _done
+- tests/test_rock_crumble.gd:30 test_stone_under_a_moss_skin_cracks_and_bursts
+- tests/test_rock_crumble.gd:52 test_dirt_breaks_into_clods_too
+- tests/test_rock_crumble.gd:63 test_most_dug_picks_what_the_scoop_was_made_of
+
 ## tests/test_rock_occluders.gd (124 lines) — F795 (owner, Nov 29): the invisible blocker boxes in the rock (occlusion culling). They may only ever sit in s
 - tests/test_rock_occluders.gd:9 _make
 - tests/test_rock_occluders.gd:29 _done
@@ -6334,6 +6732,9 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_rock_occluders.gd:40 test_boxes_sit_only_in_solid_rock
 - tests/test_rock_occluders.gd:70 test_no_box_near_the_camera
 - tests/test_rock_occluders.gd:96 test_digging_takes_the_boxes_away
+
+## tests/test_room_columns.gd (39 lines) — Layout 22 (owner, Dec 2, F1124): more natural stone columns in the middle of rooms (they were very rare), and 
+- tests/test_room_columns.gd:6 test_many_more_columns_and_none_in_built_places
 
 ## tests/test_ruin_brewhall.gd (272 lines) — The Brewhall (owner, Nov 20, F479): the third ruin, a clay-brick tavern and brewery. Its plan, where it goes,
 - tests/test_ruin_brewhall.gd:9 _setup
@@ -6377,6 +6778,11 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_ruin_cliff_galleries.gd:150 test_spot_keeps_clear_of_what_the_world_grows
 - tests/test_ruin_cliff_galleries.gd:192 _build_galleries
 - tests/test_ruin_cliff_galleries.gd:236 test_rebuild_the_galleries
+
+## tests/test_ruin_enemies.gd (27 lines) — F1125 (owner, Dec 2): every stone or brick ruin (Stonehold, Hearthbrick; not the wood shacks or camps) gets a 
+- tests/test_ruin_enemies.gd:6 test_a_couple_of_skeletons_and_one_or_two_ghosts
+- tests/test_ruin_enemies.gd:17 test_easy_and_spread_out
+- tests/test_ruin_enemies.gd:22 test_only_stone_and_brick_ruins
 
 ## tests/test_ruin_junk.gd (235 lines) — Ruin junk (owner, Nov 20; laid out by tools/ruins/ruin_junk.py, drawn by RuinJunk). The owner's placement rule
 - tests/test_ruin_junk.gd:39 _kind
@@ -6521,7 +6927,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_ruin_twin_gate.gd:394 test_rebuild_the_twin_gate_in_wood_rushed_stays_fast
 - tests/test_ruin_twin_gate.gd:477 test_broken_walls_collide_as_their_broken_top
 
-## tests/test_rune_bolt.gd (235 lines) — The Barrow Keeper's rune bolts (F906 step 2, owner Nov 25: "a rune ghost who throws glowing rune bolts from a
+## tests/test_rune_bolt.gd (276 lines) — The Barrow Keeper's rune bolts (F906 step 2, owner Nov 25: "a rune ghost who throws glowing rune bolts from a
 - tests/test_rune_bolt.gd:12 FakeDwarf
 - tests/test_rune_bolt.gd:22 _setup
 - tests/test_rune_bolt.gd:52 _teardown
@@ -6537,6 +6943,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_rune_bolt.gd:175 test_rock_stops_it
 - tests/test_rune_bolt.gd:198 test_no_bolt_from_a_stunned_keeper
 - tests/test_rune_bolt.gd:212 test_the_keeper_picks_and_throws_a_bolt
+- tests/test_rune_bolt.gd:239 test_slag_leaves_burning_embers
 
 ## tests/test_rune_crafts.gd (152 lines) — Water, and the things rune carvings teach (progression doc 6.4 and 8).
 - tests/test_rune_crafts.gd:10 _setup
@@ -6618,7 +7025,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_sinkhole_ring_design.gd:103 test_brackets_are_off_windows
 - tests/test_sinkhole_ring_design.gd:116 test_stone_below_wood_above
 
-## tests/test_skeleton_miners.gd (397 lines) — The skeleton miners of Lampwick Drift and Old Pell's Diggings (Nov 20): Tunnel Rat, Lost Miner, the Foreman.
+## tests/test_skeleton_miners.gd (429 lines) — The skeleton miners of Lampwick Drift and Old Pell's Diggings (Nov 20): Tunnel Rat, Lost Miner, the Foreman.
 - tests/test_skeleton_miners.gd:11 _setup
 - tests/test_skeleton_miners.gd:40 _teardown
 - tests/test_skeleton_miners.gd:44 _spawn
@@ -6637,8 +7044,9 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_skeleton_miners.gd:283 test_pick_glint_comes_before_the_blow
 - tests/test_skeleton_miners.gd:295 test_foreman_whirl_chases_and_lost_miners_leap
 - tests/test_skeleton_miners.gd:323 test_the_spark_sits_on_the_tool_points
-- tests/test_skeleton_miners.gd:340 test_no_raising_in_mossprop
-- tests/test_skeleton_miners.gd:356 test_prop_warden_raises_fallen_miners
+- tests/test_skeleton_miners.gd:338 test_every_creature_holds_its_tool
+- tests/test_skeleton_miners.gd:372 test_no_raising_in_mossprop
+- tests/test_skeleton_miners.gd:388 test_prop_warden_raises_fallen_miners
 
 ## tests/test_skills_window.gd (33 lines) — F576 (owner, Nov 21): the K window opens on Perks; the Skills tab shows less; every ★ line is one line.
 - tests/test_skills_window.gd:5 test_perks_first_and_one_line_stars
@@ -6649,11 +7057,13 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_smeltery_design.gd:74 _flight_at
 - tests/test_smeltery_design.gd:80 test_brackets_keep_off_windows
 
-## tests/test_sound_settings.gd (80 lines) — The volume slider and Mute switch on the pause screen (feedback F15).
+## tests/test_sound_settings.gd (133 lines) — The volume slider and Mute switch on the pause screen (feedback F15).
 - tests/test_sound_settings.gd:7 test_mute_and_volume_change_the_sound_and_are_remembered
 - tests/test_sound_settings.gd:28 test_mouse_speed_is_remembered
 - tests/test_sound_settings.gd:42 test_camera_shake_is_remembered
 - tests/test_sound_settings.gd:56 test_effects_and_voice_volume_are_remembered
+- tests/test_sound_settings.gd:84 test_comfort_settings_are_remembered
+- tests/test_sound_settings.gd:109 test_changed_keys_are_saved_and_reset
 
 ## tests/test_spiral_stairs.gd (317 lines) — F780 / F781 (owner, Nov 22, night): spiral stairs snap on top of each other into a tall stair tower, and the
 - tests/test_spiral_stairs.gd:12 Probe
@@ -6688,13 +7098,13 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_stairs_free_block.gd:67 _goes_straight_on
 - tests/test_stairs_free_block.gd:74 _blocked
 
-## tests/test_start.gd (143 lines) — The new start (feedback F10, F11, F12): a small sealed room, a soft wall, a tunnel to the
+## tests/test_start.gd (149 lines) — The new start (feedback F10, F11, F12): a small sealed room, a soft wall, a tunnel to the
 - tests/test_start.gd:6 test_every_cave_gets_a_start_room
-- tests/test_start.gd:17 test_room_is_sealed_by_a_soft_dirt_wall
-- tests/test_start.gd:46 test_start_room_has_roots_mushrooms_and_a_glow_behind_the_wall
-- tests/test_start.gd:67 test_reachable_crystals_in_every_big_cavern
-- tests/test_start.gd:83 test_first_tools_by_hand_from_the_room
-- tests/test_start.gd:97 test_waking_with_nothing_and_the_lantern_rules
+- tests/test_start.gd:21 test_room_is_sealed_by_a_soft_dirt_wall
+- tests/test_start.gd:50 test_start_room_has_roots_mushrooms_and_a_glow_behind_the_wall
+- tests/test_start.gd:73 test_reachable_crystals_in_every_big_cavern
+- tests/test_start.gd:89 test_first_tools_by_hand_from_the_room
+- tests/test_start.gd:103 test_waking_with_nothing_and_the_lantern_rules
 
 ## tests/test_storage.gd (377 lines) — Chests, graves and dying.
 - tests/test_storage.gd:10 _setup
@@ -6737,7 +7147,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_upgrades.gd:51 test_upgraded_armor_and_weapons_are_stronger
 - tests/test_upgrades.gd:62 test_upgrade_level_is_saved
 
-## tests/test_visuals.gd (255 lines) — The look of the game: shared materials, the rigged dwarf, tools, fire, rock chips, textures.
+## tests/test_visuals.gd (256 lines) — The look of the game: shared materials, the rigged dwarf, tools, fire, rock chips, textures.
 - tests/test_visuals.gd:5 test_look_materials_are_shared_and_textured
 - tests/test_visuals.gd:16 test_terrain_textures_have_one_slice_per_material
 - tests/test_visuals.gd:23 test_rigged_dwarf_builds_and_animates
@@ -6751,7 +7161,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_visuals.gd:189 test_first_three_creatures
 - tests/test_visuals.gd:213 test_forged_creatures
 
-## tests/test_vitals.gd (233 lines)
+## tests/test_vitals.gd (257 lines)
 - tests/test_vitals.gd:4 _minutes
 - tests/test_vitals.gd:9 test_hunger_takes_about_40_minutes
 - tests/test_vitals.gd:18 test_never_dies_from_hunger
@@ -6762,19 +7172,21 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_vitals.gd:62 test_no_healing_in_the_dark
 - tests/test_vitals.gd:73 test_stamina_costs_more_in_the_dark
 - tests/test_vitals.gd:82 test_stamina_spend_and_regen
-- tests/test_vitals.gd:92 test_buff_food_raises_max_health
-- tests/test_vitals.gd:99 test_same_dish_refreshes_not_stacks
-- tests/test_vitals.gd:108 test_two_foods_and_one_drink
-- tests/test_vitals.gd:126 test_food_speeds_up_healing_to_the_cap
-- tests/test_vitals.gd:140 test_buffs_run_out_and_clear_on_death
-- tests/test_vitals.gd:153 test_raw_meat_can_upset_belly
-- tests/test_vitals.gd:163 test_not_food_is_refused
-- tests/test_vitals.gd:168 test_damage_reduction_food
-- tests/test_vitals.gd:175 test_network_roundtrip
-- tests/test_vitals.gd:185 test_meat_guards_and_bullet_lines
-- tests/test_vitals.gd:197 test_second_wind
-- tests/test_vitals.gd:211 test_god_mode_cannot_be_hurt_and_monsters_ignore_you
-- tests/test_vitals.gd:228 test_hunger_and_thirst_dials_show_painted_pictures
+- tests/test_vitals.gd:93 test_running_dry_makes_you_exhausted
+- tests/test_vitals.gd:108 test_a_parry_costs_stamina
+- tests/test_vitals.gd:116 test_buff_food_raises_max_health
+- tests/test_vitals.gd:123 test_same_dish_refreshes_not_stacks
+- tests/test_vitals.gd:132 test_two_foods_and_one_drink
+- tests/test_vitals.gd:150 test_food_speeds_up_healing_to_the_cap
+- tests/test_vitals.gd:164 test_buffs_run_out_and_clear_on_death
+- tests/test_vitals.gd:177 test_raw_meat_can_upset_belly
+- tests/test_vitals.gd:187 test_not_food_is_refused
+- tests/test_vitals.gd:192 test_damage_reduction_food
+- tests/test_vitals.gd:199 test_network_roundtrip
+- tests/test_vitals.gd:209 test_meat_guards_and_bullet_lines
+- tests/test_vitals.gd:221 test_second_wind
+- tests/test_vitals.gd:235 test_god_mode_cannot_be_hurt_and_monsters_ignore_you
+- tests/test_vitals.gd:252 test_hunger_and_thirst_dials_show_painted_pictures
 
 ## tests/test_walk_through.gd (95 lines) — F783 (owner, Nov 23: "both doors opening towards the towers are blocked by railings", "the spiral staircase is
 - tests/test_walk_through.gd:20 _edge_blocker
@@ -6822,6 +7234,13 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_world.gd:65 test_collision_ramp_starts_small_and_grows_to_full_distance
 - tests/test_world.gd:73 test_dig_size_survives_the_network_packing
 
+## tests/test_worn_floors.gd (93 lines) — Worn cave floors (owner, Dec 2, F1120: "some caves are still hard to walk through"). Layout 24: on tunnel and 
+- tests/test_worn_floors.gd:11 _latest
+- tests/test_worn_floors.gd:23 _floor
+- tests/test_worn_floors.gd:35 _ledges
+- tests/test_worn_floors.gd:66 test_tunnel_floors_are_worn
+- tests/test_worn_floors.gd:75 test_walls_stay_rough
+
 ## tests/test_zone1_layout20.gd (225 lines) — Cave layout 20 (owner, Nov 28: F969, F971-F974, docs/design/2026-11-28-zone1-shrink-plan.md): a smaller zone 1
 - tests/test_zone1_layout20.gd:15 _maker
 - tests/test_zone1_layout20.gd:23 _mossy
@@ -6832,9 +7251,6 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_zone1_layout20.gd:102 test_no_sealed_shrines_in_mossy
 - tests/test_zone1_layout20.gd:117 test_every_place_reachable_from_the_start
 - tests/test_zone1_layout20.gd:143 _reach
-
-## tests/test_zz_roots.gd (64 lines)
-- tests/test_zz_roots.gd:3 test_zz_roots
 
 ## tools/art/bake_prop_textures.py (76 lines) — Bakes the "detail" textures for props, monsters and the dwarf (src/art/prop.gdshader).
 - tools/art/bake_prop_textures.py:38 bake
@@ -6873,7 +7289,24 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/art/cut_bronze_textures.py:51 save
 - tools/art/cut_bronze_textures.py:56 main
 
+## tools/art/cut_copper_scrap_icon.py (40 lines) — Cut the ChatGPT copper scrap sheet (2 x 2: four ideas for the same item) into Copper Scrap's icon (F1063, Dec 
+- tools/art/cut_copper_scrap_icon.py:21 cut
+
+## tools/art/cut_homing_stone_icon.py (40 lines) — Cut the ChatGPT Homing Stone sheet (2 x 2: four ideas for the same item) into the Homing Stone's icon (F1132, 
+- tools/art/cut_homing_stone_icon.py:21 cut
+
 ## tools/art/cut_hud_vitals.py (19 lines) — Cut the ChatGPT hunger/thirst sheet (3 x 2: food ideas on top, water ideas below) into 128 px pictures (F638).
+
+## tools/art/cut_kingdom_sheets.py (184 lines) — Cut the Kingdom Door's ChatGPT sheets (F1129, Dec 2) into the pictures the Blender build uses.
+- tools/art/cut_kingdom_sheets.py:20 items
+- tools/art/cut_kingdom_sheets.py:44 norm
+- tools/art/cut_kingdom_sheets.py:49 normal_map
+- tools/art/cut_kingdom_sheets.py:56 save
+- tools/art/cut_kingdom_sheets.py:69 gold
+- tools/art/cut_kingdom_sheets.py:75 knots
+- tools/art/cut_kingdom_sheets.py:90 stones
+- tools/art/cut_kingdom_sheets.py:112 face
+- tools/art/cut_kingdom_sheets.py:142 king_views
 
 ## tools/art/cut_perk_icons.py (45 lines) — Cut a ChatGPT perk sheet (4 x 3 grid of stone tiles) into one 128 px picture per perk.
 - tools/art/cut_perk_icons.py:16 tile_box
@@ -6925,7 +7358,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/art/make_combat_sounds.py:201 write
 - tools/art/make_combat_sounds.py:213 main
 
-## tools/art/make_copper_scrap_icon.py (69 lines) — Copper Scrap's item icon (F985, Nov 30): the item's own 3D model (night_materials.py copper_scrap) rendered fr
+## tools/art/make_copper_scrap_icon.py (69 lines) — (OLD, replaced Dec 2 by cut_copper_scrap_icon.py: F1063) Copper Scrap's item icon (F985, Nov 30): the item's o
 
 ## tools/art/make_creature_sounds.py (213 lines) — Makes the creature sounds, and swaps out the menu-ish sounds, using REAL recordings only.
 - tools/art/make_creature_sounds.py:40 load
@@ -7242,64 +7675,64 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 
 ## tools/asset_forge/builds/copper_drip_basin.py (24 lines) — Copper Drip Basin (folder: stations): a riveted copper basin of still water with ripples under a falling drop.
 
-## tools/asset_forge/builds/copper_plate_armor.py (1864 lines) — The copper armour's helmet and chest, HAND-BUILT as hard plates (F914 round 6, Claude, Nov 26, 2026).
-- tools/asset_forge/builds/copper_plate_armor.py:68 log
-- tools/asset_forge/builds/copper_plate_armor.py:72 verts
-- tools/asset_forge/builds/copper_plate_armor.py:101 pose_arms
-- tools/asset_forge/builds/copper_plate_armor.py:117 arm_weight
-- tools/asset_forge/builds/copper_plate_armor.py:134 bvh_of
-- tools/asset_forge/builds/copper_plate_armor.py:159 axis_y
-- tools/asset_forge/builds/copper_plate_armor.py:164 image
-- tools/asset_forge/builds/copper_plate_armor.py:190 material
-- tools/asset_forge/builds/copper_plate_armor.py:255 height_map
-- tools/asset_forge/builds/copper_plate_armor.py:269 sample
-- tools/asset_forge/builds/copper_plate_armor.py:288 knot_strip
-- tools/asset_forge/builds/copper_plate_armor.py:325 medallion
-- tools/asset_forge/builds/copper_plate_armor.py:348 horn_tube
-- tools/asset_forge/builds/copper_plate_armor.py:391 diamond
-- tools/asset_forge/builds/copper_plate_armor.py:419 knot_panel
-- tools/asset_forge/builds/copper_plate_armor.py:435 sheet_bvh
-- tools/asset_forge/builds/copper_plate_armor.py:442 relief_object
-- tools/asset_forge/builds/copper_plate_armor.py:497 mats
-- tools/asset_forge/builds/copper_plate_armor.py:527 add
-- tools/asset_forge/builds/copper_plate_armor.py:532 strip_uv
-- tools/asset_forge/builds/copper_plate_armor.py:553 lay
-- tools/asset_forge/builds/copper_plate_armor.py:568 stiffen
-- tools/asset_forge/builds/copper_plate_armor.py:585 plate
-- tools/asset_forge/builds/copper_plate_armor.py:687 band
-- tools/asset_forge/builds/copper_plate_armor.py:733 torso_ray
-- tools/asset_forge/builds/copper_plate_armor.py:744 ref_at
-- tools/asset_forge/builds/copper_plate_armor.py:792 neck_ray
-- tools/asset_forge/builds/copper_plate_armor.py:861 beard_back
-- tools/asset_forge/builds/copper_plate_armor.py:872 press_under_beard
-- tools/asset_forge/builds/copper_plate_armor.py:922 make
-- tools/asset_forge/builds/copper_plate_armor.py:994 rivets
-- tools/asset_forge/builds/copper_plate_armor.py:1023 fix_normals
-- tools/asset_forge/builds/copper_plate_armor.py:1032 orient_sheets
-- tools/asset_forge/builds/copper_plate_armor.py:1046 torso_centre
-- tools/asset_forge/builds/copper_plate_armor.py:1082 bind
-- tools/asset_forge/builds/copper_plate_armor.py:1140 bind_like
-- tools/asset_forge/builds/copper_plate_armor.py:1232 bot_at
-- tools/asset_forge/builds/copper_plate_armor.py:1237 real_z
-- tools/asset_forge/builds/copper_plate_armor.py:1242 helm_r
-- tools/asset_forge/builds/copper_plate_armor.py:1261 helm_point
-- tools/asset_forge/builds/copper_plate_armor.py:1335 round_ray
-- tools/asset_forge/builds/copper_plate_armor.py:1348 bottom_ray
-- tools/asset_forge/builds/copper_plate_armor.py:1354 back_arc
-- tools/asset_forge/builds/copper_plate_armor.py:1365 ridge_ray
-- tools/asset_forge/builds/copper_plate_armor.py:1387 face_ray
-- tools/asset_forge/builds/copper_plate_armor.py:1407 horn
-- tools/asset_forge/builds/copper_plate_armor.py:1435 nose_guard
-- tools/asset_forge/builds/copper_plate_armor.py:1499 lay_over
-- tools/asset_forge/builds/copper_plate_armor.py:1608 rest_bvh
-- tools/asset_forge/builds/copper_plate_armor.py:1613 owner_of
-- tools/asset_forge/builds/copper_plate_armor.py:1632 bone_pts
-- tools/asset_forge/builds/copper_plate_armor.py:1637 unit
-- tools/asset_forge/builds/copper_plate_armor.py:1642 perp
-- tools/asset_forge/builds/copper_plate_armor.py:1647 line_ray
-- tools/asset_forge/builds/copper_plate_armor.py:1663 piece
-- tools/asset_forge/builds/copper_plate_armor.py:1729 bind_gauntlet
-- tools/asset_forge/builds/copper_plate_armor.py:1747 join
+## tools/asset_forge/builds/copper_plate_armor.py (1887 lines) — The copper armour's helmet and chest, HAND-BUILT as hard plates (F914 round 6, Claude, Nov 26, 2026).
+- tools/asset_forge/builds/copper_plate_armor.py:72 log
+- tools/asset_forge/builds/copper_plate_armor.py:76 verts
+- tools/asset_forge/builds/copper_plate_armor.py:105 pose_arms
+- tools/asset_forge/builds/copper_plate_armor.py:121 arm_weight
+- tools/asset_forge/builds/copper_plate_armor.py:138 bvh_of
+- tools/asset_forge/builds/copper_plate_armor.py:163 axis_y
+- tools/asset_forge/builds/copper_plate_armor.py:168 image
+- tools/asset_forge/builds/copper_plate_armor.py:194 material
+- tools/asset_forge/builds/copper_plate_armor.py:259 height_map
+- tools/asset_forge/builds/copper_plate_armor.py:273 sample
+- tools/asset_forge/builds/copper_plate_armor.py:292 knot_strip
+- tools/asset_forge/builds/copper_plate_armor.py:329 medallion
+- tools/asset_forge/builds/copper_plate_armor.py:352 horn_tube
+- tools/asset_forge/builds/copper_plate_armor.py:395 diamond
+- tools/asset_forge/builds/copper_plate_armor.py:423 knot_panel
+- tools/asset_forge/builds/copper_plate_armor.py:439 sheet_bvh
+- tools/asset_forge/builds/copper_plate_armor.py:446 relief_object
+- tools/asset_forge/builds/copper_plate_armor.py:501 mats
+- tools/asset_forge/builds/copper_plate_armor.py:531 add
+- tools/asset_forge/builds/copper_plate_armor.py:536 strip_uv
+- tools/asset_forge/builds/copper_plate_armor.py:557 lay
+- tools/asset_forge/builds/copper_plate_armor.py:572 stiffen
+- tools/asset_forge/builds/copper_plate_armor.py:589 plate
+- tools/asset_forge/builds/copper_plate_armor.py:691 band
+- tools/asset_forge/builds/copper_plate_armor.py:737 torso_ray
+- tools/asset_forge/builds/copper_plate_armor.py:748 ref_at
+- tools/asset_forge/builds/copper_plate_armor.py:796 neck_ray
+- tools/asset_forge/builds/copper_plate_armor.py:865 beard_back
+- tools/asset_forge/builds/copper_plate_armor.py:876 press_under_beard
+- tools/asset_forge/builds/copper_plate_armor.py:926 make
+- tools/asset_forge/builds/copper_plate_armor.py:998 rivets
+- tools/asset_forge/builds/copper_plate_armor.py:1027 fix_normals
+- tools/asset_forge/builds/copper_plate_armor.py:1036 orient_sheets
+- tools/asset_forge/builds/copper_plate_armor.py:1050 torso_centre
+- tools/asset_forge/builds/copper_plate_armor.py:1086 bind
+- tools/asset_forge/builds/copper_plate_armor.py:1144 bind_like
+- tools/asset_forge/builds/copper_plate_armor.py:1236 bot_at
+- tools/asset_forge/builds/copper_plate_armor.py:1241 real_z
+- tools/asset_forge/builds/copper_plate_armor.py:1246 helm_r
+- tools/asset_forge/builds/copper_plate_armor.py:1265 helm_point
+- tools/asset_forge/builds/copper_plate_armor.py:1339 round_ray
+- tools/asset_forge/builds/copper_plate_armor.py:1352 bottom_ray
+- tools/asset_forge/builds/copper_plate_armor.py:1358 back_arc
+- tools/asset_forge/builds/copper_plate_armor.py:1369 ridge_ray
+- tools/asset_forge/builds/copper_plate_armor.py:1391 face_ray
+- tools/asset_forge/builds/copper_plate_armor.py:1411 horn
+- tools/asset_forge/builds/copper_plate_armor.py:1439 nose_guard
+- tools/asset_forge/builds/copper_plate_armor.py:1503 lay_over
+- tools/asset_forge/builds/copper_plate_armor.py:1631 rest_bvh
+- tools/asset_forge/builds/copper_plate_armor.py:1636 owner_of
+- tools/asset_forge/builds/copper_plate_armor.py:1655 bone_pts
+- tools/asset_forge/builds/copper_plate_armor.py:1660 unit
+- tools/asset_forge/builds/copper_plate_armor.py:1665 perp
+- tools/asset_forge/builds/copper_plate_armor.py:1670 line_ray
+- tools/asset_forge/builds/copper_plate_armor.py:1686 piece
+- tools/asset_forge/builds/copper_plate_armor.py:1752 bind_gauntlet
+- tools/asset_forge/builds/copper_plate_armor.py:1770 join
 
 ## tools/asset_forge/builds/crate_ore.py (29 lines) — Ore Crate (folder: stations): an open plank crate with iron corner brackets (empty; the ore pile is crate_ore_
 
@@ -8523,7 +8956,14 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/asset_forge/builds/dungeon_brassgate.py:158 coin_spill
 - tools/asset_forge/builds/dungeon_brassgate.py:178 coin_trail
 
-## tools/asset_forge/builds/dungeon_forge_traps.py (704 lines) — The forge traps (F984, Nov 29: The Hammerfall Works, build step 2; shared with Emberdeep, the Shieldbearers, C
+## tools/asset_forge/builds/dungeon_cinderhold_traps.py (205 lines) — Cinderhold Foundry's star traps (F988 build step 2, Dec 3): the models the dungeon adds to the forge traps
+- tools/asset_forge/builds/dungeon_cinderhold_traps.py:47 cinder_girder
+- tools/asset_forge/builds/dungeon_cinderhold_traps.py:64 _lid_plate
+- tools/asset_forge/builds/dungeon_cinderhold_traps.py:70 mould_lid
+- tools/asset_forge/builds/dungeon_cinderhold_traps.py:125 mould_lid_cracked
+- tools/asset_forge/builds/dungeon_cinderhold_traps.py:129 trap_chain_drop
+
+## tools/asset_forge/builds/dungeon_forge_traps.py (912 lines) — The forge traps (F984, Nov 29: The Hammerfall Works, build step 2; shared with Emberdeep, the Shieldbearers, C
 - tools/asset_forge/builds/dungeon_forge_traps.py:57 iron
 - tools/asset_forge/builds/dungeon_forge_traps.py:61 rivet
 - tools/asset_forge/builds/dungeon_forge_traps.py:65 chain_line
@@ -8531,40 +8971,48 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/asset_forge/builds/dungeon_forge_traps.py:97 girder
 - tools/asset_forge/builds/dungeon_forge_traps.py:110 anvil
 - tools/asset_forge/builds/dungeon_forge_traps.py:128 trap_swing_anvil
-- tools/asset_forge/builds/dungeon_forge_traps.py:147 blade
-- tools/asset_forge/builds/dungeon_forge_traps.py:189 trap_pendulum_blade
-- tools/asset_forge/builds/dungeon_forge_traps.py:218 spiked_ball
-- tools/asset_forge/builds/dungeon_forge_traps.py:236 trap_spiked_flail
-- tools/asset_forge/builds/dungeon_forge_traps.py:280 bowl
-- tools/asset_forge/builds/dungeon_forge_traps.py:302 coal_heap
-- tools/asset_forge/builds/dungeon_forge_traps.py:321 trap_tipping_brazier
-- tools/asset_forge/builds/dungeon_forge_traps.py:354 trap_plank_drop
-- tools/asset_forge/builds/dungeon_forge_traps.py:402 gear_piece
-- tools/asset_forge/builds/dungeon_forge_traps.py:440 trough_gear_teeth
-- tools/asset_forge/builds/dungeon_forge_traps.py:465 trap_tipping_brazier_low
-- tools/asset_forge/builds/dungeon_forge_traps.py:469 trap_swing_crucible
-- tools/asset_forge/builds/dungeon_forge_traps.py:521 trap_roll_anvil
-- tools/asset_forge/builds/dungeon_forge_traps.py:559 ember_anvil_ruts
-- tools/asset_forge/builds/dungeon_forge_traps.py:578 molten_pool
-- tools/asset_forge/builds/dungeon_forge_traps.py:604 slag_bed
-- tools/asset_forge/builds/dungeon_forge_traps.py:624 cog
-- tools/asset_forge/builds/dungeon_forge_traps.py:660 _spokes
-- tools/asset_forge/builds/dungeon_forge_traps.py:665 gear_bolt
-- tools/asset_forge/builds/dungeon_forge_traps.py:673 gear_roller
+- tools/asset_forge/builds/dungeon_forge_traps.py:161 blade
+- tools/asset_forge/builds/dungeon_forge_traps.py:203 trap_pendulum_blade
+- tools/asset_forge/builds/dungeon_forge_traps.py:239 spiked_ball
+- tools/asset_forge/builds/dungeon_forge_traps.py:257 trap_spiked_flail
+- tools/asset_forge/builds/dungeon_forge_traps.py:297 bowl
+- tools/asset_forge/builds/dungeon_forge_traps.py:319 coal_heap
+- tools/asset_forge/builds/dungeon_forge_traps.py:338 ember_spill
+- tools/asset_forge/builds/dungeon_forge_traps.py:419 trap_tipping_brazier
+- tools/asset_forge/builds/dungeon_forge_traps.py:452 trap_plank_drop
+- tools/asset_forge/builds/dungeon_forge_traps.py:500 gear_piece
+- tools/asset_forge/builds/dungeon_forge_traps.py:546 round_stone
+- tools/asset_forge/builds/dungeon_forge_traps.py:564 trough_gear_teeth
+- tools/asset_forge/builds/dungeon_forge_traps.py:589 trap_tipping_brazier_low
+- tools/asset_forge/builds/dungeon_forge_traps.py:593 trap_swing_crucible
+- tools/asset_forge/builds/dungeon_forge_traps.py:645 loft
+- tools/asset_forge/builds/dungeon_forge_traps.py:660 _cut_rect
+- tools/asset_forge/builds/dungeon_forge_traps.py:666 smith_anvil
+- tools/asset_forge/builds/dungeon_forge_traps.py:706 trap_roll_anvil
+- tools/asset_forge/builds/dungeon_forge_traps.py:762 ember_anvil_ruts
+- tools/asset_forge/builds/dungeon_forge_traps.py:781 molten_pool
+- tools/asset_forge/builds/dungeon_forge_traps.py:798 slag_bed
+- tools/asset_forge/builds/dungeon_forge_traps.py:831 cog
+- tools/asset_forge/builds/dungeon_forge_traps.py:867 _spokes
+- tools/asset_forge/builds/dungeon_forge_traps.py:872 gear_bolt
+- tools/asset_forge/builds/dungeon_forge_traps.py:880 gear_roller
 
-## tools/asset_forge/builds/dungeon_hammerfall_wreck.py (298 lines) — The Hammerfall Works' wrecked giants (F984 step 6, Dec 1: "grand but wrecked"; owner picked the broken giant a
+## tools/asset_forge/builds/dungeon_hammerfall_wreck.py (345 lines) — The Hammerfall Works' wrecked giants (F984 step 6, Dec 1: "grand but wrecked"; owner picked the broken giant a
 - tools/asset_forge/builds/dungeon_hammerfall_wreck.py:43 _new_since
 - tools/asset_forge/builds/dungeon_hammerfall_wreck.py:47 _turn
 - tools/asset_forge/builds/dungeon_hammerfall_wreck.py:55 rubble
-- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:64 crack_face
-- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:75 hw_giant_anvil
-- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:125 big_arc
-- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:161 gear_wheel
-- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:193 hw_giant_gear_leaning
-- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:213 _floor
-- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:221 hw_giant_gear_sunk
-- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:241 hw_giant_gear_fallen
-- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:252 clip_floor
+- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:64 _sec
+- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:78 _moved
+- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:85 crack_face
+- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:96 _half
+- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:120 hw_giant_anvil
+- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:172 big_arc
+- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:208 gear_wheel
+- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:240 hw_giant_gear_leaning
+- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:260 _floor
+- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:268 hw_giant_gear_sunk
+- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:288 hw_giant_gear_fallen
+- tools/asset_forge/builds/dungeon_hammerfall_wreck.py:299 clip_floor
 
 ## tools/asset_forge/builds/dungeon_junk.py (1965 lines) — Dungeon junk (owner's picks, Nov 20, 2026): small floor models just for looks, lying along walls and in corner
 - tools/asset_forge/builds/dungeon_junk.py:66 meshes
@@ -8678,35 +9126,51 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/asset_forge/builds/dungeon_mine.py:611 floor_grooved
 - tools/asset_forge/builds/dungeon_mine.py:643 heal_fountain
 
-## tools/asset_forge/builds/dungeon_orrin.py (501 lines) — The Vigil of Orrin Stonejaw (F980 step 3, Nov 30): the three new traps the owner picked (2026-11-28-orrin-deci
-- tools/asset_forge/builds/dungeon_orrin.py:39 meshes
-- tools/asset_forge/builds/dungeon_orrin.py:43 gbox
-- tools/asset_forge/builds/dungeon_orrin.py:50 about
-- tools/asset_forge/builds/dungeon_orrin.py:57 floor_crumbling_brick
-- tools/asset_forge/builds/dungeon_orrin.py:103 trap_topple_wall
-- tools/asset_forge/builds/dungeon_orrin.py:149 _clip
-- tools/asset_forge/builds/dungeon_orrin.py:173 _bake
-- tools/asset_forge/builds/dungeon_orrin.py:184 trap_push_wall_brick
-- tools/asset_forge/builds/dungeon_orrin.py:241 save_frame_block
-- tools/asset_forge/builds/dungeon_orrin.py:279 trap_roll_bell
-- tools/asset_forge/builds/dungeon_orrin.py:288 orrin_bell_scrapes
-- tools/asset_forge/builds/dungeon_orrin.py:313 _th
-- tools/asset_forge/builds/dungeon_orrin.py:318 rune_glow
-- tools/asset_forge/builds/dungeon_orrin.py:323 lit_cuts
-- tools/asset_forge/builds/dungeon_orrin.py:332 orrin_rune_band
-- tools/asset_forge/builds/dungeon_orrin.py:347 orrin_wall_bell
-- tools/asset_forge/builds/dungeon_orrin.py:372 _robe
-- tools/asset_forge/builds/dungeon_orrin.py:403 orrin_robe_pegs
-- tools/asset_forge/builds/dungeon_orrin.py:420 orrin_candles_lit
-- tools/asset_forge/builds/dungeon_orrin.py:432 orrin_rune_circle
+## tools/asset_forge/builds/dungeon_orrin.py (967 lines) — The Vigil of Orrin Stonejaw (F980 step 3, Nov 30): the three new traps the owner picked (2026-11-28-orrin-deci
+- tools/asset_forge/builds/dungeon_orrin.py:44 meshes
+- tools/asset_forge/builds/dungeon_orrin.py:48 gbox
+- tools/asset_forge/builds/dungeon_orrin.py:55 about
+- tools/asset_forge/builds/dungeon_orrin.py:71 _flat
+- tools/asset_forge/builds/dungeon_orrin.py:79 _hits
+- tools/asset_forge/builds/dungeon_orrin.py:84 _cut_slabs
+- tools/asset_forge/builds/dungeon_orrin.py:107 _split
+- tools/asset_forge/builds/dungeon_orrin.py:129 _crack
+- tools/asset_forge/builds/dungeon_orrin.py:150 _crack_paths
+- tools/asset_forge/builds/dungeon_orrin.py:171 _tip_toward
+- tools/asset_forge/builds/dungeon_orrin.py:182 _soil
+- tools/asset_forge/builds/dungeon_orrin.py:192 _crumbs
+- tools/asset_forge/builds/dungeon_orrin.py:199 _settle
+- tools/asset_forge/builds/dungeon_orrin.py:235 floor_crumbling_brick
+- tools/asset_forge/builds/dungeon_orrin.py:311 _chunks
+- tools/asset_forge/builds/dungeon_orrin.py:346 save_parts
+- tools/asset_forge/builds/dungeon_orrin.py:385 floor_crumbling_flagstone
+- tools/asset_forge/builds/dungeon_orrin.py:473 _ledge_rubble
+- tools/asset_forge/builds/dungeon_orrin.py:488 trap_topple_wall
+- tools/asset_forge/builds/dungeon_orrin.py:534 _clip
+- tools/asset_forge/builds/dungeon_orrin.py:558 _bake
+- tools/asset_forge/builds/dungeon_orrin.py:569 trap_push_wall_brick
+- tools/asset_forge/builds/dungeon_orrin.py:626 save_frame_block
+- tools/asset_forge/builds/dungeon_orrin.py:664 trap_roll_bell
+- tools/asset_forge/builds/dungeon_orrin.py:673 orrin_bell_scrapes
+- tools/asset_forge/builds/dungeon_orrin.py:698 _th
+- tools/asset_forge/builds/dungeon_orrin.py:703 rune_glow
+- tools/asset_forge/builds/dungeon_orrin.py:708 lit_cuts
+- tools/asset_forge/builds/dungeon_orrin.py:717 orrin_rune_band
+- tools/asset_forge/builds/dungeon_orrin.py:732 orrin_wall_bell
+- tools/asset_forge/builds/dungeon_orrin.py:757 _cloth
+- tools/asset_forge/builds/dungeon_orrin.py:770 _cord
+- tools/asset_forge/builds/dungeon_orrin.py:785 _robe
+- tools/asset_forge/builds/dungeon_orrin.py:857 orrin_robe_pegs
+- tools/asset_forge/builds/dungeon_orrin.py:874 orrin_candles_lit
+- tools/asset_forge/builds/dungeon_orrin.py:886 orrin_rune_circle
 
-## tools/asset_forge/builds/dungeon_pell.py (202 lines) — Old Pell's Diggings' new pieces (dungeon 3, owner Nov 20, 2026: "build whatever you need for Dungeon 3"). Buil
-- tools/asset_forge/builds/dungeon_pell.py:49 boards_between
-- tools/asset_forge/builds/dungeon_pell.py:61 trap_spear_wall
-- tools/asset_forge/builds/dungeon_pell.py:100 trap_push_wall
-- tools/asset_forge/builds/dungeon_pell.py:125 floor_scrape
-- tools/asset_forge/builds/dungeon_pell.py:136 lift_platform
-- tools/asset_forge/builds/dungeon_pell.py:167 lift_winch
+## tools/asset_forge/builds/dungeon_pell.py (206 lines) — Old Pell's Diggings' new pieces (dungeon 3, owner Nov 20, 2026: "build whatever you need for Dungeon 3"). Buil
+- tools/asset_forge/builds/dungeon_pell.py:51 boards_between
+- tools/asset_forge/builds/dungeon_pell.py:63 trap_spear_wall
+- tools/asset_forge/builds/dungeon_pell.py:103 trap_push_wall
+- tools/asset_forge/builds/dungeon_pell.py:128 floor_scrape
+- tools/asset_forge/builds/dungeon_pell.py:139 lift_platform
+- tools/asset_forge/builds/dungeon_pell.py:170 lift_winch
 
 ## tools/asset_forge/builds/dungeon_portcullis.py (187 lines) — The Tomb of Hald Ironbrow's portcullis (F843, Nov 25): the Honour Chapel's ambush gate. When you walk in on th
 - tools/asset_forge/builds/dungeon_portcullis.py:42 meshes
@@ -8722,7 +9186,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 ## tools/asset_forge/builds/dungeon_press.py (161 lines) — The great press (F984, Nov 30: The Hammerfall Works, build step 3; sheet docs/art/dungeon-model-sheets/trap_pr
 - tools/asset_forge/builds/dungeon_press.py:48 trap_press
 
-## tools/asset_forge/builds/dungeon_rootwood.py (1136 lines) — Dungeon traps in root wood, batch 2 (owner, Nov 19, 2026: dungeons, docs/decisions/2026-11-19-dungeons.md: "al
+## tools/asset_forge/builds/dungeon_rootwood.py (1162 lines) — Dungeon traps in root wood, batch 2 (owner, Nov 19, 2026: dungeons, docs/decisions/2026-11-19-dungeons.md: "al
 - tools/asset_forge/builds/dungeon_rootwood.py:49 meshes
 - tools/asset_forge/builds/dungeon_rootwood.py:54 dart_plate
 - tools/asset_forge/builds/dungeon_rootwood.py:68 bore
@@ -8736,39 +9200,40 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/asset_forge/builds/dungeon_rootwood.py:244 bridge
 - tools/asset_forge/builds/dungeon_rootwood.py:295 entrance
 - tools/asset_forge/builds/dungeon_rootwood.py:325 loot_door
-- tools/asset_forge/builds/dungeon_rootwood.py:368 gate_round
-- tools/asset_forge/builds/dungeon_rootwood.py:396 lever
-- tools/asset_forge/builds/dungeon_rootwood.py:418 lift_post
-- tools/asset_forge/builds/dungeon_rootwood.py:428 railing_broken
-- tools/asset_forge/builds/dungeon_rootwood.py:458 vprism
-- tools/asset_forge/builds/dungeon_rootwood.py:469 jag
-- tools/asset_forge/builds/dungeon_rootwood.py:474 crack_line
-- tools/asset_forge/builds/dungeon_rootwood.py:479 split_board
-- tools/asset_forge/builds/dungeon_rootwood.py:486 wall_frame3
-- tools/asset_forge/builds/dungeon_rootwood.py:496 wall_cracked
-- tools/asset_forge/builds/dungeon_rootwood.py:546 wall_old
-- tools/asset_forge/builds/dungeon_rootwood.py:587 floor_old
-- tools/asset_forge/builds/dungeon_rootwood.py:622 chisel_slab
-- tools/asset_forge/builds/dungeon_rootwood.py:654 floor_loose_stone
-- tools/asset_forge/builds/dungeon_rootwood.py:695 rot_x
-- tools/asset_forge/builds/dungeon_rootwood.py:708 wall_broken
-- tools/asset_forge/builds/dungeon_rootwood.py:735 recipe_stand
-- tools/asset_forge/builds/dungeon_rootwood.py:768 parchment
-- tools/asset_forge/builds/dungeon_rootwood.py:799 recipe_scroll
-- tools/asset_forge/builds/dungeon_rootwood.py:846 bridge_posts
-- tools/asset_forge/builds/dungeon_rootwood.py:871 age_paint
-- tools/asset_forge/builds/dungeon_rootwood.py:914 prop_old
-- tools/asset_forge/builds/dungeon_rootwood.py:934 brace_old
-- tools/asset_forge/builds/dungeon_rootwood.py:951 beam_old
-- tools/asset_forge/builds/dungeon_rootwood.py:966 _mine_feet
-- tools/asset_forge/builds/dungeon_rootwood.py:970 _lagging
-- tools/asset_forge/builds/dungeon_rootwood.py:977 mine_frame
-- tools/asset_forge/builds/dungeon_rootwood.py:992 mine_frame_cracked
-- tools/asset_forge/builds/dungeon_rootwood.py:1014 mine_frame_fallen
-- tools/asset_forge/builds/dungeon_rootwood.py:1028 shaft_collar
-- tools/asset_forge/builds/dungeon_rootwood.py:1049 rope_slide
-- tools/asset_forge/builds/dungeon_rootwood.py:1069 save_parts
-- tools/asset_forge/builds/dungeon_rootwood.py:1108 pictures
+- tools/asset_forge/builds/dungeon_rootwood.py:373 gate_round
+- tools/asset_forge/builds/dungeon_rootwood.py:401 lever
+- tools/asset_forge/builds/dungeon_rootwood.py:423 lift_post
+- tools/asset_forge/builds/dungeon_rootwood.py:433 railing_broken
+- tools/asset_forge/builds/dungeon_rootwood.py:463 vprism
+- tools/asset_forge/builds/dungeon_rootwood.py:474 jag
+- tools/asset_forge/builds/dungeon_rootwood.py:479 crack_line
+- tools/asset_forge/builds/dungeon_rootwood.py:484 split_board
+- tools/asset_forge/builds/dungeon_rootwood.py:491 wall_frame3
+- tools/asset_forge/builds/dungeon_rootwood.py:501 wall_cracked
+- tools/asset_forge/builds/dungeon_rootwood.py:551 wall_old
+- tools/asset_forge/builds/dungeon_rootwood.py:592 floor_old
+- tools/asset_forge/builds/dungeon_rootwood.py:627 chisel_slab
+- tools/asset_forge/builds/dungeon_rootwood.py:659 floor_loose_stone
+- tools/asset_forge/builds/dungeon_rootwood.py:700 rot_x
+- tools/asset_forge/builds/dungeon_rootwood.py:713 wall_broken
+- tools/asset_forge/builds/dungeon_rootwood.py:740 recipe_stand
+- tools/asset_forge/builds/dungeon_rootwood.py:773 parchment
+- tools/asset_forge/builds/dungeon_rootwood.py:804 recipe_scroll
+- tools/asset_forge/builds/dungeon_rootwood.py:851 bridge_posts
+- tools/asset_forge/builds/dungeon_rootwood.py:876 age_paint
+- tools/asset_forge/builds/dungeon_rootwood.py:919 prop_old
+- tools/asset_forge/builds/dungeon_rootwood.py:939 brace_old
+- tools/asset_forge/builds/dungeon_rootwood.py:956 beam_old
+- tools/asset_forge/builds/dungeon_rootwood.py:971 _mine_feet
+- tools/asset_forge/builds/dungeon_rootwood.py:975 _lagging
+- tools/asset_forge/builds/dungeon_rootwood.py:982 mine_frame
+- tools/asset_forge/builds/dungeon_rootwood.py:997 mine_frame_cracked
+- tools/asset_forge/builds/dungeon_rootwood.py:1019 mine_frame_fallen
+- tools/asset_forge/builds/dungeon_rootwood.py:1033 shaft_collar
+- tools/asset_forge/builds/dungeon_rootwood.py:1051 shaft_ring
+- tools/asset_forge/builds/dungeon_rootwood.py:1075 rope_slide
+- tools/asset_forge/builds/dungeon_rootwood.py:1095 save_parts
+- tools/asset_forge/builds/dungeon_rootwood.py:1134 pictures
 
 ## tools/asset_forge/builds/dungeon_signpost.py (106 lines) — The dungeon signpost (F844, owner Nov 25: "a sign at each dungeon's door: how hard it is and which recipe is i
 - tools/asset_forge/builds/dungeon_signpost.py:33 names
@@ -8810,64 +9275,64 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/asset_forge/builds/dungeon_traps.py:83 spike_bed_rock
 - tools/asset_forge/builds/dungeon_traps.py:101 build_spikes
 
-## tools/asset_forge/builds/dwarf_armor.py (1814 lines) — The dwarf's armor sets, hand-built OVER the finished dwarf body (Claude, Nov 18, 2026; F55, MODEL-RULES Rule 1
-- tools/asset_forge/builds/dwarf_armor.py:59 log
-- tools/asset_forge/builds/dwarf_armor.py:74 world_verts
-- tools/asset_forge/builds/dwarf_armor.py:82 bvh_of
-- tools/asset_forge/builds/dwarf_armor.py:92 smin
-- tools/asset_forge/builds/dwarf_armor.py:96 smax
-- tools/asset_forge/builds/dwarf_armor.py:100 blur
-- tools/asset_forge/builds/dwarf_armor.py:114 G
-- tools/asset_forge/builds/dwarf_armor.py:181 drop_inside
-- tools/asset_forge/builds/dwarf_armor.py:200 drop_crumbs
-- tools/asset_forge/builds/dwarf_armor.py:212 wobble
-- tools/asset_forge/builds/dwarf_armor.py:223 lumps
-- tools/asset_forge/builds/dwarf_armor.py:235 ray_to
-- tools/asset_forge/builds/dwarf_armor.py:244 frame_at
-- tools/asset_forge/builds/dwarf_armor.py:254 small_piece
-- tools/asset_forge/builds/dwarf_armor.py:300 plain
-- tools/asset_forge/builds/dwarf_armor.py:385 plate_shell
-- tools/asset_forge/builds/dwarf_armor.py:400 plate_tint
-- tools/asset_forge/builds/dwarf_armor.py:415 hammer_dents
-- tools/asset_forge/builds/dwarf_armor.py:424 plate_disp
-- tools/asset_forge/builds/dwarf_armor.py:432 plate_items
-- tools/asset_forge/builds/dwarf_armor.py:443 stitch_band
-- tools/asset_forge/builds/dwarf_armor.py:453 sstep
-- tools/asset_forge/builds/dwarf_armor.py:458 sample
-- tools/asset_forge/builds/dwarf_armor.py:480 field_part
-- tools/asset_forge/builds/dwarf_armor.py:497 hard_rim
-- tools/asset_forge/builds/dwarf_armor.py:507 hard_plate
-- tools/asset_forge/builds/dwarf_armor.py:519 union_parts
-- tools/asset_forge/builds/dwarf_armor.py:530 hard_tint
-- tools/asset_forge/builds/dwarf_armor.py:568 hard_helm_region
-- tools/asset_forge/builds/dwarf_armor.py:579 pointed_dome
-- tools/asset_forge/builds/dwarf_armor.py:598 eye_slits
-- tools/asset_forge/builds/dwarf_armor.py:608 helm_region
-- tools/asset_forge/builds/dwarf_armor.py:620 panel_seam
-- tools/asset_forge/builds/dwarf_armor.py:632 capped_head
-- tools/asset_forge/builds/dwarf_armor.py:668 dome_reach
-- tools/asset_forge/builds/dwarf_armor.py:690 dome_dist
-- tools/asset_forge/builds/dwarf_armor.py:705 build_helmet
-- tools/asset_forge/builds/dwarf_armor.py:857 jerkin_region
-- tools/asset_forge/builds/dwarf_armor.py:873 jerkin_seams
-- tools/asset_forge/builds/dwarf_armor.py:887 strap_dist
-- tools/asset_forge/builds/dwarf_armor.py:897 pad_zone
-- tools/asset_forge/builds/dwarf_armor.py:903 pad_strips
-- tools/asset_forge/builds/dwarf_armor.py:913 quilt
-- tools/asset_forge/builds/dwarf_armor.py:942 chest_v
-- tools/asset_forge/builds/dwarf_armor.py:949 sub_grid
-- tools/asset_forge/builds/dwarf_armor.py:960 stiff_shell
-- tools/asset_forge/builds/dwarf_armor.py:969 lame_lift
-- tools/asset_forge/builds/dwarf_armor.py:981 jerkin_cells
-- tools/asset_forge/builds/dwarf_armor.py:1013 build_jerkin
-- tools/asset_forge/builds/dwarf_armor.py:1265 boot_phi
-- tools/asset_forge/builds/dwarf_armor.py:1270 boot_plate_id
-- tools/asset_forge/builds/dwarf_armor.py:1283 build_boots
-- tools/asset_forge/builds/dwarf_armor.py:1432 part_mesh
-- tools/asset_forge/builds/dwarf_armor.py:1448 build_gauntlets
-- tools/asset_forge/builds/dwarf_armor.py:1551 build_legs
-- tools/asset_forge/builds/dwarf_armor.py:1628 pick
-- tools/asset_forge/builds/dwarf_armor.py:1710 source_points
+## tools/asset_forge/builds/dwarf_armor.py (1832 lines) — The dwarf's armor sets, hand-built OVER the finished dwarf body (Claude, Nov 18, 2026; F55, MODEL-RULES Rule 1
+- tools/asset_forge/builds/dwarf_armor.py:63 log
+- tools/asset_forge/builds/dwarf_armor.py:78 world_verts
+- tools/asset_forge/builds/dwarf_armor.py:86 bvh_of
+- tools/asset_forge/builds/dwarf_armor.py:96 smin
+- tools/asset_forge/builds/dwarf_armor.py:100 smax
+- tools/asset_forge/builds/dwarf_armor.py:104 blur
+- tools/asset_forge/builds/dwarf_armor.py:118 G
+- tools/asset_forge/builds/dwarf_armor.py:185 drop_inside
+- tools/asset_forge/builds/dwarf_armor.py:204 drop_crumbs
+- tools/asset_forge/builds/dwarf_armor.py:216 wobble
+- tools/asset_forge/builds/dwarf_armor.py:227 lumps
+- tools/asset_forge/builds/dwarf_armor.py:239 ray_to
+- tools/asset_forge/builds/dwarf_armor.py:248 frame_at
+- tools/asset_forge/builds/dwarf_armor.py:258 small_piece
+- tools/asset_forge/builds/dwarf_armor.py:304 plain
+- tools/asset_forge/builds/dwarf_armor.py:389 plate_shell
+- tools/asset_forge/builds/dwarf_armor.py:404 plate_tint
+- tools/asset_forge/builds/dwarf_armor.py:419 hammer_dents
+- tools/asset_forge/builds/dwarf_armor.py:428 plate_disp
+- tools/asset_forge/builds/dwarf_armor.py:436 plate_items
+- tools/asset_forge/builds/dwarf_armor.py:447 stitch_band
+- tools/asset_forge/builds/dwarf_armor.py:457 sstep
+- tools/asset_forge/builds/dwarf_armor.py:462 sample
+- tools/asset_forge/builds/dwarf_armor.py:484 field_part
+- tools/asset_forge/builds/dwarf_armor.py:501 hard_rim
+- tools/asset_forge/builds/dwarf_armor.py:511 hard_plate
+- tools/asset_forge/builds/dwarf_armor.py:523 union_parts
+- tools/asset_forge/builds/dwarf_armor.py:534 hard_tint
+- tools/asset_forge/builds/dwarf_armor.py:572 hard_helm_region
+- tools/asset_forge/builds/dwarf_armor.py:583 pointed_dome
+- tools/asset_forge/builds/dwarf_armor.py:602 eye_slits
+- tools/asset_forge/builds/dwarf_armor.py:612 helm_region
+- tools/asset_forge/builds/dwarf_armor.py:624 panel_seam
+- tools/asset_forge/builds/dwarf_armor.py:636 capped_head
+- tools/asset_forge/builds/dwarf_armor.py:672 dome_reach
+- tools/asset_forge/builds/dwarf_armor.py:694 dome_dist
+- tools/asset_forge/builds/dwarf_armor.py:709 build_helmet
+- tools/asset_forge/builds/dwarf_armor.py:861 jerkin_region
+- tools/asset_forge/builds/dwarf_armor.py:877 jerkin_seams
+- tools/asset_forge/builds/dwarf_armor.py:891 strap_dist
+- tools/asset_forge/builds/dwarf_armor.py:901 pad_zone
+- tools/asset_forge/builds/dwarf_armor.py:907 pad_strips
+- tools/asset_forge/builds/dwarf_armor.py:917 quilt
+- tools/asset_forge/builds/dwarf_armor.py:946 chest_v
+- tools/asset_forge/builds/dwarf_armor.py:953 sub_grid
+- tools/asset_forge/builds/dwarf_armor.py:964 stiff_shell
+- tools/asset_forge/builds/dwarf_armor.py:973 lame_lift
+- tools/asset_forge/builds/dwarf_armor.py:985 jerkin_cells
+- tools/asset_forge/builds/dwarf_armor.py:1017 build_jerkin
+- tools/asset_forge/builds/dwarf_armor.py:1269 boot_phi
+- tools/asset_forge/builds/dwarf_armor.py:1274 boot_plate_id
+- tools/asset_forge/builds/dwarf_armor.py:1287 build_boots
+- tools/asset_forge/builds/dwarf_armor.py:1436 part_mesh
+- tools/asset_forge/builds/dwarf_armor.py:1452 build_gauntlets
+- tools/asset_forge/builds/dwarf_armor.py:1555 build_legs
+- tools/asset_forge/builds/dwarf_armor.py:1646 pick
+- tools/asset_forge/builds/dwarf_armor.py:1728 source_points
 
 ## tools/asset_forge/builds/dwarf_body.py (1403 lines) — The player dwarf's body, hand-built around the game's real skeleton (Claude 3, Nov 16, 2026; MODEL-RULES Rule 
 - tools/asset_forge/builds/dwarf_body.py:53 L2B
@@ -9396,7 +9861,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/asset_forge/builds/items_tools.py:391 pickaxe_fang
 - tools/asset_forge/builds/items_tools.py:400 shield_shell
 
-## tools/asset_forge/builds/kaykit_miners.py (1501 lines) — Lampwick Drift's creatures (dungeon 2, owner Nov 20, 2026: "download them and try to adjust them a little bit"
+## tools/asset_forge/builds/kaykit_miners.py (1533 lines) — Lampwick Drift's creatures (dungeon 2, owner Nov 20, 2026: "download them and try to adjust them a little bit"
 - tools/asset_forge/builds/kaykit_miners.py:255 paint_mat
 - tools/asset_forge/builds/kaykit_miners.py:293 bone_marks
 - tools/asset_forge/builds/kaykit_miners.py:350 socket_mat
@@ -9411,21 +9876,49 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/asset_forge/builds/kaykit_miners.py:502 slim
 - tools/asset_forge/builds/kaykit_miners.py:561 bounds
 - tools/asset_forge/builds/kaykit_miners.py:566 group
-- tools/asset_forge/builds/kaykit_miners.py:580 new_objs
-- tools/asset_forge/builds/kaykit_miners.py:586 beard
-- tools/asset_forge/builds/kaykit_miners.py:621 helmet
-- tools/asset_forge/builds/kaykit_miners.py:879 crack_skull
-- tools/asset_forge/builds/kaykit_miners.py:1008 tool
-- tools/asset_forge/builds/kaykit_miners.py:1175 moss_clump
-- tools/asset_forge/builds/kaykit_miners.py:1184 brass_shield
-- tools/asset_forge/builds/kaykit_miners.py:1224 shield
-- tools/asset_forge/builds/kaykit_miners.py:1264 apron
-- tools/asset_forge/builds/kaykit_miners.py:1362 place
-- tools/asset_forge/builds/kaykit_miners.py:1368 _action_fcurves
-- tools/asset_forge/builds/kaykit_miners.py:1390 _blend_walk_into_spin
-- tools/asset_forge/builds/kaykit_miners.py:1425 build
+- tools/asset_forge/builds/kaykit_miners.py:583 new_objs
+- tools/asset_forge/builds/kaykit_miners.py:589 beard
+- tools/asset_forge/builds/kaykit_miners.py:624 helmet
+- tools/asset_forge/builds/kaykit_miners.py:882 crack_skull
+- tools/asset_forge/builds/kaykit_miners.py:1011 tool
+- tools/asset_forge/builds/kaykit_miners.py:1203 moss_clump
+- tools/asset_forge/builds/kaykit_miners.py:1212 brass_shield
+- tools/asset_forge/builds/kaykit_miners.py:1252 shield
+- tools/asset_forge/builds/kaykit_miners.py:1292 apron
+- tools/asset_forge/builds/kaykit_miners.py:1390 place
+- tools/asset_forge/builds/kaykit_miners.py:1396 _action_fcurves
+- tools/asset_forge/builds/kaykit_miners.py:1418 _blend_walk_into_spin
+- tools/asset_forge/builds/kaykit_miners.py:1453 build
 
 ## tools/asset_forge/builds/kiln.py (56 lines) — Kiln (folder: stations): a round fired-clay dome on a ring of bricks, an arched glowing mouth with coals
+
+## tools/asset_forge/builds/kingdom_door.py (772 lines) — The Kingdom Door (F1129, owner Dec 2): the huge sealed round door in the start hall, the way into the dwarf ki
+- tools/asset_forge/builds/kingdom_door.py:58 _img_mat
+- tools/asset_forge/builds/kingdom_door.py:90 _height
+- tools/asset_forge/builds/kingdom_door.py:100 relief
+- tools/asset_forge/builds/kingdom_door.py:145 glow_cuts
+- tools/asset_forge/builds/kingdom_door.py:154 glyph
+- tools/asset_forge/builds/kingdom_door.py:166 _ring_pts
+- tools/asset_forge/builds/kingdom_door.py:172 _round_outline
+- tools/asset_forge/builds/kingdom_door.py:176 _blocks
+- tools/asset_forge/builds/kingdom_door.py:189 _gable
+- tools/asset_forge/builds/kingdom_door.py:194 big_crown
+- tools/asset_forge/builds/kingdom_door.py:231 brazier
+- tools/asset_forge/builds/kingdom_door.py:246 kd_kingdom_door
+- tools/asset_forge/builds/kingdom_door.py:345 kd_door_wheel
+- tools/asset_forge/builds/kingdom_door.py:387 loft
+- tools/asset_forge/builds/kingdom_door.py:402 oval
+- tools/asset_forge/builds/kingdom_door.py:412 blob
+- tools/asset_forge/builds/kingdom_door.py:422 fist
+- tools/asset_forge/builds/kingdom_door.py:431 _pixels
+- tools/asset_forge/builds/kingdom_door.py:443 _smooth
+- tools/asset_forge/builds/kingdom_door.py:447 _runs
+- tools/asset_forge/builds/kingdom_door.py:453 _save_img
+- tools/asset_forge/builds/kingdom_door.py:464 king_carved
+- tools/asset_forge/builds/kingdom_door.py:600 kd_king_statue
+- tools/asset_forge/builds/kingdom_door.py:712 bend
+- tools/asset_forge/builds/kingdom_door.py:724 oct_ring
+- tools/asset_forge/builds/kingdom_door.py:730 kd_pillar_broken
 
 ## tools/asset_forge/builds/kings_guard.py (922 lines) — The King's Guard armour (F985, Claude, Nov 29, 2026): the Iron King's own plate set, aged thousands of years.
 - tools/asset_forge/builds/kings_guard.py:44 log
@@ -9553,29 +10046,31 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 
 ## tools/asset_forge/builds/masonry_table.py (29 lines) — Masonry Table (folder: stations): a heavy stone-topped table with a cut block, chisel, mallet and rubble.
 
-## tools/asset_forge/builds/monster_cave_bat.py (786 lines) — Cave Bat, rebuilt the Rock Beetle way (Claude, Nov 18, 2026; docs/art/CREATURE-RECIPE.md).
+## tools/asset_forge/builds/monster_cave_bat.py (866 lines) — Cave Bat, rebuilt the Rock Beetle way (Claude, Nov 18, 2026; docs/art/CREATURE-RECIPE.md).
 - tools/asset_forge/builds/monster_cave_bat.py:66 mat
 - tools/asset_forge/builds/monster_cave_bat.py:78 _recalc
 - tools/asset_forge/builds/monster_cave_bat.py:86 mesh_obj
 - tools/asset_forge/builds/monster_cave_bat.py:99 ell
 - tools/asset_forge/builds/monster_cave_bat.py:112 tube
 - tools/asset_forge/builds/monster_cave_bat.py:140 claw
-- tools/asset_forge/builds/monster_cave_bat.py:154 on_ball
-- tools/asset_forge/builds/monster_cave_bat.py:161 in_face
-- tools/asset_forge/builds/monster_cave_bat.py:420 W
-- tools/asset_forge/builds/monster_cave_bat.py:431 wing_normal
-- tools/asset_forge/builds/monster_cave_bat.py:436 bone
-- tools/asset_forge/builds/monster_cave_bat.py:451 bez
-- tools/asset_forge/builds/monster_cave_bat.py:461 membrane
-- tools/asset_forge/builds/monster_cave_bat.py:493 poly
-- tools/asset_forge/builds/monster_cave_bat.py:501 bez_part
-- tools/asset_forge/builds/monster_cave_bat.py:510 tag
-- tools/asset_forge/builds/monster_cave_bat.py:527 _on_skin
-- tools/asset_forge/builds/monster_cave_bat.py:542 wing_glow
-- tools/asset_forge/builds/monster_cave_bat.py:642 join_objs
-- tools/asset_forge/builds/monster_cave_bat.py:668 paint
-- tools/asset_forge/builds/monster_cave_bat.py:721 part
-- tools/asset_forge/builds/monster_cave_bat.py:735 section
+- tools/asset_forge/builds/monster_cave_bat.py:161 torso_at
+- tools/asset_forge/builds/monster_cave_bat.py:170 in_face
+- tools/asset_forge/builds/monster_cave_bat.py:244 tuft
+- tools/asset_forge/builds/monster_cave_bat.py:423 sheet
+- tools/asset_forge/builds/monster_cave_bat.py:495 W
+- tools/asset_forge/builds/monster_cave_bat.py:508 wing_normal
+- tools/asset_forge/builds/monster_cave_bat.py:513 bone
+- tools/asset_forge/builds/monster_cave_bat.py:528 bez
+- tools/asset_forge/builds/monster_cave_bat.py:538 membrane
+- tools/asset_forge/builds/monster_cave_bat.py:570 poly
+- tools/asset_forge/builds/monster_cave_bat.py:578 bez_part
+- tools/asset_forge/builds/monster_cave_bat.py:587 tag
+- tools/asset_forge/builds/monster_cave_bat.py:604 _on_skin
+- tools/asset_forge/builds/monster_cave_bat.py:619 wing_glow
+- tools/asset_forge/builds/monster_cave_bat.py:719 join_objs
+- tools/asset_forge/builds/monster_cave_bat.py:746 paint
+- tools/asset_forge/builds/monster_cave_bat.py:800 part
+- tools/asset_forge/builds/monster_cave_bat.py:814 section
 
 ## tools/asset_forge/builds/monster_cave_spider.py (116 lines) — Cave Spider, a small Zone 1 pest (owner, Nov 19, 2026: "the spider is a Zone 1 pest"; decisions in
 - tools/asset_forge/builds/monster_cave_spider.py:27 build
@@ -10176,6 +10671,10 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/asset_forge/derive_tex_hearthbrick_roof.py:18 spans
 - tools/asset_forge/derive_tex_hearthbrick_roof.py:34 seamless
 
+## tools/asset_forge/derive_tex_rust.py (50 lines) — Rusty iron (F1081, Dec 2: the gear teeth "sharp and rusty"): the kit's hand-painted iron tiles tinted rust bro
+- tools/asset_forge/derive_tex_rust.py:15 blotches
+- tools/asset_forge/derive_tex_rust.py:33 main
+
 ## tools/asset_forge/derive_tex_shack.py (114 lines) — Cut the Delver's Shack texture sheet (ChatGPT, same chat as the Shack kit pictures) into kit textures:
 - tools/asset_forge/derive_tex_shack.py:15 spans
 - tools/asset_forge/derive_tex_shack.py:36 seamless
@@ -10189,6 +10688,10 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/asset_forge/dwarf_anim_export.gd:187 _own
 - tools/asset_forge/dwarf_anim_export.gd:196 _drive
 - tools/asset_forge/dwarf_anim_export.gd:212 _record
+
+## tools/asset_forge/dwarf_braid_shots.gd (75 lines) — (F1042) Photographs one dwarf face from 4 sides at the same moment (front, side, back, back at an angle), in
+- tools/asset_forge/dwarf_braid_shots.gd:13 _init
+- tools/asset_forge/dwarf_braid_shots.gd:17 _run
 
 ## tools/asset_forge/dwarf_clip_check.py (149 lines) — Does the dwarf's beard, hair or face go through his body while he moves? (owner, F183: "the beard clips throug
 - tools/asset_forge/dwarf_clip_check.py:33 signed
@@ -10210,14 +10713,21 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/asset_forge/dwarf_page_copy.py:21 read_glb
 - tools/asset_forge/dwarf_page_copy.py:30 main
 
-## tools/asset_forge/dwarf_pose_dump.gd (122 lines) — Writes the hand-built dwarf's head (face, hair, beard) and torso (shirt, shorts seat) exactly as the GAME bend
+## tools/asset_forge/dwarf_pose_dump.gd (124 lines) — Writes the hand-built dwarf's head (face, hair, beard) and torso (shirt, shorts seat) exactly as the GAME bend
 - tools/asset_forge/dwarf_pose_dump.gd:18 _init
-- tools/asset_forge/dwarf_pose_dump.gd:79 _count
-- tools/asset_forge/dwarf_pose_dump.gd:83 _write
-- tools/asset_forge/dwarf_pose_dump.gd:89 _record
+- tools/asset_forge/dwarf_pose_dump.gd:81 _count
+- tools/asset_forge/dwarf_pose_dump.gd:85 _write
+- tools/asset_forge/dwarf_pose_dump.gd:91 _record
 
 ## tools/asset_forge/dwarf_skeleton_dump.gd (38 lines) — Writes the game dwarf's skeleton, shaped by DwarfProportions and standing in its rest pose, to a JSON file, so
 - tools/asset_forge/dwarf_skeleton_dump.gd:10 _init
+
+## tools/asset_forge/dwarf_stun_export.gd (149 lines) — F1133: records the game dwarf's stun (the fall, lying there, the get-up, and the old stun to compare) into one
+- tools/asset_forge/dwarf_stun_export.gd:10 _init
+- tools/asset_forge/dwarf_stun_export.gd:81 _record
+- tools/asset_forge/dwarf_stun_export.gd:133 _look_base
+- tools/asset_forge/dwarf_stun_export.gd:137 _skel_in_look
+- tools/asset_forge/dwarf_stun_export.gd:146 _own
 
 ## tools/asset_forge/dwarf_turnaround_measure.py (114 lines) — Measure the approved dwarf turnaround picture (assets/concepts/dwarf/dwarf_turnaround.png: front, side, back o
 - tools/asset_forge/dwarf_turnaround_measure.py:54 height_of
@@ -10518,7 +11028,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/dungeons/junk.py:132 walk_lines
 - tools/dungeons/junk.py:169 place_junk
 
-## tools/dungeons/make_barrows.py (640 lines) — The Quiet Barrows (dungeon map 6): every Stonehold stone piece, stair, ladder, trap, piece of decor, chest, gh
+## tools/dungeons/make_barrows.py (635 lines) — The Quiet Barrows (dungeon map 6): every Stonehold stone piece, stair, ladder, trap, piece of decor, chest, gh
 - tools/dungeons/make_barrows.py:55 level
 - tools/dungeons/make_barrows.py:69 space_of
 - tools/dungeons/make_barrows.py:76 height
@@ -10557,27 +11067,27 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/dungeons/make_brassgate.py:518 _band
 - tools/dungeons/make_brassgate.py:522 _w
 
-## tools/dungeons/make_cinderhold.py (617 lines) — Cinderhold Foundry (dungeon map 12, zone 1's last): every brick piece, stair, trap, chest and guard, laid out 
-- tools/dungeons/make_cinderhold.py:65 level
-- tools/dungeons/make_cinderhold.py:72 cell_floor_level
-- tools/dungeons/make_cinderhold.py:76 space_of
-- tools/dungeons/make_cinderhold.py:83 height
-- tools/dungeons/make_cinderhold.py:95 r3
-- tools/dungeons/make_cinderhold.py:99 piece
-- tools/dungeons/make_cinderhold.py:103 prop
-- tools/dungeons/make_cinderhold.py:118 creature
-- tools/dungeons/make_cinderhold.py:123 chest
-- tools/dungeons/make_cinderhold.py:145 top_at
-- tools/dungeons/make_cinderhold.py:220 wall_pos
-- tools/dungeons/make_cinderhold.py:224 wall_piece
-- tools/dungeons/make_cinderhold.py:495 _d
-- tools/dungeons/make_cinderhold.py:502 _plvl
-- tools/dungeons/make_cinderhold.py:516 _doorways
-- tools/dungeons/make_cinderhold.py:522 _things
-- tools/dungeons/make_cinderhold.py:527 _traps
-- tools/dungeons/make_cinderhold.py:531 _doors
+## tools/dungeons/make_cinderhold.py (644 lines) — Cinderhold Foundry (dungeon map 12, zone 1's last): every brick piece, stair, trap, chest and guard, laid out 
+- tools/dungeons/make_cinderhold.py:66 level
+- tools/dungeons/make_cinderhold.py:73 cell_floor_level
+- tools/dungeons/make_cinderhold.py:77 space_of
+- tools/dungeons/make_cinderhold.py:84 height
+- tools/dungeons/make_cinderhold.py:96 r3
+- tools/dungeons/make_cinderhold.py:100 piece
+- tools/dungeons/make_cinderhold.py:104 prop
+- tools/dungeons/make_cinderhold.py:119 creature
+- tools/dungeons/make_cinderhold.py:124 chest
+- tools/dungeons/make_cinderhold.py:146 top_at
+- tools/dungeons/make_cinderhold.py:224 wall_pos
+- tools/dungeons/make_cinderhold.py:228 wall_piece
+- tools/dungeons/make_cinderhold.py:522 _d
+- tools/dungeons/make_cinderhold.py:529 _plvl
+- tools/dungeons/make_cinderhold.py:543 _doorways
+- tools/dungeons/make_cinderhold.py:549 _things
+- tools/dungeons/make_cinderhold.py:554 _traps
+- tools/dungeons/make_cinderhold.py:558 _doors
 
-## tools/dungeons/make_emberdeep.py (771 lines) — Emberdeep Forge (dungeon map 10): every brick piece, stair, trap, chest and skeleton, laid out on the dungeon'
+## tools/dungeons/make_emberdeep.py (799 lines) — Emberdeep Forge (dungeon map 10): every brick piece, stair, trap, chest and skeleton, laid out on the dungeon'
 - tools/dungeons/make_emberdeep.py:69 level
 - tools/dungeons/make_emberdeep.py:81 space_of
 - tools/dungeons/make_emberdeep.py:88 height
@@ -10587,16 +11097,16 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/dungeons/make_emberdeep.py:120 creature
 - tools/dungeons/make_emberdeep.py:125 chest
 - tools/dungeons/make_emberdeep.py:147 top_at
-- tools/dungeons/make_emberdeep.py:223 wall_pos
-- tools/dungeons/make_emberdeep.py:227 wall_piece
-- tools/dungeons/make_emberdeep.py:361 cell_floor_level
-- tools/dungeons/make_emberdeep.py:555 _d
-- tools/dungeons/make_emberdeep.py:563 _hearth
-- tools/dungeons/make_emberdeep.py:657 _plvl
-- tools/dungeons/make_emberdeep.py:671 _doorways
-- tools/dungeons/make_emberdeep.py:677 _things
-- tools/dungeons/make_emberdeep.py:682 _traps
-- tools/dungeons/make_emberdeep.py:686 _doors
+- tools/dungeons/make_emberdeep.py:224 wall_pos
+- tools/dungeons/make_emberdeep.py:228 wall_piece
+- tools/dungeons/make_emberdeep.py:376 cell_floor_level
+- tools/dungeons/make_emberdeep.py:583 _d
+- tools/dungeons/make_emberdeep.py:591 _hearth
+- tools/dungeons/make_emberdeep.py:685 _plvl
+- tools/dungeons/make_emberdeep.py:699 _doorways
+- tools/dungeons/make_emberdeep.py:705 _things
+- tools/dungeons/make_emberdeep.py:710 _traps
+- tools/dungeons/make_emberdeep.py:714 _doors
 
 ## tools/dungeons/make_hald.py (589 lines) — The Tomb of Hald Ironbrow (dungeon map 5): every Stonehold stone piece, stair, trap, piece of decor, chest and
 - tools/dungeons/make_hald.py:58 level
@@ -10616,25 +11126,26 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/dungeons/make_hald.py:505 _traps
 - tools/dungeons/make_hald.py:509 _doors
 
-## tools/dungeons/make_hammerfall.py (750 lines) — The Hammerfall Works (dungeon map 11): every brick piece, stair, trap, chest, skeleton and ghost, laid out on 
-- tools/dungeons/make_hammerfall.py:70 level
-- tools/dungeons/make_hammerfall.py:81 cell_floor_level
-- tools/dungeons/make_hammerfall.py:85 space_of
-- tools/dungeons/make_hammerfall.py:92 height
-- tools/dungeons/make_hammerfall.py:103 r3
-- tools/dungeons/make_hammerfall.py:107 piece
-- tools/dungeons/make_hammerfall.py:111 prop
-- tools/dungeons/make_hammerfall.py:127 creature
-- tools/dungeons/make_hammerfall.py:132 chest
-- tools/dungeons/make_hammerfall.py:154 top_at
-- tools/dungeons/make_hammerfall.py:230 wall_pos
-- tools/dungeons/make_hammerfall.py:240 wall_piece
-- tools/dungeons/make_hammerfall.py:568 _d
-- tools/dungeons/make_hammerfall.py:634 _plvl
-- tools/dungeons/make_hammerfall.py:648 _doorways
-- tools/dungeons/make_hammerfall.py:654 _things
-- tools/dungeons/make_hammerfall.py:659 _traps
-- tools/dungeons/make_hammerfall.py:663 _doors
+## tools/dungeons/make_hammerfall.py (843 lines) — The Hammerfall Works (dungeon map 11): every brick piece, stair, trap, chest, skeleton and ghost, laid out on 
+- tools/dungeons/make_hammerfall.py:72 level
+- tools/dungeons/make_hammerfall.py:83 cell_floor_level
+- tools/dungeons/make_hammerfall.py:87 space_of
+- tools/dungeons/make_hammerfall.py:94 height
+- tools/dungeons/make_hammerfall.py:105 r3
+- tools/dungeons/make_hammerfall.py:109 piece
+- tools/dungeons/make_hammerfall.py:113 prop
+- tools/dungeons/make_hammerfall.py:129 creature
+- tools/dungeons/make_hammerfall.py:135 pack
+- tools/dungeons/make_hammerfall.py:156 chest
+- tools/dungeons/make_hammerfall.py:178 top_at
+- tools/dungeons/make_hammerfall.py:272 wall_pos
+- tools/dungeons/make_hammerfall.py:282 wall_piece
+- tools/dungeons/make_hammerfall.py:655 _d
+- tools/dungeons/make_hammerfall.py:721 _plvl
+- tools/dungeons/make_hammerfall.py:735 _doorways
+- tools/dungeons/make_hammerfall.py:741 _things
+- tools/dungeons/make_hammerfall.py:746 _traps
+- tools/dungeons/make_hammerfall.py:751 _doors
 
 ## tools/dungeons/make_lampwick.py (596 lines) — Lampwick Drift (dungeon map 2): every root wood piece, rail, trap, lamp, piece of furniture, chest and creatur
 - tools/dungeons/make_lampwick.py:43 group
@@ -10690,28 +11201,28 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/dungeons/make_mossprop.py:550 floor_under
 - tools/dungeons/make_mossprop.py:559 way_down_clear
 
-## tools/dungeons/make_orrin.py (669 lines) — The Vigil of Orrin Stonejaw (dungeon map 9): every brick piece, stair, trap, chest and skeleton, laid out on t
-- tools/dungeons/make_orrin.py:66 level
-- tools/dungeons/make_orrin.py:78 space_of
-- tools/dungeons/make_orrin.py:85 height
-- tools/dungeons/make_orrin.py:94 r3
-- tools/dungeons/make_orrin.py:98 piece
-- tools/dungeons/make_orrin.py:102 prop
-- tools/dungeons/make_orrin.py:113 creature
-- tools/dungeons/make_orrin.py:118 chest
-- tools/dungeons/make_orrin.py:140 top_at
-- tools/dungeons/make_orrin.py:219 wall_pos
-- tools/dungeons/make_orrin.py:223 wall_piece
-- tools/dungeons/make_orrin.py:348 column
-- tools/dungeons/make_orrin.py:361 cell_floor_level
-- tools/dungeons/make_orrin.py:471 _d
-- tools/dungeons/make_orrin.py:476 _plvl_at
-- tools/dungeons/make_orrin.py:496 _doorways
-- tools/dungeons/make_orrin.py:502 _things
-- tools/dungeons/make_orrin.py:507 _traps
-- tools/dungeons/make_orrin.py:511 _doors
-- tools/dungeons/make_orrin.py:596 _band
-- tools/dungeons/make_orrin.py:600 _bell
+## tools/dungeons/make_orrin.py (699 lines) — The Vigil of Orrin Stonejaw (dungeon map 9): every brick piece, stair, trap, chest and skeleton, laid out on t
+- tools/dungeons/make_orrin.py:67 level
+- tools/dungeons/make_orrin.py:79 space_of
+- tools/dungeons/make_orrin.py:86 height
+- tools/dungeons/make_orrin.py:95 r3
+- tools/dungeons/make_orrin.py:99 piece
+- tools/dungeons/make_orrin.py:103 prop
+- tools/dungeons/make_orrin.py:119 creature
+- tools/dungeons/make_orrin.py:124 chest
+- tools/dungeons/make_orrin.py:146 top_at
+- tools/dungeons/make_orrin.py:229 wall_pos
+- tools/dungeons/make_orrin.py:233 wall_piece
+- tools/dungeons/make_orrin.py:360 column
+- tools/dungeons/make_orrin.py:373 cell_floor_level
+- tools/dungeons/make_orrin.py:501 _d
+- tools/dungeons/make_orrin.py:506 _plvl_at
+- tools/dungeons/make_orrin.py:526 _doorways
+- tools/dungeons/make_orrin.py:532 _things
+- tools/dungeons/make_orrin.py:537 _traps
+- tools/dungeons/make_orrin.py:541 _doors
+- tools/dungeons/make_orrin.py:626 _band
+- tools/dungeons/make_orrin.py:630 _bell
 
 ## tools/dungeons/make_pell.py (551 lines) — Old Pell's Diggings (dungeon map 3): every root wood piece, ladder, trap, piece of furniture, chest and creatu
 - tools/dungeons/make_pell.py:38 level
@@ -10873,6 +11384,11 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/nan_hunt.gd:11 _init
 - tools/nan_hunt.gd:18 _run
 - tools/nan_hunt.gd:41 _all
+
+## tools/perf/compress_textures.py (46 lines) — F417 (Dec 3): the 3D models' pictures (the .jpg files baked out of every model) were kept uncompressed on the
+- tools/perf/compress_textures.py:18 want
+- tools/perf/compress_textures.py:24 fix
+- tools/perf/compress_textures.py:34 main
 
 ## tools/perf_probe.gd (188 lines) — Finds what eats the physics time (Claude, Nov 19: the owner had 5 FPS with "physics 25 ms").
 - tools/perf_probe.gd:10 _init

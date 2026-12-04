@@ -10,7 +10,11 @@ func test_every_cave_gets_a_start_room() -> void:
 		if c.start.is_empty():
 			continue
 		check(c.sdf_at(c.spawn_point) > 0.0, "seed %d: you wake up in open air" % s)
-		check(c.spawn_point.distance_to(c.start.room_c) < 4.0, "seed %d: ...inside the small room" % s)
+		if c.start.has("gate"):  # (layout 23, F1129: the big start hall with the Kingdom Door)
+			check(c.spawn_point.distance_to(c.hall_to_world(CaveMaker.HALL_WAKE)) < 1.5, "seed %d: ...inside the start hall" % s)
+		else:
+			check(c.spawn_point.distance_to(c.start.room_c) < 4.0, "seed %d: ...inside the small room" % s)
+		check(c.made_layout < 23 or c.start.has("gate"), "seed %d: layout 23 makes the start hall" % s)
 		check(c.find_floor(c.spawn_point.x, c.spawn_point.z, c.spawn_point.y).y > c.spawn_point.y - 2.0, "seed %d: with a floor under you" % s)
 
 
@@ -50,8 +54,10 @@ func test_start_room_has_roots_mushrooms_and_a_glow_behind_the_wall() -> void:
 	var caps := 0
 	var tunnel_crystals := 0
 	var a0: Vector3 = c.start.tunnel[0].a
+	var near: Vector3 = c.spawn_point if c.start.has("gate") else c.start.room_c  # (F1129: round where you wake in the hall)
+	var near_r := 7.5 if c.start.has("gate") else 5.0
 	for s in spots:
-		if s.pos.distance_to(c.start.room_c) < 5.0:
+		if s.pos.distance_to(near) < near_r:
 			if s.kind == GlowPlacer.ROOT_DANGLE:
 				roots += 1
 			elif s.kind == GlowPlacer.MUSHROOM:

@@ -245,7 +245,8 @@ func local_peer_id() -> int:
 ## A real new game: the host wakes up with an empty bag and makes their first tools
 ## from what's lying in the starting room (feedback F11). Off for tests and robots.
 var start_with_nothing := false
-## F1128: a real game starts the zone 1 quest by itself a few seconds in (until F1129's Kingdom Door starts it).
+## F1128: a real game starts the zone 1 quest by itself a few seconds in. Since F1129 only worlds without the Kingdom
+## Door (made before layout 23, or no room for the start hall): touching the door starts it (request_touch_kingdom_door).
 var quest_auto := false
 const QUEST_AUTO_AFTER := 4.0  ## play seconds
 
@@ -4087,6 +4088,45 @@ func quest_add_page(page_id: String) -> bool:
 	world_state.quest.pages.append(page_id)
 	_quest_send(false)
 	return true
+
+
+## F1129: E on the Kingdom Door. Anyone asks; the host starts the quest the first time (everyone sees the title card),
+## later touches just remind you it's sealed.
+func ask_touch_kingdom_door() -> void:
+	if is_host():
+		request_touch_kingdom_door(local_peer_id())
+	else:
+		_rpc_touch_kingdom_door.rpc_id(1)
+
+
+@rpc("any_peer", "reliable")
+func _rpc_touch_kingdom_door() -> void:
+	if is_host():
+		request_touch_kingdom_door(multiplayer.get_remote_sender_id())
+
+
+## Host. Returns true if this touch started the quest.
+func request_touch_kingdom_door(peer_id: int) -> bool:
+	if not is_host() or get_player(peer_id) == null or kingdom_door_open():
+		return false
+	if not Quest.started(world_state):
+		quest_start()
+		return true
+	tell(peer_id, "The Kingdom Door is sealed. Only the King's Key opens it.")
+	return false
+
+
+## Host (F1131 calls it with the King's Key): the door opens for everyone, for good (owner: one key for everyone).
+## Every computer's KingdomDoor sees world_state and plays the opening; a loaded world shows it open.
+func open_kingdom_door() -> void:
+	if not is_host() or kingdom_door_open():
+		return
+	world_state.kingdom_door = "open"
+	_ev_state.rpc(world_state)
+
+
+func kingdom_door_open() -> bool:
+	return String(world_state.get("kingdom_door", "")) == "open"
 
 
 ## Host (F1130): a dungeon's boss fell. The first time per dungeon its stone body gets the next king's page (returned

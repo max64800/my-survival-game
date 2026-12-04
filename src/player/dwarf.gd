@@ -781,6 +781,10 @@ func _aim_info() -> Dictionary:
 		var li := auth.loot_props.use_info(loot_key)
 		if not li.is_empty():
 			return li
+	if KingdomDoor.is_door(hit.collider) and KingdomDoor.instance:  # F1129: touching the Kingdom Door starts the quest
+		var kd := KingdomDoor.instance.use_info()
+		if not kd.is_empty():
+			return kd
 	var thing := DungeonBuild.id_of(hit.collider)  # a dungeon's round door or lever (owner, Nov 20: E opens / pulls)
 	if thing >= 0 and DungeonBuild.instance:
 		var use := DungeonBuild.instance.use_info(thing)

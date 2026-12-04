@@ -20,7 +20,7 @@ extends RefCounted
 ##   1 = the first caves: 400 m areas (Mossy x -200…200, Jungle x 220…620), squashed balls and tubes.
 ##   2 = real-shaped caves: 800 m areas (Mossy x -400…400, Jungle x 420…1220), about 4x the rooms,
 ##       passages and halls shaped the way water shapes real caves (see "layout 2" below).
-const LAYOUT_LATEST := 22
+const LAYOUT_LATEST := 24
 ## What brand-new worlds get. Layout 2: the real-shaped caves (F211 step 1, OK'd by the owner Nov 17). Layout 3: the
 ## same plus tall/wide/joined caverns and cliff exits with ledge paths (F230, F231). Old saves keep the layout they were
 ## made with; robots can try older caves with "-- layout=1" or "-- layout=2". Layout 4: the same plus a huge first
@@ -57,7 +57,11 @@ const LAYOUT_LATEST := 22
 ## Layout 22: ladder shafts are 6-12 m tall at most and never two side by side (owner, Dec 2, F1121: "some go way too
 ## high"; two shafts 3 m apart made a square pit with two ladders).
 ## Also layout 22: stone columns in the middle of most rooms wide and tall enough (owner, Dec 2, F1124: "very rare").
-const LAYOUT_DEFAULT := 22
+## Layout 23: you wake in a big start hall with the Kingdom Door in its back wall (owner, Dec 2, F1129; the zone 1 quest
+## starts when you touch it). The small sealed room becomes the hall; the soft wall and the tunnel stay the same.
+## Layout 24: worn cave floors (owner, Dec 2, F1120: "some caves are still hard to walk through"): on every tunnel and
+## cavern floor the step-making rock (slab tiles, layer ledges, sharp facets) is worn down; walls stay rough.
+const LAYOUT_DEFAULT := 24
 ## The dungeon test world (owner, Nov 20: "do not build any caves at all, the way in should be a small cave like where
 ## you spawn"): one small cave with Mossgate Hold behind its wall, nothing else. A layout number of its own (higher
 ## than every real one, so every "layout 14 or later" rule holds), so saves, friends and the planning caches keep it
@@ -464,6 +468,9 @@ var trail_along := PackedVector3Array()  ## which way the path runs at each spot
 var trail_roads := PackedVector3Array()  ## the path's straight stretches, end to end in pairs (OldTrail.plan: roads)
 var _trail_grid := {}  ## Vector2i (4 m square) -> PackedInt32Array of spots
 const TRAIL_SMOOTH := 4.0  ## layout 21 (F990): within this far (flat) of the path, the floor's rock noise fades out...
+const FLOOR_KEEP := 0.25  ## layout 24 (F1120): how much step-making rock a worn floor keeps
+const FLOOR_TOP := 1.0  ## m above a floor where the wear starts fading (gone 1.5 m higher: the walls stay rough)
+const FLOOR_DEEP := 2.5  ## m below a floor the wear still reaches (bumps can push the floor that far down)
 const TRAIL_CALM := 0.2  ## ...down to this much of it on the path itself
 var _smooth_trail := false  ## (switched on once the path is planned: it's planned on the old, rough floor)
 
@@ -1333,6 +1340,9 @@ func _plan_start() -> void:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed + 4242
+	if made_layout >= 23 and made_layout < DUNGEON_ONLY and _plan_hall(rng):
+		return  # (F1129: the start hall with the Kingdom Door; if no spot fits, the small room like before)
+	rng.seed = seed + 4242
 	var cav: Dictionary = rooms[0]
 	var c: Vector3 = cav.center
 	var r: Vector3 = cav.radii
@@ -1383,6 +1393,204 @@ func _plan_start() -> void:
 		_place_start_things(rng)
 		return
 
+
+# ---------------------------------------------------------------- the start hall (layout 23, F1129)
+# You wake in a big hall cut into the rock. In its back wall stands the Kingdom Door (KingdomDoor), two king statues
+# in front of it and broken pillars round the hall. The front wall is the same soft wall + tunnel as the small room.
+# The hall has its own frame: "gate" = the middle of the back wall on the floor, +z (dir) toward the soft wall and the
+# cavern, +x = the door's right (where its wheel rolls). Sizes match the models (docs/design/zone1-quest.md).
+
+const HALL_W := 14.0  ## half its width
+const HALL_D := 24.0  ## from the door's wall to the soft wall
+const HALL_H := 16.0  ## the ceiling's top
+const HALL_GATE_HALF := 7.7  ## the door's wall is 16 m wide: behind it, the rock is cut back to HALL_BACK_IN
+const HALL_BACK_IN := -1.0  ## the rock behind the door's wall (its front is at 0): lumpy 1 m blocks stay hidden
+const HALL_BACK_OUT := 0.8  ## the rock beside it stands forward, hiding the rolled-away wheel (x 7.8-11.5)
+## The king statues and broken pillars (x, z, turn rad) in the hall's frame, as on the owner's page.
+const HALL_STATUES := [Vector3(-10.2, 4.2, 0.0), Vector3(10.2, 4.2, 0.0)]
+const HALL_PILLARS := [Vector3(-10.5, 12.5, 0.6), Vector3(10.0, 11.2, 2.1), Vector3(-6.4, 15.6, 4.0)]
+const HALL_WAKE := Vector3(1.5, 0.0, 16.5)  ## where you wake, looking at the door
+
+
+## A hall spot (x, y above the floor, z) in the world.
+func hall_to_world(q: Vector3) -> Vector3:
+	var g: Vector3 = start.gate
+	var u: Vector3 = start.dir
+	return g + Vector3.UP.cross(u) * q.x + Vector3.UP * q.y + u * q.z
+
+
+## The door's place: origin on the floor in the middle of the back wall, +z out into the hall.
+func gate_xform() -> Transform3D:
+	var u: Vector3 = start.dir
+	return Transform3D(Basis(Vector3.UP.cross(u), Vector3.UP, u), start.gate)
+
+
+func _plan_hall(rng: RandomNumberGenerator) -> bool:
+	var cav: Dictionary = rooms[0]
+	var c: Vector3 = cav.center
+	var r: Vector3 = cav.radii
+	var first := rng.randf_range(0.0, TAU)
+	if _start_away.is_finite():
+		var away: Vector3 = c - _start_away
+		first = atan2(away.z, away.x)
+	for attempt in 48:
+		var k := (attempt + 1) / 2
+		var ang := first + (k if attempt % 2 == 1 else -k) * TAU / 48.0
+		var d := Vector3(cos(ang), 0.0, sin(ang))  # from the cavern center outward
+		var reach := 1.0 / sqrt(pow(d.x / r.x, 2) + pow(d.z / r.z, 2))
+		var inside := c + d * reach * 0.7
+		var fl := find_floor(inside.x, inside.z, c.y)
+		if sdf_at(fl + Vector3.UP * 1.5) <= 0.0 or fl.y <= Y_MIN + 6.0:
+			continue
+		for tunnel_len in [12.0, 18.0, 25.0]:
+			# Half a block above a block line: the 1 m blocks then make an even floor (+-0.17 m).
+			var floor_y := floorf(fl.y + rng.randf_range(-0.5, 1.5)) + 0.5
+			var u := -d  # from the hall toward the cavern
+			var front: Vector3 = Vector3(c.x, floor_y, c.z) + d * (reach + tunnel_len)  # the soft wall's hall side
+			var plan := _start_plan(rng, front, u, floor_y, fl)
+			plan.gate = front - u * HALL_D
+			plan.room_c = (plan.gate as Vector3) + u * (HALL_D * 0.5) + Vector3.UP * 4.0
+			if not _hall_fits(plan):
+				continue
+			start = plan
+			var lo := Vector3.INF
+			var hi := -Vector3.INF
+			for q in [Vector3(-HALL_W, 0, HALL_BACK_IN), Vector3(HALL_W, 0, HALL_BACK_IN), Vector3(-HALL_W, 0, HALL_D), Vector3(HALL_W, 0, HALL_D)]:
+				lo = lo.min(hall_to_world(q))
+				hi = hi.max(hall_to_world(q))
+			lo = Vector3(lo.x, floor_y, lo.z) - Vector3.ONE * 3.0
+			hi = Vector3(hi.x, floor_y + HALL_H, hi.z) + Vector3.ONE * 3.0
+			for s in plan.tunnel:
+				lo = lo.min(s.a.min(s.b) - Vector3.ONE * (s.r + 3.0))
+				hi = hi.max(s.a.max(s.b) + Vector3.ONE * (s.r + 3.0))
+			start.min = lo
+			start.max = hi
+			_place_hall_things(rng)
+			return true
+	return false
+
+
+## The soft wall, peephole and tunnel in front of a room whose soft wall starts at `front` (same as the small room's).
+func _start_plan(rng: RandomNumberGenerator, front: Vector3, u: Vector3, floor_y: float, fl: Vector3) -> Dictionary:
+	var side := Vector3(-u.z, 0.0, u.x)
+	var tr := START_TUNNEL_R
+	var a0 := front + u * (START_PLUG + tr)
+	a0.y = floor_y + tr * 0.6
+	var end := fl + Vector3.UP * (tr * 0.6)
+	var m1 := a0.lerp(end, 0.4) + side * rng.randf_range(-2.5, 2.5)
+	var m2 := a0.lerp(end, 0.75) + side * rng.randf_range(-2.0, 2.0)
+	var hy := Vector3.UP * (floor_y + START_HOLE_Y - front.y)
+	return {
+		dir = u, floor_y = floor_y,
+		tunnel = [{a = a0, b = m1, r = tr}, {a = m1, b = m2, r = tr}, {a = m2, b = end, r = tr + 0.3}],
+		hole_a = front - u * 0.8 + hy, hole_b = front + u * (START_PLUG + 0.8) + hy,
+		plug_a = front - u * 0.6, plug_b = front + u * (START_PLUG + 0.4),
+	}
+
+
+## The hall, with 3 m of rock round it, and the start of the tunnel sit in solid rock away from every other cave.
+func _hall_fits(plan: Dictionary) -> bool:
+	var g: Vector3 = plan.gate
+	var u: Vector3 = plan.dir
+	var ax := Vector3.UP.cross(u)
+	var fy: float = plan.floor_y
+	for ix in 9:
+		for iy in 6:
+			for iz in 8:
+				var q := Vector3(lerpf(-HALL_W - 3.0, HALL_W + 3.0, ix / 8.0), lerpf(-3.0, HALL_H + 3.0, iy / 5.0), lerpf(-5.0, HALL_D + 1.0, iz / 7.0))
+				var p := g + ax * q.x + u * q.z
+				p.y = fy + q.y
+				if _smooth_at(p) > -1.0 or _region_dist(p) < 4.0:  # planning: the plain shape, before blocks
+					return false
+	var t0: Dictionary = plan.tunnel[0]
+	var t2: Dictionary = plan.tunnel[2]
+	var side := Vector3(-u.z, 0.0, u.x)
+	for k in 8:
+		var p: Vector3 = (t0.a as Vector3).lerp(t2.b, float(k) / 8.0 * 0.4)
+		for o in [side * 3.0, -side * 3.0, Vector3.UP * 3.0]:
+			if _smooth_at(p + o) > -1.0 or _region_dist(p + o) < 4.0:
+				return false
+	return true
+
+
+## Distance to the hall's air (negative = inside). A rounded room, the rock cut back behind the door's wall, a domed
+## ceiling and gentle lumps on the walls away from the door (a cave, not a box).
+func _hall_dist(p: Vector3) -> float:
+	var g: Vector3 = start.gate
+	var u: Vector3 = start.dir
+	var o := p - g
+	var x := o.dot(Vector3.UP.cross(u))
+	var y := p.y - g.y
+	var z := o.dot(u)
+	var main := _round_rect(x, z, HALL_W, HALL_BACK_OUT, HALL_D, 4.0)
+	var back := _round_rect(x, z, HALL_GATE_HALF, HALL_BACK_IN, HALL_BACK_OUT + 2.0, 0.3)
+	var d := minf(main, back)
+	var top := HALL_H - 4.0 * pow(x / HALL_W, 2) - 2.5 * pow((z - HALL_D * 0.5) / (HALL_D * 0.5), 2)
+	d = maxf(d, maxf(-y, (y - top) * 0.8))
+	var lump := clampf((z - 2.0) / 3.0, 0.0, 1.0) * clampf((y - 0.8) / 1.5, 0.0, 1.0)
+	if lump > 0.0:
+		d += lump * 0.6 * sin(x * 0.53 + y * 0.31 + 0.4) * sin(z * 0.47 - y * 0.29 + 1.7)
+	return d
+
+
+## Distance to a rounded rectangle in the hall's floor plan: x -hw..hw, z z0..z1, corners round by `rad`.
+static func _round_rect(x: float, z: float, hw: float, z0: float, z1: float, rad: float) -> float:
+	var dx := absf(x) - (hw - rad)
+	var dz := absf(z - (z0 + z1) * 0.5) - ((z1 - z0) * 0.5 - rad)
+	return Vector2(maxf(dx, 0.0), maxf(dz, 0.0)).length() + minf(maxf(dx, dz), 0.0) - rad
+
+
+func _place_hall_things(rng: RandomNumberGenerator) -> void:
+	var u: Vector3 = start.dir
+	var fy: float = start.floor_y
+	start.spawn = hall_to_world(HALL_WAKE) + Vector3.UP * 1.0
+	var wake: Vector3 = start.spawn
+	# Loose rocks and one small crystal on the floor round where you wake (feedback F11), never under your feet.
+	var loose: Array[Vector3] = []
+	var tries := 0
+	while loose.size() < 7 and tries < 300:
+		tries += 1
+		var a := rng.randf_range(0.0, TAU)
+		var p := wake + Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(2.2, 4.5)
+		if not _hall_floor_free(p, 1.0):
+			continue
+		var ok := true
+		for q in loose:
+			if Vector2(p.x - q.x, p.z - q.z).length() < 0.6:
+				ok = false
+		if ok:
+			loose.append(Vector3(p.x, fy + 0.25, p.z))
+	start.loose = loose
+	# Thin roots growing out of the floor (pull them by hand) and a couple of glowing mushrooms, near you.
+	var roots: Array[Vector3] = []
+	for q in [Vector3(-2.5, 1.0, 19.0), Vector3(4.5, 1.0, 18.5), Vector3(-1.0, 1.0, 21.0)]:
+		roots.append(hall_to_world(q))
+	start.roots = roots
+	start.caps = [hall_to_world(Vector3(-4.0, 0.0, 20.5)), hall_to_world(Vector3(5.5, 0.0, 21.0))]
+	var side := Vector3(-u.z, 0.0, u.x)
+	var a0: Vector3 = start.tunnel[0].a
+	start.tunnel_glow = [a0 + u * 1.2 + side * 1.4 + Vector3.UP * 0.4, a0 + u * 2.5 - side * 1.3 + Vector3.UP * 0.9,
+		a0 + Vector3.UP * 1.3]
+	# Nothing the world grows on the door, its steps, the statues or the pillars (placement rule, owner Nov 17).
+	reserve(hall_to_world(Vector3(0.0, 0.0, 2.6)), 9.2, 13.5)
+	for s in HALL_STATUES:
+		reserve(hall_to_world(Vector3(s.x, 0.0, s.y)), 2.3, 6.0)
+	for s in HALL_PILLARS:
+		reserve(hall_to_world(Vector3(s.x, 0.0, s.y)), 2.4, 4.0)
+
+
+## Is this floor spot in the hall clear of the door's steps, the statues and the pillars (by `margin` m)?
+func _hall_floor_free(p: Vector3, margin: float) -> bool:
+	var o := p - (start.gate as Vector3)
+	var u: Vector3 = start.dir
+	var x := o.dot(Vector3.UP.cross(u))
+	var z := o.dot(u)
+	if z < 7.5 + margin or z > HALL_D - 1.5 or absf(x) > HALL_W - 2.0:
+		return false
+	for s in HALL_STATUES + HALL_PILLARS:
+		if Vector2(x - s.x, z - s.y).length() < 2.4 + margin:
+			return false
+	return true
 
 ## The room, wall and most of the tunnel must sit in solid rock, away from every other cave
 ## (so nothing else breaks into the room), and inside the world.
@@ -1454,9 +1662,13 @@ func _place_start_things(rng: RandomNumberGenerator) -> void:
 ## Distance to the start's open air (negative = inside the air).
 func _start_dist(p: Vector3) -> float:
 	var rc: Vector3 = start.room_c
-	var q := (p - rc) / START_ROOM_R
-	var d := (q.length() - 1.0) * minf(START_ROOM_R.x, minf(START_ROOM_R.y, START_ROOM_R.z))
-	d = maxf(d, (rc.y - START_ROOM_R.y * 0.55) - p.y)  # flat floor
+	var d: float
+	if start.has("gate"):
+		d = _hall_dist(p)  # (layout 23, F1129: the start hall)
+	else:
+		var q := (p - rc) / START_ROOM_R
+		d = (q.length() - 1.0) * minf(START_ROOM_R.x, minf(START_ROOM_R.y, START_ROOM_R.z))
+		d = maxf(d, (rc.y - START_ROOM_R.y * 0.55) - p.y)  # flat floor
 	var t := 1e9
 	for s in start.tunnel:
 		t = _smin(t, _capsule_dist(p, s.a, s.b, s.r, true), 1.0)
@@ -2125,6 +2337,8 @@ func star_room() -> Dictionary:
 func quiet_room() -> Dictionary:
 	if start.is_empty() or not start.has("room_c"):
 		return {}
+	if start.has("gate"):
+		return {center = start.room_c, radius = HALL_W + 4.0}  # (F1129: the whole start hall)
 	return {center = start.room_c, radius = START_ROOM_R.x + 3.0}  # (the room itself and its doorway, not the cavern)
 
 
@@ -2591,9 +2805,15 @@ func _sdf_with_v2(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Ar
 			scale = minf(scale, clampf(calm + absf(bd) / 4.0, calm, 1.0))  # gentle bumps on a bridge: it stays whole
 	var s := -d
 	if absf(s) < 6.5:
-		s += _wall_bumps(p) * scale
+		# Layout 24 (owner, Dec 2, F1120: "some caves are still hard to walk through"): on every tunnel and cavern
+		# floor the step-making rock (slab tiles, layer ledges, sharp facets) is worn down, so you walk instead of
+		# jumping every few steps. Walls and ceilings from ~1 m up keep all their rough rock (F109).
+		var wear := 1.0
+		if made_layout >= 24 and _style != BLOCKS:
+			wear = lerpf(1.0, FLOOR_KEEP, _floor_wear(p, room_ids, seg_ids))
+		s += _wall_bumps(p, wear) * scale
 		if _style != BLOCKS and not _near_start(p):
-			s += _rock_detail(p) * _floor_guard(p, room_ids) * scale
+			s += _rock_detail(p) * minf(_floor_guard(p, room_ids), wear) * scale
 		for i in room_ids:
 			var rr := _room_r[i]
 			if maxf(rr.x, maxf(rr.y, rr.z)) < 4.0:
@@ -2601,6 +2821,46 @@ func _sdf_with_v2(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Ar
 	if _near_start(p):
 		s = maxf(s, -_start_dist(p))
 	return minf(s, _region_dist(p))
+
+
+## Layout 24 (F1120): how much p is a walking floor (1 = the middle of a tunnel's or cavern's floor, 0 = a wall, a
+## ceiling or deep rock). The highest of all the pieces here, so it never jumps where a tunnel meets a cavern.
+func _floor_wear(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Array) -> float:
+	var w := 0.0
+	for i in room_ids:
+		var c := _room_c[i]
+		var r := _room_r[i]
+		var q := Vector2((p.x - c.x) / r.x, (p.z - c.z) / r.z).length()
+		w = maxf(w, _wear_at(p.y - (c.y - r.y * 0.55), q, 0.8, 1.0))
+	for i in seg_ids:
+		var k := _seg_k[i]
+		if k == SHAFT or k == MINE:
+			continue  # (already flat)
+		var a := _seg_a[i]
+		var ab := _seg_b[i] - a
+		var t := clampf(((p.x - a.x) * ab.x + (p.z - a.z) * ab.z) / maxf(ab.x * ab.x + ab.z * ab.z, 0.0001), 0.0, 1.0)
+		var lat := Vector2(p.x - (a.x + ab.x * t), p.z - (a.z + ab.z * t)).length()
+		var r := _seg_r[i]
+		var half := r
+		match k:
+			CANYON, RIFT:
+				half = clampf(r * (0.75 if k == CANYON else 0.6), 1.5, 2.2)
+			KEYHOLE:
+				half = 1.35
+			LOW:
+				half = _seg_h[i]
+		w = maxf(w, _wear_at(p.y - (a.y + ab.y * t - r * 0.6), lat / half, 0.55, 0.95))
+		if w >= 1.0:
+			break
+	return w
+
+
+## Floor wear for one piece: h = height above its planned floor, q = how far out toward its wall (1 = the wall).
+func _wear_at(h: float, q: float, in0: float, in1: float) -> float:
+	if q >= in1 or h > FLOOR_TOP + 1.5 or h < -FLOOR_DEEP - 1.5:
+		return 0.0
+	var vert := (1.0 - smoothstep(FLOOR_TOP, FLOOR_TOP + 1.5, h)) * (1.0 - smoothstep(FLOOR_DEEP, FLOOR_DEEP + 1.5, -h))
+	return vert * (1.0 - smoothstep(in0, in1, q))
 
 
 func _room_dist_v2(p: Vector3, i: int) -> float:
@@ -3452,14 +3712,14 @@ func _sdf_with(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Array
 
 ## How much the wall is pushed in or out at p. Round parts: smooth bumps. Rocky parts:
 ## angular facets, more on walls and ceilings than on floors so you can still walk.
-func _wall_bumps(p: Vector3) -> float:
+func _wall_bumps(p: Vector3, wear := 1.0) -> float:
 	var round_bumps := _wall_noise.get_noise_3dv(p) * WALL_NOISE_AMP
 	var rocky := rockiness_at(p)
 	if rocky <= 0.0:
 		return round_bumps
 	# Cellular noise is mostly near -0.8 (range -1..0): centered so walls stay put on average,
-	# with angular ridges cutting in and flat faces jutting out.
-	var facets := (_rock_noise.get_noise_3dv(p) + 0.8) * ROCKY_AMP
+	# with angular ridges cutting in and flat faces jutting out. (wear < 1: a worn floor, layout 24, F1120)
+	var facets := (_rock_noise.get_noise_3dv(p) + 0.8) * ROCKY_AMP * wear
 	return lerpf(round_bumps, facets + round_bumps * 0.35, rocky)
 
 

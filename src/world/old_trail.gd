@@ -21,6 +21,7 @@ const SNAP := 3.5  ## tunnel ends this close (with open air between) count as on
 const CLIMB := 3.0  ## each metre up or down costs as much as this many metres walked
 const DROP := 4.5  ## a sample whose floor is further below the tunnel's middle line than this is over a drop
 const ROOM_DROP := 12.0  ## (across a cave's own floor the line between two stops can pass over a dip: more is fine)
+const LADDER_COST := 1000.0  ## F1118: climbing a ladder shaft costs as much as this many metres walked (a last resort)
 const RUIN_DROP := 30.0  ## (and ruins are built down into the cave's dips: the way down to one may drop further)
 ## The kinds of places it leads to. Nests are left out (it shouldn't lead you into the bats), and so are sealed
 ## pockets (geodes, sealed shrines) that you find by digging.
@@ -51,13 +52,42 @@ static func plan(maker: CaveMaker) -> Dictionary:
 		var c := Vector2(d.x, d.z).length() + CLIMB * absf(d.y)
 		adj[a].append([b, c])
 		adj[b].append([a, c])
+	# F1118 (owner, Dec 2: "the path stops short, it should go on up to the mineshaft"): from layout 22 the path climbs
+	# the ladder shafts too: each shaft's two openings are places to reach, and the ladder itself is a stretch you
+	# climb (a last resort, and never painted). The short timber
+	# tunnel at its top and bottom starts in the MIDDLE of another tunnel, so that end is joined to that tunnel's ends.
+	var ladders := (maker.made_layout >= 22)
+	var shaft_road := {}  # Vector2i(a, b) -> true: a ladder you climb, no dirt on it
+	var shaft_ends: Array[Vector3] = []  # (every shaft's top and bottom: places the path must reach)
 	for sg: Dictionary in maker.segments:
 		if int(sg.get("k", 0)) == CaveMaker.SHAFT:
-			continue  # (a ladder shaft, F983: the path never goes up or down one)
+			continue  # (a ladder shaft, F983: before layout 22 the path never goes up or down one)
 		var a: int = stop_of.call(sg.a)
 		var b: int = stop_of.call(sg.b)
 		if a != b:
 			link.call(a, b)
+	if ladders:
+		for sh: Dictionary in maker.shafts:
+			var si: int = sh.seg
+			if si < 1 or si + 1 >= maker.segments.size() or int(maker.segments[si - 1].get("k", 0)) != CaveMaker.MINE:
+				continue  # (a cave walker's ladder: it is planned after the path, F989)
+			var up_stub: Dictionary = maker.segments[si - 1]
+			var low_stub: Dictionary = maker.segments[si + 1]
+			var top: int = stop_of.call(sh.top)
+			var bottom: int = stop_of.call(sh.bottom)
+			link.call(stop_of.call(up_stub.b), top)
+			link.call(bottom, stop_of.call(low_stub.a))
+			adj[top].append([bottom, LADDER_COST])  # (only when a level has no other way in: else each opening is
+			adj[bottom].append([top, LADDER_COST])  # walked to along its own floor, and gets its dirt)
+			shaft_road[Vector2i(mini(top, bottom), maxi(top, bottom))] = true
+			for st: Vector3 in [up_stub.a, low_stub.b]:
+				var on := _tunnel_under(maker, st, si)
+				if on >= 0:
+					var s: int = stop_of.call(st)
+					link.call(s, stop_of.call(maker.segments[on].a))
+					link.call(s, stop_of.call(maker.segments[on].b))
+			shaft_ends.append(up_stub.b)  # (the shaft's two openings)
+			shaft_ends.append(low_stub.a)
 	# Ends close together (ledge paths, ramps, side tunnels that start beside another tunnel): one stop.
 	var grid := {}
 	for i in pos.size():
@@ -120,6 +150,8 @@ static func plan(maker: CaveMaker) -> Dictionary:
 		goals.append(p.pos)
 	for z: Dictionary in maker.reserved:
 		goals.append(z.pos)
+	var n_places := goals.size()  # (the shafts' ends come after: places to reach, not places to name in `ends`)
+	goals.append_array(shaft_ends)
 	var goal_stop := PackedInt32Array()
 	var nets := {}  # piece -> true: the pieces that hold a place
 	for goal in goals:
@@ -166,7 +198,8 @@ static func plan(maker: CaveMaker) -> Dictionary:
 		var t := goal_stop[gi]
 		if t < 0 or cost[t] == INF:
 			continue
-		out.ends.append(goals[gi])
+		if gi < n_places:
+			out.ends.append(goals[gi])
 		var chain := PackedInt32Array([t])
 		while back[t] >= 0:
 			var k := Vector2i(mini(t, back[t]), maxi(t, back[t]))
@@ -184,7 +217,14 @@ static func plan(maker: CaveMaker) -> Dictionary:
 	for chain: PackedInt32Array in chains:
 		var i := 0
 		while i < chain.size() - 1:
+			if shaft_road.has(Vector2i(mini(chain[i], chain[i + 1]), maxi(chain[i], chain[i + 1]))):
+				i += 1  # (up or down a ladder: no dirt, and no straight stretch across it)
+				continue
 			var j := mini(chain.size() - 1, i + PULL_STOPS)
+			for m in range(i + 1, j):  # (a stretch stops at a ladder's foot or top)
+				if shaft_road.has(Vector2i(mini(chain[m], chain[m + 1]), maxi(chain[m], chain[m + 1]))):
+					j = m
+					break
 			while j > i + 1 and not _straight_ok(maker, pos[chain[i]], pos[chain[j]]):
 				j -= 1
 			var room := true
@@ -216,6 +256,22 @@ static func plan(maker: CaveMaker) -> Dictionary:
 			out.points.append(fl)
 			out.along.append(dir)
 	return out
+
+
+## The tunnel whose middle line passes through p (a shaft stub's far end, which sits in the middle of a tunnel, F1118),
+## or -1. Ladder shafts and the shaft's own stubs (skip - 1, skip + 1) don't count.
+static func _tunnel_under(maker: CaveMaker, p: Vector3, skip: int) -> int:
+	var best := -1
+	var best_d := INF
+	for n in maker.segments.size():
+		var sg: Dictionary = maker.segments[n]
+		if absi(n - skip) <= 1 or int(sg.get("k", 0)) == CaveMaker.SHAFT:
+			continue
+		var d := p.distance_to(Geometry3D.get_closest_point_to_segment(p, sg.a, sg.b))
+		if d < float(sg.r) and d < best_d:
+			best = n
+			best_d = d
+	return best
 
 
 ## True when the road may run straight from a to b (two stops' middle lines): open air all the way (no rock between,
