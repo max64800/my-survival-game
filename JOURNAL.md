@@ -20650,3 +20650,27 @@ Logged in CREDITS.md (the font licence allows changed copies; Cinzel has no rese
   needing 3 hits). They are written down as F1144 under "Claude noticed".
 - Other chats had unsaved edits in the same files (monster files, FEEDBACK.md), so I committed only my own changed
   parts, one piece at a time. My first try failed on Windows line endings; working with the raw file bytes fixed it.
+
+
+## Dec 4, 2026: Hit feel step 2: feel every hit (F594)
+
+**What we did**
+- Every hit now pushes the enemy back a small step (about 0.3 m). Before, the smallest hits barely moved it (0.12 m).
+- The combo's last hit (the finisher) shoves the enemy about 1.5 m, freezes both fighters for 0.15 s (a normal hit: 0.06 s),
+  shakes the screen a bit more, and sounds deeper: the weapon's own hit sound played lower, with a thud underneath
+  (both real recordings we already had, no new sounds).
+- When an enemy's stun meter is over 70% full, it sways and small, slow stars circle its head: "one more good hit".
+  The host tells everyone again when the meter drains below 70%, so a friend never sees a sway that already stopped.
+- A stunned skeleton now stands hunched over and rocking (its own "Hit_B" move held at its deepest point) for the whole
+  stun, with stars. Before, it fell apart into a pile, which looked like a knockdown (that's step 3).
+- The special skeletons (ghosts, King's Guard, the Iron King) keep their own stun moves; only the plain ones changed.
+- New test file `tests/test_hit_feel_step2.gd` (5 checks).
+
+**Mistakes and hurdles**
+- Found an old co-op gap: a stunned skeleton only fell apart on the host's computer; friends just saw stars over a
+  standing skeleton. The new dazed pose comes from the stun itself, which every computer knows, so everyone sees it.
+- The skeleton pack has no "dizzy" move. Fix: hold its second flinch move at its deepest point and rock it gently.
+- My first test run failed with "Nil" errors: this project's test runner has no automatic setup step, so each test
+  must call `await _setup()` itself (like the other cave tests do).
+- Another chat (Iron King boss) had unsaved changes in the same monster files. I saved a copy of those files before
+  my edits and committed only my own changed lines, so their work stays theirs.
