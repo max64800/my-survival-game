@@ -295,7 +295,7 @@ func test_walk_every_stair() -> void:
 	await tree.physics_frame
 	await tree.physics_frame
 	var stairs: Array = DungeonBuild.placements(r.d, DungeonBuild.load_plan(ID)).get("build/stairs__clay_brick.glb", [])
-	check_eq(stairs.size(), 24, "the Ash Stair (5 x 2) and the Ash Slide (7 x 2)")
+	check_eq(stairs.size(), 19, "the Ash Stair's brick half (5) and the Ash Slide (7 x 2); its iron half folds (ash_fold)")
 	var space := db.get_world_3d().direct_space_state
 	for t: Transform3D in stairs:
 		for f in [0.15, 0.5, 0.85]:
@@ -543,4 +543,113 @@ func test_the_chain_bridge_drops() -> void:
 	db.request_hit(1, id, true)
 	check_eq(int(th.drops), 2, "a bolt drops it (bait it from afar)")
 	check(not db.is_broken(id), "and it comes back up (never gone for good)")
+	r.root.free()
+
+
+# ------------------------------------------------------------------ step 2: the two small traps (F988, owner Dec 4)
+
+## The Gantry Pit: the Upper Gantry's middle sunk 3 m; no rock skin where it meets the gantry, solid rock under it
+## over the Lift Gate; a brick floor down there, a ladder up its west wall to the walkway.
+func test_the_gantry_pit() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var cw := DungeonMap.CROWN
+	check_eq(DungeonMap.space_at(d, DungeonMap.to_world(d, Vector3(92.0, cw - 2.0, 35.0))), "gantry_pit", "the pit is 3 m down")
+	check_eq(DungeonMap.space_at(d, DungeonMap.to_world(d, Vector3(97.0, cw + 1.0, 35.0))), "upper_gantry", "the walkway round it")
+	for y in [cw - 0.1, cw, cw + 0.1]:
+		check(DungeonMap.sdf(d, DungeonMap.to_world(d, Vector3(92.0, y, 35.0))) > 0.25, "no skin of rock over the pit (y %.1f)" % y)
+	check(DungeonMap.sdf(d, DungeonMap.to_world(d, Vector3(92.0, cw - 4.0, 35.0))) < 0.0, "rock between it and the Lift Gate")
+	check_eq(DungeonBuild.deadly_space(d, DungeonMap.to_world(d, Vector3(92.0, cw - 2.5, 35.0))), "", "the fall doesn't kill")
+	var plan := DungeonBuild.load_plan(ID)
+	var ladders: Array = plan.pieces.filter(func(p): return String(p.id) == "ladder" and float(p.pos[1]) > cw - 4.0)
+	check_eq(ladders.size(), 1, "one ladder out")
+	if ladders.size() == 1:
+		var top := float(ladders[0].pos[1]) + 2.0 * float(ladders[0].get("scale", 1.0))
+		check(absf(top - (cw + 0.25)) < 0.05, "it reaches the walkway's floor (%.2f)" % top)
+	await tree.physics_frame
+	await tree.physics_frame
+	check(_blocked(db, DungeonMap.to_world(d, Vector3(92.0, cw - 3.0 + 0.05, 35.0))), "the pit has a floor")
+	check(_blocked(db, DungeonMap.to_world(d, Vector3(97.0, cw + 0.05, 35.0))), "the walkway has a floor")
+	check(not _blocked(db, DungeonMap.to_world(d, Vector3(92.0, cw + 0.05, 35.0))), "over the pit: open")
+	r.root.free()
+
+
+## Push walls in the walkway's rock walls shove you into the pit (they hurt; the fall doesn't kill).
+func test_the_push_walls_shove_you_into_the_pit() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var pushes: Array = _all(db, "trap_push_wall_brick")
+	check_eq(pushes.size(), 4, "four push walls round the pit")
+	for id in pushes:
+		var th: Dictionary = db.things[id]
+		check_eq(String(th.kind), "push", "a push wall")
+		var out := DungeonMap.to_local(d, (th.xform as Transform3D) * Vector3(0, 0, 2.6))
+		check(out.x > 88.0 and out.x < 96.0 and out.z > 32.0 and out.z < 38.0 and absf(out.y - DungeonMap.CROWN) < 0.3,
+			"it faces the pit (shoves you to %.1f, %.1f)" % [out.x, out.z])
+	var th0: Dictionary = db.things[pushes[0]]
+	var t0 := float(th0.push_t)
+	db.mine._clock += 100.0
+	db.mine.host_check(r.auth, 1, (th0.xform as Transform3D) * Vector3(0, 0.1, 1.0), 0.1)
+	check(float(th0.push_t) != t0, "step in front of it: it fires")
+	r.root.free()
+
+
+## The Ash Stair's east half: iron steps that fold into a slide when you step on them halfway up; they slide you
+## down (hurt once a fold), fold back up, rest, and wait again. The brick half stays steps. A bolt folds them early.
+func test_the_ash_stair_folds() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var ps: GameAuthority.PlayerState = r.ps
+	var folds: Array = _all(db, "trap_ash_fold")
+	check_eq(folds.size(), 1, "one folding half")
+	if folds.size() != 1:
+		r.root.free()
+		return
+	var id: int = folds[0]
+	var th: Dictionary = db.things[id]
+	check_eq(String(th.kind), "ash_fold", "it folds")
+	var x: Transform3D = th.xform
+	var o := DungeonMap.to_local(d, x.origin)
+	check(absf(o.x - 97.0) < 0.05 and absf(o.z - 63.0) < 0.05 and absf(o.y) < 0.05, "the Ash Stair's east half")
+	check_eq((th.treads as Array).filter(func(t): return t != null).size(), MineTraps.FOLD_STEPS, "all its steps")
+	await tree.physics_frame
+	await tree.physics_frame
+	var space := db.get_world_3d().direct_space_state
+	for z in [3.0, 0.0, -3.0]:
+		var on := x * Vector3(0.3, MineTraps.fold_slope_y(z), z)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(on + Vector3.UP * 1.5, on + Vector3.DOWN, World.TERRAIN_LAYER))
+		check(not hit.is_empty() and absf((hit.position as Vector3).y - on.y) < 0.1, "a slope to walk on (z %.0f)" % z)
+	var feet := func(z: float) -> Vector3: return x * Vector3(0.3, MineTraps.fold_slope_y(z), z)
+	db.mine.host_check(r.auth, 1, feet.call(4.0), 0.1)
+	check(db.mine.fold_ready(th), "the bottom steps don't set it off")
+	db.mine.host_check(r.auth, 1, x * Vector3(-1.5, MineTraps.fold_slope_y(0.0), 0.0), 0.1)
+	check(db.mine.fold_ready(th), "the brick half doesn't")
+	db.mine.host_check(r.auth, 1, feet.call(0.0), 0.1)
+	check(not db.mine.fold_ready(th), "halfway up: it folds")
+	var hp0: float = ps.vitals.health
+	db.mine.host_check(r.auth, 1, feet.call(0.0), 0.1)
+	check_eq(ps.vitals.health, hp0, "the crunch first: no slide yet")
+	db.mine._clock += MineTraps.FOLD_WAIT + MineTraps.FOLD_TIME + 0.1
+	db.mine._move_ash_fold(th)
+	var tr: Node3D = th.treads[10]
+	var front: Vector3 = tr.transform * (th.tread_rest[10] as Transform3D).affine_inverse() * Vector3(0, 5.5, 4.5 - 5.0 + 0.69)
+	check(absf(front.y - (5.0 - front.z)) < 0.03, "a folded step lies on the slope (%.2f over)" % (front.y - (5.0 - front.z)))
+	db.mine.host_check(r.auth, 1, feet.call(0.0), 0.1)
+	check(ps.vitals.health < hp0, "folded: it hurts you (you slide down)")
+	var hp1: float = ps.vitals.health
+	db.mine.host_check(r.auth, 1, feet.call(2.0), 0.1)
+	check_eq(ps.vitals.health, hp1, "once a fold")
+	check(MineTraps.ASH_DAMAGE < 20, "a little hurt, not a kill")
+	db.mine._clock += MineTraps.FOLD_HOLD + MineTraps.FOLD_RISE
+	db.mine._move_ash_fold(th)
+	check(tr.transform.is_equal_approx(th.tread_rest[10]), "folded back up")
+	check(not db.mine.fold_ready(th), "resting")
+	db.mine._clock += MineTraps.FOLD_REST + 0.1
+	check(db.mine.fold_ready(th), "rested, it waits again")
+	(r.player as Node3D).global_position = x * Vector3(-1.5, 0.3, 8.0)
+	db.request_hit(1, id, true)
+	check_eq(int(th.folds), 2, "a bolt folds it")
 	r.root.free()

@@ -27,7 +27,7 @@ CAVE_Z = MOUTH_Z + 4.0  # the round door at the end of the way in (DungeonMap.FA
 GAP = 0.5               # DungeonMap.GAP: the rock stands this far behind the wall lines
 rng = random.Random(12021)
 
-NOT_ROOMS = {"chasm", "casting_moulds"}   # spaces that are no floor cells of their own (you fall into them)
+NOT_ROOMS = {"chasm", "casting_moulds", "gantry_pit"}   # spaces that are no floor cells of their own (you fall into them)
 GROUP = {}
 for n in ("ash_door", "ash_a", "ash_b", "ash_c", "ash_d", "ash_e"):
 	GROUP[n] = "ash_stair"
@@ -160,13 +160,30 @@ OPEN |= {k for k, g in cells.items() if g == "lift_top"}
 # The Chain Bridge's dropping section (x 84-88, z 44-48): the trap's own deck lies there instead of brick.
 DROP_DECK = {(x, z, 5) for x in (84, 86) for z in (44, 46)}
 OPEN |= DROP_DECK
+# The Gantry Pit (owner, Dec 4: "add a 3 m drop"): the middle of the Upper Gantry (x 88-96, z 32-38) sunk 3 m. A
+# walkway runs round it; four push walls in the walkway's rock walls shove you in (it hurts, never kills), and a ladder
+# on the pit's west wall climbs back out.
+GPIT = SP["gantry_pit"]
+GPIT_CELLS = {(x, z, 5) for x in range(int(GPIT[1]), int(GPIT[3]), 2) for z in range(int(GPIT[2]), int(GPIT[4]), 2)}
+OPEN |= GPIT_CELLS
+# The Ash Stair's east half (owner, Dec 4: "folds into a slide"): iron steps on hinges instead of brick. Step on them
+# halfway up and they fold flat: you slide to the bottom. The brick (west) half is safe.
+ASH_FOLD = {(96, z, 1) for z in (66, 64, 62, 60, 58)}
+prop("dungeon/trap_ash_fold.glb", 97.0, 0.0, 63.0, 0.0, role="trap",
+	label="Iron steps on hinges, ash on them (the brick side is safe)")
+# (room, side, wall line, along): the push walls' spots. North: either side of the Bellows Door; east: by the lift;
+# south: across from the ladder.
+PUSH = {("upper_gantry", "n", 30, 89.0), ("upper_gantry", "n", 30, 95.0), ("upper_gantry", "e", 98, 37.0),
+	("upper_gantry", "s", 40, 93.0)}
 NO_CEILING_CELLS = {k for k, g in cells.items() if g == "lift_shaft" or g in BRIDGES}
 for key, g in cells.items():
 	if key in NO_PIECES:
 		continue
 	x, z, lvl = key
 	cx, cz, fy = x + 1.0, z + 1.0, cell_floor[key]
-	if key in STAIRS:
+	if key in ASH_FOLD:
+		pass   # (the folding iron steps: one prop for the whole half, below)
+	elif key in STAIRS:
 		bottom, rot = STAIRS[key]
 		piece("stairs", cx, bottom, cz, rot)
 	elif key in OPEN:
@@ -240,13 +257,17 @@ for g, side, line, along, rot, key in rock_edges:
 		h = min(6, int(SP[space_of(key[0], key[1], key[2])[0]][6] // 2 * 2))
 	rows = h // 2
 	for r in range(rows):
-		wall_piece(x, fy + 2.0 * r, z, rot)
+		if r == 0 and (g, side, line, along) in PUSH:
+			prop("dungeon/trap_push_wall_brick.glb", x, fy, z, yaw, role="trap",
+				label="Push wall (it shoves you into the pit)" if along == 89.0 else "")
+		else:
+			wall_piece(x, fy + 2.0 * r, z, rot)
 	if h % 2:
 		piece("half_wall", x, fy + 2.0 * rows, z, rot)
 	# A lamp on about every eighth wall of a lit room (the dark places get none: your lantern).
 	n = torch_every.get(g, 0)
 	torch_every[g] = n + 1
-	if g not in DARK and key not in STAIRS and n % 8 == 2:
+	if g not in DARK and key not in STAIRS and (g, side, line, along) not in PUSH and n % 8 == 2:
 		ox, oz = {"w": (0.2, 0), "e": (-0.2, 0), "n": (0, 0.2), "s": (0, -0.2)}[side]
 		prop("decor/furn_wall_torch_iron.glb", x + ox, fy + 1.2, z + oz, yaw, role="light")
 		lights.append([round(x + ox * 3, 2), fy + 2.0, round(z + oz * 3, 2)])
@@ -266,6 +287,24 @@ for z in range(int(MOULDS[2]), int(MOULDS[4]), 2):
 for x in range(int(MOULDS[1]), int(MOULDS[3]), 2):
 	for z in (MOULDS[2], WALK_Z, WALK_Z + 2, MOULDS[4]):
 		piece("wall", x + 1.0, MOULDS[5], float(z), 0)
+
+# The Gantry Pit: its brick floor 3 m down, its walls (2 m + a half wall up to the walkway's floor), the ladder out (on
+# the west wall, 1.5x: 3 m) and a lamp on the south wall.
+GPIT_F = GPIT[5]
+for x, z, _l in sorted(GPIT_CELLS):
+	piece("floor", x + 1.0, GPIT_F, z + 1.0, 0)
+for z in range(int(GPIT[2]), int(GPIT[4]), 2):
+	for x in (GPIT[1], GPIT[3]):
+		piece("wall", x, GPIT_F, z + 1.0, 1)
+		piece("half_wall", x, GPIT_F + 2.0, z + 1.0, 1)
+for x in range(int(GPIT[1]), int(GPIT[3]), 2):
+	for z in (GPIT[2], GPIT[4]):
+		piece("wall", x + 1.0, GPIT_F, float(z), 0)
+		piece("half_wall", x + 1.0, GPIT_F + 2.0, float(z), 0)
+GPIT_LADDER = (GPIT[1] + 0.3, 35.0)
+piece("ladder", GPIT_LADDER[0], GPIT_F + 0.25, GPIT_LADDER[1], 1, 1.5)
+prop("decor/furn_wall_torch_iron.glb", 93.0, GPIT_F + 1.2, GPIT[4] - 0.2, 180.0, role="light")
+lights.append([93.0, GPIT_F + 2.0, GPIT[4] - 0.6])
 
 # Junctions: the round doorway (1.5x) in the middle of a 4 m opening, 1 m narrow walls beside it, two high, walls over
 # it up to the taller room's ceiling, and (a stair's top, the slide's foot) walls under it down to the lower floor.
@@ -461,8 +500,8 @@ LS = SP["lift_shaft"]
 LIFT = {"pos": [(LS[1] + LS[3]) / 2.0, LS[5], (LS[2] + LS[4]) / 2.0], "rise": float(LIFT_SHAFT_H), "size": LS[3] - LS[1]}
 
 # The crown floor (level 5). 21 Upper Gantry: Hollow Miners. 20 Gantry Alcove behind its cracked west wall: a chest.
-for x, z, yaw in [(86.0, 33.0, 60.0), (94.0, 37.0, 220.0)]:
-	creature("lost_miner", x, z, yaw, floor=CW)
+creature("lost_miner", 86.0, 33.0, 60.0, floor=CW)
+creature("lost_miner", 92.0, 35.0, 220.0, floor=GPIT_F)   # (down in the Gantry Pit: waits for whoever is shoved in)
 chest("chest_small", 79.0, 34.0, 90.0, "The alcove's chest (always)", True, "vault", y=W)
 
 # 22 Bellows Hall: Rune Callers and a Guard; the spiked flail sweeps a ring round its post (shoot its chain to stop it).
@@ -627,6 +666,8 @@ for l in LEVELS:
 			return False
 		if l != 1 and PIT[1] - 0.8 < x < PIT[3] + 0.8 and PIT[2] - 1.5 < z < PIT[4] + 1.5:
 			return False   # (by the railings)
+		if l == 5 and GPIT[1] - 0.8 < x < GPIT[3] + 0.8 and GPIT[2] - 0.8 < z < GPIT[4] + 0.8:
+			return False   # (by the Gantry Pit's edge)
 		return not (l == 3 and MOULDS[1] - 0.8 < x < MOULDS[3] + 0.8 and MOULDS[2] - 0.8 < z < MOULDS[4] + 0.8)
 	props += [j for j in _new if _ok(j)]
 

@@ -796,7 +796,10 @@ const CINDERHOLD := {
 		["lift_gate", 90, 30, 98, 40, CRUCIBLE, 5],        # 18 the old lift gate; 2 Guards
 		["lift_top", 98, 32, 102, 36, CROWN, 3.5],         #    (inside the shaft's top; listed first so it wins)
 		["lift_shaft", 98, 32, 102, 36, CRUCIBLE, 13.5],   # 19 the lift rises 10 m to lift_top
-		["upper_gantry", 82, 30, 98, 40, CROWN, 9],        # 21 railing on the chasm side
+		["upper_gantry", 82, 30, 98, 40, CROWN, 9],        # 21 railing on the chasm side; a walkway round the pit
+		["gantry_pit", 88, 32, 96, 38, CROWN - 3.0, 3.5],  #    3 m down (owner, Dec 4): push walls shove you in, a ladder out.
+		#   (3.5 tall: 0.5 m up into the gantry, no rock skin. Over the Lift Gate and the lift door (tops 15 and 13.5):
+		#   2 m of rock under it; it keeps off the Far Landing (x < 88, top 16))
 		["gantry_alcove", 78, 32, 82, 36, CROWN, 3],       # 20 the loose panel: a chest
 		["bellows_door", 90, 28, 94, 30, CROWN, 3.5],
 		["bellows_hall", 84, 14, 100, 28, CROWN, 7],       # 22 giant bellows; the spiked flail; Rune Callers + a Guard

@@ -41,6 +41,10 @@ extends Node
 ##   drop_deck     Cinderhold's dropping chain bridge (F988): step on its cracked plate (or shoot it, or hit it) and it
 ##                 creaks, then swings down on its hinge into the chasm, hangs, and is winched back up; then it rests a
 ##                 while (bait it, step back, wait for it to come up, run across). Never broken for good.
+##   ash_fold      Cinderhold's Ash Stair, east half (F988, owner Dec 4: "folds into a slide"): iron steps on hinges.
+##                 Step on them halfway up and they crunch, then fold flat: everyone on them slides to the bottom
+##                 (ASH_DAMAGE). They fold back up after FOLD_HOLD s. The brick half beside them is safe. A bolt folds
+##                 them early.
 ##   chest_spikes  the vault's spike floor: stand on it a moment (to open the chest) and the spikes slam up. Shoot the
 ##                 chest (or the floor) first: they slam up harmlessly and stay down.
 ##                 Brassgate's treasury chests (prop on_open): the spikes fire when you open the chest instead.
@@ -214,6 +218,14 @@ const DECK_ANGLE := 85.0      ## degrees it swings down
 const DECK_PIVOT := Vector3(0, 0.24, 0)   ## its hinge line (its back top edge)
 const DECK_PLATE_Z := 2.9     ## the cracked plate: from here to its front end (z 3.98)
 const DECK_TOPS := [Vector3(-1.8, 2.57, -0.24), Vector3(1.8, 2.57, -0.24)]   ## the chains' tops (the posts' pulleys)
+const FOLD_WAIT := 0.35       ## the crunch before the steps fold
+const FOLD_TIME := 0.2        ## folding flat
+const FOLD_HOLD := 4.0        ## lying flat: a slide
+const FOLD_RISE := 1.5        ## folding back up
+const FOLD_REST := 2.0        ## up again, before they can fold again
+const FOLD_STEPS := 20        ## its parts "tread_00".."tread_19": step i's top at 0.5 (i + 1), its hinge at z 4.5 - 0.5 i
+const FOLD_HALF_W := 0.84     ## half its width
+const ASH_DAMAGE := 6
 const DECK_EYES := [Vector3(-1.8, 0.29, 3.85), Vector3(1.8, 0.29, 3.85)]     ## and their ends (the deck's front eyes)
 var db: DungeonBuild
 var _plate_cooling := {}  ## F618: host: plate/dart id -> unix time when it rearmed
@@ -266,6 +278,8 @@ static func kind_of(p: Dictionary) -> String:
 			return "press"
 		"dungeon/trap_chain_drop.glb":
 			return "drop_deck"
+		"dungeon/trap_ash_fold.glb":
+			return "ash_fold"
 		"dungeon/lift_platform.glb":
 			return "lift" if p.has("travel") else ""
 		"dungeon/lift_winch.glb", "dungeon/lever.glb", "dungeon/lever_iron.glb":
@@ -279,7 +293,7 @@ static func kind_of(p: Dictionary) -> String:
 
 ## Kinds whose body melee hits do nothing to (the tripwire can be cut; bolts are handled in on_hit).
 const NO_MELEE := ["lamp", "cart", "wedge", "swing", "dart_wall", "chest_spikes", "slide", "flail", "brazier", "drop_bridge",
-	"topple", "press", "drop_deck"]
+	"topple", "press", "drop_deck", "ash_fold"]
 ## Mossprop Workings' rope slide (owner, Nov 21: "a way to get down that rope back to the first level"), in the
 ## model's own metres: where you grab the rope at the top post, and where you let go before the bottom post.
 const SLIDE_GRAB := Vector3(0, 1.85, 0.55)
@@ -439,6 +453,16 @@ func setup(id: int) -> void:
 				dcs.position = Vector3(0.0, 0.12, 1.99)
 				dbody.add_child(dcs)
 				(th.deck as Node3D).add_child(dbody)
+		"ash_fold":
+			th.treads = []
+			th.tread_rest = []
+			for i in FOLD_STEPS:
+				var tr := inst.find_child("tread_%02d" % i, true, false) as Node3D
+				th.treads.append(tr)
+				th.tread_rest.append(tr.transform if tr else Transform3D())
+			th.fold_t = -100.0
+			th.folds = 0
+			th.slid = {}
 		"lift":
 			th.rest = inst.transform
 			th.rope = inst.find_child("rope", true, false) as MeshInstance3D
@@ -519,7 +543,7 @@ func show_spent(id: int) -> bool:
 
 # ================================================================== everyone, every frame
 
-const MOVERS := ["cart", "swing", "flail", "lamp", "spears", "push", "press", "lift", "drop_deck"]  ## the kinds step() moves
+const MOVERS := ["cart", "swing", "flail", "lamp", "spears", "push", "press", "lift", "drop_deck", "ash_fold"]  ## the kinds step() moves
 var _ids: Array = []
 var _ids_of := -1
 
@@ -555,6 +579,8 @@ func step(delta: float) -> void:
 				_move_press(id, th, auth)
 			"drop_deck":
 				_move_deck(th)
+			"ash_fold":
+				_move_ash_fold(th)
 			"lift":
 				_move_lift(id, th, now)
 
@@ -1498,6 +1524,10 @@ func on_hit(peer_id: int, id: int, by_bolt: bool) -> bool:
 				if deck_ready(th):
 					print("MINE: a bolt drops the chain bridge")
 					_ev_drop_deck.rpc(id)
+			"ash_fold":
+				if fold_ready(th):
+					print("MINE: a bolt folds the Ash Stair's iron steps")
+					_ev_ash_fold.rpc(id)
 			"topple":
 				print("MINE: a bolt knocks the leaning wall over")
 				db._break(id)
@@ -1645,6 +1675,8 @@ func host_check(auth: GameAuthority, pid: int, p: Vector3, step: float) -> void:
 					if absf(q.x) < float(th.prop.get("zone", PUSH_ZONE.x)) and q.z > 0.0 and q.z < PUSH_ZONE.y and absf(q.y) < 1.0:
 						print("MINE: player %d stepped in front of a push wall" % pid)
 						_ev_push.rpc(id)
+			"ash_fold":
+				_check_ash_fold(auth, id, th, pid, p)
 			"drop_deck":
 				if deck_ready(th) and on_deck_plate(th, p):
 					print("MINE: player %d stepped on the chain bridge's cracked plate" % pid)
@@ -2039,6 +2071,105 @@ func _move_deck(th: Dictionary) -> void:
 		var at := (th.xform as Transform3D) * Vector3(0, -3.0, 1.0)
 		Sfx.play("shell_clank", at, 6.0, 0.5, 30.0)
 		Sfx.play("clink", at, 4.0, 0.6, 30.0)
+
+
+# ------------------------------------------------------------------ Cinderhold's folding Ash Stair (F988)
+
+@rpc("authority", "call_local", "reliable")
+func _ev_ash_fold(id: int) -> void:
+	var th: Dictionary = db.things.get(id, {})
+	if th.is_empty():
+		return
+	th.fold_t = _clock
+	th.folds = int(th.get("folds", 0)) + 1
+	var at := (th.xform as Transform3D) * Vector3(0, 5.0, 0)
+	Sfx.play("shell_clunk", at, 5.0, 0.55, 24.0)  # the hinges crunch
+	Sfx.play("clink", at, 3.0, 0.7, 24.0)
+
+
+## Feet in the trap's own metres, and where its slope is under them (the slide's surface: 0 at z +5, 10 at z -5).
+static func fold_slope_y(z: float) -> float:
+	return 5.0 - clampf(z, -5.0, 5.0)
+
+
+## Are feet at local `q` on the iron steps?
+static func on_ash_fold(q: Vector3) -> bool:
+	return absf(q.x) < FOLD_HALF_W and q.z > -5.3 and q.z < 5.0 and absf(q.y - fold_slope_y(q.z)) < 0.9
+
+
+## Can the steps fold again (up and rested)?
+func fold_ready(th: Dictionary) -> bool:
+	return _clock - float(th.fold_t) > FOLD_WAIT + FOLD_TIME + FOLD_HOLD + FOLD_RISE + FOLD_REST
+
+
+## How flat the steps are (0 steps, 1 a slide), `e` seconds after they were set off.
+static func fold_down(e: float) -> float:
+	if e < FOLD_WAIT:
+		return 0.0
+	e -= FOLD_WAIT
+	if e < FOLD_TIME:
+		return pow(e / FOLD_TIME, 2.0)
+	e -= FOLD_TIME
+	if e < FOLD_HOLD:
+		return 1.0
+	e -= FOLD_HOLD
+	if e < FOLD_RISE:
+		return 1.0 - e / FOLD_RISE
+	return 0.0
+
+
+## Host: halfway up, the steps fold; while they lie flat everyone on them slides down (hurt once a fold).
+func _check_ash_fold(auth: GameAuthority, id: int, th: Dictionary, pid: int, p: Vector3) -> void:
+	var q := (th.xform as Transform3D).affine_inverse() * p
+	if not on_ash_fold(q):
+		return
+	if fold_ready(th):
+		if q.z > -2.5 and q.z < 1.5:
+			print("MINE: player %d stepped on the Ash Stair's iron steps" % pid)
+			_ev_ash_fold.rpc(id)
+		return
+	if fold_down(_clock - float(th.fold_t)) < 0.5 or int((th.slid as Dictionary).get(pid, 0)) == int(th.folds):
+		return
+	(th.slid as Dictionary)[pid] = int(th.folds)
+	print("MINE: player %d slides down the folded Ash Stair" % pid)
+	auth.hurt(pid, ASH_DAMAGE)
+	auth.tell(pid, "The iron steps fold flat! You slide down!")
+	var xf := th.xform as Transform3D
+	var x := clampf(q.x, -FOLD_HALF_W + 0.2, FOLD_HALF_W - 0.2)
+	var a := xf * Vector3(x, fold_slope_y(q.z) + 0.02, clampf(q.z, -5.0, 5.0))
+	var b := xf * Vector3(x, 0.25, 5.8)
+	_ev_ramp_slide.rpc(pid, a, b)
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_ramp_slide(peer: int, a: Vector3, b: Vector3) -> void:
+	var auth := GameAuthority.instance
+	if auth == null or peer != auth.local_peer_id():
+		return
+	var me := auth.get_player(peer)
+	if me and me.node and me.node.has_method("slide_down"):
+		me.node.slide_down(a, b, true)
+
+
+## Everyone: each step tips round its hinge (its back top edge), front down, until it lies on the slope.
+func _move_ash_fold(th: Dictionary) -> void:
+	var e := _clock - float(th.fold_t)
+	var down := fold_down(e)
+	var shake := deg_to_rad(1.5) * sin(e * 70.0) if e < FOLD_WAIT else 0.0  # (they rattle while they crunch)
+	if down == 0.0 and shake == 0.0 and bool(th.get("fold_still", false)):
+		return
+	th.fold_still = down == 0.0 and shake == 0.0
+	var r := Basis(Vector3.RIGHT, deg_to_rad(45.0) * down + shake)
+	for i in FOLD_STEPS:
+		var tr := (th.treads as Array)[i] as Node3D
+		if tr == null:
+			continue
+		var pivot := Vector3(0, 0.5 * (i + 1), 4.5 - 0.5 * i)
+		tr.transform = Transform3D(r, pivot - r * pivot) * (th.tread_rest[i] as Transform3D)
+	if down > 0.95 and int(th.get("clank", 0)) != int(th.folds):
+		th.clank = int(th.folds)
+		var at := (th.xform as Transform3D) * Vector3(0, 3.0, 2.0)
+		Sfx.play("shell_clank", at, 6.0, 0.7, 30.0)
 
 
 ## The rope lift: is it up (or on its way up)?

@@ -142,6 +142,10 @@ As the Nov 20 draft: side chests (Rusty Scrap, gold, Bandages or Metal Bolts, so
    folds into a slide.** Halfway up, the steps of one half (2 m wide) fold flat with a crunch and you slide back to the
    bottom (a little damage); the other half is safe; the steps fold back up after a few seconds. Needs its own model
    (hand-built, workbench style) and a new MineTraps kind.
+   **Done Dec 4:** (a) the Gantry Pit (space `gantry_pit`, x 88-96, z 32-38, floor at crown - 3 m) with a ladder on its
+   west wall instead of a stair; 4 push walls on its edges (north, east, south). (b) MineTraps kind `ash_fold`
+   (`trap_ash_fold.glb`: 20 hinged iron treads on the east half, x 96-98): the middle of the stair sets it off, the
+   treads fold flat in 0.2 s, you take 6 damage and slide down (`Dwarf.slide_down` ramp mode), up again after 4 s.
 3. **The Iron King as the real boss** in the Throne Hall (F981: phases, hits, fire rings, fade-and-rush, co-op health),
    his throne, the Heartstone drop, and the treasury portcullis lifting when he falls.
 4. **The two King's Captains**: their own look (bigger, a captain's crest or cloak) and one special move each (ask the owner).

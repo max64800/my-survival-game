@@ -16,6 +16,12 @@
 #                        iron plate at its front end. Two iron posts behind the hinge, a chain from each post's top to
 #                        the deck's front corners (the game swings the deck down round x and re-aims the chains).
 #                        Parts: "deck", "frame" (posts, hinge pins), "chain_l", "chain_r"
+#   trap_ash_fold        the Ash Stair's east half (F988 step 2, owner Dec 4: "folds into a slide"): 20 iron steps (0.5 m
+#                        up, 0.5 m deep) from z +5 (y 0) up to z -5 (y 10), each a riveted plate hinged at its back top
+#                        edge, ash lying on them; a sloped iron bed under them between two side beams. The game tips every
+#                        step 45 degrees round its hinge (front down): they lie flat on the bed, a slide. 1.68 m wide.
+#                        Parts: "ramp" (bed, beams, hinge pins), "tread_00".."tread_19" (step i: top at 0.5 (i + 1),
+#                        hinge at z = 4.5 - 0.5 i)
 import math
 import sys
 from pathlib import Path
@@ -30,6 +36,7 @@ import kit_zone1 as K  # noqa: E402
 import shack_v2 as S  # noqa: E402
 import dungeon_rootwood as R  # noqa: E402  (meshes, save_parts, pictures; same OUT/ONLY/GREY)
 import dungeon_forge_traps as F  # noqa: E402  (iron, rivet, chain_line)
+import dungeon_junk as DJ  # noqa: E402  (ASH: the ash painting)
 
 J, T = K.J, K.T
 meshes = R.meshes
@@ -187,8 +194,64 @@ def trap_chain_drop():
 	return parts
 
 
+FOLD_N, FOLD_HALF = 20, 0.74   # the steps; a step's half width (the beams' inner faces at +-0.76)
+SQ2 = math.sqrt(2.0)
+
+
+def _slope_box(z0, z1, off, thick, x, w, m):
+	"""A box lying along the stair's slope (y = 5 - z) from z0 to z1 (z0 < z1): its middle `off` m (straight out from
+	the slope, up = +) off the line, `thick` thick that way, w wide (x)."""
+	zc = (z0 + z1) / 2
+	c = (x, 5.0 - zc + off * SQ2, zc)
+	return K.blk(c, (w, thick, (z1 - z0) * SQ2), m, bevel=0.012, rx=45.0)
+
+
+def trap_ash_fold():
+	ash = DJ.ASH
+	r0 = meshes()
+	# the bed: dark iron 13 cm under the slope (a folded step's 12 cm plate lies on it with 1 cm to spare), ash drifts on it
+	_slope_box(-5.0, 4.72, -0.21, 0.16, 0.0, 2 * 0.81, T("iron", "dark"))
+	for k in range(7):
+		z = -4.2 + k * 1.35 + J(0.15)
+		x = K.rng.uniform(-0.45, 0.45)
+		o = K.blk((x, 5.0 - z - 0.13 * SQ2 + 0.012 * SQ2, z), (K.rng.uniform(0.3, 0.6), 0.02, K.rng.uniform(0.3, 0.5)), ash(),
+			bevel=0.006, rx=45.0, ry=J(10.0))
+		o["role"] = "ash"
+	# the two side beams: a hand over the steps' noses, riveted plates along them
+	for sx in (-1, 1):
+		x = sx * 0.80
+		_slope_box(-5.0, 4.72, 0.141, 0.78, x, 0.08, T("iron", "a"))
+		for k in range(9):
+			z = -4.4 + k * 1.1
+			rivet((x + sx * 0.042, 5.0 - z + 0.45, z), 0.022)
+			rivet((x + sx * 0.042, 5.0 - z - 0.1, z), 0.022)
+	# the hinge pins: from each beam into each step's back edge (1 cm off it)
+	for i in range(FOLD_N):
+		zb, top = 4.5 - 0.5 * i, 0.5 * (i + 1)
+		for sx in (-1, 1):
+			kit.cylinder(0.03, 0.06, K.G((sx * (FOLD_HALF + 0.035), top - 0.06, zb + 0.03)), T("iron", "b"), rot=(0, 90, 0), verts=8)
+	parts = {"ramp": meshes() - r0}
+	# the steps: riveted plates, three grip bars across, ash on most of them
+	for i in range(FOLD_N):
+		t0 = meshes()
+		zb, top = 4.5 - 0.5 * i, 0.5 * (i + 1)
+		D = 0.69
+		iron((J(0.004), top - 0.06, zb + D / 2), (2 * FOLD_HALF, 0.12, D), "a" if i % 3 else "b", bevel=0.012)
+		for k in (0.16, 0.35, 0.54):
+			iron((0, top + 0.009, zb + k), (2 * FOLD_HALF - 0.2, 0.02, 0.05), "dark", bevel=0.004)
+		for a in (-1, 1):
+			for b in (0.07, D - 0.07):
+				rivet((a * (FOLD_HALF - 0.07), top + 0.004, zb + b), 0.018)
+		if i % 4 != 3:
+			o = K.blk((K.rng.uniform(-0.4, 0.4), top + 0.026, zb + K.rng.uniform(0.25, 0.45)),
+				(K.rng.uniform(0.35, 0.7), 0.018, K.rng.uniform(0.18, 0.3)), ash(), bevel=0.006, ry=J(14.0))
+			o["role"] = "ash"
+		parts["tread_%02d" % i] = meshes() - t0
+	return parts
+
+
 BUILDS = {"cinder_girder": cinder_girder, "mould_lid": mould_lid, "mould_lid_cracked": mould_lid_cracked,
-	"trap_chain_drop": trap_chain_drop}
+	"trap_chain_drop": trap_chain_drop, "trap_ash_fold": trap_ash_fold}
 
 if __name__ == "__main__":
 	for name, fn in BUILDS.items():

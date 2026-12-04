@@ -698,6 +698,16 @@ static func _add_boxes(body: StaticBody3D, model: String, t: Transform3D, whole:
 		cs.set_meta("surface", "stone")
 		body.add_child(cs)
 		return
+	if model == "dungeon/trap_ash_fold.glb":
+		# Cinderhold's folding iron steps (MineTraps "ash_fold"): one slanted slab (10 m up over 10 m, the full 2 m
+		# half), folded or not; the steps only move for the look. The same slope as the brick half's beside it (no lip:
+		# a step up between the two halves pushed a climbing guard off them).
+		var fs := CollisionShape3D.new()
+		fs.shape = PieceNode.stairs_slope(Vector3(2.0, 10.0, 10.0), false)
+		fs.transform = Transform3D(t.basis.orthonormalized(), t.origin)
+		fs.set_meta("surface", "metal")
+		body.add_child(fs)
+		return
 	var boxes: Array = BOXES.get(model, [[whole.get_center(), whole.size]])
 	for bx in boxes:
 		var cs := CollisionShape3D.new()

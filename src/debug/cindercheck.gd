@@ -2,7 +2,8 @@ extends Node
 ## Robot (F988, Dec 4): Cinderhold Foundry's three star traps in the real game. In Dungeon 12's test world the dwarf
 ## stands by each trap (a work light over him) and it is set off: the swinging crucibles on the First Bridge, a cracked
 ## mould lid splitting on the Casting Floor, the dropping chain bridge (before, falling, hanging, back up). A picture
-## at each step, then it quits.
+## at each step, then it quits. Then the two small traps (Dec 4): the Gantry Pit's push walls and the Ash Stair's
+## folding iron steps (`smallonly`: only these two).
 ## Run: godot --audio-driver Dummy --path . -- cindercheck dungeon12 claude=cinderhold_traps cindershots=<folder>
 ## (not shots=: that makes the dungeon test start take its own pictures and turn the dwarf meanwhile)
 
@@ -79,6 +80,10 @@ func _run() -> void:
 		await _lid(db, d)
 		get_tree().quit()
 		return
+	if "smallonly" in OS.get_cmdline_user_args():
+		await _small_traps(db, d)
+		get_tree().quit()
+		return
 	# 1. The swinging crucibles on the First Bridge (x 80, from z 40 to 52, crucible level), seen from the Chasm Ledge.
 	await _stand(d, Vector3(80.0, 10.3, 53.0), Vector3(80.0, 12.0, 44.0))
 	await _shot("1_crucibles_a")
@@ -101,7 +106,37 @@ func _run() -> void:
 		await _shot("3_deck_rising")
 		await _wait(2.5)
 		await _shot("3_deck_back_up")
+	await _small_traps(db, d)
 	get_tree().quit()
+
+
+## The two small traps: 4. the Gantry Pit (3 m down in the Upper Gantry) and a push wall firing at it; 5. the Ash
+## Stair's iron half folding flat and back up.
+func _small_traps(db: DungeonBuild, d: Dictionary) -> void:
+	await _stand(d, Vector3(97.0, 20.3, 31.0), Vector3(91.0, 17.5, 36.0))
+	await _shot("4_pit")
+	var push := _thing(db, d, "trap_push_wall_brick.glb", Vector3(95.0, 20.0, 30.0))
+	await _stand(d, Vector3(84.5, 20.3, 38.5), Vector3(95.0, 20.5, 31.0))
+	await _shot("4_push_ready")
+	if push >= 0:
+		db.mine._ev_push.rpc(push)
+		await _wait(0.9)
+		await _shot("4_push_out")
+	await _stand(d, Vector3(94.5, 17.3, 36.5), Vector3(88.3, 18.8, 35.0))
+	await _shot("4_pit_ladder")
+	var fold := _thing(db, d, "trap_ash_fold.glb", Vector3(97.0, 5.0, 63.0))
+	await _stand(d, Vector3(95.0, 0.3, 69.5), Vector3(97.0, 4.0, 63.0))
+	await _shot("5_ash_steps")
+	if fold >= 0:
+		db.mine._ev_ash_fold.rpc(fold)
+		await _wait(0.2)
+		await _shot("5_ash_crunch")
+		await _wait(0.6)
+		await _shot("5_ash_folded")
+		await _stand(d, Vector3(95.0, 10.3, 56.5), Vector3(97.0, 5.0, 63.0))
+		await _shot("5_ash_folded_from_top")
+		await _wait(4.0)
+		await _shot("5_ash_back_up")
 
 
 func _stand(d: Dictionary, at: Vector3, look_at: Vector3) -> void:

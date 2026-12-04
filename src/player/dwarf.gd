@@ -1113,8 +1113,10 @@ const SLIDE_SPEED_UP := 4.0
 const SLIDE_SAG := 0.25
 
 
-func slide_down(a: Vector3, b: Vector3) -> void:
-	_slide = {a = a, b = b, t = 0.0, speed = 1.5, length = maxf(a.distance_to(b), 0.1)}
+## `ramp` (Cinderhold's folding Ash Stair, F988): a and b are where the feet are, no rope: you slide on your feet
+## down the folded steps, faster from the start.
+func slide_down(a: Vector3, b: Vector3, ramp := false) -> void:
+	_slide = {a = a, b = b, t = 0.0, speed = 4.0 if ramp else 1.5, length = maxf(a.distance_to(b), 0.1), ramp = ramp}
 	velocity = Vector3.ZERO
 	_shove = Vector3.ZERO
 
@@ -1129,12 +1131,16 @@ func _slide_step(delta: float) -> void:
 	_slide.speed = minf(float(_slide.speed) + SLIDE_SPEED_UP * delta, SLIDE_TOP_SPEED)
 	var t := minf(float(_slide.t) + float(_slide.speed) * delta / float(_slide.length), 1.0)
 	_slide.t = t
-	var hands := a.lerp(b, t) - Vector3.UP * SLIDE_SAG * 4.0 * t * (1.0 - t)
-	global_position = hands - Vector3.UP * lerpf(1.75, 1.45, t)  # (feet just over the ground at the end)
+	var ramp := bool(_slide.get("ramp", false))
+	if ramp:
+		global_position = a.lerp(b, t)
+	else:
+		var hands := a.lerp(b, t) - Vector3.UP * SLIDE_SAG * 4.0 * t * (1.0 - t)
+		global_position = hands - Vector3.UP * lerpf(1.75, 1.45, t)  # (feet just over the ground at the end)
 	var flat := (b - a) * Vector3(1, 0, 1)
 	if flat.length() > 0.01:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-flat.x, -flat.z), minf(1.0, delta * 10.0))
-	model.set_climbing(true, delta)  # (hands up on the rope)
+	model.set_climbing(not ramp, delta)  # (hands up on the rope)
 	model.set_motion(0.0, false, false)
 	if t >= 1.0:
 		_slide = {}
