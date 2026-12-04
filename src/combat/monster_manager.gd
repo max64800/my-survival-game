@@ -1214,8 +1214,51 @@ func _ev_tell(uid: int, target: int, tell: float, dmg: float, reach: float, crus
 	if splash > 0.0:  # the Smeltwarden's Ladle Splash (F984): the blow below, then burning puddles where it lands
 		get_tree().create_timer(maxf(0.01, tell), false, true).timeout.connect(ladle_splash.bind(uid, attack_name, target))
 	if target == auth.local_peer_id() and dmg > 0.0:
-		_incoming.append({uid = uid, at = _clock + tell, damage = dmg, reach = reach, crushing = crushing, kd = kd, name = attack_name, buildup = buildup, charge = charge,
-			shield_stops = shield_stops, knock = knock, run_from = _clock + tell * (1.0 - Monster.CHARGE_RUN_PART)})
+		var h := {uid = uid, at = _clock + tell, damage = dmg, reach = reach, crushing = crushing, kd = kd, name = attack_name, buildup = buildup, charge = charge,
+			shield_stops = shield_stops, knock = knock, run_from = _clock + tell * (1.0 - Monster.CHARGE_RUN_PART)}
+		var from := sweep_start(m, attack_name, tell, again)
+		if from >= 0.0:
+			h.sweep_from = _clock + from
+			h.at = _clock + tell + SWEEP_PAST
+		_incoming.append(h)
+
+
+## F683/F685 (owner, Nov 22: "the Foreman's spin hits me when the pickaxe isn't touching me"): a spin (the Pick Whirl
+## and every other 2H_Melee_Attack_Spin) is judged by its real weapon. Each turn's blow lands on the first frame the
+## weapon's hit box touches our dwarf's hurt bubbles while it sweeps round; a turn it never touches misses. One spot
+## for all computers: each judges its own dwarf against its own copy of the swing (like the Iron King's blows).
+const SWEEP_PAST := 0.08  ## s after a turn's end its weapon still counts (the next turn takes over then)
+const SWEEP_GAP := 0.4  ## s: a spin can't hit the same dwarf twice this close together (two turns overlapping)
+const SWEEP_PARTS := ["weapon", "charge"]  ## the pick, axe or hammer head; a sweeping shield
+var _swept_at := {}  ## uid -> our clock when its spin last hit our dwarf
+
+
+## Seconds from now the weapon starts sweeping round for this blow, or -1 when it isn't judged by its weapon (not a
+## spin, or no hit box on the weapon: the old reach check then). The first turn sweeps only the last part of its
+## wind-up (from CreatureRig.WHIRL.x to the impact); a follow turn sweeps the whole time.
+static func sweep_start(m: Monster, attack_name: String, tell: float, again: bool) -> float:
+	if m == null or m.hit_shapes == null or not String(attack_named(m, attack_name).get("anim", "")).contains("Spin"):
+		return -1.0
+	var has_weapon := false
+	for part: String in SWEEP_PARTS:
+		has_weapon = has_weapon or m.hit_shapes.get_part(part) != null
+	if not has_weapon:
+		return -1.0
+	if again:
+		return 0.0
+	var impact := float(CreatureRig.IMPACT.get("2H_Melee_Attack_Spin", 0.8))
+	return maxf(0.0, tell * CreatureRig.WHIRL.x / impact)
+
+
+## Does monster `m`'s weapon touch our dwarf's hurt bubbles right now?
+func weapon_touches(m: Monster, dwarf: Node3D) -> bool:
+	var model = dwarf.get("model") if dwarf else null
+	var mine: HitShapes = model.get("hit_shapes") if model != null else null
+	if m == null or m.hit_shapes == null or mine == null:
+		return false
+	m.hit_shapes.sync()
+	mine.sync()
+	return m.hit_shapes.touches(SWEEP_PARTS, mine)
 
 
 # ================================================================== spore clouds
@@ -1332,13 +1375,25 @@ func _judge_incoming() -> void:
 		return
 	var still: Array[Dictionary] = []
 	for hit in _incoming:
-		if hit.at > _clock and not _charge_ran_into(hit, me.node):
+		var touched := false
+		if hit.has("sweep_from"):  # a spin: it lands when the weapon really passes through you (F683/F685)
+			if _clock < float(hit.sweep_from):
+				still.append(hit)
+				continue
+			touched = _clock - float(_swept_at.get(hit.uid, -INF)) > SWEEP_GAP and weapon_touches(monsters.get(hit.uid), me.node)
+			if not touched and hit.at > _clock:
+				still.append(hit)
+				continue
+			if touched:
+				_swept_at[hit.uid] = _clock
+		elif hit.at > _clock and not _charge_ran_into(hit, me.node):
 			still.append(hit)
 			continue
 		var m: Monster = monsters.get(hit.uid)
 		var dwarf := me.node
 		var result := {result = "miss", damage = 0.0, stun = 0.0}
-		if m and (hit.get("ranged", false) or (m.is_alive() and not m.stun.is_stunned() and _in_reach(m, dwarf, hit.reach))):  # (a bolt already reached you)
+		var near := touched if hit.has("sweep_from") else (m != null and _in_reach(m, dwarf, hit.reach))
+		if m and (hit.get("ranged", false) or (m.is_alive() and not m.stun.is_stunned() and near)):  # (a bolt already reached you)
 			if dwarf.has_method("is_invulnerable") and dwarf.is_invulnerable():
 				result = {result = "dodge", damage = 0.0, stun = 0.0}
 			else:

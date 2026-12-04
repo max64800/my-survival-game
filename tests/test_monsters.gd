@@ -26,6 +26,13 @@ class FakeDwarf extends Node3D:
 	func knock_down() -> void:
 		knocked = true
 
+	var model: Node3D  ## (spin tests: holds `hit_shapes`, the dwarf's hurt bubbles)
+
+
+## A stand-in dwarf look: only its hurt bubbles.
+class FakeModel extends Node3D:
+	var hit_shapes: HitShapes
+
 
 func _setup() -> void:
 	var root := Node3D.new()
@@ -1683,3 +1690,47 @@ func _block(size: Vector3, at: Vector3) -> StaticBody3D:
 	world.add_child(b)
 	b.global_position = at
 	return b
+
+## F683/F685 (owner, Nov 22: "the spin hits me even when the pickaxe isn't touching me"): the Foreman's Pick Whirl
+## lands only when his pick's real hit box touches you. Standing well within his old reach, but where the pick never
+## passes, it misses; on the frame the pick is in your body it hits.
+func test_the_pick_whirl_hits_only_where_the_pick_passes() -> void:
+	await _setup()
+	var m := _spawn("foreman", Vector3(1.5, 0, 0))
+	for i in 30:
+		await tree.process_frame
+	var mgr := auth.monsters
+	check(m.hit_shapes != null and m.hit_shapes.get_part("weapon") != null, "the Foreman's pick has its hit box")
+	if m.hit_shapes == null or m.hit_shapes.get_part("weapon") == null:
+		_teardown()
+		return
+	var fake := player as FakeDwarf
+	var look := FakeModel.new()
+	fake.model = look
+	fake.add_child(look)
+	var mine := HitShapes.new()
+	look.hit_shapes = mine
+	look.add_child(mine)
+	var body := mine._new_part("body", true)
+	var ball := SphereShape3D.new()
+	ball.radius = 0.3
+	body.shape.shape = ball
+	body.area.global_transform = Transform3D(Basis(), m.global_position + Vector3(0, 30, 0))  # (nowhere near the pick)
+	check(MonsterManager.sweep_start(m, "Pick Whirl", 0.9, true) == 0.0, "a follow turn sweeps from its start")
+	check(MonsterManager.sweep_start(m, "Pick Crack", 0.9, false) < 0.0, "his chop keeps the old reach check")
+	mgr._ev_tell(m.uid, 1, 0.97, 12.0, 1.8, true, false, "Pick Whirl")
+	check(mgr._incoming.size() == 1 and mgr._incoming[0].has("sweep_from"), "the whirl waits for the pick")
+	mgr._clock = mgr._incoming[0].at + 0.01
+	mgr._judge_incoming()
+	check_eq(ps.vitals.health, 100.0, "in reach, but the pick never touched you: no hit")
+	check(mgr._incoming.is_empty(), "that turn is over")
+	mgr._ev_tell(m.uid, 1, 0.9, 12.0, 1.8, true, false, "Pick Whirl", {}, false, false, 1.5, 0.0, 0.0, 0.0, 0.0, 0.0, true)
+	mgr._clock = mgr._incoming[0].sweep_from + 0.05
+	mgr._judge_incoming()
+	check_eq(ps.vitals.health, 100.0, "still clear of the pick: nothing yet")
+	m.hit_shapes.sync()
+	body.area.global_transform = Transform3D(Basis(), m.hit_shapes.get_part("weapon").area.global_position)
+	mgr._judge_incoming()
+	check_eq(ps.vitals.health, 88.0, "the pick passes through you: 12 damage, at once")
+	check(mgr._incoming.is_empty(), "and only once")
+	_teardown()
