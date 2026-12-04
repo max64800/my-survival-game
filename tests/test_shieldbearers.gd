@@ -207,6 +207,13 @@ func test_a_skeleton_follows_you_up_the_back_stair() -> void:
 	await _follows("lost_miner", Vector3(20.0, DungeonMap.CELLAR, 6.0), "back_foot", Vector3(20.0, 0.3, 19.0))
 
 
+## F979 (Claude noticed, owner OK'd, Nov 28): you stand off to one side of the stair's top (in a corner of the
+## Training Yard, not in line with the stair). A skeleton used to walk straight at you into the wall beside the
+## opening; now it goes up the stair and through the opening first, then turns to you.
+func test_a_skeleton_finds_the_stair_when_you_stand_to_one_side() -> void:
+	await _follows("lost_miner", Vector3(44.0, DungeonMap.CELLAR, 16.0), "cellar_foot", Vector3(32.0, 0.3, 24.5))
+
+
 func _all(db: DungeonBuild, kind: String) -> Array:
 	return db.things.keys().filter(func(id): return db.things[id].kind == kind)
 
