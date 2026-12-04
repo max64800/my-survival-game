@@ -20903,3 +20903,23 @@ Logged in CREDITS.md (the font licence allows changed copies; Cinzel has no rese
 - **Commit:** monster_manager.gd had another chat's unsaved change in it, so only this chat's two lines went in
   (through a private index).
 - Waiting for the owner's play test.
+
+
+## Dec 4: Clearer windows (F868)
+
+- **What we did:** the owner's Nov 25 note "windows much more see-through, you can't see outside at all".
+  Made a photo robot (`buildcheck part=windows`): a Small Window in wood, stone, brick and copper, each with a
+  bright coloured block behind it, photographed close up.
+- **Found:** wood, stone and copper windows are open holes already (the blocks show clearly). The brick windows
+  (also every brick ruin) had leaded glass tinted green and only 55% see-through, plus the dark diamond lattice:
+  that's what hid the outside.
+- **Fix:** `PieceNode.clear_glass` swaps every pane (a material named "glass") for clear, pale glass (86%
+  see-through, a soft shine, seen from both sides) when the model loads, so no model had to be remade and houses
+  and ruins both change. The Blender script (`hearthbrick_v2.py` glass_m) now makes the same glass for future
+  exports. Test: `test_clear_windows`.
+- **Hurdle:** in the first close-up photos the dwarf's back hid most of each window; the robot now hides him for
+  those shots. The first background run was cut off when the session ended; checked it had finished and left no
+  Godot running before going on.
+- **Hurdle:** in the first wide photo the coloured blocks seemed to sit beside the windows, not behind them. It
+  was just perspective (blocks 3 m further back); moved them closer.
+- **Open question for the owner:** if wood windows still feel closed in, the fix is bigger openings (a model round).
