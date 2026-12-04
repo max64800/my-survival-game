@@ -389,20 +389,17 @@ func _ready() -> void:
 	match mode:
 		"menu":
 			_show_menu()
-		# F1145: also these starts work out the cave, crystals and roots on a helper thread first (the screen kept
-		# drawing; before, the robot's start froze for 207 s in one frame on a busy PC).
 		"solo":
-			_with_loading(func(): start_game(seed), _plan_ahead_seed(seed), _new_layout)
+			start_game(seed)
 		"continue":
 			var data := SaveGame.newest()
 			if data.is_empty():
-				_with_loading(func(): start_game(seed), _plan_ahead_seed(seed), _new_layout)
-			else:
-				_with_loading(func(): start_game(data.seed, {}, data), int(data.seed), int(data.get("layout", 1)))
-		"host":
-			_with_loading(func():
 				start_game(seed)
-				session.host_direct(port), _plan_ahead_seed(seed), _new_layout)
+			else:
+				start_game(data.seed, {}, data)
+		"host":
+			start_game(seed)
+			session.host_direct(port)
 		"join":
 			_show_menu()
 			_menu.call("set_status", "Connecting to %s…" % address)
@@ -538,12 +535,12 @@ func _show_menu() -> void:
 		_close_menu()
 		_with_loading(func():
 			start_game(data.seed, {}, data)
-			session.host_direct(), int(data.seed), int(data.get("layout", 1))))  # (F1145: planned on a helper thread too)
+			session.host_direct()))
 	_menu.connect("host_direct", func(s: int, wname: String):
 		_close_menu()
 		_with_loading(func():
 			_new_world(s, wname)
-			session.host_direct(), s if s > 0 else seed, _new_layout))  # (F1145: planned on a helper thread too)
+			session.host_direct()))
 	_menu.connect("quit_game", func(): get_tree().quit())
 	_menu.connect("join_direct", func(addr: String):
 		_menu.call("set_status", "Connecting to %s…" % addr)
@@ -578,14 +575,8 @@ func _with_loading(job: Callable, seed_hint := 0, layout_hint := 0) -> void:
 	layer.queue_free()
 
 
-## F1145: the seed to plan ahead on the helper thread for a start without a save, or 0 = nothing to plan
-## (the dungeon and ruin test worlds place no crystals or plants).
-func _plan_ahead_seed(sd: int) -> int:
-	return 0 if dungeon_test or ruin_test != "" else sd
-
-
-## (helper thread) The slow planning for world `sd`, saved where start_game looks for it. (Static: a test times it.)
-static func _prefetch(sd: int, layout: int) -> void:
+## (helper thread) The slow planning for world `sd`, saved where start_game looks for it.
+func _prefetch(sd: int, layout: int) -> void:
 	var key := "%d:%d" % [sd, layout]
 	if not World._planned.has(key):
 		World._planned[key] = CaveMaker.new(sd)
