@@ -709,7 +709,13 @@ func _show_detail(inv: Inventory) -> void:
 		_detail_needs.add_child(pic)
 		var n := UiKit.label(_detail_needs, "Fuel (coal)" if item == "fuel" else Items.display_name(item), 14, col)
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		UiKit.label(_detail_needs, "%d / %d" % [have, need], 14, col)
+		var c := UiKit.label(_detail_needs, "%d / %d" % [have, need], 14, col)
+		# F103 (owner, Dec 4): point at an ingredient to see where it comes from (no extra text on screen, F179)
+		var tip := "" if item == "fuel" else Recipes.where_from(item)
+		if tip != "":
+			for ctl: Control in [pic, n, c]:
+				ctl.tooltip_text = tip
+				ctl.mouse_filter = Control.MOUSE_FILTER_STOP
 	_food_lines(r.output)
 	var chain := chain_lines(_picked, inv)
 	for line in chain:

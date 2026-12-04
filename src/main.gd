@@ -155,8 +155,8 @@ func _ready() -> void:
 			_saving = false
 			if mode == "menu":
 				mode = "solo"
-		elif arg == "menucheck":  # photos of the bag, Workbench, chest and build menu (F187, F709)
-			debug_script = "res://src/debug/menucheck.gd"
+		elif arg == "menucheck" or arg == "guidecheck":  # photos of the bag, Workbench, chest and build menu (F187, F709)
+			debug_script = "res://src/debug/%s.gd" % arg  # (guidecheck: F103's goal line + ingredient hover note)
 			_saving = false
 			_monsters = false
 			if mode == "menu":

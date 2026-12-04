@@ -255,6 +255,13 @@ const GATHER := {
 	"beetle_meat": "hunt great rock beetles in the Fungal Jungle",
 	"chitin_plate": "hunt great rock beetles in the Fungal Jungle",
 	"spore_truffle": "pick spore truffles in the Fungal Jungle by hand",
+	"glowcap": "pick the glowing blue mushrooms on cave floors by hand",
+	"bellcap": "pick the pale blue bell mushrooms on cave floors by hand",
+	"ember_morel": "pick the glowing orange morels in the Fungal Jungle by hand",
+	"amberrock": "dig the amber-coloured rock bands in the Fungal Jungle",
+	"crystal_red": "beat an Ember-crested creature (red crystals grow on its back)",
+	"waterskin_dirty": "hold an empty Waterskin and look at a pool or a waterfall",
+	"water_bucket": "take it from a Drip Bucket once it has filled",
 }
 
 
@@ -266,6 +273,32 @@ static func how_to_get(item: String) -> String:
 		if LIST[id].output == item:
 			return "made by hand (Tab)" if LIST[id].station == HAND else "made at the %s" % Items.display_name(LIST[id].station)
 	return ""
+
+
+## F103 (owner, Dec 4: "nothing says the stone sword's rope comes from fiber"): the hover note on an ingredient in the
+## crafting window. Where it comes from, and for a made thing what goes in and where those come from (one step down):
+##   "Rope: make it by hand (Tab) from 3 Fiber.\nFiber: pull the green fiber tufts on cave floors by hand."
+## "" = nothing known (then no note).
+static func where_from(item: String) -> String:
+	if GATHER.has(item):
+		return "%s: %s." % [Items.display_name(item), GATHER[item]]
+	var made := ""
+	for id in LIST:
+		if LIST[id].output == item and not LIST[id].unlock is String:  # (a ruin/rune recipe isn't the everyday way)
+			made = id
+			break
+	if made == "":
+		return ""
+	var r: Dictionary = LIST[made]
+	var parts: Array = []
+	for x in r.inputs:
+		parts.append("%d %s" % [r.inputs[x], Items.display_name(x)])
+	var place := "by hand (Tab)" if r.station == HAND else "at the %s" % Items.display_name(r.station)
+	var lines: Array = ["%s: make it %s from %s." % [Items.display_name(item), place, ", ".join(parts)]]
+	for x in r.inputs:
+		if GATHER.has(x):
+			lines.append("%s: %s." % [Items.display_name(x), GATHER[x]])
+	return "\n".join(lines)
 
 
 ## What has to happen before a locked recipe shows ("" = it isn't locked).

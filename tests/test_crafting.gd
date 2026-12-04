@@ -168,3 +168,23 @@ func test_kitchen_levels() -> void:
 	check_eq(Station.on_fire_spot("cooking_pot", Vector3(2.5, 0, 0), [fire]), Vector3(2, Station.POT_HEIGHT, 0), "a pot aimed near a fire sits on top of it")
 	check_eq(Station.on_fire_spot("cooking_pot", Vector3(6, 0, 0), [fire]), Vector3.INF, "far from a fire: placed normally")
 	check_eq(Station.on_fire_spot("cooking_pot", Vector3(2.5, 0, 0), [fire, _fake("cooking_pot", Vector3(2, 0.35, 0))]), Vector3.INF, "one pot per fire")
+
+
+## F103 (owner, Dec 4): the stone sword's red "rope" says, on hover, that rope is made by hand from fiber, and where
+## fiber grows.
+func test_ingredient_hover_says_where_from() -> void:
+	var tip := Recipes.where_from("rope")
+	check(tip.contains("by hand") and tip.contains("Fiber"), "rope note: %s" % tip)
+	check(tip.contains("tufts"), "rope note doesn't say where fiber grows: %s" % tip)
+	# every ingredient of an everyday recipe has a note
+	var missing := {}
+	for id in Recipes.LIST:
+		var r: Dictionary = Recipes.LIST[id]
+		if r.unlock is String:
+			continue
+		for item in r.inputs:
+			if item in r.unlock:  # (the recipe only shows once you've held it: no note needed)
+				continue
+			if Recipes.where_from(item) == "":
+				missing[item] = id
+	check(missing.is_empty(), "no hover note for: %s" % [missing])
