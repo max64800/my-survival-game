@@ -10,6 +10,9 @@
 #   dried_head_col.jpg / dried_torso_col.jpg / dried_hand_l_col.jpg / dried_hand_r_col.jpg   our dwarf's own skin
 #       pictures, dried out: grey-brown leather, dark creases, fine cracks (same layout, so they fit his body)
 #   dried_skin_tile_col.png   a repeating patch of the same dry skin (for parts with no fitting picture)
+#   captain_red_cloak_col.png / captain_red_banner_col.png    the Crucible Captain's cloth (F988 step 4, Dec 4): the
+#       king's red kept deep and royal (less faded than a guard's), a little dirt
+#   captain_blue_cloak_col.png / captain_blue_banner_col.png  the Watch Captain's: the same weave dyed blue-black
 from pathlib import Path
 
 import numpy as np
@@ -139,4 +142,18 @@ sk = ramp(w1 * 0.7 + folds * 0.3, [(0, (0.10, 0.07, 0.05)), (0.5, (0.27, 0.20, 0
 cr = np.abs(noise(T, T, 40) - 0.5) < 0.014
 sk = sk * (1 - 0.6 * cr[..., None]) * (1 - 0.45 * (folds < 0.12)[..., None])
 save(sk, "dried_skin_tile_col.png")
+
+# ---------------------------------------------------------------- the two King's Captains' cloth (F988 step 4, owner Dec 4)
+# (made last, with their own random numbers, so the guards' pictures above stay exactly as they were)
+rng = np.random.default_rng(988)
+for src, kind in (("kingcloak_col.png", "cloak"), ("kingbanner_col.png", "banner")):
+	c = load(ARM / src)
+	h, w = c.shape[:2]
+	l = c.mean(2)
+	l = (l - np.percentile(l, 2)) / (np.percentile(l, 98) - np.percentile(l, 2) + 1e-6)
+	dirt = np.clip((noise(h, w, 7) - 0.45) / 0.4, 0, 1)[..., None] * 0.3
+	red = ramp(l, [(0, (0.12, 0.02, 0.02)), (0.55, (0.38, 0.06, 0.05)), (1, (0.62, 0.16, 0.10))])
+	save(red * (1 - dirt) + np.array([0.1, 0.06, 0.04]) * dirt, f"captain_red_{kind}_col.png")
+	blue = ramp(l, [(0, (0.025, 0.03, 0.05)), (0.55, (0.08, 0.11, 0.2)), (1, (0.2, 0.26, 0.4))])
+	save(blue * (1 - dirt) + np.array([0.06, 0.06, 0.06]) * dirt, f"captain_blue_{kind}_col.png")
 print("king's guard pictures ->", OUT.relative_to(ROOT))

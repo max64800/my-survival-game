@@ -70,6 +70,7 @@ var _move_t := 0.0  ## s until the next walking sound
 var _flinch := 0.0       ## only looks: a quick jolt back when hit
 var _was_wobbly := false  ## (host) wobbly last tick: when its meter drains below WOBBLY, everyone's sway stops
 var _charge_dir := Vector3.ZERO  ## straight_charge: the direction locked when the charge starts
+var _crashed := false  ## a wall_crash charge ran into a wall (the Crucible Captain): dazed when it ends
 var _alt := INF                  ## swoops: the height this flyer is heading for
 var _ceiling := INF              ## swoops: the rock above it (checked 4 times a second; F420)
 var _ceiling_check := 0.0
@@ -833,6 +834,8 @@ func think(delta: float, mgr: Node) -> void:
 				# The Barrow Keeper's combo (owner, Dec 1, F1017: "he just stands there and attacks"): he keeps stepping
 				# in after you between the swings, so backing off at a walk doesn't get you out of it.
 				var after := target.global_position - global_position
+					if _attack.get("wall_crash", false) and hit_wall_head_on(_charge_dir):
+						_crash_into_wall(mgr)
 				after.y = 0
 				_move(delta, after.normalized() if after.length() > STEP_IN_STOP else Vector3.ZERO, float(_attack.step_in))
 			elif not _attack.get("dive", false):
@@ -865,7 +868,7 @@ func think(delta: float, mgr: Node) -> void:
 						# After a charge it stands catching its breath: your chance to hit it (F111). It isn't dazed (no
 						# stars, no "Dazed!"): the old word here made it say dazed when it wasn't (owner F448).
 						_timer = maxf(_timer, CHARGE_DAZE)
-						if MonsterManager.is_charge(_attack) and data.get("straight_charge", false):
+						if MonsterManager.is_charge(_attack) and (data.get("straight_charge", false) or _crashed):
 							daze_after_charge(mgr)
 					_charge_dir = Vector3.ZERO
 					if _attack.get("dive", false):
@@ -1181,6 +1184,7 @@ func _drop_ahead(dir: Vector3) -> bool:
 	# Owner, Nov 25 (Quiet Barrows, F907: "they can't climb the stairs"): one ray fell through the seam where two floor
 	# slabs meet in a doorway, so the Barrow Warden saw a pit there and waited for good. A pit only if three rays a
 	# hand apart (across its way) all find nothing. (Dec 1, F1004: walking straight along a seam that runs ACROSS its
+	_crashed = false
 	# way, all three fell through it, so a Bearded Shade stood at the top of the Spiral Stair for good: two more rays,
 	# a hand ahead and behind.)
 	# Dec 2, F572 (5th time, "they don't go out of their room"): where FOUR floor tiles meet, the side rays fell
@@ -1774,7 +1778,7 @@ func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null, aga
 	if atk.has("warn_sound"):  # (it sat after the spit's return since Nov 17, so no monster warned: fixed Nov 30)
 		Sfx.play(atk.warn_sound, global_position, 0.0, _voice())
 	if atk.has("leap"):
-		_leap_look(seconds, float(atk.leap))  # the clue: he crouches, his hammer glows, then the high leap
+		_leap_look(seconds, float(atk.leap), float(atk.get("leap_high", LEAP_HIGH)))  # the clue: he crouches, his hammer glows, then the high leap
 	if atk.has("splash"):
 		_ladle_glow(seconds)  # the clue: the metal in his ladle glows brighter and brighter (MonsterManager.ladle_splash)
 	if atk.has("bolt"):
@@ -1902,7 +1906,7 @@ const LEAP_HIGH := 3.0  ## m: how high the Master of the Works flies in his Hamm
 
 ## Hammerfall's look on every computer (F984): the glow seam in his hammer burns brighter the whole wind-up, he sinks
 ## into a crouch, then his body flies up in a high arc and comes down at the end (MonsterManager.hammer_land).
-func _leap_look(seconds: float, fly: float) -> void:
+func _leap_look(seconds: float, fly: float, high: float = LEAP_HIGH) -> void:
 	_ladle_glow(seconds, "glow_hammer")
 	if model == null:
 		return
@@ -1913,7 +1917,7 @@ func _leap_look(seconds: float, fly: float) -> void:
 	t.tween_interval(crouch * 0.2)
 	t.tween_method(func(k: float) -> void:
 		if is_instance_valid(model):
-			model.position.y = y0 - 0.2 * (1.0 - k) + LEAP_HIGH * sin(PI * k), 0.0, 1.0, maxf(0.05, fly))
+			model.position.y = y0 - 0.2 * (1.0 - k) + high * sin(PI * k), 0.0, 1.0, maxf(0.05, fly))
 	t.tween_callback(func() -> void:
 		if is_instance_valid(model):
 			model.position.y = y0)
@@ -2290,6 +2294,30 @@ func _draw_trail(delta: float) -> void:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.vertex_color_use_as_albedo = true
+## Did the last move run into a wall nearly head-on (its push `dir` straight into the rock or a pillar, not along it)?
+func hit_wall_head_on(dir: Vector3) -> bool:
+	if not is_on_wall() or dir.length() < 0.1:
+		return false
+	var n := get_wall_normal() * Vector3(1, 0, 1)
+	return n.length() > 0.1 and n.normalized().dot(Vector3(dir.x, 0.0, dir.z).normalized()) < -WALL_CRASH_DOT
+
+
+const WALL_CRASH_DOT := 0.6  ## how head-on a charge must hit a wall to crash (1 = straight in)
+
+
+## Host: a wall_crash charge (the Crucible Captain, owner Dec 4) ran into a wall: it ends right there with a boom and a
+## burst of dust on every computer, and when it ends he is dazed (stars): your chance to hit him.
+func _crash_into_wall(mgr: Node) -> void:
+	if _crashed:
+		return
+	_crashed = true
+	_timer = 0.0
+	velocity.x = 0.0
+	velocity.z = 0.0
+	if mgr and mgr.has_method("wall_crash"):
+		mgr.wall_crash.rpc(uid, global_position + _charge_dir * float(data.get("size", 1.0)) * 0.5)
+
+
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		_streak.material_override = m

@@ -162,6 +162,9 @@ As the Nov 20 draft: side chests (Rusty Scrap, gold, Bandages or Metal Bolts, so
    crashes into the wall, dazed: your chance). The Watch Captain: a long dark blue-black cape + a helmet with two big
    iron horns sweeping back; special move **Leap Slam** (from far away he jumps high and lands axe-first where you
    stood, a shockwave knocks you down; his shadow grows on the floor first: roll away).
+   **Done Dec 4:** armour 5 and 6 (`kings_guard.py guard=5|6`, KingsGuard `look`), the Shield Charge (`wall_crash`:
+   Monster._crash_into_wall, MonsterManager.wall_crash, KingsGuardRig "charge"), the Leap Slam (the Hammerfall leap,
+   `leap_high` 2.2 m, no stones, 2 s stuck). Checks: tests/test_kings_captains.gd; robot pictures `cindercheck captainsonly`.
 5. **Still-burning royal look**: glowing moulds and channels, lit smelters and braziers, the King's banners, Guard
    statues in niches, junk on both sides (junk.py / decor.py).
 6. **Later (owner): the front door's key item** and where you find it; then real worlds (`since`) + the rock check

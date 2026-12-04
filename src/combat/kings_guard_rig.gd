@@ -14,6 +14,8 @@ var _blocks := false  ## guard 1: his shield up while he comes at you (front_shi
 var _wake := 0.0  ## s since he started waking (-1 = not waking)
 var _daze := 0.0  ## s until the dazed stagger plays again
 var _base_y := 0.0
+var _charging := 0.0  ## s his Shield Charge still runs (the Crucible Captain: shield up, leaning in, no swing)
+var _lean := 0.0
 var dust_puffs := 0  ## (the tests count them)
 const SLOW := 1.35  ## his swings run this much slower than the player's own (so you can see them coming)
 const SWORD_SLOW := 1.3  ## the sword guard's swings slower still (F1064, owner Dec 2: "way too fast")
@@ -46,6 +48,8 @@ func lower_shield(seconds: float) -> void:
 
 
 func shield_lowered() -> bool:
+	if _charging > 0.0:
+		return false  # (charging behind it: only a shield of your own stops him)
 	return not _blocks or _lowered > 0.0 or (_busy > 0.0 and _busy_kind == "attack")
 
 
@@ -87,6 +91,13 @@ func attack(clip: String, tell: float, _red := false, _again := false) -> void:
 	if dead or knocked_down or dm == null or dm.dwarf_rig == null:
 		return
 	if _busy_kind == "rise" and _busy > 0.0:
+		return
+	if clip == "charge":
+		# The Crucible Captain's Shield Charge (owner, Dec 4): no swing, he crouches behind his shield, then leans in and
+		# runs at you. Its warning is the red outline (only a shield stops it).
+		_charging = tell + 0.3
+		_busy = tell
+		_busy_kind = "attack"
 		return
 	var heavy := clip == "kg_heavy"
 	var step := 0 if heavy else clip.trim_prefix("kg_light_").to_int()
@@ -198,6 +209,9 @@ func step(delta: float, speed: float, run: float, alert: bool, frozen: bool) -> 
 		dm.react("stunned", Monster.RISE_TIME - SHUDDER)  # (his old joints work loose)
 		_wake = -1.0
 		return
+	_charging = maxf(0.0, _charging - delta)
+	_lean = move_toward(_lean, 1.0 if _charging > 0.0 else 0.0, delta * 4.0)
+	dm.rotation.x = -0.28 * _lean  # (leaning in behind his shield)
 	if knocked_down:
 		_daze -= delta
 		if _daze <= 0.0:
@@ -210,6 +224,8 @@ func step(delta: float, speed: float, run: float, alert: bool, frozen: bool) -> 
 	var s := speed if alert else minf(speed, 1.2)
 	if not KingsGuard.MOVES[guard].get("walks", true) and s > 0.3:
 		s = maxf(s, Dwarf.RUN_SPEED * 0.8)
+	if _charging > 0.0 and speed > 0.5:
+		s = maxf(s, Dwarf.RUN_SPEED)  # (his legs run flat out once the charge starts; crouched still before that)
 	dm.set_motion(s, true, false)
 	if _blocks:
 		dm.set_pose(alert and not shield_lowered(), false, true)

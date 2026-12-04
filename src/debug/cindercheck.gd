@@ -6,6 +6,7 @@ extends Node
 ## folding iron steps (`smallonly`: only these two).
 ## Run: godot --audio-driver Dummy --path . -- cindercheck dungeon12 claude=cinderhold_traps cindershots=<folder>
 ## `kingonly`: only the Iron King on his throne and his wake (step 3).
+## `captainsonly`: the two King's Captains (step 4): the Crucible Captain's Shield Charge, the Watch Captain's Leap Slam.
 ## (not shots=: that makes the dungeon test start take its own pictures and turn the dwarf meanwhile)
 
 var _main: Node
@@ -87,6 +88,11 @@ func _run() -> void:
 		return
 	if "kingonly" in OS.get_cmdline_user_args():
 		await _king(d)
+		get_tree().quit()
+		return
+	if "captainsonly" in OS.get_cmdline_user_args():
+		await _captain(d, "kings_captain_1", "Shield Charge", Vector3(40.0, 10.3, 36.5), Vector3(40.0, 11.0, 30.0), [0.3, 0.8, 1.15, 1.6, 2.4], "7_charge", true)
+		await _captain(d, "kings_captain_2", "Leap Slam", Vector3(74.0, 20.3, 26.5), Vector3(74.0, 21.0, 20.0), [0.4, 0.95, 1.2, 1.45, 1.7, 2.6], "8_leap")
 		get_tree().quit()
 		return
 	# 1. The swinging crucibles on the First Bridge (x 80, from z 40 to 52, crucible level), seen from the Chasm Ledge.
@@ -181,13 +187,62 @@ func _king(d: Dictionary) -> void:
 
 
 var _keep_king := false
+var _keep_kind := ""
+
+
+## Step 4 (Dec 4): a captain in his room: the dwarf stands at its edge (he wakes), then he does his special move at the
+## dwarf, a picture at each of `at` (s into the move). (Run with `captainsonly`.)
+func _captain(d: Dictionary, kind: String, move: String, stand: Vector3, room_mid: Vector3, at: Array, tag: String, sidestep := false) -> void:
+	_keep_kind = kind
+	var mgr: MonsterManager = _main.authority.monsters
+	await _stand(d, stand, room_mid)
+	var cap: Monster = null
+	for i in 40:  # (the room's creatures come as the dwarf arrives)
+		for m in mgr.monsters.values():
+			if is_instance_valid(m) and m.kind == kind:
+				cap = m
+		if cap != null:
+			break
+		await _wait(0.25)
+	if cap == null:
+		print("CINDERCHECK no ", kind)
+		return
+	var to := cap.global_position - _hold
+	_main.dwarf._yaw = atan2(-to.x, -to.z)
+	_main.dwarf.model.rotation.y = _main.dwarf._yaw
+	_main.dwarf._pitch = -0.15
+	await _shot(tag + "_0_statue")
+	await _wait(Monster.RISE_TIME + 0.3)  # (he wakes)
+	var atk: Dictionary = {}
+	for a: Dictionary in cap.data.attacks:
+		if a.name == move:
+			atk = a
+	cap.target_peer = _main.authority.local_peer_id()
+	cap.global_position = DungeonMap.to_world(d, room_mid - Vector3(0.0, 0.7, 0.0))  # (in the middle of his room)
+	cap.velocity = Vector3.ZERO
+	var dir := (_hold - cap.global_position) * Vector3(1, 0, 1)
+	cap.model.rotation.y = atan2(-dir.x, -dir.z)
+	await _wait(0.2)
+	print("CINDERCHECK %s %.1f m away, state %d" % [kind, dir.length(), cap.state])
+	cap._start_attack(atk, mgr)
+	var t := 0.0
+	for i in at.size():
+		if sidestep and t < 0.6 and float(at[i]) >= 0.6:
+			await _wait(0.6 - t)  # (his charge is locked on its line: the dwarf steps aside and he runs on into the wall)
+			t = 0.6
+			_hold += Vector3(-dir.z, 0.0, dir.x).normalized() * 2.5
+		await _wait(float(at[i]) - t)
+		t = float(at[i])
+		await _shot("%s_%d" % [tag, i + 1])
+	print("CINDERCHECK %s state %d after the move, crashed %s" % [kind, cap.state, cap._crashed])
+	_keep_kind = ""
 
 
 func _clear_creatures() -> void:
 	var mgr: MonsterManager = _main.authority.monsters
 	for uid in mgr.monsters.keys():
 		var m: Node3D = mgr.monsters[uid]
-		if is_instance_valid(m) and m.global_position.distance_to(_hold) < 40.0 and not (_keep_king and m.get("kind") == "iron_king"):
+		if is_instance_valid(m) and m.global_position.distance_to(_hold) < 40.0 and not (_keep_king and m.get("kind") == "iron_king") and m.get("kind") != _keep_kind:
 			mgr._ev_remove.rpc(uid)
 
 

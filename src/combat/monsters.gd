@@ -293,21 +293,31 @@ static var LIST := {
 	# Cinderhold Foundry (owner, Nov 30, F988). The two King's Captains: step 1 stand-ins = big King's Guards (1.3x) with
 	# the guards' normal moves (their own look and one special move each are build step 4). The Crucible Captain (shield +
 	# mace) holds the Foundry Key, the Watch Captain (great axe) the Crown Key: both open the Throne Door. Not bosses.
-	"kings_captain_1": {name = "The Crucible Captain", guard = 1, key = "key_foundry", hp = 360, front_shield = true, dungeon_only = true, rises = true, sleeps = true, rise_near = 10.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
+	"kings_captain_1": {name = "The Crucible Captain", guard = 1, look = 5, key = "key_foundry", hp = 360, front_shield = true, dungeon_only = true, rises = true, sleeps = true, rise_near = 10.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
 		size = 1.3, height = 1.9, armor = 35, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
 		fire = 0.5, frost = 0.5, poison = 0.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 70,
 		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.4,
 		drops = [["gold_coin", 6, 1.0]],
 		attacks = [{name = "Captain's Mace", anim = "kg_light_0", warn_sound = "warn_bones", tell = 0.8, damage = 14, type = "blunt", reach = 2.6, parry = "any", rest = 3.0,
 				follow = {anim = "kg_light_1", tell = 0.6, damage = 16, warn_sound = null}},
-			{name = "Captain's Smash", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.05, damage = 22, type = "blunt", reach = 2.8, parry = "any", knock = 3.0, rest = 6.0}]},
-	"kings_captain_2": {name = "The Watch Captain", guard = 3, key = "key_crown", hp = 380, dungeon_only = true, rises = true, sleeps = true, rise_near = 10.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
+			{name = "Captain's Smash", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.05, damage = 22, type = "blunt", reach = 2.8, parry = "any", knock = 3.0, rest = 6.0},
+			# His Shield Charge (owner, Dec 4): he crouches behind his shield and runs straight at you (only a shield stops
+			# it: the red outline). A hit knocks you flat; sidestep and he runs on, and if he hits a wall he crashes and is
+			# dazed (wall_crash: Monster._crash_into_wall): hit him then.
+			{name = "Shield Charge", anim = "charge", warn_sound = "beetle_rumble", tell = 1.2, damage = 20, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 9.0, parry = "shield",
+				knockdown = true, knock = 3.5, lunge = true, straight = true, lunge_reach = 3.0, wall_crash = true}]},
+	"kings_captain_2": {name = "The Watch Captain", guard = 3, look = 6, key = "key_crown", hp = 380, dungeon_only = true, rises = true, sleeps = true, rise_near = 10.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
 		size = 1.3, height = 1.9, armor = 30, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
 		fire = 0.5, frost = 0.5, poison = 0.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 70,
 		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.4,
 		drops = [["gold_coin", 6, 1.0]],
 		attacks = [{name = "Captain's Chop", anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.05, damage = 24, type = "slash", reach = 3.0, parry = "any", knock = 3.0, rest = 3.5},
-			{name = "Captain's Spin", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.15, damage = 20, type = "slash", reach = 3.1, parry = "any", rest = 6.0}]},
+			{name = "Captain's Spin", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.15, damage = 20, type = "slash", reach = 3.1, parry = "any", rest = 6.0},
+			# His Leap Slam (owner, Dec 4): from far off he crouches, jumps high and lands axe-first where you stood (the
+			# Master of the Works' Hammerfall leap: a dark shadow grows there first, roll away). The landing knocks you
+			# flat, a small shock ring rolls out (jump it), no falling stones, then he is stuck a moment: hit him.
+			{name = "Leap Slam", anim = "kg_light_0", warn_sound = "beetle_rumble", tell = 1.5, damage = 24, type = "slash", reach = 11.0, min_reach = 4.5, parry = "any",
+				knockdown = true, knock = 3.0, rest = 10.0, leap = 0.6, leap_high = 2.2, shock = 5.0, shock_damage = 8, shocks = 1, stones = 0, daze_after = 2.0}]},
 	# The Iron King (F981/F988 step 3, Dec 4): Cinderhold's boss in the Throne Hall. His own body (IronKing, 2.6 m) and
 	# fight brain (IronKingBrain: 3 phases, telegraphed blows, fire rings, Fade and Rush) on IronKingRig; the host's
 	# Monster runs the brain (Monster._king_think), every computer plays its move orders (MonsterManager._ev_king).

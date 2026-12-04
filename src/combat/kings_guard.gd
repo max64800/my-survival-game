@@ -52,7 +52,10 @@ const MOVES := {
 
 const COMBO_SKIP := 0.3  ## share of combo hit 2 skipped (its low wind-up through his body; the page's COMBO_SKIP_2)
 
-var guard := 1
+var guard := 1  ## his weapon and moves (ARMS, MOVES): 1-4
+## his armour file (PLATE): 1-4 = the guard's own, 5 = the Crucible Captain's (red cape, fan crest), 6 = the Watch
+## Captain's (blue-black cape, horns) (F988 step 4, owner Dec 4). Monsters.LIST "look", else his guard.
+var look := 1
 var dm: DwarfModel
 var cape: HairSwing  ## his cape's swing (round 8), for checks: cape.biggest_swing
 
@@ -71,14 +74,16 @@ static func build_model(kind: String, size: float) -> Node3D:
 	holder.set_meta("kings_guard_model", true)
 	holder.set_meta("eye_mat", StandardMaterial3D.new())
 	holder.scale = Vector3.ONE * size
-	var g := KingsGuard.new(Monsters.LIST.get(kind, {}).get("guard", 1))
+	var d: Dictionary = Monsters.LIST.get(kind, {})
+	var g := KingsGuard.new(d.get("guard", 1), d.get("look", 0))
 	holder.add_child(g)
 	return holder
 
 
-func _init(which := 1) -> void:
+func _init(which := 1, p_look := 0) -> void:
 	guard = clampi(which, 1, 4)
-	name = "KingsGuard%d" % guard
+	look = p_look if p_look in [5, 6] else guard
+	name = "KingsGuard%d" % look
 	dm = DwarfModel.new()
 	dm.name = "Guard"
 	add_child(dm)
@@ -87,7 +92,7 @@ func _init(which := 1) -> void:
 
 func _dress() -> void:
 	var rig := dm.dwarf_rig
-	if rig == null or not ResourceLoader.exists(PLATE % guard):
+	if rig == null or not ResourceLoader.exists(PLATE % look):
 		return
 	var before := {}  # (the armour's meshes are moved onto the skeleton when he puts it on: the new ones are the armour)
 	for mi: MeshInstance3D in dm.find_children("*", "MeshInstance3D", true, false):
@@ -98,7 +103,7 @@ func _dress() -> void:
 	cape = _swing_cape(rig)  # (before the cape is put on: it binds to these bones)
 	var ids := []
 	for slot: String in SLOTS:
-		var made: Node3D = rig._wear_built_armor(slot, PLATE % guard)
+		var made: Node3D = rig._wear_built_armor(slot, PLATE % look)
 		if made:
 			var id := "armor_%s_kingsguard" % slot
 			rig._worn[id] = made
@@ -158,7 +163,7 @@ func _dress() -> void:
 ## lifting off but never sinking into him. His beard needs nothing new: it rides the dwarf's own braid bones, which
 ## already swing. Returns the swing (null if his armour has no cape bones).
 func _swing_cape(rig: DwarfRig) -> HairSwing:
-	var src: Node = (load(PLATE % guard) as PackedScene).instantiate()
+	var src: Node = (load(PLATE % look) as PackedScene).instantiate()
 	var built := {}
 	var chains := rig._add_swing_bones(src, rig._bind_poses, rig._model_to_skel, built)
 	src.free()

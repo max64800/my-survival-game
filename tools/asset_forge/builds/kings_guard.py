@@ -5,6 +5,7 @@
 #
 # Writes assets/characters/dwarf/armor_kingsguard<N>_plate.glb (skeleton + armor_<slot>_* pieces, like the king's).
 #   (the four: armor_kingsguard1_plate, armor_kingsguard2_plate, armor_kingsguard3_plate, armor_kingsguard4_plate)
+#   (the two captains: armor_kingsguard5_plate, armor_kingsguard6_plate)
 # Guards are our dwarf's size, so they wear the king's armour file as it is (he is a dwarf scaled up 2x in the game).
 # Concept: assets/concepts/kings_guard/kings_guard_v1.png. Every guard is broken in its own way (fixed seeds):
 #   * the crown, the king's mist beard rings and glowing eyes are gone (they were his alone); the eye slits are black.
@@ -18,6 +19,11 @@
 #   2 sword: the right half of the helmet's face broken away (his dried face shows), nasal gone, dents, a back hole.
 #   3 two-handed axe: right shoulder plates, arm bands and sleeve gone (bare dried arm), a chest hole.
 #   4 spear: a tall iron fan crest on the helmet (one fin snapped), a hole in the helmet's side, a low chest hole.
+# The two King's Captains (F988 step 4, owner Dec 4), worn 1.3x as big in the game:
+#   5 the Crucible Captain (shield + mace): guard 1's armour and damage, a long deep-red royal cape (a ragged hem, no
+#     rips) and banner, the tall iron fan crest whole (no snapped fin).
+#   6 the Watch Captain (great axe): guard 3's armour and damage, a long blue-black cape and banner, two big iron
+#     horns sweeping back from his helmet's sides.
 import math
 import sys
 from pathlib import Path
@@ -32,6 +38,8 @@ ROOT = HERE.parents[3]
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OPT = dict(a.split("=", 1) for a in ARGS if "=" in a)
 G = int(OPT.get("guard", 1))
+B = {5: 1, 6: 3}.get(G, G)  ## the guard whose armour and damage he has (5, 6: the captains)
+CAP = G >= 5
 DW = ROOT / "assets" / "characters" / "dwarf"
 TEX = ROOT / "assets" / "textures" / "kings_guard"
 OUT = str(DW / f"armor_kingsguard{G}_plate.glb")
@@ -258,6 +266,9 @@ def img(name):
 
 SWAP = {"iron_hammered_col": "guard_iron_col.png", "bronze_knot": "guard_knot_col.png", "bronze_medal": "guard_medal_col.png",
 	"kingapron": "guard_apron_col.png", "kingbanner": "guard_banner_col.png", "kingcloak": "guard_cloak_col.png"}
+if CAP:  # (the captains' cloth: royal red, or blue-black: make_kings_guard_tex.py)
+	SWAP["kingbanner"] = "captain_%s_banner_col.png" % ("red" if G == 5 else "blue")
+	SWAP["kingcloak"] = "captain_%s_cloak_col.png" % ("red" if G == 5 else "blue")
 def lin(*c):
 	"""A colour as you see it on screen (sRGB) -> the number Blender and the glb store (linear). (Round 1, Nov 29: the
 	trim, rivets and beard were typed as screen colours and came out pale beige and white in the game.)"""
@@ -421,14 +432,14 @@ def snug_helmet(gap=0.01):
 	log("snug helmet: scale", round(s, 3), "closest", round(closest(s), 4), "before", round(closest(1.0), 4))
 
 
-def tatter(n, seed, strips, hem_z, hem_amp, holes):
-	"""Rotten cloth: vertical rips, a ragged hem, moth holes."""
+def tatter(n, seed, strips, hem_z, hem_amp, holes, rips=True):
+	"""Rotten cloth: vertical rips, a ragged hem, moth holes. (rips=False: the captains' kept cloth, hem only.)"""
 	if n not in A:
 		return
 	off = Vector((seed * 3.1, seed * 7.7, 0))
 
 	def gone(p):
-		rip = noise.noise(Vector((p.x * strips, 0, 0)) + off) > 0.42 and p.z < hem_z + 0.25
+		rip = rips and noise.noise(Vector((p.x * strips, 0, 0)) + off) > 0.42 and p.z < hem_z + 0.25
 		hem = p.z < hem_z + hem_amp * noise.noise(Vector((p.x * 22, 0, 0)) + off)
 		moth = noise.noise(p * 30 + off) > 1 - holes
 		return rip or hem or moth
@@ -711,8 +722,9 @@ def beard_swing():
 		log("beard swing:", n, len(groups), "strands, farthest from its braid", round(far, 3))
 
 
-def crest(seed):
-	"""Guard 4's tall fan crest: seven chunky iron fins fanned front-to-back on the helmet's top, set 1 cm into it."""
+def crest(seed, snapped=True):
+	"""Guard 4's tall fan crest: seven chunky iron fins fanned front-to-back on the helmet's top, set 1 cm into it.
+	(snapped=False: the Crucible Captain's, every fin whole.)"""
 	o = A["armor_head_plate"]
 	mw = o.matrix_world
 	ys = [(mw @ v.co).y for v in o.data.vertices]
@@ -723,9 +735,11 @@ def crest(seed):
 	for i in range(fins):
 		a = math.radians(-62 + 124 * i / (fins - 1))  # (leaning from front to back, like a fan)
 		L = 0.20 - 0.05 * abs(i - 3) / 3
-		if i == 5:
+		if i == 5 and snapped:
 			L *= 0.45  # (snapped off)
-		w0, w1, th = 0.034, 0.016, 0.012 + 0.002 * (i % 2)
+		# (the Crucible Captain's: every other fin 5 mm thicker, so neighbouring fins' sides, which overlap at the root,
+		# lie 2.5 mm apart and don't shimmer; guard 4's approved crest keeps its 2 mm)
+		w0, w1, th = 0.034, 0.016, 0.012 + (0.002 if snapped else 0.005) * (i % 2)
 		base = Vector((0, cy + math.sin(a) * 0.05, top - 0.012))
 		dirv = Vector((0, math.sin(a), math.cos(a)))
 		side = Vector((0, math.cos(a), -math.sin(a)))
@@ -765,10 +779,70 @@ def crest(seed):
 	A["armor_head_crest"] = c
 
 
+def horns(seed):
+	"""The Watch Captain's two big iron horns (F988 step 4, owner Dec 4): out of the helmet's sides, sweeping back and
+	a little up, the tips curling up. Chunky 7-sided tubes with a hand-made wobble (no perfect circles), a thick collar
+	at the root, the root sunk 1.5 cm into the helmet (one join, no face on its face: rule 2)."""
+	o = A["armor_head_plate"]
+	mw = o.matrix_world
+	pts = [mw @ v.co for v in o.data.vertices]
+	top = max(p.z for p in pts)
+	ys = [p.y for p in pts]
+	cy = 0.5 * (min(ys) + max(ys))
+	zr = top - 0.085
+	bm = bmesh.new()
+	N, K = 16, 7
+	for side in (-1, 1):
+		near = [p.x * side for p in pts if abs(p.z - zr) < 0.02 and abs(p.y - cy) < 0.05]
+		root = Vector((side * (max(near) - 0.015), cy, zr))
+
+		def at(t):
+			return root + Vector((side * 0.14 * (1 - (1 - t) ** 2), 0.2 * t ** 1.4, 0.035 * t + 0.1 * t ** 3))
+		rings = []
+		for k in range(N + 1):
+			t = k / N
+			c = at(t)
+			tan = (at(min(1, t + 0.02)) - at(max(0, t - 0.02))).normalized()
+			nx = tan.cross(Vector((0, 0, 1))).normalized()
+			ny = nx.cross(tan).normalized()
+			r = 0.036 * (1 - t) ** 0.85 + 0.005 + 0.009 * math.exp(-((t - 0.1) / 0.035) ** 2)
+			ring = []
+			for j in range(K):
+				a = 2 * math.pi * j / K
+				wob = 1 + 0.12 * noise.noise(Vector((j * 1.7, t * 6, seed + side)))
+				ring.append(bm.verts.new(c + (nx * math.cos(a) + ny * math.sin(a)) * r * wob))
+			rings.append(ring)
+		for k in range(N):
+			for j in range(K):
+				bm.faces.new((rings[k][j], rings[k][(j + 1) % K], rings[k + 1][(j + 1) % K], rings[k + 1][j]))
+		bm.faces.new(rings[0][::-1])
+		tip = bm.verts.new(at(1.0) + (at(1.0) - at(0.96)).normalized() * 0.02)
+		for j in range(K):
+			bm.faces.new((rings[N][j], rings[N][(j + 1) % K], tip))
+	bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+	me = bpy.data.meshes.new("armor_head_horns")
+	bm.to_mesh(me)
+	bm.free()
+	c = bpy.data.objects.new("armor_head_horns", me)
+	bpy.context.scene.collection.objects.link(c)
+	c.parent = ARM
+	c.matrix_world = Matrix()
+	me.materials.append(next(m for m in o.data.materials if m and m.name.startswith("iron_hammered")))
+	uv = me.uv_layers.new(name="UVMap")  # (along the horn, round it: the iron picture runs down its length)
+	for poly in me.polygons:
+		for li in poly.loop_indices:
+			p = me.vertices[me.loops[li].vertex_index].co
+			uv.data[li].uv = (abs(p.x) * 3 + p.y * 3, p.z * 3 + math.atan2(p.z - zr, p.y - cy) * 0.15)
+	vg = c.vertex_groups.new(name="Head")
+	vg.add(list(range(len(me.vertices))), 1.0, "REPLACE")
+	c.modifiers.new("skeleton", "ARMATURE").object = ARM
+	A["armor_head_horns"] = c
+
+
 # ---------------------------------------------------------------- each guard's own damage
 CH = ("armor_chest_plate", "armor_chest_leather", "armor_chest_rivet")
 HD = ("armor_head_plate", "armor_head_band", "armor_head_rivet", "armor_head_nasal")
-if G == 1:  # shield + mace
+if B == 1:  # shield + mace (and the Crucible Captain)
 	hole(HD, (0.13, -0.17, 1.0), 0.04, 11)
 	hole(HD, (-0.06, -0.2, 1.13), 0.026, 12)
 	hole(CH, (0.21, -0.23, 0.62), 0.07, 13, inner=0.6)
@@ -789,10 +863,11 @@ if G == 1:  # shield + mace
 		drop_islands("armor_chest_gauntlet_rivet", lambda p: 0.70 < p.x < 0.84 and p.z > 0.79)
 	drop_islands("armor_chest_plate", lambda p: 0.30 < p.x < 0.36 and p.z > 0.86)
 	shorten_beard(0.8, 1)
-	tatter("armor_chest_cloak", 1, 9, 0.2, 0.12, 0.05)
-	tatter("armor_chest_banner", 1, 30, 0.38, 0.06, 0.04)
+	if not CAP:
+		tatter("armor_chest_cloak", 1, 9, 0.2, 0.12, 0.05)
+		tatter("armor_chest_banner", 1, 30, 0.38, 0.06, 0.04)
 	rust_patches(1, 0.0)
-elif G == 2:  # sword: half the helmet's face broken away
+elif B == 2:  # sword: half the helmet's face broken away
 	cut(("armor_head_plate", "armor_head_band", "armor_head_rivet"),
 		lambda p: p.x < 0.05 + 0.04 * noise.noise(Vector((0, p.y * 18, p.z * 18))) and p.y < 0.08 and p.z < 1.19
 		+ 0.04 * noise.noise(Vector((p.x * 20, 2.0, 0))))
@@ -808,7 +883,7 @@ elif G == 2:  # sword: half the helmet's face broken away
 	tatter("armor_legs_apron", 2, 15, 0.08, 0.05, 0.03)
 	tatter("armor_chest_banner", 2, 24, 0.42, 0.07, 0.05)
 	rust_patches(2, 0.08)
-elif G == 3:  # two-handed axe: bare dried right arm
+elif B == 3:  # two-handed axe: bare dried right arm (and the Watch Captain)
 	drop_islands("armor_chest_shoulder", lambda p: p.x < -0.24)
 	drop_islands("armor_chest_plate", lambda p: p.x < -0.36 and p.z > 0.76)  # (the arm-side plates over the shoulder)
 	drop_islands("armor_chest_gauntlet_plate", lambda p: -0.74 < p.x < -0.47)
@@ -818,10 +893,11 @@ elif G == 3:  # two-handed axe: bare dried right arm
 	dent("armor_head_plate", (0.12, -0.15, 1.08), 0.07, 0.007)
 	dent("armor_chest_plate", (0.14, -0.26, 0.84), 0.06, 0.006)
 	shorten_beard(0.88, 3)
-	tatter("armor_chest_cloak", 3, 7, 0.2, 0.08, 0.025)  # (round 2, owner: his cape looked broken; gentler rips)
-	hug_cloak()  # (round 4, owner: it stood off his back in stiff steps, with gaps)
-	cape_free()  # (round 5, owner: it followed his leg and stuck out at his shoulder)
-	tatter("armor_chest_banner", 3, 30, 0.45, 0.08, 0.06)
+	if not CAP:
+		tatter("armor_chest_cloak", 3, 7, 0.2, 0.08, 0.025)  # (round 2, owner: his cape looked broken; gentler rips)
+		hug_cloak()  # (round 4, owner: it stood off his back in stiff steps, with gaps)
+		cape_free()  # (round 5, owner: it followed his leg and stuck out at his shoulder)
+		tatter("armor_chest_banner", 3, 30, 0.45, 0.08, 0.06)
 	rust_patches(3, 0.04)
 else:  # spear: tall fan crest, a side hole in the helmet
 	crest(4)
@@ -837,6 +913,15 @@ else:  # spear: tall fan crest, a side hole in the helmet
 	tatter("armor_legs_apron", 4, 12, 0.1, 0.05, 0.04)
 	tatter("armor_chest_banner", 4, 20, 0.4, 0.06, 0.05)
 	rust_patches(4, 0.06)
+if CAP:  # the captains: a long kept cape (a ragged hem only), and the crest or the horns
+	tatter("armor_chest_cloak", G, 9, 0.1, 0.05, 0.0, rips=False)
+	tatter("armor_chest_banner", G, 30, 0.42, 0.04, 0.0, rips=False)
+	hug_cloak()
+	cape_free()
+	if G == 5:
+		crest(5, snapped=False)
+	else:
+		horns(6)
 clean_floaters()
 cape_swing()  # (round 8, owner Nov 30: capes and beards swing a little as he moves)
 beard_swing()

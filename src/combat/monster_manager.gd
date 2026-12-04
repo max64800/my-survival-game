@@ -1672,6 +1672,22 @@ static func _grounded(n: Node3D) -> bool:
 	return (n as CharacterBody3D).is_on_floor() if n is CharacterBody3D else true
 
 
+## Everyone: a charging captain ran into a wall (Monster._crash_into_wall, owner Dec 4): a boom, a clang of iron, a
+## burst of grit off the rock and a shake if you are near. (His daze arrives with monster_changed.)
+@rpc("authority", "call_local", "reliable")
+func wall_crash(uid: int, at: Vector3) -> void:
+	var m: Monster = monsters.get(uid)
+	if m == null or not m.is_inside_tree():
+		return
+	Sfx.play("thud", at, 5.0, 0.6, 40.0)
+	Sfx.play("shell_clank", at, 0.0, 0.6, 40.0)
+	Fx.burst(m.get_parent(), at + Vector3.UP * 1.0, Color(0.62, 0.52, 0.4), 18, 3.5, Vector3.UP, 70.0)
+	Fx.dust(m.get_parent(), at + Vector3.UP * 0.8, Color(0.55, 0.47, 0.38), 6, 0.6, Vector3(0.6, 0.6, 0.6))
+	var me := player_node(auth.local_peer_id())
+	if me != null and me.has_method("add_shake") and me.global_position.distance_to(at) < 12.0:
+		me.add_shake(0.3)
+
+
 ## Only looks: the boom of the hammer hitting the floor, a cloud of dust and grit, and cracks of light round him.
 func _land_fx(m: Monster, at: Vector3) -> void:
 	Sfx.play("thud", at, 6.0, 0.55, 50.0)
