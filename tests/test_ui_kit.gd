@@ -58,3 +58,14 @@ func test_blueprint_preview_builds_the_pieces() -> void:
 	await tree.process_frame
 	check_eq(turn.get_child_count(), 0, "cleared when nothing is picked")
 	pv.queue_free()
+
+
+## F1136: the title font is the fixed Bold file (overlaps joined), drawn sharp (MSDF), not the variable Cinzel at 700
+## (that one left little specks around K, U, R on the loading screen).
+func test_heading_font_is_the_clean_bold_file() -> void:
+	var f := UiKit.heading_font()
+	check(f is FontFile, "a plain font file, not a weight setting on the variable font")
+	if f is FontFile:
+		check_eq(f.resource_path, UiKit.HEADING_FONT, "the clean Bold file")
+		check((f as FontFile).multichannel_signed_distance_field, "drawn sharp at any size (F832)")
+		check((f as FontFile).get_supported_variation_list().is_empty(), "no weight slider left in it (fixed Bold)")

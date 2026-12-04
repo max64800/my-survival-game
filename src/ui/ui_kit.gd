@@ -27,12 +27,13 @@ static var _heading: Font
 
 ## Titles and buttons: Cinzel Bold (SIL Open Font Licence, assets/fonts/). Everything else uses the game's
 ## default font, Alegreya Sans (project setting gui/theme/custom_font).
+## F1136: a fixed Bold file with each letter's overlapping pieces joined (tools/fonts/make_cinzel_bold.py). The variable
+## Cinzel.ttf at weight 700 left little specks around K, U, R in sharp (MSDF) mode.
+const HEADING_FONT := "res://assets/fonts/Cinzel-Bold.ttf"
+
 static func heading_font() -> Font:
 	if _heading == null:
-		var f := FontVariation.new()
-		f.base_font = load("res://assets/fonts/Cinzel.ttf")
-		f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}
-		_heading = f
+		_heading = load(HEADING_FONT)
 	return _heading
 
 
