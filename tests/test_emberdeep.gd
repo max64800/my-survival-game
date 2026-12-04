@@ -301,6 +301,9 @@ func test_only_the_pit_and_the_channel_kill() -> void:
 		check_eq(DungeonBuild.deadly_space(d, DungeonMap.space_floor(d, safe) + Vector3.UP * 0.3), "", "standing in %s is safe" % safe)
 	check_eq(DungeonBuild.deadly_space(d, DungeonMap.space_floor(d, "crucible_pit") + Vector3.UP * 0.3), "crucible_pit", "the pit bottom kills")
 	check_eq(DungeonBuild.deadly_space(d, DungeonMap.space_floor(d, "quench_channel") + Vector3.UP * 0.3), "quench_channel", "the channel kills")
+	for y in [DungeonMap.COOL - 0.1, DungeonMap.COOL, DungeonMap.COOL + 0.1]:  # (Dec 4: Cinderhold's moulds had a skin of rock here)
+		check(DungeonMap.sdf(d, DungeonMap.to_world(d, Vector3(22.0, y, 50.0))) > 0.25,
+			"no skin of rock where the channel meets the hall (y %.1f)" % y)
 	await tree.physics_frame
 	await tree.physics_frame
 	check(_blocked(db, DungeonMap.to_world(d, Vector3(37.0, 0.05, 28.0))), "the bridge has a floor")

@@ -135,6 +135,13 @@ As the Nov 20 draft: side chests (Rusty Scrap, gold, Bandages or Metal Bolts, so
    the Chain Bridge's middle 4 m (MineTraps kind `drop_deck`: drop 0.6 s after the plate, hang 2.5 s, rise 3 s,
    rest 3 s; a bolt or hit baits it). Models: `tools/asset_forge/builds/dungeon_cinderhold_traps.py`. The push wall
    and the falling Ash Stair half (row 19) are not built yet.
+   **Owner's choices for them (Dec 4):** (a) **Push wall: add a 3 m drop.** The gantry was built as one flat room, so
+   sink part of it 3 m into a lower floor beside a walkway along the east wall; the push wall (reuse MineTraps kind
+   `push`, `trap_push_wall_brick.glb`) shoves you down: hurts, never kills; a short stair back up. Watch the rock
+   between it and the crucible-level rooms below (far_landing x 72-88 tops out at 16 m). (b) **Ash Stair: one half
+   folds into a slide.** Halfway up, the steps of one half (2 m wide) fold flat with a crunch and you slide back to the
+   bottom (a little damage); the other half is safe; the steps fold back up after a few seconds. Needs its own model
+   (hand-built, workbench style) and a new MineTraps kind.
 3. **The Iron King as the real boss** in the Throne Hall (F981: phases, hits, fire rings, fade-and-rush, co-op health),
    his throne, the Heartstone drop, and the treasury portcullis lifting when he falls.
 4. **The two King's Captains**: their own look (bigger, a captain's crest or cloak) and one special move each (ask the owner).

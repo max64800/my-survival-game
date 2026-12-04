@@ -598,7 +598,7 @@ const EMBERDEEP := {
 		["collapsed_tunnel", 50, 40, 64, 44, COOL, 3.5],   # 19 the dart wall; blocked by rubble at the far end, a chest there
 		["hammer_row", 30, 50, 42, 54, COOL, 5],           # 13 swinging anvils (step 2)
 		["quench_hall", 14, 44, 30, 56, COOL, 6],          # 14 the molten channel across the middle (beams + the plank bridge)
-		["quench_channel", 20, 44, 24, 56, COOL - 2.0, 2], #    falling in kills
+		["quench_channel", 20, 44, 24, 56, COOL - 2.0, 2.5], #    falling in kills (2.5 tall: 0.5 m up into the hall, or a paper-thin skin of rock is left where they meet: Dec 4)
 		["office_door", 16, 56, 20, 58, COOL, 3.5],
 		["foremans_office", 14, 58, 22, 66, COOL, 5],      # 15 the Forge Guard and his pack
 		["rest_door", 12, 62, 14, 66, COOL, 3.5],
@@ -697,7 +697,7 @@ const HAMMERFALL := {
 		["rest_shrine", 90, 54, 98, 62, UNDER, 4.5],       # 18 the healing shrine
 		["channel_door", 92, 34, 96, 36, UNDER, 3.5],
 		["molten_hall", 86, 18, 102, 34, UNDER, 6],        # 15 the channel across the middle (beams + the plank bridge); Wrathful Shades on the far side
-		["molten_channel", 86, 24, 102, 28, UNDER - 2.0, 2],  # falling in kills
+		["molten_channel", 86, 24, 102, 28, UNDER - 2.0, 2.5],  # falling in kills (2.5 tall: 0.5 m up into the hall, or a paper-thin skin of rock is left where they meet: Dec 4)
 		["slag_door", 84, 18, 86, 22, UNDER, 3.5],
 		["slag_cellar", 76, 14, 84, 24, UNDER, 4.5],       # 17 the tripwire crossbow; Bone Rots
 		["slag_nook", 72, 16, 76, 20, UNDER, 3],           #   behind the hidden boulder: the chest on the spike holes

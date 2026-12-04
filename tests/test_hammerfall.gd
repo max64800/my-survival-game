@@ -366,6 +366,9 @@ func test_only_the_chasm_and_the_channel_kill() -> void:
 		check_eq(DungeonBuild.deadly_space(d, DungeonMap.space_floor(d, safe) + Vector3.UP * 0.3), "", "standing in %s is safe" % safe)
 	check_eq(DungeonBuild.deadly_space(d, DungeonMap.space_floor(d, "chain_chasm") + Vector3.UP * 0.3), "chain_chasm", "the chasm bottom kills")
 	check_eq(DungeonBuild.deadly_space(d, DungeonMap.space_floor(d, "molten_channel") + Vector3.UP * 0.3), "molten_channel", "the channel kills")
+	for y in [DungeonMap.UNDER - 0.1, DungeonMap.UNDER, DungeonMap.UNDER + 0.1]:  # (Dec 4: Cinderhold's moulds had a skin of rock here)
+		check(DungeonMap.sdf(d, DungeonMap.to_world(d, Vector3(94.0, y, 26.0))) > 0.25,
+			"no skin of rock where the channel meets the hall (y %.1f)" % y)
 	await tree.physics_frame
 	await tree.physics_frame
 	check(_blocked(db, DungeonMap.to_world(d, Vector3(27.0, 0.05, 24.0))), "the bridge has a floor")
