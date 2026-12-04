@@ -69,8 +69,7 @@ static func places(maker: CaveMaker, bed := Vector3.INF) -> Dictionary:
 			var a := TAU * i / 8.0
 			var p := b + Vector3(cos(a), 0.0, sin(a)) * (float(t.width) * 0.5 + 1.5)
 			if maker.sdf_at(p + Vector3.UP * 1.0) > 0.6:
-				var where := "dungeon " + String(t.dungeon).capitalize() if t.has("dungeon") else "cave"
-				out["Small Root Tree %d (%s)" % [k, where]] = p
+				out["Small Root Tree %d" % k] = p
 				break
 	return out
 

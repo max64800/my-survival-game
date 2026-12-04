@@ -1,7 +1,7 @@
 extends TestCase
-## F1143 (owner, Dec 4): small Root Trees (about half size) in some other caves and some dungeon halls. They follow the
-## placement rule (never on built ground, places, paths, bridges, stone columns, dungeon props or doorways), stand on
-## the floor, and their trunk is never inside a wall.
+## F1143 (owner, Dec 4): small Root Trees (about half size) in some other caves (not in dungeon halls: there they read as
+## a wooden pillar, "caves only"). They follow the placement rule (never on built ground, dungeons, places, paths, bridges
+## or stone columns), stand on the floor, and their trunk is never inside a wall.
 
 const SEEDS := [42, 2024, 7]
 static var _worlds := {}
@@ -20,21 +20,17 @@ static func _small(m: CaveMaker) -> Array:
 	return RootPillars.plan(m).filter(func(t: Dictionary) -> bool: return t.get("small", false))
 
 
-func test_small_root_trees_grow_in_caves_and_dungeons() -> void:
+func test_small_root_trees_grow_in_some_caves() -> void:
 	var caves := 0
-	var halls := 0
 	for sd in SEEDS:
 		var m := _maker(sd)
 		for t in _small(m):
 			var h: float = (t.top as Vector3).y - (t.bottom as Vector3).y - 0.6
 			check(h >= RootPillars.SMALL_H.x - 0.01 and h <= RootPillars.SMALL_H.y + 0.31, "seed %d: a small tree is %.1f m tall" % [sd, h])
 			check(t.width >= RootPillars.SMALL_WIDTH.x - 0.01 and t.width <= RootPillars.SMALL_WIDTH.y + 0.01, "seed %d: about half the big ones' width (%.1f m)" % [sd, t.width])
-			if t.has("dungeon"):
-				halls += 1
-			else:
-				caves += 1
+			check(not t.has("dungeon"), "seed %d: none in dungeon halls (owner: caves only)" % sd)
+			caves += 1
 	check(caves >= 2, "small trees in some caves (%d on 3 worlds)" % caves)
-	check(halls >= 1, "small trees in some dungeon halls (%d on 3 worlds)" % halls)
 	check(caves <= 12 * SEEDS.size(), "but rare (%d on 3 worlds)" % caves)
 
 
@@ -51,45 +47,12 @@ func test_small_root_trees_keep_out_of_built_things() -> void:
 				if o != t:
 					check(Vector2(o.top.x - at.x, o.top.z - at.z).length() > foot + float(o.width) * 0.45 + 1.0, "seed %d: no two trees in each other" % sd)
 			check(not m.on_bridge(t.top, 2.0) and not m.on_bridge(t.bottom, 2.0), "seed %d: not under or on a bridge" % sd)
-			if t.has("dungeon"):
-				_check_dungeon_tree(m, t, sd)
-				continue
 			check(not m.is_reserved(at, foot + 1.0), "seed %d: not on ground kept clear for built things at %s" % [sd, str(at)])
 			check(not m._in_column(at, foot + 1.0), "seed %d: not in a stone column" % sd)
 			check(not m.on_trail(at, foot + 1.0), "seed %d: not on the old path" % sd)
 			check(not m.in_mineshaft(at, foot), "seed %d: not in a mineshaft" % sd)
 			for q in m.pois:
 				check(Vector2(q.pos.x - at.x, q.pos.z - at.z).length() > foot + 3.0, "seed %d: not on a place (%s)" % [sd, str(q.get("kind", ""))])
-
-
-func _check_dungeon_tree(m: CaveMaker, t: Dictionary, sd: int) -> void:
-	var d := {}
-	for x in m.dungeons:
-		if x.id == t.dungeon:
-			d = x
-	check(not d.is_empty(), "seed %d: its dungeon is there" % sd)
-	if d.is_empty():
-		return
-	check(not String(d.id) in RootPillars.SMALL_DUNGEON_SKIP, "seed %d: no tree in a forge" % sd)
-	var q := DungeonMap.to_local(d, t.bottom)
-	var space := DungeonMap.space_at(d, (t.bottom as Vector3) + Vector3.UP * 1.8)
-	var s: Array = []
-	for x in d.map.spaces:
-		if x[0] == space:
-			s = x
-	check(not s.is_empty(), "seed %d: it stands in a hall" % sd)
-	if s.is_empty():
-		return
-	var flat := Vector2(q.x, q.z)
-	var bp := DungeonBuild.load_plan(String(d.id))
-	var bad := 0
-	for b: Vector3 in RootPillars._dungeon_blocks(bp, s):
-		if Vector2(b.x, b.y).distance_to(flat) < float(t.width) * 0.5 + b.z - 0.05:
-			bad += 1
-	check_eq(bad, 0, "seed %d: no prop, wall, chest, light or creature in the tree (%s)" % [sd, space])
-	for door: Vector2 in RootPillars._dungeon_doors(d, s):
-		check(door.distance_to(flat) > float(t.width) * RootPillars.FOOT_RADIUS + 1.95, "seed %d: not in a doorway (%s)" % [sd, space])
-	check(float(t.width) >= RootPillars.HALL_WIDTH - 0.01, "seed %d: thick enough to read as a tree, not a pillar (%.1f m)" % [sd, t.width])
 
 
 ## Standing on the floor (like test_root_trees_stand_on_the_floor) and the trunk not in a wall.

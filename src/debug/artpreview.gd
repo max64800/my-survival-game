@@ -522,7 +522,7 @@ func _treestages() -> void:
 		_main.take_screenshot(_shots.path_join("tree_%s.png" % stage))
 
 
-## F1143: a picture of each small Root Tree (caves and dungeon halls), the dwarf standing beside it for scale.
+## F1143: a picture of each small Root Tree (in the caves), the dwarf standing beside it for scale.
 func _smalltrees() -> void:
 	var rp: RootPillars = _main.get_node_or_null("RootPillars")
 	if rp == null:
@@ -538,8 +538,6 @@ func _smalltrees() -> void:
 		var t: Dictionary = plan[id]
 		if not t.get("small", false) or n >= 6:
 			continue
-		if "hallsonly" in OS.get_cmdline_user_args() and not t.has("dungeon"):
-			continue
 		n += 1
 		var top: Vector3 = t.top
 		var bottom: Vector3 = t.bottom
@@ -549,11 +547,6 @@ func _smalltrees() -> void:
 		cam.current = false
 		await _wait(10.0)  # (the rock round it loads)
 		var space := dwarf.get_world_3d().direct_space_state
-		var d := {}
-		for x in _main.world.maker.dungeons:
-			if x.id == t.get("dungeon", ""):
-				d = x
-		var hall := DungeonMap.space_at(d, mid) if not d.is_empty() else ""
 		var spot := Vector3.INF
 		var best := -1.0
 		for k in 24:
@@ -562,8 +555,6 @@ func _smalltrees() -> void:
 				var want: Vector3 = bottom + Vector3.UP * 1.6 + Vector3(cos(a), 0, sin(a)) * (float(t.width) * 0.5 + dist)
 				if _main.world.sdf_at(want) < 0.8:
 					continue
-				if not d.is_empty() and DungeonMap.space_at(d, want) != hall:
-					continue  # (a dungeon tree is seen from inside its own hall, not through a doorway)
 				var ray := PhysicsRayQueryParameters3D.create(want, mid)  # walls, doorways and props too, not only rock
 				ray.exclude = [dwarf.get_rid()]
 				var hit := space.intersect_ray(ray)
@@ -589,8 +580,8 @@ func _smalltrees() -> void:
 		l.global_position = spot.lerp(mid, 0.4)
 		await _wait(1.5)
 		await RenderingServer.frame_post_draw
-		_main.take_screenshot(_shots.path_join("small_tree_%d_%s.png" % [n, String(t.get("dungeon", "cave"))]))
-		print("SMALLTREE %d id=%d %s h=%.1f w=%.1f at %s" % [n, id, t.get("dungeon", "cave"), top.y - bottom.y - 0.6, t.width, str(bottom)])
+		_main.take_screenshot(_shots.path_join("small_tree_%d.png" % n))
+		print("SMALLTREE %d id=%d h=%.1f w=%.1f at %s" % [n, id, top.y - bottom.y - 0.6, t.width, str(bottom)])
 		l.queue_free()
 
 
