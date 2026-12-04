@@ -20,7 +20,7 @@ extends RefCounted
 ##   1 = the first caves: 400 m areas (Mossy x -200…200, Jungle x 220…620), squashed balls and tubes.
 ##   2 = real-shaped caves: 800 m areas (Mossy x -400…400, Jungle x 420…1220), about 4x the rooms,
 ##       passages and halls shaped the way water shapes real caves (see "layout 2" below).
-const LAYOUT_LATEST := 24
+const LAYOUT_LATEST := 26
 ## What brand-new worlds get. Layout 2: the real-shaped caves (F211 step 1, OK'd by the owner Nov 17). Layout 3: the
 ## same plus tall/wide/joined caverns and cliff exits with ledge paths (F230, F231). Old saves keep the layout they were
 ## made with; robots can try older caves with "-- layout=1" or "-- layout=2". Layout 4: the same plus a huge first
@@ -61,7 +61,10 @@ const LAYOUT_LATEST := 24
 ## starts when you touch it). The small sealed room becomes the hall; the soft wall and the tunnel stay the same.
 ## Layout 24: worn cave floors (owner, Dec 2, F1120: "some caves are still hard to walk through"): on every tunnel and
 ## cavern floor the step-making rock (slab tiles, layer ledges, sharp facets) is worn down; walls stay rough.
-const LAYOUT_DEFAULT := 24
+## Layout 25: (another chat's next step; the number is kept for it).
+## Layout 26: carved rune shrines (owner, Dec 4, F1122: "we need a better rune shrine"): each open shrine is a grotto,
+## a spring or a ledge cut into a tunnel's wall (the owner picked "mix all 3" on the 3D page), dressed with decor.
+const LAYOUT_DEFAULT := 26
 ## The dungeon test world (owner, Nov 20: "do not build any caves at all, the way in should be a small cave like where
 ## you spawn"): one small cave with Mossgate Hold behind its wall, nothing else. A layout number of its own (higher
 ## than every real one, so every "layout 14 or later" rule holds), so saves, friends and the planning caches keep it
@@ -194,6 +197,10 @@ var _seg_max := PackedVector3Array()
 var _seg_k := PackedInt32Array()  ## passage kind (TUBE, CANYON, ...); layout 1 = all tubes
 var _seg_h := PackedFloat32Array()  ## the kind's size number (canyon height, low passage half-width...)
 var _room_shape := PackedInt32Array()  ## SHAPE_DOME, SHAPE_FLAT or SHAPE_FALLEN
+var _room_o := PackedVector3Array()  ## a carved shrine's spot on the tunnel floor (layout 26; others: their centre)
+var _room_f := PackedVector3Array()  ## a carved shrine's way into the rock, flat (layout 26; others: zero)
+## Layout 26 (F1122): the carved shrines' ground, kept clear like a ruin's: {o, f, x0, x1, z0} (see _shrine_local).
+var shrine_keep: Array[Dictionary] = []
 ## Lookup grid: which shapes are near each 16 m cell, so sdf_at() only checks those.
 const GRID := 16
 var _grid := {}  ## Vector3i cell -> [PackedInt32Array rooms, PackedInt32Array segments]
@@ -460,6 +467,9 @@ func is_reserved(p: Vector3, margin := 0.0) -> bool:
 			return true
 	for d in dungeons:
 		if DungeonMap.covers(d, p, margin):
+			return true
+	for k in shrine_keep:  # (layout 26, F1122: the carved rune shrines; the placement rule)
+		if _in_shrine(k, p, margin):
 			return true
 	return false
 
@@ -2074,7 +2084,11 @@ const V2_SIDE := 90  ## narrower side passages that wander off, cross and someti
 const SHAPE_DOME := 0  ## a squashed ball with a flat floor (all of layout 1)
 const SHAPE_FLAT := 1  ## follows a rock layer: steep walls and a flat, slightly tilted ceiling
 const SHAPE_FALLEN := 2  ## the roof fell in: a tall arched ceiling over big fallen blocks
-const SHAPE_NAMES := ["dome", "flat", "fallen"]
+## Layout 26 (F1122): the carved rune shrines, cut into a tunnel's wall (the owner picked "mix all 3", Dec 4).
+const SHAPE_GROTTO := 3  ## a rock pocket behind a narrow way in, its floor up in two worn steps to the shrine
+const SHAPE_SPRING := 4  ## a wide pocket round a glowing pool, the rune on a rock island
+const SHAPE_LEDGE := 5  ## steps cut along the wall up to a high shelf under an overhang
+const SHAPE_NAMES := ["dome", "flat", "fallen", "grotto", "spring", "ledge"]
 ## Passage kinds. Every kind has its floor at the same height (centre line - 0.6 r), so they join cleanly.
 const TUBE := 0  ## a round tube (all of layout 1)
 const CANYON := 1  ## a stream cut down: tall and narrow (h = height)
@@ -2888,6 +2902,13 @@ func _sdf_with_v2(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Ar
 	var dm := 1e9  # the mineshaft pieces here (joined crisply, then blended in as one)
 	var scale := 1.0  # how much wall noise is allowed here: a narrow passage within 3 m turns it down
 	for i in room_ids:
+		if _room_shape[i] >= SHAPE_GROTTO:
+			# Layout 26 (F1122): a carved shrine joins its tunnel almost crisply (a soft join would dig its steps and
+			# its mouth's floor away), and its rock is calm (no 2 m bumps eating the steps, the shelf or the pool).
+			var sd := _shrine_dist(p, i)
+			d = _smin(d, sd, SHRINE_BLEND)
+			scale = minf(scale, clampf(SHRINE_CALM + maxf(sd, 0.0) / 3.0, SHRINE_CALM, 1.0))
+			continue
 		d = _smin(d, _room_dist_v2(p, i), BLEND)
 	for i in seg_ids:
 		var mn := _seg_min[i]
@@ -2995,6 +3016,8 @@ func _room_dist_v2(p: Vector3, i: int) -> float:
 	var shape := _room_shape[i]
 	if shape == SHAPE_DOME:
 		return _room_dist(p, i)
+	if shape >= SHAPE_GROTTO:
+		return _shrine_dist(p, i)
 	var c := _room_c[i]
 	var r := _room_r[i]
 	var floor_y := c.y - r.y * 0.55
@@ -3086,7 +3109,7 @@ func _seg_shape(p: Vector3, i: int) -> Vector2:
 
 func _bake_shapes() -> void:
 	_corner_cache.clear()  # the shapes change: remembered block corners are out of date
-	for arr in [_room_c, _room_r, _room_min, _room_max, _seg_a, _seg_b, _seg_r, _seg_min, _seg_max, _seg_k, _seg_h, _room_shape]:
+	for arr in [_room_c, _room_r, _room_min, _room_max, _seg_a, _seg_b, _seg_r, _seg_min, _seg_max, _seg_k, _seg_h, _room_shape, _room_o, _room_f]:
 		arr.clear()
 	var pad := Vector3.ONE * (WALL_NOISE_AMP + BLEND + 1.0)
 	for room in rooms:
@@ -3096,9 +3119,13 @@ func _bake_shapes() -> void:
 			reach.y *= 1.6  # (its ellipsoid is taller; the flat ceiling cuts it)
 		elif shape == SHAPE_FALLEN:
 			reach.y *= 1.3
+		elif shape >= SHAPE_GROTTO:
+			reach += Vector3(0.6, 1.4, 0.6)  # (a carved shrine: its pool's bowl, or the ledge's overhang)
 		_room_c.append(room.center)
 		_room_r.append(room.radii)
 		_room_shape.append(shape)
+		_room_o.append(room.get("shrine_o", room.center))
+		_room_f.append(room.get("shrine_f", Vector3.ZERO))
 		_room_min.append(room.center - reach - pad)
 		_room_max.append(room.center + reach + pad)
 	for s in segments:
@@ -3498,7 +3525,11 @@ func _plan_shrines(rng: RandomNumberGenerator, r0: int, r1: int, s0: int, s1: in
 		if side.length() < 0.5:
 			continue
 		side *= -1.0 if rng.randf() < 0.5 else 1.0
-		if shrines_open < open_want:
+		if shrines_open < open_want and made_layout >= SHRINE_CARVED and made_layout < DUNGEON_ONLY:
+			if _plan_carved_shrine(sg, side, shrines_open, biome):  # (F1122: cut into the tunnel's wall)
+				shrines_open += 1
+				continue
+		elif shrines_open < open_want:
 			var c: Vector3 = mid + side * (sg.r + 1.2)
 			if _far_from_pois(c, 20.0) and (not all_open or _shrine_wall_ok(sg, c, side)):
 				rooms.append({center = c, radii = Vector3(2.8, 2.8, 2.8), big = false, kind = "shrine", sealed = false, biome = biome})
@@ -3538,6 +3569,158 @@ func _shrine_wall_ok(sg: Dictionary, c: Vector3, side: Vector3) -> bool:
 			return false
 	# (and rock under it: one was cut beside a tunnel over a deep drop, and its shrine floated, Nov 29)
 	return _smooth_at(c + side * 4.5) < -1.0 and _smooth_at(c + Vector3.UP * 4.0) < 0.0 and _smooth_at(c - Vector3.UP * 3.6) < 0.0
+
+
+# ---------------------------------------------------------------- the carved rune shrines (layout 26, F1122)
+# Owner, Dec 2 + Dec 4: "we need a better rune shrine" (it was a round hole with a stump). Shown on a 3D page first
+# (tools/ruins/shrine_ideas_page.html); the owner picked "mix all 3". Each open shrine is one of three places cut into
+# a tunnel's wall, dressed with our decor models by PoiField. All their numbers are in the shrine's own frame, the
+# same as the page's: x along the tunnel, y up from the tunnel's floor, z out of the rock (the rock is at z < -2).
+
+const SHRINE_CARVED := 26
+const SHRINE_STYLES := [SHAPE_GROTTO, SHAPE_SPRING, SHAPE_LEDGE]
+const SHRINE_BLEND := 0.8  ## how softly a carved shrine joins its tunnel
+const SHRINE_CALM := 0.12  ## how much of the rock's bumps are left inside a carved shrine
+const POOL_Y := -0.45  ## the spring's water top (shrine frame): ~0.3 m deep, the island just out of it
+## Per style: the footprint's middle (x, z) and reach r, its box (x0..x1, back to z0, floors y0..roof y1), the rune.
+const SHRINE_STYLE := {
+	SHAPE_GROTTO: {mid = Vector2(0.0, -4.6), r = 4.4, x0 = -3.9, x1 = 3.9, z0 = -9.0, y0 = 0.0, y1 = 4.3, rune = Vector3(0.0, 0.78, -7.2)},
+	SHAPE_SPRING: {mid = Vector2(0.0, -5.0), r = 4.6, x0 = -4.3, x1 = 4.3, z0 = -9.4, y0 = -0.75, y1 = 4.2, rune = Vector3(0.4, -0.15, -6.3)},
+	SHAPE_LEDGE: {mid = Vector2(-0.9, -3.6), r = 4.9, x0 = -5.8, x1 = 4.9, z0 = -7.0, y0 = 0.0, y1 = 5.7, rune = Vector3(2.5, 2.45, -4.9)},
+}
+
+
+## A point in a carved shrine's frame, in the world (o = its spot on the tunnel floor, f = into the rock, flat).
+static func shrine_world(o: Vector3, f: Vector3, local: Vector3) -> Vector3:
+	return o + Vector3(-f.z, 0.0, f.x) * local.x + Vector3.UP * local.y - f * local.z
+
+
+## A world point in a carved shrine's frame.
+static func shrine_local(o: Vector3, f: Vector3, p: Vector3) -> Vector3:
+	var q := p - o
+	return Vector3(q.x * -f.z + q.z * f.x, q.y, -(q.x * f.x + q.z * f.z))
+
+
+## Open air in carved shrine i (negative inside), the shapes of the owner's 3D page.
+func _shrine_dist(p: Vector3, i: int) -> float:
+	var q := shrine_local(_room_o[i], _room_f[i], p)
+	var x := q.x
+	var y := q.y
+	var z := q.z
+	match _room_shape[i]:
+		SHAPE_GROTTO:
+			# A narrow arched way in, a rock pocket behind it, its floor up in two worn (wavy) steps to the shrine.
+			var d := minf(_sh_ell(q, Vector3(0.0, 1.1, -5.6), Vector3(3.7, 3.2, 2.9)), _sh_arch(x, y, z, 1.55, 3.3, -3.9))
+			var h := 0.0
+			if z < -5.5 + sin(x * 0.7 + 1.0) * 0.3:
+				h = 0.78
+			elif z < -4.55 + sin(x * 0.9) * 0.25:
+				h = 0.38
+			return maxf(d, h - y)
+		SHAPE_SPRING:
+			# A wide way in and a pocket round a bowl: the shallow glowing pool (PoiField, its top at POOL_Y) and a rock
+			# island in it.
+			var d := minf(_sh_ell(q, Vector3(0.0, 0.7, -5.8), Vector3(4.0, 3.5, 3.3)), _sh_arch(x, y, z, 2.3, 3.4, -4.2))
+			var h := -0.75 * smoothstep(0.0, 1.0, (1.0 - Vector2(x / 3.4, (z + 6.0) / 2.6).length()) * 2.2)
+			var isl := Vector2(x - 0.4, z + 6.3).length()
+			if isl < 1.05:
+				h = maxf(h, -0.15 - isl * 0.15)
+			return maxf(d, h - y)
+	# The ledge: steps cut along the wall (each 0.7 m long and 0.3 m up, so a dip in the tunnel floor in front still
+	# leaves the first one a step, not a jump), then a shelf 2.45 m up under an overhang,
+	# with a crack going on behind it.
+	var t := clampf((x + 5.6) / 0.7, 0.0, 8.0)
+	var k := floorf(t)
+	var hs := 0.3 * (k + smoothstep(0.8, 1.0, t - k))  # (each step's nose a little round)
+	var stair := maxf(maxf(-5.6 - x, x - 1.2), maxf(-4.0 - z, z - 0.5))
+	stair = maxf(stair, maxf(hs - y, y - (hs + 2.8)))
+	var shelf := minf(_sh_ell(q, Vector3(2.4, 3.5, -4.2), Vector3(2.4, 2.2, 2.3)), _sh_ell(q, Vector3(2.0, 3.4, -5.8), Vector3(0.9, 1.8, 1.0)))
+	var lip := maxf(maxf(maxf(0.9 - x, x - 3.6), maxf(-4.2 - z, z - 0.5)), y - 4.8)
+	return minf(stair, maxf(minf(shelf, lip), 2.45 - y))
+
+
+func _sh_ell(q: Vector3, c: Vector3, r: Vector3) -> float:
+	return (((q - c) / r).length() - 1.0) * minf(r.x, minf(r.y, r.z))
+
+
+## An arched way in, hw wide each side and ht tall, from the tunnel (z 0.5) back to z_back.
+func _sh_arch(x: float, y: float, z: float, hw: float, ht: float, z_back: float) -> float:
+	var top := ht - hw * 0.8
+	var a := (Vector2(x / hw, maxf(y - top, 0.0) / (hw * 0.8)).length() - 1.0) * hw * 0.8
+	return maxf(a, maxf(z - 0.5, z_back - z))
+
+
+## Plans a carved shrine on tunnel piece sg, on its `side` wall (the n-th one picks its style). False = no room here:
+## the tunnel is steep or not a plain tube, it's in a cavern's air, or the rock round the shrine isn't whole.
+func _plan_carved_shrine(sg: Dictionary, side: Vector3, n: int, biome: String) -> bool:
+	var k := int(sg.get("k", TUBE))
+	if sg.get("ramp", false) or sg.get("ledge", false) or k >= MINE:
+		return false
+	var a: Vector3 = sg.a
+	var b: Vector3 = sg.b
+	var flat := Vector2(b.x - a.x, b.z - a.z).length()
+	if flat < 2.5 or absf(b.y - a.y) > flat * 0.12:
+		return false  # (a steep tunnel: its floor would be far above or below the shrine's at the ends)
+	var r := float(sg.r)
+	var half := r * 0.8  # (how wide the tunnel is at its floor, each side: the shrine's mouth starts at its wall)
+	match k:
+		CANYON, RIFT:
+			half = clampf(r * (0.75 if k == CANYON else 0.6), 1.5, 2.2)
+		KEYHOLE:
+			half = 1.35
+		LOW:
+			half = float(sg.get("h", r))
+	var mid := (a + b) * 0.5
+	var f := Vector3(side.x, 0.0, side.z).normalized()
+	var o := Vector3(mid.x, mid.y - r * 0.6, mid.z) + f * (half - 2.0)  # (the tunnel's wall at its floor: z = -2)
+	var style: int = SHRINE_STYLES[(n + seed) % SHRINE_STYLES.size()]
+	# The real floor in front of where you walk in (the soft joins between tunnel pieces dig it ~1 m below the planned
+	# one, and a tunnel may slope a little: the ledge's stair starts 5 m along, so it's measured there).
+	var probe := shrine_world(o, f, Vector3(-5.0 if style == SHAPE_LEDGE else 0.0, 1.5, 1.0))
+	if _smooth_at(probe) <= 0.3:
+		return false
+	var fy := probe.y
+	while fy > probe.y - 4.5 and _smooth_at(Vector3(probe.x, fy, probe.z)) > 0.0:
+		fy -= 0.1
+	if fy <= probe.y - 4.5:
+		return false
+	o.y = fy + 0.05
+	var st: Dictionary = SHRINE_STYLE[style]
+	var m: Vector2 = st.mid
+	var c := shrine_world(o, f, Vector3(m.x, 1.8, m.y))
+	var rr := float(st.r)
+	if not _far_from_pois(c, 20.0) or not _clear_of_keep(c, Vector3(rr + 1.0, 5.0, rr + 1.0)):
+		return false
+	for rm in rooms:
+		if rm.get("sealed", false) or rm.kind in ["shrine", "geode"]:
+			continue
+		var rad: Vector3 = rm.radii
+		if ((mid - rm.center) / rad).length() < 1.25 or ((c - rm.center) / (rad + Vector3.ONE * rr)).length() < 1.1:
+			return false
+	# The tunnel is open in front of it, and all round the shrine there's whole rock now (no other cave to break into).
+	if _smooth_at(shrine_world(o, f, Vector3(0.0, 1.5, 0.8))) < 0.5:
+		return false
+	for gx in 5:
+		for gz in 4:
+			var x := lerpf(float(st.x0) - 1.0, float(st.x1) + 1.0, gx / 4.0)
+			var z := lerpf(-4.4, float(st.z0) - 1.0, gz / 3.0)
+			for y: float in [float(st.y0) - 1.3, 1.5, float(st.y1) + 1.3]:
+				if _smooth_at(shrine_world(o, f, Vector3(x, y, z))) > -0.3:
+					return false
+	rooms.append({center = c, radii = Vector3(rr, 2.6, rr), big = false, kind = "shrine", sealed = false, biome = biome,
+		shape = style, shrine_o = o, shrine_f = f})
+	_add_poi("shrine", shrine_world(o, f, st.rune), -f, rooms.size() - 1)
+	pois[-1].style = SHAPE_NAMES[style]
+	pois[-1].o = o
+	shrine_keep.append({o = o, f = f, x0 = st.x0, x1 = st.x1, z0 = st.z0})
+	return true
+
+
+## Is p on a carved shrine's ground (or within `margin` of it)? Only past the tunnel's wall: the tunnel in front of
+## it stays free for the path.
+func _in_shrine(k: Dictionary, p: Vector3, margin: float) -> bool:
+	var q := shrine_local(k.o, k.f, p)
+	return q.y > -2.0 and q.y < 7.0 and q.z < -1.9 and q.z > float(k.z0) - margin and q.x > float(k.x0) - margin and q.x < float(k.x1) + margin
 
 
 ## F141 (owner, Nov 17: "yes, fix it"): a tunnel that passes through a room can open high up in its wall, out of

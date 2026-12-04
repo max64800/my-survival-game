@@ -55,6 +55,114 @@ func _ground_shrine(n: Node3D) -> void:
 			n.global_position = real)
 
 
+## Layout 26 (F1122, owner picked "mix all 3"): the carved shrine's dressing, as on the owner's 3D page. Each row:
+## model, x and z in the shrine's frame (CaveMaker.SHRINE_STYLE: x along the tunnel, z out of the rock), turn (degrees),
+## the floor height planned there. The first row is the one the rune sits on.
+const SHRINE_DRESS := {
+	"grotto": [["qb_family_shrine", 0.0, -7.2, 0, 0.78], ["ancestor_stone_tall", -1.75, -6.85, 20, 0.78],
+		["ancestor_stone_small", 1.7, -6.9, -25, 0.78], ["candle_cluster", -0.85, -6.5, 0, 0.78],
+		["candle_cluster", 0.9, -6.45, 40, 0.78], ["altar_candles", 0.0, -6.0, 0, 0.78],
+		["vo_kneeling_stone", 0.0, -4.0, 0, 0.0], ["stone_lantern", -1.2, -2.9, 0, 0.0], ["stone_lantern", 1.25, -2.9, 0, 0.0]],
+	"spring": [["world_stone", 0.4, -6.3, 0, -0.15], ["qb_incense_stand", -2.6, -4.0, 30, 0.0],
+		["candle_cluster", 2.5, -4.1, 0, 0.0], ["candle_cluster", -3.1, -6.3, 0, 0.0],
+		["stone_lantern", -1.9, -2.9, 0, 0.0], ["stone_lantern", 2.0, -2.9, 0, 0.0]],
+	"ledge": [["qb_family_shrine", 2.5, -4.9, -10, 2.45], ["vo_prayer_tablets", 2.2, -6.0, -5, 2.45],
+		["candle_cluster", 1.5, -4.2, 0, 2.45], ["altar_candles", 2.6, -3.75, -10, 2.45],
+		["ancestor_stone_small", 3.6, -3.4, -40, 2.45], ["stone_lantern", -3.75, -3.3, 0, 0.6],
+		["stone_lantern", 0.3, -3.3, 0, 2.4]],
+}
+## The spring's stepping stones, at the water's top (they don't sit on the bowl's floor under it).
+const SPRING_STONES := [[0.1, -4.45, 15], [0.25, -5.3, -30]]
+
+
+## Dresses a carved shrine (root stands on its rune's spot, facing out of the rock) and returns its rune.
+func _carved_shrine(root: StaticBody3D, p: Dictionary) -> MeshInstance3D:
+	var z_out: Vector3 = p.normal
+	z_out = Vector3(z_out.x, 0.0, z_out.z).normalized()
+	root.basis = Basis(Vector3.UP.cross(z_out), Vector3.UP, z_out)
+	var o: Vector3 = p.o
+	var f := -z_out
+	var rows: Array = SHRINE_DRESS[p.style]
+	var at0 := CaveMaker.shrine_local(o, f, p.pos)  # (the rune's spot in the shrine's frame)
+	var top := 0.0
+	for row: Array in rows:
+		var w := CaveMaker.shrine_world(o, f, Vector3(row[1], row[4], row[2]))
+		var floor_at := maker.find_floor(w.x, w.z, w.y + 1.2)
+		if absf(floor_at.y - w.y) > 1.0:
+			floor_at = w  # (no floor found close to the planned one: keep the planned height)
+		var m := _decor(row[0])
+		root.add_child(m)
+		m.position = Vector3(float(row[1]) - at0.x, floor_at.y - (p.pos as Vector3).y, float(row[2]) - at0.z)
+		m.rotation.y = deg_to_rad(float(row[3]))
+		if top == 0.0:
+			top = m.position.y
+	var mat := _mat(Color(0.95, 0.7, 0.3), 2.5)
+	var rune: MeshInstance3D
+	if p.style == "spring":
+		rune = _part(root, _box(Vector3(0.25, 0.32, 0.08)), mat, Vector3(0, top + 0.72, 0.39))
+		for st: Array in SPRING_STONES:
+			var m := _decor("stepping_stones")
+			root.add_child(m)
+			m.position = Vector3(float(st[0]) - at0.x, CaveMaker.POOL_Y - 0.06 - at0.y, float(st[1]) - at0.z)
+			m.rotation.y = deg_to_rad(float(st[2]))
+		root.add_child(_pool(at0))
+	else:
+		rune = _part(root, _box(Vector3(0.25, 0.32, 0.08)), mat, Vector3(0, top + 1.05, 0.27))
+	return rune
+
+
+static var _decor_scenes := {}
+
+
+func _decor(n: String) -> Node3D:
+	if not _decor_scenes.has(n):
+		_decor_scenes[n] = load("res://assets/models/decor/%s.glb" % n)
+	return (_decor_scenes[n] as PackedScene).instantiate() as Node3D
+
+
+## The spring's glowing pool: a still, wobbly-edged sheet of water at POOL_Y over the bowl, with its teal light.
+func _pool(at0: Vector3) -> Node3D:
+	var g := Node3D.new()
+	g.name = "Pool"
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 40
+	var ring: Array[Vector3] = []
+	for i in n:
+		var a := TAU * i / n
+		var wob := 1.0 + sin(a * 3.0 + 1.3) * 0.06 + sin(a * 5.0) * 0.04
+		ring.append(Vector3(cos(a) * 2.7 * wob, 0.0, sin(a) * 2.1 * wob))
+	for i in n:
+		st.set_normal(Vector3.UP)
+		st.add_vertex(Vector3.ZERO)
+		st.add_vertex(ring[(i + 1) % n])
+		st.add_vertex(ring[i])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.12, 0.44, 0.47, 0.82)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.emission_enabled = true
+	mat.emission = Color(0.17, 0.7, 0.69)
+	mat.emission_energy_multiplier = 0.55
+	mat.roughness = 0.1
+	mat.metallic = 0.2
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.add_child(mi)
+	var l := OmniLight3D.new()
+	GraphicsSettings.cheap_light(l, 30.0)
+	l.light_color = Color(0.37, 0.88, 0.82)
+	l.omni_range = 5.0
+	l.light_energy = 0.9
+	Darkness.mark(l)
+	l.position = Vector3(0, 0.5, 0)
+	g.add_child(l)
+	g.position = Vector3(0.0 - at0.x, CaveMaker.POOL_Y - at0.y, -6.0 - at0.z)
+	return g
+
+
 static func poi_id_of(collider: Object) -> int:
 	if collider is Node and collider.has_meta("poi_id"):
 		return collider.get_meta("poi_id")
@@ -86,19 +194,23 @@ func _make(p: Dictionary) -> Node3D:
 			root.collision_layer = POI_LAYER
 			root.set_meta("poi_id", p.id)
 			_shape(root, Vector3(0.8, 1.2, 0.8), Vector3(0, 0.6, 0))
-			_part(root, _cyl(0.35, 0.45, 0.9), _mat(Color(0.55, 0.52, 0.5)), Vector3(0, 0.45, 0))
-			var rune := _part(root, _box(Vector3(0.25, 0.32, 0.08)), _mat(Color(0.95, 0.7, 0.3), 2.5), Vector3(0, 1.15, 0))
+			var rune: MeshInstance3D
+			if p.has("style"):
+				rune = _carved_shrine(root, p)  # (layout 26, F1122)
+			else:
+				_part(root, _cyl(0.35, 0.45, 0.9), _mat(Color(0.55, 0.52, 0.5)), Vector3(0, 0.45, 0))
+				rune = _part(root, _box(Vector3(0.25, 0.32, 0.08)), _mat(Color(0.95, 0.7, 0.3), 2.5), Vector3(0, 1.15, 0))
+				rune.rotation.y = 0.6
 			rune.name = "Rune"
-			rune.rotation.y = 0.6
 			var l := OmniLight3D.new()
 			GraphicsSettings.cheap_light(l, 30.0)  # off smoothly when far away (owner, Nov 19)
 			l.light_color = Color(1.0, 0.75, 0.4)
 			l.omni_range = 4.0
 			l.light_energy = 0.8
 			Darkness.mark(l)
-			l.position = Vector3(0, 1.2, 0)
+			l.position = Vector3(0, 0.2, 0.8) if p.has("style") else Vector3(0, 1.2, 0)
 			rune.add_child(l)
-			_label(root, "Rune shrine · E", 1.8)
+			_label(root, "Rune shrine · E", 2.0 if p.has("style") else 1.8)
 		"ruin":
 			# An old dwarf hall, fallen in (F9/F21): a ring of carved columns (most broken),
 			# stretches of block wall with gaps, and a doorway of two columns.

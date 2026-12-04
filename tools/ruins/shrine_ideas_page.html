@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rune Shrine Ideas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a dwarf stonemason showing three sketches for a holy nook, plain and warm.
+   IDEA: a carver's slate: the 3D cave is the slate, the ideas are chalk cards beside it.
+   PICTURE: the live 3D tunnel with the shrine cut into its wall, rune glowing.
+   COLOUR and TYPE: cave dark brown, rune amber accent, spring teal only on idea B; Cinzel titles, Alegreya Sans text.
+   LAYOUT: 3D stage big on the left, idea cards on the right; stacks under 900px. */
+:root{color-scheme:dark;--bg:#120d0a;--panel:#1d1611;--ink:#efe4d3;--dim:#b7a690;--rune:#f2b04c;--line:#3a2d22}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:100vh}
+#stage{position:relative;min-height:62vh;background:#0b0806}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#loading{position:absolute;left:16px;bottom:14px;color:var(--dim);font-size:14px}
+#hint{position:absolute;right:14px;bottom:12px;color:var(--dim);font-size:13px;background:#0008;padding:4px 10px;border-radius:6px}
+aside{background:var(--panel);border-left:1px solid var(--line);padding:22px 22px 30px;overflow:auto;max-height:100vh}
+h1{font:700 30px/1.08 Cinzel,serif;margin:0 0 6px;text-wrap:balance;color:var(--rune)}
+.lead{color:var(--dim);margin:0 0 16px}
+.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.tabs button{font:600 15px "Alegreya Sans",sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--line);background:#2a2018;color:var(--ink);cursor:pointer;padding:6px 10px;text-align:left}
+.tabs button[aria-pressed=true]{background:var(--rune);color:#1d1208;border-color:var(--rune)}
+.tabs button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.card h2{font:700 22px/1.1 Cinzel,serif;margin:4px 0 8px}
+.card p{margin:0 0 10px}
+.card ul{margin:0 0 10px;padding-left:20px}
+.card li{margin-bottom:4px}
+.tag{display:inline-block;font-size:13px;color:#1d1208;background:#d9c3a0;border-radius:5px;padding:1px 8px;margin:0 6px 6px 0}
+.small{font-size:13px;color:var(--dim);margin-top:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+.row button{min-height:40px;border-radius:8px;border:1px solid var(--line);background:#2a2018;color:var(--ink);padding:4px 12px;cursor:pointer;font:500 14px "Alegreya Sans",sans-serif}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}aside{max-height:none;border-left:0;border-top:1px solid var(--line)}#stage{min-height:56vh}}
+</style>
+</head>
+<body>
+<div class="wrap">
+	<div id="stage"><div id="loading">Loading the cave and the stones…</div><div id="hint">Drag to turn · scroll to zoom · right-drag to move</div></div>
+	<aside>
+		<h1>A better rune shrine</h1>
+		<p class="lead">Every rune shrine sits beside a tunnel. Today it is a round hole with a grey stump. Here are three new places, cut into the tunnel's own rock and dressed with our own finished stones. The little dwarf shows the size.</p>
+		<div class="tabs" role="group" aria-label="Pick an idea">
+			<button id="t_today" data-k="today">Today</button>
+			<button id="t_a" data-k="a">A · Rune Grotto</button>
+			<button id="t_b" data-k="b">B · Rune Spring</button>
+			<button id="t_c" data-k="c">C · Ledge Shrine</button>
+		</div>
+		<div class="card" id="card"></div>
+		<div class="row"><button id="reset">Reset the view</button><button id="roof">Show the rock roof: off</button></div>
+		<p class="small">Sketch for your pick. Rock is drawn cut open at head height so you can look in. In the game the rock closes over the top, and each shrine is a little different (the cave's own bumps).</p>
+	</aside>
+</div>
+<script type="importmap">
+{ "imports": {
+	"three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+	"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+const CARDS = {
+	today: `<h2>Today</h2><p>A round hole in the tunnel wall, about 5 m across. A grey stump with a glowing rune chip on top.</p>
+		<ul><li>Nothing tells you it's holy.</li><li>Same round hole every time.</li></ul>`,
+	a: `<h2>A · Rune Grotto</h2><span class="tag">cave pocket</span><span class="tag">steps up</span><span class="tag">carved door stone</span>
+		<p>The tunnel wall opens into a wide, uneven rock pocket. Two rough rock "door posts" squeeze the way in, with an old carved stone laid across the top.</p>
+		<ul><li>Inside, two worn rock steps climb to a raised back ledge.</li>
+		<li>On the ledge: the carved dwarf shrine, rune glowing in its arch, a tall and a small ancestor stone either side, candles.</li>
+		<li>A kneeling stone and stone lanterns at the foot of the steps.</li></ul>
+		<p>Feels like: a little chapel the old dwarves hollowed out of the rock.</p>`,
+	b: `<h2>B · Rune Spring</h2><span class="tag">dip in the floor</span><span class="tag">glowing pool</span><span class="tag">stepping stones</span>
+		<p>Beside the tunnel the floor sinks into a round hollow. At the bottom lies a still, softly glowing pool.</p>
+		<ul><li>The rune stone stands on a rock island in the middle.</li>
+		<li>Stepping stones lead out to it (the pool is only ankle deep, just a look).</li>
+		<li>Incense and candles round the rim.</li></ul>
+		<p>Feels like: a secret, magic spot you stumble on.</p>`,
+	c: `<h2>C · Ledge Shrine</h2><span class="tag">steps cut in the wall</span><span class="tag">high shelf</span><span class="tag">rock overhang</span>
+		<p>Steps are cut along the tunnel wall, climbing to a shelf about 2.5 m up, set into a tall crack in the rock.</p>
+		<ul><li>The shrine sits on the shelf under a rock overhang, prayer tablets behind it.</li>
+		<li>Stone lanterns stand on the steps on the way up.</li>
+		<li>You see its glow from below and climb to it.</li></ul>
+		<p>Feels like: a lookout the dwarves climbed to pray.</p>`,
+};
+
+const loadingEl = document.getElementById("loading");
+const stage = document.getElementById("stage");
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.shadowMap.enabled = true;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0806);
+scene.fog = new THREE.Fog(0x0b0806, 30, 60);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.minDistance = 2.5;
+controls.maxDistance = 30;
+const VIEWS = { today: [[4.5, 8.5, 7.5], [0, 0.6, -3.5]], a: [[4.5, 8.5, 7.5], [0, 0.8, -4.8]], b: [[4.5, 8.5, 7.5], [0, 0.2, -5]],
+	c: [[-5.5, 7.5, 7.5], [0, 1.6, -3.6]] };
+let current = "a", roofOn = false;
+function resetView() { const [p, t] = VIEWS[current]; camera.position.set(...p); controls.target.set(...t); controls.update(); }
+resetView();
+scene.add(new THREE.HemisphereLight(0xa8b2c0, 0x3a2a1a, 1.9));
+const key = new THREE.DirectionalLight(0xffd9a8, 2.0);  // (a dwarf's lamp from the tunnel side, so the rock reads)
+key.position.set(8, 14, 12);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, far: 50 });
+scene.add(key);
+
+// --- noise and the rock -----------------------------------------------------------------------------------------
+const smooth = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+const hash = (x, z) => { const h = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return h - Math.floor(h); };
+function vnoise(x, z) {
+	const xi = Math.floor(x), zi = Math.floor(z), fx = smooth(x - xi), fz = smooth(z - zi);
+	const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1);
+	return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
+}
+const fbm = (x, z) => vnoise(x, z) * 0.5 + vnoise(x * 2 + 5.2, z * 2 + 1.3) * 0.3 + vnoise(x * 4 + 9.1, z * 4 + 3.7) * 0.2;
+const n2 = (x, z) => fbm(x, z) - 0.5;
+const WALL = 4.4;
+const blob = (x, z, cx, cz, rx, rz) => Math.hypot((x - cx) / rx, (z - cz) / rz) - 1 + n2(x * 0.9, z * 0.9) * 0.35;
+const tunnelFloor = (x, z) => n2(x * 0.7 + 3, z * 0.7) * 0.12;
+const inTunnel = (x, z) => Math.abs(z) < 2.0 + n2(x * 0.5, 7) * 0.6;
+
+// Each idea: open(x,z) -> floor height, or null for rock.
+const IDEAS = {
+	today: (x, z) => {
+		if (inTunnel(x, z)) return tunnelFloor(x, z);
+		if (Math.hypot(x, z + 3.0) < 2.8) return 0.05 + (Math.hypot(x, z + 3.0) / 2.8) ** 2 * 0.9;  // the round bowl
+		return null;
+	},
+	a: (x, z) => {
+		if (inTunnel(x, z)) return tunnelFloor(x, z);
+		const mouth = Math.abs(x) < 1.55 + n2(z * 2, 1) * 0.3 && z < -1 && z > -3.2;
+		if (!mouth && blob(x, z, 0, -5.6, 3.7, 2.9) > 0) return null;
+		const s1 = -4.55 + Math.sin(x * 0.9) * 0.25, s2 = -5.5 + Math.sin(x * 0.7 + 1) * 0.3;  // (worn, not straight)
+		let h = 0;
+		if (z < s1) h = 0.38;
+		if (z < s2) h = 0.78;
+		return h + n2(x * 1.3, z * 1.3) * 0.07;
+	},
+	b: (x, z) => {
+		if (inTunnel(x, z)) return tunnelFloor(x, z);
+		const mouth = Math.abs(x) < 2.3 + n2(z * 2, 2) * 0.4 && z < -1 && z > -3.4;
+		if (!mouth && blob(x, z, 0, -5.8, 4.0, 3.3) > 0) return null;
+		const f = 1 - Math.hypot(x / 3.4, (z + 6.0) / 2.6);
+		let h = -1.15 * smooth(f * 2.2) + n2(x, z) * 0.08;
+		const isl = Math.hypot(x - 0.4, z + 6.3);
+		if (isl < 1.05) h = Math.max(h, -0.35 - isl * 0.15 + n2(x * 3, z * 3) * 0.08);  // the rock island
+		return h;
+	},
+	c: (x, z) => {
+		const stair = z < -1.3 && z > -3.3 && x > -5.6 && x < 0.9;
+		if (inTunnel(x, z) && !(stair && z < -1.6)) return tunnelFloor(x, z);
+		if (stair) {        // the steps, cut along the wall
+			const k = Math.max(0, Math.min(6, Math.floor((x + 5.6) / 0.9)));
+			return 0.4 * k + n2(x * 2, z * 2) * 0.05;
+		}
+		if (blob(x, z, 2.4, -4.0, 2.1, 2.0) < 0 || (Math.abs(x - 2.4 + (z + 5) * 0.2) < 0.9 && z < -2 && z > -6.4)) return 2.45 + n2(x * 1.4, z * 1.4) * 0.07;
+		if (z < -1.3 && z > -3.0 && x > 0.9 && x < 3.4) return 2.45;  // (the shelf's lip over the tunnel)
+		return null;
+	},
+};
+const floorAt = (x, z) => { const h = IDEAS[current](x, z); return h === null ? WALL : h; };
+
+const rockMat = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true, vertexColors: true });
+let terrain = null;
+function buildRock() {
+	if (terrain) { scene.remove(terrain); terrain.geometry.dispose(); }
+	const W = 26, D = 20, g = new THREE.PlaneGeometry(W, D, 260, 200);
+	const pos = g.attributes.position;
+	const top = x => (current === "c" ? 5.6 : WALL) + n2(x * 0.3, 4) * 0.8;
+	for (let i = 0; i < pos.count; i++) {
+		const x = pos.getX(i), z = -pos.getY(i) - 3;
+		const h = IDEAS[current](x, z);
+		const near = z > 1.5;  // (the tunnel wall nearest you is cut down low, so you can look in)
+		pos.setZ(i, h === null ? (near ? 0.7 + n2(x * 0.8, z) * 0.3 : top(x) + n2(x * 0.8, z * 0.8) * 0.9) : h);
+	}
+	for (let i = 0; i < pos.count; i++) {   // (ragged cliffs: the top and the foot of a wall shift apart a little)
+		const x = pos.getX(i), y = pos.getY(i), h = pos.getZ(i);
+		pos.setX(i, x + n2(h * 1.7 + x * 0.6, y * 0.6) * 0.35); pos.setY(i, y + n2(y * 0.6 + 11, h * 1.7 + x * 0.6) * 0.35);
+	}
+	g.computeVertexNormals();
+	const nrm = g.attributes.normal, col = new Float32Array(pos.count * 3), c = new THREE.Color();
+	for (let i = 0; i < pos.count; i++) {
+		const x = pos.getX(i), z = -pos.getY(i) - 3, up = nrm.getZ(i), n = fbm(x * 0.6, z * 0.6), h = pos.getZ(i);
+		if (up > 0.82 && h < 3.2) c.setHex(0x5b4a3b).offsetHSL(0, 0, (n - 0.5) * 0.07);
+		else c.setHex(0x463a31).offsetHSL(0.01 * (n - 0.5), 0, (n - 0.5) * 0.1 + Math.min(h, 4) * 0.004);
+		if (up > 0.82 && (h >= WALL - 1 || (z > 1.5 && h > 0.45))) c.setHex(0x3a3028);  // the cut-open top of the rock: darker, so it reads as a cut
+		c.toArray(col, i * 3);
+	}
+	g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+	terrain = new THREE.Mesh(g, rockMat);
+	terrain.rotation.x = -Math.PI / 2;
+	terrain.position.z = -3;
+	terrain.castShadow = terrain.receiveShadow = true;
+	scene.add(terrain);
+}
+
+// A rough rock slab (lintel, overhang, roof): a subdivided box pushed about by noise.
+function roughSlab(w, h, d, seed) {
+	const g = new THREE.BoxGeometry(w, h, d, 18, 4, 8), p = g.attributes.position;
+	for (let i = 0; i < p.count; i++) {
+		const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = n2(x * 1.7 + seed, z * 1.7 + y);
+		p.setXYZ(i, x * (1 + k * 0.06), y + k * h * 0.5, z + k * 0.18);
+	}
+	g.computeVertexNormals();
+	const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x4d4036, roughness: 1, flatShading: true }));
+	m.castShadow = m.receiveShadow = true;
+	return m;
+}
+
+// --- models --------------------------------------------------------------------------------------------------------
+// Artifact pages may not fetch blob:/data: URLs for pictures inside a model: rebuild each model into one binary.
+globalThis.createImageBitmap = undefined;
+const loader = new GLTFLoader();
+async function loadModel(url) {
+	const j = await (await fetch(url)).json();
+	const uri = j.buffers[0].uri, b64 = uri.slice(uri.indexOf(",") + 1);
+	const raw = atob(b64), bin = new Uint8Array(raw.length);
+	for (let i = 0; i < raw.length; i++) bin[i] = raw.charCodeAt(i);
+	delete j.buffers[0].uri; j.buffers[0].byteLength = bin.length;
+	const js = new TextEncoder().encode(JSON.stringify(j));
+	const pad = n => (4 - (n % 4)) % 4;
+	const jsLen = js.length + pad(js.length), binLen = bin.length + pad(bin.length);
+	const out = new Uint8Array(12 + 8 + jsLen + 8 + binLen), dv = new DataView(out.buffer);
+	dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.length, true);
+	dv.setUint32(12, jsLen, true); dv.setUint32(16, 0x4E4F534A, true);
+	out.set(js, 20); out.fill(0x20, 20 + js.length, 20 + jsLen);
+	const b0 = 20 + jsLen;
+	dv.setUint32(b0, binLen, true); dv.setUint32(b0 + 4, 0x004E4942, true);
+	out.set(bin, b0 + 8);
+	const s = (await loader.parseAsync(out.buffer, "")).scene;
+	s.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+	return s;
+}
+const NAMES = ["qb_family_shrine", "altar_candles", "ancestor_stone_tall", "ancestor_stone_small", "qb_incense_stand",
+	"vo_kneeling_stone", "stepping_stones", "stone_lantern", "candle_cluster", "vo_prayer_tablets", "world_stone"];
+const proto = {};
+
+// What stands where: [model, x, z, yaw (deg, 0 = faces the tunnel), y (null = on the floor)]
+const DRESS = {
+	today: [],
+	a: [["qb_family_shrine", 0, -7.2, 0], ["ancestor_stone_tall", -1.75, -6.85, 20], ["ancestor_stone_small", 1.7, -6.9, -25],
+		["candle_cluster", -0.85, -6.5, 0], ["candle_cluster", 0.9, -6.45, 40], ["altar_candles", 0, -5.95, 0],
+		["vo_kneeling_stone", 0, -4.0, 0], ["stone_lantern", -1.25, -2.85, 0], ["stone_lantern", 1.3, -2.9, 0]],
+	b: [["world_stone", 0.4, -6.3, 0], ["stepping_stones", 0.1, -4.45, 15], ["stepping_stones", 0.25, -5.3, -30],
+		["qb_incense_stand", -2.6, -4.0, 30], ["candle_cluster", 2.5, -4.1, 0], ["candle_cluster", -3.1, -6.3, 0],
+		["stone_lantern", -1.9, -2.8, 0], ["stone_lantern", 2.0, -2.8, 0]],
+	c: [["qb_family_shrine", 2.5, -4.9, -10], ["vo_prayer_tablets", 2.2, -6.0, -5], ["candle_cluster", 1.5, -4.2, 0],
+		["altar_candles", 2.6, -3.75, -10], ["stone_lantern", -3.75, -2.6, 0], ["stone_lantern", -0.15, -2.6, 0],
+		["ancestor_stone_small", 3.75, -3.3, -40]],
+};
+const RUNE = { today: [0, -3.0], a: [0, -7.2], b: [0.4, -6.3], c: [2.5, -4.9] };
+const dressing = new THREE.Group();
+scene.add(dressing);
+
+function dwarf() {
+	const g = new THREE.Group(), body = new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.9 });
+	const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.55, 4, 10), body); torso.position.y = 0.62; g.add(torso);
+	const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), new THREE.MeshStandardMaterial({ color: 0xd9a07a })); head.position.y = 1.18; g.add(head);
+	const beard = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.42, 10), new THREE.MeshStandardMaterial({ color: 0xa8642e })); beard.position.set(0, 0.92, 0.17); beard.rotation.x = Math.PI; g.add(beard);
+	const helm = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8b8f94, metalness: 0.6, roughness: 0.4 })); helm.position.y = 1.24; g.add(helm);
+	g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+	return g;
+}
+
+function dress() {
+	dressing.clear();
+	for (const [n, x, z, yaw, y] of DRESS[current]) {
+		if (!proto[n]) continue;
+		const m = proto[n].clone();
+		m.position.set(x, y ?? floorAt(x, z), z);
+		m.rotation.y = yaw * Math.PI / 180;
+		dressing.add(m);
+	}
+	const [rx, rz] = RUNE[current];
+	const fy = floorAt(rx, rz);
+	if (current === "today") {   // the stump of today
+		const st = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.9, 16), new THREE.MeshStandardMaterial({ color: 0x8c8580, roughness: 0.9 }));
+		st.position.set(rx, fy + 0.45, rz); st.castShadow = true; dressing.add(st);
+	}
+	const runeY = { today: 1.15, a: 1.05, b: 1.25, c: 1.05 }[current];
+	const chip = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.32, 0.08), new THREE.MeshStandardMaterial({ color: 0xf2b34c, emissive: 0xf2a33c, emissiveIntensity: 3 }));
+	chip.position.set(rx, fy + runeY, rz + (current === "today" ? 0 : 0.32));
+	chip.rotation.y = current === "today" ? 0.6 : 0;
+	dressing.add(chip);
+	const glow = new THREE.PointLight(0xffb060, 14, 7, 1.6);
+	glow.position.set(rx, fy + runeY + 0.2, rz + 0.8);
+	dressing.add(glow);
+	// candles and lanterns give a little light
+	for (const [n, x, z] of DRESS[current]) if (n === "candle_cluster" || n === "stone_lantern" || n === "altar_candles") {
+		const l = new THREE.PointLight(0xffa850, 2.2, 3.2, 1.8); l.position.set(x, floorAt(x, z) + 0.7, z + 0.1); dressing.add(l);
+	}
+	if (current === "a") {   // the carved stone over the way in
+		const lin = roughSlab(4.0, 0.4, 0.7, 3); lin.position.set(0, 3.75, -2.5); dressing.add(lin);
+	}
+	if (current === "b") {   // the glowing pool
+		const shape = new THREE.Shape();
+		for (let i = 0; i <= 40; i++) {
+			const a = i / 40 * Math.PI * 2, r = 1 + n2(Math.cos(a) * 2, Math.sin(a) * 2) * 0.12;
+			const px = Math.cos(a) * 2.45 * r, pz = Math.sin(a) * 1.85 * r;
+			i ? shape.lineTo(px, pz) : shape.moveTo(px, pz);
+		}
+		const pool = new THREE.Mesh(new THREE.ShapeGeometry(shape, 2), new THREE.MeshStandardMaterial({
+			color: 0x1f6f78, emissive: 0x2bb3b0, emissiveIntensity: 0.55, transparent: true, opacity: 0.82, roughness: 0.1, metalness: 0.2 }));
+		pool.rotation.x = Math.PI / 2; pool.position.set(0, -0.72, -6.0); dressing.add(pool);
+		const pl = new THREE.PointLight(0x5fe0d0, 10, 6, 1.6); pl.position.set(0, -0.2, -6.0); dressing.add(pl);
+	}
+	if (current === "c") {   // the overhang over the shelf
+		const ov = roughSlab(3.6, 0.8, 3.4, 9); ov.position.set(2.4, 5.0, -4.6); ov.rotation.x = 0.12; dressing.add(ov);
+	}
+	if (roofOn) {
+		const roof = roughSlab(26, 0.6, 20, 1); roof.position.set(0, current === "c" ? 6.0 : WALL + 0.2, -3);
+		roof.material.transparent = true; roof.material.opacity = 0.35; roof.castShadow = false; dressing.add(roof);
+	}
+	const d = dwarf();
+	const dp = { today: [1.8, 0.8], a: [1.4, 0.4], b: [-1.2, 0.6], c: [-3.4, 0.9] }[current];
+	d.position.set(dp[0], floorAt(dp[0], dp[1]), dp[1]);
+	d.rotation.y = Math.atan2(RUNE[current][0] - dp[0], RUNE[current][1] - dp[1]);
+	dressing.add(d);
+}
+
+function pick(k) {
+	current = k;
+	for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-pressed", b.dataset.k === k);
+	document.getElementById("card").innerHTML = CARDS[k];
+	buildRock();
+	dress();
+	resetView();
+	if (location.hash.slice(1) !== k) history.replaceState(null, "", "#" + k);
+}
+for (const b of document.querySelectorAll(".tabs button")) b.addEventListener("click", () => pick(b.dataset.k));
+document.getElementById("reset").addEventListener("click", resetView);
+document.getElementById("roof").addEventListener("click", e => {
+	roofOn = !roofOn; e.target.textContent = "Show the rock roof: " + (roofOn ? "on" : "off"); dress();
+});
+
+function size() {
+	const w = stage.clientWidth, h = stage.clientHeight;
+	renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+const ro = new ResizeObserver(size); ro.observe(stage);
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+
+const start = ["today", "a", "b", "c"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "a";
+pick(start);
+let done = 0;
+await Promise.all(NAMES.map(async n => {
+	try { proto[n] = await loadModel(`m/${n}.json`); } catch (e) { console.warn(n, e); }
+	loadingEl.textContent = `Loading the stones… ${++done} of ${NAMES.length}`;
+}));
+loadingEl.textContent = "";
+dress();
+</script>
+</body>
+</html>
