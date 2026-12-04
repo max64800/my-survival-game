@@ -39,7 +39,7 @@ func _face(dwarf: Dwarf, dir: Vector3, pitch: float = -0.05) -> void:
 
 func _run() -> void:
 	var waited := 0.0
-	while not _main.is_ready_to_play() and waited < 90.0:
+	while not _main.is_ready_to_play() and waited < 600.0:  # (worlds take 3-5 min, Dec 4)
 		await _wait(0.25)
 		waited += 0.25
 	var dwarf: Dwarf = _main.dwarf
@@ -58,7 +58,9 @@ func _run() -> void:
 	for i in Inventory.SIZE:
 		things += int(ps.inventory.get_slot(i).get("count", 0))
 	_say("things in bag at start: %d; needs lantern: %s; lantern visible: %s" % [things, ps.needs_lantern, dwarf.lantern.visible])
-	_say("in the start room: %s" % (dwarf.global_position.distance_to(st.room_c) < 4.5))
+	var hall: bool = st.has("gate")  # (F1129, layout 23: the big start hall with the Kingdom Door)
+	var wake_c: Vector3 = st.spawn if hall else st.room_c
+	_say("in the start room: %s" % (dwarf.global_position.distance_to(wake_c) < 4.5))
 	_face(dwarf, u)
 	await _wait(2.0)
 	await _shot("01_wake_facing_peephole")
@@ -75,7 +77,7 @@ func _run() -> void:
 
 	# Pull down the thin roots by hand.
 	var roots := 0
-	for s in _main.glow.spots_near(st.room_c, 8.0):
+	for s in _main.glow.spots_near(wake_c, 8.0):
 		if s.kind != GlowPlacer.ROOT_DANGLE:
 			continue
 		dwarf.global_position = Vector3(s.pos.x, st.floor_y + 1.0, s.pos.z) - u * 0.5
@@ -99,13 +101,15 @@ func _run() -> void:
 	for i in Inventory.HOTBAR_SIZE:
 		if ps.inventory.get_slot(i).get("id", "") == "pickaxe_stone":
 			auth.request_select_slot(me, i)
-	dwarf.global_position = Vector3(st.room_c.x, st.floor_y + 1.0, st.room_c.z) - u * 1.0
+	dwarf.global_position = Vector3(wake_c.x, st.floor_y + 1.0, wake_c.z) - u * 1.0
 	_face(dwarf, u)
 	await _wait(1.0)
 	await _shot("04_lantern_lit")
 
 	# Dig through the soft wall, at the peephole.
 	var wall: Vector3 = st.room_c + u * (CaveMaker.START_ROOM_R.x - 1.6)
+	if hall:
+		wall = (st.plug_a as Vector3) - u * 1.0
 	dwarf.global_position = Vector3(wall.x, st.floor_y + 0.9, wall.z)
 	_face(dwarf, u, -0.1)
 	await _wait(0.5)

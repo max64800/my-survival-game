@@ -275,8 +275,8 @@ static func _mix_crystal_colours(spots: Array[Dictionary]) -> void:
 static func _thin_crystals_under_stars(maker: CaveMaker, spots: Array[Dictionary]) -> void:
 	var first := maker.star_room()
 	for s in spots:
-		if not String(s.kind).begins_with("crystal") or (s.normal as Vector3).y > -0.3:
-			continue  # only crystals on ceilings and the tops of walls
+		if not String(s.kind).begins_with("crystal") or (s.normal as Vector3).y > -0.3 or s.get("keep", false):
+			continue  # only crystals on ceilings and the tops of walls (not the start tunnel's own, `keep`)
 		var big := 0.0
 		if not first.is_empty():  # the star room has more star patches (terrain.gdshader `inbig`)
 			var rr: float = first.radius
@@ -566,6 +566,7 @@ static func _add_start_spots(maker: CaveMaker, spots: Array[Dictionary]) -> void
 		var hit := _march(maker, axis, dir, 6.0)
 		if hit != Vector3.INF:
 			_add_spot(spots, hit, normal_at(maker, hit), CRYSTAL, 1.8, 0.0, 0.0)
+			spots[-1].keep = true  # (the glow you see through the peephole: never thinned under the stars, F1129)
 
 
 static func _spaced(spots: Array[Dictionary], p: Vector3) -> bool:
