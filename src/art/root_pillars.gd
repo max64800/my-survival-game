@@ -32,8 +32,29 @@ func build(maker: CaveMaker) -> void:
 		_add_tree(i, list[i], "tree")
 
 
-## [{top, bottom, width, model, spin}] for this cave: 3 in the first cave, 1-2 in every other big one.
+## [{top, bottom, width, model, spin}] for this cave: 3 in the first cave, 1-2 in every other big one, then the small
+## ones (F1143: {small, dungeon}). Worked out once per cave (the water, clutter and crystals all ask for it).
+static var _memo := {}
+static var _memo_lock := Mutex.new()
+
+
 static func plan(maker: CaveMaker) -> Array[Dictionary]:
+	var key := "%d/%d/%d" % [maker.get_instance_id(), maker.seed, maker.made_layout]
+	_memo_lock.lock()
+	var had: Variant = _memo.get(key)
+	_memo_lock.unlock()
+	if had != null:
+		return (had as Array[Dictionary]).duplicate(true)
+	var made := _plan_fresh(maker)
+	_memo_lock.lock()
+	if _memo.size() > 4:
+		_memo.clear()
+	_memo[key] = made
+	_memo_lock.unlock()
+	return made.duplicate(true)
+
+
+static func _plan_fresh(maker: CaveMaker) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = maker.seed + 9401
@@ -82,7 +103,228 @@ static func plan(maker: CaveMaker) -> Array[Dictionary]:
 				continue  # (its foot, not its middle: never on the old path)
 			out.append({top = top + Vector3.UP * 0.3, bottom = bottom - Vector3.UP * 0.3, width = width, model = model, spin = spin})
 			placed += 1
+	# (after the big ones, with their own dice: the big trees' ids, and so every save's chop counts, stay the same)
+	out.append_array(_plan_small(maker, out))
+	out.append_array(_plan_dungeon_small(maker, out))
 	return out
+
+
+# ---------------------------------------------------------------- small Root Trees (F1143)
+
+## F1143 (owner, Dec 4: "smaller versions of the big trees in other caves and dungeons"): about half-size Root Trees
+## where the ceiling is low (3-5 m), so they keep the big ones' stocky shape. Rare: 1 (sometimes 2) in some caves, and in
+## some dungeon halls. They chop like the big ones but give half the wood (SMALL_CHOPS), crack, drop seeds and regrow.
+const SMALL_CHOPS := 15
+const SMALL_H := Vector2(3.0, 5.2)  ## floor to ceiling
+const SMALL_WIDTH := Vector2(3.0, 4.4)  ## (the big ones are 4.5-7 m)
+const SMALL_SHAPE := 1.05  ## width = height x this: squatter than the big ones (0.9), at 0.72 they read as posts
+const SMALL_CAVE_CHANCE := 0.35  ## of a cave getting any
+const SMALL_DUNGEON_CHANCE := 0.6  ## of a dungeon getting any
+## No trees in the forges (molten metal and fire everywhere).
+const SMALL_DUNGEON_SKIP := ["emberdeep", "hammerfall", "cinderhold"]
+## Plain floor tiles laid as props: walked on, not in the way.
+const FLOOR_PROPS := ["dungeon/floor_old.glb", "dungeon/floor_grooved.glb"]
+
+
+static func _small_width(h: float, rng: RandomNumberGenerator) -> float:
+	return clampf(h * SMALL_SHAPE * rng.randf_range(0.92, 1.08), SMALL_WIDTH.x, SMALL_WIDTH.y)
+
+
+## Not in a wall: the trunk's middle is open air all round (the roots may go into rock, the trunk may not).
+static func _trunk_free(maker: CaveMaker, bottom: Vector3, top: Vector3, width: float) -> bool:
+	for k in [0.3, 0.5, 0.7]:
+		var c := bottom.lerp(top, k)
+		for i in 8:
+			var a := TAU * i / 8.0
+			if maker.sdf_at(c + Vector3(cos(a), 0.0, sin(a)) * width * 0.28) <= 0.1:
+				return false
+	return true
+
+
+## Small trees in the caves: never the first cave (it has its 3 big ones), only where the ceiling is low.
+static func _plan_small(maker: CaveMaker, taken: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = maker.seed + 9467
+	for ri in range(1, maker.rooms.size()):
+		var room: Dictionary = maker.rooms[ri]
+		var roll := rng.randf()  # (always rolled, so one cave's change never moves the others' trees)
+		var want := 2 if room.big and rng.randf() < 0.35 else 1
+		if room.get("sealed", false) or roll > SMALL_CAVE_CHANCE:
+			continue
+		var c: Vector3 = room.center
+		var r: Vector3 = room.radii
+		var placed := 0
+		for attempt in 60:
+			if placed >= want:
+				break
+			var a := rng.randf_range(0.0, TAU)
+			var d := rng.randf_range(0.2, 0.92)
+			var spin := rng.randf_range(0.0, TAU)
+			var model := rng.randi_range(0, MODELS.size() - 1)
+			var at := Vector3(c.x + cos(a) * r.x * d, c.y, c.z + sin(a) * r.z * d)
+			if maker.sdf_at(at) <= 0.5:
+				continue
+			var top := GlowPlacer._march(maker, at, Vector3.UP, 12.0)
+			var bottom := GlowPlacer._march(maker, at, Vector3.DOWN, 12.0)
+			if top == Vector3.INF or bottom == Vector3.INF or top.y - bottom.y > SMALL_H.y + 1.0:
+				continue
+			var width := _small_width(top.y - bottom.y, rng)
+			for _i in 3:
+				var low := _lowest_foot(maker, bottom, width)
+				if low == Vector3.INF or low.y > bottom.y - 0.05:
+					bottom = low if low == Vector3.INF else bottom
+					break
+				bottom = low
+			if bottom == Vector3.INF:
+				continue
+			var h := top.y - bottom.y
+			if h < SMALL_H.x or h > SMALL_H.y:
+				continue
+			if maker.on_bridge(top, 2.0) or maker.on_bridge(bottom, 2.0) or not _trunk_free(maker, bottom, top, width):
+				continue
+			var near: Array[Dictionary] = taken + out
+			if not _clear(maker, at, width * 0.45, near) or maker.on_trail(bottom, width * 0.45 + 2.0):
+				continue
+			out.append({top = top + Vector3.UP * 0.3, bottom = bottom - Vector3.UP * 0.3, width = width, model = model, spin = spin, small = true})
+			placed += 1
+	return out
+
+
+## Small trees in dungeon halls (roots broke through the old stone): a hall 4-5 m high, at least 8 m across, the tree
+## clear of its walls, its doorways and the walk between them, and of every prop, chest, light and creature.
+static func _plan_dungeon_small(maker: CaveMaker, taken: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = maker.seed + 9473
+	for d: Dictionary in maker.dungeons:
+		var roll := rng.randf()
+		if String(d.id) in SMALL_DUNGEON_SKIP or roll > SMALL_DUNGEON_CHANCE:
+			continue
+		var bp := DungeonBuild.load_plan(String(d.id))
+		if bp.is_empty():
+			continue
+		var want := 2 if rng.randf() < 0.3 else 1
+		var halls: Array = []
+		for s in d.map.spaces:
+			if float(s[6]) >= 4.0 and float(s[6]) <= SMALL_H.y and float(s[3]) - float(s[1]) >= 8.0 and float(s[4]) - float(s[2]) >= 8.0:
+				halls.append(s)
+		for i in range(halls.size() - 1, 0, -1):  # (shuffled with our own dice)
+			var j := rng.randi_range(0, i)
+			var tmp = halls[i]
+			halls[i] = halls[j]
+			halls[j] = tmp
+		var placed := 0
+		for s in halls:
+			if placed >= want:
+				break
+			var spot := _dungeon_spot(maker, d, bp, s, rng, taken + out)
+			if not spot.is_empty():
+				out.append(spot)
+				placed += 1
+	return out
+
+
+## Everything in a dungeon hall a tree must keep clear of, in the map's own metres: [Vector3 (x, z, extra room)].
+## Only what is in the hall itself: its own floor and ceiling tiles don't count, nor rooms above or below it.
+## Small junk (bones, candles, urns) may lie by the root tips; furniture, walls, chests and lights keep further away.
+static func _dungeon_blocks(bp: Dictionary, s: Array) -> Array:
+	var out := []
+	var fy := float(s[5])
+	var hi := fy + float(s[6])
+	var inside := func(y: float, tile: bool) -> bool:
+		if y < fy - 0.5 or y > hi - 0.3:
+			return false  # (another level)
+		return not tile or (y > fy + 0.5 and y < hi - 1.3)  # (its floor and ceiling tiles; a tile between: a ledge)
+	for p in bp.get("pieces", []):
+		if inside.call(float(p.pos[1]), String(p.id) == "floor"):
+			out.append(Vector3(float(p.pos[0]), float(p.pos[2]), 0.9))
+	for p in bp.get("props", []):
+		var model := String(p.model)
+		if inside.call(float(p.pos[1]), model in FLOOR_PROPS):
+			var junk := model.begins_with("dungeon/junk_") or model.begins_with("treasure/tr_candle")
+			out.append(Vector3(float(p.pos[0]), float(p.pos[2]), 0.2 if junk else 0.9))
+	for p in bp.get("chests", []):
+		if inside.call(float(p.pos[1]), false):
+			out.append(Vector3(float(p.pos[0]), float(p.pos[2]), 1.2))
+	for p in bp.get("creatures", []):
+		if inside.call(float(p.pos[1]), false):
+			out.append(Vector3(float(p.pos[0]), float(p.pos[2]), 0.5))  # (where one waits)
+	for l in bp.get("lights", []):
+		if inside.call(float(l[1]), false):
+			out.append(Vector3(float(l[0]), float(l[2]), 0.9))
+	return out
+
+
+## The doorways of hall `s`: the middles of where the other spaces touch it, in the map's own metres.
+static func _dungeon_doors(d: Dictionary, s: Array) -> Array:
+	var out := []
+	var mn := Vector2(float(s[1]), float(s[2]))
+	var mx := Vector2(float(s[3]), float(s[4]))
+	for o in d.map.spaces:
+		if o == s:
+			continue
+		var lo := Vector2(maxf(mn.x, float(o[1])), maxf(mn.y, float(o[2])))
+		var hi := Vector2(minf(mx.x, float(o[3])), minf(mx.y, float(o[4])))
+		if lo.x <= hi.x + 0.01 and lo.y <= hi.y + 0.01:
+			out.append((lo + hi) * 0.5)
+	return out
+
+
+static func _dungeon_spot(maker: CaveMaker, d: Dictionary, bp: Dictionary, s: Array, rng: RandomNumberGenerator, near: Array[Dictionary]) -> Dictionary:
+	var box := Rect2(Vector2(float(s[1]), float(s[2])), Vector2(float(s[3]) - float(s[1]), float(s[4]) - float(s[2]))).grow(SMALL_WIDTH.y)
+	var blocks := _dungeon_blocks(bp, s).filter(func(b: Vector3) -> bool: return box.has_point(Vector2(b.x, b.y)))  # (only this hall's)
+	var doors := _dungeon_doors(d, s)
+	var fy := float(s[5])
+	for attempt in 40:
+		# (indoors the big ones' shape; where that doesn't fit between the doors, a little slimmer each try, down to 3 m)
+		var width := lerpf(minf(_small_width(float(s[6]), rng), float(s[6]) * 0.9), SMALL_WIDTH.x, attempt / 39.0)
+		var spin := rng.randf_range(0.0, TAU)
+		var model := rng.randi_range(0, MODELS.size() - 1)
+		var edge := width * 0.5 + 0.8
+		if float(s[3]) - float(s[1]) < edge * 2.0 or float(s[4]) - float(s[2]) < edge * 2.0:
+			return {}
+		var q := Vector2(rng.randf_range(float(s[1]) + edge, float(s[3]) - edge), rng.randf_range(float(s[2]) + edge, float(s[4]) - edge))
+		var ok := true
+		for b: Vector3 in blocks:
+			if Vector2(b.x, b.y).distance_to(q) < width * 0.5 + b.z:
+				ok = false
+				break
+		for i in doors.size():
+			if not ok:
+				break
+			if (doors[i] as Vector2).distance_to(q) < width * 0.5 + 2.5:
+				ok = false
+			for j in range(i + 1, doors.size()):  # (the walk from door to door)
+				var cp := Geometry2D.get_closest_point_to_segment(q, doors[i], doors[j])
+				if cp.distance_to(q) < width * 0.5 + 1.5:
+					ok = false
+					break
+		if not ok:
+			continue
+		var at := DungeonMap.to_world(d, Vector3(q.x, fy + 1.5, q.y))
+		if DungeonMap.space_at(d, at) != String(s[0]):
+			continue  # (inside another space that overlaps this one)
+		var top := GlowPlacer._march(maker, at, Vector3.UP, 8.0)
+		var bottom := GlowPlacer._march(maker, at, Vector3.DOWN, 4.0)
+		if top == Vector3.INF or bottom == Vector3.INF:
+			continue
+		var h := top.y - bottom.y
+		if h < SMALL_H.x or h > SMALL_H.y + 0.3 or not _trunk_free(maker, bottom, top, width):
+			continue
+		var clash := false
+		for p in near:
+			if Vector2(p.top.x - at.x, p.top.z - at.z).length() < width + float(p.width) + 4.0:
+				clash = true
+		if clash:
+			continue
+		return {top = top + Vector3.UP * 0.3, bottom = bottom - Vector3.UP * 0.3, width = width, model = model, spin = spin, small = true, dungeon = String(d.id)}
+	return {}
+
+
+## How much wood tree `id` gives before it cracks (the small ones half).
+func chops_of(id: int) -> int:
+	return SMALL_CHOPS if bool(_trees.get(id, {}).get("small", false)) else CHOPS
 
 
 ## F948 (owner, Nov 28: "a floating tree", its roots ended well above the ground): the foot was the floor under the
@@ -230,11 +472,13 @@ func set_used(id: int, used: int, burst := true) -> void:
 	var before: int = t.used
 	t.used = used
 	var mid: Vector3 = (t.top as Vector3).lerp(t.bottom, 0.65)
+	var most := chops_of(id)
 	if burst:
 		for s in STAGE_CHOPS:
+			s = s * most / CHOPS  # (a small tree bursts at 5 and 10)
 			if before < s and used >= s:
 				_wood_burst(id, mid, Vector3(cos(t.spin), 0.3, sin(t.spin)))
-	if used >= CHOPS and t.stage == "tree":
+	if used >= most and t.stage == "tree":
 		_show(id, "broken")  # (first, so the chips start outside the stump and crown, not inside the old trunk)
 		if burst:  # the crack: the bottom crumbles into wood chips
 			for k in 3:

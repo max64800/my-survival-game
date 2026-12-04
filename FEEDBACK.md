@@ -296,7 +296,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1135. Loading screen pictures look low-detail (low poly, blurry).** The cave screenshots behind "Making your world…" (`assets/ui/loading/`, from the Steam page shots, F1097) look rough and blocky. Retake them sharper/closer to the finished look. *From: you (PC, Dec 4, screenshot). Said: 1×*
 
 
-- [ ] **F1143. Smaller versions of the 3 big trees from the starting cave in other caves and dungeons.** Owner is curious whether that works. *From: you (PC, Dec 4, flying around). Said: 1×* 🛠 in progress (small root trees chat, Dec 4)
+- [ ] **F1143. Smaller versions of the 3 big trees from the starting cave in other caves and dungeons.** Owner is curious whether that works. *From: you (PC, Dec 4, flying around). Said: 1×* **Built Dec 4, waiting for your verdict:** about 1 in 3 caves gets 1-2 small Root Trees (3-4.4 m wide, the big ones 4.5-7), about 6 in 10 dungeons get one in a hall (not the forges); 15 chops instead of 30, they regrow. Dev menu (P): "Go: Small Root Tree N". Indoors they still look more like a wooden pillar.
 
 **Claude noticed, waiting for your OK** (not fixed until you say so):
 - [ ] **F1144. Two creature checks fail (not from the bug batch: they fail with its changes switched off too).** `test_monsters.test_bats_stay_under_the_ceiling`: an attacking bat touches the ceiling 10-15 frames (allowed: under 5); probably since the real-bat rebuild (F1119, Dec 3). `test_monsters.test_dead_creature_turns_to_stone_and_is_mined`: the gearmaster's and smeltwarden's statues take 3 hits to mine (test expects 2). *From: Claude noticed (bug batch chat, Dec 4).*

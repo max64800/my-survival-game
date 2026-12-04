@@ -565,6 +565,31 @@ func test_root_pillar_chops() -> void:
 	check_eq(auth.pillar_chops.get(0, 0), RootPillars.CHOPS, "up to the limit, then it cracks")
 	_teardown()
 
+## F1143: a small Root Tree gives half the wood (SMALL_CHOPS), then cracks and grows back like a big one.
+func test_small_root_tree_chops() -> void:
+	await _setup(42)
+	var rp := RootPillars.new()
+	auth.get_parent().add_child(rp)
+	rp.build(world.maker)
+	auth.pillars = rp
+	var id := -1
+	for i in RootPillars.plan(world.maker).size():
+		if rp.pillar(i).get("small", false):
+			id = i
+			break
+	check(id >= 0, "there's a small Root Tree")
+	if id < 0:
+		_teardown()
+		return
+	var p := rp.pillar(id)
+	player.global_position = (p.bottom as Vector3) + Vector3(p.width * 0.15 + 1.0, 0.4, 0.0)
+	for i in RootPillars.SMALL_CHOPS + 3:
+		auth.request_chop_pillar(1, id)
+	check_eq(auth.pillar_chops.get(id, 0), RootPillars.SMALL_CHOPS, "15 wood, then nothing more")
+	check_eq(rp.pillar(id).stage, "broken", "it cracked")
+	check(auth.tree_regrow.has(id), "and grows back")
+	_teardown()
+
 ## Root Trees (owner, Nov 18): 30 wood, then it cracks and drops Root Seeds; a seed planted with the Mason's Shovel
 ## grows into a full tree (a sprout halfway).
 func test_root_tree_cracks_and_replants() -> void:

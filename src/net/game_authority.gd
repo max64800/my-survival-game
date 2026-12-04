@@ -562,7 +562,8 @@ func request_chop_pillar(peer_id: int, id: int) -> void:
 	if axis.distance_to(chest) > REACH + 1.5 + float(p.width) * 0.15:
 		return
 	var used: int = pillar_chops.get(id, 0)
-	if used >= RootPillars.CHOPS:
+	var most := pillars.chops_of(id)  # (F1143: a small tree gives half)
+	if used >= most:
 		# No "grows back in 45 min" message (owner F552): you can see it growing back. Just a dull knock.
 		_tell_feedback(peer_id, {state = "blocked", point = axis, why = "", kind = "root"})
 		return
@@ -570,15 +571,15 @@ func request_chop_pillar(peer_id: int, id: int) -> void:
 		_tell_feedback(peer_id, {state = "blocked", point = axis, why = "Still growing. Leave it be.", kind = "root"})
 		return
 	var n := 2 if Items.kind(ps.selected_item()) == "axe" else 1
-	n = mini(n, RootPillars.CHOPS - used)
+	n = mini(n, most - used)
 	pillar_chops[id] = used + n
 	wear_slot(ps, ps.hand_slot())
 	var out := Vector3(chest.x - axis.x, 0.0, chest.z - axis.z).normalized()
 	var wood := n * (2 if ps.progress.has_star("woodcutting", 100) and randf() < 0.15 else 1)  # ★100: double wood
 	wood += onyx_wood(ps)
-	if used + n >= RootPillars.CHOPS:
+	if used + n >= most:
 		wood += n * (LAST_HIT_BONUS - 1)  # (F945: the chop that cracks it gives double)
-	if used + n >= RootPillars.CHOPS and ps.progress.has_star("woodcutting", 50):
+	if used + n >= most and ps.progress.has_star("woodcutting", 50):
 		wood += 1  # Woodcutting ★50: +1 wood per Root Tree
 	var drop_at := axis + out * float(p.width) * 0.18 + Vector3.UP * 0.4
 	spawn_drop("rootwood", wood, drop_at)
@@ -586,12 +587,12 @@ func request_chop_pillar(peer_id: int, id: int) -> void:
 	# piece of Heartwood (the Copper Pickaxe needs one). A tree always gives one Heartwood when it cracks.
 	if randf() < TREE_MOSS_CHANCE:
 		spawn_drop("tree_moss", 1, drop_at + Vector3.UP * 0.3)
-	var heart := used + n >= RootPillars.CHOPS or randf() < HEARTWOOD_CHANCE
+	var heart := used + n >= most or randf() < HEARTWOOD_CHANCE
 	if heart:
 		spawn_drop("heartwood", 1, drop_at + Vector3.UP * 0.5)
 	give_xp(peer_id, 3 * n, "woodcutting")
 	_ev_tree_used.rpc(id, used + n)
-	if used + n >= RootPillars.CHOPS:  # it cracks: 1-2 Root Seeds fall from it (owner, Nov 18)
+	if used + n >= most:  # it cracks: 1-2 Root Seeds fall from it (owner, Nov 18)
 		tree_regrow[id] = RootPillars.REGROW_TIME * _root_regrow_mult(get_player(peer_id))
 		spawn_drop("root_seed", randi_range(1, 2), (p.bottom as Vector3) + out * float(p.width) * 0.25 + Vector3.UP * 1.0)
 	_tell_feedback(peer_id, {state = "done", kind = "root", point = axis + out * float(p.width) * 0.15})
@@ -3760,7 +3761,7 @@ func load_snapshot(snap: Dictionary) -> void:
 		if pillars:
 			pillars.set_regrow(int(id), tree_regrow[int(id)])
 	for id in pillar_chops:  # (trees broken in older saves start growing back now)
-		if pillar_chops[id] >= RootPillars.CHOPS and not tree_regrow.has(id):
+		if pillar_chops[id] >= (pillars.chops_of(id) if pillars else RootPillars.CHOPS) and not tree_regrow.has(id):
 			tree_regrow[id] = RootPillars.REGROW_TIME
 	for id in snap.get("plant_regrow", {}):  # small roots growing back
 		plant_regrow[int(id)] = float(snap.plant_regrow[id])

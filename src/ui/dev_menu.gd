@@ -58,6 +58,20 @@ static func places(maker: CaveMaker, bed := Vector3.INF) -> Dictionary:
 		var n: String = p.name
 		if n.ends_with("_spot") and maker.get(n) is Dictionary and maker.get(n).get("pos") is Vector3:
 			out[n.trim_suffix("_spot").capitalize()] = maker.get(n).pos
+	# F1143: the small Root Trees (you land in open air beside each one)
+	var k := 0
+	for t in RootPillars.plan(maker):
+		if not t.get("small", false):
+			continue
+		k += 1
+		var b: Vector3 = (t.bottom as Vector3) + Vector3.UP * 0.3
+		for i in 8:
+			var a := TAU * i / 8.0
+			var p := b + Vector3(cos(a), 0.0, sin(a)) * (float(t.width) * 0.5 + 1.5)
+			if maker.sdf_at(p + Vector3.UP * 1.0) > 0.6:
+				var where := "dungeon " + String(t.dungeon).capitalize() if t.has("dungeon") else "cave"
+				out["Small Root Tree %d (%s)" % [k, where]] = p
+				break
 	return out
 
 

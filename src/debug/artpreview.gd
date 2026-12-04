@@ -53,6 +53,10 @@ func _run() -> void:
 		await _treestages()
 		get_tree().quit()
 		return
+	if "smalltrees" in OS.get_cmdline_user_args():
+		await _smalltrees()
+		get_tree().quit()
+		return
 	if "digbench" in OS.get_cmdline_user_args():
 		await _digbench()
 		get_tree().quit()
@@ -512,6 +516,69 @@ func _treestages() -> void:
 		await _wait(1.0)
 		await RenderingServer.frame_post_draw
 		_main.take_screenshot(_shots.path_join("tree_%s.png" % stage))
+
+
+## F1143: a picture of each small Root Tree (caves and dungeon halls), the dwarf standing beside it for scale.
+func _smalltrees() -> void:
+	var rp: RootPillars = _main.get_node_or_null("RootPillars")
+	if rp == null:
+		return
+	var dwarf: Dwarf = _main.dwarf
+	_main.hud.visible = false
+	var cam := Camera3D.new()
+	_main.add_child(cam)
+	cam.fov = 70.0
+	var plan := RootPillars.plan(_main.world.maker)
+	var n := 0
+	for id in plan.size():
+		var t: Dictionary = plan[id]
+		if not t.get("small", false) or n >= 6:
+			continue
+		n += 1
+		var top: Vector3 = t.top
+		var bottom: Vector3 = t.bottom
+		var mid := bottom.lerp(top, 0.5)
+		dwarf.set_physics_process(true)
+		dwarf.global_position = mid
+		cam.current = false
+		await _wait(10.0)  # (the rock round it loads)
+		var space := dwarf.get_world_3d().direct_space_state
+		var spot := Vector3.INF
+		var best := -1.0
+		for k in 24:
+			var a := k * TAU / 24.0
+			for dist in [7.0, 5.5, 4.0, 3.0]:
+				var want: Vector3 = bottom + Vector3.UP * 1.6 + Vector3(cos(a), 0, sin(a)) * (float(t.width) * 0.5 + dist)
+				if _main.world.sdf_at(want) < 0.8:
+					continue
+				var ray := PhysicsRayQueryParameters3D.create(want, mid)  # walls, doorways and props too, not only rock
+				ray.exclude = [dwarf.get_rid()]
+				var hit := space.intersect_ray(ray)
+				if (hit.is_empty() or (hit.position as Vector3).distance_to(mid) < float(t.width) * 0.7) and dist > best:
+					best = dist
+					spot = want
+				break
+		if spot == Vector3.INF:
+			continue
+		var flat := Vector3(spot.x - mid.x, 0.0, spot.z - mid.z).normalized()
+		var side := flat.cross(Vector3.UP)
+		dwarf.global_position = bottom + Vector3.UP * 0.6 + flat * (float(t.width) * 0.5 + 0.8) + side * 1.2
+		await _wait(1.0)
+		dwarf.set_physics_process(false)
+		cam.global_position = spot
+		cam.look_at(mid)
+		cam.current = true
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.85, 0.65)
+		l.omni_range = 10.0
+		l.light_energy = 1.6
+		_main.add_child(l)
+		l.global_position = spot.lerp(mid, 0.4)
+		await _wait(1.5)
+		await RenderingServer.frame_post_draw
+		_main.take_screenshot(_shots.path_join("small_tree_%d_%s.png" % [n, String(t.get("dungeon", "cave"))]))
+		print("SMALLTREE %d id=%d %s h=%.1f w=%.1f at %s" % [n, id, t.get("dungeon", "cave"), top.y - bottom.y - 0.6, t.width, str(bottom)])
+		l.queue_free()
 
 
 ## The speed-up run (owner, Nov 18: "optimize the hell out of it"): no frame cap, the player's own view in the first

@@ -26,7 +26,7 @@ static func first_cave_rootwood(world: World) -> Dictionary:
 				out.root += 12
 	for t in RootPillars.plan(world.maker):
 		if _in_first_cave(world.maker, t.top) or _in_first_cave(world.maker, t.bottom):
-			out.tree += RootPillars.CHOPS
+			out.tree += RootPillars.SMALL_CHOPS if t.get("small", false) else RootPillars.CHOPS
 	return out
 
 
