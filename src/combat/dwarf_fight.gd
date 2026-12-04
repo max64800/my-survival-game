@@ -507,7 +507,10 @@ func _impact(heavy: bool, combo_step: int, riposte: bool, airborne: bool = false
 	var w := "shield" if bash else weapon()
 	var wd: Dictionary = Combat.WEAPONS[w]
 	var prog: Progression = _ps().progress if _ps() else Progression.new()
-	var reach: float = wd.reach * prog.reach_mult(w) + 0.5  # Spear: +1.5% reach per 10 levels
+	# F789 (owner, Dec 4): a swing lands up to 40 cm past where the weapon looks to reach (FairReach, measured from the
+	# swings); before, it hit 1-1.5 m past the blade. Spear: +1.5% reach per 10 levels.
+	var fair := FairReach.dwarf_reach(w, heavy)
+	var reach: float = fair * prog.reach_mult(w) if fair > 0.0 else wd.reach * prog.reach_mult(w) + 0.5
 	var arc := 160.0 if wd.get("sweep", false) else 70.0
 	if w == "spear" and not heavy and combo_step == SPEAR_SPIN_STEP:
 		arc = 360.0  # the spear's spin (owner, chat 16) hits everything round him
@@ -522,7 +525,7 @@ func _impact(heavy: bool, combo_step: int, riposte: bool, airborne: bool = false
 		var to := m.global_position - dwarf.global_position
 		var flat := Vector3(to.x, 0, to.z)
 		var kd := m.rig != null and m.rig.knocked_down
-		var eff_reach: float = reach + m.data.size * 0.4 + (m.data.height * 0.5 if kd else 0.0)
+		var eff_reach: float = reach + FairReach.body(m.kind, m.data.size, m.leader) + (m.data.height * 0.5 if kd else 0.0)
 		if flat.length() > eff_reach or absf(to.y) > 2.0:
 			continue
 		if not kd and arc < 360.0 and flat.length() > 0.3 and rad_to_deg(fwd.angle_to(flat.normalized())) > arc * 0.5:

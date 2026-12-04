@@ -762,7 +762,7 @@ func think(delta: float, mgr: Node) -> void:
 				return
 			var speed: float = data.run * (1.0 + (Monsters.PACK_BOOST.speed if boosted else 0.0)) * Ghost.rush(self)
 			to.y = 0
-			if data.get("no_push", false) and dist < 1.5:  # F609: stop before running into the player
+			if data.get("no_push", false) and dist < _no_push_stop():  # F609: stop before running into the player
 				_move(delta, Vector3.ZERO, 0.0)
 				_face(target)
 			elif (data.get("ghost", false) or chases_out()) and not dungeon.is_empty():
@@ -837,7 +837,7 @@ func think(delta: float, mgr: Node) -> void:
 					if _attack.get("wall_crash", false) and hit_wall_head_on(_charge_dir):
 						_crash_into_wall(mgr)
 				after.y = 0
-				_move(delta, after.normalized() if after.length() > STEP_IN_STOP else Vector3.ZERO, float(_attack.step_in))
+				_move(delta, after.normalized() if after.length() > fair_stop(_attack, STEP_IN_STOP) else Vector3.ZERO, float(_attack.step_in))
 			elif not _attack.get("dive", false):
 				_move(delta, Vector3.ZERO, 0.0)
 			if _timer <= 0.0:
@@ -1089,7 +1089,7 @@ func _pick_attack(dist: float, mgr: Node = null) -> Dictionary:
 			continue
 		if a.get("lunge", false) and data.get("straight_charge", false) and mgr != null and target_peer != 0 				and not _charge_clear(mgr.player_node(target_peer)):
 			continue  # (rock in the way: it walks over to you and climbs it instead, F967)
-		if dist <= a.reach and dist >= a.get("min_reach", 0.0) and (not a.get("lunge", false) or dist > 2.0 or (a.get("small_lunge", false) and data.get("ghost", false))) 				and _clock >= float(_rest_until.get(a.name, 0.0)):
+		if dist <= FairReach.enemy_start(kind, a, leader) and dist >= a.get("min_reach", 0.0) and (not a.get("lunge", false) or dist > 2.0 or (a.get("small_lunge", false) and data.get("ghost", false))) 				and _clock >= float(_rest_until.get(a.name, 0.0)):
 			options.append(a)
 	if options.is_empty():
 		return {}
@@ -1950,6 +1950,22 @@ func _ring_warning(seconds: float, radius: float) -> void:
 
 
 const STEP_IN_STOP := 1.6  ## m: a step_in attacker stops closing in this near (in mace reach, not on top of you)
+const NO_PUSH_STOP := 1.5  ## m: a no_push creature stops chasing this near (F609)
+
+
+## F789: stop closing in at `most` m, or nearer if attack `a`'s fair swing (FairReach) lands shorter than that.
+func fair_stop(a: Dictionary, most: float) -> float:
+	var f := FairReach.enemy_reach(kind, String(a.get("name", "")), leader)
+	return most if f < 0.0 else minf(most, f - FairReach.START_ROOM)
+
+
+## A no_push creature stops near enough for its shortest fair swing to start (F789), at most NO_PUSH_STOP away.
+func _no_push_stop() -> float:
+	var stop := NO_PUSH_STOP
+	for a: Dictionary in data.get("attacks", []):
+		if not a.get("lunge", false) and int(a.get("damage", 0)) > 0:
+			stop = minf(stop, fair_stop(a, NO_PUSH_STOP) - 0.05)
+	return stop
 const POUR_PULL := 1.1  ## the last seconds of the Molten Pour's wind-up: he hauls on the chain (before: he walks to it)
 const POUR_STRIDE := 1.4  ## his stride to the chain, times his run speed
 

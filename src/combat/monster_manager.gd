@@ -671,6 +671,9 @@ func send_tell(m: Monster, atk: Dictionary) -> void:
 	# A charge reaches far while it winds up, but it only hits if the monster really gets to you
 	# (F111: it was hitting from 9 m away): at the end it counts as touching range.
 	var reach: float = atk.reach if not atk.get("lunge", false) else float(atk.get("lunge_reach", m.data.get("size", 1.0) * 0.6 + 0.8))
+	var fair := FairReach.enemy_reach(m.kind, atk.name, m.leader)  # F789: a swing lands 15 cm short of its weapon's look
+	if fair > 0.0 and not atk.get("lunge", false):
+		reach = fair - 0.8  # (_in_reach adds its 0.8 back)
 	if atk.has("leap"):  # the Master of the Works' Hammerfall (F984): the host picks the landing spot and the stones
 		_ev_hammerfall.rpc(m.uid, m.target_peer, atk.name, m._leap_to, stone_spots(m._leap_to, int(atk.get("stones", 0))), dmg)
 		return
