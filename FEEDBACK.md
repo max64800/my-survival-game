@@ -298,7 +298,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F388. Later (not a priority): every crafting station shows the dwarf working at it** (stirring the cooking pot, hammering at the anvil, and so on). *From: you (PC, Nov 19, to-do review). Said: 1×*
 
 - [ ] **F1135. Loading screen pictures look low-detail (low poly, blurry).** The cave screenshots behind "Making your world…" (`assets/ui/loading/`, from the Steam page shots, F1097) look rough and blocky. Retake them sharper/closer to the finished look. *From: you (PC, Dec 4, screenshot). Said: 1×*
-- [ ] **F1136. Little dots in the loading screen title font.** "Making your world…" shows small dots inside the letters (K, U, R). Same family as F831 (a fake bold made dots): likely the outline (`outline_size` in `src/ui/loading_screen.gd:104`) or a fake bold on the title font. *From: you (PC, Dec 4, screenshot). Said: 1×*
+- [ ] **F1136. Little dots in the loading screen title font.** "Making your world…" shows small dots inside the letters (K, U, R). Same family as F831 (a fake bold made dots): likely the outline (`outline_size` in `src/ui/loading_screen.gd:104`) or a fake bold on the title font. *From: you (PC, Dec 4, screenshot). Said: 1×* 🛠 in progress (free camera chat, Dec 4)
 
 
 - [ ] **F1138. A dungeon's lamp post / fire stands too far from the dungeon, and the dungeon is "discovered" at the lamp, not when you go in.** The name card popped up when the owner reached the lamp post (picture 1: lamp bottom right, dungeon door top left, far apart). Wanted: the lamp right by the dungeon door, and the dungeon's name only shows once you actually walk inside. *From: you (PC, Dec 4, flying around). Said: 1×* 🛠 in progress (bug batch chat, Dec 4)
