@@ -792,7 +792,7 @@ func request_attack(peer: int, uids: PackedInt32Array, heavy: bool, combo_step: 
 			var away := (m.global_position - ps.node.global_position) * Vector3(1, 0, 1)
 			if away.length() > 0.01:
 				m.knock(away.normalized() * 3.0)  # Spear ★25: a poke pushes them back
-		_hurt_monster(m, peer, dmg, stun, Combat.effect(wd.type, m.stats()), crit)
+		_hurt_monster(m, peer, dmg, stun, Combat.effect(wd.type, m.stats()), crit, finisher)
 		var shove := (m.global_position - ps.node.global_position) * Vector3(1, 0, 1)
 		if bash and m.is_alive() and shove.length() > 0.01 and not m.data.get("boss", false):  # (after the hurt: its small push would replace this)
 			var low := 1.0 - clampf(ps.vitals.health / maxf(1.0, ps.vitals.max_health()), 0.0, 1.0)
@@ -814,6 +814,9 @@ func request_attack(peer: int, uids: PackedInt32Array, heavy: bool, combo_step: 
 ## swing or he is stunned. Get round him (or stun him) to hurt him properly.
 const SHIELD_BLOCK := 0.2
 const BASH_DAMAGE := 0.2  ## a shield bash does a fifth of the shield's damage (F841: it was 20+ on beetles)
+const FLINCH_PUSH := 2.9  ## F594 step 2: the smallest hit's push (m/s): it slides back ~0.3 m (v² / 2×14 slow-down)
+const FINISHER_PUSH := 6.5  ## ... the combo finisher's shove: ~1.5 m back
+const FINISHER_STOP := 0.15  ## ... and both fighters freeze this long on it (a normal hit: HIT_STOP)
 const BASH_PUSH := 7.0  ## the bash's shove (m/s) at full health ...
 const BASH_PUSH_LOW := 16.0  ## ... and when nearly dead: shove them further away (owner F841)
 
@@ -891,7 +894,7 @@ func _gem_buildup(m: Monster, gb: Dictionary) -> void:
 
 ## Host: one hit lands on a monster (sword, bolt...).
 ## eff: how it takes this damage type (Combat.effect): the colour of the hit's number.
-func _hurt_monster(m: Monster, peer: int, dmg: int, stun_amount: float, eff := 0, crit := false) -> void:
+func _hurt_monster(m: Monster, peer: int, dmg: int, stun_amount: float, eff := 0, crit := false, finisher := false) -> void:
 	# Rock Beetle: its back is soft (owner: charge, sidestep, hit it from behind).
 	var back: float = m.data.get("soft_back", 0.0)
 	var hitter: Node3D = player_node(peer)
@@ -928,8 +931,10 @@ func _hurt_monster(m: Monster, peer: int, dmg: int, stun_amount: float, eff := 0
 	if hitter and not m.shell_shut and m.shell_left <= 0.0 and not (m.rig != null and m.rig.knocked_down):  # (a snail in his shell is a heavy stone; don't slide knocked-down skeletons: they can't be hit while moving, and teleport when collision is restored)
 		var away := (m.global_position - from) * Vector3(1, 0, 1)
 		if away.length() > 0.01:
-			m.knock(away.normalized() * clampf(1.8 + dmg * 0.06, 1.8, 5.0) / maxf(1.0, float(m.data.get("size", 1.0))))
-	_ev_hit.rpc(m.uid, dmg, from, peer, eff, crit, m.hp <= 0.0)  # (the host decides the kill: F800)
+			# F594 step 2: every hit rocks it back a small step (~0.3 m); the combo's last blow shoves it hard (~1.5 m).
+			var push := FINISHER_PUSH if finisher and not m.data.get("boss", false) else clampf(FLINCH_PUSH + dmg * 0.05, FLINCH_PUSH, 5.0)
+			m.knock(away.normalized() * push / maxf(1.0, float(m.data.get("size", 1.0))))
+	_ev_hit.rpc(m.uid, dmg, from, peer, eff, crit, m.hp <= 0.0, finisher)  # (the host decides the kill: F800)
 	if m.hp <= 0.0:
 		_kill(m, peer)
 	else:
@@ -2621,12 +2626,12 @@ const HIT_STOP_HEAVY := 0.11  ## ... on a big hit
 
 ## What the hitter feels on their own screen (F800): {} on everyone else's screen; the hitter freezes `stop` seconds,
 ## longer for a killing blow, which also pushes their camera in (`push`). Nobody else's game slows (co-op).
-static func hitter_feel(peer: int, local_peer: int, heavy: bool, killed: bool) -> Dictionary:
+static func hitter_feel(peer: int, local_peer: int, heavy: bool, killed: bool, finisher := false) -> Dictionary:
 	if peer == 0 or peer != local_peer:
 		return {}
 	if killed:
-		return {stop = DwarfFeel.KILL_STOP_HEAVY if heavy else DwarfFeel.KILL_STOP, push = true}
-	return {stop = HIT_STOP_HEAVY if heavy else HIT_STOP, push = false}
+		return {stop = DwarfFeel.KILL_STOP_HEAVY if heavy or finisher else DwarfFeel.KILL_STOP, push = true}
+	return {stop = FINISHER_STOP if finisher else (HIT_STOP_HEAVY if heavy else HIT_STOP), push = false}
 
 
 # ================================================================== stone statues (owner, Nov 18)
@@ -2936,7 +2941,7 @@ func _ev_note(uid: int, text: String) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _ev_hit(uid: int, dmg: int, from := Vector3.ZERO, peer := 0, eff := 0, crit := false, killed := false) -> void:
+func _ev_hit(uid: int, dmg: int, from := Vector3.ZERO, peer := 0, eff := 0, crit := false, killed := false, finisher := false) -> void:
 	var m: Monster = monsters.get(uid)
 	if m:
 		# Juicy hits (owner, Nov 18): sparks spray AWAY from the hitter, both fighters freeze for a blink (a bigger hit, a
@@ -2959,18 +2964,22 @@ func _ev_hit(uid: int, dmg: int, from := Vector3.ZERO, peer := 0, eff := 0, crit
 			if m.data.get("ghost", false):
 				Sfx.play("ghost_hit", m.global_position, 0.0 if heavy else -3.0, 0.85 if heavy else 1.0)  # (F874: mist and cloth, no ring)
 			else:
-				Sfx.play(hit_sound(peer, heavy), m.global_position)
+				if finisher:  # F594 step 2: the combo's last blow lands deeper: its own sound lower, a body thud under it
+					Sfx.play(hit_sound(peer, true), m.global_position, 1.5, 0.82)
+					Sfx.play("thud", m.global_position, -2.0, 0.8)
+				else:
+					Sfx.play(hit_sound(peer, heavy), m.global_position)
 				var cry := hurt_sound(m.kind)
 				if cry != "" and not killed:  # (a killed creature gives its death cry instead)
 					Sfx.play(cry, m.global_position, -2.0, m._voice())
-		var feel := hitter_feel(peer, auth.local_peer_id(), heavy, killed)
+		var feel := hitter_feel(peer, auth.local_peer_id(), heavy, killed, finisher)
 		m.hit_flash()
-		m.hit_stop(feel.get("stop", HIT_STOP_HEAVY if heavy else HIT_STOP))  # (the killer sees it freeze longer too)
+		m.hit_stop(feel.get("stop", FINISHER_STOP if finisher else (HIT_STOP_HEAVY if heavy else HIT_STOP)))  # (the killer sees it freeze longer too)
 		if not feel.is_empty():
 			var me := player_node(peer)
 			if me and me.has_method("hit_stop"):
 				me.hit_stop(feel.stop)
-				me.add_shake(0.45 if heavy else 0.25)
+				me.add_shake(0.55 if finisher else (0.45 if heavy else 0.25))
 				if feel.push:
 					me.kill_push()
 				if heavy and away.length() > 0.01:

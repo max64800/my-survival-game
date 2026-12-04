@@ -42,6 +42,7 @@ var _timer := 0.0
 var _leap_to := Vector3.INF  ## where a Hammerfall leap lands (the target's spot when it began)
 const CHARGE_DAZE := 3.0  ## seconds a monster stands catching its breath after a pounce (F111; not a real daze)
 const CHARGE_STARS := 2.5  ## s a beetle is really dazed (stars) after every charge, hit or miss (owner F471)
+const WOBBLY := 0.7  ## F594 step 2: stun meter this full = it sways with small stars (one more good hit stuns it)
 const CHARGE_AIM := 0.45   ## rad: a target this far off its nose is still charged at; farther, it runs where it looks
 const CHARGE_GRIP := 80.0  ## m/s² a charging beetle speeds up (a normal step is 20: the charge died after 2-4 m, F472)
 const CHARGE_RUN_PART := 0.6  ## a charge: it rears up for the first 40% of its wind-up, then runs for the last 60%
@@ -67,6 +68,7 @@ var _dust_t := 0.0
 var _flap_was := 0.0
 var _move_t := 0.0  ## s until the next walking sound
 var _flinch := 0.0       ## only looks: a quick jolt back when hit
+var _was_wobbly := false  ## (host) wobbly last tick: when its meter drains below WOBBLY, everyone's sway stops
 var _charge_dir := Vector3.ZERO  ## straight_charge: the direction locked when the charge starts
 var _alt := INF                  ## swoops: the height this flyer is heading for
 var _ceiling := INF              ## swoops: the rock above it (checked 4 times a second; F420)
@@ -501,6 +503,9 @@ func think(delta: float, mgr: Node) -> void:
 	stun.tick(delta)
 	if was_dazed and not stun.is_stunned():
 		mgr.monster_changed(self)  # the daze wore off: everyone's stars go away (F448: they stayed up until its next hit)
+	elif _was_wobbly and not wobbly():
+		mgr.monster_changed(self)  # its meter drained below WOBBLY: everyone's sway and small stars stop
+	_was_wobbly = wobbly()
 	_timer -= delta
 	if variant == "green":
 		# Blight-crested: leaves a small poison cloud every 10 s (doc 7.1).
@@ -538,8 +543,8 @@ func think(delta: float, mgr: Node) -> void:
 			_move(delta, Vector3.ZERO, 0.0)
 			return
 	if stun.is_stunned():
-		if rig != null and not rig.knocked_down and not rig.dead:  # stun start: fall apart
-			rig.knock_down()
+		if rig != null and not rig.knocked_down and not rig.dead and not rig.stands_dazed():  # stun start: fall apart
+			rig.knock_down()  # (a plain skeleton stands dazed instead, F594 step 2: _process, on every computer)
 			collision_layer = 0  # walk through while stunned (F651)
 		state = State.STUNNED
 		velocity = Vector3(0, velocity.y, 0)
@@ -2031,6 +2036,13 @@ func _process(delta: float) -> void:
 	_speed = lerpf(_speed, moved / maxf(delta, 0.001), minf(1.0, delta * 8.0))
 	_clock += delta
 	if rig:
+		if rig.stands_dazed():
+			# F594 step 2: stunned, a skeleton stands hunched and rocking for the whole stun (not falling apart: that is
+			# the knockdown). Every computer knows the stun (set_hp), so everyone sees the same.
+			if stun.is_stunned() and is_alive() and not rig.dazed:
+				rig.daze()
+			elif not stun.is_stunned() and rig.dazed:
+				rig.undaze()
 		rig.step(delta, _speed, float(data.run), _awake_looks(), _stop > 0.0)
 		_stop = maxf(0.0, _stop - delta)
 		if rig.ap and _looks_every > 1:
@@ -2054,11 +2066,14 @@ func _process(delta: float) -> void:
 	if _trail_left > 0.0 or not _trail_pts.is_empty():
 		_draw_trail(delta)
 	if rig:
-		pass  # (its moves do the walking and the daze sways nothing: no waddle on top)
+		if rig.stands_dazed() and not rig.knocked_down and not rig.dead:  # F594 step 2: dazed or wobbly, it sways
+			model.rotation.z = daze_sway(_clock, false) * (1.0 if stun.is_stunned() else (0.6 if wobbly() else 0.0))
 	elif model.get_meta("roosting", false):
 		pass  # hanging upside down (MonsterModel.animate)
 	elif stun.is_stunned():
 		MonsterModel.dazed_sway(model, daze_sway(_clock, model.has_meta("foot")))  # (a snail sways, its foot stays put)
+	elif wobbly():
+		MonsterModel.dazed_sway(model, daze_sway(_clock, model.has_meta("foot")) * 0.6)  # F594 step 2: nearly stunned
 	elif model.has_meta("foot"):
 		MonsterModel.dazed_sway(model, 0.0)  # a snail hops, it doesn't waddle
 	else:
@@ -2259,17 +2274,24 @@ func _draw_trail(delta: float) -> void:
 		im.surface_end()
 
 
+## F594 step 2: its stun meter is nearly full (WOBBLY): it sways and small stars circle (not while stunned).
+func wobbly() -> bool:
+	return is_alive() and not stun.is_stunned() and stun.max_value < 1.0e8 and stun.fraction() >= WOBBLY
+
+
 ## Dazed: little stars circle its head (owner F449, every creature). Built the first time it is dazed.
 func _daze_stars() -> void:
 	# Knocked down = already on the floor; stars above an empty space look wrong.
 	var on_floor := rig != null and rig.knocked_down
-	var dazed: bool = stun.is_stunned() and is_alive() and not on_floor and not model.get_meta("roosting", false)  # (a hanging bat wakes when hit)
+	var wob := wobbly()  # F594 step 2: nearly stunned shows smaller stars (the warning: one more good hit)
+	var dazed: bool = (stun.is_stunned() or wob) and is_alive() and not on_floor and not model.get_meta("roosting", false)  # (a hanging bat wakes when hit)
 	if dazed and _stars == null:
 		_stars = MonsterModel.add_daze_stars(model)
 	if _stars:
 		_stars.visible = dazed
 		if dazed:
-			MonsterModel.spin_daze_stars(_stars, _clock)
+			_stars.scale = Vector3.ONE * (0.6 if wob else 1.0)
+			MonsterModel.spin_daze_stars(_stars, _clock * (0.6 if wob else 1.0))
 			if rig:  # (a skeleton's mesh box is its rest pose: the stars sat inside its body, owner Nov 20; over its head)
 				_stars.top_level = true
 				_stars.global_position = global_position + Vector3.UP * (float(data.get("height", 1.0)) + 0.25)

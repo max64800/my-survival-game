@@ -12,6 +12,8 @@ const RISE := "Skeletons_Awaken_Floor"        ## lying in pieces -> standing (ow
 const LIE := "Skeletons_Inactive_Floor_Pose"  ## scattered bones on the floor
 const DEATH := "Death_C_Skeletons"            ## falls apart (owner F463)
 const HIT := "Hit_A"                          ## the flinch (owner F464: with our white flash)
+const DAZE := "Hit_B"                         ## F594 step 2: stunned, held hunched at DAZE_HOLD of this move, rocking
+const DAZE_HOLD := 0.35                       ## (part of the move: its deepest stagger)
 const LOOPS := ["Idle", "Idle_Combat", "2H_Melee_Idle", "Walking_A", "Walking_D_Skeletons", "Running_A", "Running_B"]
 ## When the blow of each swing lands, in seconds into the move (measured: the tool moves fastest then). The move is
 ## sped up or slowed down so that moment comes exactly when the host's attack lands (the end of its tell).
@@ -29,6 +31,10 @@ var unit := 1.0          ## how big one skeleton unit is in metres (the model's 
 var lying := false
 var dead := false
 var knocked_down := false  ## non-lethal fall: plays death anim, then rises on get_up()
+var dazed := false  ## F594 step 2: stunned, standing hunched and rocking (daze / undaze)
+var _daze_hold := 0.0  ## s into the daze move where it holds
+var _daze_held := false  ## reached the hold (rocking now)
+var _daze_t := 0.0
 var _busy := 0.0         ## seconds a one-off move (rise, swing, flinch) still plays before walking takes over
 var _busy_kind := ""     ## "rise", "attack" or "hit"
 var _walk := ""          ## the walk or run move playing now
@@ -282,6 +288,10 @@ func _swing_trail(clip: String, speed: float, red: bool) -> void:
 
 ## Hit: the flinch (not in the middle of a swing or of getting up: the swing still lands).
 func hit() -> void:
+	if dazed:
+		_daze_held = false
+		ap.seek(_daze_hold * 0.4, true)  # (hit while dazed: it jolts and staggers back into the hunch)
+		return
 	if dead or lying or knocked_down or (_busy > 0.0 and _busy_kind != "hit"):
 		return
 	ap.play(HIT, 0.05)
@@ -300,10 +310,45 @@ func die() -> float:
 	return ap.get_animation(DEATH).length
 
 
+## F594 step 2: true for the plain skeletons: stunned, they stand dazed (daze). The special rigs (ghost, King's Guard,
+## Iron King) keep their own knock_down for a stun.
+func stands_dazed() -> bool:
+	return get_script() == CreatureRig
+
+
+## F594 step 2: stunned: staggers into a hunch and holds it, rocking, until undaze().
+func daze() -> void:
+	if dead or knocked_down or dazed:
+		return
+	dazed = true
+	var clip := DAZE if ap.has_animation(DAZE) else HIT
+	ap.speed_scale = 1.0
+	ap.play(clip, 0.08)
+	_daze_hold = ap.get_animation(clip).length * DAZE_HOLD
+	_daze_held = false
+	_daze_t = 0.0
+	_busy = 0.0
+	_busy_kind = "daze"
+	_walk = ""
+
+
+func undaze() -> void:
+	if not dazed:
+		return
+	dazed = false
+	_daze_held = false
+	ap.speed_scale = 1.0
+	_busy = 0.0
+	_busy_kind = ""
+	_walk = ""  # (step() blends back into its idle or walk)
+
+
 ## Non-lethal fall: plays the death-fall animation but the creature is NOT dead and will get up.
 func knock_down() -> void:
 	if dead or knocked_down:
 		return
+	dazed = false
+	_daze_held = false
 	knocked_down = true
 	lying = false
 	ap.speed_scale = 1.0
@@ -339,6 +384,14 @@ func step(delta: float, speed: float, run: float, alert: bool, frozen: bool) -> 
 		shield.influence = move_toward(shield.influence, 1.0 if up else 0.0, delta * SHIELD_FADE)
 	ap.speed_scale = 0.0 if frozen else 1.0
 	if frozen:
+		return
+	if dazed:
+		_daze_t += delta
+		if not _daze_held and ap.current_animation_position >= _daze_hold:
+			_daze_held = true
+		if _daze_held:  # (rocks gently in and out of the hunch, like a dizzy dwarf)
+			ap.speed_scale = 0.0
+			ap.seek(_daze_hold - 0.07 * (0.5 + 0.5 * sin(_daze_t * 3.0)), true)
 		return
 	if lying:
 		_moving = _moving + delta if speed > 0.8 else 0.0
