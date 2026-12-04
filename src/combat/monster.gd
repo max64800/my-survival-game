@@ -100,6 +100,7 @@ var _dot_sync := 0.0
 var _trail := 10.0
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _kd_daze := 0.0  ## finisher knockdown: seconds left frozen on the floor before rising
+var _kd_looks := -1.0  ## (looks, everyone) seconds left on the floor; below -0.5 = long up (may stand dazed again)
 
 
 func setup(p_uid: int, p_kind: String, p_leader: bool, p_home: Vector3, p_variant: String = "", p_tough: Dictionary = {}) -> void:
@@ -422,15 +423,43 @@ func _king_room_ok(p: Vector3) -> bool:
 	return DungeonMap.sdf(dungeon, p + Vector3.UP * 1.5) > 1.2 and DungeonMap.space_at(dungeon, p + Vector3.UP) == dungeon_room
 
 
-## Host: non-lethal knockdown for `duration` seconds (falls apart, then rises). Used by finisher and stun.
-func start_knockdown(duration: float) -> void:
-	if rig == null or data.get("boss", false) or data.get("ghost", false):  # (ghosts: never stunned, owner Nov 25)
-		return
+## F594 step 3 (owner's pick): only normal creatures are knocked down; elites and bosses only stun. Ghosts never
+## (owner Nov 25), flyers and anything up a wall or hiding in its shell neither.
+func can_knock_down() -> bool:
+	return is_alive() and Monsters.rank(kind, leader, variant) == "normal" and not data.get("ghost", false) 		and not data.get("flies", false) and not clinging() and shell_left <= 0.0 and _kd_daze <= 0.0
+
+
+## Host: non-lethal knockdown for `duration` seconds (a skeleton falls apart, a bug lands on its back; then up).
+## Returns true if it went down; the caller tells everyone (MonsterManager.knock_down_monster -> show_knockdown).
+func start_knockdown(duration: float) -> bool:
+	if not can_knock_down():
+		return false
 	_kd_daze = duration
+	if stun.is_stunned():
+		stun.stunned_left = maxf(0.01, duration - 0.05)  # (the stun ends as it gets up, not a dazed blink after)
 	if _knock.length() > 6.0:
 		_knock = _knock.normalized() * 6.0  # keep the direction but cap so player can follow up
-	rig.knock_down()
-	collision_layer = 0  # walk through while on the floor (F651)
+	if rig:
+		collision_layer = 0  # walk through while on the floor (F651)
+	return true
+
+
+## Everyone (from the host): it is knocked down for `duration` s. A skeleton falls into its bone pile and rises
+## (CreatureRig); a bug or anything else flips onto its back, legs up, and rolls back (like the snail, F475).
+func show_knockdown(duration: float) -> void:
+	_kd_looks = duration
+	if rig:
+		rig.knock_down()
+		Sfx.play("dig_soft", global_position, -3.0, 0.7 * _voice())  # (bones clatter to the floor)
+	else:
+		_on_back = duration
+		_back_len = duration
+		Sfx.play("thud", global_position, -2.0, 0.9 * _voice())
+
+
+## Looks: knocked down (on every computer), for the free hits' reach and the daze pose.
+func is_down() -> bool:
+	return _kd_looks > 0.0 or _kd_daze > 0.0
 
 
 ## Looks: a red outline round the whole creature while it winds up an attack no weapon parries (only a shield).
@@ -1313,6 +1342,7 @@ var _grip_lost := 0.0        ## host: seconds its feeler found no rock (dug away
 var _feel_wait := 0.0        ## host: sitting still up there: seconds until it feels for the rock again
 var _sent_surface := Vector3.ZERO  ## host: the surface everyone last heard about
 var _on_back := 0.0          ## looks: seconds it still lies on its shell after being knocked down
+var _back_len := 4.0         ## looks: how long this time on its back lasts (FALL_DAZE, or a knockdown's time)
 const FLOOR_UP := 0.7        ## a surface this flat (its normal's height) is a floor: walked on, not clung to
 const CEILING_DOWN := -0.35  ## a surface facing down more than this is a ceiling
 const CLING_SPEED := 0.8     ## a climber moves this part of its floor speed on a wall
@@ -2035,11 +2065,15 @@ func _process(delta: float) -> void:
 	_last_pos = global_position
 	_speed = lerpf(_speed, moved / maxf(delta, 0.001), minf(1.0, delta * 8.0))
 	_clock += delta
+	if _kd_looks > -1.0:
+		_kd_looks -= delta
+		if _kd_looks <= 0.0 and _kd_daze <= 0.0 and rig != null and rig.knocked_down:
+			rig.get_up()  # (another player's computer: the host's own copy gets up in think)
 	if rig:
 		if rig.stands_dazed():
 			# F594 step 2: stunned, a skeleton stands hunched and rocking for the whole stun (not falling apart: that is
 			# the knockdown). Every computer knows the stun (set_hp), so everyone sees the same.
-			if stun.is_stunned() and is_alive() and not rig.dazed:
+			if stun.is_stunned() and is_alive() and not rig.dazed and not rig.knocked_down and _kd_looks <= -0.5:
 				rig.daze()
 			elif not stun.is_stunned() and rig.dazed:
 				rig.undaze()
@@ -2094,6 +2128,7 @@ func show_cling(pos: Vector3, n: Vector3, cue: String) -> void:
 			Sfx.play("beetle_hiss", global_position, 2.0, 1.3 * _voice())  # (a sharper, higher hiss than its bite)
 		"on_back":
 			_on_back = FALL_DAZE
+			_back_len = FALL_DAZE
 			Sfx.play("shell_clunk", global_position, 0.0, _voice())
 
 
@@ -2104,7 +2139,7 @@ func _lie_on_back(delta: float) -> void:
 	if not model.has_meta("back_pos"):
 		model.set_meta("back_pos", model.position)
 	_on_back = maxf(0.0, _on_back - delta)
-	var k := clampf(minf((FALL_DAZE - _on_back) / 0.25, _on_back / 0.4), 0.0, 1.0)
+	var k := clampf(minf((_back_len - _on_back) / 0.25, _on_back / 0.4), 0.0, 1.0)
 	k = k * k * (3.0 - 2.0 * k)  # (eased over and back)
 	model.rotation.z = PI * k
 	model.position = (model.get_meta("back_pos") as Vector3) + Vector3.UP * _body_height() * 0.8 * k

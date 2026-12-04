@@ -760,6 +760,7 @@ func request_attack(peer: int, uids: PackedInt32Array, heavy: bool, combo_step: 
 		if n > max_targets:
 			break
 		var sneak: bool = m.state in [Monster.State.IDLE, Monster.State.WANDER, Monster.State.SLEEP]
+		var was_stunned := m.stun.is_stunned()  # (F594 step 3: a heavy hit or finisher on a stunned one knocks it down)
 		var crush := (heavy or finisher) and m.stun.take_crush()  # (the combo finisher Crushes too: owner, chat 16)
 		var sit := Combat.situation(sneak, m.stun.is_stunned(), crush, riposte)
 		var mult := 0.6 if (w == "axe" and n >= 2) else 1.0
@@ -797,11 +798,13 @@ func request_attack(peer: int, uids: PackedInt32Array, heavy: bool, combo_step: 
 		if bash and m.is_alive() and shove.length() > 0.01 and not m.data.get("boss", false):  # (after the hurt: its small push would replace this)
 			var low := 1.0 - clampf(ps.vitals.health / maxf(1.0, ps.vitals.max_health()), 0.0, 1.0)
 			m.knock(shove.normalized() * lerpf(BASH_PUSH, BASH_PUSH_LOW, low) / maxf(1.0, float(m.data.get("size", 1.0))))
-		if finisher and not m.data.get("boss", false) and m.is_alive() and m.hp <= m.max_hp() * 0.5:  # F607/F617: only knock down when wounded (below 50% HP); at full health they fight back
+		# F594 step 3: a heavy hit or the finisher on an already stunned normal creature knocks it down; so does a finisher
+		# once it is badly hurt (F607/F617: below 50% HP; at full health they fight back). Elites and bosses only stun.
+		if not bash and m.can_knock_down() and ((heavy or finisher) and was_stunned or finisher and m.hp <= m.max_hp() * 0.5):
 			var away_fin := (m.global_position - ps.node.global_position) * Vector3(1, 0, 1)
 			if away_fin.length() > 0.01:
 				m.knock(away_fin.normalized() * 14.0 / maxf(1.0, float(m.data.get("size", 1.0))))
-			m.start_knockdown(2.5)  # falls apart, gets back up 2.5 s later
+			knock_down_monster(m, KNOCKDOWN_TIME)
 	auth.heal(peer, total * gb.get("leech", 0.0))
 	if heavy and Progression.weapon_skill(w) == "axe" and ps.progress.has_star("axe", 100) and n > 0:
 		auth.give_stamina(peer, 6.0 * mini(n, max_targets))  # Axe ★100: a heavy sweep gives stamina back per enemy
@@ -816,6 +819,7 @@ const SHIELD_BLOCK := 0.2
 const BASH_DAMAGE := 0.2  ## a shield bash does a fifth of the shield's damage (F841: it was 20+ on beetles)
 const FLINCH_PUSH := 2.9  ## F594 step 2: the smallest hit's push (m/s): it slides back ~0.3 m (v² / 2×14 slow-down)
 const FINISHER_PUSH := 6.5  ## ... the combo finisher's shove: ~1.5 m back
+const KNOCKDOWN_TIME := 2.5  ## F594 step 3: seconds a knocked-down creature lies there (free hits), then gets up
 const FINISHER_STOP := 0.15  ## ... and both fighters freeze this long on it (a normal hit: HIT_STOP)
 const BASH_PUSH := 7.0  ## the bash's shove (m/s) at full health ...
 const BASH_PUSH_LOW := 16.0  ## ... and when nearly dead: shove them further away (owner F841)
@@ -928,7 +932,7 @@ func _hurt_monster(m: Monster, peer: int, dmg: int, stun_amount: float, eff := 0
 		auth.give_xp(peer, 1, Progression.weapon_skill(Combat.weapon_of(hitter_ps.selected_item())))
 	# A push away from the hitter (owner, Nov 18, "juicy hits"): stronger for big hits, weaker for big creatures.
 	var from := hitter.global_position if hitter else m.global_position
-	if hitter and not m.shell_shut and m.shell_left <= 0.0 and not (m.rig != null and m.rig.knocked_down):  # (a snail in his shell is a heavy stone; don't slide knocked-down skeletons: they can't be hit while moving, and teleport when collision is restored)
+	if hitter and not m.shell_shut and m.shell_left <= 0.0 and not (m.rig != null and m.rig.knocked_down) and not m.is_down():  # (a snail in his shell is a heavy stone; don't slide knocked-down skeletons: they can't be hit while moving, and teleport when collision is restored)
 		var away := (m.global_position - from) * Vector3(1, 0, 1)
 		if away.length() > 0.01:
 			# F594 step 2: every hit rocks it back a small step (~0.3 m); the combo's last blow shoves it hard (~1.5 m).
@@ -2973,6 +2977,21 @@ func _ev_notice(uid: int) -> void:
 	var m: Monster = monsters.get(uid)
 	if m:
 		Sfx.play(notice_sound(m.kind), m.global_position, 0.0, m._voice())
+
+
+## Host: knocks it down for `seconds` if it can be (Monster.start_knockdown); everyone sees it fall (F594 step 3).
+func knock_down_monster(m: Monster, seconds: float) -> bool:
+	if not m.start_knockdown(seconds):
+		return false
+	_ev_knockdown.rpc(m.uid, seconds)
+	return true
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_knockdown(uid: int, seconds: float) -> void:
+	var m: Monster = monsters.get(uid)
+	if m:
+		m.show_knockdown(seconds)
 
 
 ## Host: a pile of bones gets up (F462). Everyone sees it rise.
