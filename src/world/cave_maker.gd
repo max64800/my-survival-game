@@ -20,7 +20,7 @@ extends RefCounted
 ##   1 = the first caves: 400 m areas (Mossy x -200…200, Jungle x 220…620), squashed balls and tubes.
 ##   2 = real-shaped caves: 800 m areas (Mossy x -400…400, Jungle x 420…1220), about 4x the rooms,
 ##       passages and halls shaped the way water shapes real caves (see "layout 2" below).
-const LAYOUT_LATEST := 22
+const LAYOUT_LATEST := 24
 ## What brand-new worlds get. Layout 2: the real-shaped caves (F211 step 1, OK'd by the owner Nov 17). Layout 3: the
 ## same plus tall/wide/joined caverns and cliff exits with ledge paths (F230, F231). Old saves keep the layout they were
 ## made with; robots can try older caves with "-- layout=1" or "-- layout=2". Layout 4: the same plus a huge first
@@ -57,7 +57,10 @@ const LAYOUT_LATEST := 22
 ## Layout 22: ladder shafts are 6-12 m tall at most and never two side by side (owner, Dec 2, F1121: "some go way too
 ## high"; two shafts 3 m apart made a square pit with two ladders).
 ## Also layout 22: stone columns in the middle of most rooms wide and tall enough (owner, Dec 2, F1124: "very rare").
-const LAYOUT_DEFAULT := 22
+## Layout 23: kept for the Kingdom Door chat's start hall (F1129), not in yet.
+## Layout 24: worn cave floors (owner, Dec 2, F1120: "some caves are still hard to walk through"): on every tunnel and
+## cavern floor the step-making rock (slab tiles, layer ledges, sharp facets) is worn down; walls stay rough.
+const LAYOUT_DEFAULT := 24
 ## The dungeon test world (owner, Nov 20: "do not build any caves at all, the way in should be a small cave like where
 ## you spawn"): one small cave with Mossgate Hold behind its wall, nothing else. A layout number of its own (higher
 ## than every real one, so every "layout 14 or later" rule holds), so saves, friends and the planning caches keep it
@@ -464,6 +467,9 @@ var trail_along := PackedVector3Array()  ## which way the path runs at each spot
 var trail_roads := PackedVector3Array()  ## the path's straight stretches, end to end in pairs (OldTrail.plan: roads)
 var _trail_grid := {}  ## Vector2i (4 m square) -> PackedInt32Array of spots
 const TRAIL_SMOOTH := 4.0  ## layout 21 (F990): within this far (flat) of the path, the floor's rock noise fades out...
+const FLOOR_KEEP := 0.25  ## layout 24 (F1120): how much step-making rock a worn floor keeps
+const FLOOR_TOP := 1.0  ## m above a floor where the wear starts fading (gone 1.5 m higher: the walls stay rough)
+const FLOOR_DEEP := 2.5  ## m below a floor the wear still reaches (bumps can push the floor that far down)
 const TRAIL_CALM := 0.2  ## ...down to this much of it on the path itself
 var _smooth_trail := false  ## (switched on once the path is planned: it's planned on the old, rough floor)
 
@@ -2657,9 +2663,15 @@ func _sdf_with_v2(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Ar
 			scale = minf(scale, clampf(calm + absf(bd) / 4.0, calm, 1.0))  # gentle bumps on a bridge: it stays whole
 	var s := -d
 	if absf(s) < 6.5:
-		s += _wall_bumps(p) * scale
+		# Layout 24 (owner, Dec 2, F1120: "some caves are still hard to walk through"): on every tunnel and cavern
+		# floor the step-making rock (slab tiles, layer ledges, sharp facets) is worn down, so you walk instead of
+		# jumping every few steps. Walls and ceilings from ~1 m up keep all their rough rock (F109).
+		var wear := 1.0
+		if made_layout >= 24 and _style != BLOCKS:
+			wear = lerpf(1.0, FLOOR_KEEP, _floor_wear(p, room_ids, seg_ids))
+		s += _wall_bumps(p, wear) * scale
 		if _style != BLOCKS and not _near_start(p):
-			s += _rock_detail(p) * _floor_guard(p, room_ids) * scale
+			s += _rock_detail(p) * minf(_floor_guard(p, room_ids), wear) * scale
 		for i in room_ids:
 			var rr := _room_r[i]
 			if maxf(rr.x, maxf(rr.y, rr.z)) < 4.0:
@@ -2667,6 +2679,46 @@ func _sdf_with_v2(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Ar
 	if _near_start(p):
 		s = maxf(s, -_start_dist(p))
 	return minf(s, _region_dist(p))
+
+
+## Layout 24 (F1120): how much p is a walking floor (1 = the middle of a tunnel's or cavern's floor, 0 = a wall, a
+## ceiling or deep rock). The highest of all the pieces here, so it never jumps where a tunnel meets a cavern.
+func _floor_wear(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Array) -> float:
+	var w := 0.0
+	for i in room_ids:
+		var c := _room_c[i]
+		var r := _room_r[i]
+		var q := Vector2((p.x - c.x) / r.x, (p.z - c.z) / r.z).length()
+		w = maxf(w, _wear_at(p.y - (c.y - r.y * 0.55), q, 0.8, 1.0))
+	for i in seg_ids:
+		var k := _seg_k[i]
+		if k == SHAFT or k == MINE:
+			continue  # (already flat)
+		var a := _seg_a[i]
+		var ab := _seg_b[i] - a
+		var t := clampf(((p.x - a.x) * ab.x + (p.z - a.z) * ab.z) / maxf(ab.x * ab.x + ab.z * ab.z, 0.0001), 0.0, 1.0)
+		var lat := Vector2(p.x - (a.x + ab.x * t), p.z - (a.z + ab.z * t)).length()
+		var r := _seg_r[i]
+		var half := r
+		match k:
+			CANYON, RIFT:
+				half = clampf(r * (0.75 if k == CANYON else 0.6), 1.5, 2.2)
+			KEYHOLE:
+				half = 1.35
+			LOW:
+				half = _seg_h[i]
+		w = maxf(w, _wear_at(p.y - (a.y + ab.y * t - r * 0.6), lat / half, 0.55, 0.95))
+		if w >= 1.0:
+			break
+	return w
+
+
+## Floor wear for one piece: h = height above its planned floor, q = how far out toward its wall (1 = the wall).
+func _wear_at(h: float, q: float, in0: float, in1: float) -> float:
+	if q >= in1 or h > FLOOR_TOP + 1.5 or h < -FLOOR_DEEP - 1.5:
+		return 0.0
+	var vert := (1.0 - smoothstep(FLOOR_TOP, FLOOR_TOP + 1.5, h)) * (1.0 - smoothstep(FLOOR_DEEP, FLOOR_DEEP + 1.5, -h))
+	return vert * (1.0 - smoothstep(in0, in1, q))
 
 
 func _room_dist_v2(p: Vector3, i: int) -> float:
@@ -3518,14 +3570,14 @@ func _sdf_with(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Array
 
 ## How much the wall is pushed in or out at p. Round parts: smooth bumps. Rocky parts:
 ## angular facets, more on walls and ceilings than on floors so you can still walk.
-func _wall_bumps(p: Vector3) -> float:
+func _wall_bumps(p: Vector3, wear := 1.0) -> float:
 	var round_bumps := _wall_noise.get_noise_3dv(p) * WALL_NOISE_AMP
 	var rocky := rockiness_at(p)
 	if rocky <= 0.0:
 		return round_bumps
 	# Cellular noise is mostly near -0.8 (range -1..0): centered so walls stay put on average,
-	# with angular ridges cutting in and flat faces jutting out.
-	var facets := (_rock_noise.get_noise_3dv(p) + 0.8) * ROCKY_AMP
+	# with angular ridges cutting in and flat faces jutting out. (wear < 1: a worn floor, layout 24, F1120)
+	var facets := (_rock_noise.get_noise_3dv(p) + 0.8) * ROCKY_AMP * wear
 	return lerpf(round_bumps, facets + round_bumps * 0.35, rocky)
 
 
