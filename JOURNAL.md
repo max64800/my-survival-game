@@ -20263,3 +20263,87 @@ with 3 lines) or use `git add -p`, and load the committed copy (`git show HEAD:f
 traps F988, smoother caves F1120, start hall / kingdom door). The owner chose to park it: it is all on the branch
 `wip-dec3-leftovers` on GitHub (nothing lost), and main is now up to date. A chat that picks the work back up
 starts with `git switch wip-dec3-leftovers`.
+
+
+## 2026-12-03: Cinderhold Foundry, build step 2: the three star traps (F988)
+
+**What we did**
+- **Swinging crucibles on the First Bridge.** We reused Emberdeep's crucible model and its swing code. The bridge has
+  no ceiling to hang them from, so a new iron girder runs along above it. Three crucibles hang from it, out of step,
+  and swing out over the chasm on both sides. A crossbow bolt in a chain drops one.
+- **Iron lids on the casting moulds.** All 40 mould squares got a lid. 22 are cracked: molten metal glows through the
+  cracks from a pool under them. Stand on a cracked one and it splits with sparks and a clank, and you fall into the
+  deadly mould. The plain lids and the walkway across are safe. The cracked lids reuse the "fake floor" kind that
+  Hald's and Orrin's breaking floors already use.
+- **Dropping chain bridge.** This is a new trap kind in MineTraps (`drop_deck`), copied from how the great press
+  works. Step on the cracked plate and it creaks for 0.6 s, then the 4 m deck swings down on its hinge into the
+  chasm. It hangs there 2.5 s, chains winch it back up in 3 s, then it rests 3 s: that's your moment to run across.
+  A bolt or a hit sets it off from the edge. It never breaks for good. The chains are re-aimed and stretched every
+  frame, so they stay hooked to the deck's corners. Co-op: the host decides, then every computer plays the same
+  drop off the same clock.
+- 4 new hand-built models (`builds/dungeon_cinderhold_traps.py`): cinder_girder, mould_lid, mould_lid_cracked,
+  trap_chain_drop. 4 new checks in `tests/test_cinderhold.gd`.
+
+**Mistakes and hurdles (and fixes)**
+- The deck's posts and hinge pins were first built standing at the deck's bottom. In the game that would have put
+  them 25 cm inside the bridge floor. They were raised to stand on the floor's top.
+- The deck wasn't solid in the first test. Blender gives every model part its own middle point, and the deck's middle
+  isn't its hinge. So the walk-on box sat 3 m off to the side. Fix: place the box in the whole model's measurements
+  (walking up from the deck part to the model).
+- A test asked "which room is this crucible in?" and got "chasm". The chasm's space covers the bridges too. The test
+  now checks the bridge's x/z edges instead.
+- The model checker found small gaps (chains ending 3 cm short of their rings, the hinge pins 7 cm behind the deck,
+  rivets floating over the sunk lid plates). It also found two faces in the same place (a hinge bracket's bottom on
+  a post's foot plate). All were fixed: chains run into the rings, pins sit on the deck's back edge, the sunk plates'
+  rivets have "popped out", and the brackets sit 5 mm up. All 4 models pass now.
+
+**Not done yet:** the push wall and the falling Ash Stair half (small extras in the decisions file). Next: step 3, the
+Iron King.
+
+
+## 2026-12-03: smoother caves to walk through (F1120)
+
+**What the owner asked:** "Some caves are still hard to walk through: make them smoother" (Dec 2 play test).
+
+**What we did (layout 24, old saves keep their caves):**
+- **Measured first.** A probe robot walked every floor spot a dwarf can reach on seed 42 and checked, in 0.5 m steps,
+  where he'd meet a ledge too tall to step up (more than 0.64 m: he steps up 0.5 m and walks slopes up to 52°).
+  Tunnel floors: 1 spot in 5 had such a ledge. Cavern floors: about 1 in 11. The old path (already smoothed, F990)
+  and the mineshafts: about 1 in 50.
+- **Why:** the "broken rock" look (flat slab tiles with sudden height jumps between them, 1 m rock layers stepping in
+  and out, sharp facets) was pressed into the floors as hard as into the walls. Caverns had a small guard for part of
+  it; tunnels had none.
+- **The fix: worn floors.** On every tunnel and cavern floor, the step-making rock is worn down to a quarter. It fades
+  back in from 1 m up the wall, so walls and ceilings stay just as sharp (F109 "too round" must not come back). The
+  gentle round bumps stay, so floors still roll; they just don't have stairs in them. The wear is the highest of all
+  the pieces at a spot, so there is no seam where a tunnel meets a cavern.
+- **Result (seed 42):** tunnel floor spots with a ledge 20% → 3.4%, cavern floors 8.6% → 2.2%. Walking along the
+  middle of tunnels: 4.1% of steps needed a jump → 1.25%.
+- New checks: `tests/test_worn_floors.gd` (tunnel floors under 2% ledge steps; walls 2.6 m up still fully rough).
+
+**Mistakes and hurdles (and fixes):**
+- My first probe sorted spots badly: it called everything outside a cavern a "tunnel", so the steep feet of cavern
+  walls counted as tunnel ledges, and the fix looked like it barely helped tunnels (43% → 38%). Looking at the 4 worst
+  spots showed they were cavern edges, not tunnels. Fix: sort by which piece's floor you stand on, and count only
+  real ledges (a step between two flat bits), not steep slopes.
+- Each probe run took 6-11 minutes (the cave walk alone is 1.5-5 minutes, longer when other chats use the PC).
+- My probe files (`test_zz_...`) would have run inside the full test list too. I stopped that run, moved them out,
+  and closed the two Godots the stopped run left behind.
+- Another chat (Kingdom Door, F1129) had an unsaved layout 23 in the same file, so this became layout 24, and I told
+  the other chats. My to-do claim was committed without their unsaved lines.
+- First version of the new check read the tunnel kind from the wrong place (`segments[i].k`, only set on dug
+  mineshafts) and built two whole caves (6 minutes). Fix: the kind list `_seg_k`, one cave shared by both checks,
+  and the old number written down (2 minutes).
+
+**Left:** the owner's play test on a new world. Cavern edges (where the floor curves up into the wall) still have
+ledges as before, on purpose: smoothing them would round off the walls' feet.
+
+
+## Dec 4: two loading screen to-dos
+
+**What we did:** The owner sent a screenshot of the loading screen. Added two items to `FEEDBACK.md`:
+F1135 (the background pictures look low-detail) and F1136 (little dots inside the title letters).
+Nothing fixed yet, only noted.
+
+**Hurdles:** None. While checking for repeats, found F831 (Nov 24) where a fake bold font made dots,
+so F1136 points there as the likely cause.
