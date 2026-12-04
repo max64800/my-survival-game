@@ -298,10 +298,11 @@ func set_dev_fly(on: bool) -> void:
 
 
 func _fly(delta: float) -> void:
-	var iv := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if Controls.captured() else Vector2.ZERO
+	var steer := Controls.captured() and input_enabled  # (F1137: not while the free camera has the keys)
+	var iv := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if steer else Vector2.ZERO
 	var look := Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, _pitch)
 	var dir := look * Vector3(iv.x, 0, iv.y)
-	if Controls.captured():
+	if steer:
 		dir.y += (1.0 if Input.is_action_pressed("jump") else 0.0) - (1.0 if Input.is_action_pressed("dodge") else 0.0)
 	var speed := FLY_FAST if Input.is_action_pressed("run") else FLY_SPEED
 	velocity = velocity.lerp(dir.normalized() * speed if dir.length() > 0.1 else Vector3.ZERO, minf(1.0, delta * 8.0))

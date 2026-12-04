@@ -34,6 +34,7 @@ var ruin_test_wood := false
 var dwarf: Dwarf
 var hud: Hud
 var _dev_items: DevItems  ## F8 in dev builds: any item into your bag (owner, Nov 19)
+var free_cam: FreeCam  ## F4 in dev builds: fly the camera alone for screenshots (F1137)
 var session: Session
 var players_root: Node3D
 var _ready_to_play := false
@@ -1300,6 +1301,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		save_now("Saved (F5)")
 	if not _ready_to_play:
 		return
+	if DevMenu.enabled() and event.is_action_pressed("dev_free_cam") and dwarf:
+		toggle_free_cam()
+		return
 	if DevMenu.enabled() and event.is_action_pressed("dev_fly") and dwarf:
 		dwarf.set_dev_fly(not dwarf.dev_fly)  # owner, Nov 17: fly around to see the whole cave
 		hud.show_toast("Dev: flying (Space up, Ctrl down, Shift fast) · F6 to land" if dwarf.dev_fly else "Dev: walking again", 3.0)
@@ -1491,6 +1495,16 @@ func _unhandled_input(event: InputEvent) -> void:
 func _set_bag(open: bool) -> void:
 	hud.set_bag_open(open)
 	Controls.set_captured(not open)
+
+
+## F1137 (dev builds, F4): leave the dwarf and fly only the camera (HUD hidden), or snap back to him.
+func toggle_free_cam() -> void:
+	if is_instance_valid(free_cam) and not free_cam.is_queued_for_deletion():
+		free_cam.leave()
+		free_cam = null
+		return
+	free_cam = FreeCam.new(dwarf, hud)
+	add_child(free_cam)
 
 
 func take_screenshot(path: String = "") -> String:
