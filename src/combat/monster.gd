@@ -808,6 +808,8 @@ func think(delta: float, mgr: Node) -> void:
 					_move(delta, _charge_dir, charge_speed)
 					if data.get("straight_charge", false):
 						mgr.charge_smash(self, _charge_dir)  # it breaks what it runs into (owner F447)
+					if _attack.get("wall_crash", false) and hit_wall_head_on(_charge_dir):
+						_crash_into_wall(mgr)
 				elif rush.length() > 1.2:
 					_move(delta, rush.normalized(), charge_speed)
 				else:
@@ -835,8 +837,6 @@ func think(delta: float, mgr: Node) -> void:
 				# The Barrow Keeper's combo (owner, Dec 1, F1017: "he just stands there and attacks"): he keeps stepping
 				# in after you between the swings, so backing off at a walk doesn't get you out of it.
 				var after := target.global_position - global_position
-					if _attack.get("wall_crash", false) and hit_wall_head_on(_charge_dir):
-						_crash_into_wall(mgr)
 				after.y = 0
 				_move(delta, after.normalized() if after.length() > fair_stop(_attack, STEP_IN_STOP) else Vector3.ZERO, float(_attack.step_in))
 			elif not _attack.get("dive", false):
@@ -2311,30 +2311,6 @@ func _draw_trail(delta: float) -> void:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.vertex_color_use_as_albedo = true
-## Did the last move run into a wall nearly head-on (its push `dir` straight into the rock or a pillar, not along it)?
-func hit_wall_head_on(dir: Vector3) -> bool:
-	if not is_on_wall() or dir.length() < 0.1:
-		return false
-	var n := get_wall_normal() * Vector3(1, 0, 1)
-	return n.length() > 0.1 and n.normalized().dot(Vector3(dir.x, 0.0, dir.z).normalized()) < -WALL_CRASH_DOT
-
-
-const WALL_CRASH_DOT := 0.6  ## how head-on a charge must hit a wall to crash (1 = straight in)
-
-
-## Host: a wall_crash charge (the Crucible Captain, owner Dec 4) ran into a wall: it ends right there with a boom and a
-## burst of dust on every computer, and when it ends he is dazed (stars): your chance to hit him.
-func _crash_into_wall(mgr: Node) -> void:
-	if _crashed:
-		return
-	_crashed = true
-	_timer = 0.0
-	velocity.x = 0.0
-	velocity.z = 0.0
-	if mgr and mgr.has_method("wall_crash"):
-		mgr.wall_crash.rpc(uid, global_position + _charge_dir * float(data.get("size", 1.0)) * 0.5)
-
-
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		_streak.material_override = m
@@ -2388,3 +2364,25 @@ func _daze_stars() -> void:
 				_stars.global_position = global_position + Vector3.UP * (float(data.get("height", 1.0)) + 0.25)
 
 
+## Did the last move run into a wall nearly head-on (its push `dir` straight into the rock or a pillar, not along it)?
+func hit_wall_head_on(dir: Vector3) -> bool:
+	if not is_on_wall() or dir.length() < 0.1:
+		return false
+	var n := get_wall_normal() * Vector3(1, 0, 1)
+	return n.length() > 0.1 and n.normalized().dot(Vector3(dir.x, 0.0, dir.z).normalized()) < -WALL_CRASH_DOT
+
+
+const WALL_CRASH_DOT := 0.6  ## how head-on a charge must hit a wall to crash (1 = straight in)
+
+
+## Host: a wall_crash charge (the Crucible Captain, owner Dec 4) ran into a wall: it ends right there with a boom and a
+## burst of dust on every computer, and when it ends he is dazed (stars): your chance to hit him.
+func _crash_into_wall(mgr: Node) -> void:
+	if _crashed:
+		return
+	_crashed = true
+	_timer = 0.0
+	velocity.x = 0.0
+	velocity.z = 0.0
+	if mgr and mgr.has_method("wall_crash"):
+		mgr.wall_crash.rpc(uid, global_position + _charge_dir * float(data.get("size", 1.0)) * 0.5)
