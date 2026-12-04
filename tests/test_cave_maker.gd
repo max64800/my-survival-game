@@ -99,19 +99,29 @@ func test_two_biomes_joined_by_gates() -> void:
 	check_eq(c.material_at(Vector3i(c.rooms[0].center.round()) + Vector3i(0, -40, 0)) in [Mat.STONE, Mat.COPPER, Mat.TIN, Mat.DIRT, Mat.CLAY, Mat.MOSS], true, "Mossy rock under the start")
 
 
-## F115: Mossy copper only in the Copper Deeps (far from the start, low down), and rich there.
-func test_copper_only_in_the_deeps() -> void:
+## F115: the Copper Deeps (far from the start, low down) are rich in copper. F1141 (owner, Dec 4: copper never
+## seen, lots of tin): the rest of Mossy Hollows has small copper patches too, more than tin, kept out of built places.
+func test_copper_in_the_deeps_and_in_ordinary_walls() -> void:
 	for sd in [8, 42, 1234]:
 		var c := CaveMaker.new(sd)
 		check_eq(c.deeps.size(), CaveMaker.DEEPS_COUNT, "seed %d: two Copper Deeps" % sd)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = sd
 		var outside := 0
-		for i in 3000:
+		var tin := 0
+		var near_built := 0
+		for i in 6000:
 			var p := Vector3i(rng.randi_range(-190, -10), rng.randi_range(-60, 10), rng.randi_range(-190, 190))
 			if not c.in_deeps(Vector3(p)) and c._is_ore(p):
 				outside += 1
-		check_eq(outside, 0, "seed %d: no copper outside the Deeps" % sd)
+				if c.is_reserved(Vector3(p), 0.0):
+					near_built += 1
+			elif c._is_tin(p):
+				tin += 1
+		var cu_frac := outside / 6000.0
+		check(cu_frac > 0.004 and cu_frac < 0.03, "seed %d: a little copper outside the Deeps too (%.4f)" % [sd, cu_frac])
+		check(outside > tin, "seed %d: more copper than tin (%d vs %d)" % [sd, outside, tin])
+		check_eq(near_built, 0, "seed %d: no copper inside built places" % sd)
 		var inside := 0
 		var tries := 0
 		for d in c.deeps:
@@ -253,6 +263,45 @@ func test_rock_is_chunky_blocks() -> void:
 	CaveMaker.rock_style = "blocks"
 	check_near(c.sdf_at(Vector3(g0)), CaveMaker.BLEND_SAFE * c.block_value(c._smooth_at(Vector3(g0)), g0, c._smooth_at(Vector3(g0 + Vector3i.UP))), 0.0001, "near a wall, sdf_at matches the blocks at grid points")
 	CaveMaker.rock_style = style
+
+
+## F1141: walk out from the middle of the caves nearest the start to their walls, and count what you'd see there:
+## most of them show copper, and in all of them together there's more copper than tin.
+func test_copper_on_the_walls_near_the_start() -> void:
+	for sd in [42, 8]:
+		var c := CaveMaker.new(sd)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = sd
+		var near := []
+		for i in c.rooms.size():
+			var rm: Dictionary = c.rooms[i]
+			if rm.get("biome", "mossy") != "mossy" or rm.get("place", "") == "start" or c.sdf_at(rm.center) <= 0.0:
+				continue
+			near.append([Vector2(rm.center.x - c.spawn_point.x, rm.center.z - c.spawn_point.z).length(), i])
+		near.sort_custom(func(a, b): return a[0] < b[0])
+		var with_cu := 0
+		var cu := 0
+		var tin := 0
+		for k in mini(6, near.size()):
+			var rm: Dictionary = c.rooms[near[k][1]]
+			var here := 0
+			for j in 400:
+				var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.6, 0.6), rng.randf_range(-1, 1)).normalized()
+				var p: Vector3 = rm.center
+				for s in 120:
+					p += dir * 0.5
+					if c.sdf_at(p) < 0.0:
+						var m := c.material_at(Vector3i((p + dir * 0.4).floor()))
+						if m == Mat.COPPER:
+							here += 1
+						elif m == Mat.TIN:
+							tin += 1
+						break
+			cu += here
+			if here > 0:
+				with_cu += 1
+		check(with_cu >= 4, "seed %d: copper on the walls of %d of the 6 caves nearest the start" % [sd, with_cu])
+		check(cu > tin, "seed %d: more copper than tin there (%d vs %d)" % [sd, cu, tin])
 
 
 ## F697: tin ore = grey-silver specks in ordinary Mossy walls all over Zone 1 (not one special area), a little rare;

@@ -81,6 +81,12 @@ static func plan(maker: CaveMaker) -> Array[Dictionary]:
 		var at := _spot(maker, pl[1], float(pl[2]), out)
 		if maker.made_layout >= 21 and pl[0] == "ruin":
 			at = _edge_spot(maker, pl[1], float(pl[2]), out)
+		elif pl[0] == "dungeon" and at != Vector3.INF:
+			# F1138 (owner, Dec 4: the lamp stood far from the dungeon): right beside its door instead. (Only where it
+			# had a spot before, so the beacons' numbers in older saves stay the same.)
+			var by_door := _door_spot(maker, maker.dungeons[int(pl[4])], out)
+			if by_door != Vector3.INF:
+				at = by_door
 		if at != Vector3.INF:
 			out.append({id = out.size(), kind = pl[0], pos = at, place = pl[1], name = place_name(maker, pl[0], pl[1])})
 			if pl.size() > 4:
@@ -183,6 +189,26 @@ static func _edge_spot(maker: CaveMaker, c: Vector3, r: float, taken: Array[Dict
 	return best
 
 
+## F1138: a floor spot just outside a dungeon's door, a little to one side (never in the way in), or INF.
+static func _door_spot(maker: CaveMaker, d: Dictionary, taken: Array[Dictionary]) -> Vector3:
+	var map: Dictionary = d.map
+	var eo := float(d.entry_out)
+	var door := DungeonMap.to_world(d, Vector3(map.mouth.x, 0.0, map.mouth.y + eo + 1.0))
+	var out := DungeonMap.to_world(d, Vector3(map.mouth.x, 0.0, map.mouth.y + eo + 2.0)) - door
+	out = Vector3(out.x, 0.0, out.z).normalized()
+	var side := Vector3(-out.z, 0.0, out.x)
+	var tries: Array[Vector3] = []  # (nearest to the door first, up to about 8 m out)
+	for fwd: float in [0.5, 1.5, 2.5, 3.5, 4.5, 5.5]:
+		for off: float in [2.6, 3.2, 3.8, 4.6, 5.4]:
+			for s: float in [1.0, -1.0]:
+				tries.append(out * fwd + side * off * s)
+	tries.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.length() < b.length())
+	for t: Vector3 in tries:
+		if _fits(maker, door + t, door.y, taken, door):
+			return _floor_at(maker, door + t, door.y)
+	return Vector3.INF
+
+
 ## How far (flat, m) from the floor spot p to the nearest rock wall at chest height (8 ways, up to 8 m).
 static func wall_dist(maker: CaveMaker, p: Vector3) -> float:
 	var best := 8.0
@@ -264,7 +290,7 @@ static func _floor_at(maker: CaveMaker, q: Vector3, y: float) -> Vector3:
 
 
 ## Room for a Fire Bowl at q: solid level floor, open air around and above, nothing built or growing-kept there.
-static func _fits(maker: CaveMaker, q: Vector3, path_y: float, taken: Array[Dictionary]) -> bool:
+static func _fits(maker: CaveMaker, q: Vector3, path_y: float, taken: Array[Dictionary], door := Vector3.INF) -> bool:
 	if maker.sdf_at(Vector3(q.x, path_y + 1.5, q.z)) <= 0.0:
 		return false  # (rock beside the path)
 	var fl := _floor_at(maker, q, path_y)
@@ -279,7 +305,10 @@ static func _fits(maker: CaveMaker, q: Vector3, path_y: float, taken: Array[Dict
 		return false  # (no room for the flame)
 	if maker.sdf_at(fl - Vector3.UP * 0.6) > 0.0:
 		return false  # (a thin lip, not solid floor)
-	if maker.is_reserved(fl, BOWL_R + 0.3) or maker._in_column(fl, BOWL_R + 0.3) or maker.in_dungeon_stone(fl):
+	if door != Vector3.INF:
+		if _reserved_but(maker, fl, BOWL_R + 0.3, door) or maker._in_column(fl, BOWL_R + 0.3) or maker.in_dungeon_stone(fl):
+			return false
+	elif maker.is_reserved(fl, BOWL_R + 0.3) or maker._in_column(fl, BOWL_R + 0.3) or maker.in_dungeon_stone(fl):
 		return false
 	if maker.in_mineshaft(fl, BOWL_R) or maker.on_trail(fl, BOWL_R - 0.6):
 		return false
@@ -438,6 +467,21 @@ static func icon(kind: String, outline := false) -> Texture2D:
 	return _icon_cache[key]
 
 
+## Like CaveMaker.is_reserved, but the ground kept clear in front of this dungeon's own door doesn't count (its bowl
+## stands at the side of it).
+static func _reserved_but(maker: CaveMaker, p: Vector3, margin: float, door: Vector3) -> bool:
+	for z: Dictionary in maker.reserved:
+		var c: Vector3 = z.pos
+		if c.distance_to(door) < 0.5:
+			continue
+		if p.y > c.y - 1.5 and p.y < c.y + float(z.h) + 6.0 and Vector2(p.x - c.x, p.z - c.z).length() < float(z.r) + margin:
+			return true
+	for d: Dictionary in maker.dungeons:
+		if DungeonMap.covers(d, p, margin):
+			return true
+	return false
+
+
 ## Host: the ids of beacons someone stands near that weren't found yet. A dungeon also counts as found the moment
 ## someone stands inside one of its rooms (F1116, owner Dec 2: in through a shaft or a side way, it said nothing).
 static func newly_found(list: Array[Dictionary], found: Array, where: Array[Vector3], dungeons: Array = []) -> Array[int]:
@@ -449,7 +493,10 @@ static func newly_found(list: Array[Dictionary], found: Array, where: Array[Vect
 		var di: int = int(s.get("dungeon", -1))
 		var d: Dictionary = dungeons[di] if di >= 0 and di < dungeons.size() else {}
 		for p in where:
-			if Vector2(p.x - b.x, p.z - b.z).length() < FOUND_REACH and absf(p.y - b.y) < 6.0 					or (not d.is_empty() and DungeonMap.sdf(d, p) > 0.0):
+			# F1138 (owner, Dec 4: "discovered" popped up at the lamp, not when going in): a dungeon is found only
+			# once someone is inside it; other places when someone comes up to their fire.
+			var near_fire: bool = Vector2(p.x - b.x, p.z - b.z).length() < FOUND_REACH and absf(p.y - b.y) < 6.0
+			if (near_fire and s.get("kind", "") != "dungeon") or (not d.is_empty() and DungeonMap.sdf(d, p) > 0.0):
 				out.append(int(s.id))
 				break
 	return out

@@ -348,7 +348,7 @@ func _spawn_roost(room: Dictionary, i: int, spread := false) -> Array:
 		var a := randf() * TAU
 		var r := randf_range(1.0, minf(room.radii.x, room.radii.z) * 0.35)  # close together, like a real roost
 		var spot := maker.find_floor(base.x + cos(a) * r, base.z + sin(a) * r, base.y)
-		if maker.sdf_at(spot + Vector3.UP) <= 0.0 or Vector2(spot.x - home.x, spot.z - home.z).length() < ROOST_CLEAR:
+		if maker.sdf_at(spot + Vector3.UP) <= 0.0 or Vector2(spot.x - home.x, spot.z - home.z).length() < ROOST_CLEAR 				or maker.in_start_safe(spot):
 			continue
 		var ceiling := GlowPlacer._march(maker, spot + Vector3.UP * 1.0, Vector3.UP, 30.0)
 		if ceiling == Vector3.INF:
@@ -469,8 +469,8 @@ func _spawn_pack(room_i: int, room: Dictionary, spread := false) -> Array:
 		var a := randf() * TAU
 		var r := randf_range(2.0, minf(room.radii.x, room.radii.z) * 0.5)
 		var spot := maker.find_floor(room.center.x + cos(a) * r, room.center.z + sin(a) * r, room.center.y)
-		if maker.sdf_at(spot + Vector3.UP) <= 0.0:
-			continue
+		if maker.sdf_at(spot + Vector3.UP) <= 0.0 or maker.in_start_safe(spot):
+			continue  # (F1142: nothing waits by the start tunnel's way out)
 		var at := spot + Vector3.UP * 0.3
 		var high := {}
 		if String(info.get("climbs", "")) == "all" and randf() < Monster.UP_HIGH:
@@ -478,7 +478,7 @@ func _spawn_pack(room_i: int, room: Dictionary, spread := false) -> Array:
 			var rng := RandomNumberGenerator.new()
 			rng.randomize()
 			high = Monster.high_spot(maker, spot, "all", rng)
-			if not high.is_empty() and _built_near(high.pos):
+			if not high.is_empty() and (_built_near(high.pos) or maker.in_start_safe(high.pos)):
 				high = {}  # (nor over something a player built: the placement rule)
 		if not high.is_empty():
 			at = high.pos

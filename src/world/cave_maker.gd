@@ -144,10 +144,11 @@ const BLEND := 3.0  ## how softly tunnels melt into caverns (meters)
 const CULL_MARGIN := 6.0  ## blocks farther than this from every shape are solid rock
 const ORE_CELL := 2  ## ore veins are decided on a 2 m grid
 const ORE_THRESHOLD := 0.66  ## Jungle silver
-## Mossy copper is very rare (feedback F14): about 1.3% of wall rock, 1/6 of before (was 0.66 → 8%).
-const COPPER_THRESHOLD := 0.915
-## Zone 1 tin (F697): grey-silver specks in ordinary Mossy walls everywhere, a little rarer than the old all-over copper.
-const TIN_THRESHOLD := 0.93
+## Mossy copper outside the Deeps (F1141, Dec 4; F14 made it very rare, F115 took it away): small patches in
+## ordinary walls, so every few caves show some.
+const COPPER_THRESHOLD := 0.9
+## Zone 1 tin (F697): silver specks in ordinary Mossy walls everywhere; rarer than copper since F1141 (was 0.93).
+const TIN_THRESHOLD := 0.945
 ## Tin keeps this far (m) from anything built: ruins, towers, dungeons and their paths and stairs (placement rule, Nov 17).
 const TIN_KEEP_CLEAR := 4.0
 const TIN_POI_CLEAR := 7.0  ## and this far from a place's middle (camps, shrines, halls)
@@ -158,7 +159,7 @@ var made_layout := LAYOUT_DEFAULT  ## the layout this cave was made with (fixed 
 ## Layout 2: which way the rock layers tilt (meters up per meter along x and z). Flat ceilings and
 ## the stacked ledges on walls follow it, like real bedding planes.
 var _dip := Vector2.ZERO
-## The Copper Deeps (owner, Nov 15, F115): the only copper in Mossy Hollows, around 1-2 far, low caverns.
+## The Copper Deeps (owner, Nov 15, F115): 2 far, low caverns rich in copper (since F1141 the rest of the zone has a little too).
 ## {center, reach}: ore can appear in rock within `reach` of the center.
 var deeps: Array[Dictionary] = []
 const DEEPS_COUNT := 2
@@ -283,7 +284,11 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 	_corner_cache.clear()  # the start room was just carved: forget block corners remembered before it
 	if not start.is_empty():
 		spawn_point = start.spawn
+	ruins_from = reserved.size()
 	_reserve_tower()
+	if made_layout >= 20:
+		ruins_to = reserved.size()
+		_drop_bridges_in_ruins(ruins_from)  # (F1140: a ruin digs out its space; a bridge through it was left in pieces)
 	if made_layout >= 14:
 		_plan_dungeons()  # last, so nothing above moves
 	_fill_empty_v20()  # (layout 20: a cave left without its ruin or dungeon gets a camp)
@@ -1305,6 +1310,49 @@ func _add_bridge(a: Vector3, b: Vector3, w := BRIDGE_W, t := BRIDGE_T, flare := 
 			_br_grid[k].append(i)
 
 
+## F1140 (owner, Dec 4: "a ruin broke a bridge", pieces left hanging and a bat stuck there): the ruins pick their
+## spots after the bridges, then dig out their space when they're built. A bridge passing through a ruin's ground (the
+## circles reserved from `from` on: the watchtower and the ruins) is taken out whole, so nothing is left floating.
+## Bridges crossing well above a ruin's top stay.
+var bridges_dropped := 0
+var ruins_from := 0  ## (F1140) where the ruins' kept-clear zones start in `reserved`
+var ruins_to := 0  ## (F1140) and where they end (dungeons and shafts come after)
+
+
+func _drop_bridges_in_ruins(from: int) -> void:
+	var keep: Array[Dictionary] = []
+	for br in _bridges:
+		if _bridge_in_ruin(br, from):
+			bridges_dropped += 1
+		else:
+			keep.append(br)
+	if keep.size() == _bridges.size():
+		return
+	_bridges.clear()
+	_br_grid.clear()
+	for br in keep:
+		_add_bridge(br.a, br.b, br.w, br.t, br.flare)
+	_corner_cache.clear()
+
+
+func _bridge_in_ruin(br: Dictionary, from: int, to := -1) -> bool:
+	var a: Vector3 = br.a
+	var b: Vector3 = br.b
+	var top: float = a.y
+	var bottom: float = top - float(br.t) * (1.0 + float(br.flare))  # (its thick ends)
+	var steps := maxi(2, ceili(Vector2(b.x - a.x, b.z - a.z).length()))
+	for i in range(from, reserved.size() if to < 0 else to):
+		var z: Dictionary = reserved[i]
+		var c: Vector3 = z.pos
+		if bottom > c.y + float(z.h) + 2.0 or top < c.y - 2.0:
+			continue
+		for k in steps + 1:
+			var q := a.lerp(b, k / float(steps))
+			if Vector2(q.x - c.x, q.z - c.z).length() < float(z.r) + float(br.w) * 0.8 + 1.0:
+				return true
+	return false
+
+
 ## Distance from p to a bridge's rock (below 0 = inside it).
 func _bridge_dist(p: Vector3, br: Dictionary) -> float:
 	var a: Vector3 = br.a
@@ -1757,6 +1805,20 @@ func _near_start(p: Vector3) -> bool:
 	var mn: Vector3 = start.min
 	var mx: Vector3 = start.max
 	return p.x >= mn.x and p.y >= mn.y and p.z >= mn.z and p.x <= mx.x and p.y <= mx.y and p.z <= mx.z
+
+
+## F1142 (owner, Dec 4: "a small spider waiting just outside the starting cave", it attacks at the first hole): no
+## creature starts or wanders in the start hall, its tunnel, or within START_SAFE m of where the tunnel comes out.
+const START_SAFE := 20.0
+
+
+func in_start_safe(p: Vector3) -> bool:
+	if start.is_empty() or not start.has("tunnel"):
+		return false
+	if _near_start(p):
+		return true
+	var tun: Array = start.tunnel
+	return p.distance_to(tun[-1].b) < START_SAFE
 
 
 func _start_overlaps(lo: Vector3, hi: Vector3) -> bool:
@@ -3947,8 +4009,14 @@ func _is_ore(p: Vector3i) -> bool:
 	var n := _ore_noise.get_noise_3dv(cell * ORE_CELL + Vector3.ONE * (ORE_CELL * 0.5))
 	# Deeper = a bit more copper.
 	if p.x < SLAB_X + SLAB_W * 0.5:
-		# Mossy Hollows: copper only in the Copper Deeps (F115).
-		return in_deeps(Vector3(p)) and n > DEEPS_THRESHOLD
+		# Mossy Hollows: rich veins in the Copper Deeps (F115) ...
+		if in_deeps(Vector3(p)):
+			return n > DEEPS_THRESHOLD
+		# ... and (F1141, owner Dec 4: "I have absolutely no idea how copper looks") small patches in ordinary walls
+		# all over the zone, a little more often than tin, kept out of built places like tin (placement rule).
+		if n <= COPPER_THRESHOLD:
+			return false
+		return not tin_kept_clear(cell * ORE_CELL + Vector3.ONE * (ORE_CELL * 0.5))
 	var depth_bonus := clampf((-p.y) / 64.0, 0.0, 1.0) * 0.08
 	return n + depth_bonus > ORE_THRESHOLD
 

@@ -298,6 +298,7 @@ func test_clutter_keeps_clear_of_boxes() -> void:
 	check(before[0] + before[1] + before[2] > 0, "before: things grow there (plants %d, pebbles %d, mushroom grass %d)" % before)
 	for z in taken:
 		GroundSnap.take(z.pos, z.r)
+	cl._hide_dug_now()  # (F748: in the game the pebbles go at the end of the frame; a test has no frames)
 	var after: Array = count_on.call()
 	check_eq(after, [0, 0, 0], "after: no plants, pebbles or mushroom grass on a chest or treasure [plants, pebbles, grass]")
 	GroundSnap.instance = had

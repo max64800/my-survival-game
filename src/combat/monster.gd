@@ -595,6 +595,8 @@ func think(delta: float, mgr: Node) -> void:
 	match state:
 		State.SLEEP:
 			_move(delta, Vector3.ZERO, 0.0)
+			if _roosted:
+				_check_roost(delta)
 		State.IDLE:
 			_move(delta, Vector3.ZERO, 0.0)
 			if _timer <= 0.0:
@@ -602,6 +604,9 @@ func think(delta: float, mgr: Node) -> void:
 				var a := randf() * TAU
 				_wander_to = home + Vector3(cos(a), 0, sin(a)) * randf_range(3.0, Monsters.WANDER_RADIUS)
 				_timer = 6.0
+				if mgr.auth.world and mgr.auth.world.maker and mgr.auth.world.maker.in_start_safe(_wander_to):
+					state = State.IDLE  # (F1142: it never strolls up to the start tunnel's way out)
+					_timer = randf_range(3.0, 8.0)
 		State.WANDER:
 			var to := _wander_to - global_position
 			to.y = 0
@@ -1912,6 +1917,35 @@ func bolt_color() -> Color:
 func _land_sound(sound: String) -> void:
 	if is_alive():
 		Sfx.play(sound, global_position, 0.0, _voice())
+
+
+## F1140 (owner, Dec 4: "a bat is stuck in mid-air"): a sleeping bat hung under a rock bridge that a ruin then dug
+## away. Once a second the host checks the rock it hangs from is still there; if not, it moves up to the next rock
+## above (still asleep).
+var _roost_t := 0.0
+
+
+func _check_roost(delta: float) -> void:
+	if not multiplayer.is_server():
+		return
+	_roost_t -= delta
+	if _roost_t > 0.0:
+		return
+	_roost_t = 1.0
+	var from := global_position  # (from the body, not above it: the rock's surface can sit a little lower than planned)
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 40.0, World.TERRAIN_LAYER)
+	q.hit_from_inside = true
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return  # (no rock found at all: the cave's rock isn't loaded here yet, leave it be)
+	var top := float(hit.position.y)
+	if top - global_position.y < 1.5:
+		return  # (its feet are 0.3 m under the rock)
+	var down := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 1.5, World.TERRAIN_LAYER)
+	down.hit_from_inside = true
+	if not get_world_3d().direct_space_state.intersect_ray(down).is_empty():
+		return  # (resting on the ground, not floating)
+	global_position.y = top - 0.3
 
 
 ## A sleeping bat hangs from the ceiling by its feet, so its body hangs DOWN from there with its picture (owner, Nov 19:

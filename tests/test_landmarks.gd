@@ -294,8 +294,10 @@ func test_breadcrumbs_point_the_way() -> void:
 		var aimed := 0
 		var along := 0
 		var ids := {}
+		var slack := {}  # (F1138: a dungeon's fire stands at its door, up to ~8 m off the path's end)
 		for s in m.landmarks:
 			ids[int(s.id)] = s.pos
+			slack[int(s.id)] = 16.0 if s.kind == "dungeon" else 8.0
 		for c in m.breadcrumbs:
 			var ways: Array = c.get("ways", [])
 			if ways.is_empty():
@@ -304,7 +306,7 @@ func test_breadcrumbs_point_the_way() -> void:
 			for w: Array in ways:
 				check(ids.has(int(w[1])), "seed %d: breadcrumb %d leads to a real place" % [sd, c.id])
 				var straight: float = Vector2((ids[int(w[1])] as Vector3).x - c.path.x, (ids[int(w[1])] as Vector3).z - c.path.z).length()
-				check(float(w[0]) > straight - 8.0, "seed %d: breadcrumb %d's way to %d is no shorter than a straight line" % [sd, c.id, w[1]])
+				check(float(w[0]) > straight - float(slack[int(w[1])]), "seed %d: breadcrumb %d's way to %d is no shorter than a straight line" % [sd, c.id, w[1]])
 			for k in range(1, ways.size()):
 				check(float(ways[k][0]) >= float(ways[k - 1][0]), "seed %d: breadcrumb %d's places nearest first" % [sd, c.id])
 			# the arrow runs along the path there (not across it, not into the rock)
@@ -390,3 +392,51 @@ func test_stepping_inside_a_dungeon_finds_it() -> void:
 func test_no_breadcrumbs_are_built() -> void:
 	var src := FileAccess.get_file_as_string("res://src/main.gd")
 	check(not src.contains("Breadcrumbs.new()"), "the game doesn't build the breadcrumbs")
+
+
+## F1138 (owner, Dec 4): a dungeon's fire stands right at its door, and walking up to the fire doesn't find the
+## dungeon yet: only stepping inside does.
+func test_dungeon_fire_stands_at_its_door() -> void:
+	var m := _maker(SEEDS[0])
+	if m == null:
+		return
+	var tried := 0
+	for s in m.landmarks:
+		if s.kind != "dungeon" or s.get("wall", false):
+			continue
+		var d: Dictionary = m.dungeons[int(s.dungeon)]
+		var door := DungeonMap.to_world(d, Vector3(d.map.mouth.x, 0.0, d.map.mouth.y + float(d.entry_out) + 1.0))
+		var far := Vector2(s.pos.x - door.x, s.pos.z - door.z).length()
+		check(far < 8.5, "%s: its fire is %.1f m from the door" % [s.name, far])
+		var got := Landmarks.newly_found(m.landmarks, [], [s.pos + Vector3(1, 0, 0)] as Array[Vector3], m.dungeons)
+		check(not got.has(int(s.id)), "%s: standing at the fire doesn't find it yet" % s.name)
+		tried += 1
+	check(tried >= 3, "several dungeons tried (%d)" % tried)
+
+
+## F1140 (owner, Dec 4: a castle ruin broke a rock bridge, a bat hung in mid-air): no rock bridge runs through a ruin.
+func test_no_bridge_runs_through_a_ruin() -> void:
+	for sd: int in SEEDS:
+		var m := _maker(sd)
+		if m == null:
+			return
+		check(m.ruins_from > 0 and m.ruins_from < m.ruins_to, "seed %d: the ruins' zones are known" % sd)
+		var bad := 0
+		for br: Dictionary in m._bridges:
+			if m._bridge_in_ruin(br, m.ruins_from, m.ruins_to):
+				bad += 1
+		check_eq(bad, 0, "seed %d: no bridge through a ruin (%d dropped)" % [sd, m.bridges_dropped])
+		check(m._bridges.size() >= 3, "seed %d: bridges are still there (%d)" % [sd, m._bridges.size()])
+
+
+## F1142 (owner, Dec 4: a spider waited outside the start cave): no creature starts in the safe ground around the
+## start tunnel and hall.
+func test_no_creature_spawns_by_the_start() -> void:
+	var m := _maker(SEEDS[0])
+	if m == null:
+		return
+	var tun: Array = m.start.tunnel
+	check(m.in_start_safe(tun[-1].b), "the tunnel's end is safe ground")
+	check(m.in_start_safe(m.start.spawn), "the spawn spot is safe ground")
+	var mm_src := FileAccess.get_file_as_string("res://src/combat/monster_manager.gd")
+	check(mm_src.count("in_start_safe(") >= 2, "packs and roosting bats both keep out of it")

@@ -402,8 +402,12 @@ static func _spot(maker: CaveMaker, fp: Vector3, taken: Array[Dictionary]) -> Ve
 		for off: float in [2.0, 2.6, 1.7]:
 			for sg: float in [1.0, -1.0]:
 				var q := t + side * off * sg
+				if Vector2(q.x - fp.x, q.z - fp.z).length() > 7.5:
+					continue  # (too far to read as the split's post; F1138 put dungeon fires near some splits)
 				if Landmarks._fits(maker, q, t.y, taken):
-					return Landmarks._floor_at(maker, q, t.y)
+					var fl := Landmarks._floor_at(maker, q, t.y)
+					if fl.distance_to(fp) < 7.8:
+						return fl
 	return Vector3.INF
 
 

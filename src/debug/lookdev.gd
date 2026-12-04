@@ -17,7 +17,7 @@ var _ore := false  ## true = only the dwarf's lantern on the nearest copper / ti
 
 ## F870: walks the dwarf up to the nearest copper or tin wall and takes 6 pictures in a row (the glints twinkle).
 func _ore_shots(dwarf: Dwarf, maker: CaveMaker) -> void:
-	# Near the start, and around the Copper Deeps (the only copper in Mossy Hollows, far away; F966).
+	# Near the start, and around the Copper Deeps (rich in copper; since F1141 there is a little near the start too).
 	var centers: Array[Vector3] = [maker.spawn_point]
 	for d in maker.deeps:
 		centers.append(d.center)

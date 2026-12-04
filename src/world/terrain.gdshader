@@ -287,10 +287,17 @@ void fragment() {
 			float rim = smoothstep(cut - 0.08, cut - 0.03, nv) * (1.0 - chunk);
 			float lum = dot(a.rgb, vec3(0.299, 0.587, 0.114));
 			float facet = hash(floor(q * 2.5)) * 0.35;  // flat chipped faces, each a little lighter or darker
-			vec3 metal_c = cu ? vec3(0.90, 0.46, 0.18) : vec3(0.60, 0.63, 0.68);
-			vec3 crust_c = cu ? vec3(0.20, 0.60, 0.50) : vec3(0.36, 0.38, 0.41);
-			a.rgb = mix(a.rgb, crust_c * (0.75 + 0.6 * lum), rim * (cu ? 0.9 : 0.6));
-			a.rgb = mix(a.rgb, metal_c * (0.6 + facet + 0.3 * lum), chunk);
+			vec3 metal_c = cu ? vec3(0.90, 0.46, 0.18) : vec3(0.80, 0.84, 0.92);
+			// F1141 (owner, Dec 4: "tin isn't pretty"; was dull grey on grey rock): bright pale silver with a cool
+			// blue-lilac sheen that shifts across its chipped faces, set in a dark near-black rim so it pops off the rock.
+			vec3 crust_c = cu ? vec3(0.20, 0.60, 0.50) : vec3(0.10, 0.10, 0.13);
+			if (!cu) {
+				float sheen = hash(floor(q * 2.5) + vec3(4.0, 1.0, 7.0));
+				metal_c = mix(metal_c, vec3(0.66, 0.78, 0.98), sheen * 0.6);
+				metal_c = mix(metal_c, vec3(0.86, 0.80, 0.96), smoothstep(0.75, 0.95, sheen) * 0.5);
+			}
+			a.rgb = mix(a.rgb, crust_c * (0.75 + 0.6 * lum), rim * (cu ? 0.9 : 0.8));
+			a.rgb = mix(a.rgb, metal_c * ((cu ? 0.6 : 0.8) + facet + 0.3 * lum), chunk);
 			a.a = max(a.a, chunk);
 		}
 		col += a.rgb * ws[k];
