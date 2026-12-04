@@ -806,8 +806,6 @@ func think(delta: float, mgr: Node) -> void:
 						_charge_dir = charge_line(-Basis(Vector3.UP, model.rotation.y).z, rush)
 						model.rotation.y = atan2(-_charge_dir.x, -_charge_dir.z)
 					_move(delta, _charge_dir, charge_speed)
-					if _attack.get("wall_crash", false) and hit_wall_head_on(_charge_dir):
-						_crash_into_wall(mgr)
 					if data.get("straight_charge", false):
 						mgr.charge_smash(self, _charge_dir)  # it breaks what it runs into (owner F447)
 					if _attack.get("wall_crash", false) and hit_wall_head_on(_charge_dir):
@@ -2341,30 +2339,6 @@ func _draw_trail(delta: float) -> void:
 			im.surface_set_color(Color(tint, 0.55 * fade))
 			im.surface_add_vertex(at + thick)
 		im.surface_end()
-
-
-## Did the last move run into a wall nearly head-on (its push `dir` straight into the rock or a pillar, not along it)?
-func hit_wall_head_on(dir: Vector3) -> bool:
-	if not is_on_wall() or dir.length() < 0.1:
-		return false
-	var n := get_wall_normal() * Vector3(1, 0, 1)
-	return n.length() > 0.1 and n.normalized().dot(Vector3(dir.x, 0.0, dir.z).normalized()) < -WALL_CRASH_DOT
-
-
-const WALL_CRASH_DOT := 0.6  ## how head-on a charge must hit a wall to crash (1 = straight in)
-
-
-## Host: a wall_crash charge (the Crucible Captain, owner Dec 4) ran into a wall: it ends right there with a boom and a
-## burst of dust on every computer, and when it ends he is dazed (stars): your chance to hit him.
-func _crash_into_wall(mgr: Node) -> void:
-	if _crashed:
-		return
-	_crashed = true
-	_timer = 0.0
-	velocity.x = 0.0
-	velocity.z = 0.0
-	if mgr and mgr.has_method("wall_crash"):
-		mgr.wall_crash.rpc(uid, global_position + _charge_dir * float(data.get("size", 1.0)) * 0.5)
 
 
 ## F594 step 2: its stun meter is nearly full (WOBBLY): it sways and small stars circle (not while stunned).
