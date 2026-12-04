@@ -22,6 +22,9 @@ static func make(world: World) -> Peephole:
 	# A little to the right of center, so the dwarf's head doesn't hide it from the camera.
 	var right := u.cross(Vector3.UP).normalized()
 	var eye := Vector3(st.room_c.x, st.floor_y + CaveMaker.START_HOLE_Y, st.room_c.z) + right * 0.6
+	if st.has("gate"):  # (F1129: the start hall is 24 m deep: look from 3 m in front of the soft wall)
+		var front: Vector3 = st.plug_a
+		eye = Vector3(front.x, st.floor_y + CaveMaker.START_HOLE_Y, front.z) - u * 3.0 + right * 0.6
 	# Walk from the room toward the wall until we touch rock.
 	var p := eye
 	for i in 80:
