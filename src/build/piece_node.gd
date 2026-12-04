@@ -402,6 +402,7 @@ static func forged_mesh(p_piece: String, p_family: String) -> Mesh:
 			var parts := scene.find_children("*", "MeshInstance3D", true, false)
 			if parts.size() == 1:
 				m = (parts[0] as MeshInstance3D).mesh  # one baked mesh, as agreed with Claude 2
+				clear_glass(m)
 				var why := model_misfit(p_piece, m.get_aabb())
 				var boxes: Array = _island_result(key)
 				if boxes.is_empty():
@@ -422,6 +423,28 @@ static func forged_mesh(p_piece: String, p_family: String) -> Mesh:
 			scene.free()
 		_forged_meshes[key] = m
 	return _forged_meshes[key]
+
+
+## F868 (owner, Nov 25: "you can't see outside at all"): the brick windows' leaded glass was a green tint only
+## 55% see-through. Every window pane (a material named "...glass...") gets this clear, pale glass instead:
+## you see through it easily, and a soft shine still shows it's glass.
+const GLASS_COLOR := Color(0.82, 0.9, 0.86, 0.14)
+static var _clear_glass: StandardMaterial3D
+
+
+static func clear_glass(m: Mesh) -> void:
+	if not _clear_glass:
+		_clear_glass = StandardMaterial3D.new()
+		_clear_glass.resource_name = "clear_glass"
+		_clear_glass.albedo_color = GLASS_COLOR
+		_clear_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_clear_glass.roughness = 0.08
+		_clear_glass.metallic_specular = 0.7
+		_clear_glass.cull_mode = BaseMaterial3D.CULL_DISABLED  # (seen from inside the house too)
+	for si in m.get_surface_count():
+		var mat := m.surface_get_material(si)
+		if mat and mat.resource_name.to_lower().contains("glass") and mat != _clear_glass:
+			m.surface_set_material(si, _clear_glass)
 
 
 ## How many parts of a model float: every part but one, or for wreckage lying in pieces (Pieces "lies_in_parts",

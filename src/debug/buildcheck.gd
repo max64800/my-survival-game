@@ -92,6 +92,10 @@ func _run() -> void:
 			await _stacked_stairs(dwarf, base, lamp)
 			get_tree().quit()
 			return
+		if arg == "part=windows":
+			await _windows(dwarf, base, lamp)
+			get_tree().quit()
+			return
 		if arg == "part=extras":
 			await _extras(dwarf, base, lamp)
 			get_tree().quit()
@@ -502,3 +506,42 @@ func _house(dwarf: Dwarf, base: Vector3, lamp: OmniLight3D) -> void:
 	for line in _report:
 		print("  ", line)
 	print("=======================")
+
+
+## F868: a Small Window in each material side by side, with bright blocks behind them: how much of the far side
+## shows through? (straight on, then a little from the side)
+func _windows(dwarf: Dwarf, base: Vector3, lamp: OmniLight3D) -> void:
+	for x in range(-5, 5):
+		for z in range(-3, 3):
+			_place("foundation", "cut_stone", base + Vector3(x * 2, -1, z * 2), 0)
+	var cols := [Color(1, 0.3, 0.2), Color(0.3, 1, 0.3), Color(0.3, 0.5, 1), Color(1, 0.9, 0.2)]
+	for i in Pieces.MOSSY_FAMILIES.size():
+		var x := -6.0 + i * 4.0
+		_place("window_wall", Pieces.MOSSY_FAMILIES[i], base + Vector3(x, 0, -1), 0)
+		var box := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(2.4, 2.0, 0.2)
+		box.mesh = bm
+		var m := StandardMaterial3D.new()
+		m.albedo_color = cols[i]
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		box.material_override = m
+		add_child(box)
+		box.global_position = base + Vector3(x, 1.0, -2.6)
+	await _wait(1.0)
+	lamp.global_position = base + Vector3(0, 4, 4)
+	_look(dwarf, base + Vector3(0, 0.2, 7.0), base + Vector3(0, 1.0, -1))
+	dwarf._zoom = 4.0
+	await _wait(1.2)
+	await _shot("windows_front")
+	_look(dwarf, base + Vector3(3, 0.2, 5.0), base + Vector3(-1, 1.0, -1))
+	await _wait(1.2)
+	await _shot("windows_side")
+	dwarf.model.visible = false  # (his back hid the window in the close-ups)
+	for i in Pieces.MOSSY_FAMILIES.size():  # close up, as a player standing in front of it
+		var x := -6.0 + i * 4.0
+		_look(dwarf, base + Vector3(x, 0.0, 2.2), base + Vector3(x, 1.0, -1))
+		dwarf._zoom = 1.5
+		await _wait(1.0)
+		await _shot("windows_close_" + Pieces.MOSSY_FAMILIES[i])
+

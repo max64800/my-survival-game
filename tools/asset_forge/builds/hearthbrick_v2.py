@@ -497,9 +497,9 @@ def glass_m():
 	m = bpy.data.materials.new("hb_glass")
 	m.use_nodes = True
 	bsdf = m.node_tree.nodes["Principled BSDF"]
-	bsdf.inputs["Base Color"].default_value = (0.42, 0.55, 0.42, 1)
-	bsdf.inputs["Roughness"].default_value = 0.15
-	bsdf.inputs["Alpha"].default_value = 0.45
+	bsdf.inputs["Base Color"].default_value = (0.82, 0.9, 0.86, 1)  # F868: clear, pale glass (the game swaps
+	bsdf.inputs["Roughness"].default_value = 0.08                    # in PieceNode.clear_glass anyway)
+	bsdf.inputs["Alpha"].default_value = 0.14
 	if hasattr(m, "surface_render_method"):
 		m.surface_render_method = "BLENDED"
 	if hasattr(m, "blend_method"):
