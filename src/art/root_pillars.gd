@@ -120,6 +120,7 @@ const SMALL_WIDTH := Vector2(3.0, 4.4)  ## (the big ones are 4.5-7 m)
 const SMALL_SHAPE := 1.05  ## width = height x this: squatter than the big ones (0.9), at 0.72 they read as posts
 const SMALL_CAVE_CHANCE := 0.35  ## of a cave getting any
 const SMALL_DUNGEON_CHANCE := 0.6  ## of a dungeon getting any
+const HALL_WIDTH := 3.6  ## the slimmest a hall's tree gets (at 3.1 it read as a wooden pillar, owner Dec 4)
 ## No trees in the forges (molten metal and fire everywhere).
 const SMALL_DUNGEON_SKIP := ["emberdeep", "hammerfall", "cinderhold"]
 ## Plain floor tiles laid as props: walked on, not in the way.
@@ -277,8 +278,10 @@ static func _dungeon_spot(maker: CaveMaker, d: Dictionary, bp: Dictionary, s: Ar
 	var doors := _dungeon_doors(d, s)
 	var fy := float(s[5])
 	for attempt in 40:
-		# (indoors the big ones' shape; where that doesn't fit between the doors, a little slimmer each try, down to 3 m)
-		var width := lerpf(minf(_small_width(float(s[6]), rng), float(s[6]) * 0.9), SMALL_WIDTH.x, attempt / 39.0)
+		# (indoors the big ones' shape; where that doesn't fit, a little slimmer each try, but never under HALL_WIDTH:
+		# slimmer ones read as a wooden pillar, owner Dec 4)
+		var width := lerpf(maxf(minf(_small_width(float(s[6]), rng), float(s[6]) * 0.9), HALL_WIDTH), HALL_WIDTH, attempt / 39.0)
+		var feet := width * FOOT_RADIUS  # (the walk past it only has to miss its root feet, not its whole spread)
 		var spin := rng.randf_range(0.0, TAU)
 		var model := rng.randi_range(0, MODELS.size() - 1)
 		var edge := width * 0.5 + 0.8
@@ -293,11 +296,11 @@ static func _dungeon_spot(maker: CaveMaker, d: Dictionary, bp: Dictionary, s: Ar
 		for i in doors.size():
 			if not ok:
 				break
-			if (doors[i] as Vector2).distance_to(q) < width * 0.5 + 2.5:
+			if (doors[i] as Vector2).distance_to(q) < feet + 2.0:
 				ok = false
 			for j in range(i + 1, doors.size()):  # (the walk from door to door)
 				var cp := Geometry2D.get_closest_point_to_segment(q, doors[i], doors[j])
-				if cp.distance_to(q) < width * 0.5 + 1.5:
+				if cp.distance_to(q) < feet + 1.0:
 					ok = false
 					break
 		if not ok:

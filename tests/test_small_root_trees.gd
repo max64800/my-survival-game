@@ -88,7 +88,8 @@ func _check_dungeon_tree(m: CaveMaker, t: Dictionary, sd: int) -> void:
 			bad += 1
 	check_eq(bad, 0, "seed %d: no prop, wall, chest, light or creature in the tree (%s)" % [sd, space])
 	for door: Vector2 in RootPillars._dungeon_doors(d, s):
-		check(door.distance_to(flat) > float(t.width) * 0.5 + 2.0, "seed %d: not in a doorway (%s)" % [sd, space])
+		check(door.distance_to(flat) > float(t.width) * RootPillars.FOOT_RADIUS + 1.95, "seed %d: not in a doorway (%s)" % [sd, space])
+	check(float(t.width) >= RootPillars.HALL_WIDTH - 0.01, "seed %d: thick enough to read as a tree, not a pillar (%.1f m)" % [sd, t.width])
 
 
 ## Standing on the floor (like test_root_trees_stand_on_the_floor) and the trunk not in a wall.

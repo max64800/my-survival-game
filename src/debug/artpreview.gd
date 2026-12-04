@@ -57,6 +57,10 @@ func _run() -> void:
 		await _smalltrees()
 		get_tree().quit()
 		return
+	if "secretcaves" in OS.get_cmdline_user_args():
+		await _secretcaves()
+		get_tree().quit()
+		return
 	if "digbench" in OS.get_cmdline_user_args():
 		await _digbench()
 		get_tree().quit()
@@ -534,6 +538,8 @@ func _smalltrees() -> void:
 		var t: Dictionary = plan[id]
 		if not t.get("small", false) or n >= 6:
 			continue
+		if "hallsonly" in OS.get_cmdline_user_args() and not t.has("dungeon"):
+			continue
 		n += 1
 		var top: Vector3 = t.top
 		var bottom: Vector3 = t.bottom
@@ -543,6 +549,11 @@ func _smalltrees() -> void:
 		cam.current = false
 		await _wait(10.0)  # (the rock round it loads)
 		var space := dwarf.get_world_3d().direct_space_state
+		var d := {}
+		for x in _main.world.maker.dungeons:
+			if x.id == t.get("dungeon", ""):
+				d = x
+		var hall := DungeonMap.space_at(d, mid) if not d.is_empty() else ""
 		var spot := Vector3.INF
 		var best := -1.0
 		for k in 24:
@@ -551,6 +562,8 @@ func _smalltrees() -> void:
 				var want: Vector3 = bottom + Vector3.UP * 1.6 + Vector3(cos(a), 0, sin(a)) * (float(t.width) * 0.5 + dist)
 				if _main.world.sdf_at(want) < 0.8:
 					continue
+				if not d.is_empty() and DungeonMap.space_at(d, want) != hall:
+					continue  # (a dungeon tree is seen from inside its own hall, not through a doorway)
 				var ray := PhysicsRayQueryParameters3D.create(want, mid)  # walls, doorways and props too, not only rock
 				ray.exclude = [dwarf.get_rid()]
 				var hit := space.intersect_ray(ray)
@@ -578,6 +591,41 @@ func _smalltrees() -> void:
 		await RenderingServer.frame_post_draw
 		_main.take_screenshot(_shots.path_join("small_tree_%d_%s.png" % [n, String(t.get("dungeon", "cave"))]))
 		print("SMALLTREE %d id=%d %s h=%.1f w=%.1f at %s" % [n, id, t.get("dungeon", "cave"), top.y - bottom.y - 0.6, t.width, str(bottom)])
+		l.queue_free()
+
+
+## Secret tunnels (F108): a photo of each cracked wall from where a dwarf would stand in the tunnel.
+func _secretcaves() -> void:
+	var dwarf: Dwarf = _main.dwarf
+	_main.hud.visible = false
+	var cam := Camera3D.new()
+	_main.add_child(cam)
+	cam.fov = 70.0
+	var m: CaveMaker = _main.world.maker
+	for sc: Dictionary in m.secrets:
+		var dir: Vector3 = sc.dir
+		var door: Vector3 = sc.door
+		var face := Vector3(door.x, float(sc.floor_y) + SecretCaves.DOOR_Y, door.z)
+		var spot := face - dir * 3.2 + Vector3.UP * 0.2
+		dwarf.set_physics_process(true)
+		dwarf.global_position = spot
+		cam.current = false
+		await _wait(10.0)  # (the rock round it loads)
+		dwarf.set_physics_process(false)
+		dwarf.global_position = spot + Vector3.UP * 30.0  # (out of the photo)
+		cam.global_position = spot
+		cam.look_at(face)
+		cam.current = true
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.85, 0.65)
+		l.omni_range = 7.0
+		l.light_energy = 0.8
+		_main.add_child(l)
+		l.global_position = spot + Vector3.UP * 0.6
+		await _wait(1.5)
+		await RenderingServer.frame_post_draw
+		_main.take_screenshot(_shots.path_join("secret_%d_%s.png" % [sc.id, sc.reward]))
+		print("SECRET %d %s at %s" % [sc.id, sc.reward, str(face.round())])
 		l.queue_free()
 
 
