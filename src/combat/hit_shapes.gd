@@ -277,9 +277,8 @@ func creature_tool_box(sk: Skeleton3D, slot: String, name_: String) -> bool:
 				found = true
 		if not found:
 			continue
-		for si in mi.mesh.get_surface_count():
-			for v: Vector3 in mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
-				pts.append(bind * v)  # into the hand socket's own space (the box rides on that socket)
+		for v: Vector3 in mesh_corners(mi.mesh):
+			pts.append(bind * v)  # into the hand socket's own space (the box rides on that socket)
 	if pts.is_empty():
 		holder.queue_free()
 		return false
@@ -705,13 +704,53 @@ static func _mesh_points(meshes: Array, on: Node3D) -> PackedVector3Array:
 			continue
 		# The real points, not the mesh's bounds: some meshes (the soft, wobbling ones) carry padded bounds.
 		var t := inv * (mi as Node3D).global_transform
-		var m := (mi as MeshInstance3D).mesh
-		for si in m.get_surface_count():
-			if m.surface_get_primitive_type(si) != Mesh.PRIMITIVE_TRIANGLES:
-				continue
-			for v: Vector3 in m.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
-				out.append(t * v)
+		for v: Vector3 in mesh_corners((mi as MeshInstance3D).mesh):
+			out.append(t * v)
 	return out
+
+
+## F1139 (owner, Dec 4: "the game freezes 5-15 s when you get close to a dungeon"): reading a mesh's corners
+## (surface_get_arrays) fetches them back from the graphics card, and the game waits for the card each time: about
+## 0.1 s per bat, snail, beetle or spider, and a dungeon wakes 20-30 of them as you come near. Each mesh is read once
+## now (every creature of one look shares its meshes), each corner kept once.
+static var _corners := {}  ## mesh path (or id) -> [weakref to the mesh, its corners]
+static var reads := 0  ## how many times a mesh was read from the graphics card (the test checks it stays still)
+
+
+## Behind the loading screen (LookWarmup): every creature look's parts are read now, so not even the first bat of a
+## look stops the game near a dungeon. Returns how many meshes it read.
+static func warm_corners(scenes: Array) -> int:
+	var r0 := reads
+	for sc in scenes:
+		if not (sc is PackedScene):
+			continue
+		var n := (sc as PackedScene).instantiate()
+		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh != null:
+				mesh_corners(mi.mesh)
+		n.free()
+	return reads - r0
+
+
+static func mesh_corners(m: Mesh) -> PackedVector3Array:
+	var key: Variant = m.resource_path if m.resource_path != "" else m.get_instance_id()
+	var got: Array = _corners.get(key, [])
+	if not got.is_empty() and (key is String or (got[0] as WeakRef).get_ref() == m):
+		return got[1]  # (a part of a model file is the same shape even if the file was read again)
+	reads += 1
+	var seen := {}
+	for si in m.get_surface_count():
+		if m is ArrayMesh and (m as ArrayMesh).surface_get_primitive_type(si) != Mesh.PRIMITIVE_TRIANGLES:
+			continue  # (lines and points aren't body)
+		for v: Vector3 in m.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+			seen[v] = true
+	var pts := PackedVector3Array(seen.keys())
+	if _corners.size() > 400:  # forget meshes that are gone (made-on-the-spot meshes are keyed by id)
+		for k in _corners.keys():
+			if (_corners[k][0] as WeakRef).get_ref() == null:
+				_corners.erase(k)
+	_corners[key] = [weakref(m), pts]
+	return pts
 
 
 ## A box over the part of a long thing (weapon) from `from` (0 = hand end) to its far end.

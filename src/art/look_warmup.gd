@@ -51,6 +51,8 @@ func start(cam: Camera3D, amb: Ambience) -> void:
 
 func _run() -> void:
 	await _warm_bodies()
+	var tc := Time.get_ticks_msec()  # F1139: every creature look's corners, so its hit bubbles fit without a stop
+	print("CORNER WARM-UP: %d meshes, %d ms" % [HitShapes.warm_corners(Look._forged.values()), Time.get_ticks_msec() - tc])
 	var p0 := pipes()
 	var spots: Array = []
 	_collect_tree(get_tree().root, spots)

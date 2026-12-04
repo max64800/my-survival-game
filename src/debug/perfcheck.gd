@@ -10,7 +10,7 @@ var _main: Node
 func _ready() -> void:
 	_main = get_parent()
 	var spots := Array(OS.get_cmdline_user_args()).any(func(a): return str(a).begins_with("spots="))
-	if OS.get_cmdline_user_args().has("hitch") or OS.get_cmdline_user_args().has("rooms") or spots:
+	if OS.get_cmdline_user_args().has("hitch") or OS.get_cmdline_user_args().has("rooms") or spots or Array(OS.get_cmdline_user_args()).any(func(a): return str(a).begins_with("approach")):
 		if OS.get_cmdline_user_args().has("monsters") or OS.get_cmdline_user_args().has("rooms"):
 			_main._monsters = true
 		_hitch_start()
@@ -97,6 +97,10 @@ func _run() -> void:
 			await _spot_tour(a.substr(6))
 			get_tree().quit()
 			return
+	if Array(args).any(func(a): return str(a).begins_with("approach")):  # F1139
+		await _approach_tour()
+		get_tree().quit()
+		return
 	if args.has("rooms"):  # F1102
 		await _room_tour()
 		get_tree().quit()
@@ -923,6 +927,61 @@ func _room_tour() -> void:
 			while Time.get_ticks_msec() - t0 < 5000:
 				await get_tree().physics_frame
 				dwarf._yaw += 0.01
+	print("======================================")
+
+
+## F1139 (owner, Dec 4: "the game freezes 5-15 s when you get close to a dungeon"): fly (dev fly, through rock)
+## from 160 m away straight at each dungeon's way in at flying speed, then circle it, timing every frame (HITCH lines
+## over 100 ms). `perfcheck approach` (all dungeons) or `approach=cinder` (the ones with that in their id).
+var approach_worst := 0.0  ## the slowest frame (ms) seen while approaching (the automatic check reads it)
+func _approach_tour() -> void:
+	var dwarf: Dwarf = _main.dwarf
+	var want := ""
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("approach="):
+			want = str(a).substr(9)
+	dwarf.set_dev_fly(true)
+	await _wait(3.0)
+	_split_process()
+	print("
+===== APPROACH TOUR =====")
+	for d: Dictionary in _main.world.maker.dungeons:
+		if want != "" and not want in String(d.id):
+			continue
+		var goal: Vector3 = d.mouth
+		var dir := Vector3(1, 0, 0.4).normalized()
+		var start := goal + dir * 160.0 + Vector3.UP * 4.0
+		dwarf.global_position = start
+		dwarf.velocity = Vector3.ZERO
+		FreezeWatch.doing = "waiting far from %s" % d.id
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 8000:  # (the far spot's rock loads first)
+			await get_tree().physics_frame
+			dwarf.global_position = start
+		print("  %6.1f s  -> flying at %s from %s" % [(Time.get_ticks_msec() - _ph_t0) / 1000.0, d.id, start.round()])
+		FreezeWatch.doing = "flying at %s" % d.id
+		var last := Time.get_ticks_usec()
+		var pos := start
+		while pos.distance_to(goal) > 2.0:
+			await get_tree().physics_frame
+			var now := Time.get_ticks_usec()
+			var ms := (now - last) / 1000.0
+			last = now
+			approach_worst = maxf(approach_worst, ms)
+			pos = pos.move_toward(goal, Dwarf.FLY_FAST * 0.5 * minf(ms, 50.0) / 1000.0)  # (22 m/s, like a quick flier)
+			dwarf.global_position = pos
+			dwarf._yaw = atan2(-(goal - pos).x, -(goal - pos).z)
+			dwarf.velocity = Vector3.ZERO
+		FreezeWatch.doing = "circling %s" % d.id
+		t0 = Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 6000:
+			await get_tree().physics_frame
+			var now := Time.get_ticks_usec()
+			approach_worst = maxf(approach_worst, (now - last) / 1000.0)
+			last = now
+			dwarf._yaw += 0.02
+		print("  %6.1f s  at %s, worst frame so far %.0f ms" % [(Time.get_ticks_msec() - _ph_t0) / 1000.0, d.id, approach_worst])
+	print("APPROACH worst frame %.0f ms" % approach_worst)
 	print("======================================")
 
 

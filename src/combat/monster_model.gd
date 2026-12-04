@@ -831,10 +831,8 @@ static func _back_top(model: Node3D) -> AABB:
 		while n != model and n is Node3D:
 			xf = (n as Node3D).transform * xf
 			n = n.get_parent()
-		for si in mi.mesh.get_surface_count():
-			var arr := mi.mesh.surface_get_arrays(si)
-			for v: Vector3 in arr[Mesh.ARRAY_VERTEX]:
-				pts.append(xf * v)
+		for v: Vector3 in HitShapes.mesh_corners(mi.mesh):  # F1139: read from the graphics card once per mesh
+			pts.append(xf * v)
 	if pts.is_empty():
 		return AABB(Vector3(0, 0.4, 0.1), Vector3.ONE)
 	var box := AABB(pts[0], Vector3.ZERO)
