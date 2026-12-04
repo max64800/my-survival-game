@@ -539,7 +539,10 @@ for x, z, yaw in [(85.0, 57.5, 90.0), (85.0, 62.5, 270.0)]:
 prop("decor/healing_fountain.glb", 105.4, W + 0.01, 60.0, 270.0, role="heal", label="Healing basin")
 lights.append([105.4, CW + 1.6, 60.0])
 
-# 27 Throne Hall: the Iron King (the middle kept clear). (His throne, his fight: step 3.)
+# 27 Throne Hall: the Iron King on his iron throne (F988 step 3, owner Dec 4): three brick steps by the north wall, two
+# cold braziers before them (they light green when he wakes). He waits at the foot of the steps (his body; his look sits
+# on the throne, IronKingRig.SEAT_BACK = 3.35 m behind): the throne's middle is 2.9 m behind him. The middle kept clear.
+prop("dungeon/iron_throne.glb", 83.0, W, 86.0 + 2.9, 180.0, label="The Iron King's throne")
 creature("iron_king", 83.0, 86.0, 180.0, floor=CW)
 
 # 29 Foundry Treasury (behind the portcullis that lifts when the King falls): the recipe stand on the east wall, the big

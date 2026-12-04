@@ -677,11 +677,11 @@ the workbench style (MODEL-RULES.md), not picture-to-3D.
 | Value | Number |
 |---|---|
 | Size | Huge (2.6 m) |
-| HP | **2000** (+ 60% per extra player, F745) |
-| Armor | **30** |
+| HP | **900** in the game (Cinderhold, F988 step 3, Dec 4; was 2000) + **60% per extra player** (owner Dec 4: 2 players 1440, 4 players 2520) |
+| Armor | **60** in the game (Cinderhold step 1) |
 | Slash / Blunt / Pierce | ×1.0 / ×1.25 / ×0.75 (iron plate: blunt dents it, points skid off) |
 | Fire / Frost / Poison | 50% / 50% / 100% (immune: he is a ghost) |
-| Stun max | **200** (+30% each stun; **+50% per extra player** so friends can't stun-lock him) |
+| Stun max | **200** (+30% each stun; the game: **480**, and **+60% per extra player** like his health, owner Dec 4) |
 | Walk speed | 2.2 m/s (phase 3: 2.8) |
 
 **Phases:**
@@ -940,7 +940,7 @@ Count = number of players within **60 m** when the fight starts (for bosses: ins
 | Skerra (1000 HP, armor 15) | Copper sword | 13 × 1.25 × 100/115 = 14.1 every 0.55 s → 10.3 per s at 40% | **~1.6 min** (+ her adds ≈ 2 min) |
 | Brask (900 HP, armor 45) | Copper mace | 21.5 × 100/131.5 = 16.3 every 0.75 s → 8.7 per s | **~1.7 min** |
 | Sivix (1600 HP, armor 15) | Silver spear | 18.2 × 1.5 × 100/115 = 23.7 every 0.6 s → 15.8 per s | **~1.7 min** (+ swarm) |
-| Iron King (2000 HP, armor 30; was Orrumhal's numbers) | Copper sword | Phases 1–2: 13 × 0.75 × 100/130 = 7.5 → 5.5 per s. Phase 3 heartstone (0 armor, ×1.5): 14.6 → 10.6 per s | **~5 min** (mace: ~4 min) |
+| Iron King (was 2000 HP, armor 30: Orrumhal's numbers; the game now: 900 HP, armor 60, Dec 4) | Copper sword | Phases 1–2: 13 × 0.75 × 100/130 = 7.5 → 5.5 per s. Phase 3 heartstone (0 armor, ×1.5): 14.6 → 10.6 per s | **~5 min** (mace: ~4 min) |
 
 Before this review, Orrumhal had 2400 HP and 50 armor: a Copper sword needed about **370 light hits** (over 8 minutes). That was too long, so HP and armor came down.
 

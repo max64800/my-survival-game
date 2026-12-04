@@ -34,6 +34,11 @@ const BOXES := {
 	"dungeon/mould_lid_cracked.glb": [[Vector3(0, 0.12, 0), Vector3(2, 0.24, 2)]],
 	# Cinderhold's dropping chain bridge: the posts only (the deck has its own moving body: MineTraps "drop_deck").
 	"dungeon/trap_chain_drop.glb": [[Vector3(-1.8, 1.4, -0.3), Vector3(0.3, 2.3, 0.3)], [Vector3(1.8, 1.4, -0.3), Vector3(0.3, 2.3, 0.3)]],
+	# The Iron King's throne (F988 step 3; builds/iron_throne.py): its three steps, the seat, its back, the two braziers.
+	"dungeon/iron_throne.glb": [[Vector3(0, 0.125, 0.15), Vector3(4.4, 0.25, 3.5)], [Vector3(0, 0.375, -0.15), Vector3(3.8, 0.25, 2.9)],
+		[Vector3(0, 0.625, -0.45), Vector3(3.2, 0.25, 2.3)], [Vector3(0, 1.22, -0.53), Vector3(1.7, 0.95, 1.15)],
+		[Vector3(0, 2.65, -1.18), Vector3(1.7, 2.1, 0.25)], [Vector3(-2.8, 0.62, 1.4), Vector3(0.8, 1.24, 0.8)],
+		[Vector3(2.8, 0.62, 1.4), Vector3(0.8, 1.24, 0.8)]],
 	"build/wall__plank_root.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],
 	"dungeon/wall_old.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],
 	"dungeon/trap_dart_wall.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],

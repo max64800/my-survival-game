@@ -158,7 +158,19 @@ func _build_monster(model: Node3D, kind: String, data: Dictionary) -> void:
 				add_humanoid(g.dm.dwarf_rig.skeleton, STOUT.dwarf, 1)
 				weapon_box(g.dm.dwarf_rig.grip, Combat.weapon_of(KingsGuard.ARMS[g.guard][0]), "weapon")
 		return
-	var forged: Node3D = model.get_meta("forged_root", null)
+	if model.has_meta("iron_king_model"):
+		# the Iron King (F988): the dwarf's skeleton inside his 2.6 m armour; his own blows hurt by his weapon's
+		# real hit box (IronKing), so no weapon bubble here. His look builds a few frames late: wait for it.
+		for k in model.get_children():
+			if k is IronKing:
+				for i in 60:
+					if not is_instance_valid(k) or not is_inside_tree() or (k.dm and k.dm.dwarf_rig):
+						break
+					await get_tree().process_frame
+				if is_instance_valid(k) and k.dm and k.dm.dwarf_rig:
+					add_humanoid(k.dm.dwarf_rig.skeleton, STOUT.dwarf, 1)
+		return
+	var forged: Node3D = model.get_meta("forged_root") if model.has_meta("forged_root") else null
 	var sks := (forged if forged else model).find_children("*", "Skeleton3D", true, false)
 	if not sks.is_empty():
 		var sk := sks[0] as Skeleton3D

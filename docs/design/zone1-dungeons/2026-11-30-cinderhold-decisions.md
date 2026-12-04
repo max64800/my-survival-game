@@ -148,6 +148,14 @@ As the Nov 20 draft: side chests (Rusty Scrap, gold, Bandages or Metal Bolts, so
    treads fold flat in 0.2 s, you take 6 damage and slide down (`Dwarf.slide_down` ramp mode), up again after 4 s.
 3. **The Iron King as the real boss** in the Throne Hall (F981: phases, hits, fire rings, fade-and-rush, co-op health),
    his throne, the Heartstone drop, and the treasury portcullis lifting when he falls.
+   **Done Dec 4 (owner's choices):** he sits on his iron throne (`dungeon/iron_throne.glb`, tools/asset_forge/builds/
+   iron_throne.py: spiky iron back like his crown, red cushion, 3 brick steps, 2 braziers) like a statue; within 12 m
+   he creaks awake, the braziers flare green, he stands and walks down the steps (IronKingRig), then fights with his
+   own brain (IronKingBrain via Monster._king_think / MonsterManager.king_order: his weapon's real hit box hurts,
+   phase-3 fire rings burn, moves landing outside the hall come back on the other side of you). +60% health per
+   extra player and as much harder to stun. Beaten: he staggers and breaks into ghost dots; the Keeper's Heartstone
+   falls on the floor (Anvil: Copper Pickaxe + Heartstone = Keeper's Pickaxe); the portcullis lifts. Checks:
+   tests/test_iron_king_fight.gd; robot pictures `cindercheck kingonly`.
 4. **The two King's Captains**: their own look (bigger, a captain's crest or cloak) and one special move each (ask the owner).
 5. **Still-burning royal look**: glowing moulds and channels, lit smelters and braziers, the King's banners, Guard
    statues in niches, junk on both sides (junk.py / decor.py).

@@ -1357,7 +1357,7 @@ func _judge_incoming() -> void:
 					result.damage *= 1.0 - Gems.bonus(me.inventory.get_slot(me.selected_slot)).get("guard", 0.0)  # Bulwark gem
 				if result.result == "block" and def.shield and hit.get("shield_stops", false):
 					result.damage = 0.0  # spit: a shield stops it completely (owner, Nov 17)
-				elif result.result == "block" and def.shield and hit.get("ranged", false) and not hit.get("wave", false):
+				elif result.result == "block" and def.shield and hit.get("ranged", false) and not hit.get("wave", false) and not hit.get("king", false):
 					result.damage = minf(result.damage, float(hit.damage) * Combat.SHIELD_RANGED_SHARE)  # F1105: thrown things barely hurt through a shield
 				if result.result == "block":
 					ask_blocked(hit.uid)  # the host wears the shield (and a Blight gem poisons the attacker)
@@ -3048,3 +3048,80 @@ func load_snapshot(list: Array) -> void:
 		_ev_spawn(e[0], e[1], e[2], e[3], e[4], e[6] if e.size() > 6 else "", e[7] if e.size() > 7 else Vector3.ZERO, e[8] if e.size() > 8 else {})
 		if monsters.has(e[0]):  # (skipped if it's a creature the game no longer has)
 			monsters[e[0]].hp = e[5]
+
+
+# ================================================================== the Iron King (F988 step 3)
+
+const KING_BURN_EVERY := 0.5  ## s between a fire ring's burns
+
+## Host: the Iron King's brain gave a move order. Every computer plays the very same move (IronKing.play): his real
+## weapon's hit box then decides, on each computer, whether it touched that computer's own dwarf (_king_hit).
+func king_order(m: Monster, o: Dictionary) -> void:
+	_ev_king.rpc(m.uid, o)
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_king(uid: int, o: Dictionary) -> void:
+	var m: Monster = monsters.get(uid)
+	if m == null or not (m.rig is IronKingRig):
+		return
+	var k := (m.rig as IronKingRig).king
+	if k == null or not is_instance_valid(k):
+		return
+	if not k.has_meta("wired"):
+		k.set_meta("wired", true)
+		k.hit.connect(_king_hit.bind(uid))
+		k.struck.connect(_king_struck.bind(uid))
+	k.play(o)
+
+
+## Everyone: his weapon (or shield, or body in the charge) touched someone's hurt bubbles. Only our own dwarf counts
+## here: the blow is judged like any monster's (block, parry, dodge roll, armour). Moves marked "shield" (the Hammer
+## Slam, the Greataxe Spin) only a shield's perfect parry turns; "roll" ones (the Shield Charge) go through any shield.
+func _king_hit(o: Dictionary, who: HitShapes, uid: int) -> void:
+	var me := auth.get_player(auth.local_peer_id())
+	if me == null or me.node == null or not is_instance_valid(me.node):
+		return
+	var model = me.node.get("model")
+	if model == null or who != model.get("hit_shapes"):
+		return
+	_incoming.append(king_blow(uid, o))
+
+
+## The blow of move order `o` as one waiting hit (tests read it).
+func king_blow(uid: int, o: Dictionary) -> Dictionary:
+	var mv: Dictionary = IronKingBrain.MOVES.get(String(o.get("what", "")), {})
+	var parry := String(mv.get("parry", "any"))
+	return {uid = uid, at = _clock, damage = float(mv.get("damage", 20)), reach = 0.0, crushing = parry == "shield",
+		kd = bool(mv.get("kd", false)), name = String(mv.get("name", "The Iron King")), buildup = {},
+		charge = String(o.get("what", "")) == "charge", shield_stops = false, knock = float(mv.get("push", 2.0)),
+		ranged = true, king = true, wave = parry == "roll"}
+
+
+## Everyone: a blow landed. Phase 3's sword leaves a ring of ghost fire (IronKing draws it); the host burns whoever
+## stands in it.
+func _king_struck(o: Dictionary, _uid: int) -> void:
+	if auth.is_host() and o.get("rings", false):
+		_king_ring_burns(IronKingBrain.ring_spot(o))
+
+
+func _king_ring_burns(at: Vector3) -> void:
+	var left := IronKingBrain.RING_TIME
+	while left > 0.0 and is_inside_tree():
+		await get_tree().create_timer(KING_BURN_EVERY, false, true).timeout
+		king_ring_burn_once(at)
+		left -= KING_BURN_EVERY
+
+
+## Host: one burn of a fire ring at `at` (tests call it straight). Returns the peers it burnt.
+func king_ring_burn_once(at: Vector3) -> Array:
+	var burnt := []
+	for pid in auth.players:
+		var node: Node3D = auth.players[pid].node
+		if node == null or not is_instance_valid(node) or not node.is_inside_tree():
+			continue
+		var p := node.global_position
+		if Vector2(p.x - at.x, p.z - at.z).length() <= IronKingBrain.RING_RADIUS and absf(p.y - at.y) < 1.0:
+			auth.hurt(pid, IronKingBrain.RING_DPS * KING_BURN_EVERY, {})
+			burnt.append(pid)
+	return burnt

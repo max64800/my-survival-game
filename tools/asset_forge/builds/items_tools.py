@@ -397,6 +397,28 @@ def pickaxe_fang():
 	cross_lash(z, 0.05)
 
 
+def pickaxe_keeper():
+	"""The Keeper's Pickaxe (F988, owner Dec 4): a copper pickaxe re-forged around the Iron King's Heartstone.
+	A bigger copper head with the red Heartstone set in front and back, held by dark-iron bezels and claws;
+	iron-capped points (the only pickaxe that breaks the border rock)."""
+	z = 0.66
+	handle(0.74, cap="iron", langet=(z - 0.07, kit.tex_mat("iron")))
+	kit.tbox("copper", (0.13, 0.09, 0.14), (0, 0, z), bevel=0.016)
+	for s in (-1, 1):
+		fr("x", s * 0.06, s * 0.27, (0, z), (0, z - 0.055), (0.075, 0.1), (0.03, 0.03), hm("copper"))
+		fr("x", s * 0.265, s * 0.33, (0, z - 0.055), (0, z - 0.075), (0.032, 0.032), (0.012, 0.012), kit.tex_mat("iron", "c"))
+	kit.ring(0.036, 0.013, (0, 0, z - 0.08), kit.tex_mat("iron"), seg=12)
+	kit.ring(0.036, 0.013, (0, 0, z + 0.08), kit.tex_mat("iron"), seg=12)
+	kit.COLORS["heartstone_red"] = (1.0, 0.3, 0.3)
+	heart = kit.mat("heartstone_red", glow=0.8, rough=0.15)
+	for y in (-1, 1):  # the Heartstone shows on both faces, in an iron bezel with four claws
+		kit.ring(0.034, 0.008, (0, y * 0.05, z), kit.tex_mat("iron", "c"), rot=(90, 0, 0), seg=14)
+		kit.gem((0, y * 0.05, z), (0.028, 0.022, 0.034), heart, seed=4 + y)
+		for k in range(4):
+			a = math.pi / 4 + k * math.pi / 2
+			kit.rivet((math.cos(a) * 0.036, y * 0.058, z + math.sin(a) * 0.036), kit.tex_mat("iron"), r=0.009)
+
+
 def shield_shell():
 	r, z = 0.34, 0.345
 	kit.tcyl("wood", r - 0.02, 0.05, (0, 0, z), rot=(90, 0, 0), verts=24, variant="dark")
@@ -428,6 +450,7 @@ BUILD["build_hammer"] = build_hammer
 BUILD["masons_shovel"] = masons_shovel
 BUILD["root_seed"] = root_seed
 BUILD["pickaxe_fang"] = pickaxe_fang
+BUILD["pickaxe_keeper"] = pickaxe_keeper
 BUILD["shield_shell"] = shield_shell
 for t in ("stone", "metal", "thumper", "ember", "rime", "blight", "glow", "fang"):
 	BUILD[f"bolt_{t}"] = (lambda t=t: bolt(t))

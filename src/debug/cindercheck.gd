@@ -5,6 +5,7 @@ extends Node
 ## at each step, then it quits. Then the two small traps (Dec 4): the Gantry Pit's push walls and the Ash Stair's
 ## folding iron steps (`smallonly`: only these two).
 ## Run: godot --audio-driver Dummy --path . -- cindercheck dungeon12 claude=cinderhold_traps cindershots=<folder>
+## `kingonly`: only the Iron King on his throne and his wake (step 3).
 ## (not shots=: that makes the dungeon test start take its own pictures and turn the dwarf meanwhile)
 
 var _main: Node
@@ -84,6 +85,10 @@ func _run() -> void:
 		await _small_traps(db, d)
 		get_tree().quit()
 		return
+	if "kingonly" in OS.get_cmdline_user_args():
+		await _king(d)
+		get_tree().quit()
+		return
 	# 1. The swinging crucibles on the First Bridge (x 80, from z 40 to 52, crucible level), seen from the Chasm Ledge.
 	await _stand(d, Vector3(80.0, 10.3, 53.0), Vector3(80.0, 12.0, 44.0))
 	await _shot("1_crucibles_a")
@@ -159,11 +164,30 @@ func _stand(d: Dictionary, at: Vector3, look_at: Vector3) -> void:
 	await _wait(1.5)
 
 
+## Step 3 (Dec 4): the Iron King on his throne in the Throne Hall (13 m away: he sits still), then the dwarf steps
+## within 12 m: he rises, the braziers flare green, he walks down the steps. (Run with `kingonly`.)
+func _king(d: Dictionary) -> void:
+	_keep_king = true
+	await _stand(d, Vector3(83.0, 20.3, 73.0), Vector3(83.0, 21.8, 87.0))
+	await _shot("6_king_seated")
+	_hold = DungeonMap.to_world(d, Vector3(83.0, 20.3, 77.0))
+	_light.global_position = _hold + Vector3.UP * 3.0
+	await _wait(1.0)
+	await _shot("6_king_rising")
+	await _wait(IronKingRig.STAND + 0.6)
+	await _shot("6_king_down_the_steps")
+	await _wait(IronKingRig.DOWN)
+	await _shot("6_king_fights")
+
+
+var _keep_king := false
+
+
 func _clear_creatures() -> void:
 	var mgr: MonsterManager = _main.authority.monsters
 	for uid in mgr.monsters.keys():
 		var m: Node3D = mgr.monsters[uid]
-		if is_instance_valid(m) and m.global_position.distance_to(_hold) < 40.0:
+		if is_instance_valid(m) and m.global_position.distance_to(_hold) < 40.0 and not (_keep_king and m.get("kind") == "iron_king"):
 			mgr._ev_remove.rpc(uid)
 
 

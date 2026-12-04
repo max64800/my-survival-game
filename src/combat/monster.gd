@@ -111,6 +111,8 @@ func setup(p_uid: int, p_kind: String, p_leader: bool, p_home: Vector3, p_varian
 	hp = max_hp()  # (more players: more health, F532)
 	stun = StunMeter.new(data.stun * (Monsters.LEADER.stun if leader else 1.0) * (Monsters.VARIANT_STATS.stun if variant != "" else 1.0) 		* float(tough.get("stun", 1.0)), 3.0)
 	stun.grow = STUN_GROW
+	if data.get("party_hp", -1.0) >= 0.0:  # (the Iron King: harder to stun with friends too, owner Dec 4)
+		stun.max_value *= 1.0 + float(data.party_hp) * (Monsters.party() - 1)
 	state = State.SLEEP if data.get("sleeps", false) else State.IDLE
 	_timer = randf_range(3.0, 8.0)
 	if data.get("ghost", false):
@@ -271,6 +273,9 @@ func die_visual(statue := -1) -> void:
 	if rig is GhostRig and is_inside_tree():
 		Ghost.vanish(self)  # a ghost fades into mist (no bones, no stone); it is gone when the mist is
 		return
+	if rig is IronKingRig and is_inside_tree():
+		(rig as IronKingRig).vanish(self)  # F988: he staggers, breaks into his ghost dots and they drift up and fade
+		return
 	if rig is KingsGuardRig and is_inside_tree():
 		Statue.from_guard(self, model, statue, rig)  # F1052: he topples over and turns to stone (mine him for his scrap)
 		queue_free.call_deferred()
@@ -345,9 +350,74 @@ var far_dt := 0.0           ## (host) time saved up while it thinks less often, 
 
 ## Host: pushed by a hit (speed in m/s, away from the hitter). It slides back and stops quickly.
 func knock(push: Vector3) -> void:
-	if data.get("ghost", false):
+	if data.get("ghost", false) or data.get("iron_brain", false):  # (nor the Iron King: a 2.6 m king in iron)
 		return  # owner, Nov 25: "make sure I cannot knock away ghosts" (a combo's last blow threw it out of reach)
 	_knock = Vector3(push.x, 0.0, push.z)
+
+
+## Host: the Iron King's fight (F988 step 3; his moves F981). His brain (IronKingBrain) picks each move; the order goes
+## to every computer (MonsterManager.king_order), and each plays the same move on its copy of him. While a move plays
+## it carries his look (the charge's run, the lunge's step, the Fade and Rush): this body follows his look then, and
+## between moves he walks his body at you (or backs off for the charge's run-up) and his look follows it.
+var _brain: IronKingBrain
+
+
+func _king_think(delta: float, target: Node3D, mgr: Node) -> void:
+	var r := rig as IronKingRig
+	if r == null or r.king == null or not is_instance_valid(r.king):
+		_move(delta, Vector3.ZERO, 0.0)
+		return
+	if r.lying or r.waking():  # (rising off his throne and walking down its steps)
+		_move(delta, Vector3.ZERO, 0.0)
+		return
+	if _brain == null:
+		_brain = IronKingBrain.new()
+	_brain.health = clampf(hp / maxf(max_hp(), 1.0), 0.0, 1.0)
+	var k := r.king
+	if k.busy > 0.0 or is_instance_valid(k.fading):
+		var gap := (k.global_position - global_position) * Vector3(1, 0, 1)
+		if gap.length() > 2.5:  # (he gathered somewhere else: the Fade and Rush, a phase change)
+			global_position = Vector3(k.global_position.x, global_position.y, k.global_position.z)
+			velocity = Vector3(0, velocity.y, 0)
+			_move(delta, Vector3.ZERO, 0.0)
+		else:
+			_move(delta, gap.normalized() if gap.length() > 0.05 else Vector3.ZERO, minf(gap.length() / maxf(delta, 0.001), 12.0))
+		model.rotation.y = k.rotation.y
+		return
+	var o := _brain.think(delta, global_position, target.global_position)
+	if not o.is_empty():
+		mgr.king_order(self, king_in_room(o, target.global_position))
+		_move(delta, Vector3.ZERO, 0.0)
+		return
+	var to := (target.global_position - global_position) * Vector3(1, 0, 1)
+	_face(target)
+	if _brain.step == 0 or to.length() < 0.1:
+		_move(delta, Vector3.ZERO, 0.0)
+		return
+	_move(delta, to.normalized() * float(_brain.step), _brain.walk_speed())
+
+
+## Host: a move order whose landing spot is outside his hall (a phase change's `to`, the Fade and Rush gathering
+## behind you with your back to a wall) comes back on the other side of you instead, or where he stands.
+func king_in_room(o: Dictionary, target: Vector3) -> Dictionary:
+	if dungeon.is_empty():
+		return o
+	var key := "to" if o.what == "phase" else ("pos" if o.what == "rush" else "")
+	if key == "" or _king_room_ok(o[key]):
+		return o
+	var spot: Vector3 = o[key]
+	var other := target + (target - spot) * Vector3(1, 0, 1)  # (mirrored through you)
+	other.y = spot.y
+	if not _king_room_ok(other):
+		other = global_position
+	o[key] = other
+	o.yaw = IronKingBrain._yaw_to(other, target) + (IronKingBrain.aim_turn(o.what, float(o.get("run", 0.0))) if o.what != "phase" else 0.0)
+	return o
+
+
+func _king_room_ok(p: Vector3) -> bool:
+	# (1.2 m clear of every wall: the room box's own distance, his feet 1.5 m above its floor)
+	return DungeonMap.sdf(dungeon, p + Vector3.UP * 1.5) > 1.2 and DungeonMap.space_at(dungeon, p + Vector3.UP) == dungeon_room
 
 
 ## Host: non-lethal knockdown for `duration` seconds (falls apart, then rises). Used by finisher and stun.
@@ -566,6 +636,13 @@ func think(delta: float, mgr: Node) -> void:
 			if MonsterManager.ignores(target):  # its target took off flying (dev fly): forget them
 				state = State.RETURN
 				target_peer = 0
+				return
+			if data.get("iron_brain", false):  # the Iron King fights with his own brain (F988 step 3)
+				if not dungeon.is_empty() and DungeonMap.space_at(dungeon, target.global_position + Vector3.UP) != dungeon_room:
+					state = State.RETURN  # (you left his hall)
+					target_peer = 0
+					return
+				_king_think(delta, target, mgr)
 				return
 			var to := target.global_position - global_position
 			var dist := Vector2(to.x, to.z).length()

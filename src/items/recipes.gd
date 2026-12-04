@@ -86,6 +86,7 @@ const LIST := {
 	"pickaxe_copper": {station = "anvil", inputs = {copper_ingot = 15, plank_root = 4, leather = 2, heartwood = 1}, output = "pickaxe_copper", count = 1, unlock = ["heartwood"]},
 	"axe_silver": {station = "anvil", inputs = {silver_ingot = 6, plank_mushroom = 3, chitin_plate = 2}, output = "axe_silver", count = 1, unlock = ["silver_ingot"]},
 	"pickaxe_silver": {station = "anvil", inputs = {silver_ingot = 8, plank_mushroom = 4, chitin_plate = 2, bloomheart_core = 1}, output = "pickaxe_silver", count = 1, unlock = ["bloomheart_core"]},
+	"pickaxe_keeper": {station = "anvil", inputs = {pickaxe_copper = 1, keeper_heartstone = 1}, output = "pickaxe_keeper", count = 1, unlock = ["keeper_heartstone"]},  # F988: the Iron King's prize
 	# --- weapons. STARTING VALUES (the design docs had no weapon recipes yet): tune in play-testing.
 	"sword_stone": {station = "workbench", inputs = {stone = 5, rootwood = 2, rope = 1}, output = "sword_stone", count = 1, unlock = []},
 	"mace_stone": {station = "workbench", inputs = {stone = 6, rootwood = 2, rope = 1}, output = "mace_stone", count = 1, unlock = []},

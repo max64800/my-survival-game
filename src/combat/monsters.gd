@@ -302,17 +302,18 @@ static var LIST := {
 		drops = [["gold_coin", 6, 1.0]],
 		attacks = [{name = "Captain's Chop", anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.05, damage = 24, type = "slash", reach = 3.0, parry = "any", knock = 3.0, rest = 3.5},
 			{name = "Captain's Spin", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.15, damage = 20, type = "slash", reach = 3.1, parry = "any", rest = 6.0}]},
-	# The Iron King (F981/F988): Cinderhold's boss. Step 1 stand-in: a huge King's Guard (hammer + shield) with the
-	# guards' moves, so the Throne Hall, the treasury portcullis and the Throne Door can be played. His own body and fight
-	# brain (src/combat/iron_king.gd, iron_king_brain.gd: phases, telegraphed blows) take over in build step 3.
-	"iron_king": {name = "The Iron King", guard = 1, boss = true, statue_hits = 5, hp = 900, front_shield = true, dungeon_only = true, rises = true, sleeps = true, rise_near = 12.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
-		size = 1.7, height = 2.5, armor = 60, stun = 480, slash = 0.9, blunt = 1.1, pierce = 0.75,
-		fire = 0.0, frost = 0.5, poison = 0.0, walk = 1.2, run = 3.2, pack = [1, 1], xp = 200,
-		color = Color(0.5, 0.42, 0.36), shape = "kings_guard", recover = 1.6,
-		drops = [],
-		attacks = [{name = "King's Hammer", anim = "kg_light_0", warn_sound = "beetle_rumble", tell = 1.0, damage = 18, type = "blunt", reach = 3.0, parry = "any", rest = 3.5,
-				follow = {anim = "kg_light_1", tell = 0.9, damage = 20, warn_sound = null}},
-			{name = "King's Smash", anim = "kg_heavy", warn_sound = "beetle_rumble", tell = 1.2, damage = 28, type = "blunt", reach = 3.2, parry = "shield", knock = 3.5, rest = 7.0}]},
+	# The Iron King (F981/F988 step 3, Dec 4): Cinderhold's boss in the Throne Hall. His own body (IronKing, 2.6 m) and
+	# fight brain (IronKingBrain: 3 phases, telegraphed blows, fire rings, Fade and Rush) on IronKingRig; the host's
+	# Monster runs the brain (Monster._king_think), every computer plays its move orders (MonsterManager._ev_king).
+	# His blows hurt only through his real weapon's hit box, judged by each player's own computer. He starts seated on
+	# his throne (a statue: still until you come near). Owner Dec 4: +60% health per extra player (party_hp), and as much
+	# harder to stun. size x height = his 2.6 m capsule; `attacks` stays empty (the brain picks them).
+	"iron_king": {name = "The Iron King", boss = true, iron_brain = true, statue_hits = 5, hp = 900, dungeon_only = true, rises = true, sleeps = true, rise_near = 12.0, statue = true, loose_loot = true, no_variant = true, ragdoll = false, no_push = true,
+		size = 1.7, height = 1.55, armor = 60, stun = 480, party_hp = 0.6, slash = 0.9, blunt = 1.1, pierce = 0.75,
+		fire = 0.0, frost = 0.5, poison = 0.0, walk = 2.2, run = 2.8, pack = [1, 1], xp = 200,
+		color = Color(0.42, 0.43, 0.46), shape = "iron_king", recover = 1.6,
+		drops = [["keeper_heartstone", 1, 1.0], ["gold_coin", 12, 1.0]],
+		attacks = []},
 	# Sergeant Halfhelm (owner, Nov 28, F977): the Hall of the Shieldbearers' boss, a shield-bash skeleton sergeant.
 	# For now he fights like the Vault Captain (shield in front, charge); his own bash and soldier look are step 2.
 	# He holds the Armoury Key (DungeonKeys.KEYS.key_armoury) to the Captain's Armoury.
@@ -537,7 +538,7 @@ static func target_stats(id: String, leader: bool, variant: String = "") -> Dict
 
 
 static func max_hp(id: String, leader: bool, variant: String = "", players := 1) -> float:
-	return info(id).hp * (GHOST_HP if info(id).get("ghost", false) else 1.0) * (LEADER.hp if leader else 1.0) * (VARIANT_STATS.hp if variant != "" else 1.0) 		* (1.0 + PARTY_HP[rank(id, leader, variant)] * (clampi(players, 1, 4) - 1))
+	return info(id).hp * (GHOST_HP if info(id).get("ghost", false) else 1.0) * (LEADER.hp if leader else 1.0) * (VARIANT_STATS.hp if variant != "" else 1.0) 		* (1.0 + party_share(id, leader, variant) * (clampi(players, 1, 4) - 1))
 
 
 ## F532 (owner, chat 16): only elites and bosses wear armor. Elite = a pack leader, a crested one, or one marked
@@ -556,6 +557,12 @@ const GHOST_HP := 0.8
 
 ## More health for each extra player in the world (owner, chat 16: bosses the most, elites a bit, the rest 30%).
 const PARTY_HP := {normal = 0.30, elite = 0.50, boss = 0.75}
+
+
+## How much more health (and stun) each extra player adds: its own `party_hp` (the Iron King: 0.6, owner Dec 4), else
+## by its rank (PARTY_HP).
+static func party_share(id: String, leader: bool, variant: String = "") -> float:
+	return float(info(id).get("party_hp", PARTY_HP[rank(id, leader, variant)]))
 
 
 ## How many players are in the world now (1 when there's no game running, e.g. in tests).

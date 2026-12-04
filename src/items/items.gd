@@ -98,6 +98,7 @@ const DATA := {
 	"heartwood": {name = "Root Tree Heartwood", color = Color(0.62, 0.3, 0.16), short = "Hw"},  ## chopping a Root Tree; the Copper Pickaxe needs one
 	"tree_moss": {name = "Tree Moss", color = Color(0.36, 0.55, 0.26), short = "TM"},  ## peels off a Root Tree's bark when you chop it
 	"bloomheart_core": {name = "Bloomheart Core", color = Color(1.0, 0.5, 0.8), short = "BC"},  ## now and then inside a giant mushroom
+	"keeper_heartstone": {name = "Keeper's Heartstone", color = Color(1.0, 0.3, 0.3), short = "KH"},  ## the Iron King's drop (F988): Copper Pickaxe + this at the Anvil = Keeper's Pickaxe
 	"bandage": {name = "Moss Bandage", stack = 20, color = Color(0.7, 0.75, 0.55), short = "Bn", kind = "food", hunger = 0, heal = 25, heal_time = 15.0},  ## heals 25 over 15 s (right-click; owner F655: 5 s was still too fast)
 	# --- tools
 	"pickaxe_stone": {name = "Stone Pickaxe", stack = 1, color = Color(0.7, 0.68, 0.62), short = "Pk", kind = "pickaxe", power = 10, tier = 0},
@@ -106,6 +107,9 @@ const DATA := {
 	# plus boost = +15% damage / block (Items.boost). Pickaxe and axe power 15 (copper 13, silver 17).
 	"pickaxe_bronze": {name = "Bronze Pickaxe", stack = 1, color = Color(0.72, 0.55, 0.28), short = "Pk", kind = "pickaxe", power = 15, tier = 1, boost = 0.15},
 	"pickaxe_silver": {name = "Silver Pickaxe", stack = 1, color = Color(0.85, 0.87, 0.92), short = "Pk", kind = "pickaxe", power = 17, tier = 2},
+	# The Keeper's Pickaxe (owner Nov 19, F988): the Iron King's Heartstone set in a copper pickaxe. The only pickaxe that
+	# breaks the border rock into Zone 2 (border = true; Zone 2 is not built yet). Digs like silver (tier 2), a bit harder.
+	"pickaxe_keeper": {name = "Keeper's Pickaxe", stack = 1, color = Color(0.95, 0.4, 0.3), short = "Pk", kind = "pickaxe", power = 18, tier = 2, border = true},
 	"tuber_seed": {name = "Tuber Seed", stack = 20, color = Color(0.7, 0.5, 0.3), short = "TS", kind = "seed"},  ## found in old chests; plant in a Farm Plot for Root Tubers
 	"root_seed": {name = "Root Seed", stack = 20, color = Color(0.45, 0.3, 0.18), short = "Rs", kind = "seed"},  ## plant with the Mason's Shovel (owner, Nov 18)
 	"masons_shovel": {name = "Mason's Shovel", stack = 1, color = Color(0.66, 0.62, 0.55), short = "Sh", kind = "shovel", tier = 0},  ## levels the ground (owner, Nov 17)
