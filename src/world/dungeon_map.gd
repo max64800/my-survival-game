@@ -785,7 +785,9 @@ const CINDERHOLD := {
 		["pattern_vault", 86, 20, 90, 24, CRUCIBLE, 3],    # 15 the vault chest
 		["west_door", 70, 32, 72, 36, CRUCIBLE, 3.5],
 		["casting_floor", 50, 22, 70, 38, CRUCIBLE, 7],    # 17 the moulds, the iron walkway across; Slag Throwers
-		["casting_moulds", 52, 24, 68, 36, CRUCIBLE - 2.0, 2],  # 2 m deep under the floor (the walkway across stays solid); falling in kills
+		["casting_moulds", 52, 24, 68, 36, CRUCIBLE - 2.0, 2.5],  # 2 m deep under the floor (the walkway across stays solid); falling in kills
+		#   (2.5 tall: it reaches 0.5 m up into the Casting Floor. Two boxes that only touch leave a paper-thin skin of rock
+		#   where they meet, and you stood on it over a broken lid: Dec 4)
 		["rest_door", 58, 20, 62, 22, CRUCIBLE, 3.5],
 		["rest_shrine", 56, 12, 64, 20, CRUCIBLE, 4.5],    # 13 the healing shrine
 		["crucible_door", 48, 28, 50, 32, CRUCIBLE, 3.5],  #   a round door + the portcullis that drops behind you

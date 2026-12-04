@@ -493,6 +493,9 @@ func test_the_mould_lids() -> void:
 	check(db.is_broken(id), "stand on it: it gives way")
 	check_eq(DungeonBuild.deadly_space(d, DungeonMap.to_world(d, Vector3(c0[0], DungeonMap.CRUCIBLE - 1.5, c0[2]))),
 		"casting_moulds", "and you fall into the molten mould")
+	for y in [DungeonMap.CRUCIBLE - 0.1, DungeonMap.CRUCIBLE, DungeonMap.CRUCIBLE + 0.1]:  # (Dec 4: the rock had a skin here)
+		check(DungeonMap.sdf(d, DungeonMap.to_world(d, Vector3(c0[0], y, c0[2]))) > 0.25,
+			"no skin of rock where the mould meets the room above (y %.1f)" % y)
 	db.request_hit(1, _all(db, "mould_lid_cracked")[1], true)
 	check(not db.is_broken(_all(db, "mould_lid_cracked")[1]), "a bolt doesn't break a lid (only standing on it)")
 	r.root.free()
@@ -536,6 +539,7 @@ func test_the_chain_bridge_drops() -> void:
 	check_eq(int(th.drops), 1, "it doesn't drop while it rests")
 	db.mine._clock += MineTraps.DECK_REST + 0.1
 	check(db.mine.deck_ready(th), "rested, it waits again")
+	(r.player as Node3D).global_position = x * Vector3(0, 0.25, -12.0)  # F755: the shooter stands back on the bridge
 	db.request_hit(1, id, true)
 	check_eq(int(th.drops), 2, "a bolt drops it (bait it from afar)")
 	check(not db.is_broken(id), "and it comes back up (never gone for good)")

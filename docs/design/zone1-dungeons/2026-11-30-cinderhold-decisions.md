@@ -72,7 +72,7 @@ Each line: `[name, x1, z1, x2, z2, floor, height]`.
 ["pattern_vault", 86, 21, 90, 25, CRUCIBLE, 3],    # 15 the vault chest
 ["west_door", 70, 33, 72, 37, CRUCIBLE, 3.5],
 ["casting_floor", 50, 22, 70, 38, CRUCIBLE, 7],    # 17 moulds under iron lids, the iron walkway across; Slag Throwers on the far side
-["casting_moulds", 52, 24, 68, 36, CRUCIBLE - 1.5, 1.5],  #   under the lids (the make script leaves the 2 m walkway solid); falling in kills
+["casting_moulds", 52, 24, 68, 36, CRUCIBLE - 2.0, 2.5],  #   under the lids (the make script leaves the 2 m walkway solid); falling in kills; 0.5 m into the room above (two boxes that only touch leave a skin of rock)
 ["rest_door", 58, 20, 62, 22, CRUCIBLE, 3.5],
 ["rest_shrine", 56, 12, 64, 20, CRUCIBLE, 4.5],    # 13 the healing shrine
 ["crucible_door", 48, 28, 50, 32, CRUCIBLE, 3.5],  #   a round door + the portcullis that drops behind you

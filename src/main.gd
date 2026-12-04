@@ -142,6 +142,12 @@ func _ready() -> void:
 			_monsters = false
 			if mode == "menu":
 				mode = "solo"
+		elif arg == "cindercheck":  # photos of Cinderhold's three star traps going off (F988); add dungeon12
+			debug_script = "res://src/debug/cindercheck.gd"
+			dungeon_test = true
+			_saving = false
+			if mode == "menu":
+				mode = "solo"
 		elif arg == "dungeoncam":  # photos of the camera with his back to a dungeon wall and to rock (F766)
 			debug_script = "res://src/debug/dungeoncam.gd"
 			dungeon_test = true

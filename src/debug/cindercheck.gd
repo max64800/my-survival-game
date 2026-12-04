@@ -1,0 +1,152 @@
+extends Node
+## Robot (F988, Dec 4): Cinderhold Foundry's three star traps in the real game. In Dungeon 12's test world the dwarf
+## stands by each trap (a work light over him) and it is set off: the swinging crucibles on the First Bridge, a cracked
+## mould lid splitting on the Casting Floor, the dropping chain bridge (before, falling, hanging, back up). A picture
+## at each step, then it quits.
+## Run: godot --audio-driver Dummy --path . -- cindercheck dungeon12 claude=cinderhold_traps cindershots=<folder>
+## (not shots=: that makes the dungeon test start take its own pictures and turn the dwarf meanwhile)
+
+var _main: Node
+var _shots := "user://cindercheck"
+var _light: OmniLight3D
+var _hold := Vector3.INF  ## the dwarf stands here (pinned: he doesn't walk or fall during the pictures)
+
+
+func _physics_process(_delta: float) -> void:
+	if _hold != Vector3.INF and _main and _main.dwarf:
+		_main.dwarf.global_position = _hold
+		_main.dwarf.velocity = Vector3.ZERO
+
+
+func _ready() -> void:
+	_main = get_parent()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("cindershots="):
+			_shots = a.trim_prefix("cindershots=")
+	DirAccess.make_dir_recursive_absolute(_shots)
+	_main.add_child.call_deferred(load("res://src/debug/dungeon_test_start.gd").new())
+	_run.call_deferred()
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _shot(name: String) -> void:
+	_clear_creatures()  # (the rooms' creatures wake as the dwarf arrives: none in the pictures)
+	await RenderingServer.frame_post_draw
+	print("CINDERCHECK shot ", _main.take_screenshot(_shots.path_join("cinder_%s.png" % name)))
+
+
+## The first thing whose model ends in `model`, nearest to `near` (the dungeon's own metres).
+func _thing(db: DungeonBuild, d: Dictionary, model: String, near: Vector3) -> int:
+	var best := -1
+	var best_d := INF
+	var at := DungeonMap.to_world(d, near)
+	for id in db.things:
+		var th: Dictionary = db.things[id]
+		if String(th.get("model", th.prop.get("model", ""))).ends_with(model):
+			var dd := (th.centre as Vector3).distance_to(at)
+			if dd < best_d:
+				best_d = dd
+				best = id
+	return best
+
+
+func _run() -> void:
+	var waited := 0.0
+	while not _main.is_ready_to_play() and waited < 240.0:
+		await _wait(0.25)
+		waited += 0.25
+	var maker: CaveMaker = _main.world.maker
+	var db := DungeonBuild.instance
+	if maker.dungeons.is_empty() or db == null:
+		print("CINDERCHECK no dungeon")
+		get_tree().quit()
+		return
+	var d: Dictionary = maker.dungeons[0]
+	print("CINDERCHECK ", d.id)
+	Controls.set_captured(true)
+	_main.hud.set_paused(false)
+	_light = OmniLight3D.new()
+	_light.omni_range = 26.0
+	_light.light_energy = 2.0
+	_main.add_child(_light)
+	if "lidonly" in OS.get_cmdline_user_args():
+		for y in [8.5, 9.0, 9.5, 9.9, 10.1, 10.5]:
+			var w := DungeonMap.to_world(d, Vector3(55.0, y, 29.0))
+			print("CINDERCHECK y %.1f: rock carve %.2f, dungeon %.2f, space '%s'" % [y, maker.sdf_at(w), DungeonMap.sdf(d, w), DungeonMap.space_at(d, w)])
+		await _lid(db, d)
+		get_tree().quit()
+		return
+	# 1. The swinging crucibles on the First Bridge (x 80, from z 40 to 52, crucible level), seen from the Chasm Ledge.
+	await _stand(d, Vector3(80.0, 10.3, 53.0), Vector3(80.0, 12.0, 44.0))
+	await _shot("1_crucibles_a")
+	await _wait(1.2)
+	await _shot("1_crucibles_b")
+	await _lid(db, d)
+	# 3. The dropping chain bridge (its hinge at z 48, its deck reaching to z 44, crown level), seen from the Upper Gantry.
+	var deck := _thing(db, d, "trap_chain_drop.glb", Vector3(86.0, 20.0, 47.0))
+	await _stand(d, Vector3(86.0, 20.3, 37.5), Vector3(86.0, 19.0, 47.0))
+	await _shot("3_deck_up")
+	if deck >= 0:
+		db.mine._ev_drop_deck.rpc(deck)
+		await _wait(0.3)
+		await _shot("3_deck_creak")
+		await _wait(0.6)
+		await _shot("3_deck_falling")
+		await _wait(1.5)
+		await _shot("3_deck_hanging")
+		await _wait(2.6)
+		await _shot("3_deck_rising")
+		await _wait(2.5)
+		await _shot("3_deck_back_up")
+	get_tree().quit()
+
+
+func _stand(d: Dictionary, at: Vector3, look_at: Vector3) -> void:
+	var to := DungeonMap.to_world(d, at)
+	var dwarf: Dwarf = _main.dwarf
+	dwarf.set_physics_process(false)
+	_hold = to
+	dwarf.global_position = to
+	_light.global_position = to + Vector3.UP * 3.0
+	for i in 600:
+		if _main.world.terrain.is_area_meshed(AABB(to - Vector3.ONE * 8, Vector3.ONE * 16)):
+			break
+		await get_tree().process_frame
+	var dir := DungeonMap.to_world(d, look_at) - (to + Vector3.UP * 1.5)
+	dwarf._yaw = atan2(-dir.x, -dir.z)
+	dwarf._pitch = clampf(atan2(dir.y, Vector2(dir.x, dir.z).length()), -1.2, 1.0)
+	dwarf.model.rotation.y = dwarf._yaw
+	_clear_creatures()
+	print("CINDERCHECK standing in '%s'" % DungeonMap.space_at(d, to + Vector3.UP))
+	await _wait(1.5)
+
+
+func _clear_creatures() -> void:
+	var mgr: MonsterManager = _main.authority.monsters
+	for uid in mgr.monsters.keys():
+		var m: Node3D = mgr.monsters[uid]
+		if is_instance_valid(m) and m.global_position.distance_to(_hold) < 40.0:
+			mgr._ev_remove.rpc(uid)
+
+
+## Star trap 2: from the walkway (z 31), a cracked lid in front splits; then: is the hole really open?
+func _lid(db: DungeonBuild, d: Dictionary) -> void:
+	# 2. The Casting Floor: from the walkway (z 31), a cracked lid in front splits.
+	await _stand(d, Vector3(55.0, 10.3, 32.5), Vector3(55.0, 8.5, 28.0))
+	await _shot("2_moulds")
+	var lid := _thing(db, d, "mould_lid_cracked.glb", Vector3(55.0, 10.0, 29.0))
+	print("CINDERCHECK lid ", lid, " kind ", db.things.get(lid, {}).get("kind", "?"))
+	if lid >= 0:
+		db._break(lid)
+		await _wait(0.25)
+		await _shot("2_moulds_breaking")
+		await _wait(1.5)
+		await _shot("2_moulds_broken")
+		var c: Vector3 = db.things[lid].centre
+		var q := PhysicsRayQueryParameters3D.create(c + Vector3.UP * 2.0, c + Vector3.DOWN * 1.0, World.TERRAIN_LAYER)
+		var hit := (_main.dwarf as Node3D).get_world_3d().direct_space_state.intersect_ray(q)
+		print("CINDERCHECK lid broken %s, centre %s, ground under it: %s" % [db.is_broken(lid), DungeonMap.to_local(d, c),
+			"none" if hit.is_empty() else "%s at %s (%s)" % [hit.collider, DungeonMap.to_local(d, hit.position), (hit.collider as Node).get_meta("dungeon_thing", -1)]])

@@ -29,6 +29,11 @@ const BOXES := {
 	"dungeon/trap_floor_break.glb": [[Vector3(0, 0.12, 0), Vector3(2, 0.24, 2)]],
 	"dungeon/floor_crumbling_brick.glb": [[Vector3(0, 0.12, 0), Vector3(2, 0.24, 2)]],  # (Orrin's Hall of Echoes, F980)
 	"dungeon/floor_crumbling_flagstone.glb": [[Vector3(0, 0.12, 0), Vector3(2, 0.24, 2)]],  # (Orrin's bridge slabs, F1036)
+	# Cinderhold's casting moulds (F988 step 2): iron lids over the molten pits; the cracked ones glow and give way.
+	"dungeon/mould_lid.glb": [[Vector3(0, 0.12, 0), Vector3(2, 0.24, 2)]],
+	"dungeon/mould_lid_cracked.glb": [[Vector3(0, 0.12, 0), Vector3(2, 0.24, 2)]],
+	# Cinderhold's dropping chain bridge: the posts only (the deck has its own moving body: MineTraps "drop_deck").
+	"dungeon/trap_chain_drop.glb": [[Vector3(-1.8, 1.4, -0.3), Vector3(0.3, 2.3, 0.3)], [Vector3(1.8, 1.4, -0.3), Vector3(0.3, 2.3, 0.3)]],
 	"build/wall__plank_root.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],
 	"dungeon/wall_old.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],
 	"dungeon/trap_dart_wall.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],
@@ -164,7 +169,7 @@ const BOXES := {
 ## Things you walk through (small, up high, or traps whose moves come later).
 const NO_BODY := ["decor/furn_wall_torch_iron.glb", "dungeon/trap_dart_plate.glb", "dungeon/chain_hanging.glb",
 	"dungeon/trough_gear_teeth.glb",  # (Hammerfall's gear trough: you walk over the broken teeth, and they bite)
-	"dungeon/slag_bed.glb", "dungeon/molten_pool.glb", "dungeon/ember_anvil_ruts.glb",  # (Emberdeep: hot floors, ruts)
+	"dungeon/slag_bed.glb", "dungeon/molten_pool.glb", "dungeon/cinder_girder.glb", "dungeon/ember_anvil_ruts.glb",  # (Emberdeep: hot floors, ruts)
 	"dungeon/recipe_scroll.glb", "treasure/tr_coins_wide.glb", "treasure/tr_chalice.glb",
 	"decor/fossil_plaque.glb", "decor/rune_shield.glb",
 	"build/ruin_rubble__cut_stone.glb", "dungeon/recipe_stand.glb", "dungeon/recipe_stand_stone.glb", "dungeon/rail_wedge.glb",
@@ -304,7 +309,7 @@ static func thing_kind(p: Dictionary) -> String:
 		return "smash"
 	if model in DRIPS:
 		return "drip"
-	if model == "dungeon/trap_floor_break.glb" or (model in ["dungeon/floor_loose_flagstone.glb", "dungeon/floor_crumbling_brick.glb", "dungeon/floor_crumbling_flagstone.glb"] and p.get("role", "") == "trap"):
+	if model == "dungeon/trap_floor_break.glb" or (model in ["dungeon/floor_loose_flagstone.glb", "dungeon/floor_crumbling_brick.glb", "dungeon/floor_crumbling_flagstone.glb", "dungeon/mould_lid_cracked.glb"] and p.get("role", "") == "trap"):
 		return "floor"  # (Hald's fake floor: a loose stone slab over a spike pit, owner Nov 25)
 	if model in ["dungeon/wall_broken.glb", "dungeon/wall_cracked.glb", "dungeon/wall_cracked_stone.glb"]:
 		return "rubble"  # (the cracked wall in front of the hidden vault breaks like the rubble: owner, Nov 20)
@@ -899,6 +904,12 @@ func _ev_broke(id: int) -> void:
 		"floor":  # (owner, Nov 20: "no break animation"): the boards snap and tumble down into the spike pit
 			var stone := String(th.prop.model) in ["dungeon/floor_loose_flagstone.glb", "dungeon/floor_crumbling_flagstone.glb"]  # (Hald's slab cracks like stone)
 			var brick := String(th.prop.model) == "dungeon/floor_crumbling_brick.glb"  # (Orrin's: brick dust, F980)
+			if String(th.prop.model) == "dungeon/mould_lid_cracked.glb":  # (Cinderhold's: the iron splits, sparks fly up)
+				Fx.burst(get_parent(), th.centre + Vector3(0, 0.2, 0), Color(1.0, 0.55, 0.15), 30, 4.0, Vector3.UP)
+				Sfx.play("shell_clank", th.centre, 4.0, 0.5)
+				Sfx.play("thud", th.centre, 2.0, 0.7)
+				_tumble(id, 4.4, FLOOR_FALL)
+				return
 			Fx.burst(get_parent(), th.centre, Color(0.62, 0.36, 0.24) if brick else (STONE if stone else WOOD), 24, 3.0, Vector3.DOWN)
 			stone = stone or brick
 			Sfx.play("dig_break" if stone else "chop", th.centre, 2.0, 0.6)
