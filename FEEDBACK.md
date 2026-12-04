@@ -104,6 +104,9 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 
 ## Open (still to do)
 
+**Dec 4 (owner OK'd a Claude-noticed item):**
+- [ ] **F1145. Loading freezes for about 10 s** while crystals and roots are placed (the freeze watcher caught it in the test robot). Spread it over several frames. *From: Claude noticed; owner OK'd Dec 4.* 🛠 in progress (load freeze chat, Dec 4)
+
 **Dec 1 play test: The Quiet Barrows (spear dungeon) + copper armour (owner, 10 pictures):** all fixed Dec 1 (F995-F1019 in FEEDBACK-done).
 
 **Dec 1 play test 2: The Quiet Barrows (dungeon #6), 2nd round (owner, 3 pictures):**
@@ -299,7 +302,6 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1144. Two creature checks fail (not from the bug batch: they fail with its changes switched off too).** `test_monsters.test_bats_stay_under_the_ceiling`: an attacking bat touches the ceiling 10-15 frames (allowed: under 5); probably since the real-bat rebuild (F1119, Dec 3). `test_monsters.test_dead_creature_turns_to_stone_and_is_mined`: the gearmaster's and smeltwarden's statues take 3 hits to mine (test expects 2). *From: Claude noticed (bug batch chat, Dec 4).*
 - [ ] **F1134. Pillar Spiral: a house's two stair flights in a line with a 2 m floor between (rule 13 test fails).** In the brick house on the column (pieces at -8, 14.75, 11 and -4, 17, 11) the upper storey's flight starts 2 m after the lower one ends, same way. `test_stacked_stairs` calls that a landing (ruin rule 13, F838). Each storey there is only one stair tall, so it may be fine as it is; it came in with the Dec 1 walkway fixes (F993/F994). Choices: (a) move the upper flight straight on, (b) keep it and teach the test that a full storey floor between is OK. *From: Claude noticed (night shift, Dec 4).*
 - [ ] **The game can crash hard during a dungeon fight** (found Nov 22, PC, running the full test list in the background): one test (`test_killing_the_pack_opens_the_loot_door`) made the game itself crash (not just fail), inside the dungeon-building code (`dungeon_build.gd`). Not touched by my F701/F702 work. Look into it?
-- [ ] **Loading freezes for about 10 s** while crystals and roots are placed (the freeze watcher caught it in the test robot). Spread it over several frames?
 - [ ] **Armor: the legs slot.** The game still has Leather Trousers (and copper/shell greaves), but the armor plan says 3 pieces (helmet, chest, boots). On the new body the trousers still show the old simple shapes. Remove the legs items, or make hand-built trousers for every set?
 - [ ] **Hide helmet: a few dark smudges** on the side of the cap in Claude's photos. Clean them up?
 - [ ] **F461. You can't see poison, fire or frost on a creature (or on another dwarf).** Checked Nov 20: the effects all work (burning hurts, frost slows and freezes, poison stacks, armor gems lower them; tests pass), but a burning or frozen creature looks exactly like a normal one, and co-op friends' computers don't even know it. Add small flames / frost crust / green bubbles on whoever has it, shared in co-op?
