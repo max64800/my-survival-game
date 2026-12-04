@@ -153,7 +153,8 @@ func _pieces_between(world: World3D, a: Vector3, b: Vector3, chest_y: float, exc
 	_shape.height = length + r * 2.0
 	var up := (b - a) / length   # (a capsule stands along its own y)
 	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
-	return _pieces_in(world, _shape, Transform3D(Basis(side, up, side.cross(up)), (a + b) * 0.5), chest_y, exclude)
+	return _pieces_in(world, _shape, Transform3D(Basis(side, up, side.cross(up)), (a + b) * 0.5), chest_y, exclude,
+		MAX_HITS, a)
 
 
 ## Every piece the camera sees nearer than him: a pyramid from the camera to the screen's corners at his distance.
@@ -166,11 +167,12 @@ func _pieces_on_screen(world: World3D, cam: Camera3D, chest: Vector3, exclude: A
 	for c in [Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]:
 		pts.append(cam.project_position(c, depth) - cam.global_position)
 	_screen.points = pts
-	return _pieces_in(world, _screen, Transform3D(Basis(), cam.global_position), chest.y, exclude, SCREEN_HITS)
+	return _pieces_in(world, _screen, Transform3D(Basis(), cam.global_position), chest.y, exclude, SCREEN_HITS,
+		cam.global_position)
 
 
 func _pieces_in(world: World3D, shape: Shape3D, at: Transform3D, chest_y: float, exclude: Array[RID],
-		most := MAX_HITS) -> Array:
+		most := MAX_HITS, cam := Vector3.INF) -> Array:
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = shape
 	q.collision_mask = PieceNode.PIECE_LAYER
@@ -183,7 +185,11 @@ func _pieces_in(world: World3D, shape: Shape3D, at: Transform3D, chest_y: float,
 		if n and not (n is PieceNode) and n.get_parent() is PieceNode:
 			n = n.get_parent()   # (a spiral stair's rail is its own small body, F781)
 		# Floors and stairs below his chest stay solid (the floor he walks on, and the one in front of him).
-		if n is PieceNode and not (n as PieceNode).ghost and not seen.has(n) and CameraRoom.see_through(n, chest_y):
+		# (F816: unless the camera slipped in under it: the flight behind him on the way down.)
+		var under := -INF
+		if n is PieceNode and Pieces.box((n as PieceNode).piece, (n as Node3D).global_position, 0).grow(0.3).has_point(cam):
+			under = cam.y
+		if n is PieceNode and not (n as PieceNode).ghost and not seen.has(n) and CameraRoom.see_through(n, chest_y, under):
 			seen[n] = true
 			found.append(n)
 	return found
