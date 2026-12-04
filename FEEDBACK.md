@@ -296,6 +296,9 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 
 - [ ] **F388. Later (not a priority): every crafting station shows the dwarf working at it** (stirring the cooking pot, hammering at the anvil, and so on). *From: you (PC, Nov 19, to-do review). Said: 1×*
 
+- [ ] **F1135. Loading screen pictures look low-detail (low poly, blurry).** The cave screenshots behind "Making your world…" (`assets/ui/loading/`, from the Steam page shots, F1097) look rough and blocky. Retake them sharper/closer to the finished look. *From: you (PC, Dec 4, screenshot). Said: 1×*
+- [ ] **F1136. Little dots in the loading screen title font.** "Making your world…" shows small dots inside the letters (K, U, R). Same family as F831 (a fake bold made dots): likely the outline (`outline_size` in `src/ui/loading_screen.gd:104`) or a fake bold on the title font. *From: you (PC, Dec 4, screenshot). Said: 1×*
+
 **Claude noticed, waiting for your OK** (not fixed until you say so):
 - [ ] **F1134. Pillar Spiral: a house's two stair flights in a line with a 2 m floor between (rule 13 test fails).** In the brick house on the column (pieces at -8, 14.75, 11 and -4, 17, 11) the upper storey's flight starts 2 m after the lower one ends, same way. `test_stacked_stairs` calls that a landing (ruin rule 13, F838). Each storey there is only one stair tall, so it may be fine as it is; it came in with the Dec 1 walkway fixes (F993/F994). Choices: (a) move the upper flight straight on, (b) keep it and teach the test that a full storey floor between is OK. *From: Claude noticed (night shift, Dec 4).*
 - [ ] **The game can crash hard during a dungeon fight** (found Nov 22, PC, running the full test list in the background): one test (`test_killing_the_pack_opens_the_loot_door`) made the game itself crash (not just fail), inside the dungeon-building code (`dungeon_build.gd`). Not touched by my F701/F702 work. Look into it?

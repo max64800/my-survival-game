@@ -131,6 +131,10 @@ As the Nov 20 draft: side chests (Rusty Scrap, gold, Bandages or Metal Bolts, so
 2. **The three star traps**: swinging crucible (reused from Emberdeep step 2 if built, else built here), molten moulds
    (iron lids, cracked ones glow and break), dropping chain bridge section (cracked plate, drops, rises again). Bolts
    cut every chain.
+   **Done Dec 3:** 3 crucibles on a girder over the First Bridge; 40 lids (22 cracked, molten metal under them);
+   the Chain Bridge's middle 4 m (MineTraps kind `drop_deck`: drop 0.6 s after the plate, hang 2.5 s, rise 3 s,
+   rest 3 s; a bolt or hit baits it). Models: `tools/asset_forge/builds/dungeon_cinderhold_traps.py`. The push wall
+   and the falling Ash Stair half (row 19) are not built yet.
 3. **The Iron King as the real boss** in the Throne Hall (F981: phases, hits, fire rings, fade-and-rush, co-op health),
    his throne, the Heartstone drop, and the treasury portcullis lifting when he falls.
 4. **The two King's Captains**: their own look (bigger, a captain's crest or cloak) and one special move each (ask the owner).

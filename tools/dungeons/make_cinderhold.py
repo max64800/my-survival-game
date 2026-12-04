@@ -7,8 +7,9 @@
 # the crown floor at CROWN = +20 (up the lift). The front door is sealed (an empty socket); the Crucible Captain holds
 # the Foundry Key, the Watch Captain the Crown Key; both open the throne door; the treasury's portcullis lifts when the
 # Iron King falls; the Ash Slide runs from the treasury down to the ledge over the front hall (the way out).
-# Step 1 of the decisions file: rooms, stairs, lift, slide, monsters, the old traps. (The new traps, the King, the
-# captains' looks and the foundry's look: steps 2-5.)
+# Step 1 of the decisions file: rooms, stairs, lift, slide, monsters, the old traps. Step 2: the three star traps (the
+# swinging crucibles on the First Bridge, the iron lids on the casting moulds, the dropping chain bridge; models:
+# tools/asset_forge/builds/dungeon_cinderhold_traps.py). (The King, the captains' looks and the foundry's look: 3-5.)
 import json, random, re, sys
 from pathlib import Path
 
@@ -156,6 +157,9 @@ WALK_Z = 30
 OPEN = {(x, z, 3) for x in range(int(MOULDS[1]), int(MOULDS[3]), 2) for z in range(int(MOULDS[2]), int(MOULDS[4]), 2)
 	if z != WALK_Z}
 OPEN |= {k for k, g in cells.items() if g == "lift_top"}
+# The Chain Bridge's dropping section (x 84-88, z 44-48): the trap's own deck lies there instead of brick.
+DROP_DECK = {(x, z, 5) for x in (84, 86) for z in (44, 46)}
+OPEN |= DROP_DECK
 NO_CEILING_CELLS = {k for k, g in cells.items() if g == "lift_shaft" or g in BRIDGES}
 for key, g in cells.items():
 	if key in NO_PIECES:
@@ -405,6 +409,14 @@ for x in range(72, int(PIT[3]), 2):
 		prop("dungeon/trap_spikes.glb", x + 1.0, PIT[5], z + 1.0, rng.choice([0, 90, 180, 270]), role="trap",
 			label="The chasm (falling in kills)" if (x, z) == (80, 44) else "")
 
+# 11 First Bridge (star trap 1): three crucibles of glowing metal swing across it, out over the chasm, out of step, from
+# an iron girder over the bridge (it has no ceiling). Time your run, or shoot their chains.
+prop("dungeon/cinder_girder.glb", 80.0, C + 5.76, 46.0, 0.0, role="decor_flat")
+for z, ph in ((43.0, 0.0), (46.0, 1.5), (49.0, 3.0)):
+	prop("dungeon/trap_swing_crucible.glb", 80.0, C, z, 90.0, role="trap", phase=ph,
+		label="Swinging crucible (time it, or shoot its chain)" if ph == 0.0 else "")
+	lights.append([80.0, C + 1.6, z])
+
 # 12 Far Landing: Bone Rots and a Guard.
 for x, z, yaw in [(75.0, 33.0, 60.0), (85.0, 37.0, 220.0), (76.0, 37.6, 150.0)]:
 	creature("tunnel_rat", x, z, yaw, floor=CR)
@@ -417,6 +429,16 @@ chest("chest_small", 75.0, 20.0, 90.0, "Pattern store chest", y=C)
 chest("chest_small", 89.0, 22.0, 270.0, "The pattern vault's chest (always)", True, "vault", y=C)
 
 # 17 Casting Floor: Slag Throwers on the solid edges round the moulds (falling in kills).
+# (Star trap 2) Iron lids over every mould; the cracked ones glow from the molten metal under them and give way when
+# you stand on them. The iron walkway (z 30) is safe.
+_lrng = random.Random(988)
+for (x, z, lvl) in sorted(k for k in OPEN if k[2] == 3 and cells.get(k) == "casting_floor"):
+	cracked = _lrng.random() < 0.5
+	prop("dungeon/mould_lid%s.glb" % ("_cracked" if cracked else ""), x + 1.0, CR + 0.01, z + 1.0,
+		_lrng.choice([0.0, 90.0, 180.0, 270.0]), role="trap" if cracked else "floor",
+		label="Cracked lid (it glows: stay on the iron walkway)" if (x, z) == (56, 28) else "")
+	if cracked:
+		prop("dungeon/molten_pool.glb", x + 1.0, MOULDS[5], z + 1.0, _lrng.choice([0, 90, 180, 270]), role="trap")
 for x, z, yaw in [(60.0, 37.0, 180.0), (69.0, 26.0, 270.0)]:
 	creature("slag_thrower", x, z, yaw, floor=CR)
 
@@ -448,6 +470,11 @@ for x, z, yaw in [(88.0, 17.0, 60.0), (96.0, 24.0, 240.0)]:
 	creature("rune_caller", x, z, yaw, floor=CW)
 creature("kings_guard_3", 98.4, 15.4, 315.0, floor=CW)
 prop("dungeon/trap_spiked_flail.glb", 92.0, W, 20.0, 0.0, role="trap", label="Spiked flail (shoot its chain)")
+
+# 24 Chain Bridge (star trap 3): its middle section (z 44-48) drops into the chasm when you step on its cracked plate
+# (the north end, met first coming from the gantry), then is winched back up. Bait it, step back, wait, run.
+prop("dungeon/trap_chain_drop.glb", 86.0, CW + 0.01, 48.0, 180.0, role="trap",
+	label="Cracked plate (the bridge drops: bait it, wait, run)")
 
 # 23 Coal Bunker: the chest on spike holes (shoot it first).
 prop("dungeon/trap_chest_spikes.glb", 108.6, W, 20.0, 270.0, role="trap", label="Spike holes round the chest")

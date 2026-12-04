@@ -1,0 +1,205 @@
+# Cinderhold Foundry's star traps (F988 build step 2, Dec 3): the models the dungeon adds to the forge traps
+# (dungeon_forge_traps.py: the swinging crucible is reused from there). Same parts and paintings (iron, wood, links).
+# Plan: docs/design/zone1-dungeons/2026-11-30-cinderhold-decisions.md ("Star traps").
+#
+#   blender --background --factory-startup --python builds/dungeon_cinderhold_traps.py -- <out_dir> [only=...] [grey=1]
+#
+# Axes like the mine set: x across, y up, z = front. Origin bottom-centre, on the floor top (y = 0) unless told.
+#   cinder_girder        an iron I-beam 11.98 m long along z (the First Bridge has no ceiling: the swinging crucibles
+#                        hang from it, its ends meet the two rooms' ceilings). Origin = the girder's underside middle.
+#   mould_lid            a heavy iron lid over a casting mould: four riveted plates on crossed straps, a lifting ring;
+#                        1.98 m square, its top 0.24 m up (it lies flush with the brick floor). One part: "model"
+#   mould_lid_cracked    the same lid split and sagging, molten metal glowing through its cracks (the clue). Stand on
+#                        it and it breaks (DungeonBuild "floor"). One part: "model"
+#   trap_chain_drop      the Chain Bridge's dropping section: an iron-banded plank deck 3.96 x 3.98 m, hinged at its
+#                        back bottom edge (origin; placed 1 cm over the floor piece's bottom, its top flush; along +z), a cracked
+#                        iron plate at its front end. Two iron posts behind the hinge, a chain from each post's top to
+#                        the deck's front corners (the game swings the deck down round x and re-aims the chains).
+#                        Parts: "deck", "frame" (posts, hinge pins), "chain_l", "chain_r"
+import math
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import kit  # noqa: E402
+import kit_zone1 as K  # noqa: E402
+import shack_v2 as S  # noqa: E402
+import dungeon_rootwood as R  # noqa: E402  (meshes, save_parts, pictures; same OUT/ONLY/GREY)
+import dungeon_forge_traps as F  # noqa: E402  (iron, rivet, chain_line)
+
+J, T = K.J, K.T
+meshes = R.meshes
+iron, rivet = F.iron, F.rivet
+
+GIRDER_LEN = 11.98
+LID = 1.98            # a lid's width (1 cm inside its 2 m cell each side: no shimmer with the floor pieces)
+LID_TOP = 0.24
+DECK_W, DECK_L, DECK_T = 3.96, 3.98, 0.24
+POST_X, POST_Z, POST_H = 1.8, -0.3, 2.3
+FY = 0.25             # the bridge floor's top over the deck's origin (the deck lies flush in it; posts and pins stand on it)
+CHAIN_FRONT = 3.85    # where the chains hold the deck (z), at its front corners (x = +-POST_X)
+
+
+def cinder_girder():
+	"""An I-beam along z, its underside at y 0: top and bottom flanges, a web, rivets, two end plates."""
+	L = GIRDER_LEN
+	d, w = 0.26, 0.3
+	iron((0, d - 0.026, 0), (w, 0.052, L), "dark")
+	iron((0, 0.026, 0), (w - 0.02, 0.052, L - 0.02), "dark")
+	iron((0, d / 2, 0), (0.07, d - 0.1, L - 0.04), "a")
+	for k in range(int(L / 0.45)):
+		z = -L / 2 + 0.3 + k * 0.45
+		for sx in (-1, 1):
+			rivet((sx * 0.06, 0.052 + 0.012, z), 0.016)
+	for sz in (-1, 1):   # stiffening plates every 1.5 m, and at the ends
+		for k in range(9):
+			z = -L / 2 + 0.5 + k * 1.37
+			iron((0.075 * sz, d / 2, z), (0.08, d - 0.11, 0.03), "b", bevel=0.004)
+
+
+def _lid_plate(cx, cz, sx, sz, top, tilt=(0.0, 0.0), v=None):
+	o = K.blk((cx, top - 0.06, cz), (sx, 0.12, sz), T("iron", v), bevel=0.012, rx=tilt[0], rz=tilt[1])
+	o["role"] = "iron"
+	return o
+
+
+def mould_lid(cracked=False):
+	h = LID / 2
+	top = LID_TOP
+	# the rim frame underneath (a hand's depth of thick iron round the edge), cut in four bars
+	for s in (-1, 1):
+		iron((0, 0.06, s * (h - 0.07)), (LID - 0.02, 0.12, 0.14), "dark", bevel=0.01)
+		iron((s * (h - 0.07), 0.06, 0), (0.14, 0.12, LID - 0.3), "dark", bevel=0.01)
+	gap = 0.07 if cracked else 0.02
+	q = (LID - 0.04 - gap) / 2
+	rng = K.rng
+	for i, sx in enumerate((-1, 1)):
+		for j, sz in enumerate((-1, 1)):
+			cx, cz = sx * (gap / 2 + q / 2), sz * (gap / 2 + q / 2)
+			tilt = (0.0, 0.0)
+			sag = 0.0
+			if cracked and (i + j) % 2 == 0:   # two plates have sunk and tipped toward the middle
+				tilt = (sz * rng.uniform(1.5, 2.6), -sx * rng.uniform(1.5, 2.6))
+				sag = rng.uniform(0.02, 0.035)
+			_lid_plate(cx + J(0.004), cz + J(0.004), q - 0.01, q - 0.01, top - sag, tilt)
+			for a in ((-1, 1) if sag == 0.0 else ()):   # rivets round each plate (the sunk ones' have popped out)
+				for b in (-1, 1):
+					rivet((cx + a * (q / 2 - 0.08), top - sag + 0.008, cz + b * (q / 2 - 0.08)), 0.02)
+	# crossed straps over the joints, bolted (the cracked lid's are snapped in the middle)
+	if cracked:
+		for s in (-1, 1):
+			iron((s * 0.52, top + 0.012, 0), (0.6, 0.03, 0.12), "b", bevel=0.005, ry=s * 6.0)
+			iron((0, top + 0.012, s * 0.52), (0.12, 0.03, 0.6), "b", bevel=0.005, ry=-s * 5.0)
+	else:
+		iron((0, top + 0.012, 0), (LID - 0.14, 0.03, 0.13), "b", bevel=0.005)
+		iron((0, top + 0.033, 0), (0.13, 0.03, LID - 0.14), "b", bevel=0.005)
+		for k in (-0.7, -0.35, 0.35, 0.7):
+			rivet((k, top + 0.03, 0), 0.02)
+			rivet((0, top + 0.052, k), 0.02)
+	# the lifting ring on its boss (one corner plate)
+	boss = (0.5, 0.5)
+	kit.cylinder(0.07, 0.04, K.G((boss[0], top + 0.02, boss[1])), T("iron", "dark"), verts=10)
+	kit.ring(0.09, 0.02, K.G((boss[0] + 0.07, top + 0.06, boss[1])), T("iron", "dark"), rot=(0, 0, 0), seg=14)
+	if not cracked:
+		return
+	# molten metal glowing up through the cracks: a hot bed just under the plates, and glowing slivers in the gaps
+	hot = kit.mat("fire_core", 0.0, rough=0.4, glow=3.0)
+	bed = K.blk((0, top - 0.17, 0), (LID - 0.32, 0.04, LID - 0.32), hot, bevel=0.004)
+	bed["role"] = "glow"
+	for s in (-1, 1):
+		g = K.blk((0, top - 0.035, s * 0.45 + J(0.02)), (0.05, 0.05, 0.5), hot, bevel=0.004, ry=J(8.0))
+		g["role"] = "glow"
+		g = K.blk((s * 0.45 + J(0.02), top - 0.035, 0), (0.5, 0.05, 0.05), hot, bevel=0.004, ry=J(8.0))
+		g["role"] = "glow"
+	for (x, z, a) in ((-0.42, -0.3, 30.0), (0.35, 0.42, -50.0), (0.48, -0.5, 70.0)):   # hairline cracks across plates
+		g = K.blk((x, top - 0.004, z), (0.32, 0.014, 0.018), hot, bevel=0.002, ry=a)
+		g["role"] = "glow"
+	for (x, z, s) in ((-0.55, 0.6, 0.1), (0.2, -0.7, 0.08)):   # cold splashes of metal (soot-dark) on top
+		S.boulder((x, top + 0.008, z), s, 0.01, s * 0.8, m=kit.mat("charcoal", 0.2, rough=0.9), floor=top + 0.002)
+
+
+def mould_lid_cracked():
+	mould_lid(True)
+
+
+def trap_chain_drop():
+	d0 = meshes()
+	# the deck, lying along +z from its hinge (z 0) to its front (z DECK_L): planks across, iron bands along
+	n = 9
+	pw = DECK_L / n
+	for i in range(n):
+		z = pw * (i + 0.5)
+		if z > DECK_L - 0.95:
+			continue   # (the cracked plate's place)
+		L = DECK_W - K.rng.uniform(0.0, 0.06)
+		o = K.blk((J(0.02), DECK_T - 0.06, z), (L, 0.12, pw - 0.025), T("wood"), bevel=0.012, ry=J(0.6))
+		o["role"] = "board"
+	for x in (-1.5, 0.0, 1.5):   # joists under the planks
+		o = K.blk((x, 0.07, (DECK_L - 0.9) / 2 + 0.02), (0.18, 0.12, DECK_L - 0.92), T("wood", "dark"), bevel=0.012)
+		o["role"] = "board"
+	for x in (-1.85, -0.75, 0.75, 1.85):   # iron bands along the planks, bolted
+		iron((x, DECK_T + 0.01, (DECK_L - 0.95) / 2), (0.1, 0.022, DECK_L - 1.0), "dark", bevel=0.004)
+		for k in range(6):
+			rivet((x, DECK_T + 0.024, 0.2 + k * 0.55), 0.016)
+	# the cracked iron plate at its front: two halves, the crack between them a dark split, one half sagging
+	for s in (-1, 1):
+		iron((s * 0.995, DECK_T - 0.07 - (0.015 if s > 0 else 0.0), DECK_L - 0.47), (1.95, 0.14, 0.9), "a", bevel=0.01,
+			rz=(1.2 if s > 0 else 0.0))
+		for k in (-0.6, 0.6):
+			rivet((s * 0.995 + k, DECK_T + 0.008 - (0.03 if s > 0 else 0.0), DECK_L - 0.12), 0.02)
+	iron((0, 0.07, DECK_L - 0.47), (DECK_W - 0.06, 0.1, 0.8), "dark", bevel=0.01)   # its frame underneath
+	for (x, a) in ((-0.3, 20.0), (0.45, -35.0)):   # hairline cracks running off the split
+		K.blk((x, DECK_T - 0.003 - (0.016 if x > 0 else 0.0), DECK_L - 0.45), (0.5, 0.012, 0.02), kit.mat("charcoal", 0.0, rough=0.9), bevel=0.002, ry=a)
+	for s in (-1, 1):   # the chains' eyes at the front corners, the hinge straps at the back
+		kit.ring(0.06, 0.018, K.G((s * POST_X, DECK_T + 0.05, CHAIN_FRONT)), T("iron", "dark"), rot=(0, 0, 90), seg=12)
+	for x in (-1.4, 0.0, 1.4):
+		iron((x, DECK_T + 0.008, 0.2), (0.09, 0.016, 0.36), "dark", bevel=0.003)
+		for zz in (0.08, 0.3):
+			rivet((x, DECK_T + 0.018, zz), 0.012)
+	deck = meshes() - d0
+	f0 = meshes()
+	for x in (-1.4, 0.0, 1.4):   # the hinge pins (on the bridge's floor, behind the deck)
+		kit.cylinder(0.04, 0.34, K.G((x, FY + 0.035, 0.0)), T("iron", "b"), rot=(0, 90, 0), verts=10)   # (on the deck's back edge)
+		for s in (-1, 1):
+			iron((x + s * 0.2, FY + 0.06, -0.05), (0.06, 0.1, 0.12), "dark")   # (5 mm over the floor: no face on the foot plates')
+	for s in (-1, 1):   # two iron posts with a pulley head; a foot plate bolted to the floor
+		x = s * POST_X
+		iron((x, FY + 0.03, POST_Z), (0.42, 0.06, 0.42), "dark", bevel=0.01)
+		for a in (-1, 1):
+			for b in (-1, 1):
+				rivet((x + a * 0.15, FY + 0.064, POST_Z + b * 0.15), 0.018)
+		kit.taper(0.26, 0.26, 0.2, 0.2, POST_H - 0.25, K.G((x, FY + 0.06, POST_Z)), T("iron", "a"))
+		iron((x, FY + POST_H - 0.12, POST_Z), (0.3, 0.2, 0.3), "dark", bevel=0.012)
+		kit.cylinder(0.11, 0.08, K.G((x, FY + POST_H + 0.02, POST_Z + 0.06)), T("iron", "b"), rot=(0, 90, 0), verts=14)
+	frame = meshes() - f0
+	parts = {"deck": deck, "frame": frame}
+	for s, nm in ((-1, "chain_l"), (1, "chain_r")):
+		c0 = meshes()
+		top = Vector((s * POST_X, FY + POST_H + 0.02, POST_Z + 0.06))
+		eye = Vector((s * POST_X, DECK_T + 0.05, CHAIN_FRONT))
+		dv = (eye - top).normalized()
+		F.chain_line(top + dv * 0.1, eye + dv * 0.03, major=0.055, minor=0.016)
+		parts[nm] = meshes() - c0
+	return parts
+
+
+BUILDS = {"cinder_girder": cinder_girder, "mould_lid": mould_lid, "mould_lid_cracked": mould_lid_cracked,
+	"trap_chain_drop": trap_chain_drop}
+
+if __name__ == "__main__":
+	for name, fn in BUILDS.items():
+		if R.ONLY and name not in R.ONLY:
+			continue
+		K.rng.seed(sum(map(ord, name)))
+		kit.reset()
+		groups = fn()
+		if R.GREY:
+			S.make_grey()
+		else:
+			S.paint3()
+		parts = R.save_parts(name, groups)
+		R.pictures(name, parts)

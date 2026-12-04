@@ -400,3 +400,143 @@ func test_only_the_chasm_and_the_moulds_kill() -> void:
 	check(_blocked(db, DungeonMap.to_world(d, Vector3(60.0, DungeonMap.CRUCIBLE + 0.05, 31.0))), "the walkway has a floor")
 	check(not _blocked(db, DungeonMap.to_world(d, Vector3(60.0, DungeonMap.CRUCIBLE - 0.5, 27.0))), "the mould is open")
 	r.root.free()
+
+
+# ------------------------------------------------------------------ step 2: the three star traps (F988)
+
+func _all(db: DungeonBuild, model: String) -> Array:
+	return db.things.keys().filter(func(id): return String(db.things[id].model) == "dungeon/" + model + ".glb")
+
+
+## The star traps are in the plan, each where the decisions file puts it.
+func test_the_star_traps_are_placed() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var crucibles := _all(db, "trap_swing_crucible")
+	check_eq(crucibles.size(), 3, "three swinging crucibles")
+	var phases := {}
+	for id in crucibles:
+		check_eq(String(db.things[id].kind), "swing", "a crucible swings")
+		var o := DungeonMap.to_local(d, (db.things[id].xform as Transform3D).origin)
+		check(o.x > 78.0 and o.x < 82.0 and o.z > 40.0 and o.z < 52.0 and absf(o.y - DungeonMap.CRUCIBLE - 0.25) < 0.05,
+			"a crucible on the First Bridge (x 78-82, z 40-52)")
+		phases[float(db.things[id].phase)] = true
+	check_eq(phases.size(), 3, "they swing out of step")
+	check("dungeon/cinder_girder.glb" in DungeonBuild.NO_BODY, "the girder they hang from is up out of reach")
+	var props: Array = DungeonBuild.load_plan(ID).props
+	var of := func(model: String) -> Array: return props.filter(func(p): return String(p.model) == "dungeon/" + model + ".glb")
+	var sound: Array = of.call("mould_lid")
+	var cracked: Array = of.call("mould_lid_cracked")
+	check_eq(sound.size() + cracked.size(), 40, "a lid on every mould (8 x 5: not the walkway row)")
+	check(cracked.size() >= 12 and sound.size() >= 12, "about half are cracked (%d of 40)" % cracked.size())
+	for p: Dictionary in cracked:
+		check_eq(DungeonBuild.thing_kind(p), "floor", "a cracked lid gives way")
+	for p: Dictionary in sound:
+		check_eq(DungeonBuild.thing_kind(p), "", "a sound lid holds")
+	var pools: Array = of.call("molten_pool")
+	check_eq(pools.size(), cracked.size(), "molten metal under every cracked lid")
+	for p: Dictionary in cracked:
+		check(pools.any(func(q): return float(q.pos[0]) == float(p.pos[0]) and float(q.pos[2]) == float(p.pos[2])), "glowing from below")
+	var decks := _all(db, "trap_chain_drop")
+	check_eq(decks.size(), 1, "one dropping section")
+	if decks.size() == 1:
+		check_eq(String(db.things[decks[0]].kind), "drop_deck", "it drops")
+		var o := DungeonMap.to_local(d, (db.things[decks[0]].xform as Transform3D) * Vector3(0, 0.0, 2.0))
+		check(o.x > 84.0 and o.x < 88.0 and o.z > 42.0 and o.z < 50.0 and absf(o.y - DungeonMap.CROWN) < 0.05,
+			"in the middle of the Chain Bridge (x 84-88, z 40-52)")
+	r.root.free()
+
+
+## Star trap 1: the crucibles sweep across the First Bridge and out over the chasm; a bolt in the chain drops one.
+func test_the_crucibles_sweep_the_first_bridge() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var ps: GameAuthority.PlayerState = r.ps
+	var id: int = _all(db, "trap_swing_crucible")[0]
+	var th: Dictionary = db.things[id]
+	var mid := DungeonMap.to_local(d, db.mine.ball_at(th, 0.0))
+	check(mid.x > 78.0 and mid.x < 82.0, "hanging straight down, it is over the bridge")
+	for a in [-1.0, 1.0]:
+		var out := DungeonMap.to_local(d, db.mine.ball_at(th, a * float(th.sw.max)))
+		check(out.x < 78.0 or out.x > 82.0, "swung out, it is over the chasm (x %.1f)" % out.x)
+	check(not db.mine.swing_touches(th, float(th.sw.max), db.mine.ball_at(th, 0.0)), "swung out, the bridge is clear")
+	var ball := db.mine.ball_at(th, MineTraps.swing_angle_of(th, Time.get_unix_time_from_system()))
+	(r.player as Node3D).global_position = ball + Vector3.DOWN * 0.9
+	var hp0: float = ps.vitals.health
+	db.mine.step(0.0)
+	check(ps.vitals.health < hp0, "where it swings: it hits you")
+	db.request_hit(1, id, true)
+	check(db.is_broken(id), "a bolt in its chain drops it")
+	r.root.free()
+
+
+## Star trap 2: a cracked lid gives way under you (the mould under it kills); a sound lid holds.
+func test_the_mould_lids() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	await tree.physics_frame
+	await tree.physics_frame
+	var cracked := _all(db, "mould_lid_cracked")
+	var sound: Array = DungeonBuild.load_plan(ID).props.filter(func(p): return String(p.model) == "dungeon/mould_lid.glb")
+	check(cracked.size() > 0 and sound.size() > 0, "both kinds of lid")
+	var s0: Array = sound[0].pos
+	check(_blocked(db, DungeonMap.to_world(d, Vector3(s0[0], float(s0[1]) + 0.05, s0[2]))), "a sound lid is solid")
+	var id: int = cracked[0]
+	var c0: Array = db.things[id].prop.pos
+	check(_blocked(db, DungeonMap.to_world(d, Vector3(c0[0], float(c0[1]) + 0.05, c0[2]))), "a cracked lid looks solid")
+	(r.player as Node3D).global_position = DungeonMap.to_world(d, Vector3(c0[0], float(c0[1]) + 0.25, c0[2]))
+	for i in 4:
+		db._physics_process(0.11)
+	check(db.is_broken(id), "stand on it: it gives way")
+	check_eq(DungeonBuild.deadly_space(d, DungeonMap.to_world(d, Vector3(c0[0], DungeonMap.CRUCIBLE - 1.5, c0[2]))),
+		"casting_moulds", "and you fall into the molten mould")
+	db.request_hit(1, _all(db, "mould_lid_cracked")[1], true)
+	check(not db.is_broken(_all(db, "mould_lid_cracked")[1]), "a bolt doesn't break a lid (only standing on it)")
+	r.root.free()
+
+
+## Star trap 3: the Chain Bridge's section drops when you step on its cracked plate, hangs, is winched back up, and
+## rests a while before it can drop again (bait it, step back, wait, run). A bolt baits it from afar.
+func test_the_chain_bridge_drops() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var id: int = _all(db, "trap_chain_drop")[0]
+	var th: Dictionary = db.things[id]
+	var x: Transform3D = th.xform
+	await tree.physics_frame
+	await tree.physics_frame
+	check(_blocked(db, x * Vector3(0, 0.1, 2.0)), "up, you walk on it")
+	check(db.mine.deck_ready(th), "it waits")
+	db.mine.host_check(r.auth, 1, x * Vector3(0, 0.25, 0.6), 0.1)
+	check(db.mine.deck_ready(th), "the hinge end doesn't set it off")
+	db.mine.host_check(r.auth, 1, x * Vector3(0.5, 0.25, 3.5), 0.1)
+	check(not db.mine.deck_ready(th), "its cracked plate sets it off")
+	db.mine._clock += MineTraps.DECK_WAIT + MineTraps.DECK_FALL + 0.2
+	db.mine._move_deck(th)
+	await tree.physics_frame
+	await tree.physics_frame
+	check(not _blocked(db, x * Vector3(0, 0.1, 2.0)), "down: nothing to stand on")
+	var chain: Node3D = th.chains[0]
+	check(not chain.transform.is_equal_approx(th.chain_rest[0]), "its chains follow it down")
+	var tip := (chain.global_transform * (th.chain_rest[0] as Transform3D).affine_inverse()) * (MineTraps.DECK_EYES[0] as Vector3)
+	var eye: Vector3 = x * ((th.deck as Node3D).transform * (th.deck_rest as Transform3D).affine_inverse() * (MineTraps.DECK_EYES[0] as Vector3))
+	check(tip.distance_to(eye) < 0.05, "a chain still ends at the deck's corner (%.2f m off)" % tip.distance_to(eye))
+	check_eq(DungeonBuild.deadly_space(d, DungeonMap.to_world(d, Vector3(86.0, -9.5, 46.0))), "chasm", "the fall kills")
+	db.mine._clock += MineTraps.DECK_HOLD + MineTraps.DECK_RISE
+	db.mine._move_deck(th)
+	await tree.physics_frame
+	await tree.physics_frame
+	check(_blocked(db, x * Vector3(0, 0.1, 2.0)), "winched back up: walk on it")
+	check(not db.mine.deck_ready(th), "resting: run across now")
+	db.mine.host_check(r.auth, 1, x * Vector3(0.5, 0.25, 3.5), 0.1)
+	check_eq(int(th.drops), 1, "it doesn't drop while it rests")
+	db.mine._clock += MineTraps.DECK_REST + 0.1
+	check(db.mine.deck_ready(th), "rested, it waits again")
+	db.request_hit(1, id, true)
+	check_eq(int(th.drops), 2, "a bolt drops it (bait it from afar)")
+	check(not db.is_broken(id), "and it comes back up (never gone for good)")
+	r.root.free()
