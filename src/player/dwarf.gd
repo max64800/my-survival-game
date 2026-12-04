@@ -607,7 +607,10 @@ func _process(delta: float) -> void:
 	_kill_push_step(delta)
 	_shake = maxf(0.0, _shake - delta * 4.0)
 	var sprint_view := DwarfFeel.SPRINT_WIDER_VIEW * _sprint_t  # (F775: a little wider while sprinting)
-	camera.fov = lerpf(camera.fov, 32.0 if fight and fight.aiming() else SoundSettings.fov + sprint_view, minf(1.0, delta * 10.0))  # crossbow zoom
+	camera.fov = lerpf(camera.fov - _fov_kick_shown, 32.0 if fight and fight.aiming() else SoundSettings.fov + sprint_view, minf(1.0, delta * 10.0))  # crossbow zoom
+	_fov_kick_left = maxf(0.0, _fov_kick_left - delta)  # F785: a big blow widens the view a little, then it eases back
+	_fov_kick_shown = 0.0 if fight and fight.aiming() else DwarfFeel.fov_kick_at(_fov_kick_left, _fov_kick_amt, SoundSettings.camera_shake)
+	camera.fov += _fov_kick_shown
 	var shake := _shake * 0.06 * SoundSettings.camera_shake  # the Settings slider can turn it down/off (F695)
 	camera.h_offset = randf_range(-1, 1) * shake
 	camera.v_offset = randf_range(-1, 1) * shake + _head_bob(delta) * (1.0 - aim_k)
@@ -1216,6 +1219,19 @@ func add_shake(amount: float) -> void:
 	_shake = maxf(_shake, amount)
 
 
+var _fov_kick_left := 0.0  ## F785: seconds left of the current FOV kick
+var _fov_kick_amt := 0.0   ## ... and how many degrees it widens at most
+var _fov_kick_shown := 0.0  ## ... and how much of it is on the camera this frame
+
+
+## F785: a big blow: the view widens by `degrees` for a blink and eases back (a bigger kick wins over a running one).
+func fov_kick(degrees: float) -> void:
+	if _fov_kick_left > 0.0 and DwarfFeel.fov_kick_at(_fov_kick_left, _fov_kick_amt, 1.0) >= degrees:
+		return
+	_fov_kick_amt = degrees
+	_fov_kick_left = DwarfFeel.FOV_KICK_TIME
+
+
 var _stun_cam := 0.0  ## F1133: 0..1, how far the view has eased back to show you lying stunned
 const STUN_CAM_BACK := 1.4  ## m further back
 const STUN_CAM_TIP := 0.28  ## radians more downward
@@ -1246,6 +1262,8 @@ const HURT_SHAKE_MAX := 0.3
 func got_hurt(amount: float, max_health: float) -> void:
 	var share := clampf(amount / maxf(max_health, 1.0) / 0.3, 0.0, 1.0)
 	add_shake(lerpf(HURT_SHAKE_MIN, HURT_SHAKE_MAX, share))
+	if share >= 0.66:  # F785: a hard blow (about a fifth of your health or more) kicks the view too
+		fov_kick(DwarfFeel.FOV_KICK_HEAVY)
 	if model:
 		model.hurt_flash()
 

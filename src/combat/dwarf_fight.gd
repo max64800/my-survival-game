@@ -219,6 +219,7 @@ func _start_stun() -> void:
 	_stun_phase_left = STUN_FALL
 	if dwarf.is_local:  # (a heavy thud and a jolt, so the moment itself lands; the ringing comes from StunFeel)
 		dwarf.add_shake(0.7)
+		dwarf.fov_kick(DwarfFeel.FOV_KICK_BIG)  # (F785)
 		Sfx.play("thud", dwarf.global_position, -2.0, 0.8)
 	stun_wake = 0.0
 	_stun_sync()

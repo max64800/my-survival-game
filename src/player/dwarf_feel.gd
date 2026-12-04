@@ -77,3 +77,17 @@ const KILL_STOP_HEAVY := 0.2
 ## ... and their camera pushes in this far (m) and back out over this long (s). The camera shake setting scales it.
 const KILL_PUSH := 0.45
 const KILL_PUSH_TIME := 0.45
+## FOV kick (F785): on a big blow the view widens a little (degrees) and eases back over this long (s).
+## Only big ones: a heavy hit, a combo finisher, a killing blow, a hard hit taken, being stunned.
+## The camera shake setting scales it (0 = off), and never while aiming the crossbow.
+const FOV_KICK_HEAVY := 3.0
+const FOV_KICK_BIG := 4.5    ## finisher / killing blow / stunned
+const FOV_KICK_TIME := 0.3
+
+
+## How many degrees wider the view is `left` seconds before a kick of `amount` ends (quick out, slower back).
+static func fov_kick_at(left: float, amount: float, shake_k: float) -> float:
+	if left <= 0.0 or amount <= 0.0:
+		return 0.0
+	var p := clampf(1.0 - left / FOV_KICK_TIME, 0.0, 1.0)
+	return sin(PI * sqrt(p)) * amount * clampf(shake_k, 0.0, 1.0)

@@ -3078,6 +3078,8 @@ func _ev_hit(uid: int, dmg: int, from := Vector3.ZERO, peer := 0, eff := 0, crit
 			if me and me.has_method("hit_stop"):
 				me.hit_stop(feel.stop)
 				me.add_shake(0.55 if finisher else (0.45 if heavy else 0.25))
+				if me.has_method("fov_kick") and (heavy or crit or finisher or killed):  # F785: only the big ones
+					me.fov_kick(DwarfFeel.FOV_KICK_BIG if finisher or killed else DwarfFeel.FOV_KICK_HEAVY)
 				if feel.push:
 					me.kill_push()
 				if heavy and away.length() > 0.01:
