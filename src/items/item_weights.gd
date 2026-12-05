@@ -31,7 +31,7 @@ const UNKNOWN := [0.5, 50]
 const GROUPS := {
 	"rock": [1.0, 50], "ore": [1.5, 50], "metal": [2.0, 30], "crystal": [0.5, 30], "wood": [0.5, 50],
 	"light": [0.1, 50], "hide": [0.3, 50], "part": [0.5, 50], "small_part": [0.1, 50], "mushroom": [0.2, 20],
-	"coin": [0.0, 100],
+	"coin": [0.0, 100], "paper": [0.0, 50],
 }
 const GROUP_OF := {
 	"dirt": "rock", "stone": "rock", "clay": "rock", "marble": "rock", "basalt": "rock", "brown_rock": "rock",
@@ -48,7 +48,8 @@ const GROUP_OF := {
 	"chitin_plate": "part", "shell_piece": "part",
 	"bat_fang": "small_part", "venom_sac": "small_part", "glow_gland": "small_part",
 	"firecap": "mushroom", "mushroom_flesh": "mushroom", "spore_truffle": "mushroom", "ember_morel": "mushroom",
-	"gold_coin": "coin",
+	"gold_coin": "coin", "keeper_heartstone": "crystal",
+	"kings_page_p1": "paper", "kings_page_p2": "paper", "kings_page_p3": "paper", "kings_page_p4": "paper", "kings_page_p5": "paper", "kings_page_p6": "paper", "kings_page_p7": "paper", "kings_page_p8": "paper", "kings_page_p9": "paper", "kings_page_p10": "paper", "kings_page_last": "paper",
 }
 ## Single items that don't match their kind's number.
 const WEIGHT_OF := {
