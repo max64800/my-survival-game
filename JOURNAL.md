@@ -21306,3 +21306,32 @@ a 3D page with three ideas: a grotto, a spring and a ledge, each cut into a tunn
   scale for 1-4 players) were claimed and handed to new chats.
 - **Seen, not mine:** `test_dungeon_keys.test_mini_bosses_get_the_big_bar` fails with "Parameter material is null"
   when the test frees a mini-boss (monster code, just changed by the F1144 chat). Left for the creature checks chat.
+
+
+## Dec 5, 2026: the 6-minute loading (F1146 follow-up)
+
+**What happened.** The owner pulled the latest version, made a new world, and loading took more than 5 minutes.
+The game's log showed the cause: the new last loading step ("dungeon and mineshaft models", added earlier today
+for F1146) took 345 s. The helper thread read each dungeon model and also made its see-through copy. Making a copy
+asks the graphics card, and a helper can only ask once per frame (60 a second). With hundreds of models and several
+questions each, that added up to minutes, while the computer sat almost idle.
+
+**Fix.** The helper now only reads the models from the drive (2.6 s). The main thread makes the copies afterwards,
+a few each frame (stopping after 30 ms), so the loading screen keeps moving: 10.2 s on the PC, seed 42.
+`test_load_freeze` now also checks that the helper never makes the copies.
+
+**Mistakes and hurdles.**
+- Claude first said the game was frozen (the computer was almost idle) and told the owner to close it. It was only
+  very slow: it finished about 2 seconds before the owner closed it. Lesson: a quiet computer can mean "waiting on
+  something slow", not "stuck forever". Check the log over a minute before calling it a freeze.
+- The tests for F1146 run without a real window (no real graphics card answers), so they could never see this.
+  Only a real game window shows it.
+- The pull was blocked by the secret tunnels chat's unsaved work (that chat had closed). Claude backed up its files,
+  pulled, and put its changes back. But the monster file's loose changes were a copy of work that had already been
+  saved, so putting them back made a second copy and broke the file. Claude set that file back to the saved version.
+  Lesson: after putting changes back, check every file loads (`--check-only`).
+- Claude's first try at closing its test game would have closed every Godot window, including the owner's. The safety
+  check blocked it. Test games now close themselves with a timer.
+- Noticed, not fixed: on a first load after an update, the cave planning is slow (tower spots 78 s, walk fixes
+  60-105 s) because the remembered ruin spots are wiped when the code changes (see F309). Also one 10 s still frame
+  while "building the ruins".
