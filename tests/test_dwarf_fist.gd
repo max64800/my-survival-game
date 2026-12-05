@@ -79,18 +79,17 @@ func test_shield_hand_makes_a_fist() -> void:
 	tree.root.add_child(m)
 	var rig := m.dwarf_rig
 	var sk := rig.skeleton
-	var tip := func() -> float:
+	var tip := func() -> float:  # degrees the middle finger's middle joint is bent from its rest
 		await sk.skeleton_updated
-		var hand := sk.get_bone_global_pose(sk.find_bone("hand_l")).origin
-		var mid := sk.get_bone_global_pose(sk.find_bone("middle_03_l")).origin
-		var knuckle := sk.get_bone_global_pose(sk.find_bone("middle_01_l")).origin
-		return (mid - hand).length() / (knuckle - hand).length()  # < 1: the finger curls back toward the palm
+		var b := sk.find_bone("middle_02_l")
+		return rad_to_deg((sk.get_bone_rest(b).basis.get_rotation_quaternion().inverse() * sk.get_bone_pose_rotation(b)).get_angle())
 	await frames(10)
 	var open: float = await tip.call()
 	m.set_shield("shield_copper")
 	await frames(10)
 	var closed: float = await tip.call()
-	check(closed < open - 0.03, "with a shield on, the left fingers close round its strap (%.2f -> %.2f)" % [open, closed])
+	# (the standing pose already curls them ~77 degrees, so the old fingertip-distance check moved only ~3%: check the fist bend itself)
+	check(absf(closed - DwarfFist.CURL.middle[1]) < 2.0, "with a shield on, the left fingers close round its strap (%.0f -> %.0f degrees)" % [open, closed])
 	m.queue_free()
 
 
