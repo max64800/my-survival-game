@@ -13,6 +13,7 @@ const RUN_SPEED := 5.2   ## (was 6.5, same reason)
 const JUMP_SPEED := 5.5         ## about 1.5 m high
 const COYOTE_TIME := 0.15       ## you can still jump this long after walking off an edge
 const JUMP_BUFFER := 0.15       ## a jump pressed this long before landing still counts
+const LEDGE_HELP := 0.5         ## F791: a jump that falls this much short of a ledge's top is pulled up onto it
 const STEP_HEIGHT := 0.5        ## ledges up to this tall are stepped up without jumping
 const ACCEL := 14.0
 const AIR_ACCEL := 4.0
@@ -487,6 +488,11 @@ func _physics_process(delta: float) -> void:
 	# (F781: only a wall in front is a step: brushing past one beside you, like a spiral stair's post, lifted you)
 	if on_floor and not ladder and velocity.y <= 0.01 and dir.length() > 0.1 and is_on_wall() and get_wall_normal().dot(dir.normalized()) < -0.3:
 		_try_step_up(dir * speed * delta)
+	# F791: jumped a little short of a ledge (near the top of the jump, pushing into it)? Pulled up onto it.
+	elif not on_floor and not ladder and _jump_air_expected > 0.0 and velocity.y <= 1.5 and dir.length() > 0.1 \
+			and is_on_wall() and get_wall_normal().dot(dir.normalized()) < -0.3 \
+			and _try_step_up(dir * speed * delta, LEDGE_HELP):
+		velocity.y = 0.0
 
 	# Face where we're going, or where we're digging.
 	# A roll locks onto its own real travel direction for its whole length (F702): without this, the body kept
@@ -922,26 +928,27 @@ func _slide_off_small_things(_delta: float) -> void:
 
 ## Walked into something low (a ledge, the edge of a dug hole)? If there's room
 ## above it and floor on top, hop up onto it, like climbing a stair.
-func _try_step_up(motion: Vector3) -> void:
+func _try_step_up(motion: Vector3, height := STEP_HEIGHT) -> bool:
 	motion = motion.normalized() * maxf(motion.length(), 0.12)
 	var start := global_transform
-	var up := Vector3.UP * STEP_HEIGHT
+	var up := Vector3.UP * height
 	if test_move(start, up):
-		return  # no head room
+		return false  # no head room
 	var raised := start.translated(up)
 	if test_move(raised, motion):
-		return  # still blocked up there: it's a wall, not a step
+		return false  # still blocked up there: it's a wall, not a step
 	var ahead := raised.translated(motion)
 	var hit := KinematicCollision3D.new()
 	if not test_move(ahead, -up, hit):
-		return  # nothing to stand on
+		return false  # nothing to stand on
 	if hit.get_normal().angle_to(Vector3.UP) > floor_max_angle:
-		return  # too steep to stand on
+		return false  # too steep to stand on
 	if is_small_thing(hit.get_collider()):
-		return  # F919: a crate is something you bump into, not a step
+		return false  # F919: a crate is something you bump into, not a step
 	var y0 := global_position.y
 	global_position = ahead.origin + hit.get_travel()
-	_step_dy = clampf(_step_dy - (global_position.y - y0), -STEP_HEIGHT, 0.0)  # F781: the body pops up, the look glides
+	_step_dy = clampf(_step_dy - (global_position.y - y0), -height, 0.0)  # F781: the body pops up, the look glides
+	return true
 
 
 ## F803 (owner, Nov 23: going down the stairs "feels like jumping instead of walking down"): walking off the edge
