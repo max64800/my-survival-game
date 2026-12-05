@@ -203,3 +203,22 @@ func test_number_keys_mean_hotbar_slots() -> void:
 	check_eq(Hud.hotbar_key(KEY_1), 0, "1 = the first hotbar slot")
 	check_eq(Hud.hotbar_key(KEY_9), 8, "9 = the last")
 	check_eq(Hud.hotbar_key(KEY_A), -1, "letters don't count")
+
+
+## F763 (Steam Deck): at a bigger interface size the screen is narrower than the menu + Settings side by side, so
+## Settings goes under the menu (not off the edge); at the normal size they stay side by side.
+func test_settings_go_under_the_menu_on_a_narrow_screen() -> void:
+	var menu: CanvasLayer = load("res://src/ui/start_menu.gd").new()
+	tree.root.add_child(menu)
+	await tree.process_frame
+	var page: BoxContainer = menu.get("_page")
+	var old := tree.root.content_scale_factor
+	tree.root.content_scale_factor = 1.0
+	await tree.process_frame
+	var wide := tree.root.get_visible_rect().size.x >= 1280.0
+	check(page.vertical != wide, "side by side when the screen is wide enough, stacked when not")
+	tree.root.content_scale_factor = tree.root.get_visible_rect().size.x / 1000.0  # (now 1000 px wide: too narrow)
+	await tree.process_frame
+	check(page.vertical, "a narrow screen stacks Settings under the menu")
+	tree.root.content_scale_factor = old
+	menu.queue_free()

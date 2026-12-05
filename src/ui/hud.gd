@@ -635,7 +635,7 @@ func _add_key_plate(panel: Control, key: String) -> void:
 	bs.set_corner_radius_all(7)
 	badge.add_theme_stylebox_override("panel", bs)
 	panel.add_child(badge)
-	var k := _label(badge, 11)
+	var k := _label(badge, 12)  # (F763: 12 px is the smallest text, Steam Deck)
 	k.name = "Key"
 	k.text = key
 	k.add_theme_color_override("font_color", UiKit.AMBER)

@@ -131,3 +131,41 @@ func test_changed_keys_are_saved_and_reset() -> void:
 	check(not cfg.has_section("keys"), "reset leaves no changed keys in the file")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PATH))
 	Controls.setup()  # (back to this computer's own keys)
+
+
+## F760 + F763: subtitles (on by default, a size, a dark box) and the interface size are remembered; the smallest
+## interface size keeps text at the 12 px Steam Deck floor.
+func test_subtitles_and_interface_size() -> void:
+	var old := [SoundSettings.subtitles, SoundSettings.subtitle_size, SoundSettings.ui_size]
+	check(SoundSettings.subtitles, "subtitles are on by default")
+	SoundSettings.set_subtitles(false, 2, TEST_PATH)
+	SoundSettings.set_ui_size(1.3, TEST_PATH)
+	check_near(tree.root.content_scale_factor, 1.3, 0.001, "the interface grows right away")
+	SoundSettings.subtitles = true
+	SoundSettings.subtitle_size = 0
+	SoundSettings.ui_size = 1.0
+	SoundSettings.load_and_apply(TEST_PATH)
+	check(not SoundSettings.subtitles, "subtitles off came back")
+	check_eq(SoundSettings.subtitle_size, 2, "subtitle size came back")
+	check_near(SoundSettings.ui_size, 1.3, 0.001, "interface size came back")
+	check_near(tree.root.content_scale_factor, 1.3, 0.001, "and is used after loading")
+	check(Subtitles.say("Dwarf", "Hello") == null, "no subtitles while they are off")
+	SoundSettings.set_ui_size(0.5, TEST_PATH)
+	check_eq(SoundSettings.ui_size, 1.0, "never smaller than the design size (text stays 12 px or more)")
+	SoundSettings.set_ui_size(2.0, TEST_PATH)
+	check_near(SoundSettings.ui_size, SoundSettings.UI_MAX, 0.001, "never so big the Settings box runs off a Steam Deck screen")
+	SoundSettings.set_subtitles(true, 2, TEST_PATH)
+	var s := Subtitles.say("Dwarf", "Mind the gap!")
+	check(s != null and s.showing() == "Dwarf: Mind the gap!", "a voice line shows its words")
+	check_eq(s.font_size(), Subtitles.SIZES[2], "in the chosen size")
+	var box: StyleBoxFlat = s._box.get_theme_stylebox("panel")
+	check(box.bg_color.a > 0.5 and box.bg_color.v < 0.1, "in a dark box")
+	s.show_line("", "x", 0.05)
+	await tree.create_timer(0.2).timeout
+	check_eq(s.showing(), "", "the line goes away by itself")
+	s.queue_free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PATH))
+	SoundSettings.subtitles = old[0]
+	SoundSettings.subtitle_size = old[1]
+	SoundSettings.ui_size = old[2]
+	SoundSettings.load_and_apply()
