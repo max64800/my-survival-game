@@ -2124,11 +2124,12 @@ static func show_scroll(body: Node3D, inv: Inventory) -> void:
 ## Loot for each kind of chest in the plan (decisions: the loot room holds good Zone 1 things + a chance of a rare
 ## find; the rare finds list comes with the loot tables). [item, min, max, chance]
 const LOOT := {
-	"random": [["gold_coin", 3, 8, 1.0], ["rope", 1, 3, 0.5], ["bandage", 1, 3, 0.5], ["copper_ingot", 2, 4, 0.35],
-		["bolt_stone", 4, 10, 0.4], ["coal", 3, 6, 0.4], ["crystal_torch", 1, 2, 0.25]],
-	"vault": [["gold_coin", 12, 20, 1.0], ["copper_ingot", 5, 8, 1.0], ["silver_ore", 3, 5, 0.6], ["crystal_white", 1, 1, 0.3]],
-	"buried": [["gold_coin", 8, 14, 1.0], ["bolt_metal", 6, 10, 0.8], ["bandage", 2, 4, 0.6]],
-	"big": [["gold_coin", 25, 40, 1.0], ["copper_ingot", 8, 12, 1.0], ["bolt_metal", 10, 16, 1.0], ["bandage", 4, 6, 1.0],
+	# F442 (owner, Nov 20: "a ton of bandages and 90 gold" after Mossgate Hold): gold about halved, bandages a rare extra.
+	"random": [["gold_coin", 2, 4, 1.0], ["rope", 1, 2, 0.5], ["bandage", 1, 1, 0.25], ["copper_ingot", 2, 3, 0.35],
+		["bolt_stone", 4, 8, 0.4], ["coal", 3, 6, 0.4], ["crystal_torch", 1, 2, 0.25]],
+	"vault": [["gold_coin", 6, 10, 1.0], ["copper_ingot", 4, 6, 1.0], ["silver_ore", 3, 5, 0.6], ["crystal_white", 1, 1, 0.3]],
+	"buried": [["gold_coin", 4, 7, 1.0], ["bolt_metal", 6, 10, 0.8], ["bandage", 1, 2, 0.3]],
+	"big": [["gold_coin", 12, 20, 1.0], ["copper_ingot", 6, 10, 1.0], ["bolt_metal", 8, 12, 1.0], ["bandage", 1, 2, 0.5],
 		["leather", 3, 5, 0.6], ["crystal_white", 1, 2, 0.35], ["blueprint_page", 1, 1, 0.2]],
 }
 const RANDOM_CHEST_CHANCE := 0.65  ## a "random chest" is there in about 2 of 3 worlds
