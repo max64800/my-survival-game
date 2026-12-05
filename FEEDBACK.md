@@ -392,14 +392,14 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1156. A small spider in the tunnel leading out of the first room.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×* Owner asked for this before ("if you remember").
 - [ ] **F1157. A very big mini-boss beetle spawned in that tunnel (left side), right next to the start.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×* Mini-bosses must never spawn near the start.
 - [ ] **F1158. Bridges are being cut out.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×* Screenshot: a rock bridge/ledge sliced off with a flat cut edge.
-- [ ] **F1159. The message when you mine with the wrong pickaxe ("Copper is too hard for stone...") isn't good; the owner wants to redo it.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×*
+- [ ] **F1159. The message when you mine with the wrong pickaxe ("Copper is too hard for stone...") isn't good; the owner wants to redo it.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×* 🛠 in progress (menu/HUD notes chat, Dec 5)
 - [ ] **F1160. Getting hit by bats has no good hit sound.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×* Medieval sounds only (real CC0 recordings).
-- [ ] **F1161. The compass should be bigger.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×*
-- [ ] **F1162. Enemy health bars are too light a red.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×*
-- [ ] **F1163. The quest card ("Find the lost king") must be bigger and simpler, and its text shorter and more mysterious (it explains too much).** *From: you (PC, Dec 5 play test, screenshots). Said: 1×*
-- [ ] **F1164. The goal line ("Next: Make a Stone Pickaxe...") still shows on top of the J menu tabs.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×* Hide it while a menu is open.
-- [ ] **F1165. Skills menu: every skill needs a picture, cards should open up to show more, and there is a lot of dead space.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×* Applies to all the J menu pages.
-- [ ] **F1166. After closing the map, the mouse stays free: you have to click to get back into the game.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×*
+- [ ] **F1161. The compass should be bigger.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×* 🛠 in progress (menu/HUD notes chat, Dec 5)
+- [ ] **F1162. Enemy health bars are too light a red.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×* 🛠 in progress (menu/HUD notes chat, Dec 5)
+- [ ] **F1163. The quest card ("Find the lost king") must be bigger and simpler, and its text shorter and more mysterious (it explains too much).** *From: you (PC, Dec 5 play test, screenshots). Said: 1×* 🛠 in progress (menu/HUD notes chat, Dec 5)
+- [ ] **F1164. The goal line ("Next: Make a Stone Pickaxe...") still shows on top of the J menu tabs.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×* Hide it while a menu is open. 🛠 in progress (menu/HUD notes chat, Dec 5)
+- [ ] **F1165. Skills menu: every skill needs a picture, cards should open up to show more, and there is a lot of dead space.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×* Applies to all the J menu pages. 🛠 in progress (menu/HUD notes chat, Dec 5)
+- [ ] **F1166. After closing the map, the mouse stays free: you have to click to get back into the game.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×* 🛠 in progress (menu/HUD notes chat, Dec 5)
 - [ ] **F1167. Map: no automatic marks (the many little arrows, auto-marked dungeons). Players mark it themselves like in Valheim: right-click to place a marker, name it, delete it. Their markers also show on the compass.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×* Screenshot: a cluster of arrow icons the owner didn't understand.
 - [ ] **F1168. Map: hovering a place shows the dungeon's level and whether you finished that ruin/dungeon.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×*
 - [ ] **F1169. Map: a header with the zone's number and name, and 12 question marks for dungeons and 12 for ruins that fill in as you discover them.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×*
