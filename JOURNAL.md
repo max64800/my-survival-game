@@ -21361,3 +21361,31 @@ a few each frame (stopping after 30 ms), so the loading screen keeps moving: 10.
 - One run looked like it waited for every ruin; it was the busy PC and a stale "doing" label. A run with a gate log
   showed the gate was right.
 - Left open: small ~0.1 s hiccups while far ruins build (warm_up of brick pieces, finish_batch). Noted on F309.
+
+
+## Dec 5–6: the owner's menu and HUD notes (F1159, F1161–F1166)
+
+**What we did**
+- **F1164:** the goal line ("Next: make a Stone Pickaxe…") now hides while any window is open. It used to sit on top of the J window's tabs.
+- **F1161:** the compass is about a third bigger: wider strip, bigger letters, ticks and icons. The goal line moved down with it.
+- **F1162:** enemy health bars are a deep, dark red.
+- **F1166:** closing the map now takes the mouse back. Three other windows had the same bug and are fixed too.
+- **F1163:** a new quest shows a big "New quest" card with one short, mysterious line. The owner picked it: "The king went into the deep and never came back. The key to the Kingdom Door went with him." Each quest step has its own short line (`Quest.CARD`).
+- **F1159:** mining with the wrong pickaxe now says only "Too hard for your pickaxe". Under it are a picture and the name of the pickaxe you need.
+- **F1165 (part 1):** the Skills page is new. Every skill gets a painted picture, and the skills sit in three groups: Body, Work, Fighting. Each small card shows the level, the bar and the next ★. Click a card and it opens across the whole row with all 4 ★ boxes.
+  - Still to do: Notes, Creatures and Quest get the same card idea.
+
+**Hurdles and mistakes**
+- **The ternary bug (F1166):** the code said "free the mouse if the map is open, else *the number for captured*". That last part was only a value, so nothing ran. It's like writing "else: the word *lock*" instead of turning the key.
+- **Enemy bar colours:** the shader read our colours as "linear" light, so they came out much lighter than planned. I picked much darker numbers to make up for it.
+- **First skill pictures were rejected:** the owner said "too cartoony and simple, blend with the background". They were flat shapes I drew in code.
+  - The fix was a painted ChatGPT sheet: 16 tiles, each a dark stone tile with a thick gold frame and a warm glow.
+  - It was cut into 14 icons by the perk cutter, which can now take a folder and a 4×4 grid.
+- **Mock-up groups mixed together:** in the web mock-up, the "dense" grid let cards jump between groups. Fixed by giving each group its own grid.
+- **The ChatGPT upload didn't work:** ChatGPT refused the reference picture, so I described the style in words instead.
+- **The prompt wasn't sent:** after a chat break, my prompt sat in the box unsent. I spotted it in a snapshot and clicked Send.
+- **A click crashed the test:** opening a card in the test crashed, because the test game has no player to read skills from. The page now remembers the skills it showed last.
+- **Normal cards got too wide (my mistake):** I made the card column wide enough for the big quest card, so the normal "Recipe learned" cards stretched to 480 px too. The quest-card test caught it. Each card now only takes the width its words need.
+- **Picture script opened nothing:** the first shot of an open card showed nothing open. The script set "open" after the page was drawn. Now it clicks the card the same way a player would.
+- **Not mine:** `test_authority.test_needs_pickaxe_selected` fails: a sword in your hand gives "hit" instead of "no tool". My change doesn't touch that code, so I left it for whoever changed digging.
+- **Shared files:** main.gd, hud.gd, compass.gd and game_authority.gd also hold another chat's unsaved work (map pins, secret caves). I committed only my own parts through a scratch index.
