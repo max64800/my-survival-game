@@ -569,12 +569,14 @@ func _with_loading(job: Callable, seed_hint := 0, layout_hint := 0) -> void:
 	await get_tree().process_frame
 	if seed_hint != 0:
 		CaveMaker.use_layout(layout_hint)
+		FreezeWatch.doing = "planning the cave (helper, screen moves)"
 		var th := Thread.new()
 		th.start(_prefetch.bind(seed_hint, layout_hint))
 		while th.is_alive():  # (the bar creeps on its own meanwhile)
 			await get_tree().process_frame
 		th.wait_to_finish()
 	job.call()
+	held_models.clear()
 	layer.queue_free()
 
 
@@ -587,14 +589,42 @@ func _plan_ahead_seed(sd: int) -> int:
 ## (helper thread) The slow planning for world `sd`, saved where start_game looks for it. (Static: a test times it.)
 static func _prefetch(sd: int, layout: int) -> void:
 	var key := "%d:%d" % [sd, layout]
+	var t := [Time.get_ticks_msec()]  # (an array: a lambda can't change a plain number it captured)
+	var took := func(what: String) -> void:  # F1146: the log says which plan is slow ("PLAN cave: 12.3 s")
+		print("PLAN %s: %.1f s" % [what, (Time.get_ticks_msec() - t[0]) / 1000.0])
+		t[0] = Time.get_ticks_msec()
 	if not World._planned.has(key):
 		World._planned[key] = CaveMaker.new(sd)
 	var maker: CaveMaker = World._planned[key]
+	took.call("cave")
 	var spots := GlowPlacer.place(maker)
+	took.call("crystals")
 	CaveLife.prefetched[key] = CaveLife.cached_plan(maker, spots)
+	took.call("plants")
 	CaveWater.plan(maker, spots)  # F1146: puddles and mist too (~7 s on the Mac)
+	took.call("puddles and mist")
 	MineshaftField.plan(maker)  # F1146: the old mineshafts too (5.4 s on the Mac)
+	took.call("mineshafts")
 	RootPillars.plan(maker)  # F1146: remembered for start_game (it froze the loading screen ~30 s on the Mac)
+	took.call("root pillars")
+	# F1146: the dungeons' and mineshafts' models read from the drive here, with their see-through copies; building
+	# them did both while the loading screen was stuck (the ~28 s "making the cave" freeze on the Mac). Held until
+	# start_game is done.
+	var models := {MineshaftField.COLLAR: true, MineshaftField.RING: true, MineshaftField.LADDER: true}
+	for d in maker.dungeons:
+		models.merge(DungeonBuild.placements(d, DungeonBuild.load_plan(String(d.id))))
+	for run: Dictionary in MineshaftField.plan(maker).get("runs", []):
+		models.merge(run)
+	for m in models:
+		var path := "res://assets/models/" + String(m)
+		if ResourceLoader.exists(path):
+			held_models.append(load(path))
+			DungeonBuild.warm_look(String(m), held_models[-1] as PackedScene)
+	took.call("dungeon and mineshaft models")
+
+
+## F1146: models _prefetch read ahead, kept loaded until the game is built (then the built nodes hold what they use).
+static var held_models: Array[Resource] = []
 
 
 ## A brand-new world: its own save file and name (F87).
@@ -655,15 +685,18 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	for id in Mat.DROP_ITEM.values() + GlowPlacer.KINDS.values().map(func(k): return k.item) + ["rootwood", CaveLife.FIBER_DROP]:
 		Look.start_loading("items", id)
 	_make_environment()
+	FreezeWatch.doing = "making the cave: rock"
 	world = World.new()
 	world.name = "World"
 	add_child(world)
 	world.setup(seed)
+	FreezeWatch.doing = "making the cave: occluders"
 	var occluders := RockOccluders.new()  # F795: invisible boxes deep in thick rock, so hidden caves aren't drawn
 	occluders.name = "RockOccluders"
 	world.add_child(occluders)
 	occluders.build(world.maker, world)  # worked out on a helper thread; digs shrink them
 	if not world.maker.dungeons.is_empty():
+		FreezeWatch.doing = "making the cave: dungeons"
 		var dbuild := DungeonBuild.new()  # the dungeons' root wood rooms, traps and furniture (owner, Nov 19)
 		dbuild.maker = world.maker
 		add_child(dbuild)
@@ -674,6 +707,7 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 			world.maker.spawn_point = (fl if fl != Vector3.INF else stand) + Vector3.UP * 0.3
 			world.maker.cavern_spawn = world.maker.spawn_point
 
+	FreezeWatch.doing = "making the cave: glow field"
 	glow = GlowField.new()
 	glow.name = "Glow"
 	add_child(glow)

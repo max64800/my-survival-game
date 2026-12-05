@@ -270,7 +270,6 @@ func build(maker: CaveMaker, auth: GameAuthority = null) -> void:
 	body.collision_layer = World.TERRAIN_LAYER
 	body.collision_mask = 0
 	body.add_to_group(RuinKit.GROUP)  # (the pickaxe doesn't dig through the timber)
-	add_child(body)
 	for out: Dictionary in p.runs:
 		for model in out:
 			_draw(String(model), out[model], body)
@@ -282,6 +281,7 @@ func build(maker: CaveMaker, auth: GameAuthority = null) -> void:
 		ladder_tall.append(float(l[1]))
 		ladder_mid.append(Vector3((l[3] as Vector3).x, (l[0] as Vector3).y, (l[3] as Vector3).z))
 		_draw(LADDER, l[2], null)
+	add_child(body)  # F1146: after its boxes, so they reach the physics at once, not one by one
 	if auth != null and auth.loot_props != null:
 		for it in p.loot:
 			auth.loot_props.place(String(it[0]), String(it[1]), it[2] as Transform3D)

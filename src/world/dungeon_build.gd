@@ -539,7 +539,6 @@ static func batch_cells(xforms: Array) -> Array:
 func _build(d: Dictionary, plan: Dictionary) -> void:
 	var root := Node3D.new()
 	root.name = String(d.id)
-	add_child(root)
 	var body := StaticBody3D.new()  # one body for every wall and floor: solid, and the pickaxe doesn't dig through it
 	body.collision_layer = World.TERRAIN_LAYER
 	body.collision_mask = 0
@@ -604,6 +603,7 @@ func _build(d: Dictionary, plan: Dictionary) -> void:
 		GraphicsSettings.cheap_light(o, 30.0)  # (F417, Dec 3: off smoothly when far: Cinderhold has 67 torches)
 		root.add_child(o)
 		Darkness.mark(o)
+	add_child(root)  # F1146: last, so its thousands of boxes reach the physics at once (a little faster)
 	print("DUNGEON_BUILD %s: %d models placed" % [d.id, built])
 
 
@@ -679,12 +679,31 @@ static func lies_low(model: String) -> bool:
 static func _own_mesh(m: MeshInstance3D) -> Mesh:
 	var mesh := m.mesh
 	if m.material_override or m.get_surface_override_material_count() > 0:
+		var key := [mesh, m.material_override]  # F1146: made once per mesh and paints (a copy waits on the graphics card)
+		for s in m.get_surface_override_material_count():
+			key.append(m.get_surface_override_material(s))
+		if _own_meshes.has(key):
+			return _own_meshes[key]
 		mesh = mesh.duplicate()
 		for s in mesh.get_surface_count():
 			var mat: Material = m.material_override if m.material_override else m.get_surface_override_material(s)
 			if mat:
 				mesh.surface_set_material(s, mat)
+		_own_meshes[key] = mesh
 	return mesh
+static var _own_meshes := {}
+
+
+## F1146: (loading helper thread) makes a model's see-through copies ahead, exactly as _build will ask for them
+## (both remember them), so building the dungeons no longer waits on the graphics card for each one.
+static func warm_look(model: String, scene: PackedScene) -> void:
+	var inst := scene.instantiate() if scene else null
+	if inst == null:
+		return
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		if (mi as MeshInstance3D).mesh:
+			CameraFade.see_mesh(_own_mesh(mi), lies_low(model))
+	inst.free()
 
 
 ## The model's collision boxes (BOXES, or the box round the whole model) on `body`. Also LootProps' (shared).

@@ -255,65 +255,101 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 	if not RuinTests.of_layout(made_layout).is_empty():
 		_make_ruin_only(RuinTests.of_layout(made_layout))
 		return
+	_tick_ms = Time.get_ticks_msec()
 	# Mossy Hollows first, with the same dice as before biomes existed (old caves stay the same).
 	var rng := RandomNumberGenerator.new()
 	rng.seed = p_seed
 	_lay_out(rng, big_caverns, small_rooms, 0.0, "mossy")
+	_tick("_lay_out")
 	_bake_shapes()
+	_tick("_bake_shapes")
 	spawn_point = _find_spawn()
 	_pick_deeps(rooms.size())
+	_tick("_pick_deeps")
 	var poi_rng := RandomNumberGenerator.new()
 	poi_rng.seed = p_seed + 999  # its own dice, so adding places never moves the caves
 	_plan_pois(poi_rng, 0, rooms.size(), 0, segments.size(), rooms[0].center, "mossy", 0.0)
+	_tick("_plan_pois")
 	# The Fungal Jungle, then the gates that join them.
 	var frng := RandomNumberGenerator.new()
 	frng.seed = p_seed + 7000
 	var r0 := rooms.size()
 	var s0 := segments.size()
 	_lay_out(frng, big_caverns, small_rooms, BIOMES[1].cx, "fungal")
+	_tick("_lay_out")
 	var s1 := segments.size()  # the gate tunnels (added next) cross both biomes: no jungle shrines on them
 	_dig_gates(frng, r0)
+	_tick("_dig_gates")
 	_bake_shapes()
+	_tick("_bake_shapes")
 	var fpoi := RandomNumberGenerator.new()
 	fpoi.seed = p_seed + 7999
 	_plan_pois(fpoi, r0, rooms.size(), s0, s1, gates[0].pos, "fungal", BIOMES[1].cx)
+	_tick("_plan_pois")
 	# Last, so it never moves anything above: the small room where you wake up.
 	cavern_spawn = spawn_point
 	_plan_columns()
+	_tick("_plan_columns")
 	_plan_cavern_columns()
+	_tick("_plan_cavern_columns")
 	if made_layout >= 12:
 		_plan_start()  # (layout 12: the wake-up room first, so the watchtower's spot is final before the bridges)
+		_tick("_plan_start")
 		_corner_cache.clear()
 	_plan_bridges()
+	_tick("_plan_bridges")
 	_plan_colonnades()
+	_tick("_plan_colonnades")
 	if made_layout < 12:
 		_plan_start()
+		_tick("_plan_start")
 	_corner_cache.clear()  # the start room was just carved: forget block corners remembered before it
 	if not start.is_empty():
 		spawn_point = start.spawn
 	ruins_from = reserved.size()
 	_reserve_tower()
+	_tick("_reserve_tower")
 	if made_layout >= 20:
 		ruins_to = reserved.size()
 		_drop_bridges_in_ruins(ruins_from)  # (F1140: a ruin digs out its space; a bridge through it was left in pieces)
+		_tick("_drop_bridges_in_ruins")
 	if made_layout >= 14:
 		_plan_dungeons()  # last, so nothing above moves
+		_tick("_plan_dungeons")
 	_fill_empty_v20()  # (layout 20: a cave left without its ruin or dungeon gets a camp)
+	_tick("_fill_empty_v20")
 	_plan_shafts()  # (layout 20, F983: after everything built is known, so they keep off it; own dice)
+	_tick("_plan_shafts")
 	if made_layout >= 2:
 		_plan_trail()  # after everything built is known, so it keeps off it (uses no dice: nothing moves)
+		_tick("_plan_trail")
 		if made_layout >= 21 and made_layout < DUNGEON_ONLY and not trail.is_empty():
 			_smooth_trail = true  # (F990: a calm floor along the path from here on)
 			_corner_cache.clear()
 	if made_layout >= 21 and made_layout < DUNGEON_ONLY:
 		_plan_walkfix()  # (F989: last of the shape, after the path's calm floor, so the walk sees the real cave)
+		_tick("_plan_walkfix")
 	if made_layout >= 2:
 		_plan_landmarks()  # (layout 20, F970: the beacons beside the path; nothing may grow on them)
+		_tick("_plan_landmarks")
 		_plan_mine_fires()  # (layout 21, F992: Fire Bowls by the mineshafts' openings; nothing may grow on them)
+		_tick("_plan_mine_fires")
 		_plan_signposts()  # (F970 part 2: the old wayposts at the path's forks; after the beacons, so they keep apart)
+		_tick("_plan_signposts")
 		_plan_breadcrumbs()  # (F752: a glowing rune or crystal about every 40 m of path; after beacons and wayposts)
+		_tick("_plan_breadcrumbs")
 	if made_layout >= 22 and made_layout < DUNGEON_ONLY:
 		_plan_room_columns()  # (F1124: last of all, so it keeps off everything built and moves nothing; own dice)
+		_tick("_plan_room_columns")
+
+
+var _tick_ms := 0
+## F1146: logs a cave-planning part that took 0.3 s or more ("PLAN cave _plan_bridges: 2.1 s").
+func _tick(what: String) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _tick_ms >= 300:
+		print("PLAN cave %s: %.1f s" % [what, (now - _tick_ms) / 1000.0])
+	_tick_ms = now
 
 
 ## One biome's rooms and the tunnels that join them, in this cave's layout.

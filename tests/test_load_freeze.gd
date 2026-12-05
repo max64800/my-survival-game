@@ -44,6 +44,10 @@ func test_planning_on_the_helper_keeps_every_frame_short() -> void:
 	MineshaftField.plan(World._planned[key])
 	ms = (Time.get_ticks_usec() - t) / 1000.0
 	check(ms < 300.0, "planning the old mineshafts after the helper takes under 0.3 s (took %.0f ms)" % ms)
+	# F1146: the mineshafts' (and dungeons') models were read from the drive on the helper too, and are still held.
+	var held: Array = main_script.held_models
+	check(held.any(func(r: Resource) -> bool: return r.resource_path.ends_with(MineshaftField.COLLAR)), "the helper read the models ahead (%d held)" % held.size())
+	held.clear()
 	# Exactly the same crystals and roots as planning it all in one go.
 	var fresh := GlowPlacer._place(CaveMaker.new(SEED))
 	check_eq(spots.size(), fresh.size(), "same number of spots")

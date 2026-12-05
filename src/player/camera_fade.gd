@@ -28,6 +28,9 @@ static var _swaps := {}               ## a model's own paint -> its see-through 
 ## paint all the time, at see_amount 0. When a dungeon wall is between the camera and him, all of them fade in together;
 ## the circle only clears what is in front of him round him on screen, so the rest looks the same.
 static var _world_paints := []        ## WeakRefs to those paints
+## F1146: [mesh, keep_low] -> its copy, made once (copying a mesh waits on the graphics card: ~2 s a dungeon on the Mac).
+## Safe to share: a copy is never changed after it's made (its paints change, and those are shared anyway).
+static var _seen_meshes := {}
 static var _world_copies := {}        ## [a model's own paint, keep_low] -> its always-on see-through copy
 
 var _faded := {}  ## PieceNode instance id -> [piece, how see-through it is now (0..1), _swap_in()'s answer]
@@ -101,6 +104,9 @@ func world_faded() -> float:
 static func see_mesh(mesh: Mesh, keep_low := false) -> Mesh:
 	if mesh == null:
 		return mesh
+	var mkey := [mesh, keep_low]
+	if _seen_meshes.has(mkey):
+		return _seen_meshes[mkey]
 	var out := mesh.duplicate() as Mesh
 	for s in out.get_surface_count():
 		var own := out.surface_get_material(s)
@@ -116,6 +122,7 @@ static func see_mesh(mesh: Mesh, keep_low := false) -> Mesh:
 			_world_copies[key] = copy
 		if _world_copies[key]:
 			out.surface_set_material(s, _world_copies[key])
+	_seen_meshes[mkey] = out
 	return out
 
 
