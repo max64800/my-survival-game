@@ -107,10 +107,19 @@ static func swing(move: String, t: float) -> Dictionary:
 ## Where in the clip (s) the swing's share `t` falls: up to the strike, then the rest of the clip.
 static func clip_time(move: String, t: float) -> float:
 	var length := float(_clips[move][0]) if _clips.has(move) else 1.0
-	var hit := float(STRIKE.get(move, length * HIT_AT))
-	if t <= HIT_AT:
-		return hit * t / HIT_AT
-	return hit + (length - hit) * (t - HIT_AT) / (1.0 - HIT_AT)
+	return rhythm_time(float(STRIKE.get(move, length * HIT_AT)), length, t, HIT_AT)
+
+
+## F786 (owner, Nov 23): swings with rhythm. The blow still lands at `hit_at` of the swing (game timing unchanged), but
+## the wind-up starts slow and speeds into a very fast strike, and the recovery follows through at 1.5x, then settles to
+## half speed (not to a stop: the ease back to his own arms then starts without a jolt, test_ghost's mace check).
+const RHYTHM := 2.0  ## 1 = the old even speed; 2 = the strike plays twice as fast as an even swing
+const SETTLE := 0.5  ## 0 = the old even recovery; 0.5 = 1.5x right after the blow, 0.5x at its end
+static func rhythm_time(hit: float, length: float, t: float, hit_at: float) -> float:
+	if t <= hit_at:
+		return hit * pow(clampf(t / hit_at, 0.0, 1.0), RHYTHM)
+	var v := clampf((t - hit_at) / (1.0 - hit_at), 0.0, 1.0)
+	return hit + (length - hit) * (v + SETTLE * v * (1.0 - v))
 
 
 ## A pose part of the way from `a` to `b` (k 0..1): every bone turns the short way.

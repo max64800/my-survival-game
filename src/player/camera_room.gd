@@ -16,13 +16,16 @@ const MAX_SKIPS := 6   ## at most this many thin pieces looked past in one frame
 
 
 ## True if the camera may slip past this thing: any built piece except a floor or stair lower than `chest_y`.
-static func see_through(collider: Object, chest_y := INF) -> bool:
+## F816 (owner, Nov 23: the camera "moves/flickers" on the stairs): `at_y` = where the camera's feeler touched it.
+## Walking DOWN, the flight behind him rises behind his back: the feeler touched it above his chest, so the camera
+## slips under it (CameraFade makes it see-through) instead of jumping in and out at every step.
+static func see_through(collider: Object, chest_y := INF, at_y := -INF) -> bool:
 	var node := collider as Node
 	if node and not (node is PieceNode) and node.get_parent() is PieceNode:
 		node = node.get_parent()
 	if node is PieceNode:
 		var id := String((node as PieceNode).piece)
-		return not (id in FLOORS and (node as PieceNode).global_position.y < chest_y)
+		return not (id in FLOORS and (node as PieceNode).global_position.y < chest_y and at_y < chest_y)
 	return false
 
 
@@ -119,7 +122,7 @@ static func _free(spring: SpringArm3D, from: Vector3, motion: Vector3, extra_exc
 		if info.is_empty():
 			return at
 		var c: Object = instance_from_id(int(info.get("collider_id", 0)))
-		if c != null and see_through(c, from.y):
+		if c != null and see_through(c, from.y, (info.point as Vector3).y):
 			exclude.append(info.rid)   # (a built piece: look past that one piece)
 			continue
 		var piece := c is PieceNode or (c is Node and (c as Node).get_parent() is PieceNode)

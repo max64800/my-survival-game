@@ -147,3 +147,32 @@ func test_room_under_the_stairs() -> void:
 			lowest_under_back = minf(lowest_under_back, p.y)
 	check(lowest_under_back > 1.4, "under the high end there's room to walk (underside at %.2f m)" % lowest_under_back)
 	n.queue_free()
+
+
+## F768: the see-through preview is green when steady, yellow when it would hold but is shaky, red when it can't go.
+func test_preview_goes_yellow_when_shaky() -> void:
+	var s := Structure.new()
+	s.add(1, "pillar", "cut_stone", Vector3(0, 0, 0), 0, true)
+	s.recompute()
+	var x := 1.0
+	var steady := s.preview_stability("floor", "plank_root", Vector3(x, 2, 1), 0, false)
+	var uid := 2
+	while steady >= 0.5 and uid < 30:  # floors reaching out sideways get shakier step by step
+		s.add(uid, "floor", "plank_root", Vector3(x, 2, 1), 0, false)
+		s.recompute()
+		uid += 1
+		x += 2.0
+		steady = s.preview_stability("floor", "plank_root", Vector3(x, 2, 1), 0, false)
+	check(steady < 0.5 and steady >= Pieces.MIN_STABILITY, "far out the floor is shaky but still holds (%.2f)" % steady)
+	var g: PieceNode = preload("res://src/build/piece_node.gd").new()
+	g.piece = "floor"
+	g.family = "plank_root"
+	g.ghost = true
+	tree.root.add_child(g)
+	g.set_ghost_ok(true)
+	check(g._ghost_mat.albedo_color.g > 0.9 and g._ghost_mat.albedo_color.r < 0.5, "steady: green")
+	g.set_ghost_ok(true, steady < 0.5)
+	check(g._ghost_mat.albedo_color.r > 0.9 and g._ghost_mat.albedo_color.g > 0.8, "shaky: yellow")
+	g.set_ghost_ok(false, true)
+	check(g._ghost_mat.albedo_color.r > 0.9 and g._ghost_mat.albedo_color.g < 0.4, "can't go: red")
+	g.queue_free()

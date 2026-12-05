@@ -79,6 +79,9 @@ static func _plan_fresh(maker: CaveMaker) -> Array[Dictionary]:
 			var model := rng.randi_range(0, MODELS.size() - 1)
 			if maker.sdf_at(at) <= 0.5:
 				continue
+			# F1146: the cheap rule first (width only grows below, so a spot that fails here fails there too: same trees)
+			if not _clear(maker, at, width * 0.45, out):
+				continue
 			var top := GlowPlacer._march(maker, at, Vector3.UP, 20.0)
 			var bottom := GlowPlacer._march(maker, at, Vector3.DOWN, 20.0)
 			if top == Vector3.INF or bottom == Vector3.INF:
@@ -165,6 +168,9 @@ static func _plan_small(maker: CaveMaker, taken: Array[Dictionary]) -> Array[Dic
 			if top == Vector3.INF or bottom == Vector3.INF or top.y - bottom.y > SMALL_H.y + 1.0:
 				continue
 			var width := _small_width(top.y - bottom.y, rng)
+			var near: Array[Dictionary] = taken + out
+			if not _clear(maker, at, width * 0.45, near):
+				continue  # F1146: before the slow foot search (no dice after this point, so the same trees)
 			for _i in 3:
 				var low := _lowest_foot(maker, bottom, width)
 				if low == Vector3.INF or low.y > bottom.y - 0.05:
@@ -178,8 +184,7 @@ static func _plan_small(maker: CaveMaker, taken: Array[Dictionary]) -> Array[Dic
 				continue
 			if maker.on_bridge(top, 2.0) or maker.on_bridge(bottom, 2.0) or not _trunk_free(maker, bottom, top, width):
 				continue
-			var near: Array[Dictionary] = taken + out
-			if not _clear(maker, at, width * 0.45, near) or maker.on_trail(bottom, width * 0.45 + 2.0):
+			if maker.on_trail(bottom, width * 0.45 + 2.0):
 				continue
 			out.append({top = top + Vector3.UP * 0.3, bottom = bottom - Vector3.UP * 0.3, width = width, model = model, spin = spin, small = true})
 			placed += 1

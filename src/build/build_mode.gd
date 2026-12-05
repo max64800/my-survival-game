@@ -312,7 +312,7 @@ func _process(delta: float) -> void:
 	_ghost.rotation = Vector3(0, Pieces.yaw_of(target.rot), 0)
 	_ghost.set_legs(Pieces.leg_drops(piece, family, target.pos, target.rot, auth.world.sdf_at))
 	problem = auth.builder.problem(auth.get_player(dwarf.peer_id), piece, family, target.pos, target.rot)
-	_ghost.set_ghost_ok(problem == "")
+	_ghost.set_ghost_ok(problem == "", auth.builder.last_steady < 0.5)
 	level = auth.builder.last_level.duplicate()
 	_show_fill(level)
 

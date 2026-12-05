@@ -81,6 +81,27 @@ func _ready() -> void:
 	mute.set_pressed_no_signal(SoundSettings.muted)
 	mute.toggled.connect(func(m: bool): SoundSettings.set_muted(m))
 	v.add_child(mute)
+	UiKit.divider(v)  # F760: subtitles for voice lines, on by default
+	var subs := CheckButton.new()
+	subs.name = "Subtitles"
+	subs.text = "Subtitles (words for voice lines)"
+	subs.focus_mode = Control.FOCUS_NONE
+	subs.add_theme_color_override("font_color", UiKit.TEXT)
+	v.add_child(subs)
+	var sub_size := OptionButton.new()
+	sub_size.name = "SubtitleSize"
+	sub_size.focus_mode = Control.FOCUS_NONE
+	for n in Subtitles.NAMES:
+		sub_size.add_item(n)
+	_row(v, "Subtitle size").add_child(sub_size)
+	var show_subs := func() -> void:
+		subs.set_pressed_no_signal(SoundSettings.subtitles)
+		sub_size.select(SoundSettings.subtitle_size)
+	show_subs.call()
+	subs.toggled.connect(func(on: bool): SoundSettings.set_subtitles(on, SoundSettings.subtitle_size))
+	sub_size.item_selected.connect(func(i: int):
+		SoundSettings.set_subtitles(SoundSettings.subtitles, i)
+		Subtitles.say("", "This is how big the subtitles are.", 2.5))
 	v = _pages.controls
 	var mouse := _row(v, "Mouse speed")
 	var ms := UiKit.slider(HSlider.new())
@@ -163,6 +184,16 @@ func _ready() -> void:
 	for c in GraphicsSettings.FPS_CAPS:
 		fps.add_item("No limit" if c == 0 else "%d FPS" % c)
 	fps_row.add_child(fps)
+	var ui_row := _row(v, "Interface size")  # F763: bigger menus and words (Steam Deck, TVs)
+	var ui_size := UiKit.slider(HSlider.new())
+	ui_size.name = "UiSize"
+	ui_size.min_value = 100
+	ui_size.max_value = SoundSettings.UI_MAX * 100.0
+	ui_size.step = 10
+	ui_size.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ui_size.set_value_no_signal(SoundSettings.ui_size * 100.0)
+	ui_size.value_changed.connect(func(x: float): SoundSettings.set_ui_size(x / 100.0))  # (works with a gamepad too)
+	ui_row.add_child(ui_size)
 	var show_gfx := func() -> void:
 		var i := GraphicsSettings.PRESETS.find(GraphicsSettings.preset)
 		pick.select(i if i >= 0 else GraphicsSettings.PRESETS.size())
@@ -191,6 +222,8 @@ func _ready() -> void:
 			bob.set_pressed_no_signal(SoundSettings.head_bob)
 			_show_keys()
 			hints.set_pressed_no_signal(FirstCards.hints_on)
+			show_subs.call()
+			ui_size.set_value_no_signal(SoundSettings.ui_size * 100.0)
 			show_gfx.call())
 	show_tab(tab)
 

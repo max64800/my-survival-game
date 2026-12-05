@@ -631,7 +631,7 @@ func _card(recipe_id: String, inv: Inventory, shadow := false) -> Control:
 	b.mouse_exited.connect(func(): name_l.add_theme_color_override("font_color", UiKit.TEXT))
 	b.tooltip_text = Items.display_name(r.output)
 	if station_role(r.output).begins_with("Upgrade"):  # F935: a gold "UP" tag on station upgrades
-		var tag := UiKit.label(b, "UP", 10, UiKit.DARK_TEXT)
+		var tag := UiKit.label(b, "UP", 12, UiKit.DARK_TEXT)  # (F763: 12 px floor)
 		tag.name = "UpgradeTag"
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tag.add_theme_font_override("font", UiKit.heading_font())

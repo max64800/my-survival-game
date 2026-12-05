@@ -1156,6 +1156,7 @@ func _start_attack(atk: Dictionary, mgr: Node) -> void:
 		_leap_to = leap_spot(atk, mgr.player_node(target_peer))  # (MonsterManager.send_tell sends it to everyone)
 	_attack = atk
 	_charge_dir = Vector3.ZERO  # a new charge picks its own straight line
+	_crashed = false
 	state = State.ATTACK
 	_timer = atk.tell
 	mgr.send_tell(self, atk)
@@ -1185,7 +1186,6 @@ func _drop_ahead(dir: Vector3) -> bool:
 	# Owner, Nov 25 (Quiet Barrows, F907: "they can't climb the stairs"): one ray fell through the seam where two floor
 	# slabs meet in a doorway, so the Barrow Warden saw a pit there and waited for good. A pit only if three rays a
 	# hand apart (across its way) all find nothing. (Dec 1, F1004: walking straight along a seam that runs ACROSS its
-	_crashed = false
 	# way, all three fell through it, so a Bearded Shade stood at the top of the Spiral Stair for good: two more rays,
 	# a hand ahead and behind.)
 	# Dec 2, F572 (5th time, "they don't go out of their room"): where FOUR floor tiles meet, the side rays fell

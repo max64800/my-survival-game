@@ -25,6 +25,7 @@ signal test_dungeon12  ## dev builds only: the same at the twelfth dungeon, Cind
 signal test_ruin(key: String, wood: bool)  ## dev builds only: a cave with just that ruin (RuinTests), at its chest
 
 var _status: Label
+var _page: BoxContainer
 var _seed_edit: LineEdit
 var _name_edit: LineEdit
 var _addr_edit: LineEdit
@@ -51,7 +52,8 @@ func _ready() -> void:
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(center)
-	var page := HBoxContainer.new()  # the menu, and Settings beside it when open
+	_page = BoxContainer.new()  # the menu, and Settings beside it when open (under it on a narrow screen: _process)
+	var page := _page
 	page.add_theme_constant_override("separation", 16)
 	center.add_child(page)
 	var box := VBoxContainer.new()
@@ -113,7 +115,11 @@ func _ready() -> void:
 	small.add_theme_constant_override("separation", 12)
 	small.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_child(small)
-	_button(small, "Settings", func(): _settings.visible = not _settings.visible).custom_minimum_size.x = 190
+	_button(small, "Settings", func():
+		_settings.visible = not _settings.visible
+		if _settings.visible and _page.vertical:  # (stacked under the menu: scroll down to it)
+			(_page.get_parent().get_parent() as ScrollContainer).ensure_control_visible.call_deferred(_settings)
+	).custom_minimum_size.x = 190
 	_button(small, "Quit", func(): quit_game.emit()).custom_minimum_size.x = 190
 	if DevMenu.enabled():  # (owner, Nov 19) never in the game players get
 		var purple := StyleBoxFlat.new()
@@ -356,3 +362,10 @@ func _gold(parent: Node, text: String, cb: Callable) -> Button:
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	return b
+
+
+## F763 (Steam Deck): the menu and Settings side by side need 1256 px; on a narrower screen (a Deck at a bigger
+## interface size) Settings goes under the menu instead of off the edge.
+func _process(_delta: float) -> void:
+	if _page:
+		_page.vertical = get_viewport().get_visible_rect().size.x < 1280.0

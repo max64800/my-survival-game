@@ -17,6 +17,10 @@ static var camera_shake := 1.0  ## 0 = the camera never shakes, 1 = full (F695, 
 static var fov := 72.0  ## how wide the camera sees, in degrees (sprinting and the crossbow still change it from here)
 static var head_bob := true  ## the gentle up-and-down of the camera while walking
 static var brightness := 1.0  ## 0.6 = darker .. 1.6 = brighter (the whole picture)
+static var subtitles := true  ## F760: words under the picture for voice lines, on by default
+static var subtitle_size := 1  ## F760: 0 small, 1 medium, 2 large (Subtitles.SIZES)
+static var ui_size := 1.0  ## F763: how big every menu, button and word is (1 .. UI_MAX); 1 keeps text at 12 px or more
+const UI_MAX := 1.3  ## (130%: the 620x560 Settings box still fits a Steam Deck screen, 1280x800 / 1.3 = 985x615)
 
 
 ## Reads the saved settings (if any) and applies them. Call once when the game starts.
@@ -33,7 +37,11 @@ static func load_and_apply(path: String = PATH) -> void:
 		fov = clampf(float(cfg.get_value("comfort", "fov", fov)), 60.0, 100.0)
 		head_bob = bool(cfg.get_value("comfort", "head_bob", head_bob))
 		brightness = clampf(float(cfg.get_value("comfort", "brightness", brightness)), 0.6, 1.6)
+		subtitles = bool(cfg.get_value("comfort", "subtitles", subtitles))
+		subtitle_size = clampi(int(cfg.get_value("comfort", "subtitle_size", subtitle_size)), 0, 2)
+		ui_size = clampf(float(cfg.get_value("comfort", "ui_size", ui_size)), 1.0, UI_MAX)
 	apply()
+	apply_ui()
 
 
 static func apply() -> void:
@@ -105,6 +113,25 @@ static func set_brightness(b: float, path: String = PATH) -> void:
 	save(path)
 
 
+static func set_subtitles(on: bool, size: int, path: String = PATH) -> void:
+	subtitles = on
+	subtitle_size = clampi(size, 0, 2)
+	save(path)
+
+
+static func set_ui_size(k: float, path: String = PATH) -> void:
+	ui_size = clampf(k, 1.0, UI_MAX)
+	apply_ui()
+	save(path)
+
+
+## F763: the interface size scales every 2D thing (menus, HUD, words); the 3D picture is untouched.
+static func apply_ui() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree and tree.root:
+		tree.root.content_scale_factor = ui_size
+
+
 static func save(path: String = PATH) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(path)  # keep any other settings already in the file
@@ -118,4 +145,7 @@ static func save(path: String = PATH) -> void:
 	cfg.set_value("comfort", "fov", fov)
 	cfg.set_value("comfort", "head_bob", head_bob)
 	cfg.set_value("comfort", "brightness", brightness)
+	cfg.set_value("comfort", "subtitles", subtitles)
+	cfg.set_value("comfort", "subtitle_size", subtitle_size)
+	cfg.set_value("comfort", "ui_size", ui_size)
 	cfg.save(path)

@@ -140,7 +140,8 @@ func problem(ps: GameAuthority.PlayerState, piece: String, family: String, pos: 
 				continue  # F780: standing under the new flight (on the landing below) is fine
 			return "Someone is in the way"
 	var anchored := Pieces.touches_rock(piece, pos, rot, sdf, family)
-	if structure.preview_stability(piece, family, pos, rot, anchored) < Pieces.MIN_STABILITY:
+	last_steady = structure.preview_stability(piece, family, pos, rot, anchored)
+	if last_steady < Pieces.MIN_STABILITY:
 		return "Not steady enough here"
 	if free:
 		return ""
@@ -156,6 +157,7 @@ func problem(ps: GameAuthority.PlayerState, piece: String, family: String, pos: 
 
 ## The level plan of the last piece checked (the ghost shows it; Pieces.level_plan).
 var last_level := {cut = [], fill = [], fill_ground = [], steep = false}
+var last_steady := 1.0  ## how steady the last checked piece would be (F768: the ghost turns yellow when shaky)
 
 
 ## Host: level the ground under a piece that was just approved (F159). Cut rock drops like digging (into your bag);

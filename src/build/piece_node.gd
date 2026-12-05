@@ -184,9 +184,11 @@ static func mirrored_z(mesh: Mesh) -> ArrayMesh:
 	return out
 
 
-func set_ghost_ok(ok: bool) -> void:
+## F768: green = fine, yellow = it can go here but it's shaky (under half steady), red = it can't be placed.
+func set_ghost_ok(ok: bool, shaky := false) -> void:
 	if _ghost_mat:
-		_ghost_mat.albedo_color = Color(0.3, 1.0, 0.4, 0.35) if ok else Color(1.0, 0.25, 0.2, 0.35)
+		_ghost_mat.albedo_color = Color(1.0, 0.25, 0.2, 0.35) if not ok else (Color(1.0, 0.85, 0.25, 0.35) if shaky
+			else Color(0.3, 1.0, 0.4, 0.35))
 
 
 ## Blueprint plans show as blue glass (so they don't look like the green "OK" ghost).

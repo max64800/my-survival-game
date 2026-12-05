@@ -80,8 +80,7 @@ static func swing(move: String, t: float) -> Dictionary:
 		return {}
 	var c: Array = _clips[move]
 	var length := float(c[0])
-	var hit := float(c[2])
-	var sec := hit * t / HIT_AT if t <= HIT_AT else hit + (length - hit) * (t - HIT_AT) / (1.0 - HIT_AT)
+	var sec := DwarfGreatSwing.rhythm_time(float(c[2]), length, t, HIT_AT)
 	var poses: Array = c[3]
 	var f := clampf(sec, 0.0, length) * float(c[1])
 	var i := clampi(int(floor(f)), 0, poses.size() - 1)
