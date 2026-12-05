@@ -21141,3 +21141,28 @@ a 3D page with three ideas: a grotto, a spring and a ledge, each cut into a tunn
     Claude also tried a run with the fix switched off, to prove the test catches the bug, but it timed out on the busy computer.
   - Mistake: Claude waited on background runs and ended its turn, and background runs don't wake a helper back up. The coordinator had to nudge it.
 - **Lesson:** a run that says "0 checks, ALL PASSED" means nothing ran. Always look at the check count.
+
+
+## 2026-12-05 — Night shift 2: co-op joins (F758)
+
+**What we did**
+- Each friend's name tag now has signal bars, like a phone: 3 green = good, 2 yellow = slow, 1 red = bad, ✕ = no answer for 5 s.
+  The host sends a tiny "ping" message to every friend every 2 seconds and times how long the answer takes. It works the
+  same on a direct-IP game and on Steam. (`src/net/net_ping.gd`, test `tests/test_net_ping.gd`)
+- New robot `netcheck netstress`: a friend joins, leaves and rejoins 4 times. Each time the host gives them 1 copper ingot
+  and checks that the friend gets their own dwarf, slot and bag back, and that both computers agree. Result: **NETSTRESS PASS**
+  (4 of 4 rounds).
+- **Real bug found and fixed:** a joining friend's game is busy building the cave for 1–3 minutes on a busy computer, and can't
+  answer during that time. The network's normal limit is 30 seconds, so the host dropped the friend mid-join. Now both sides wait
+  up to 5 minutes (`src/net/session.gd` SILENT_MS). Downside: if a friend's game crashes, their dwarf stays (with a ✕) for up to 5
+  minutes. A friend who quits normally still leaves at once.
+- Host change (the world passing to a friend when the host leaves) was not built. It needs the owner's choice: F1149.
+
+**Mistakes and hurdles**
+- The worktree's first `--import` took over 20 minutes. Fixed by copying the main folder's finished import files.
+  The models' textures are made by the import and ignored by git, so they were missing at first too. That gave thousands
+  of errors and a 5-minute load, so I copied them as well.
+- My own mistake: `await (a() if x else b())` doesn't parse in GDScript (a coroutine must be called with `await` directly). Split into an if/else.
+- Windowed test games froze at night: macOS slows hidden windows to 1 frame a second ("timeout waiting for fence"). The stress run uses `--headless` now.
+- Friend games started before the host was listening never connected and gave no error. The run script now waits for the
+  host's "round N: waiting" line.

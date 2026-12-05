@@ -6,12 +6,18 @@ extends Node
 ## both computers agree (same holes, same bag) and prints NETCHECK PASS or FAIL.
 
 const TIMEOUT := 90.0
+## F758 `netstress` (add it to both games): the friend joins, reports and leaves; start the friend's game again for
+## each round. The host checks every rejoin gets the same dwarf and bag back (+1 copper ingot a round) and that leaving
+## cleans up. Run: host `-- host netcheck netstress seed=5`, then 4x friend `-- join=127.0.0.1 netcheck netstress`.
+const STRESS_ROUNDS := 4
+const STRESS_TIMEOUT := 1800.0
 
 var _main: Node
 var _shots := "user://netcheck"
 var _client_report := {}
 var _fight_requested := false
 var _door_requested := false
+var _stress := false
 
 
 func _ready() -> void:
@@ -20,7 +26,8 @@ func _ready() -> void:
 		if arg.begins_with("shots="):
 			_shots = arg.trim_prefix("shots=")
 	DirAccess.make_dir_recursive_absolute(_shots)
-	get_tree().create_timer(TIMEOUT).timeout.connect(func():
+	_stress = OS.get_cmdline_user_args().has("netstress")
+	get_tree().create_timer(STRESS_TIMEOUT if _stress else TIMEOUT).timeout.connect(func():
 		print("NETCHECK FAIL: timed out")
 		get_tree().quit(1))
 	_run.call_deferred()
@@ -33,10 +40,70 @@ func _wait(s: float) -> void:
 func _run() -> void:
 	while not (_main.world and _main.is_ready_to_play()):
 		await _wait(0.25)
-	if multiplayer.is_server():
+	if _stress:
+		if multiplayer.is_server():
+			await _stress_host()
+		else:
+			await _stress_client()
+	elif multiplayer.is_server():
 		await _run_host()
 	else:
 		await _run_client()
+
+
+## Friend (netstress): wait for the host's copper ingot, say what we have, leave.
+func _stress_client() -> void:
+	var auth: GameAuthority = _main.authority
+	var me := auth.get_player(auth.local_peer_id())
+	for t in 80:
+		if me.inventory.count_of("copper_ingot") > 0:
+			break
+		await _wait(0.25)
+	await _wait(2.0)  # (a late second gift would show up as a mismatch)
+	var report := {stone = me.inventory.count_of("copper_ingot"), slot = int(_main.player_slots.get(auth.local_peer_id(), -1)),
+		sees_host = _main.players_root.has_node("Dwarf_1")}
+	print("NETSTRESS CLIENT: ", report)
+	_report.rpc_id(1, report)
+	await _wait(1.0)
+	get_tree().quit()
+
+
+## Host (netstress): STRESS_ROUNDS joins and leaves of the same friend.
+func _stress_host() -> void:
+	var auth: GameAuthority = _main.authority
+	var fails: Array[String] = []
+	for round in range(1, STRESS_ROUNDS + 1):
+		print("NETSTRESS round %d: waiting for the friend" % round)
+		while multiplayer.get_peers().is_empty() or auth.get_player(multiplayer.get_peers()[0]) == null:
+			await _wait(0.25)
+		var cid: int = multiplayer.get_peers()[0]
+		var ps := auth.get_player(cid)
+		ps.inventory.add("copper_ingot", 1)
+		_client_report = {}
+		while _client_report.is_empty() and cid in multiplayer.get_peers():
+			await _wait(0.25)
+		var r := _client_report
+		var host_stone := ps.inventory.count_of("copper_ingot")
+		if r.is_empty():
+			fails.append("round %d: the friend left without a report" % round)
+		else:
+			if int(r.stone) != round or host_stone != round:
+				fails.append("round %d: bag not back (copper ingots: friend %d, host %d, should be %d)" % [round, r.stone, host_stone, round])
+			if int(r.slot) != 1 or int(_main.player_slots.get(cid, -1)) != 1:
+				fails.append("round %d: friend slot %s / host %s (should stay 1)" % [round, r.slot, _main.player_slots.get(cid)])
+			if not r.sees_host:
+				fails.append("round %d: friend can't see the host" % round)
+			if not _main.players_root.has_node("Dwarf_%d" % cid):
+				fails.append("round %d: host can't see the friend" % round)
+		while cid in multiplayer.get_peers():
+			await _wait(0.25)
+		await _wait(1.0)
+		if auth.get_player(cid) != null or _main.players_root.has_node("Dwarf_%d" % cid) or _main.player_slots.has(cid):
+			fails.append("round %d: the friend's dwarf/slot stayed after they left" % round)
+		print("NETSTRESS round %d done (%d problems so far) %s" % [round, fails.size(), fails])
+	print("NETSTRESS PASS" if fails.is_empty() else "NETSTRESS FAIL: " + "; ".join(fails))
+	await _wait(1.0)
+	get_tree().quit(0 if fails.is_empty() else 1)
 
 
 func _run_client() -> void:

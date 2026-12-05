@@ -18,6 +18,9 @@ signal host_ready
 
 const DEFAULT_PORT := 24570
 const MAX_FRIENDS := 3  ## plus the host = 4 players
+## F758: a joining friend's game is busy building the cave and can't answer for a while (93-181 s on a busy Mac);
+## ENet's normal 30 s limit dropped them mid-join. A friend who really quits still leaves at once.
+const SILENT_MS := 300000  # shortcut: a friend whose game crashes stays (with a ✕) up to 5 min; upgrade: shorten it once their cave is built
 const STEAM_TEST_APP_ID := 480
 
 var steam: Object = null  ## the GodotSteam singleton, if Steam is running
@@ -42,6 +45,7 @@ func host_direct(port: int = DEFAULT_PORT) -> bool:
 	if err != OK:
 		connection_failed.emit("Couldn't open port %d (error %d). Is another game already hosting?" % [port, err])
 		return false
+	peer.peer_connected.connect(func(id: int): peer.get_peer(id).set_timeout(32, SILENT_MS, SILENT_MS))
 	multiplayer.multiplayer_peer = peer
 	status_changed.emit("Hosting on port %d. Friends join with your IP address." % port)
 	host_ready.emit()
@@ -54,6 +58,7 @@ func join_direct(address: String, port: int = DEFAULT_PORT) -> bool:
 	if err != OK:
 		connection_failed.emit("Couldn't start connecting (error %d)." % err)
 		return false
+	peer.get_peer(1).set_timeout(32, SILENT_MS, SILENT_MS)
 	multiplayer.multiplayer_peer = peer
 	status_changed.emit("Connecting to %s…" % address)
 	return true
