@@ -1400,7 +1400,7 @@ func _build_step(box_id: int, site: Dictionary, chest: Dictionary) -> void:
 		# The Builder's Chest goes away once the building stands (owner, Nov 16); what's left in it drops beside it.
 		for slot in inv.slots:
 			if not slot.is_empty():
-				auth.spawn_drop(slot.id, slot.count, chest.node.global_position + Vector3.UP * 0.6)
+				auth.spawn_drop(slot.id, slot.count, chest.node.global_position + Vector3.UP * 0.6, slot)
 		auth.storage._ev_remove_box.rpc(box_id)
 	elif not first_missing.is_empty():
 		# Everything this step still needs at once, and what the whole building needs (F112).
@@ -1857,7 +1857,7 @@ func _spill_furniture(p: Dictionary) -> void:
 		if box.kind == p.piece and is_instance_valid(box.node) and box.node.global_position.distance_to(p.pos) < 0.3:
 			for s in box.inv.slots:
 				if not s.is_empty():
-					auth.spawn_drop(s.id, s.count, p.pos + Vector3.UP * 0.6)
+					auth.spawn_drop(s.id, s.count, p.pos + Vector3.UP * 0.6, s)  # (a gemmed sword stays gemmed)
 			auth.storage._ev_remove_box.rpc(id)
 			return
 

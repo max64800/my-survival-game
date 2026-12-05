@@ -3230,9 +3230,12 @@ static func ready_spot(st: Station) -> Vector3:
 const FRONT_READY := ["tanning_rack"]
 
 
-func spawn_drop(item_id: String, count: int, pos: Vector3) -> void:
+## `whole`: a slot with its own data (wear, gems, sips), so picking it up gives it back as it was.
+func spawn_drop(item_id: String, count: int, pos: Vector3, whole := {}) -> void:
 	var id := _next_drop_id
 	_next_drop_id += 1
+	if whole.size() > 2:
+		_drop_extra[id] = whole.duplicate(true)
 	var vel := Vector3(randf_range(-1.5, 1.5), randf_range(1.5, 3.0), randf_range(-1.5, 1.5))
 	_ev_spawn_drop.rpc(id, item_id, count, pos, vel)
 
