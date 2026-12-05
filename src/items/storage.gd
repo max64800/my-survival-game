@@ -255,7 +255,7 @@ static func _move_slot(src: Inventory, i: int, dst: Inventory) -> int:
 	s.erase("worn")  # put in a box = taken off (F825)
 	if s.size() > 2:
 		for j in dst.slots.size():
-			if dst.slots[j].is_empty():
+			if dst.slots[j].is_empty() and dst._carry(j):  # never a gear slot or a closed backpack's (hidden) slot
 				dst.slots[j] = s
 				src.slots[i] = {}
 				src.changed.emit()

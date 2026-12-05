@@ -39,6 +39,38 @@ func test_inventory_any_size() -> void:
 	check_eq(inv.add("stone", 12 * full + 100), 100, "12 stacks fit, 100 left over")
 
 
+## Code check (Dec 5): a slot with its own data (a half-full waterskin) never lands in a gear slot or a closed
+## backpack's hidden slots when the bag is full: it stays in the chest.
+func test_full_bag_keeps_special_stacks_in_the_chest() -> void:
+	var bag := Inventory.new(Inventory.PLAYER_SIZE)
+	for i in Inventory.SIZE:
+		bag.slots[i] = {id = "stone", count = 1}
+	var chest := Inventory.new(8)
+	chest.slots[0] = {id = "waterskin_empty", count = 1, sips = 2}
+	check_eq(Storage._move_slot(chest, 0, bag), 0, "nothing moved: the bag is full")
+	check_eq(chest.get_slot(0).get("sips", 0), 2, "the waterskin is still in the chest")
+	check_eq(bag.count_of("waterskin_empty"), 0, "and not hidden in the bag")
+	bag.slots[3] = {}
+	check_eq(Storage._move_slot(chest, 0, bag), 1, "with room it moves")
+	check_eq(bag.get_slot(3).get("sips", 0), 2, "into the open slot, sips kept")
+
+
+## Code check (Dec 5): furniture that breaks spills its things as drops; one with its own data (sips, gems, wear)
+## comes back whole when picked up.
+func test_spilled_slot_keeps_its_data() -> void:
+	await _setup()
+	var id: int = auth._next_drop_id
+	# (a stone with a made-up wear: the extra data rides along whatever the item; stone has no model file to load)
+	auth.spawn_drop("stone", 1, auth._chest(ps), {id = "stone", count = 1, used = 120})
+	check(auth.request_pickup(1, id), "picked up")
+	var used := -1
+	for s in ps.inventory.slots:
+		if s.get("used", -1) == 120:
+			used = 120
+	check_eq(used, 120, "the dropped slot comes back with its own data")
+	_teardown()
+
+
 func test_chest_place_fill_and_empty() -> void:
 	await _setup()
 	ps.inventory.add("chest_small", 1)
