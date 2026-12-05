@@ -592,6 +592,9 @@ func nearest_noticer(m: Monster) -> int:
 			sight = 25.0 if lit else 0.0
 		var running: bool = ps.node is CharacterBody3D and Vector2(ps.node.velocity.x, ps.node.velocity.z).length() > 5.0
 		var hear := Monsters.HEAR_RUN if running else Monsters.HEAR_WALK
+		if ps.node is Dwarf and (ps.node as Dwarf).crouched():  # F735: a crouched dwarf sneaks (seen and heard closer)
+			sight *= Monsters.SNEAK_SIGHT
+			hear *= Monsters.SNEAK_HEAR
 		if m.state == Monster.State.SLEEP:
 			sight = m.rise_near()  # (a pile of bones gets up when you come this close, F462)
 			hear = sight

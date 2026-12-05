@@ -27,6 +27,7 @@ const KEYS := {
 	"blueprints": [KEY_V],
 	"break_piece": [KEY_X],  ## build hammer: break the aimed piece for half its materials (F100)
 	"dodge": [KEY_CTRL],
+	"crouch": [KEY_Z],  ## F735: tap to crouch / stand (owner, Dec 5)
 	"ability_1": [KEY_Q],  ## the 3 active perks you put on Q / T / G in the perk window (owner, Nov 27; F938 moved R to reload);
 	"ability_2": [KEY_T],  ## Q still turns a piece while building (main.gd), Q over a bag slot still drops it (hud.gd)
 	"ability_3": [KEY_G],
@@ -54,7 +55,7 @@ const MOUSE := {
 ## hotbar 1-9 stay fixed. refill_lantern follows stow_lantern: it's the same key, tapped or held.)
 const REMAP := [
 	["move_forward", "walk forward"], ["move_back", "walk back"], ["move_left", "walk left"], ["move_right", "walk right"],
-	["run", "run"], ["jump", "jump"], ["dodge", "dodge roll"], ["dig", "dig, harvest, attack"],
+	["run", "run"], ["jump", "jump"], ["dodge", "dodge roll"], ["crouch", "crouch (tap)"], ["dig", "dig, harvest, attack"],
 	["use", "eat, place, block"], ["heavy_attack", "great weapon block"], ["interact", "use, open, pick up"],
 	["draw_weapon", "draw / put away weapon"], ["reload", "reload crossbow"],
 	["stow_lantern", "lantern (tap: away / out, hold: refill)"], ["toggle_bag", "bag + crafting"],

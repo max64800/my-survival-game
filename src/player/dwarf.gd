@@ -9,6 +9,9 @@ const BODY_LAYER := 8  ## players' bodies (friendly fire bolts can hit them)
 const WALK_SPEED := 3.0  ## (owner, Nov 22: 4 m/s made his short legs spin "like anime"; was 4)
 const LADDER_SPEED := 2.5
 const LADDER_STAMINA := 4.0
+const CROUCH_SPEED := 1.6  ## F735: sneaking, crouched (Z taps it on and off)
+const STAND_HEIGHT := 1.35  ## the body capsule standing
+const CROUCH_HEIGHT := 0.95  ## and crouched: fits under low rock
 const RUN_SPEED := 5.2   ## (was 6.5, same reason)
 const JUMP_SPEED := 5.5         ## about 1.5 m high
 const COYOTE_TIME := 0.15       ## you can still jump this long after walking off an edge
@@ -125,6 +128,10 @@ var _net_yaw := 0.0
 const SIT_HIPS := 0.24  ## how high the seated dwarf's bottom is above his feet' spot (m)
 var _seat: PieceNode = null
 var _net_sitting := false
+var crouching := false  ## F735: crouched now (stays down while low rock is overhead)
+var _want_crouch := false
+var _net_crouching := false
+var _body_shape: CollisionShape3D
 var _net_speed := 0.0  ## a friend's dwarf: how fast it moves on our screen (drives its legs)
 var _sent_look := []  ## what we last told friends we hold / how we stand
 var _look_timer := 0.0
@@ -138,9 +145,10 @@ func _ready() -> void:
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.36
-	cap.height = 1.35
+	cap.height = STAND_HEIGHT
 	shape.shape = cap
-	shape.position = Vector3.UP * 0.675
+	shape.position = Vector3.UP * STAND_HEIGHT * 0.5
+	_body_shape = shape
 	add_child(shape)
 	model = DwarfModel.new()
 	model.tunic = DwarfModel.TUNICS[color_index % DwarfModel.TUNICS.size()]
@@ -343,6 +351,13 @@ func _physics_process(delta: float) -> void:
 	if playing:
 		iv = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		running = Input.is_action_pressed("run") and iv.length() > 0.1
+		if Input.is_action_just_pressed("crouch"):
+			_want_crouch = not _want_crouch
+		if running or Input.is_action_just_pressed("jump"):
+			_want_crouch = false  # (running or jumping stands you up, if there's room)
+	_set_crouch(_want_crouch or (crouching and not _room_to_stand()))
+	if crouching:
+		running = false
 	if bot_move != Vector2.ZERO:
 		iv = bot_move
 	if bot_run and playing and iv.length() > 0.1:
@@ -400,7 +415,7 @@ func _physics_process(delta: float) -> void:
 	# Heavy legs: walk → sprint ramps up over SPRINT_RAMP_TIME, and back down over SPRINT_SLOW_TIME (F775).
 	_sprint_t = minf(1.0, _sprint_t + delta / DwarfFeel.SPRINT_RAMP_TIME) if running else maxf(0.0, _sprint_t - delta / DwarfFeel.SPRINT_SLOW_TIME)
 	var sprint_k := smoothstep(0.0, 1.0, _sprint_t)
-	var top_speed := lerpf(WALK_SPEED, RUN_SPEED * (prog.run_speed_mult() if prog else 1.0) * burst, sprint_k) * fight_mult * (body.ailments.speed_mult() * maxf(0.2, 1.0 + body.buff_total("move_speed")) if body else 1.0) * float(carry.get("speed", 1.0)) * equip_mult
+	var top_speed := lerpf(CROUCH_SPEED if crouching else WALK_SPEED, RUN_SPEED * (prog.run_speed_mult() if prog else 1.0) * burst, sprint_k) * fight_mult * (body.ailments.speed_mult() * maxf(0.2, 1.0 + body.buff_total("move_speed")) if body else 1.0) * float(carry.get("speed", 1.0)) * equip_mult
 	_speed_smooth = move_toward(_speed_smooth, top_speed, SPEED_BLEND * delta)
 	var speed := _speed_smooth
 	if held_left > 0.0:  # (Lampwick's bear jaws hold your leg: MineTraps)
@@ -442,7 +457,7 @@ func _physics_process(delta: float) -> void:
 		bot_jump = false
 	else:
 		_jump_wanted = maxf(0.0, _jump_wanted - delta)
-	if _jump_wanted > 0.0 and _since_floor <= COYOTE_TIME and velocity.y <= 0.5 and not overloaded \
+	if _jump_wanted > 0.0 and _since_floor <= COYOTE_TIME and velocity.y <= 0.5 and not overloaded and not crouching \
 			and (body == null or body.use_stamina(JUMP_STAMINA * (prog.jump_stamina_mult() if prog else 1.0))):
 		velocity.y = JUMP_SPEED * (prog.jump_speed_mult() if prog else 1.0)
 		_jump_elapsed = 0.0
@@ -512,6 +527,7 @@ func _physics_process(delta: float) -> void:
 			model.rotation.y = lerp_angle(model.rotation.y, want, minf(1.0, delta * 12.0))
 
 	_footsteps(delta, Vector2(velocity.x, velocity.z).length())
+	model.set_crouching(crouching, delta)
 	model.set_motion(Vector2(velocity.x, velocity.z).length(), _grounded(), fight != null and fight.dodging(), fight.dodge_expected_duration() if fight else Combat.DODGE_TIME, _jump_air_expected)
 	if playing and Input.is_action_pressed("dig") and not model.swinging and not _holding_hammer() and not fight.weapon_mode() and not fight.is_blocking() and _can_swing():  # (no digging behind a raised guard, F836)
 		var ps_here: GameAuthority.PlayerState = GameAuthority.instance.get_player(peer_id) if GameAuthority.instance else null
@@ -554,6 +570,7 @@ func _process(delta: float) -> void:
 		_net_speed = lerpf(_net_speed, moved / maxf(delta, 0.001), minf(1.0, delta * 8.0))
 		model.set_motion(_net_speed, absf(global_position.y - before.y) < delta * 3.0, false)
 		model.set_sitting(_net_sitting, delta)
+		model.set_crouching(_net_crouching, delta)
 		return
 	_pose_timer -= delta
 	if _pose_timer <= 0.0 and _online():
@@ -1442,6 +1459,7 @@ func sit_on(chair: PieceNode) -> void:
 	if not is_instance_valid(chair) or not is_on_floor():
 		return
 	_seat = chair
+	_want_crouch = false
 	velocity = Vector3.ZERO
 	if _online():
 		_net_sit.rpc(true)
@@ -1472,6 +1490,11 @@ func _sit_step(delta: float) -> void:
 	model.set_sitting(true, delta)
 
 
+## Is this dwarf crouched (F735; a friend's: as their game last told us)? Creatures notice it later.
+func crouched() -> bool:
+	return crouching if is_local else _net_crouching
+
+
 ## Is this dwarf sitting (for the HUD and tests)?
 func sitting() -> bool:
 	return _seat != null
@@ -1480,6 +1503,36 @@ func sitting() -> bool:
 @rpc("authority", "reliable")
 func _net_sit(on: bool) -> void:
 	_net_sitting = on
+
+
+## F735: crouch or stand: the body capsule gets shorter (fits under low rock) and friends see it.
+func _set_crouch(on: bool) -> void:
+	if on == crouching:
+		return
+	crouching = on
+	var h := CROUCH_HEIGHT if on else STAND_HEIGHT
+	(_body_shape.shape as CapsuleShape3D).height = h
+	_body_shape.position = Vector3.UP * h * 0.5
+	if _online():
+		_net_crouch.rpc(on)
+
+
+## Is there room over a crouched dwarf to stand up (no rock or built piece where his standing body would be)?
+func _room_to_stand() -> bool:
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.34
+	cap.height = 0.75  # (only his upper body, 0.6-1.35 m up: a sloping floor or a step underfoot never counts)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = cap
+	q.transform = Transform3D(Basis(), global_position + Vector3.UP * (STAND_HEIGHT - cap.height * 0.5))
+	q.collision_mask = World.TERRAIN_LAYER | PieceNode.PIECE_LAYER
+	q.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+@rpc("authority", "reliable")
+func _net_crouch(on: bool) -> void:
+	_net_crouching = on
 
 
 # ---------------------------------------------------------------- network pose

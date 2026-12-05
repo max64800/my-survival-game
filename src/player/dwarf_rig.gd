@@ -62,7 +62,7 @@ const BEARD_COLOR := Color(0.62, 0.32, 0.14)
 const ANIMS := {
 	idle = "Idle", walk = "Walk", jog = "Jog_Fwd", sprint = "Sprint",
 	air = "Jump", roll = "Roll", hit = "Hit_Chest", knock = "b/Hit_Knockback",
-	dig = "x/Pickaxe_Mine", climb = "x/Ladder_Climb", sit = "Sitting_Idle", chop = "x/Axe_Chop", wake = "b/LayToIdle",
+	dig = "x/Pickaxe_Mine", climb = "x/Ladder_Climb", sit = "Sitting_Idle", crouch = "Crouch_Idle", crouch_walk = "Crouch_Fwd", chop = "x/Axe_Chop", wake = "b/LayToIdle",
 	# Sword: a 2-hit combo (owner, Nov 17: "looks like chopping, maybe a two-hit combo"): a level sweep right to left,
 	# then one left to right (MADE Sword_Forehand / Sword_Backhand); the big overhead chop for a heavy blow. (The pack's Sword_Regular_A/B
 	# swing the blade back through his own body with our grip: owner, Nov 17 "he is stabbing himself".)
@@ -992,6 +992,7 @@ func snap_grip() -> void:
 ## On a ladder: the whole body plays the climbing loop (it fades in and out).
 var _climb := 0.0
 var _sit := 0.0  ## 0 = standing, 1 = seated
+var _crouch := 0.0  ## 0 = standing, 1 = crouched (F735)
 
 
 func set_climbing(on: bool, delta: float) -> void:
@@ -1003,6 +1004,13 @@ func set_climbing(on: bool, delta: float) -> void:
 func set_sitting(on: bool, delta: float) -> void:
 	_sit = move_toward(_sit, 1.0 if on else 0.0, delta * 4.0)
 	tree.set("parameters/sit/blend_amount", _sit)
+
+
+## Crouched (F735): the crouch loops (still / sneaking forward by speed) over the legs below.
+func set_crouching(on: bool, delta: float) -> void:
+	_crouch = move_toward(_crouch, 1.0 if on else 0.0, delta * 6.0)
+	tree.set("parameters/crouch/blend_amount", _crouch)
+	tree.set("parameters/crouch_move/blend_amount", clampf(move_speed / 1.5, 0.0, 1.0))
 
 
 ## A pose held with the upper body while a button is down: "block", "shield", "aim" or "" (none).
@@ -1249,7 +1257,20 @@ func _build_tree(body: Node3D) -> void:
 	climb.animation = ANIMS.climb
 	bt.add_node("climb_anim", climb)
 	bt.add_node("climb", AnimationNodeBlend2.new())
-	bt.connect_node("climb", 0, "air")
+	# Crouching (F735): still or sneaking, by speed, over walking and jumping.
+	var crouch_idle := AnimationNodeAnimation.new()
+	crouch_idle.animation = ANIMS.crouch
+	bt.add_node("crouch_idle", crouch_idle)
+	var crouch_walk := AnimationNodeAnimation.new()
+	crouch_walk.animation = ANIMS.crouch_walk
+	bt.add_node("crouch_walk", crouch_walk)
+	bt.add_node("crouch_move", AnimationNodeBlend2.new())
+	bt.connect_node("crouch_move", 0, "crouch_idle")
+	bt.connect_node("crouch_move", 1, "crouch_walk")
+	bt.add_node("crouch", AnimationNodeBlend2.new())
+	bt.connect_node("crouch", 0, "air")
+	bt.connect_node("crouch", 1, "crouch_move")
+	bt.connect_node("climb", 0, "crouch")
 	bt.connect_node("climb", 1, "climb_anim")
 	# Whole-body one-shots (roll, hit).
 	# Sitting on a chair, stool or bench (Furnish tab, owner Nov 19): the seated loop over everything below it.

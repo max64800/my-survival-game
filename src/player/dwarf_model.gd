@@ -310,6 +310,12 @@ func set_sitting(on: bool, delta: float) -> void:
 		dwarf_rig.set_sitting(on, delta)
 
 
+## Crouched (F735, DwarfRig plays the crouch loops).
+func set_crouching(on: bool, delta: float) -> void:
+	if dwarf_rig:
+		dwarf_rig.set_crouching(on, delta)
+
+
 ## What the dwarf wears (armor, Spore Mask…): item ids. See DwarfRig.set_wear.
 func set_wear(ids: Array) -> void:
 	if dwarf_rig:

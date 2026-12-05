@@ -127,6 +127,34 @@ func test_steps_up_small_ledge() -> void:
 	root.queue_free()
 
 
+## F735 (owner, Nov 22): crouched you fit under low rock, and you stay down until there's room to stand.
+func test_crouch_fits_under_low_rock() -> void:
+	Controls.setup()
+	# A rock slab whose underside is 1.1 m up, from 2 m to 6 m ahead: too low to walk under standing (1.35 m).
+	var root := _room([[Vector3(0, 1.6, -4), Vector3(4, 1.0, 4)]])
+	var dwarf := _dwarf_in(root)
+	for i in 20:
+		await tree.physics_frame
+	await _walk_forward(dwarf, 1.5)
+	check(dwarf.global_position.z > -2.0, "standing, the low rock stops him (z %.2f)" % dwarf.global_position.z)
+	dwarf._want_crouch = true
+	dwarf.bot_move = Vector2(0, -1)
+	for i in 90:
+		await tree.physics_frame
+	check(dwarf.crouching and dwarf.global_position.z < -3.0, "crouched he sneaks in under it (z %.2f)" % dwarf.global_position.z)
+	check(Vector2(dwarf.velocity.x, dwarf.velocity.z).length() < Dwarf.CROUCH_SPEED + 0.1, "crouched he walks slowly")
+	dwarf._want_crouch = false  # (tapping Z again under the rock: no room, he stays down)
+	for i in 10:
+		await tree.physics_frame
+	check(dwarf.crouching, "no room overhead: he stays crouched")
+	for i in 150:
+		await tree.physics_frame
+	dwarf.bot_move = Vector2.ZERO
+	check(dwarf.global_position.z < -6.5 and not dwarf.crouching, "out from under it he stands up (z %.2f)" % dwarf.global_position.z)
+	check(dwarf.global_position.y < 0.3, "he stayed on the floor")
+	root.queue_free()
+
+
 func test_does_not_step_up_tall_wall() -> void:
 	Controls.setup()
 	# A 1.2 m wall 2 m ahead: needs a jump (or digging), not a step.
