@@ -73,7 +73,8 @@ func test_root_pillars() -> void:
 		for p in ps:
 			var mid: Vector3 = (p.top as Vector3).lerp(p.bottom, 0.5)
 			check(not m.is_reserved(mid, 1.0) and not m._in_column(mid, 0.5), "seed %d: a pillar on clear ground" % sd)
-			check((p.top as Vector3).y - (p.bottom as Vector3).y >= 5.0, "seed %d: floor to ceiling" % sd)
+			var tall := RootPillars.SMALL_H.x if p.get("small", false) else 5.0  # (F1143's small trees: 3-5.2 m on purpose)
+			check((p.top as Vector3).y - (p.bottom as Vector3).y >= tall, "seed %d: floor to ceiling" % sd)
 	check(total >= 4, "some big caverns have root pillars (%d in 2 worlds)" % total)
 	CaveMaker.use_layout(was)
 

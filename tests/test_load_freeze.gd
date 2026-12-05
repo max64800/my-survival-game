@@ -30,6 +30,11 @@ func test_planning_on_the_helper_keeps_every_frame_short() -> void:
 	var spots := GlowPlacer.place(World._planned[key])
 	var ms := (Time.get_ticks_usec() - t) / 1000.0
 	check(ms < 300.0, "placing crystals and roots after the helper takes under 0.3 s (took %.0f ms)" % ms)
+	# F1146: the Root Trees too ("growing root pillars" froze ~30 s on the Mac, Dec 5).
+	t = Time.get_ticks_usec()
+	RootPillars.plan(World._planned[key])
+	ms = (Time.get_ticks_usec() - t) / 1000.0
+	check(ms < 300.0, "planning the Root Trees after the helper takes under 0.3 s (took %.0f ms)" % ms)
 	# Exactly the same crystals and roots as planning it all in one go.
 	var fresh := GlowPlacer._place(CaveMaker.new(SEED))
 	check_eq(spots.size(), fresh.size(), "same number of spots")
