@@ -238,3 +238,23 @@ func test_build_menu_always_shows_the_cursor() -> void:
 		check(not Controls.captured(), "opening the build menu shows the cursor (try %d)" % (i + 1))
 	root.queue_free()
 	Controls.robot = was_robot
+
+
+## F769 (research, owner Nov 22): switching material keeps the piece, its turn and its snap points; the mouse wheel
+## flips to the next piece on the same tab (made in this material), and back.
+func test_wheel_picks_the_next_piece_and_material_keeps_the_turn() -> void:
+	var bm := BuildMode.new()
+	tree.root.add_child(bm)
+	bm.choose("wall", "plank_root")
+	bm.rot = 1
+	bm.choose("wall", "cut_stone")
+	check_eq([bm.piece, bm.rot], ["wall", 1], "stone instead of wood: the same wall, the same turn")
+	var a := Pieces.snap("wall", Vector3(3.2, 0, 1.4), Vector3.UP, 0.0, 1)
+	check(a.has("pos"), "snap points come from the piece alone (no material in them)")
+	bm.next_piece(1)
+	check(bm.piece != "wall" and Pieces.LIST[bm.piece].group == "wall", "the wheel picks another wall (%s)" % bm.piece)
+	check(Pieces.allowed(bm.piece, "cut_stone"), "one made in stone")
+	check_eq(bm.family, "cut_stone", "the material stays")
+	bm.next_piece(-1)
+	check_eq(bm.piece, "wall", "wheel back: the wall again")
+	bm.queue_free()

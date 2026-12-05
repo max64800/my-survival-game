@@ -3,7 +3,8 @@ extends Node3D
 ## Build mode: active while the Build Hammer is in your hand.
 ##   Left click  = place the piece (the ghost shows where; green = OK, red = not allowed)
 ##   Right click = take down the piece you aim at (you get everything back)
-##   Q / E = turn left / right (walking never turns it: owner, Nov 19) · Shift + mouse wheel (or PageUp / PageDown) = lift up / down · B = choose piece and material
+##   Q / E = turn left / right (walking never turns it: owner, Nov 19) · Mouse wheel = next / previous piece (F769) · Shift + mouse wheel (or PageUp / PageDown) = lift up / down
+##   B = choose piece and material. Switching material keeps the piece, its turn and its snap points.
 
 signal changed  ## piece/material/rotation changed (the HUD shows it)
 signal message(text: String)  ## something to tell the player (blueprint saved, etc.)
@@ -56,6 +57,22 @@ func choose(p_piece: String, p_family: String) -> void:
 	family = p_family if Pieces.allowed(p_piece, p_family) else Pieces.LIST[p_piece].get("families", [p_family])[0]
 	_ghost.rebuild(piece, family)
 	changed.emit()
+
+
+## F769: the mouse wheel flips to the next (dir 1) or previous (-1) piece on the same B-menu tab; on the building
+## tabs only pieces made in this material. The turn stays (choose keeps it).
+func next_piece(dir: int) -> void:
+	var group: String = Pieces.LIST[piece].get("group", "")
+	var t := BuildMenu.tab_of(group)
+	if t == "":
+		return
+	var list := BuildMenu.tab_pieces(t, group)
+	if t in BuildMenu.MATERIAL_TABS:
+		list = list.filter(func(id: String) -> bool: return Pieces.allowed(id, family))
+	var i := list.find(piece)
+	if list.size() < 2 or i < 0:
+		return
+	choose(list[posmod(i + dir, list.size())], family)
 
 
 var dev_place := false  ## this blueprint came from the dev menu (P)
@@ -353,6 +370,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Shift + mouse wheel: raise / lower the piece half a metre (F97). Page Up / Down still work.
 		lift += 0.5 if wheel.button_index == MOUSE_BUTTON_WHEEL_UP else -0.5
 		changed.emit()
+		get_viewport().set_input_as_handled()
+		return
+	if wheel and wheel.pressed and wheel.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		next_piece(-1 if wheel.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("dig") and not target.is_empty():

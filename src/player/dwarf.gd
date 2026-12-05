@@ -268,8 +268,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			fight.message.emit("No weapon or shield equipped. Right-click one in your bag (Tab).", Color.WHITE)
 		else:
 			auth.ask_draw_weapon(not ps.weapon_drawn)
-	# Mouse wheel: camera closer / farther (feedback F18). Shift + wheel lifts a building piece instead (F97).
-	var lifting := event is InputEventMouseButton and (event as InputEventMouseButton).shift_pressed and build_lifts()
+	# Mouse wheel: camera closer / farther (feedback F18). With the Build Hammer the wheel is the builder's: it picks the
+	# next piece (F769), Shift + wheel lifts it (F97).
+	var lifting := event is InputEventMouseButton and build_lifts()
 	if event.is_action_pressed("zoom_in") and not lifting:
 		_zoom = maxf(ZOOM_MIN, _zoom - ZOOM_STEP)
 	if event.is_action_pressed("zoom_out") and not lifting:
