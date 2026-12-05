@@ -15,9 +15,18 @@ func test_no_landing_between_stacked_stairs() -> void:
 				if a.id == "stairs" and c.id == "stairs" and a.rot == c.rot:
 					var l := _local(a, c.pos)
 					if absf(l.x) < 0.1 and l.z < -1.9 and l.z > -6.1 and l.y > 1.9 and l.y < 2.6 \
-							and not (absf(l.z + 2.0) < 0.05 and absf(l.y - 2.0) < 0.05):
+							and not (absf(l.z + 2.0) < 0.05 and absf(l.y - 2.0) < 0.05) \
+							and not _storey_floor_between(bp, a, c):
 						bad.append("%s -> %s" % [a.pos, c.pos])
 		check(bad.is_empty(), "%s: stacked stairs go straight on, no landing between %s" % [id, bad])
+
+
+## F1134 (owner, Dec 5: "keep it"): two storeys, each one stair tall, with the upper storey's floor walked across
+## between the flights (Pillar Spiral's brick house) are two stairs, not a landing.
+func _storey_floor_between(bp: Blueprint, a: Dictionary, c: Dictionary) -> bool:
+	var foot: Vector3 = c.pos - Basis(Vector3.UP, Pieces.yaw_of(c.rot)) * Vector3(0, 0, -2)  # (where the upper flight starts)
+	return bp.pieces.any(func(q): return q.id == "floor" and absf(q.pos.y - c.pos.y) <= 0.6 \
+		and Vector2(q.pos.x - foot.x, q.pos.z - foot.z).length() < 1.1)
 
 
 ## Every straight-on pair: nothing between or under them but the side walls, and both sides closed.
