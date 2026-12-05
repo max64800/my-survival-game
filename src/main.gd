@@ -969,10 +969,12 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 		authority.add_child(RuinCliffGalleries.new(authority))
 	if authority.is_host() and authority.world_state.has("pillar_spiral"):
 		authority.add_child(RuinPillarSpiral.new(authority))
-	# F748 part 2 (owner, Nov 29): a new world's ruins and tower are built behind the loading screen, so nothing pops
-	# in after you spawn. Older worlds: their ruins still build when someone comes near (owner: new worlds only).
-	if fresh and authority.is_host() and not dungeon_test and not OS.get_cmdline_user_args().has("noruinload"):
+	# F748 part 2 + F309 (owner, Nov 29 / Dec 5): the ruins near you are built behind the loading screen, the rest while
+	# you play (nearest first, faster when someone heads for one), so you never see one appear. Any world with unbuilt
+	# ruins (older saves too, owner Dec 5).
+	if authority.is_host() and not dungeon_test and not OS.get_cmdline_user_args().has("noruinload"):
 		_ruin_preload = RuinPreload.new(authority)
+		_ruin_preload.players = players_root
 		authority.add_child(_ruin_preload)
 	if _jungle_kit:
 		# Test kit: what you'd have after beating Orrumhal and Brask.
@@ -1252,6 +1254,10 @@ func _process(delta: float) -> void:
 		if _autosave <= 0.0 and not get_tree().has_group(RuinTower.BUILDING_GROUP):
 			_autosave = 300.0  # every 5 minutes (spec 5.11)
 			save_now("Autosaved")
+	if _ready_to_play and _ruin_preload and _ruin_preload.done and OS.get_cmdline_user_args().has("ruinstime"):
+		print("RUINSTIME %.1f s" % (Time.get_ticks_msec() / 1000.0))  # F309: every ruin stands (dev runs only)
+		get_tree().quit()
+		return
 	if world == null or _ready_to_play:
 		return
 	if not is_instance_valid(dwarf):
@@ -1265,14 +1271,11 @@ func _process(delta: float) -> void:
 			rings_ready += 1
 	var ready_part := rings_ready / 5.0
 	if _ruin_preload:
-		ready_part = (ready_part + _ruin_preload.progress()) * 0.5  # (F748: and how many ruins stand)
+		ready_part = (ready_part + _ruin_preload.progress()) * 0.5  # (F748: and how many of the near ruins stand)
 	hud.set_loading_progress(0.15 + 0.85 * ready_part)
-	if _ruin_preload:
-		if not _ruin_preload.done:
-			FreezeWatch.doing = "building the ruins"
-			return
-		_ruin_preload.queue_free()
-		_ruin_preload = null
+	if _ruin_preload and not _ruin_preload.nearby_done():
+		FreezeWatch.doing = "building the ruins"
+		return  # (F309: only the ones near you; the rest are built while you play)
 	if world.terrain.is_area_meshed(area) and (dungeon_test or ((cave_life == null or cave_life.is_built()) and (_clutter == null or _clutter.is_built()))):
 		# F748: still behind the loading screen, every different look is drawn once in each kind of light, so the
 		# graphics card never stops to make one during play (`nowarm`: skip it, to compare).
@@ -1289,10 +1292,14 @@ func _process(delta: float) -> void:
 			_look_warmup = null
 		_ready_to_play = true
 		print("[%s] ready to play" % Time.get_time_string_from_system())
+		if _ruin_preload:
+			_ruin_preload.playing = true  # (F309: the rest of the ruins now build gently while you play)
+			print("RUIN_PRELOAD %d ruins left to build while you play" % _ruin_preload.left())
 		if OS.get_cmdline_user_args().has("loadtime"):  # F309: time a load, then close (dev runs only)
 			print("LOADTIME %.1f s" % (Time.get_ticks_msec() / 1000.0))
-			get_tree().quit()
-			return
+			if not OS.get_cmdline_user_args().has("ruinstime"):  # (ruinstime: stay until every ruin stands)
+				get_tree().quit()
+				return
 		# F417: a 1.4 s hitch lands right here in many sessions. Each piece is timed, and the first 3 s of play get
 		# their own name in the watch log, so the next session says which part is slow.
 		var t := Time.get_ticks_usec()

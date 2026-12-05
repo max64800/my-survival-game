@@ -673,6 +673,9 @@ func _spot_cache_key() -> String:
 	var h := HashingContext.new()
 	h.start(HashingContext.HASH_MD5)
 	var code := 0
+	if OS.get_cmdline_user_args().has("samespots"):  # F309: test runs keep the spots while the code changes (dev only)
+		files.clear()
+		code = 1
 	for f in files:
 		var b := FileAccess.get_file_as_bytes(f)
 		if f.ends_with(".gd"):

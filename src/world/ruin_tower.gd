@@ -177,16 +177,21 @@ var _carve_sorted := false
 ## F417 (Nov 28): digs the room one 16 m patch of rock a frame (the rock rebuilds its shape in patches like that):
 ## 30 balls a frame made the same few patches rebuild over and over, 7-9 FPS for 20 s. Pops the next patch's balls
 ## off `list` (put in patch order by sort_patches first), skips the ones already in the air, and digs them all at once.
+## F309: while you play, at most `carve_cap` balls a step (RuinPreload sets it): a whole patch (up to 1,800 balls)
+## took 110-240 ms, a stutter in play. 0 = the whole patch (behind the loading screen).
 static func carve_patch(authority: GameAuthority, list: Array, radius: float) -> void:
 	if list.is_empty():
 		return
 	var patch := _patch_of(list.back())
 	var balls := PackedVector3Array()
-	while not list.is_empty() and _patch_of(list.back()) == patch:
+	while not list.is_empty() and _patch_of(list.back()) == patch and (carve_cap <= 0 or balls.size() < carve_cap):
 		var c: Vector3 = list.pop_back()
 		if authority.world.sdf_at(c) < radius:
 			balls.append(c)
 	authority.host_world_digs(balls, radius)
+
+
+static var carve_cap := 0  ## F309: most balls one carve_patch digs (0 = the whole patch)
 
 
 ## F1123 (owner, Dec 2: "the rock cut round the ruins is too square and too neatly cut"): the balls that dig a ruin's
