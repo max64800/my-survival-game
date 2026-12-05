@@ -270,3 +270,23 @@ func test_one_handed_swings_hold_and_hit_in_front() -> void:
 				await frames(1)
 			check(rig.one_weight < 0.01, "%s %s: back to his own arms after the swing" % [item, move])
 	m.queue_free()
+
+
+## F786: swings with rhythm: the blow still lands at HIT_AT; a slow wind-up, a fast strike, a calm recovery.
+func test_swings_have_rhythm() -> void:
+	var hit := 0.8
+	var length := 2.0
+	var at := DwarfOneSwing.HIT_AT
+	var rt := func(t: float) -> float: return DwarfGreatSwing.rhythm_time(hit, length, t, at)
+	check(is_equal_approx(rt.call(0.0), 0.0) and is_equal_approx(rt.call(at), hit) and is_equal_approx(rt.call(1.0), length),
+		"the swing still starts, strikes and ends at the same moments")
+	var last := -1.0
+	for i in 101:
+		var s: float = rt.call(i / 100.0)
+		check(s >= last, "time in the clip never runs backwards (%d%%)" % i)
+		last = s
+	check(rt.call(at * 0.5) < hit * 0.3, "the first half of the wind-up is slow")
+	var near := 0.02
+	var strike_speed := (hit - float(rt.call(at - near))) / near
+	check(strike_speed > 1.8 * hit / at, "the strike plays much faster than an even swing")
+	check(length - float(rt.call(1.0 - (1.0 - at) * 0.5)) < (length - hit) * 0.45, "the recovery settles calmly at the end")

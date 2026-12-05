@@ -592,6 +592,7 @@ static func _prefetch(sd: int, layout: int) -> void:
 	var maker: CaveMaker = World._planned[key]
 	var spots := GlowPlacer.place(maker)
 	CaveLife.prefetched[key] = CaveLife.cached_plan(maker, spots)
+	RootPillars.plan(maker)  # F1146: remembered for start_game (it froze the loading screen ~30 s on the Mac)
 
 
 ## A brand-new world: its own save file and name (F87).
