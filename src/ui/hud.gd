@@ -474,8 +474,10 @@ func _build() -> void:
 	root.add_child(learned_cards)
 	_toast = _label(root, 20)
 	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_toast.position += Vector2(-250, 80)
+	# Under the goal line ("Next: ..." at GoalLine.TOP_GAP): owner's screenshot (Dec 5) had the two on top of each other.
+	_toast.position += Vector2(-250, GoalLine.TOP_GAP + 36.0 + (34.0 if ClaudeTest.active() else 0.0))
 	_toast.custom_minimum_size = Vector2(500, 0)
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	compass = Compass.new()  # the compass strip at the top (F970 part 3)
 	compass.hud = self

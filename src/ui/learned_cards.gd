@@ -7,6 +7,7 @@ extends VBoxContainer
 const STAY := 6.0  ## seconds on screen
 const MAX_CARDS := 4
 const ICON := 64.0
+const WIDE := 300.0  ## the words wrap at this width (a long quest line stays in its card)
 
 
 func _ready() -> void:
@@ -53,9 +54,16 @@ func show_card(title: String, what: String, icon: Texture2D, hint: String) -> Co
 	var t := UiKit.label(words, title, 14, UiKit.AMBER)
 	t.add_theme_font_override("font", UiKit.heading_font())
 	t.name = "Title"
-	UiKit.label(words, what, 20, UiKit.TEXT).name = "What"
+	var w := WIDE - (0.0 if icon == null else ICON + 12.0)  # (owner's screenshot, Dec 5: the quest line ran across the whole screen)
+	var what_l := UiKit.label(words, what, 20, UiKit.TEXT)
+	what_l.name = "What"
+	what_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	what_l.custom_minimum_size.x = w
 	if hint != "":
-		UiKit.label(words, hint, 13, UiKit.DIM).name = "Hint"
+		var hint_l := UiKit.label(words, hint, 13, UiKit.DIM)
+		hint_l.name = "Hint"
+		hint_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint_l.custom_minimum_size.x = w
 	add_child(card)
 	# Slide in from the left, stay, fade out.
 	card.modulate.a = 0.0
