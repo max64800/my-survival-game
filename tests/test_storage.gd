@@ -407,3 +407,23 @@ func test_dev_item_menu_gives_items() -> void:
 		check_eq(ps.inventory.count_of("bolt_stone"), n0 + 1, "a click gives one")
 	menu.queue_free()
 	_teardown()
+
+
+## F1148 (owner OK'd Dec 5): gear you wear that can't go into the chest (no room) stays worn.
+func test_a_failed_move_keeps_gear_worn() -> void:
+	await _setup()
+	var st := auth.storage
+	var id := st.create_box("chest_small", player.global_position + Vector3(1.5, 0, 0), 0.0)
+	var b0 := Inventory.HOTBAR_SIZE + 3
+	var full := Items.stack_size("stone")
+	st.get_box(id).inv.slots[0] = {id = "stone", count = full}
+	ps.inventory.slots[b0] = {id = "stone", count = 1, worn = true}
+	check(not st.request_place(1, id, false, b0, true, 0), "a full stack takes nothing")
+	check(ps.inventory.slots[b0].get("worn", false), "so it is still worn")
+	var bag := Inventory.new(Inventory.PLAYER_SIZE)
+	var chest := Inventory.new(1)
+	chest.slots[0] = {id = "stone", count = 1}
+	bag.slots[0] = {id = "copper_ore", count = 1, worn = true, wear = 3}
+	check_eq(Storage._move_slot(bag, 0, chest), 0, "a full chest takes nothing")
+	check(bag.get_slot(0).get("worn", false), "still worn there too")
+	_teardown()

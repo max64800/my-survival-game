@@ -216,6 +216,8 @@ func request_place(peer_id: int, box_id: int, from_box: bool, from_i: int, to_bo
 		return false
 	if src == ps.inventory and Inventory.is_equip_index(from_i) or dst == ps.inventory and Inventory.is_equip_index(to_i):
 		return false  # (gear slots: dress from the bag, not straight from a chest)
+	var worn_a: Variant = a.get("worn")
+	var worn_b: Variant = b.get("worn")
 	if to_box:
 		a.erase("worn")  # put in a box = taken off (F825)
 	if from_box:
@@ -224,6 +226,8 @@ func request_place(peer_id: int, box_id: int, from_box: bool, from_i: int, to_bo
 		var room := Items.stack_size(a.id) - int(b.count)
 		var n := mini(room, int(a.count))
 		if n <= 0:
+			if worn_a != null: a.worn = worn_a  # F1148: nothing moved, so it stays worn
+			if worn_b != null: b.worn = worn_b
 			return false
 		b.count = int(b.count) + n
 		a.count = int(a.count) - n
@@ -252,6 +256,7 @@ static func _move_slot(src: Inventory, i: int, dst: Inventory) -> int:
 	var s := src.get_slot(i)
 	if s.is_empty():
 		return 0
+	var worn: Variant = s.get("worn")
 	s.erase("worn")  # put in a box = taken off (F825)
 	if s.size() > 2:
 		for j in dst.slots.size():
@@ -261,8 +266,11 @@ static func _move_slot(src: Inventory, i: int, dst: Inventory) -> int:
 				src.changed.emit()
 				dst.changed.emit()
 				return s.count
+		if worn != null: s.worn = worn  # F1148: no room, so it stays worn
 		return 0
 	var moved: int = s.count - dst.add(s.id, s.count)
+	if moved <= 0 and worn != null:
+		s.worn = worn  # F1148
 	if moved > 0:
 		s.count -= moved
 		if s.count <= 0:
