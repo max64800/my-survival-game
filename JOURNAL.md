@@ -21254,3 +21254,16 @@ a 3D page with three ideas: a grotto, a spring and a ledge, each cut into a tunn
 **What we did:** the rune shrine chat had paused with one fix not yet tested (a ledge shrine on seed 7 had a 0.61 m step where the tunnel slopes; the ledge now measures its floor at the foot of its stairs). Ran `test_carved_shrines` on the Mac: all 3 checks pass. F1122 marked built, waiting for the owner's play test.
 
 **Hurdles:** the shrine check is slow (about 9 minutes, it grows whole worlds). Another chat was running Godot tests at the same time, so the full quick suite was not run here to keep the Mac free; it should run on the PC or at the next quiet moment.
+
+
+## 2026-12-05: F1144, two creature checks fixed (creature checks chat)
+- Statue check: the Gearmaster and Smeltwarden are mini-bosses with 3 statue hits on purpose; the check only knew
+  bats (1), bosses (5) and everyone else (2). It now expects 3 for mini-bosses.
+- Bat ceiling check: the note guessed the real-bat rebuild (F1119), but that only changed the look. A temporary
+  print of each scrape frame showed the truth: right after a dive the bat flew on into rock sloping lower ahead and
+  ground against it for 4-6 frames; a few more scrapes were during the dive itself, its line running along rock.
+- Fix: flying on after a dive, a bump ends the fly-on (back to circling); in a dive, a bump bends the line off the
+  rock. 8 scrape frames -> 1; all 14 bat checks pass.
+- Mistake: my first try (also measuring the rock a little ahead) changed nothing; reverted.
+- Hurdle: `git checkout` to undo it was blocked (other chats share this folder with unsaved work), so it was undone
+  by hand. Tests were slow (one run took 40 min) because 3 chats ran Godot at once on the Mac.
