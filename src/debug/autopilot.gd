@@ -45,7 +45,7 @@ func _shot(name: String) -> void:
 func _run() -> void:
 	var t0 := Time.get_ticks_msec()
 	var waited := 0.0
-	while not _main.is_ready_to_play() and waited < 90.0:
+	while not _main.is_ready_to_play() and waited < 300.0:  # (a busy Mac loads for minutes)
 		await _wait(0.25)
 		waited += 0.25
 	_report.append("load time: %.1f s (ready=%s)" % [(Time.get_ticks_msec() - t0) / 1000.0, _main.is_ready_to_play()])
@@ -231,8 +231,24 @@ func _run() -> void:
 		var at: Vector3 = _main.world.maker.find_floor(ahead.x + k[1].x, ahead.z + k[1].z, dwarf.global_position.y + 2.0)
 		mm._ev_spawn(mm._next_uid, k[0], at + Vector3.UP * 0.3, k[2], 99)
 	dwarf._pitch = -0.2
+	ps.vitals.god = true  # (Dec 5: the pack's spit killed the robot in 1.5 s, so its swings hit air back home: "0 HP")
 	await _wait(1.5)
 	await _shot("16_monsters")
+	# Dec 5: the pack knocked the robot down for its first four swings, and a menu in step 4 had let go of the
+	# (pretend) mouse, so the game took the clicks for menu clicks: 0 HP. Hold the pack still, stand up, face the
+	# nearest one, grab the mouse again.
+	mm.set_physics_process(false)
+	Controls.set_captured(true)
+	while dwarf.fight.stun_phase != "" or dwarf.fight.stagger > 0.0:
+		await _wait(0.1)
+	var near: Monster = null
+	for m: Monster in mm.monsters.values():
+		if near == null or m.global_position.distance_to(dwarf.global_position) < near.global_position.distance_to(dwarf.global_position):
+			near = m
+	if near:
+		var d := near.global_position - dwarf.global_position
+		dwarf._yaw = atan2(-d.x, -d.z)
+		dwarf.model.rotation.y = dwarf._yaw
 	var hp_before := 0.0
 	for m: Monster in mm.monsters.values():
 		hp_before += m.hp
@@ -249,6 +265,8 @@ func _run() -> void:
 		hp_before - hp_after, mm.monsters.size(), ps.vitals.health, ps.progress.skill_xp.sword])
 	for m: Monster in mm.monsters.values():
 		mm._ev_remove(m.uid)
+	ps.vitals.god = false
+	mm.set_physics_process(true)
 	ps.vitals.health = ps.vitals.max_health()
 	auth.request_select_slot(auth.local_peer_id(), 0)
 	# Step 6: visit the special places.
@@ -445,3 +463,4 @@ func _hut_pos(origin: Vector3, step: Array) -> Vector3:
 	var floor_y: float = _main.world.maker.find_floor(pos.x, pos.z, origin.y + 2.0).y
 	pos.y = floor_y + step[2].y if step[0] != "floor" else floor_y
 	return pos
+
