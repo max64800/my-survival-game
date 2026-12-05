@@ -59,7 +59,7 @@ var auth: GameAuthority
 
 
 ## A test world with the outpost built (like the first time someone walks up to it). Returns its Rebuilding Chest.
-func _build_outpost() -> int:
+func _build_outpost(load_rock := false) -> int:
 	_setup()
 	auth = GameAuthority.new()
 	auth.world = world
@@ -78,7 +78,21 @@ func _build_outpost() -> int:
 	var job := RuinOutpost.new(auth)
 	auth.add_child(job)
 	await tree.process_frame
-	job._state = "carve"  # (no camera in the test world to load rock around)
+	# Load the rock in front of the gate (the test world has no camera): the chest looks for floor there.
+	if load_rock:
+		var gate := job.origin + Basis(Vector3.UP, job.turn * PI / 2.0) * Vector3(0, 0, 17)
+		var eye := Node3D.new()
+		root.add_child(eye)
+		eye.global_position = gate
+		var viewer := VoxelViewer.new()
+		viewer.view_distance = 48
+		viewer.requires_visuals = false
+		eye.add_child(viewer)
+		for i in 4000:
+			if world.is_ready_at(gate, 12.0):
+				break
+			await tree.process_frame
+	job._state = "carve"  # (no meshes in the test world: carve now)
 	for i in 3000:
 		if not is_instance_valid(job) or job._state == "done":
 			break
@@ -180,7 +194,7 @@ func _count(id: String) -> int:
 
 
 func test_rebuild_the_outpost_in_wood() -> void:
-	var box: int = await _build_outpost()
+	var box: int = await _build_outpost(true)
 	check(auth.storage.boxes.has(box) and auth.storage.boxes[box].kind == "rebuild", "the outpost has a Rebuilding Chest")
 	if not auth.storage.boxes.has(box):
 		world.get_parent().queue_free()

@@ -416,7 +416,10 @@ func _add_rebuild_chest(basis: Basis) -> void:
 	var pick := Vector3.INF
 	for o: Vector2 in _chest_spots(rad):
 		var p: Vector3 = origin + basis * Vector3(o.x, ground_y, o.y)
-		p.y = auth.world.maker.find_floor(p.x, p.z, p.y + 2.5).y
+		var y := p.y + 2.5  # the real (dug) rock: the planned cave is solid where a ruin was dug into rock
+		while y > p.y - 2.5 and auth.world.sdf_at(Vector3(p.x, y, p.z)) > 0.0:
+			y -= 0.25
+		p.y = y + 0.25
 		if absf(p.y - origin.y - ground_y) > 1.5:
 			continue  # a drop or a ledge: not by the door
 		if auth.world.sdf_at(p + Vector3.UP * 0.6) > 0.45 and auth.world.sdf_at(p + Vector3.UP * 1.4) > 0.45:
