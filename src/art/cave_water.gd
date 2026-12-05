@@ -13,6 +13,8 @@ const FILL_REACH := 0.8  ## how far past a pool's edge you can still dip a water
 const FALL_POOL_R := 1.0  ## a waterfall's pool, for filling
 
 static var instance: CaveWater
+static var _memo := {}  ## F1146: worked out on the loading helper, so start_game only reads it
+static var _memo_lock := Mutex.new()
 ## Every pool you can fill a waterskin at (F401, owner Nov 20): [{pos, r}] (puddles and the waterfalls' pools).
 var waters: Array[Dictionary] = []
 
@@ -35,10 +37,28 @@ func water_near(point: Vector3) -> bool:
 	return false
 
 
+## Falls, puddles and mist for this cave, remembered (the loading helper works them out first: F1146, ~7 s on the Mac).
+static func plan(maker: CaveMaker, spots: Array[Dictionary]) -> Dictionary:
+	var key := "%d/%d/%d/%d" % [maker.get_instance_id(), maker.seed, maker.made_layout, spots.size()]
+	_memo_lock.lock()
+	var had: Variant = _memo.get(key)
+	_memo_lock.unlock()
+	if had != null:
+		return (had as Dictionary).duplicate(true)
+	var made := {falls = plan_falls(maker), puddles = plan_puddles(maker, spots), mist = plan_mist(maker)}
+	_memo_lock.lock()
+	if _memo.size() > 4:
+		_memo.clear()
+	_memo[key] = made
+	_memo_lock.unlock()
+	return made.duplicate(true)
+
+
 func build(maker: CaveMaker, spots: Array[Dictionary]) -> void:
 	var shader: Shader = load("res://src/art/water.gdshader")
-	var falls := plan_falls(maker)
-	var puddles := plan_puddles(maker, spots)
+	var plans := plan(maker, spots)
+	var falls: Array = plans.falls
+	var puddles: Array = plans.puddles
 	var fall_shader: Shader = load("res://src/art/waterfall.gdshader")
 	for f in falls:
 		_make_fall(f, fall_shader)
@@ -61,7 +81,7 @@ func build(maker: CaveMaker, spots: Array[Dictionary]) -> void:
 		mi.visibility_range_end = 45.0
 		add_child(mi)
 		mi.global_position = p.pos
-	for m in plan_mist(maker):
+	for m: Dictionary in plans.mist:
 		var fog := FogVolume.new()
 		fog.size = m.size
 		fog.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID

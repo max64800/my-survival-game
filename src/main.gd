@@ -592,6 +592,7 @@ static func _prefetch(sd: int, layout: int) -> void:
 	var maker: CaveMaker = World._planned[key]
 	var spots := GlowPlacer.place(maker)
 	CaveLife.prefetched[key] = CaveLife.cached_plan(maker, spots)
+	CaveWater.plan(maker, spots)  # F1146: puddles and mist too (~7 s on the Mac)
 	RootPillars.plan(maker)  # F1146: remembered for start_game (it froze the loading screen ~30 s on the Mac)
 
 
@@ -781,10 +782,12 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	music.waiting = true  # F877: no music until you are in the world
 	add_child(music)
 	authority.add_child(RuinJunk.new(authority))  # the ruins' junk, on every computer (owner, Nov 20)
+	FreezeWatch.doing = "setting up: mineshafts"
 	var mines := MineshaftField.new()  # the old mineshafts' timber, junk and ladder shafts (F983)
 	mines.name = "Mineshafts"
 	add_child(mines)
 	if not dungeon_test: mines.build(world.maker, authority)
+	FreezeWatch.doing = "setting up: landmarks and wayposts"
 	var beacons := Landmarks.new()  # the landmark beacons beside the old path (F970)
 	beacons.name = "Landmarks"
 	add_child(beacons)
@@ -797,6 +800,7 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	# plans their spots so nothing else in a world moves; they're just never built.)
 	beacons.set_found(authority.world_state.get("found", []))
 
+	FreezeWatch.doing = "setting up: your dwarf"
 	players_root = Node3D.new()
 	players_root.name = "Players"
 	cave_life.walkers = players_root  # grass and ferns lean away from every dwarf
@@ -823,6 +827,7 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	authority.monsters.enabled = (_monsters or dungeon_test) and ruin_test == ""  # (a ruin test world: no beetles)
 	authority.builder.instant_ruins = not RuinTests.of_layout(world.maker.made_layout).is_empty()  # (never a real world)
 	authority.monsters.dungeon_only = dungeon_test  # (the dungeon test: only the dungeon's own creatures)
+	FreezeWatch.doing = "setting up: the save and chests"
 	if not snap.is_empty():
 		authority.load_snapshot(snap)
 	elif not save.is_empty():
