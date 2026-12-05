@@ -21239,3 +21239,11 @@ a 3D page with three ideas: a grotto, a spring and a ledge, each cut into a tunn
 - The ruin test run after the chest fix also showed these failures (each also fails without the fix, or has nothing to do with it):
   test_ruin_tower "chest stands in open air" (fails without the fix too), test_ruin_junk (Pillar Spiral washbasin
   not on a floor), test_ruin_spire "same spot every time", test_tower_rebuild_play 190 ms step (busy Mac).
+
+
+## 2026-12-05: F1134 Pillar Spiral stairs check (owner picked "keep it")
+- `test_stacked_stairs` called the brick house's two stairs (one per storey, a 2 m floor walked across between)
+  a landing. Now a real storey floor between the flights is allowed (`_storey_floor_between`).
+- Hurdle: the first try only looked for a floor within 0.3 m of the upper stair's height. The floor between sits
+  0.5 m lower (16.5 vs 17.0), so the check found nothing and still failed. Listing the pieces round the stairs
+  showed the real heights; the limit is now 0.6 m. Both checks pass.
