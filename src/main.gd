@@ -575,8 +575,11 @@ func _with_loading(job: Callable, seed_hint := 0, layout_hint := 0) -> void:
 		while th.is_alive():  # (the bar creeps on its own meanwhile)
 			await get_tree().process_frame
 		th.wait_to_finish()
+		FreezeWatch.doing = "readying the dungeons' looks (screen moves)"
+		await _warm_held_models()
 	job.call()
 	held_models.clear()
+	held_names.clear()
 	layer.queue_free()
 
 
@@ -619,12 +622,27 @@ static func _prefetch(sd: int, layout: int) -> void:
 		var path := "res://assets/models/" + String(m)
 		if ResourceLoader.exists(path):
 			held_models.append(load(path))
-			DungeonBuild.warm_look(String(m), held_models[-1] as PackedScene)
+			held_names.append(String(m))  # (their see-through copies are made by the main thread: _warm_held_models)
 	took.call("dungeon and mineshaft models")
 
 
 ## F1146: models _prefetch read ahead, kept loaded until the game is built (then the built nodes hold what they use).
 static var held_models: Array[Resource] = []
+static var held_names: Array[String] = []
+
+
+## F1146 (owner, Dec 5: "the longest loading ever, more than 5 min"): the held models' see-through copies, made here on
+## the main thread a few at a time, so the loading screen keeps moving. On the helper each copy waited for the next
+## frame to ask the graphics card (hundreds of them: 345 s at 60 fps); here it doesn't wait.
+func _warm_held_models() -> void:
+	var start := Time.get_ticks_msec()
+	var t0 := start
+	for i in held_models.size():
+		DungeonBuild.warm_look(held_names[i], held_models[i] as PackedScene)
+		if Time.get_ticks_msec() - t0 > 30:
+			await get_tree().process_frame
+			t0 = Time.get_ticks_msec()
+	print("PLAN dungeon and mineshaft model looks (main thread, a few a frame): %.1f s" % ((Time.get_ticks_msec() - start) / 1000.0))
 
 
 ## A brand-new world: its own save file and name (F87).

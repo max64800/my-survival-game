@@ -48,6 +48,14 @@ func test_planning_on_the_helper_keeps_every_frame_short() -> void:
 	var held: Array = main_script.held_models
 	check(held.any(func(r: Resource) -> bool: return r.resource_path.ends_with(MineshaftField.COLLAR)), "the helper read the models ahead (%d held)" % held.size())
 	held.clear()
+	main_script.held_names.clear()
+	# F1146 (owner, Dec 5: "the longest loading ever"): the helper only reads them. Making their see-through copies
+	# there waited a frame for the graphics card each time (345 s at 60 fps); the main thread makes them instead.
+	var src := FileAccess.get_file_as_string("res://src/main.gd")
+	var helper := src.substr(src.find("static func _prefetch("), 3000)
+	helper = helper.substr(0, helper.find("
+static var held_models"))
+	check(not helper.contains("warm_look"), "the loading helper never asks the graphics card for model copies")
 	# Exactly the same crystals and roots as planning it all in one go.
 	var fresh := GlowPlacer._place(CaveMaker.new(SEED))
 	check_eq(spots.size(), fresh.size(), "same number of spots")
