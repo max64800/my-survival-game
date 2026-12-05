@@ -818,7 +818,9 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	authority.stations_root = stations_root
 
 	var me := multiplayer.get_unique_id()
-	dwarf = _spawn_dwarf(me, _spawn_spot(me), true)
+	var you: Dictionary = snap.get("you", {})  # F1147: a friend rejoining: where they stood
+	var you_pos: Vector3 = you.get("pos", Vector3.INF)
+	dwarf = _spawn_dwarf(me, you_pos if you_pos != Vector3.INF else _spawn_spot(me), true)
 	dwarf.set_physics_process(false)  # wait until the floor exists
 	if KingdomDoor.instance and not _robot_run and not _jungle_kit:  # F1129: you wake looking at the Kingdom Door
 		var u: Vector3 = world.maker.start.dir
@@ -835,6 +837,8 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	FreezeWatch.doing = "setting up: the save and chests"
 	if not snap.is_empty():
 		authority.load_snapshot(snap)
+		if you.has("vitals"):
+			authority.get_player(me).vitals.load_data(you.vitals)  # F1147: no free heal by rejoining
 	elif not save.is_empty():
 		_loaded = save
 		world_file = str(save.get("path", world_file))
@@ -1097,21 +1101,21 @@ func _admit(id: int, face: String) -> void:
 	for d in players_root.get_children():
 		if d is Dwarf:  # dig sparkles live here too for a moment
 			others.append([d.peer_id, d.global_position, d.face])
+	var back: Dictionary = _loaded.get("players", {}).get(int(player_slots[id]), {})
 	var snap := authority.snapshot()
 	snap.layout = CaveMaker.layout  # the friend must make the same caves (F211)
+	if back.has("vitals"):  # F1147: welcome back with the health, food and spot you left with (not a free heal)
+		snap.you = {vitals = back.vitals, pos = back.get("pos", Vector3.INF)}
 	_welcome.rpc_id(id, seed, snap, others, player_slots)
-	var pos := _spawn_spot(id)
+	var pos: Vector3 = back.get("pos", Vector3.INF)
+	if pos == Vector3.INF:
+		pos = _spawn_spot(id)
 	var puppet := _spawn_dwarf(id, pos, false)
 	_player_joined.rpc(id, pos, player_slots, player_faces[id])
 	var friend := authority.add_player(id, puppet)
-	var slot: int = player_slots[id]
-	if _loaded.get("players", {}).has(slot):
-		# Welcome back: the bag, skills and lantern you had last time.
-		var d: Dictionary = _loaded.players[slot]
-		friend.inventory.load_data(d.inv)
-		friend.progress.load_data(d.progress)
-		friend.fuel = d.fuel
-		friend.bed_pos = d.get("bed", Vector3.INF)  # your own bed is still your wake-up spot (F727)
+	if not back.is_empty():
+		# Welcome back: the bag, skills, lantern, bed (F727), health and food (F1147) you had last time.
+		SaveGame.apply_player(friend, back)
 		authority._progress_dirty[id] = true
 	if hud:
 		hud.show_toast("%s joined!" % player_name(id))

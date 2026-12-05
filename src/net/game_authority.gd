@@ -279,6 +279,17 @@ func get_player(peer_id: int) -> PlayerState:
 	return players.get(peer_id)
 
 
+var _vitals_report := 0.0  ## F1147: seconds until this friend next sends their vitals to the host
+
+
+## F1147: a friend's vitals live on their own computer; the host keeps this copy for the save and their rejoin.
+@rpc("any_peer", "unreliable_ordered")
+func _rpc_my_vitals(d: Dictionary) -> void:
+	var ps := get_player(multiplayer.get_remote_sender_id())
+	if ps and is_host() and d.has_all(["h", "s", "hu", "th", "b", "u"]) and d.b is Array:
+		ps.vitals.load_data(d)
+
+
 func _process(delta: float) -> void:
 	for id in players:
 		var ps: PlayerState = players[id]
@@ -287,6 +298,11 @@ func _process(delta: float) -> void:
 	var me := get_player(local_peer_id())
 	if me:
 		_tick_vitals(me, delta)
+		if not is_host():  # F1147: the host keeps a copy of a friend's health, hunger and thirst (for the save and a rejoin)
+			_vitals_report -= delta
+			if _vitals_report <= 0.0:
+				_vitals_report = 5.0
+				_rpc_my_vitals.rpc_id(1, me.vitals.to_data())
 	_apply_pending_digs()
 	if is_host():
 		_track_safe_spots(delta)

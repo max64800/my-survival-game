@@ -55,13 +55,15 @@ func _run() -> void:
 func _stress_client() -> void:
 	var auth: GameAuthority = _main.authority
 	var me := auth.get_player(auth.local_peer_id())
+	var came_with := me.vitals.health / me.vitals.max_health()  # F1147: a rejoin is no free heal
 	for t in 80:
 		if me.inventory.count_of("copper_ingot") > 0:
 			break
 		await _wait(0.25)
-	await _wait(2.0)  # (a late second gift would show up as a mismatch)
+	me.vitals.health = me.vitals.max_health() * 0.3  # hurt before leaving (the host gets it within 5 s)
+	await _wait(7.0)  # (and a late second gift would show up as a mismatch)
 	var report := {stone = me.inventory.count_of("copper_ingot"), slot = int(_main.player_slots.get(auth.local_peer_id(), -1)),
-		sees_host = _main.players_root.has_node("Dwarf_1")}
+		sees_host = _main.players_root.has_node("Dwarf_1"), came_with = came_with}
 	print("NETSTRESS CLIENT: ", report)
 	_report.rpc_id(1, report)
 	await _wait(1.0)
@@ -91,6 +93,8 @@ func _stress_host() -> void:
 				fails.append("round %d: bag not back (copper ingots: friend %d, host %d, should be %d)" % [round, r.stone, host_stone, round])
 			if int(r.slot) != 1 or int(_main.player_slots.get(cid, -1)) != 1:
 				fails.append("round %d: friend slot %s / host %s (should stay 1)" % [round, r.slot, _main.player_slots.get(cid)])
+			if round > 1 and float(r.get("came_with", 1.0)) > 0.9:
+				fails.append("round %d: the friend came back fully healed (%.0f%% health, left with 30%%)" % [round, float(r.came_with) * 100.0])
 			if not r.sees_host:
 				fails.append("round %d: friend can't see the host" % round)
 			if not _main.players_root.has_node("Dwarf_%d" % cid):
