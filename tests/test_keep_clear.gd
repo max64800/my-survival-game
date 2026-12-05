@@ -9,7 +9,8 @@ func test_tower_ground_is_kept_clear() -> void:
 	for sd in [42, 7]:
 		var m := CaveMaker.new(sd)
 		var hall := 6 if m.start.has("gate") else 0  # (F1129: the Kingdom Door, its 2 statues and 3 pillars)
-		check_eq(m.reserved.size(), 2 + m.dungeons.size() + hall, "seed %d: the tower's and the Fallen Outpost's ground (each dungeon's doorway, the start hall's door, statues and pillars) are kept clear" % sd)
+		# F1150: at least these; crystal trails, landmarks, signposts and the other ruins keep ground clear too.
+		check(m.reserved.size() >= 2 + m.dungeons.size() + hall, "seed %d: the tower's and the Fallen Outpost's ground (each dungeon's doorway, the start hall's door, statues and pillars) are kept clear (%d spots)" % [sd, m.reserved.size()])
 		var plan := RuinTower.load_plan()
 		var spot := RuinTower.find_spot(m, float(plan.get("radius", 4.2)), float(plan.get("height", 9.0)))
 		check(not spot.is_empty() and m.is_reserved(spot.pos + Vector3.UP), "seed %d: it's where the tower goes" % sd)
@@ -97,7 +98,8 @@ func test_boulders_keep_clear() -> void:
 	CaveMaker.use_layout(CaveMaker.LAYOUT_LATEST)
 	var m := CaveMaker.new(42)
 	var bs := Boulders.plan(m)
-	check(bs.size() >= 120, "plenty of boulders around the caves (%d)" % bs.size())
+	check(bs.size() >= 90,  # F1150: 102 on seed 42 now that more ground is kept clear (start hall, ruins)
+		 "plenty of boulders around the caves (%d)" % bs.size())
 	var shapes := {}
 	for b in bs:
 		shapes[b.model] = true
