@@ -138,16 +138,9 @@ func _ready() -> void:
 	# saved and sent to friends).
 	var basis := Basis(Vector3.UP, turn * PI / 2.0)
 	var top: float = float(plan.get("height", 13.5)) + 0.8
-	var y := 0.9
-	while y <= top:
-		var x := -HALF_X - 1.0
-		while x <= HALF_X + 1.0:
-			var z := -BACK - 1.0
-			while z <= FRONT:
-				_carve.append(origin + basis * Vector3(x, y, z))
-				z += 1.2
-			x += 1.2
-		y += 1.2
+	# F1123: the margin dug like a cave (round, wobbly, a bank at its foot); the front stays open for the way in.
+	_carve.append_array(rough_box(origin, basis, Rect2(-HALF_X - 1.0, -BACK - 1.0, HALF_X * 2.0 + 2.0, FRONT + BACK + 1.0),
+		Rect2(-HALF_X, -BACK, HALF_X * 2.0, FRONT + BACK), 0.9, top, float(plan.get("height", 13.5))))
 
 
 func _process(delta: float) -> void:

@@ -189,6 +189,48 @@ static func carve_patch(authority: GameAuthority, list: Array, radius: float) ->
 	authority.host_world_digs(balls, radius)
 
 
+## F1123 (owner, Dec 2: "the rock cut round the ruins is too square and too neatly cut"): the balls that dig a ruin's
+## box (local x/z `outer`, heights y0..top, 1.2 m apart as before). The building's own space (`need`, up to
+## `need_top`) is always dug; the margin round it is dug like a cave: round corners, a wobbly edge, and a bank rising
+## toward the edge instead of a flat-floored square pit. Never digs outside the old box (nothing grown is left floating).
+static func rough_box(origin: Vector3, basis: Basis, outer: Rect2, need: Rect2, y0: float, top: float, need_top: float) -> Array:
+	var noise := FastNoiseLite.new()
+	noise.seed = hash(Vector3i(origin.round()))
+	noise.frequency = 0.3
+	var out := []
+	var y := y0
+	while y <= top:
+		var x := outer.position.x
+		while x <= outer.end.x:
+			var z := outer.position.y
+			while z <= outer.end.y:
+				var p := origin + basis * Vector3(x, y, z)
+				# how far out into the margin, 0 at the building's edge .. 1 at the old box's edge (an ellipse: round corners)
+				var u := Vector3(
+					_margin_part(x, need.position.x, need.end.x, outer.position.x, outer.end.x),
+					_margin_part(y, -INF, need_top, -INF, top),
+					_margin_part(z, need.position.y, need.end.y, outer.position.y, outer.end.y)).length()
+				if u <= 0.0:
+					out.append(p)
+				else:
+					var low := clampf(1.0 - (y - y0) / 2.4, 0.0, 1.0)  # near the floor the margin is kept: a bank, not a pit
+					if u * (1.0 + low) < 0.8 + 0.7 * noise.get_noise_3dv(p):
+						out.append(p)
+				z += 1.2
+			x += 1.2
+		y += 1.2
+	return out
+
+
+## 0 inside [lo, hi]; outside it, how far toward the box edge (lo_out / hi_out) a value is, 0..1.
+static func _margin_part(v: float, lo: float, hi: float, lo_out: float, hi_out: float) -> float:
+	if v < lo:
+		return (lo - v) / maxf(lo - lo_out, 0.01)
+	if v > hi:
+		return (v - hi) / maxf(hi_out - hi, 0.01)
+	return 0.0
+
+
 static func sort_patches(list: Array) -> void:
 	list.sort_custom(func(a: Vector3, b: Vector3) -> bool: return _patch_of(a) < _patch_of(b))
 

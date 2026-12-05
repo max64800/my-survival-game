@@ -133,16 +133,9 @@ func _ready() -> void:
 	var r := half + 1.5
 	var front: float = float(plan.get("front", half)) + 1.5
 	var top: float = float(plan.get("height", 8.0)) + 0.8
-	var y := 0.9
-	while y <= top:
-		var x := -r
-		while x <= r:
-			var z := -r
-			while z <= front:
-				_carve.append(origin + basis * Vector3(x, y, z))
-				z += 1.2
-			x += 1.2
-		y += 1.2
+	# F1123: the margin dug like a cave (round, wobbly, a bank at its foot); the front stays open for the way in.
+	_carve.append_array(rough_box(origin, basis, Rect2(-r, -r, r * 2.0, front + r), Rect2(-half, -half, half * 2.0, front + half),
+		0.9, top, float(plan.get("height", 8.0))))
 	for cy in CELLAR_YS:
 		for cx in CELLAR_XS:
 			for cz in CELLAR_ZS:
