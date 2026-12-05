@@ -803,6 +803,10 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	glow.walkers = players_root  # and so do the little mushrooms (F219)
 	_curtains.walkers = players_root  # and the root curtains swing aside
 	add_child(players_root)
+	var ping := NetPing.new()  # F758: the connection bars over friends' names
+	ping.name = "NetPing"
+	ping.players = players_root
+	add_child(ping)
 	var stations_root := Node3D.new()
 	stations_root.name = "Stations"
 	add_child(stations_root)
@@ -991,6 +995,16 @@ func _spawn_dwarf(peer_id: int, pos: Vector3, local: bool) -> Dwarf:
 		tag.pixel_size = 0.005
 		tag.outline_size = 12
 		d.add_child(tag)
+		var sig := Label3D.new()  # F758: their connection bars (NetPing)
+		sig.name = "Signal"
+		sig.text = NetPing.look(3)[0]
+		sig.modulate = NetPing.look(3)[1]
+		sig.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sig.position = Vector3.UP * 2.0
+		sig.font_size = 36
+		sig.pixel_size = 0.005
+		sig.outline_size = 10
+		d.add_child(sig)
 	return d
 
 
