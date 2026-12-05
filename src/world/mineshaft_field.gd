@@ -8,6 +8,8 @@ extends Node3D
 ## Frames keep out of rooms, places, ruins, dungeon rock and bridges (placement rule, owner Nov 17).
 
 static var instance: MineshaftField
+static var _memo := {}  ## F1146: worked out on the loading helper (5.4 s on the Mac), start_game only reads it
+static var _memo_lock := Mutex.new()
 
 const EVERY := 4.0  ## m between frames
 const JUNK_EVERY := 12.0
@@ -92,6 +94,22 @@ static func _ladder_inset(maker: CaveMaker, bottom: Vector3, top: Vector3, z: Ve
 ## Where everything goes (no nodes; the tests read it). {runs: [{model: [Transform3D]}], loot: [[key, model, xform]],
 ## ladders: [[foot, tall, [Transform3D], shaft bottom middle]], collars: [Transform3D], rings: [Transform3D]}
 static func plan(maker: CaveMaker) -> Dictionary:
+	var key := "%d/%d/%d" % [maker.get_instance_id(), maker.seed, maker.made_layout]
+	_memo_lock.lock()
+	var had: Variant = _memo.get(key)
+	_memo_lock.unlock()
+	if had != null:
+		return (had as Dictionary).duplicate(true)
+	var made := _plan_fresh(maker)
+	_memo_lock.lock()
+	if _memo.size() > 4:
+		_memo.clear()
+	_memo[key] = made
+	_memo_lock.unlock()
+	return made.duplicate(true)
+
+
+static func _plan_fresh(maker: CaveMaker) -> Dictionary:
 	var runs: Array = []
 	var loot: Array = []
 	for run: Vector3i in maker.mine_runs:

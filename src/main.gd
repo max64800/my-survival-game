@@ -593,6 +593,7 @@ static func _prefetch(sd: int, layout: int) -> void:
 	var spots := GlowPlacer.place(maker)
 	CaveLife.prefetched[key] = CaveLife.cached_plan(maker, spots)
 	CaveWater.plan(maker, spots)  # F1146: puddles and mist too (~7 s on the Mac)
+	MineshaftField.plan(maker)  # F1146: the old mineshafts too (5.4 s on the Mac)
 	RootPillars.plan(maker)  # F1146: remembered for start_game (it froze the loading screen ~30 s on the Mac)
 
 

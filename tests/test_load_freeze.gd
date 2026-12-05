@@ -40,6 +40,10 @@ func test_planning_on_the_helper_keeps_every_frame_short() -> void:
 	CaveWater.plan(World._planned[key], spots)
 	ms = (Time.get_ticks_usec() - t) / 1000.0
 	check(ms < 300.0, "planning the puddles and mist after the helper takes under 0.3 s (took %.0f ms)" % ms)
+	t = Time.get_ticks_usec()
+	MineshaftField.plan(World._planned[key])
+	ms = (Time.get_ticks_usec() - t) / 1000.0
+	check(ms < 300.0, "planning the old mineshafts after the helper takes under 0.3 s (took %.0f ms)" % ms)
 	# Exactly the same crystals and roots as planning it all in one go.
 	var fresh := GlowPlacer._place(CaveMaker.new(SEED))
 	check_eq(spots.size(), fresh.size(), "same number of spots")
