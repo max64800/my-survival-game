@@ -21,6 +21,25 @@ const STEPS := [
 	["done", "The Kingdom Door is open",
 		"The king is home. The Great Hall is yours, and the stairs lead deeper."],
 ]
+## F1163 (owner, Dec 5: the card "explains too much", wants it "shorter and more mysterious"): the one line the big
+## quest card shows when a step starts. The journal's Quest page keeps the longer what-to-do text above.
+const CARD := {
+	find_king = "The king went into the deep and never came back. The key to the Kingdom Door went with him.",
+	open_foundry = "His last page points to Cinderhold Foundry. His seal opens its door.",
+	free_king = "Something wears the king's crown in the Throne Hall.",
+	walk_home = "Walk the king home to the Kingdom Door.",
+	done = "The king is home.",
+}
+
+
+## The card's short line for the step with this title (`fallback` if it has none).
+static func card_line(title: String, fallback: String) -> String:
+	for s in STEPS:
+		if s[1] == title:
+			return CARD.get(s[0], fallback)
+	return fallback
+
+
 ## F1130 (owner, Dec 3): the king's expedition pages (story: docs/design/zone1-quest.md "The story, round 2").
 ## Every dungeon boss (once per dungeon) leaves the next page in story order in its stone body; mine it, pick the page
 ## up and it opens as a scroll (ScrollReveal), then stays in the journal. Stone and brick dungeons' bosses also give a

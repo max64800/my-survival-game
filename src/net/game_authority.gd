@@ -2003,13 +2003,19 @@ func request_hit(peer_id: int, point: Vector3, normal: Vector3) -> Dictionary:
 
 
 ## Copper is too hard for plain stone (F115): you need a Fang Pickaxe (Workbench level 2) or better.
-## Returns why not ("" = this pickaxe can mine it). `tool` "" = bare hands.
+## Returns why not ("" = this pickaxe can mine it). `tool` "" = bare hands. F1159 (owner, Dec 5): a short line;
+## the HUD shows the pickaxe you need (ore_needs) as a picture with its name under it.
 static func ore_too_hard(mat: int, tool: String) -> String:
+	return "" if ore_needs(mat, tool) == "" else "Too hard for your pickaxe"
+
+
+## The pickaxe that mines this ore when `tool` can't ("" = `tool` is fine).
+static func ore_needs(mat: int, tool: String) -> String:
 	if mat == Mat.TIN:  # F697: tin comes after copper
-		return "" if Items.tier(tool) >= 1 else "Tin is too hard for this pickaxe. Make a Copper Pickaxe at the Anvil."
+		return "" if Items.tier(tool) >= 1 else "pickaxe_copper"
 	if mat != Mat.COPPER or Items.tier(tool) >= 1 or Items.info(tool).get("copper", false):
 		return ""
-	return "Copper is too hard for stone. Make a Fang Pickaxe (Workbench level 2: 4 bat fangs, 1 leather)."
+	return "pickaxe_fang"
 
 
 ## A grass tuft, fern or small root at `point` breaks: fiber, or wood from a small root, which grows back. {} if none.
@@ -2063,7 +2069,7 @@ func _judge_hit(ps: PlayerState, point: Vector3, normal: Vector3) -> Dictionary:
 	var tool_tier := 0 if bare else Items.tier(ps.selected_item())
 	var too_hard := ore_too_hard(mat, "" if bare else ps.selected_item())
 	if too_hard != "":
-		return {state = "blocked", material = mat, point = point, why = too_hard}
+		return {state = "blocked", material = mat, point = point, why = too_hard, need = ore_needs(mat, "" if bare else ps.selected_item())}
 	if Mat.is_ore(mat):
 		power *= ps.progress.ore_power_mult()  # Ore Smasher
 	var needed := Mat.hits_needed(mat, power, tool_tier)

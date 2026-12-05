@@ -10,11 +10,14 @@ func _init() -> void:
 func _run() -> void:
 	var out := "user://skills_window.png"
 	var tab := "perks"
+	var open_skill := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("out="):
 			out = a.trim_prefix("out=")
 		elif a.begins_with("tab="):
 			tab = a.trim_prefix("tab=")
+		elif a.begins_with("open="):  # (F1165: a skill card opened, e.g. open=mining)
+			open_skill = a.trim_prefix("open=")
 	root.size = Vector2i(1600, 900)
 	var auth := GameAuthority.new()
 	root.add_child(auth)
@@ -38,6 +41,8 @@ func _run() -> void:
 	root.add_child(sp)
 	sp.refresh()
 	sp.show_tab(tab)
+	if open_skill != "":
+		sp._toggle_skill(open_skill)
 	for i in 30:
 		await process_frame
 	sp.position = (Vector2(root.size) - sp.size) / 2.0

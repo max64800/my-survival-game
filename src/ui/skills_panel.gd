@@ -14,6 +14,8 @@ const BRANCHES := [["toughness", "Bones"], ["fighting", "Fists"], ["utility", "H
 const BACKGROUND := "res://assets/ui/skills_background.jpg"
 const MILESTONE_TEXT := "★%d"
 const PAGE := Vector2(1300, 700)  ## the tabs' page, at ui = 1 (the window is about 1350 x 820)
+const SKILL_GROUPS := [["Body", ["running", "jumping"]], ["Work", ["mining", "woodcutting", "gathering", "crafting", "cooking"]],
+	["Fighting", ["sword", "axe", "mace", "warhammer", "spear", "shield", "crossbow"]]]  ## F1165: the Skills tab's groups
 const COLS := 4  ## skill cards per row on the Skills tab (4 rows: wide enough for every ★ line on one line, F576)
 
 var peer_id := 1
@@ -23,7 +25,7 @@ var _level: Label
 var _points: Label
 var _reset: Button
 var _tabs := {}  ## "skills" / "perks" -> its tab Button
-var _skills: GridContainer
+var _skills: VBoxContainer
 var _skills_page: Control
 var _perks_page: Control
 var _notes_page: Control
@@ -38,11 +40,19 @@ var _tree: PerkTreeView
 var _keys: Array[Control] = []  ## the Q / T / G boxes under the perk card: drag an ability onto one (owner, Nov 27)
 var _detail: VBoxContainer
 var _sel := "thick_skin"
+var _skills_p: Progression  ## the progress the Skills tab showed last
+var _open_skill := ""  ## F1165: the skill card opened across its row ("" = none)
 
 
 ## A perk's picture (assets/icons/perks/, cut from the ChatGPT sheets in assets/concepts/perks/), or null.
 static func perk_icon(id: String) -> Texture2D:
 	var path := "res://assets/icons/perks/%s.png" % id
+	return load(path) if ResourceLoader.exists(path) else null
+
+
+## A skill's picture (assets/icons/skills/, F1165, cut from assets/concepts/perks/skill_icons_sheet_dec05.png), or null.
+static func skill_icon(id: String) -> Texture2D:
+	var path := "res://assets/icons/skills/%s.png" % id
 	return load(path) if ResourceLoader.exists(path) else null
 
 
@@ -120,11 +130,9 @@ func _build() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_skills_page.get_child(0).add_child(scroll)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_skills = GridContainer.new()
-	_skills.columns = COLS
+	_skills = VBoxContainer.new()  # (F1165: group headings and rows of picture cards)
 	_skills.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_skills.add_theme_constant_override("h_separation", _px(8))
-	_skills.add_theme_constant_override("v_separation", _px(6))
+	_skills.add_theme_constant_override("separation", _px(6))
 	scroll.add_child(_skills)
 	_notes_page = _framed(page)
 	_notes_page.name = "NotesPage"
@@ -242,7 +250,7 @@ func show_tab(which: String) -> void:
 	_help.text = ("Everything new you have met. J opens this page, K the skills" if which == "notes" else
 		"Your group's quest: what to do next, what you've done, and the king's pages you found" if which == "quest" else
 		"Every creature you have met: what it does and how to beat it" if which == "creatures" else
-		"Skills grow by doing (dig for Mining, chop for Woodcutting...). ★ = a bonus at levels 25, 50, 75 and 100. Point at a skill to see what each level gives."
+		"Skills grow by doing (dig for Mining, chop for Woodcutting...). ★ = a bonus at levels 25, 50, 75 and 100. Click a skill to see what it gives."
 		if which == "skills" else "Circle = works by itself  ·  ◆ = drag onto Q / T / G  ·  ★ = last perk  ·  scroll to zoom, drag to move  ·  K to close")
 	if which == "perks" and _tree.progress:
 		_tree.refresh.call_deferred()
@@ -397,52 +405,152 @@ func _wrapped(parent: Node, text: String, size: float, color: Color) -> Label:
 
 # ---------------------------------------------------------------- the Skills tab
 
+## F1165 (owner, Dec 5: "a picture per skill, less dead space"): picture cards in groups (Body, Work, Fighting).
+## A small card shows the level, the bar and the next ★; clicking it opens it across the row with everything.
 func _show_skills(p: Progression = null) -> void:
 	if p == null:
 		p = _progress()
+	if p == null:
+		p = _skills_p  # (a click re-draws with the progress shown last)
+	if p == null:
+		return
+	_skills_p = p
 	UiKit.clear(_skills)
-	for s in Progression.SKILLS:
-		var info: Array = Progression.SKILL_INFO[s]
-		var lv: int = p.skill_level[s]
-		var card := PanelContainer.new()
-		card.name = "Skill_" + s
-		var st := UiKit.style("slot", _px(10), _px(16))  # (the frame art is 14 px: the text stays inside it)
-		st.content_margin_top = _px(10)
-		st.content_margin_bottom = _px(12)
-		card.add_theme_stylebox_override("panel", st)
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_skills.add_child(card)
-		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", _px(3))
-		card.add_child(v)
-		var h := HBoxContainer.new()
-		v.add_child(h)
-		var name := _lbl(h, info[0], 19, UiKit.TEXT, true)
-		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_lbl(h, "Master" if lv >= Progression.MAX_SKILL else "Level %d" % lv, 18, UiKit.AMBER)
-		var bar := ProgressBar.new()
-		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(0, _px(7))
-		var track := StyleBoxFlat.new()
-		track.bg_color = Color(0.04, 0.03, 0.02, 0.85)
-		track.border_color = Color(UiKit.AMBER, 0.45)
-		track.set_border_width_all(1)
-		track.set_corner_radius_all(3)
-		var fill := StyleBoxFlat.new()
-		fill.bg_color = UiKit.AMBER
-		fill.set_corner_radius_all(3)
-		bar.add_theme_stylebox_override("background", track)
-		bar.add_theme_stylebox_override("fill", fill)
-		bar.max_value = Progression.skill_xp_to_next(lv)
-		bar.value = p.skill_xp[s] if lv < Progression.MAX_SKILL else bar.max_value
-		v.add_child(bar)
-		card.tooltip_text = "Each level: %s" % info[1]  # (hover: kept off the card so it shows less, F576)
-		for i in 4:
-			var got: bool = lv >= Progression.MILESTONES[i]
-			var star := _lbl(v, "%s %s  %s" % ["✓" if got else "·", MILESTONE_TEXT % Progression.MILESTONES[i], info[2][i]],
-				13, UiKit.TEXT if got else UiKit.DIM)
-			star.name = "Star_%d" % i
-			star.autowrap_mode = TextServer.AUTOWRAP_OFF  # one line each (F576)
+	for g in SKILL_GROUPS:
+		_lbl(_skills, g[0], 17, UiKit.AMBER, true).name = "Group_" + g[0]
+		var row: HBoxContainer = null
+		for s in g[1]:
+			if s == _open_skill:
+				_pad_row(row)
+				row = null
+				_skills.add_child(_skill_card(s, p, true))
+				continue
+			if row == null or row.get_child_count() >= COLS:
+				_pad_row(row)
+				row = HBoxContainer.new()
+				row.add_theme_constant_override("separation", _px(8))
+				_skills.add_child(row)
+			row.add_child(_skill_card(s, p, false))
+		_pad_row(row)
+
+
+## Fills a short row with empty spaces, so every card keeps the same width.
+func _pad_row(row: HBoxContainer) -> void:
+	if row == null:
+		return
+	while row.get_child_count() < COLS:
+		var gap := Control.new()
+		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(gap)
+
+
+func _toggle_skill(s: String) -> void:
+	_open_skill = "" if _open_skill == s else s
+	_show_skills()
+
+
+## The next ★ still to get (-1 = all got).
+static func next_star(lv: int) -> int:
+	for i in 4:
+		if lv < Progression.MILESTONES[i]:
+			return i
+	return -1
+
+
+func _skill_card(s: String, p: Progression, open: bool) -> PanelContainer:
+	var info: Array = Progression.SKILL_INFO[s]
+	var lv: int = p.skill_level[s]
+	var card := PanelContainer.new()
+	card.name = "Skill_" + s
+	var st := UiKit.style("slot", _px(10), _px(16))  # (the frame art is 14 px: the text stays inside it)
+	st.content_margin_top = _px(10)
+	st.content_margin_bottom = _px(10)
+	card.add_theme_stylebox_override("panel", st)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	card.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			_toggle_skill(s))
+	if open:
+		card.self_modulate = Color(1.25, 1.1, 0.85)  # (the open one glows a little)
+	else:
+		card.tooltip_text = "Each level: %s\nClick to see every ★" % info[1]
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", _px(12))
+	card.add_child(h)
+	var pic := TextureRect.new()
+	pic.name = "Pic"
+	pic.texture = skill_icon(s)
+	pic.custom_minimum_size = Vector2.ONE * _px(120 if open else 68)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(pic)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", _px(4))
+	h.add_child(v)
+	var top := HBoxContainer.new()
+	v.add_child(top)
+	var name := _lbl(top, info[0], 19, UiKit.TEXT, true)
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var master := lv >= Progression.MAX_SKILL
+	_lbl(top, "Master" if master else ("Level %d" if open else "Lv %d") % lv, 17, UiKit.AMBER)
+	v.add_child(_skill_bar(p, s, lv))
+	var nxt := next_star(lv)
+	if not open:
+		var line := _lbl(v, "All ★ got" if nxt < 0 else "Next %s: %s" % [MILESTONE_TEXT % Progression.MILESTONES[nxt], info[2][nxt]],
+			13, UiKit.DIM)
+		line.name = "Next"
+		line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # (one line; the open card has it all)
+		line.custom_minimum_size.x = _px(60)
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		return card
+	var every := _lbl(v, "Every level:  " + info[1], 16, UiKit.AMBER)
+	every.name = "Every"
+	var stars := HBoxContainer.new()
+	stars.add_theme_constant_override("separation", _px(8))
+	v.add_child(stars)
+	for i in 4:
+		var got: bool = lv >= Progression.MILESTONES[i]
+		var box := PanelContainer.new()
+		box.name = "Star_%d" % i
+		box.add_theme_stylebox_override("panel", UiKit.style("card", _px(12)))
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.modulate = Color.WHITE if got or i == nxt else Color(1, 1, 1, 0.55)
+		stars.add_child(box)
+		var bv := VBoxContainer.new()
+		box.add_child(bv)
+		_lbl(bv, MILESTONE_TEXT % Progression.MILESTONES[i] + ("  ·  got" if got else ""), 15,
+			Color(0.6, 0.95, 0.55) if got else UiKit.AMBER, true)
+		var t := _lbl(bv, info[2][i], 14, UiKit.TEXT)
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.custom_minimum_size.x = _px(170)  # (a wrapping label needs a width: F429)
+	_lbl(v, "Click again to close.", 13, UiKit.DIM)
+	return card
+
+
+func _skill_bar(p: Progression, s: String, lv: int) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, _px(7))
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0.04, 0.03, 0.02, 0.85)
+	track.border_color = Color(UiKit.AMBER, 0.45)
+	track.set_border_width_all(1)
+	track.set_corner_radius_all(3)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = UiKit.AMBER
+	fill.set_corner_radius_all(3)
+	bar.add_theme_stylebox_override("background", track)
+	bar.add_theme_stylebox_override("fill", fill)
+	bar.max_value = Progression.skill_xp_to_next(lv)
+	bar.value = p.skill_xp[s] if lv < Progression.MAX_SKILL else bar.max_value
+	return bar
 
 
 # ---------------------------------------------------------------- the Perks tab: the perk you clicked

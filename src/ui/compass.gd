@@ -10,11 +10,11 @@ extends Control
 ## When anyone in the group finds a place near you, its name comes up big in the middle of the screen.
 ## Everything here is only drawn on this computer: it reads the found places that the host sends (Landmarks).
 
-const WIDE := 640.0  ## the strip's width (px)
-const TALL := 34.0
+const WIDE := 820.0  ## (F1161, owner Dec 5: "bigger") the strip's width (px)
+const TALL := 46.0
 const TOP := 14.0  ## from the top of the screen
 const VIEW := deg_to_rad(200.0)  ## how much of the way round the strip shows
-const ICON := 24.0
+const ICON := 32.0
 const NEAR_NEW := 45.0  ## a place you haven't found shows up this close (flat m)
 const NEAR_FOUND := 160.0  ## a found place shows up this close
 const LEVEL := 6.0  ## more than this above or below you: a little arrow says up or down
@@ -139,16 +139,16 @@ func _draw() -> void:
 		var a := _edge_fade(x)
 		if LETTERS.has(deg):
 			var t: String = LETTERS[deg]
-			var fs := 20 if t == "N" else 17
+			var fs := 27 if t == "N" else 22
 			var col := Color(0.95, 0.45, 0.3) if t == "N" else UiKit.TEXT
 			var w := _font.get_string_size(t, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x
 			draw_string_outline(_font, Vector2(x - w * 0.5, mid + fs * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.8 * a))
 			draw_string(_font, Vector2(x - w * 0.5, mid + fs * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col, a))
 		else:
-			var h := 7.0 if deg % 45 == 0 else 4.0
-			draw_line(Vector2(x, mid - h), Vector2(x, mid + h), Color(UiKit.DIM, 0.7 * a), 1.5)
+			var h := 10.0 if deg % 45 == 0 else 6.0
+			draw_line(Vector2(x, mid - h), Vector2(x, mid + h), Color(UiKit.DIM, 0.7 * a), 2.0)
 	# the middle (where you look)
-	draw_line(Vector2(WIDE * 0.5, 1.0), Vector2(WIDE * 0.5, 6.0), Color(UiKit.AMBER, 0.9), 2.0)
+	draw_line(Vector2(WIDE * 0.5, 1.0), Vector2(WIDE * 0.5, 9.0), Color(UiKit.AMBER, 0.9), 3.0)
 	var at := me.global_position
 	# your bed, or the world start
 	var bed := _bed()
@@ -177,9 +177,9 @@ func _draw() -> void:
 			best = rel
 			facing = String(s.get("name", ""))
 	if facing != "":
-		var fs := 15
+		var fs := 18
 		var w := _font.get_string_size(facing, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x
-		var pos := Vector2(WIDE * 0.5 - w * 0.5, TALL + 18.0)
+		var pos := Vector2(WIDE * 0.5 - w * 0.5, TALL + 21.0)
 		draw_string_outline(_font, pos, facing, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.85))
 		draw_string(_font, pos, facing, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.TEXT)
 

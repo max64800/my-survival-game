@@ -87,8 +87,8 @@ const vec3 IRON = vec3(0.15, 0.14, 0.14);
 const vec3 IRON_LIGHT = vec3(0.42, 0.38, 0.33);
 const vec3 GOLD = vec3(0.96, 0.78, 0.4);
 const vec3 BRONZE = vec3(0.55, 0.42, 0.26);
-const vec3 RED = vec3(0.74, 0.13, 0.1);
-const vec3 RED_DARK = vec3(0.36, 0.03, 0.03);
+const vec3 RED = vec3(0.27, 0.013, 0.009);  // F1162 (owner, Dec 5: "too light a red"): the dwarf's own bar's deep red (linear)
+const vec3 RED_DARK = vec3(0.085, 0.004, 0.004);
 const vec3 GHOST = vec3(1.0, 0.9, 0.78);
 const vec3 EMPTY = vec3(0.05, 0.035, 0.035);
 
@@ -137,7 +137,7 @@ void fragment() {
 	}
 	if (t < fill) {
 		b = mix(RED_DARK, RED, smoothstep(-1.0, 0.5, v));
-		b += vec3(1.0, 0.45, 0.35) * 0.35 * (1.0 - smoothstep(0.0, 0.25, abs(v - 0.62)));  // the sheen
+		b += vec3(1.0, 0.3, 0.22) * 0.13 * (1.0 - smoothstep(0.0, 0.25, abs(v - 0.62)));  // the sheen
 		b *= 0.82 + 0.18 * smoothstep(0.0, 0.04, (fill - t) * 2.0 * ihw);                 // a dark lip at the fill's end
 	}
 	// notches at each quarter, a shadow under the frame's top edge

@@ -334,7 +334,7 @@ func test_tin_in_mossy_walls() -> void:
 func test_tin_needs_the_copper_pickaxe() -> void:
 	check_eq(Mat.DROP_ITEM[Mat.TIN], "tin_ore", "tin drops Tin Ore")
 	check(Mat.is_ore(Mat.TIN), "tin counts as ore (always gives one, Ore Smasher)")
-	check(GameAuthority.ore_too_hard(Mat.TIN, "pickaxe_stone").contains("Copper Pickaxe"), "stone bounces off and says what you need")
+	check_eq(GameAuthority.ore_needs(Mat.TIN, "pickaxe_stone"), "pickaxe_copper", "stone bounces off and shows what you need")
 	check(GameAuthority.ore_too_hard(Mat.TIN, "pickaxe_fang") != "", "so does the Fang Pickaxe")
 	check(GameAuthority.ore_too_hard(Mat.TIN, "") != "", "and bare hands")
 	check_eq(GameAuthority.ore_too_hard(Mat.TIN, "pickaxe_copper"), "", "the Copper Pickaxe mines it")

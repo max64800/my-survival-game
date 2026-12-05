@@ -15,7 +15,7 @@ const STEPS := [
 	["shield_stone", "Make a Shield", "at the Workbench"],
 	["campfire", "Make a Campfire", "by hand (Tab)"],
 ]
-const TOP_GAP := 78.0  ## from the top of the screen (under the compass strip)
+const TOP_GAP := Compass.TOP + Compass.TALL + 32.0  ## from the top of the screen (under the compass strip and the name under it)
 const TICK_TIME := 2.5  ## seconds the "✓ done" shows before the next goal
 const DONE_COLOR := Color(0.6, 0.95, 0.55)
 
@@ -39,6 +39,13 @@ func _ready() -> void:
 	add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	add_theme_constant_override("outline_size", 6)
 	visible = false
+
+
+## A window is open over the game (bag/station, J/K window, map, build menu, blueprint book, dev menu, pause).
+func menu_open() -> bool:
+	if hud == null or not hud.has_method("is_bag_open"):
+		return false
+	return hud.is_bag_open() or hud.is_skills_open() or hud.is_map_open() or hud.is_build_menu_open() 		or hud.is_blueprints_open() or hud.is_dev_menu_open() or hud.is_paused()
 
 
 ## The first step not done yet (STEPS.size() = all done).
@@ -65,6 +72,10 @@ static func goal_text(i: int, inv: Inventory) -> String:
 
 
 func _process(delta: float) -> void:
+	if menu_open():  # F1164 (owner, Dec 5): it sat on top of the J window's tabs
+		visible = false
+		_wait = 0.0
+		return
 	_wait -= delta
 	if _wait > 0.0:
 		return

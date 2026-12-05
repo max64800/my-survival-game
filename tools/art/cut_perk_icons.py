@@ -1,7 +1,7 @@
 """Cut a ChatGPT perk sheet (4 x 3 grid of stone tiles) into one 128 px picture per perk.
 
-Usage: python3 tools/art/cut_perk_icons.py <sheet.png> <perk_id> <perk_id> ...   ("-" skips a cell)
-Writes assets/icons/perks/<perk_id>.png. Each cell is trimmed to its tile (what differs from the sheet's
+Usage: python3 tools/art/cut_perk_icons.py [--dir skills] [--rows 4] <sheet.png> <perk_id> <perk_id> ...   ("-" skips a cell)
+Writes assets/icons/perks/<perk_id>.png (or assets/icons/<dir>/ with --dir; F1165 skill pictures use a 4 x 4 sheet). Each cell is trimmed to its tile (what differs from the sheet's
 dark background), squared, and shrunk to 128 x 128.
 """
 import sys
@@ -26,9 +26,17 @@ def tile_box(cell: Image.Image) -> tuple:
 
 
 def main() -> None:
-    sheet = Image.open(sys.argv[1]).convert("RGBA")
-    names = sys.argv[2:]
-    assert len(names) <= COLS * ROWS, "a sheet holds 12 pictures"
+    global OUT, ROWS
+    args = sys.argv[1:]
+    while args and args[0].startswith("--"):
+        if args[0] == "--dir":
+            OUT = OUT.parent / args[1]
+        elif args[0] == "--rows":
+            ROWS = int(args[1])
+        args = args[2:]
+    sheet = Image.open(args[0]).convert("RGBA")
+    names = args[1:]
+    assert len(names) <= COLS * ROWS, "a sheet holds %d pictures" % (COLS * ROWS)
     OUT.mkdir(parents=True, exist_ok=True)
     cw, ch = sheet.width / COLS, sheet.height / ROWS
     for i, name in enumerate(names):

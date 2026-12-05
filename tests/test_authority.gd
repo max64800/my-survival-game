@@ -398,7 +398,8 @@ func test_unknown_player_is_ignored() -> void:
 
 ## F115: copper is too hard for a stone pickaxe (or bare hands); the Fang Pickaxe mines it.
 func test_copper_needs_the_fang_pickaxe() -> void:
-	check(GameAuthority.ore_too_hard(Mat.COPPER, "pickaxe_stone").contains("Fang Pickaxe"), "stone bounces off copper and says what you need")
+	check(GameAuthority.ore_too_hard(Mat.COPPER, "pickaxe_stone") != "", "stone bounces off copper")
+	check_eq(GameAuthority.ore_needs(Mat.COPPER, "pickaxe_stone"), "pickaxe_fang", "and the picture shows the Fang Pickaxe (F1159)")
 	check(GameAuthority.ore_too_hard(Mat.COPPER, "") != "", "so do bare hands")
 	check_eq(GameAuthority.ore_too_hard(Mat.COPPER, "pickaxe_fang"), "", "the Fang Pickaxe mines it")
 	check_eq(GameAuthority.ore_too_hard(Mat.COPPER, "pickaxe_copper"), "", "and anything better")

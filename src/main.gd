@@ -1440,22 +1440,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		if open_d and hud.is_bag_open():
 			_set_bag(false)
 		hud.set_dev_menu_open(open_d)
-		Controls.set_captured(false) if open_d else Input.MOUSE_MODE_CAPTURED
+		Controls.set_captured(not open_d)  # (F1166: closing it takes the mouse back)
 		return
 	if event.is_action_pressed("blueprints") or (event.is_action_pressed("pause") and hud.is_blueprints_open()):
 		var open_v := not hud.is_blueprints_open() and hud.build_mode.active()
 		hud.set_blueprints_open(open_v)
-		Controls.set_captured(false) if open_v else Input.MOUSE_MODE_CAPTURED
+		Controls.set_captured(not open_v)  # (F1166: closing it takes the mouse back)
 		return
 	if event.is_action_pressed("build_menu") or (event.is_action_pressed("pause") and hud.is_build_menu_open()):
 		var open_b := not hud.is_build_menu_open() and hud.build_mode.active()
 		hud.set_build_menu_open(open_b)
-		Controls.set_captured(false) if open_b else Input.MOUSE_MODE_CAPTURED
+		Controls.set_captured(not open_b)  # (F1166: closing it takes the mouse back)
 		return
 	if event.is_action_pressed("toggle_map") or (event.is_action_pressed("pause") and hud.is_map_open()):
 		var open_map := not hud.is_map_open()
 		hud.set_map_open(open_map)
-		Controls.set_captured(false) if open_map else Input.MOUSE_MODE_CAPTURED
+		Controls.set_captured(not open_map)  # (F1166: closing it takes the mouse back)
 		return
 	var building := (dwarf.build_mode and dwarf.build_mode.active()) or (place_ghost and place_ghost.visible)
 	for i in Progression.ABILITY_KEYS:  # active perks on Q / T / G (owner, Nov 27; F938)

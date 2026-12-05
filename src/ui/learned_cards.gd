@@ -8,6 +8,8 @@ const STAY := 6.0  ## seconds on screen
 const MAX_CARDS := 4
 const ICON := 64.0
 const WIDE := 300.0  ## the words wrap at this width (a long quest line stays in its card)
+const BIG_WIDE := 440.0  ## a quest card (F1163, owner Dec 5: "bigger and simpler")
+const BIG_STAY := 9.0
 
 
 func _ready() -> void:
@@ -19,21 +21,23 @@ func _ready() -> void:
 	anchor_top = 0.5
 	anchor_bottom = 0.5
 	offset_left = 20.0
-	offset_right = 20.0 + 330.0
+	offset_right = 20.0 + BIG_WIDE + 40.0
 	offset_top = -120.0
 	offset_bottom = 120.0
 	alignment = BoxContainer.ALIGNMENT_CENTER
 
 
 ## `title`: "Recipe learned" / "Blueprint learned". `what`: the thing's name. `hint`: where to make it.
-func show_card(title: String, what: String, icon: Texture2D, hint: String) -> Control:
+## `big`: a new quest step (F1163): larger words, wider, stays longer, an amber edge.
+func show_card(title: String, what: String, icon: Texture2D, hint: String, big := false) -> Control:
 	while get_child_count() >= MAX_CARDS:
 		var old := get_child(0)
 		remove_child(old)
 		old.queue_free()
 	var card := PanelContainer.new()
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_theme_stylebox_override("panel", UiKit.style("card", 10.0))
+	card.add_theme_stylebox_override("panel", UiKit.style("card", 18.0 if big else 10.0))
+	card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN  # (only as wide as its words: the column is wide for quest cards)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -51,16 +55,18 @@ func show_card(title: String, what: String, icon: Texture2D, hint: String) -> Co
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(words)
-	var t := UiKit.label(words, title, 14, UiKit.AMBER)
+	var t := UiKit.label(words, title, 17 if big else 14, UiKit.AMBER)
 	t.add_theme_font_override("font", UiKit.heading_font())
 	t.name = "Title"
-	var w := WIDE - (0.0 if icon == null else ICON + 12.0)  # (owner's screenshot, Dec 5: the quest line ran across the whole screen)
-	var what_l := UiKit.label(words, what, 20, UiKit.TEXT)
+	var w := (BIG_WIDE if big else WIDE) - (0.0 if icon == null else ICON + 12.0)  # (owner's screenshot, Dec 5: the quest line ran across the whole screen)
+	var what_l := UiKit.label(words, what, 32 if big else 20, UiKit.TEXT)
+	if big:
+		what_l.add_theme_font_override("font", UiKit.heading_font())
 	what_l.name = "What"
 	what_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	what_l.custom_minimum_size.x = w
 	if hint != "":
-		var hint_l := UiKit.label(words, hint, 13, UiKit.DIM)
+		var hint_l := UiKit.label(words, hint, 18 if big else 13, UiKit.TEXT.lerp(UiKit.DIM, 0.4) if big else UiKit.DIM)
 		hint_l.name = "Hint"
 		hint_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hint_l.custom_minimum_size.x = w
@@ -69,7 +75,7 @@ func show_card(title: String, what: String, icon: Texture2D, hint: String) -> Co
 	card.modulate.a = 0.0
 	var tw := card.create_tween()
 	tw.tween_property(card, "modulate:a", 1.0, 0.25)
-	tw.tween_interval(STAY)
+	tw.tween_interval(BIG_STAY if big else STAY)
 	tw.tween_property(card, "modulate:a", 0.0, 0.8)
 	tw.tween_callback(card.queue_free)
 	Sfx.ui("craft", -8.0)

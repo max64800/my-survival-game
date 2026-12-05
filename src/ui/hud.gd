@@ -43,6 +43,7 @@ var _cards_wait := 0.0
 var _toast: Label
 var compass: Compass  ## F970 part 3: the compass strip at the top of the screen
 var _toast_timer := 0.0
+var _need: VBoxContainer  ## F1159: under a message, the picture + name of the tool you need
 var _pause: Control
 var _loading: LoadingScreen
 var _swap_from := -1
@@ -479,6 +480,24 @@ func _build() -> void:
 	_toast.custom_minimum_size = Vector2(500, 0)
 	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_need = VBoxContainer.new()  # (a child of the message, so it fades with it)
+	_need.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_need.position = Vector2(250.0 - 90.0, 34.0)
+	_need.custom_minimum_size = Vector2(180, 0)
+	_need.add_theme_constant_override("separation", 2)
+	_need.visible = false
+	_toast.add_child(_need)
+	var need_pic := TextureRect.new()
+	need_pic.name = "Pic"
+	need_pic.custom_minimum_size = Vector2(64, 64)
+	need_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	need_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	need_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_need.add_child(need_pic)
+	var need_name := _label(_need, 17)
+	need_name.name = "Name"
+	need_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	need_name.add_theme_color_override("font_color", UiKit.AMBER)
 	compass = Compass.new()  # the compass strip at the top (F970 part 3)
 	compass.hud = self
 	root.add_child(compass)
@@ -1024,7 +1043,7 @@ func _on_dig_feedback(pid: int, result: Dictionary) -> void:
 			pass  # (no progress bar on what you mine: owner F574, Nov 21. The cracks and chips show it.)
 		"blocked":
 			if result.get("why", "-") != "":  # "" = nothing to say (F552: a broken tree growing back)
-				show_toast(result.get("why", "Too hard! This rock needs a better pickaxe."))
+				show_toast(result.get("why", "Too hard for your pickaxe"), 3.0, result.get("need", ""))
 		"no_tool":
 			show_toast("Pick your pickaxe in the hotbar (key 1).")
 
@@ -1042,15 +1061,20 @@ func show_first_card(id: String) -> Control:
 func show_quest(title: String, line: String) -> void:
 	if title != "":
 		compass.show_title(title, "quest", Quest.NAME)
-		learned_cards.show_card("Quest  (J)", title, null, line)
+		learned_cards.show_card("New quest", title, null, Quest.card_line(title, line), true)  # (F1163: big, one short line)
 	elif line != "":
 		show_toast(line, 4.0)  # (F1130: a page's "seal pieces 2 of 3" line)
 	skills.show_quest()
 
 
-func show_toast(text: String, seconds: float = 2.5) -> void:
+## `need`: an item id shown under the words as a picture with its name (F1159: the pickaxe you need).
+func show_toast(text: String, seconds: float = 2.5, need := "") -> void:
 	_toast.text = text
 	_toast_timer = seconds
+	_need.visible = need != ""
+	if need != "":
+		(_need.get_node("Pic") as TextureRect).texture = Items.icon(need)
+		(_need.get_node("Name") as Label).text = "Needs: " + Items.display_name(need)
 
 
 ## 0..1: how much of the cave around you is ready.
