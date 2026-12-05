@@ -887,6 +887,8 @@ func think(delta: float, mgr: Node) -> void:
 				var flat := Vector3(_dive_dir.x, 0.0, _dive_dir.z).normalized() * lerpf(_dive_speed, data.run, k)
 				velocity = Vector3(flat.x, clampf((_alt - global_position.y) * 3.0, -7.0, 6.0) if _alt != INF else 0.0, flat.z)
 				move_and_slide()
+				if is_on_ceiling():
+					_timer = 0.0  # it flew into sloping rock: stop flying on and circle again, don't grind on it (F1144)
 			elif data.get("hit_and_run", false) and _wander_to != Vector3.INF:
 				var back := _wander_to - global_position
 				back.y = 0
@@ -1062,6 +1064,10 @@ func _dive_step(delta: float) -> void:
 	velocity = _dive_dir * (float(data.walk) if since < DIVE_WIND else _dive_speed)
 	model.rotation.y = atan2(-_dive_dir.x, -_dive_dir.z)
 	move_and_slide()
+	if is_on_ceiling() and get_slide_collision_count() > 0:
+		# Its line runs along sloping rock (F1144): bend it off the rock so it doesn't scrape along it all the way.
+		var n := get_slide_collision(0).get_normal()
+		_dive_dir = (_dive_dir.slide(n) + n * 0.3).normalized()
 
 
 ## Attack name -> _clock time it may be used again (attacks with `rest`, e.g. the Foreman's spin).

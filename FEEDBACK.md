@@ -297,7 +297,6 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 
 
 **Claude noticed, waiting for your OK** (not fixed until you say so):
-- [ ] **F1144. Two creature checks fail (not from the bug batch: they fail with its changes switched off too).** `test_monsters.test_bats_stay_under_the_ceiling`: an attacking bat touches the ceiling 10-15 frames (allowed: under 5); probably since the real-bat rebuild (F1119, Dec 3). `test_monsters.test_dead_creature_turns_to_stone_and_is_mined`: the gearmaster's and smeltwarden's statues take 3 hits to mine (test expects 2). *From: Claude noticed (bug batch chat, Dec 4).* 🛠 in progress (creature checks chat, Dec 5)
 - [ ] **The game can crash hard during a dungeon fight** (found Nov 22, PC, running the full test list in the background): one test (`test_killing_the_pack_opens_the_loot_door`) made the game itself crash (not just fail), inside the dungeon-building code (`dungeon_build.gd`). Not touched by my F701/F702 work. Look into it?
 - [ ] **Armor: the legs slot.** The game still has Leather Trousers (and copper/shell greaves), but the armor plan says 3 pieces (helmet, chest, boots). On the new body the trousers still show the old simple shapes. Remove the legs items, or make hand-built trousers for every set?
 - [ ] **Hide helmet: a few dark smudges** on the side of the cap in Claude's photos. Clean them up?
