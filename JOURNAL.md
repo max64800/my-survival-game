@@ -21628,3 +21628,37 @@ Version 3 added:
   busiest box instead.
 - The first face cam cut-out left a thin white line under the cam (the cam in the recording is a pixel taller). Fix: cut 4 px wider.
 - Editing a bash script while it runs can break the run, so version 3 got its own copy (`render_chunks3.sh`).
+
+
+## 2026-12-06 — Shorts 063-076, version 3 (owner's notes on v2)
+
+**What we did**
+- The owner watched v2 and listed fixes for all 14 Shorts. We rebuilt all 14 as v3 (`video/out/dec06/v3/`),
+  then deleted the old v1 and v2 files.
+- Cut every pause between phrases down to a short breath.
+- Kept only the second take wherever the owner repeated a phrase (063 "each feedback gets a number",
+  064 "so a robot plays…", 065 "same game, same caves", 072 "obviously there are a few unparryable attacks",
+  073 "dig them out", 076 "so you know where you're at, zoom in").
+- Sped all talking up 1.2× (the voice keeps its normal pitch).
+- New lively CC0 music from OpenGameArt (RandomMind medieval tracks, "Celtic Loop", "Hope", "Determined Pursuit",
+  "Medieval fair"), each started past its quiet intro. Logged in `CREDITS.md`.
+- The end words "Wishlist / Dwarves / Never / Fall" now grow bigger with every word.
+- The game footage got its colour back, and captions now show each word only when it is said.
+- Saved the notes as a hard rule: `video/rules/dwarf-shorts-dec06-feedback.md`.
+
+**Mistakes and hurdles (and fixes)**
+- *Dead air:* v2 only trimmed the very start and end of each sentence, so long pauses stayed inside.
+  Fix: a silence cutter now removes every quiet stretch over 0.16 s.
+- *Retakes left in (Claude's mistake):* the speech-to-text tool (Whisper) "hides" a first take. It writes the words once
+  and stretches them over both takes, so Claude never saw the repeat. Fix: compared where the voice is loud with where the
+  words are, re-transcribed suspicious bits on their own, and found the hidden takes. Example: 063 had "each feedback gets a
+  number, then it gets…" at 56 s, hidden inside one 3-second word "gets".
+- *Sleepy music:* v2 used the game's calm piano and drone tracks. Fix: upbeat CC0 tracks. Two downloads
+  had the wrong file size (probably other uploads) and were thrown away.
+- *Grey footage:* the video decoder read the colours with the wrong colour recipe (an old TV standard), and the
+  game is dark. Fix: the right colour recipe (bt709) plus a little extra colour and brightness.
+- *Frozen first 4 s in 064:* that shot was the tower rebuilding. Fix: scanned the whole Let's Play for movement and
+  swapped every still shot for a moving one.
+- *Early "same" caption in 065:* Whisper stretched the word "Same" back in time. Fix: hand-set word times from the voice.
+- *Shot names broke:* after a cut, some shots were found by a phrase that no longer existed ("phrase not found").
+  Fix: kept the main transcript and swapped in only the clean second-take words.
