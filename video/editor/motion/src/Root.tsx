@@ -4,6 +4,7 @@ import { Overlay, OverlayProps } from "./Overlay";
 import { OverlayV2, V2Props } from "./OverlayV2";
 import { Overlay3D, P3 } from "./Overlay3D";
 import { Edit, EditProps } from "./Edit";
+import { Ep01, Ep01Props } from "./ep01";
 import { LIBRARY } from "./lib/registry";
 import { CAPTIONS } from "./caps/registry";
 import { CLIP_DUR } from "./caps/capcommon";
@@ -67,6 +68,16 @@ export const Root: React.FC = () => (
       durationInFrames={600}
       defaultProps={{ duration: 10, video: "", person: "", chunks: [], beats: [{ at: 0, zoom: 1, ox: 540, oy: 960 }], blur: [], split: [], elements: [], sfx: [] } as EditProps}
       calculateMetadata={({ props }) => ({ durationInFrames: Math.ceil(props.duration * 60) })}
+    />
+    <Composition
+      id="Ep01"
+      component={Ep01}
+      width={1920}
+      height={1080}
+      fps={60}
+      durationInFrames={600}
+      defaultProps={{ duration: 10, events: [], zooms: [], sfx: [], caps: [], chapters: [] } as Ep01Props}
+      calculateMetadata={({ props }) => ({ durationInFrames: Math.round(props.duration * 60) })}
     />
   </>
 );
