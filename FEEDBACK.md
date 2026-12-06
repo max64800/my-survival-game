@@ -399,7 +399,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1169. Map: a header with the zone's number and name, and 12 question marks for dungeons and 12 for ruins that fill in as you discover them.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×*
 - [ ] **F1170. Map: the legend is too small (make it bigger and simpler); the player triangle points the wrong way; when flying, the view should help use the map.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×*
 - [ ] **F1171. The rebuilt tower's door entrance: deleted by accident, and putting it back only fits a bit left or right of the middle, never in the centre where it was.** *From: you (PC, Dec 6 let's play Episode 1, video "2026-12-06 14-16-27"). Said: 1×* Watch it in the video. 🛠 handed to a new chat (Dec 6)
-- [ ] **F1172. Holding the building hammer makes the game really laggy (FPS drops a lot).** *From: you (PC, Dec 6 let's play Episode 1, video "2026-12-06 14-16-27"). Said: 1×* Related: F565 🔁 (lag while rebuilding the tower, done Nov 21-22). 🛠 handed to a new chat (Dec 6)
+- [ ] **F1172. Holding the building hammer makes the game really laggy (FPS drops a lot).** *From: you (PC, Dec 6 let's play Episode 1, video "2026-12-06 14-16-27"). Said: 1×* Related: F565 🔁 (lag while rebuilding the tower, done Nov 21-22). 🛠 in progress (hammer lag chat, Dec 6)
 
 ## Done
 
