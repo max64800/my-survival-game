@@ -108,6 +108,8 @@ func _robot_shots(folder: String, origin: Vector3, out: Vector3) -> void:
 	_main.hud._bag_panel.visible = false
 	await get_tree().create_timer(2.0).timeout
 	await _shot(folder, "ruintest_%s_after.png" % _main.ruin_test, cam_at, origin + Vector3.UP * 3.0)
+	if OS.get_cmdline_user_args().has("hammer"):
+		await _hammer_perf(origin, out)
 	if OS.get_cmdline_user_args().has("perf"):
 		await _perf(cam_at, origin + Vector3.UP * 3.0)
 	if OS.get_cmdline_user_args().has("walk"):   # (the real dwarf over every stair and through every door)
@@ -149,6 +151,35 @@ func _perf_line(name: String, r: Dictionary, base: Dictionary = {}) -> void:
 		name, r.ms, r.cpu, r.gpu, r.proc, r.phys, r.draws, r.objs, r.prims / 1000.0, gain])
 
 
+## F1172 (`hammer`): the dwarf's own eyes in front of the rebuilt ruin, aiming at it: hammer in hand (the ghost shows)
+## vs a pickaxe, no frame cap.
+func _hammer_perf(origin: Vector3, out: Vector3) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var dwarf: Dwarf = _main.dwarf
+	var stand: Vector3 = origin + out * 9.0
+	var fl: Vector3 = _main.world.maker.find_floor(stand.x, stand.z, stand.y + 3.0)
+	dwarf.global_position = (fl if fl != Vector3.INF else stand) + Vector3.UP * 0.3
+	dwarf.velocity = Vector3.ZERO
+	var dir := origin + Vector3.UP * 1.0 - dwarf.global_position
+	dwarf._yaw = atan2(-dir.x, -dir.z)
+	dwarf._pitch = -0.15
+	await get_tree().create_timer(3.0).timeout
+	var me: GameAuthority.PlayerState = _main.authority.get_player(_main.authority.local_peer_id())
+	var held_slot := me.selected_slot
+	var bm: BuildMode = dwarf.build_mode
+	var base := {}
+	for slot in [1, 0, 1, 0]:
+		me.selected_slot = slot
+		var r := await _measure(4.0)
+		_perf_line("HAMMER holding '%s'" % me.selected_item(), r, base)
+		if base.is_empty():
+			base = r
+		if slot == 0:
+			print("PERF HAMMER ghost at %s, problem '%s', %d pieces in the world" % [bm.target.get("pos", "-"), bm.problem, _main.authority.builder.structure.pieces.size()])
+	me.selected_slot = held_slot
+
+
 func _perf(at: Vector3, look: Vector3) -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
@@ -181,6 +212,29 @@ func _perf(at: Vector3, look: Vector3) -> void:
 		pieces.size(), looks.size(), models.size(), shapes, lights.size(), shadowed.size(), get_viewport().get_visible_rect().size])
 	var base := await _measure(4.0)
 	_perf_line("everything on", base)
+	# F1172 (owner, Dec 6: "holding the building hammer makes it really laggy"): hammer in hand vs a pickaxe.
+	var me: GameAuthority.PlayerState = _main.authority.get_player(_main.authority.local_peer_id())
+	var held_slot := me.selected_slot
+	for slot in [0, 1]:
+		me.selected_slot = slot
+		_perf_line("holding %s" % me.selected_item(), await _measure(4.0), base)
+	me.selected_slot = held_slot
+	var bm: BuildMode = _main.dwarf.build_mode
+	var steps := {"whole hammer frame": func(): bm._process(0.016),
+		"strength colors (forced)": func(): bm._tint_timer = 0.0; bm._tint_version = -1; bm._update_tints(0.016, true),
+		"aim": func(): _main.dwarf.aim_far(Pieces.BUILD_REACH),
+		"ghost check (problem)": func(): _main.authority.builder.problem(me, bm.piece, bm.family, bm.target.get("pos", at), bm.target.get("rot", 0)),
+		"legs": func(): Pieces.leg_drops(bm.piece, bm.family, bm.target.get("pos", at), bm.target.get("rot", 0), _main.authority.world.sdf_at),
+		"hud": func(): _main.hud._process(0.016)}
+	for k in steps:
+		var t0 := Time.get_ticks_usec()
+		for i in 30:
+			steps[k].call()
+		print("PERF hammer step %-28s %.3f ms" % [k, (Time.get_ticks_usec() - t0) / 30000.0])
+	print("PERF structure pieces %d, version %d, target %s, problem '%s'" % [_main.authority.builder.structure.pieces.size(), _main.authority.builder.structure.version, bm.target, bm.problem])
+	var v0: int = _main.authority.builder.structure.version
+	await get_tree().create_timer(2.0).timeout
+	print("PERF structure version changes in 2 s: %d" % (_main.authority.builder.structure.version - v0))
 	var b: Builder = _main.authority.builder
 	for box_id in b.sites:
 		var site: Dictionary = b.sites[box_id]

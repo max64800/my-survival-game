@@ -122,6 +122,11 @@ func stop_blueprint() -> void:
 var _tint_on := false
 var _tint_version := -1
 var _tint_timer := 0.0
+var _tinted := {}  ## uid -> the warning colour it glows now (only the shaky ones that glow)
+var _near := []  ## the pieces around you (found again after walking 4 m or a change)
+var _near_at := Vector3.INF
+var _near_version := -1
+const TINT_NEAR := Vector3(28.0, 14.0, 28.0)  ## F1172: only pieces this close get their colour looked at
 
 
 ## Hammer out: only SHAKY pieces glow faintly, yellow or red, as a "this might fall" warning. Strong and good pieces
@@ -131,27 +136,58 @@ static func warning_tint(stability: float) -> Color:
 	return Structure.strength_color(stability) if stability < 0.5 else Color(0, 0, 0, 0)
 
 
-func _update_tints(delta: float, on: bool) -> void:
+func _update_tints(delta: float, on: bool, at := Vector3.INF) -> void:
 	var auth := GameAuthority.instance
 	if auth == null or auth.builder == null:
 		return
 	var b: Builder = auth.builder
 	if not on:
 		if _tint_on:
-			for uid in b.nodes:
-				(b.nodes[uid] as PieceNode).set_tint(Color(0, 0, 0, 0))
+			for uid in _tinted:
+				if b.nodes.has(uid):
+					(b.nodes[uid] as PieceNode).set_tint(Color(0, 0, 0, 0))
+			_tinted.clear()
+			_near_at = Vector3.INF
 			_tint_on = false
 		return
 	_tint_timer -= delta
-	if _tint_on and _tint_timer > 0.0 and _tint_version == b.structure.version:
-		return
+	if _tint_on and _tint_timer > 0.0:
+		return  # F1172: at most twice a second, even while a site is building a piece every frame
 	_tint_timer = 0.5
-	if not auth.is_host():
-		b.structure.recompute()  # friends work out the steadiness themselves (the host does it anyway)
+	if not auth.is_host() and _tint_version != b.structure.version:
+		b.structure.recompute()  # friends work out the steadiness themselves (the host does it anyway), only after a change
 	_tint_version = b.structure.version
-	for uid in b.nodes:
-		if b.structure.pieces.has(uid):
-			(b.nodes[uid] as PieceNode).set_tint(warning_tint(b.structure.pieces[uid].stability))
+	# F1172 (owner, Dec 6: "holding the hammer makes it really laggy"): only the pieces around you, and only the ones
+	# whose colour changed (it used to repaint every piece in the world: ~10,000 with all the ruins).
+	var around: Vector3 = at if at.is_finite() else (dwarf.global_position if dwarf else Vector3.ZERO)
+	var moved := around.distance_to(_near_at) > 4.0 or _near_version != b.structure.version
+	if moved:  # (finding the pieces near you is the slow part: only after walking a bit or a change)
+		_near = b.structure.near(AABB(around - TINT_NEAR, TINT_NEAR * 2.0))
+		_near_at = around
+		_near_version = b.structure.version
+	for uid in _near:
+		if not b.structure.pieces.has(uid):
+			continue
+		var c := warning_tint(b.structure.pieces[uid].stability)
+		if c.a > 0.0:
+			if _tinted.get(uid, Color(0, 0, 0, 0)) != c and b.nodes.has(uid):
+				(b.nodes[uid] as PieceNode).set_tint(c)
+				_tinted[uid] = c
+		elif _tinted.has(uid):
+			if b.nodes.has(uid):
+				(b.nodes[uid] as PieceNode).set_tint(c)
+			_tinted.erase(uid)
+	if not moved:
+		_tint_on = true
+		return
+	var seen := {}
+	for uid in _near:
+		seen[uid] = true
+	for uid in _tinted.keys():  # walked away from it, or it's gone: stop its glow
+		if not seen.has(uid):
+			if b.nodes.has(uid):
+				(b.nodes[uid] as PieceNode).set_tint(Color(0, 0, 0, 0))
+			_tinted.erase(uid)
 	_tint_on = true
 
 
@@ -280,6 +316,7 @@ func _process(delta: float) -> void:
 	_was_active = active()
 	if not active() or blueprint:
 		_show_fill({})
+		_check_key = ""  # (next aim checks at once)
 	if not active():
 		_ghost.visible = false
 		if _bp_ghosts:
@@ -311,6 +348,7 @@ func _process(delta: float) -> void:
 		_ghost.visible = false
 		target = {}
 		_show_fill({})
+		_check_key = ""
 		return
 	var auth := GameAuthority.instance
 	# Aiming at something already built? Snap to it (its top edge, corner, or side).
@@ -327,11 +365,32 @@ func _process(delta: float) -> void:
 	_ghost.visible = true
 	_ghost.global_position = target.pos
 	_ghost.rotation = Vector3(0, Pieces.yaw_of(target.rot), 0)
+	recheck(delta, auth.get_player(dwarf.peer_id))
+
+
+var checks_run := 0  ## how many times the ghost's checks ran (F1172 test)
+var _check_key := ""
+var _check_t := 0.0
+const RECHECK := 0.25  ## F1172: nothing moved: check again this often anyway (a fuller bag, someone walking in)
+
+
+## The ghost's checks (can it go here, its legs, the ground it levels). F1172: only when the aim, the piece, its turn or
+## the build changed, or every RECHECK seconds; not every frame. Returns true if they ran.
+func recheck(delta: float, ps: GameAuthority.PlayerState) -> bool:
+	var auth := GameAuthority.instance
+	_check_t -= delta
+	var key := "%s|%s|%s|%d|%d" % [piece, family, target.pos, target.rot, auth.builder.structure.version]
+	if key == _check_key and _check_t > 0.0:
+		return false
+	_check_key = key
+	_check_t = RECHECK
+	checks_run += 1
 	_ghost.set_legs(Pieces.leg_drops(piece, family, target.pos, target.rot, auth.world.sdf_at))
-	problem = auth.builder.problem(auth.get_player(dwarf.peer_id), piece, family, target.pos, target.rot)
+	problem = auth.builder.problem(ps, piece, family, target.pos, target.rot)
 	_ghost.set_ghost_ok(problem == "", auth.builder.last_steady < 0.5)
 	level = auth.builder.last_level.duplicate()
 	_show_fill(level)
+	return true
 
 
 func _unhandled_input(event: InputEvent) -> void:
