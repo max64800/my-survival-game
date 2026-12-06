@@ -21763,3 +21763,45 @@ Version 3 added:
 - The mace picture has a see-through background, and the video tool turns that black, so it now sits on a warm,
   dark background.
 - The owner's rules repo (`Eqt-Social-Media`, video-editor branch) can't be reached from this PC's GitHub login.
+
+
+## Dec 6 — F1176: the ruin rebuild no longer stutters with every piece
+
+**What the owner said:** while the tower rebuilt (the normal, slow way), the FPS dropped every time a piece went up.
+They wanted it to build slowly and smoothly, even with all the materials put in the chest at once.
+
+**What we did**
+- **Measured first.** The ruin test robot got a new `slow` option (`ruintest=tower shots=… slow secs=60`). It starts
+  the real-pace rebuild, fills the chest with everything (the dev fill), times every frame with no frame cap, and
+  prints how long each part of the builder took (a small stopwatch in `builder.gd`, only on for this robot).
+- **What it found (tower, 1 minute):** 22 frames over 33 ms. The worst parts of a builder step:
+  - taking down a broken wall re-checked the strength of **every piece in the world** (32 ms at the tower; a real world
+    has ~9,700 ruin pieces, so far worse there);
+  - adding a piece threw away the "who do I touch" lists of ~30 pieces around it, and worked them all out again
+    (17 ms);
+  - every step looked at every piece of the whole plan for things in the way (8 ms; more for big ruins).
+- **Fixes** (`structure.gd`, `builder.gd`):
+  - `remove_settled`: after a piece is taken away, only the pieces that really got their strength through it are
+    worked out again (strongest first, each once). A test checks it gives every piece exactly the same strength as
+    the old whole-world check.
+  - The touch lists are kept and just told about the new or removed piece. Each piece's box is worked out once.
+  - A build site remembers what it found about its plan pieces ("nothing to take down here", "something stands
+    here", "rock here") and only looks again near a piece that was added or removed, or rock that was dug or filled.
+    It also only looks at the floor being built, not the whole plan.
+- **Numbers (before → after):**
+  - Tower, 1 min: frames over 33 ms 22 → 2; middle frame 5.6 → 4.6 ms; strength check after taking a wall down
+    32 → 0.17 ms; adding a piece 24 → 7 ms.
+  - Twin Gate, 5 min: frames over 33 ms 48 → 2, over 20 ms 248 → 30; middle frame 8.9 → 6.4 ms; one builder step
+    17.6 → 5.7 ms.
+  - Unit test at the Twin Gate: taking a piece down 172 ms (old whole check) → 2.9 ms.
+- **Test:** `tests/test_rebuild_lag.gd` (same strengths as the full check, kept touch lists are right, only the floor
+  being built is looked at).
+
+**Mistakes and hurdles**
+- My first "only re-check what leaned on it" was **slower** (48 ms): it took every weaker piece joined to it (534
+  pieces at the Twin Gate) and spread strength in any order, so pieces were redone again and again. Fixed by only
+  taking pieces whose strength came exactly through the removed one, and spreading strongest first (a "heap").
+- One test run failed on the old "Parameter t is null" texture error while the Twin Gate was built (not from this
+  change; it passes when run again).
+- The robot showed the Twin Gate's dev fill doesn't fit the chest (1,150 stone): some mortar and a copper ingot
+  dropped beside it, so the site waited for them. Not lag, just the robot; noted only.
