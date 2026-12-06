@@ -72,7 +72,9 @@ func test_ids_are_unique_and_spaced() -> void:
 
 ## F140: the first cavern always has a dripping stalactite (water).
 func test_first_cavern_has_a_drip() -> void:
-	for sd in [1, 42, 1234]:
+	# F1174 (owner, Dec 6: "no dripstone in the first cave"): it must also be SHOWN (not hidden by a path, bridge, built
+	# ground or a Root Tree afterwards) and drip onto floor a bucket can stand on.
+	for sd in [1, 42, 1234, 7, 99, 2026, 31337, 555]:
 		var maker := CaveMaker.new(sd)
 		var first: Dictionary = {}
 		for room in maker.rooms:
@@ -80,7 +82,7 @@ func test_first_cavern_has_a_drip() -> void:
 				first = room
 		var found := false
 		for s in GlowPlacer.place(maker):
-			if s.kind == GlowPlacer.DRIP and s.pos.distance_to(first.center) < maxf(first.radii.x, first.radii.z):
+			if s.kind == GlowPlacer.DRIP and not s.get("hidden", false) and float(s.get("fall", GlowPlacer.NO_FLOOR)) < GlowPlacer.NO_FLOOR 					and s.pos.distance_to(first.center) < maxf(first.radii.x, first.radii.z):
 				found = true
 		check(found, "seed %d: a drip in the first cavern" % sd)
 

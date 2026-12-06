@@ -28,6 +28,8 @@ const DUNGEON_NEAR := 30.0  ## a dungeon room's creatures come when a player is 
 const DUNGEON_RESPAWN := 3600.0  ## creatures move back into a cleared dungeon room after an hour (decisions: "3 in-game
                                  ## days", assumed; there is no day clock yet)
 const BATS := [4, 6]  ## bats per roost (owner, Nov 19: "5 frost ones, or 5 ember ones")
+const BATS_NEAR_START := [2, 3]  ## F1173 (owner, Dec 6: "attacked constantly"): smaller roosts in the first caves
+const NEAR_START := 120.0  ## metres from where you wake up that count as "the first caves"
 const ROOST_CLEAR := 30.0  ## metres: no bat roosts this close to where you wake up (F428, owner Nov 20)
 
 signal defended(result: Dictionary)  ## our own dwarf parried/blocked/took a hit (for the HUD)
@@ -344,7 +346,8 @@ func _spawn_roost(room: Dictionary, i: int, spread := false) -> Array:
 	if room.get("kind", "") == "spawn" or flat.length() < maxf(room.radii.x, room.radii.z) + 10.0:
 		var away := Vector3(flat.x, 0.0, flat.y).normalized() if flat.length() > 0.5 else Vector3.FORWARD
 		base = room.center + away * minf(room.radii.x, room.radii.z) * 0.55
-	for k in randi_range(BATS[0], BATS[1]):
+	var count: Array = BATS_NEAR_START if flat.length() < NEAR_START else BATS
+	for k in randi_range(count[0], count[1]):
 		var a := randf() * TAU
 		var r := randf_range(1.0, minf(room.radii.x, room.radii.z) * 0.35)  # close together, like a real roost
 		var spot := maker.find_floor(base.x + cos(a) * r, base.z + sin(a) * r, base.y)
@@ -1492,9 +1495,11 @@ func _judge_incoming() -> void:
 				if result.result == "hit" and result.damage > 0.0:
 					ask_hit_back(hit.uid, result.damage)  # Edge Quartz / Storm Topaz armor (the host checks)
 				# Poison/fire/frost buildup: all of it on a hit, none on a parry. Through a block: fire all of it,
-				# frost half, poison none (owner, Nov 20).
+				# frost half, poison none (owner, Nov 20). F1175 (owner, Dec 6): a parried SPIT (the only attack a shield
+				# stops) does no damage but still poisons you: you knocked the glob away, some of it still splashed you.
 				for kind in hit.get("buildup", {}):
-					var share: float = {"hit": 1.0, "block": BLOCK_SHARE.get(kind, 0.5)}.get(result.result, 0.0)
+					var share: float = {"hit": 1.0, "block": BLOCK_SHARE.get(kind, 0.5),
+						"parry": 1.0 if hit.get("shield_stops", false) else 0.0}.get(result.result, 0.0)
 					var started := me.vitals.add_ailment(kind, hit.buildup[kind] * share)
 					if started != "":
 						result.ailment = started
