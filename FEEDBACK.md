@@ -398,7 +398,6 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1168. Map: hovering a place shows the dungeon's level and whether you finished that ruin/dungeon.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×*
 - [ ] **F1169. Map: a header with the zone's number and name, and 12 question marks for dungeons and 12 for ruins that fill in as you discover them.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×*
 - [ ] **F1170. Map: the legend is too small (make it bigger and simpler); the player triangle points the wrong way; when flying, the view should help use the map.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×*
-- [ ] **F1176. While the tower rebuilds (normal pace), the FPS drops every time a piece goes up. Even with all the materials put in at once it should build slowly and smoothly.** *From: you (PC, Dec 6, after F1172). Said: 1×* Related: F565 🔁, F417. 🛠 in progress (rebuild lag chat, Dec 6)
 
 ## Done
 

@@ -13,31 +13,50 @@ var version := 0  ## goes up whenever a piece is added or removed (the hammer's 
 ## took many seconds once a ruin of 700 pieces stood in the world). Neighbour lists are kept until something changes.
 const CELL := 4.0
 var _cells := {}   ## Vector3i -> Array of uids
-var _nb := {}      ## uid -> its neighbours (forgotten near every add/remove)
+var _nb := {}      ## uid -> its neighbours (kept up to date as pieces come and go)
+var _boxes := {}   ## uid -> its box (F1176: worked out once, not every time a strength check looks at it)
+var _log: Array = []  ## [version, box] of the last pieces added or taken away (F1176: a build site re-checks only near them)
+const LOG_MAX := 512
 
 
 func add(uid: int, piece: String, family: String, pos: Vector3, rot: int, anchored: bool) -> void:
 	anchored = anchored or is_foundation(piece)  # foundations are always steady (spec §5)
+	var old := AABB()
 	if pieces.has(uid):
-		_forget_neighbors(uid)
+		old = box_of(uid)
+		_leave_neighbors(uid)
 		_unindex(uid)
 	pieces[uid] = {piece = piece, family = family, pos = pos, rot = rot, hp = Pieces.hp(piece, family),
 		anchored = anchored, stability = 1.0 if anchored else 0.0}
+	_boxes[uid] = Pieces.box(piece, pos, rot)
 	for c in _cells_of(Pieces.box(piece, pos, rot)):
 		if not _cells.has(c):
 			_cells[c] = []
 		_cells[c].append(uid)
-	_forget_neighbors(uid)
+	_join_neighbors(uid)
 	version += 1
+	_note(_boxes[uid])
+	if old.has_volume():
+		_note(old)
 
 
-## Only the pieces near a changed one have new neighbours (F565: forgetting every piece's made each new piece cost
-## tens of milliseconds in a world full of ruins).
-func _forget_neighbors(uid: int) -> void:
+## Only the pieces near a changed one have new neighbours (F565). F1176: their lists are kept and only told about the
+## new or gone piece: forgetting them made every rebuilt piece work out ~30 lists again (17 ms a piece at the tower).
+func _join_neighbors(uid: int) -> void:
 	_nb.erase(uid)
-	if pieces.has(uid):
-		for other in near(box_of(uid)):
-			_nb.erase(other)
+	var me: Dictionary = pieces[uid]
+	for other in near(box_of(uid)):
+		if other != uid and _nb.has(other):
+			var o: Dictionary = pieces[other]
+			if _touching(o.piece, o.pos, o.rot, me):
+				_nb[other].append(uid)
+
+
+func _leave_neighbors(uid: int) -> void:
+	_nb.erase(uid)
+	for other in near(box_of(uid)):
+		if _nb.has(other):
+			_nb[other].erase(uid)
 
 
 func _cells_of(b: AABB) -> Array:
@@ -87,14 +106,104 @@ static func strength_color(s: float) -> Color:
 
 
 func remove(uid: int) -> void:
+	var was := box_of(uid) if pieces.has(uid) else AABB()
 	if pieces.has(uid):
-		_forget_neighbors(uid)
+		_leave_neighbors(uid)
 		_unindex(uid)
 	pieces.erase(uid)
+	_boxes.erase(uid)
 	version += 1
+	_note(was)
+
+
+## F1176 (owner, Dec 6: "the FPS dropped with every piece" while the tower rebuilt): takes a piece away and works out
+## again only the pieces that could have leaned on it: ones weaker than it, joined to it through ones weaker than it
+## (strength only flows from stronger to weaker, so nothing stronger got its strength through it). Same result as
+## recompute(), without going over every piece in the world (~9,700 with all the ruins). Returns the pieces among them
+## that are now too shaky (they should fall).
+func remove_settled(uid: int) -> Array:
+	if not pieces.has(uid):
+		return []
+	if not _settle_seed.is_empty() or not _settle_todo.is_empty():
+		remove(uid)  # (a ruin still settling over a few frames: its strengths aren't final yet, so check everything)
+		return recompute()
+	var hit := {}
+	var todo := [uid]
+	while not todo.is_empty():
+		var a: int = todo.pop_back()
+		var a_box := box_of(a)
+		var a_s: float = pieces[a].stability
+		for other in near(a_box):
+			if other == a or hit.has(other) or other == uid:
+				continue
+			var o: Dictionary = pieces[other]
+			if o.anchored or o.stability > a_s:
+				continue
+			# (only if its strength is exactly what it gets through this one: one that gets as much from elsewhere keeps it)
+			if absf(a_s - _loss(o.family, a_box, box_of(other), o.piece) - o.stability) > 0.0002 or not neighbors(other).has(a):
+				continue
+			hit[other] = true
+			todo.append(other)
+	remove(uid)
+	var leans_on := {}  ## (among them: piece -> the ones that lean on it)
+	for h in hit:  # (each starts from what the pieces around it that kept their strength give it)
+		var me: Dictionary = pieces[h]
+		var my_box := box_of(h)
+		me.stability = 0.0
+		for other in neighbors(h):
+			if hit.has(other):
+				if not leans_on.has(other):
+					leans_on[other] = []
+				leans_on[other].append(h)
+			else:
+				me.stability = maxf(me.stability, pieces[other].stability - _loss(me.family, box_of(other), my_box, me.piece))
+	# Then it spreads among them, strongest first (so each is done once; going round in any order did them again and
+	# again: 48 ms at the tower).
+	var heap := _Heap.new()
+	for h in hit:
+		if pieces[h].stability > 0.0:
+			heap.push(pieces[h].stability, h)
+	while not heap.is_empty():
+		var top_s := heap.top_value()
+		var a: int = heap.pop()
+		if top_s < pieces[a].stability - 0.00001 or not leans_on.has(a):
+			continue  # (an old entry: it got stronger since)
+		var a_box := box_of(a)
+		for other in leans_on[a]:
+			var o: Dictionary = pieces[other]
+			var st: float = top_s - _loss(o.family, a_box, box_of(other), o.piece)
+			if st > o.stability + 0.0001:
+				o.stability = st
+				heap.push(st, other)
+	var falling := []
+	for h in hit:
+		if pieces[h].stability < Pieces.MIN_STABILITY:
+			falling.append(h)
+	return falling
+
+
+func _note(b: AABB) -> void:
+	_log.append([version, b])
+	if _log.size() > LOG_MAX:
+		_log = _log.slice(LOG_MAX / 2)
+
+
+## The boxes of every piece added or taken away since `since` (a `version`), or null when that's too long ago to know.
+func changed_since(since: int) -> Variant:
+	if since == version:
+		return []
+	if since < 0 or since > version or _log.is_empty() or int(_log[0][0]) > since + 1:
+		return null
+	var out := []
+	for e in _log:
+		if int(e[0]) > since:
+			out.append(e[1])
+	return out
 
 
 func box_of(uid: int) -> AABB:
+	if _boxes.has(uid):
+		return _boxes[uid]
 	var p: Dictionary = pieces[uid]
 	return Pieces.box(p.piece, p.pos, p.rot)
 
@@ -394,3 +503,55 @@ func to_data() -> Array:
 		var p: Dictionary = pieces[uid]
 		out.append([uid, p.piece, p.family, p.pos, p.rot, p.anchored, p.get("open", false)])
 	return out
+
+
+## A pile that always gives back its biggest value first (for remove_settled).
+class _Heap:
+	var v: PackedFloat64Array = []
+	var u: PackedInt64Array = []
+
+	func is_empty() -> bool:
+		return v.is_empty()
+
+	func top_value() -> float:
+		return v[0]
+
+	func push(value: float, uid: int) -> void:
+		v.append(value)
+		u.append(uid)
+		var i := v.size() - 1
+		while i > 0:
+			var up := (i - 1) / 2
+			if v[up] >= v[i]:
+				break
+			_swap(i, up)
+			i = up
+
+	func pop() -> int:
+		var out := u[0]
+		var last := v.size() - 1
+		_swap(0, last)
+		v.resize(last)
+		u.resize(last)
+		var i := 0
+		while true:
+			var l := i * 2 + 1
+			var r := l + 1
+			var big := i
+			if l < last and v[l] > v[big]:
+				big = l
+			if r < last and v[r] > v[big]:
+				big = r
+			if big == i:
+				break
+			_swap(i, big)
+			i = big
+		return out
+
+	func _swap(a: int, b: int) -> void:
+		var tv := v[a]
+		v[a] = v[b]
+		v[b] = tv
+		var tu := u[a]
+		u[a] = u[b]
+		u[b] = tu
