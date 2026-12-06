@@ -21421,3 +21421,404 @@ two a day at 6 AM and 6 PM Dubai time, from Dec 7 6 PM to Dec 14 6 AM. Caption =
 - Reel 069 looked like it failed (the 90 s wait ran out), but it had been scheduled. The wait is now 240 s.
 - Instagram shows no "share to Facebook" switch ("Unable to fetch crossposting metadata"), so nothing went to Facebook.
 - Mixing a file edit and browser clicks in one step made the safety check stop with no answer. Fix: do them in separate steps.
+
+## Dec 6: Episode 1 notes: bats, the first cave's drip, snail spit (F1171-F1175)
+
+The owner recorded a 30-minute let's play (Episode 1, with their own OBS; the auto-recorder was switched off for it)
+and listed what went wrong in it. Claude logged five items (F1171-F1175), fixed three here, and wrote new-chat prompts
+for the other two (the tower door that won't fit back in the middle, and the lag while holding the build hammer). It
+also wrote the prompt for a new chat that edits the video into a 12+ minute YouTube episode.
+
+**What changed**
+- **F1173, bats:** they notice your light from 8 m instead of 12 m, and a roost within 120 m of where you wake up has
+  2-3 bats instead of 4-6 (`Monsters` cave_bat `wake_light`, `MonsterManager.BATS_NEAR_START`, `NEAR_START`).
+- **F1174, no drip in the first cave:** the first cave always got a dripping stalactite (F140), but a later step
+  could hide it (on a path, a bridge, built ground, by a chest or in a Root Tree), and nothing checked again. The
+  test only asked "is there a drip?", not "is it showing?". Made the test stricter (shown, drips onto floor, 8 worlds
+  instead of 3): on the old code 2 worlds of 8 (seeds 42 and 555) had none. New last step
+  `GlowPlacer._ensure_first_drip` hangs one where nothing hides it. It goes last so every older spot keeps its number
+  (saved harvests use those numbers).
+- **F1175, snail spit:** the owner asked to confirm that a countered spit does no damage but still poisons. The code
+  did something else: a counter cancelled the poison too. Asked the owner (multiple choice); they chose "no hit, still
+  poisoned". A parried spit now gives its full poison (a shield block still stops it completely, as before).
+
+**Hurdles**
+- The first helper report called dripstone "only decoration". The owner meant the dripping stalactites a Drip
+  Bucket needs (`GlowPlacer.DRIP`); Claude found that by searching for the bucket.
+- `run_tests.sh only=<test name>` ran 0 checks: `only=` takes the file (`test_glow_placer`), `fn=` the test.
+- One check over 8 worlds takes about 18 minutes (world making), so it ran in the background.
+- No automatic test for the snail change: the poison rule sits inside a long fight function.
+
+
+## Dec 6: Episode 1 let's play edited into a 15.5-minute YouTube video
+
+**What we did**
+- Took the owner's 30-minute Episode 1 recording and made a 15:32 YouTube video (`video/out/ep01.mp4`, not in git).
+- Turned the talk into text with word times. Cut out the silences, slips, repeats and the "Dwarves Never Die" name slip
+  (the owner chose "cut it out"). The cut is word by word, so the talk flows with no dead air.
+- Built it in Remotion (a tool that makes video from code, like a slideshow that plays itself). It has:
+  - a 15-second hook;
+  - 8 chapters, each with a band and a little chapter pill;
+  - big captions all the way;
+  - a pop-up every few seconds: fact cards, count-up numbers, step lists, stamps, the meal slots, the dungeon skulls,
+    and official Steam pictures of the games he mentions (Deep Rise, Valheim, Grounded, 7 Days to Die, Conan Exiles,
+    Return to Moria);
+  - small zoom punches and sounds, and an end card that says "Wishlist Dwarves Never Fall on Steam".
+- Every pop-up is pinned to a spoken phrase, not a clock time. If the cut changes, the graphics move with the words.
+- Logged every Steam picture in `CREDITS.md`. Each one shows an "Image: Steam store" label on screen.
+- Wrote the list of 18 Shorts to cut later in `video/scripts/ep01-shorts.md`. Saved copies of the editing scripts in `video/scripts/ep01/`.
+
+**Mistakes and hurdles (and fixes)**
+- The speech-to-text tool crashed against another video library, and one transcription was lost. We re-ran it in its own setup.
+- The video tool tried to import our sound files as game sounds. A `.gdignore` file tells it to skip that folder.
+- The Steam store data broke on special letters. We read it as UTF-8, a way of writing text that can hold every letter.
+- The first cut was too long (21.5 min), so we dropped more side-talk.
+- The ffmpeg cut command got too long for Windows. We cut in chunks of 15 pieces and glued them together.
+- Claude's script had a line break inside a text string, so the build crashed. Fixed it, and added a "join only" mode.
+- A check for repeats found 2 doubled sentences ("will need to fix", "still get poison"). We cut them out.
+- The text-to-speech tool misheard many words (the graphics search uses the fixed spelling):
+  - "seven days of the icon" was 7 Days to Die;
+  - "holo caps" was Glowcap;
+  - "rottwood" was rootwood.
+- Some phrases weren't found because their events were out of time order. A small helper script reorders them.
+- The first version had too few pop-ups (one every 7.5 s). We added about 45 cards, a 2×2 grid of his favourite games,
+  and auto zooms. That's 168 pop-ups in 15.5 minutes.
+- Some step lists cut off their last line because the next pop-up came too soon. We gave them more time.
+- Some pictures were on screen under 1 second, so we merged them into one grid.
+- The dungeon skulls note wrapped onto 2 lines. We made it smaller so it fits on one.
+- Facts were corrected on screen: he said "two weeks", but it's 3 weeks (Day 1 was Nov 14). He said "over 1400 feedback rounds";
+  the real count is 1,175 feedback notes.
+
+**Render:** about 2× real time on the PC (about 30 minutes for the whole video).
+
+
+## Dec 6 — F1171: the rebuilt tower's doorway goes back in the middle
+
+**What happened:** in Episode 1 the owner deleted the doorway of the tower they had just rebuilt. Putting it back, it
+only fitted a bit to the left or right of the gap, never in the middle where it was.
+
+**Why:** the building hammer snaps every piece to a grid of 1 m squares, like lines on graph paper that run through
+the whole world. Pieces you build by hand all sit on those lines. A rebuilt ruin doesn't: it stands exactly where the
+ruin was found, for example 20.43 m along. So the hammer could offer 20 or 21, never 20.43.
+
+**What we did:**
+- Found the moment in the edited Episode 1 (10:37, "I accidentally deleted a wall") through the video's transcript
+  (the written-out speech), then looked at one sheet of 12 small frames instead of the whole video.
+- `Pieces.snap` (src/build/pieces.gd): when you aim at a built piece, the hammer now snaps to *that piece's* grid
+  (new `Pieces.grid_offset`). For hand-built pieces that's the same grid as before, so nothing else changes.
+- New test `tests/test_rebuilt_door.gd`: builds the Stone Watchtower at an untidy spot (also turned), removes its
+  doorway, aims a little left, middle and right: the doorway must land back where it was and fit. A second check
+  makes sure hand-built walls still snap to the same spots.
+
+**Mistakes and hurdles:**
+- The raw 30-minute video doesn't match the edited video's times. Using the edited video's transcript found the spot
+  in one search.
+- The first frame grab failed: the wrong video was picked (a Short), and the picture tool needed a colour setting
+  (`format=yuvj420p`) to save a JPG.
+- To be sure the test really catches the bug, Claude switched the fix off for one run: the test failed with exactly
+  the owner's problem (20.0 or 21.0 instead of 20.43), then passed with the fix back on.
+
+
+## Dec 6 — F1172: holding the building hammer made the game laggy
+
+**What happened:** in Episode 1 the owner said that holding the building hammer at their rebuilt tower made the game
+really laggy (the FPS dropped a lot).
+
+**Measured first:** a new timing check next to the biggest built ruin (the Twin Gate, about 1,100 pieces) timed every
+job the hammer does each frame:
+- the ghost's checks (can the piece go here, its legs, the ground it levels): each well under 1 ms, but done every
+  single frame, even when you stood still;
+- the warning colours (shaky pieces glow yellow/red): about 3 ms, done twice a second, and done again at once whenever
+  anything was built or taken down. It went over **every built piece in the whole world**. A world with all its ruins
+  has about 9,700 pieces, so in a real world that's around 20 ms each time: a stutter.
+- on a friend's computer in co-op, the colours also worked out every piece's strength from scratch each time:
+  214 ms at the Twin Gate (a big freeze twice a second for friends with a hammer).
+
+**What we did (src/build/build_mode.gd):**
+- Warning colours: only the pieces within about 28 m of you are looked at, the list of "pieces near you" is only made
+  again after you walk 4 m or something is built, and a piece is only repainted when its colour really changes.
+  At most twice a second, even while a build site puts up a piece every frame.
+- Ghost checks (new `recheck`): only when you aim somewhere else, pick another piece or material, turn it, or something
+  gets built; otherwise 4 times a second (so a fuller bag or someone walking in still turns it green/red).
+- Friends redo the strength sums only after something was built or taken down.
+- New `tests/test_hammer_lag.gd`: the ghost check doesn't run again when nothing moved; only nearby shaky pieces glow;
+  the costs at the Twin Gate stay small. The ruin test robot got a `hammer` option (`ruintest=twin_gate shots=… hammer`):
+  the dwarf's own eyes on the ruin, hammer vs no hammer.
+
+**Before and after (Twin Gate, real game, no frame cap):** game code with the hammer out went from about 51 to 13
+(18 → 10 without it); the whole frame from +1.8 ms to +1.5 ms for the hammer in this small test world. The left-over
+cost is drawing the warning glow on the shaky pieces (on purpose). In a full world the old colour job grew with every
+piece in the world; now it only grows with the pieces around you.
+
+**Mistakes and hurdles:**
+- In the test world the hammer only cost about 1 ms, nowhere near "drastic". The big cost only shows in a world with
+  many pieces (every ruin counts) or while something is being built, which is why the fix aims at "never loop over the
+  whole world".
+- The first try at "only near you" was *slower* (5.5 ms): finding nearby pieces in a big box is the slow part. Fixed by
+  keeping that list and only making it again after walking 4 m.
+- A script edit to the test file pasted one block all through the file (an empty search text matches everywhere).
+  Deleted the file and wrote it again.
+- The ghost check test took a long time in one run (380 s), probably because other games were running on the PC.
+
+
+## 2026-12-06: 14 Shorts (063-076) edited from the owner's talking clips + the Let's Play
+
+**What we did**
+- The owner filmed 14 talking clips (one per Short, black hoodie, white wall) and played a 30-minute Let's Play.
+  Claude turned them into 14 finished vertical videos for TikTok, YouTube Shorts and Instagram.
+- Layout (owner's choice): gameplay fills the screen; the owner is cut out (no wall, like a green screen) and sits
+  small at the bottom middle; big captions with the spoken word in yellow; the Steam logo pops in on "Wishlist".
+- Every video got quiet background music. Only the game's own CC0 tracks were used (logged in CREDITS.md).
+- New builder `video/work/dec06/make_short.py` (not in git, the video folders are ignored): one small recipe file per
+  video says which takes to keep, which flubs to cut, which caption words to fix, which gameplay moment plays at
+  which spoken phrase, and which song.
+
+**Mistakes and hurdles (and fixes)**
+- The speech-to-text tool (faster-whisper) crashed on its own audio reader (a version mismatch). Fix: decode the audio
+  with ffmpeg first and hand it the raw sound.
+- The graphics card version needed a missing file (cublas). Fix: ran it on the processor (slower, still fine).
+- ffmpeg's text tool crashed (a font setup problem on Windows). Fix: draw the captions as pictures with Python instead.
+- Word timings stretched over pauses and glued restarts together, so cuts clipped words or kept dead air.
+  Fix: listen to the loudness and cut silences longer than 0.28 s, snapping each cut to where the voice really starts.
+- Speech-to-text heard words wrong ("buy -by -code", "Play -Doh", "Wish lists of", "Towards Neverfall",
+  "unpairable", "WISHLESS DWARDS", "great ink", "2 .4"). Fix: a word-swap list per video, plus a way to fold two words into one.
+- Claude cut the line "They were packed." from the GPU video (065): it heard "were" but the owner may have said
+  "weren't"; it sounded confusing, so it is left out. Told the owner.
+- There is no gameplay of the new bat hanging or flying in the Let's Play, so the bat video (067) shows the bat
+  concept pictures and cave gameplay for those lines. Told the owner.
+- The map shows for only a few seconds in the Let's Play, so the map video (076) reuses those seconds zoomed in.
+
+**Version 2 (owner: "more pop, better visuals, motion, captions, best watch time")**
+- New builder `make_short_v2.py` on top of the same cut: a big hook title for the first 2.6 s that shrinks into a
+  title bar, captions mid-screen that pop in with the spoken word in a yellow box, a punch-in zoom on every cut,
+  long shots split into ~2.5 s pieces with new zooms, pictures bouncing in, a white sticker outline around the owner,
+  a yellow progress bar, and a bouncing Steam logo. Music a bit louder (-19 dB instead of -21).
+- Mistakes: the first v2 also jumped ahead in the Let's Play inside long shots, and some jumps landed on the
+  bag or build menu (070's ending, 071, 063). Fix: keep the same footage as v1, only change the zoom.
+- Checking v1 showed the shot list was off in places: 840 s, 1065 s, 1515 s, 225 s and 300 s are bag screens, not the
+  world. Swapped them for real gameplay. Lesson: check a frame before trusting a time from the catalogue.
+- The small title clashed with the game's own quest text at the top. Fix: a dark box behind it.
+- The v1 re-render loop used a wrong relative path after `cd`, so it silently did nothing. Caught on the output check.
+- The final check still found 3 bag/chest screens (063, 065, 071): the catalogue time was a few seconds before the
+  bag opened. Swapped for checked frames.
+
+**Where things are**: v1 videos `video/out/dec06/`, v2 videos `video/out/dec06/v2/`, recipes `video/work/dec06/specs/`.
+
+
+## Dec 6, 2026: Episode 1 video, versions 2 and 3 (watch time)
+
+**What we did**
+The owner asked for three versions of the Episode 1 video, each one better than the last, with watch time (how long people keep watching) as the main goal.
+Claude watched each version as picture sheets (one frame every 2-10 s) and checked the loudness, then wrote down what to fix.
+
+Version 1 review found:
+- 0:13-1:32 was a still "Making your world" loading screen: the worst thing for watch time.
+- 88 moments of 4.5 s+ with nothing new on screen.
+- About a quarter of the video is menus (bag, crafting, skills).
+- The sound was a bit quiet (-15.3 instead of -14).
+- When the picture zoomed, the face cam slid out of its corner.
+- The end card was only 4 s (YouTube end screens need 5-20 s).
+
+Version 2 fixed:
+- The loading screen is covered with 10 short clips from later in the video.
+- Slow "drift" zooms in every quiet moment (133 of them).
+- A steady face cam that stays put while the game zooms.
+- 4 "COMING UP / STILL TO COME / LAST UP" teasers that show clips from later (a reason to keep watching).
+- A 12 s end card with WATCH NEXT + SUBSCRIBE spots and the game's own guitar music.
+- Sound set to -14.
+
+Version 3 added:
+- A menu finder (`menu_detect.py`): it looks for the long straight lines of menu panels. It found 23 menu stretches (229 s).
+  Each one now zooms in slowly on the busiest part of the menu, so the item names can be read.
+- The baked-in face cam is cut out of the zoomed picture, so no double face peeks out.
+- The game clips start the moment the hook ends (2 s of loading screen were left).
+- The picture is brightened a little (the caves are dark).
+- The "Dungeon levels" box no longer shows up empty before its skulls.
+
+**Mistakes and hurdles**
+- Version 1 took 102 minutes to render, because one long render slowed down over time. Fix: render in 1-minute pieces,
+  sound in one pass, then join them (`render_chunks.sh`). Version 2 took 35 minutes.
+- Tried using the graphics card for rendering (GL=angle): it was slower (61 s vs 40 s per 10 s), so we stayed on the CPU.
+- Claude edited the video code while version 2 was still rendering. Each piece reads the code fresh, so the later pieces of v2
+  already had the face cam cut-out (harmless, but a lesson: copy the code before changing it during a render).
+- First try at finding the busy part of a menu used an average, which always landed in the middle. Fix: take the
+  busiest box instead.
+- The first face cam cut-out left a thin white line under the cam (the cam in the recording is a pixel taller). Fix: cut 4 px wider.
+- Editing a bash script while it runs can break the run, so version 3 got its own copy (`render_chunks3.sh`).
+
+
+## 2026-12-06 — Shorts 063-076, version 3 (owner's notes on v2)
+
+**What we did**
+- The owner watched v2 and listed fixes for all 14 Shorts. We rebuilt all 14 as v3 (`video/out/dec06/v3/`),
+  then deleted the old v1 and v2 files.
+- Cut every pause between phrases down to a short breath.
+- Kept only the second take wherever the owner repeated a phrase (063 "each feedback gets a number",
+  064 "so a robot plays…", 065 "same game, same caves", 072 "obviously there are a few unparryable attacks",
+  073 "dig them out", 076 "so you know where you're at, zoom in").
+- Sped all talking up 1.2× (the voice keeps its normal pitch).
+- New lively CC0 music from OpenGameArt (RandomMind medieval tracks, "Celtic Loop", "Hope", "Determined Pursuit",
+  "Medieval fair"), each started past its quiet intro. Logged in `CREDITS.md`.
+- The end words "Wishlist / Dwarves / Never / Fall" now grow bigger with every word.
+- The game footage got its colour back, and captions now show each word only when it is said.
+- Saved the notes as a hard rule: `video/rules/dwarf-shorts-dec06-feedback.md`.
+
+**Mistakes and hurdles (and fixes)**
+- *Dead air:* v2 only trimmed the very start and end of each sentence, so long pauses stayed inside.
+  Fix: a silence cutter now removes every quiet stretch over 0.16 s.
+- *Retakes left in (Claude's mistake):* the speech-to-text tool (Whisper) "hides" a first take. It writes the words once
+  and stretches them over both takes, so Claude never saw the repeat. Fix: compared where the voice is loud with where the
+  words are, re-transcribed suspicious bits on their own, and found the hidden takes. Example: 063 had "each feedback gets a
+  number, then it gets…" at 56 s, hidden inside one 3-second word "gets".
+- *Sleepy music:* v2 used the game's calm piano and drone tracks. Fix: upbeat CC0 tracks. Two downloads
+  had the wrong file size (probably other uploads) and were thrown away.
+- *Grey footage:* the video decoder read the colours with the wrong colour recipe (an old TV standard), and the
+  game is dark. Fix: the right colour recipe (bt709) plus a little extra colour and brightness.
+- *Frozen first 4 s in 064:* that shot was the tower rebuilding. Fix: scanned the whole Let's Play for movement and
+  swapped every still shot for a moving one.
+- *Early "same" caption in 065:* Whisper stretched the word "Same" back in time. Fix: hand-set word times from the voice.
+- *Shot names broke:* after a cut, some shots were found by a phrase that no longer existed ("phrase not found").
+  Fix: kept the main transcript and swapped in only the clean second-take words.
+
+
+## 2026-12-06 — Shorts 063-076, version 4 (pauses and logo ending)
+
+**What we did**
+- The owner found big pauses still in v3 (063 after "378 to go" and after "not the small ones"), an extra "Each note,"
+  in 063, and the wrong ending: he wanted the **logo** to zoom in on each word "Dwarves / Never / Fall",
+  not the caption words.
+- Re-rendered all 14 into `video/out/dec06/v3/` (the new files replaced the old ones).
+- Every pause is now about 0.25 s, and never more than ~0.35 s.
+- The logo starts small on "Wishlist", zooms one step on each of "Dwarves", "Never", "Fall", and ends almost full width.
+- Cut "Each note," from 063.
+
+**Mistakes and hurdles (and fixes)**
+- *Claude said "no dead air" without measuring it.* The silence cutter only removed quiet stretches in the
+  **middle** of a cut piece. Most pauses sat at the **start or end** of a piece (between two sentences), so they all
+  stayed: up to 1.8 s. Fix: the cutter now also trims quiet at both edges, and a new checker (`gaps.py`) measures
+  every pause left in the finished talk. It's now a rule to run it before handing videos over.
+- *Claude misread "bigger and bigger".* Claude grew the caption words; the owner meant the logo. Fix: logo zoom steps,
+  captions back to normal size under it.
+- *Retake leftovers:* dropping the first take in 063 left a lone "Each" from "Each note,". Fix: moved the cut 1 s earlier
+  and fixed the word numbers after it.
+- *Checked:* after the fix, the longest pause in all 14 is 0.42 s (071 and 072), the rest are under 0.4 s.
+
+**Covers (thumbnails)**
+- Claude made all 14 covers in the owner's ChatGPT chat (through Chrome). The first try showed the owner's chibi self;
+  the owner wanted **the game's dwarf** instead, so Claude uploaded the dwarf concept picture and asked for him in the
+  same flat sticker style.
+- Instagram's grid cuts the top and bottom ~12.5% of a tall cover, so every prompt said: top 18% only background,
+  headline starts at ~20%. All 14 were checked with a red "cut-off" overlay; no headline is cut.
+- Covers are saved next to the videos in `video/out/dec06/v3/covers/`.
+
+
+## 2026-12-06: Episode 1 video, version 4 (owner's 15 notes)
+
+**What we did**
+- Took out every zoom. Where Max points at something (food and water icons, hotbar slot 3, the open map), a glowing yellow box shows it now.
+- Cut the pop-ups roughly in half, from about 190 to 98, and kept only the ones that teach how the game works.
+  - New "3 damage types" panel: pierce (spear, crossbow), slash (sword, axe), blunt (mace, shield). It also says bats take extra pierce and snail shells hate blunt.
+  - These facts come from the game's own combat code.
+- Made the pop-up sounds very quiet (about a quarter of before), so the first 30 seconds aren't loud any more.
+- Added quiet CC0 music under the whole video. It gets even quieter when Max talks.
+- Cleaned the mic: cut the hiss, softened boomy and sharp sounds, and made loud and soft words more even.
+- Made the game picture richer in colour. The face cam is left untouched so Max looks natural.
+- Small fixes:
+  - Tighter pauses.
+  - The classic 2018 Conan Exiles store picture.
+  - Only one "STONE!".
+  - "HARD DUNGEON" without the wrong "3 skulls".
+  - The "STILL TO COME" box now sits small above the face cam.
+  - An early note says the episode has no game sound. The same note is written for the YouTube description.
+
+**Mistakes and hurdles**
+- **The hook showed the wrong pictures.** Under "still got poisoned" it showed door fixing.
+  - Why: all 5 hook clips were cut in one go, and that way the tool always puts the pictures in time order, not in the order we asked for. Picture and words got shuffled.
+  - Fix: each hook clip is now cut on its own.
+- **The "…slowly start to rebuild" line was cut off and the picture froze.**
+  - Why: the game ran at only 7 frames per second there, so the recording barely moved.
+  - Fix: the clip now keeps the whole line, and its picture shows 15 seconds of the tower building, sped up to fit.
+- **The video tool (ffmpeg) crashed when asked to write labels on frames** (a font bug). Fix: we made check sheets with Python instead.
+- **Claude put a map highlight on the wrong moment.** At "put markers" the map was already closed, so the box framed nothing. The still check caught it, and the box moved to "the map is quite large", when the map is open.
+- **A damage-type line was too long and got cut off.** Shortened it ("PIERCE · spear, crossbow").
+- **The first music mix was too quiet**, 27 dB under the voice, so you'd barely hear it. Raised it to about 21 dB under.
+- Skipped a highlight on the stun meter: it wasn't clear which bar is the stun meter, and a wrong box would teach the wrong thing.
+- The old v3 b-roll and teaser times pointed at the old cut. They are now converted to the new cut automatically.
+
+
+## Dec 6, 2026: Shorts v5 (repeats cut for real, bat fight, clean mace)
+
+**What we did**
+- Re-cut 8 dwarf Shorts (067 bat, 068 hotbar, 070 story, 071 ruins, 073 lantern, 074 zone size, 075 weapons,
+  076 map) after the owner found phrases still said twice or three times ("wake up", "in front of you",
+  "it is locked", "I suck at building", "the cool buildings", "the blueprint", ...).
+- New helper `phrases.py`: cuts the voice at every pause and writes down each piece on its own, so a sentence
+  said twice shows as two lines instead of hiding.
+- New helper `retake_words.py`: writes down each kept take again on its own, so its words get the right times.
+- 067 now shows real Let's Play footage of the dwarf fighting bats ("And it flies like a real bat too").
+- 075: the two-handed bronze mace is now a clean render of the 3D model (the icon had thick outlines);
+  "If you progress to bronze" is cut, as the owner asked.
+- 073: the mumbling after "glowing crystals" is cut.
+
+**Mistakes and hurdles**
+- **Repeats missed again (4th time).** The word-writer (Whisper) glues two takes together into one long, stretched
+  word, so the first take looked like part of the second. Fix: check every Short piece by piece (phrases.py).
+- **Stray first words.** Even after cutting a take, its first word was often timed a little too early, landing just
+  before the cut. It survived, and its sound leaked back in ("In In", "The The", "Fight Fight"). Fix: list every
+  word that crosses a cut's start and remove it. This is now in the video rules.
+- **The real leak: edge snapping.** The cutter stretches each piece's end up to half a second while it still hears
+  voice, to avoid chopping words. When the owner starts a retake right away, that stretch pulled the dropped
+  take's first words back in (068 still said "You need to-" after every other fix). Fix: the stretch now stops at
+  every cut edge. All 8 Shorts got 0.1 to 0.4 s shorter, so small leaks were hiding in all of them.
+- **Final listening check:** `final_check.py` writes down each FINISHED video and flags any 3-word phrase said
+  twice. That is how the 068 leak was caught.
+- **Wrong words in captions:** Whisper heard "bowl" for "ball", "wounds" for "ruins", "shone in a great ink" for
+  "shown in a grey ink". Fixed by hand.
+- **Claude said the Let's Play had no bat fight.** The owner said it does. Found it by searching the Episode 1
+  transcript for "bats" (10:07 and 11:11 in the raw recording). A sound search with the game's bat sounds
+  only found false matches (menus, a mushroom fight).
+- The mace picture has a see-through background, and the video tool turns that black, so it now sits on a warm,
+  dark background.
+- The owner's rules repo (`Eqt-Social-Media`, video-editor branch) can't be reached from this PC's GitHub login.
+
+
+## Dec 6 — F1176: the ruin rebuild no longer stutters with every piece
+
+**What the owner said:** while the tower rebuilt (the normal, slow way), the FPS dropped every time a piece went up.
+They wanted it to build slowly and smoothly, even with all the materials put in the chest at once.
+
+**What we did**
+- **Measured first.** The ruin test robot got a new `slow` option (`ruintest=tower shots=… slow secs=60`). It starts
+  the real-pace rebuild, fills the chest with everything (the dev fill), times every frame with no frame cap, and
+  prints how long each part of the builder took (a small stopwatch in `builder.gd`, only on for this robot).
+- **What it found (tower, 1 minute):** 22 frames over 33 ms. The worst parts of a builder step:
+  - taking down a broken wall re-checked the strength of **every piece in the world** (32 ms at the tower; a real world
+    has ~9,700 ruin pieces, so far worse there);
+  - adding a piece threw away the "who do I touch" lists of ~30 pieces around it, and worked them all out again
+    (17 ms);
+  - every step looked at every piece of the whole plan for things in the way (8 ms; more for big ruins).
+- **Fixes** (`structure.gd`, `builder.gd`):
+  - `remove_settled`: after a piece is taken away, only the pieces that really got their strength through it are
+    worked out again (strongest first, each once). A test checks it gives every piece exactly the same strength as
+    the old whole-world check.
+  - The touch lists are kept and just told about the new or removed piece. Each piece's box is worked out once.
+  - A build site remembers what it found about its plan pieces ("nothing to take down here", "something stands
+    here", "rock here") and only looks again near a piece that was added or removed, or rock that was dug or filled.
+    It also only looks at the floor being built, not the whole plan.
+- **Numbers (before → after):**
+  - Tower, 1 min: frames over 33 ms 22 → 2; middle frame 5.6 → 4.6 ms; strength check after taking a wall down
+    32 → 0.17 ms; adding a piece 24 → 7 ms.
+  - Twin Gate, 5 min: frames over 33 ms 48 → 2, over 20 ms 248 → 30; middle frame 8.9 → 6.4 ms; one builder step
+    17.6 → 5.7 ms.
+  - Unit test at the Twin Gate: taking a piece down 172 ms (old whole check) → 2.9 ms.
+- **Test:** `tests/test_rebuild_lag.gd` (same strengths as the full check, kept touch lists are right, only the floor
+  being built is looked at).
+
+**Mistakes and hurdles**
+- My first "only re-check what leaned on it" was **slower** (48 ms): it took every weaker piece joined to it (534
+  pieces at the Twin Gate) and spread strength in any order, so pieces were redone again and again. Fixed by only
+  taking pieces whose strength came exactly through the removed one, and spreading strongest first (a "heap").
+- One test run failed on the old "Parameter t is null" texture error while the Twin Gate was built (not from this
+  change; it passes when run again).
+- The robot showed the Twin Gate's dev fill doesn't fit the chest (1,150 stone): some mortar and a copper ingot
+  dropped beside it, so the site waited for them. Not lag, just the robot; noted only.

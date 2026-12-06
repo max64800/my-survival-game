@@ -43,7 +43,8 @@ static var LIST := {
 		# F419 (owner, Nov 19): carry a light within 25 m of the roost and they wake; they keep attacking until you
 		# leave their cave (they don't give up after 10 s like the others).
 		# F428 (owner, Nov 20: "make the bats' aggro range smaller"): 25 m → 12 m.
-		wake_light = 12.0, stays_in_cave = true,
+		# F1173 (owner, Dec 6: "getting attacked constantly"): 12 m → 8 m.
+		wake_light = 8.0, stays_in_cave = true,
 		# F460 (owner, Nov 20): it circles you, then dives straight THROUGH you at twice its speed (leaving a trail) and
 		# climbs away on the other side; no stopping. The tell is worked out from how far it has to fly (Monster._start_dive).
 		attacks = [{name = "Dive Through", warn_sound = "bat_screech", tell = 0.6, damage = 6, type = "pierce", reach = 1.2, parry = "any", dive = true}],

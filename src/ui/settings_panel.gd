@@ -154,6 +154,14 @@ func _ready() -> void:
 	UiKit.label(v, "Hints and cards: a picture card the first time you meet something new (they are all kept in Notes, J)", 13, UiKit.DIM).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v = _pages.display
 	# Graphics (owner, Nov 19: run well on weak computers too): a preset, and the few things people change most.
+	var full := CheckButton.new()  # (owner, Dec 6: "only windowed")
+	full.name = "Fullscreen"
+	full.text = "Full screen"
+	full.focus_mode = Control.FOCUS_NONE
+	full.add_theme_color_override("font_color", UiKit.TEXT)
+	full.set_pressed_no_signal(GraphicsSettings.fullscreen)
+	full.toggled.connect(func(on: bool): GraphicsSettings.set_fullscreen(on))
+	v.add_child(full)
 	var gfx := _row(v, "Graphics")
 	var pick := OptionButton.new()
 	pick.name = "Preset"
@@ -200,6 +208,7 @@ func _ready() -> void:
 		sharp.set_value_no_signal(roundf(float(GraphicsSettings.v.get("scale", 1.0)) * 100.0))
 		fog.set_pressed_no_signal(bool(GraphicsSettings.v.get("fog", true)))
 		fps.select(maxi(0, GraphicsSettings.FPS_CAPS.find(GraphicsSettings.fps_cap)))
+		full.set_pressed_no_signal(GraphicsSettings.fullscreen)
 	show_gfx.call()
 	pick.item_selected.connect(func(i: int):
 		if i < GraphicsSettings.PRESETS.size():

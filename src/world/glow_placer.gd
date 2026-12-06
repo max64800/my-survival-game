@@ -134,9 +134,55 @@ static func _place(maker: CaveMaker) -> Array[Dictionary]:
 	for s in spots:  # how far a drip's drops fall to the floor (owner F654: they vanished halfway down)
 		if s.kind == DRIP:
 			s.fall = drip_fall(maker, s.pos)
+	_ensure_first_drip(maker, spots, taken, trees)  # (last: older ids stay the same)
 	for i in spots.size():
 		spots[i].id = i
 	return spots
+
+
+## F1174 (owner, Dec 6: "no dripstone in the first cave, I had to venture further"): _add_first_drip's drip could
+## be hidden afterwards (on a path, a bridge, built ground, by a chest or in a Root Tree), or drip into a pit. If the
+## first cavern has no drip left that you can see and stand a bucket under, hang one where nothing will hide it.
+static func _ensure_first_drip(maker: CaveMaker, spots: Array[Dictionary], taken: Array, trees: Array) -> void:
+	var first: Dictionary = {}
+	for room in maker.rooms:
+		if room.get("kind", "") == "spawn":
+			first = room
+	if first.is_empty():
+		return
+	var c: Vector3 = first.center
+	var reach := maxf(first.radii.x, first.radii.z)
+	for s in spots:
+		if s.kind == DRIP and not s.get("hidden", false) and float(s.get("fall", NO_FLOOR)) < NO_FLOOR 				and (s.pos as Vector3).distance_to(c) < reach:
+			return  # it has one
+	for frac in [0.3, 0.45, 0.6, 0.75, 0.85]:
+		for k in 12:
+			var a := k * TAU / 12.0 + float(frac)
+			var r := minf(first.radii.x, first.radii.z) * float(frac)
+			var fl := maker.find_floor(c.x + cos(a) * r, c.z + sin(a) * r, c.y)
+			if maker.sdf_at(fl + Vector3.UP * 1.0) <= 0.0:
+				continue
+			var top := _march(maker, fl + Vector3.UP * 1.0, Vector3.UP, 20.0)
+			if top == Vector3.INF or top.y - fl.y > 14.0 or top.distance_to(c) >= reach:
+				continue
+			var ok := true
+			for p: Vector3 in [top, fl]:
+				if maker.is_reserved(p, 0.5) or maker.in_mineshaft(p, 0.5) or maker.on_bridge(p) or maker.on_trail(p, 0.3):
+					ok = false
+				for z in taken:
+					if p.distance_to(z.pos) < float(z.r) + 0.5:
+						ok = false
+				for t in trees:
+					if Vector2(p.x - t.top.x, p.z - t.top.z).length() < float(t.width) * 0.75 + 0.5:
+						ok = false
+			if not ok:
+				continue
+			_add_spot(spots, top, Vector3.DOWN, DRIP, 1.0, 0.0, 0.0)
+			spots[-1].fall = drip_fall(maker, top)
+			if float(spots[-1].fall) >= NO_FLOOR:
+				spots.pop_back()
+				continue
+			return
 
 
 ## F413 (owner, Nov 19: "roots on the rock bridges for players to find"): a wood root on each bridge, two on a long

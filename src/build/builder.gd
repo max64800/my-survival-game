@@ -42,6 +42,17 @@ var _site_timer := 0.0
 var _site_ticks := 0
 const MAX_SITES := 3
 const SITE_TICK := 0.5  ## carve every 0.5 s, build every 1 s
+## Dev robots (ruintest … slow, F1176): how long each part of a site step took. name -> [times, total µs, worst µs].
+var prof := {}
+var prof_on := false
+
+
+func _prof(name: String, t0: int) -> void:
+	if not prof_on:
+		return
+	var us := Time.get_ticks_usec() - t0
+	var r: Array = prof.get(name, [0, 0, 0])
+	prof[name] = [r[0] + 1, r[1] + us, maxi(r[2], us)]
 const CHEST_RANGE := 16.0
 const WORK_RANGE := 4.0  ## a blueprint only builds while someone with the Build Hammer stands this close to its chest
 const CARVE_RADIUS := 0.8  ## gentle scoops, so the floor under the building stays
@@ -408,7 +419,9 @@ func _ev_add_piece(uid: int, piece: String, family: String, pos: Vector3, rot: i
 			_refill_gaps(pos)
 	_next_uid = maxi(_next_uid, uid + 1)
 	if auth.is_host() and not batch:
-		structure.settle_added(uid)  # (F565: a new piece only makes things steadier: no whole-world check)
+		var t0 := Time.get_ticks_usec()
+		structure.settle_added(uid)
+		_prof("    strength spread after adding", t0)  # (F565: a new piece only makes things steadier: no whole-world check)
 	elif batch:
 		_batch_added = true
 		_batch_new.append(uid)
@@ -503,7 +516,13 @@ func end_batch() -> void:
 @rpc("authority", "call_local", "reliable")
 func _ev_remove_piece(uid: int) -> void:
 	var p: Dictionary = structure.pieces.get(uid, {})
-	structure.remove(uid)
+	var shaky := []
+	if auth and auth.is_host() and not batch:
+		var t0 := Time.get_ticks_usec()
+		shaky = structure.remove_settled(uid)  # (F1176: only what leaned on it is checked again, not the whole world)
+		_prof("    strength check after taking one down", t0)
+	else:
+		structure.remove(uid)
 	ladders.erase(uid)
 	var n: Node = nodes.get(uid)
 	nodes.erase(uid)
@@ -517,7 +536,7 @@ func _ev_remove_piece(uid: int) -> void:
 		_refill_gaps(p.pos)
 	if auth.is_host() and not p.is_empty():
 		if not batch:
-			_queue_shaky()  # (in a batch: once, at end_batch)
+			_queue_shaky(shaky)  # (in a batch: once, at end_batch)
 		else:
 			_batch_removed = true
 		if Pieces.LIST[p.piece].get("use", "") == "store":
@@ -744,8 +763,8 @@ func _after_fall(b: AABB, counts: Dictionary) -> void:
 	queue_check(b.get_center() + Vector3.UP * b.size.y * 0.5, 1.5)  # chain: did that loosen more?
 
 
-func _queue_shaky() -> void:
-	for uid in structure.recompute():
+func _queue_shaky(falling = null) -> void:
+	for uid in (structure.recompute() if falling == null else falling):
 		var already := false
 		for br in _breaks:
 			if br[1] == uid:
@@ -1151,12 +1170,16 @@ func _tick_sites() -> void:
 		if not site.has("ruin") and not _someone_building(chest):
 			_set_status(box_id, "Paused: stand by the Builder's Chest with your Build Hammer to build")
 			continue
+		var t0 := Time.get_ticks_usec()
 		if _carve_step(box_id, site, chest):
+			_prof("carve", t0)
 			continue
 		if _fill_step(box_id, site, chest):
+			_prof("fill", t0)
 			continue
 		if _site_ticks % 2 == 0:
 			_build_step(box_id, site, chest)
+			_prof("whole build step", t0)
 
 
 ## Ruin test worlds (instant_ruins): step the ruin's site again and again until it's done, the frame's time is up, or
@@ -1334,7 +1357,9 @@ static func _list_text(items: Dictionary) -> String:
 func _build_step(box_id: int, site: Dictionary, chest: Dictionary) -> void:
 	if site.has("ruin"):
 		batch = instant_ruins  # (rushing: one strength check for everything taken down, not one each)
+		var tr := Time.get_ticks_usec()
 		var cleared := _ruin_step(box_id, site)
+		_prof("  ruin clearing", tr)
 		if instant_ruins:
 			end_batch()
 		if cleared:
@@ -1344,12 +1369,11 @@ func _build_step(box_id: int, site: Dictionary, chest: Dictionary) -> void:
 	var done := 0
 	var rush := instant_ruins and site.has("ruin")  # (a ruin test world: every piece that's ready in one go)
 	var placed := 0
-	var in_the_way := {}
-	for i in site.plan.size():
-		var q: Dictionary = site.plan[i]
-		if not q.built and (structure.overlaps(q.piece, q.pos, q.rot) or Pieces.rock_problem(q.piece, q.pos, q.rot, auth.world.sdf_at) != ""):
-			in_the_way[i] = true
+	var ts := Time.get_ticks_usec()
+	var in_the_way := _in_the_way(site)
 	var steps := site_steps(site.plan, in_the_way)
+	_prof("  what's in the way (floor being built)", ts)
+	ts = Time.get_ticks_usec()
 	for i in site.plan.size():
 		var p: Dictionary = site.plan[i]
 		if p.built:
@@ -1357,11 +1381,11 @@ func _build_step(box_id: int, site: Dictionary, chest: Dictionary) -> void:
 			continue
 		if steps.band_of[i] != steps.current:
 			continue  # finish this step (floor) before starting the next
-		if _identical_exists(p):
+		if in_the_way.has(i) and _identical_exists(p):  # (F1176: only where something stands)
 			_ev_site_piece.rpc(box_id, i)
 			return
-		if structure.overlaps(p.piece, p.pos, p.rot) or Pieces.rock_problem(p.piece, p.pos, p.rot, auth.world.sdf_at) != "":
-			continue  # blocked: something else is there
+		if in_the_way.has(i) or (placed > 0 and structure.overlaps(p.piece, p.pos, p.rot)):
+			continue  # blocked: something else is there (rushing: maybe what went up just now)
 		var cost := {} if rush else plan_cost(p)  # (a ruin test world: free)
 		var missing := {}
 		for item in cost:
@@ -1384,9 +1408,13 @@ func _build_step(box_id: int, site: Dictionary, chest: Dictionary) -> void:
 		for item in cost:
 			inv.remove(item, cost[item])
 		auth.storage._changed(box_id)
+		_prof("  picking the next piece", ts)
 		var uid := _next_uid
 		_next_uid += 1
+		ts = Time.get_ticks_usec()
 		_ev_add_piece.rpc(uid, p.piece, p.family, p.pos, p.rot, anchored)
+		_prof("  adding the piece", ts)
+		ts = Time.get_ticks_usec()
 		_ev_site_piece.rpc(box_id, i)
 		_set_status(box_id, "Building… %d of %d" % [done + 1, site.plan.size()])
 		if not rush:
@@ -1420,6 +1448,88 @@ func _build_step(box_id: int, site: Dictionary, chest: Dictionary) -> void:
 Whole building still needs: %s" % all_text))
 	else:
 		_set_status(box_id, "Waiting: something is in the way")
+
+
+## The unbuilt plan pieces something else stands in (index -> true). A step that is all in the way doesn't hold up the
+## next (site_steps), so the steps are looked at bottom first, and only until one has a piece that can go up: F1176,
+## looking at the whole plan every step took 8 ms at the tower (and grows with the building).
+func _in_the_way(site: Dictionary) -> Dictionary:
+	var by_band := {}
+	var steps := site_steps(site.plan)
+	for i in site.plan.size():
+		if not site.plan[i].built:
+			var band: int = steps.band_of[i]
+			if not by_band.has(band):
+				by_band[band] = []
+			by_band[band].append(i)
+	var bands := by_band.keys()
+	bands.sort()
+	_refresh_site_cache(site)
+	var out := {}
+	for band in bands:
+		var free := false
+		for i in by_band[band]:
+			if not site.over.has(i):
+				var q: Dictionary = site.plan[i]
+				site.over[i] = structure.overlaps(q.piece, q.pos, q.rot)
+			if site.over[i] or _rock_in_the_way(site, i) != "":
+				out[i] = true
+			else:
+				free = true
+		if free:
+			break
+	return out
+
+
+## F1176: what a build site found out about its plan pieces, kept from step to step (each step used to look at every
+## piece of the floor being built again: 8 + 6 ms every second at the Twin Gate, even with nothing to do). Forgotten
+## for the plan pieces near a piece added or taken away (calm, over) or near rock dug or filled (rock).
+##  calm: nothing of the ruin to take down around it · over: something built stands in it · rock: Pieces.rock_problem.
+func _refresh_site_cache(site: Dictionary) -> void:
+	if not site.has("calm"):
+		site.calm = {}
+		site.over = {}
+		site.rock = {}
+		site.boxes = []
+		for p in site.plan:
+			site.boxes.append(Pieces.box(p.piece, p.pos, p.rot).grow(0.7))
+	if auth.world and not auth.world.changed.is_connected(_rock_changed):
+		auth.world.changed.connect(_rock_changed)
+	if _clock > float(site.get("rock_until", 0.0)):  # (and every 10 s anyway: rock still loading in, say)
+		site.rock = {}
+		site.rock_until = _clock + 10.0
+	var since: Variant = structure.changed_since(int(site.get("cache_v", -1)))
+	if since == null:
+		site.calm = {}
+		site.over = {}
+	else:
+		for b: AABB in since:
+			for d: Dictionary in [site.calm, site.over]:
+				for i in d.keys():
+					if site.boxes[i].intersects(b):
+						d.erase(i)
+	site.cache_v = structure.version
+
+
+func _rock_in_the_way(site: Dictionary, i: int) -> String:
+	if not site.has("rock"):
+		_refresh_site_cache(site)
+	if not site.rock.has(i):
+		var p: Dictionary = site.plan[i]
+		site.rock[i] = Pieces.rock_problem(p.piece, p.pos, p.rot, auth.world.sdf_at)
+	return site.rock[i]
+
+
+## Rock dug or filled (World.changed): build sites look at their pieces there again.
+func _rock_changed(center: Vector3, radius: float) -> void:
+	var b := AABB(center - Vector3.ONE * (radius + 1.0), Vector3.ONE * (radius + 1.0) * 2.0)
+	for box_id in sites:
+		var site: Dictionary = sites[box_id]
+		if not site.has("rock"):
+			continue
+		for i in site.rock.keys():
+			if site.boxes[i].intersects(b):
+				site.rock.erase(i)
 
 
 func _identical_exists(p: Dictionary) -> bool:
@@ -1672,6 +1782,7 @@ func _worn_to_go(plan: Array, over := 2.1, all := false) -> Dictionary:
 
 ## One clearing job per step: rubble on the floor being rebuilt, or a broken wall where the next piece goes.
 func _ruin_step(box_id: int, site: Dictionary) -> bool:
+	_refresh_site_cache(site)
 	var steps := site_steps(site.plan)
 	var base := INF
 	for p in site.plan:
@@ -1698,6 +1809,8 @@ func _ruin_step(box_id: int, site: Dictionary) -> bool:
 		if not site.has("worn_go"):
 			var rr: Dictionary = auth.world_state.get("ruins", {}).get(str(box_id), {})
 			site.worn_go = _worn_to_go(site.plan, float(rr.get("over", 2.1)), String(rr.get("name", "")) in RUIN_REBUILD_WORN)  # (a loaded save)
+		if not rush and site.calm.has(i):
+			continue  # (F1176: nothing to take down here last time, and nothing near it changed since)
 		# (F565: only the pieces near it, and the overlap test once, not once per piece in the world)
 		var ov := structure.overlapping(p.piece, p.pos, p.rot)
 		for uid in structure.near(Pieces.box(p.piece, p.pos, p.rot).grow(0.6)):  # (a worn wall is lower than a whole one: look by place, not only by overlap)
@@ -1740,10 +1853,12 @@ func _ruin_step(box_id: int, site: Dictionary) -> bool:
 					return true
 				cleared = true
 				continue
+		if not rush:
+			site.calm[i] = true
 	if not cleared:
 		for i in site.plan.size():
 			var p: Dictionary = site.plan[i]
-			if not p.built and steps.band_of[i] <= steps.current and _ruin_dig_rock(p):
+			if not p.built and steps.band_of[i] <= steps.current and _ruin_dig_rock(site, i):
 				_set_status(box_id, "Clearing rock where the next piece goes…")
 				if not rush:
 					return true
@@ -1754,8 +1869,9 @@ func _ruin_step(box_id: int, site: Dictionary) -> bool:
 ## F713 (owner, Nov 22: rebuilding the Twin Gate "didn't finish the job": gaps everywhere): rock where a rebuilt
 ## piece goes (its foot in a bump of the cave floor) is dug away, the world making room, instead of waiting forever.
 ## True when it dug.
-func _ruin_dig_rock(p: Dictionary) -> bool:
-	if auth.world == null or Pieces.rock_problem(p.piece, p.pos, p.rot, auth.world.sdf_at) == "":
+func _ruin_dig_rock(site: Dictionary, i: int) -> bool:
+	var p: Dictionary = site.plan[i]
+	if auth.world == null or _rock_in_the_way(site, i) == "":
 		return false
 	var dug := false
 	for cp in Pieces.check_points(p.piece, p.pos, p.rot):

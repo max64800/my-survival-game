@@ -802,7 +802,11 @@ static func snap(piece: String, p: Vector3, n: Vector3, yaw: float, rot: int, li
 	var q := (posmod(roundi(yaw / (PI / 2.0)), 4) + rot) % 4
 	var s := turned_size(piece, q)
 	var h: float = info.size.y
-	var pos := _on_grid(info.place, p, s, q)
+	# F1171: aiming at a built piece, snap to ITS grid. A rebuilt ruin stands where the ruin was found (not on whole
+	# metres), so the world grid only offered spots a bit left or right of its old doorway, never the middle.
+	# Hand-built pieces sit on the world grid, so for them nothing changes.
+	var off := grid_offset(anchor, anchor_piece)
+	var pos := _on_grid(info.place, p - off, s, q) + off
 	pos.y = snappedf(p.y, 0.5) if n.y > 0.5 else snappedf(p.y - h * 0.5, 0.5)
 	var has_anchor := anchor.size != Vector3.ZERO
 	if has_anchor and n.y > 0.5:
@@ -839,7 +843,7 @@ static func snap(piece: String, p: Vector3, n: Vector3, yaw: float, rot: int, li
 		var side := signf(n[across])
 		q = (0 if side > 0.0 else 2) if across == 2 else (1 if side > 0.0 else 3)  # its front (+z) faces out
 		s = turned_size(piece, q)
-		pos = _on_grid("edge", p, s, q)
+		pos = _on_grid("edge", p - off, s, q) + off
 		pos[across] = (anchor.end[across] if side > 0.0 else anchor.position[across]) + side * s[across] * 0.5
 		pos.y = anchor.position.y
 		if info.get("on_wall", false):  # hangs where you aim, in 25 cm steps, but stays on the wall
@@ -861,6 +865,28 @@ static func snap(piece: String, p: Vector3, n: Vector3, yaw: float, rot: int, li
 
 
 const FREE_MOVE := 0.1  ## furniture moves in 10 cm steps
+
+
+## F1171: how far the aimed-at piece's own grid is shifted from the world grid (x and z, each -0.5 .. 0.5).
+## Zero for hand-built pieces, for turned pieces and triangles (they have their own snapping), and when not aiming
+## at a piece. Read from a side that lies on a grid line: a whole-metre-wide side's edge, or a thin wall's middle.
+static func grid_offset(anchor: AABB, anchor_piece: Dictionary) -> Vector3:
+	if anchor_piece.is_empty() or anchor.size == Vector3.ZERO:
+		return Vector3.ZERO
+	if not on_square_grid(anchor_piece.piece, anchor_piece.rot):
+		return Vector3.ZERO
+	var off := Vector3.ZERO
+	for axis in [0, 2]:
+		var w: float = anchor.size[axis]
+		var ref := INF
+		if w < 0.9:
+			ref = anchor.get_center()[axis]  # a wall: its middle line is the grid line
+		elif absf(w - roundf(w)) < 0.05:
+			ref = anchor.position[axis]  # a floor/foundation/wall along its length: its edge is on a grid line
+		if ref != INF:
+			var d := ref - roundf(ref / FINE) * FINE
+			off[axis] = 0.0 if absf(d) < 0.01 else d
+	return off
 
 
 ## F839 (owner, Nov 24: a big gap and a stutter between stairs): stairs on stairs snap flush, no gap, no step.

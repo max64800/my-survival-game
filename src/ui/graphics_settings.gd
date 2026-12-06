@@ -25,6 +25,7 @@ static var preset := ""  ## "" = not chosen yet (first start), or a PRESETS name
 static var v := {}  ## the values in use (a copy of a preset, maybe changed by hand)
 static var fps_cap := 0
 static var vsync := true
+static var fullscreen := false  ## owner, Dec 6: a Full screen switch (borderless, so OBS and Alt-Tab work)
 static var env: Environment  ## the cave's look (Ambience sets this)
 
 
@@ -42,6 +43,7 @@ static func load_and_apply(path: String = PATH) -> void:
 			v[k] = saved[k]
 	fps_cap = int(cfg.get_value("graphics", "fps_cap", 0))
 	vsync = bool(cfg.get_value("graphics", "vsync", true))
+	fullscreen = bool(cfg.get_value("graphics", "fullscreen", false))
 	apply()
 
 
@@ -95,6 +97,7 @@ static func apply() -> void:
 	Engine.max_fps = fps_cap
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+		apply_window()
 	apply_env()
 
 
@@ -141,6 +144,23 @@ static func cheap_light(l: Light3D, far := 30.0) -> void:
 	l.distance_fade_length = 8.0
 
 
+## Full screen or a window. Claude's test games always stay in a window (they must never cover the owner's screen).
+static func apply_window() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen and not ClaudeTest.active() else DisplayServer.WINDOW_MODE_WINDOWED
+	var now := DisplayServer.window_get_mode()
+	var is_full := now == DisplayServer.WINDOW_MODE_FULLSCREEN or now == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	if is_full != (want == DisplayServer.WINDOW_MODE_FULLSCREEN):
+		DisplayServer.window_set_mode(want)
+
+
+static func set_fullscreen(on: bool, path: String = PATH) -> void:
+	fullscreen = on
+	apply_window()
+	save(path)
+
+
 static func save(path: String = PATH) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(path)  # keep the sound and mouse settings already in the file
@@ -148,4 +168,5 @@ static func save(path: String = PATH) -> void:
 	cfg.set_value("graphics", "values", v)
 	cfg.set_value("graphics", "fps_cap", fps_cap)
 	cfg.set_value("graphics", "vsync", vsync)
+	cfg.set_value("graphics", "fullscreen", fullscreen)
 	cfg.save(path)
