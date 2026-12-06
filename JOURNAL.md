@@ -21542,3 +21542,47 @@ piece in the world; now it only grows with the pieces around you.
 - A script edit to the test file pasted one block all through the file (an empty search text matches everywhere).
   Deleted the file and wrote it again.
 - The ghost check test took a long time in one run (380 s), probably because other games were running on the PC.
+
+
+## 2026-12-06: 14 Shorts (063-076) edited from the owner's talking clips + the Let's Play
+
+**What we did**
+- The owner filmed 14 talking clips (one per Short, black hoodie, white wall) and played a 30-minute Let's Play.
+  Claude turned them into 14 finished vertical videos for TikTok, YouTube Shorts and Instagram.
+- Layout (owner's choice): gameplay fills the screen; the owner is cut out (no wall, like a green screen) and sits
+  small at the bottom middle; big captions with the spoken word in yellow; the Steam logo pops in on "Wishlist".
+- Every video got quiet background music. Only the game's own CC0 tracks were used (logged in CREDITS.md).
+- New builder `video/work/dec06/make_short.py` (not in git, the video folders are ignored): one small recipe file per
+  video says which takes to keep, which flubs to cut, which caption words to fix, which gameplay moment plays at
+  which spoken phrase, and which song.
+
+**Mistakes and hurdles (and fixes)**
+- The speech-to-text tool (faster-whisper) crashed on its own audio reader (a version mismatch). Fix: decode the audio
+  with ffmpeg first and hand it the raw sound.
+- The graphics card version needed a missing file (cublas). Fix: ran it on the processor (slower, still fine).
+- ffmpeg's text tool crashed (a font setup problem on Windows). Fix: draw the captions as pictures with Python instead.
+- Word timings stretched over pauses and glued restarts together, so cuts clipped words or kept dead air.
+  Fix: listen to the loudness and cut silences longer than 0.28 s, snapping each cut to where the voice really starts.
+- Speech-to-text heard words wrong ("buy -by -code", "Play -Doh", "Wish lists of", "Towards Neverfall",
+  "unpairable", "WISHLESS DWARDS", "great ink", "2 .4"). Fix: a word-swap list per video, plus a way to fold two words into one.
+- Claude cut the line "They were packed." from the GPU video (065): it heard "were" but the owner may have said
+  "weren't"; it sounded confusing, so it is left out. Told the owner.
+- There is no gameplay of the new bat hanging or flying in the Let's Play, so the bat video (067) shows the bat
+  concept pictures and cave gameplay for those lines. Told the owner.
+- The map shows for only a few seconds in the Let's Play, so the map video (076) reuses those seconds zoomed in.
+
+**Version 2 (owner: "more pop, better visuals, motion, captions, best watch time")**
+- New builder `make_short_v2.py` on top of the same cut: a big hook title for the first 2.6 s that shrinks into a
+  title bar, captions mid-screen that pop in with the spoken word in a yellow box, a punch-in zoom on every cut,
+  long shots split into ~2.5 s pieces with new zooms, pictures bouncing in, a white sticker outline around the owner,
+  a yellow progress bar, and a bouncing Steam logo. Music a bit louder (-19 dB instead of -21).
+- Mistakes: the first v2 also jumped ahead in the Let's Play inside long shots, and some jumps landed on the
+  bag or build menu (070's ending, 071, 063). Fix: keep the same footage as v1, only change the zoom.
+- Checking v1 showed the shot list was off in places: 840 s, 1065 s, 1515 s, 225 s and 300 s are bag screens, not the
+  world. Swapped them for real gameplay. Lesson: check a frame before trusting a time from the catalogue.
+- The small title clashed with the game's own quest text at the top. Fix: a dark box behind it.
+- The v1 re-render loop used a wrong relative path after `cd`, so it silently did nothing. Caught on the output check.
+- The final check still found 3 bag/chest screens (063, 065, 071): the catalogue time was a few seconds before the
+  bag opened. Swapped for checked frames.
+
+**Where things are**: v1 videos `video/out/dec06/`, v2 videos `video/out/dec06/v2/`, recipes `video/work/dec06/specs/`.
