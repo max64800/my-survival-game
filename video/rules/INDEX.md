@@ -15,6 +15,7 @@ One rule per file. Open the ones that fit the task. "HARD" = never break.
 - [QA every render](qa-every-render.md) — SUPERSEDED 2026-10-13: render once, hand it to Max to review himself; no post-render QA/re-render unless he asks
 - [Culture video feedback](culture-video-feedback.md) — HARD RULES: big readable highlighted captions (levels); crisp flat shapes on a content-fitted plate (not full-width, no blur/glow); no bg-swap; no repeated grey-box+emoji formula (emoji/stickers fine as one tool among several)
 - [Shapes are one tool](shapes-are-one-tool.md) — shape storytelling liked but mix with emojis/clip-art/stickers; fitted plate sized to content; liquid "water" morphs between shapes
+- [Dwarf Shorts Dec 6 feedback](dwarf-shorts-dec06-feedback.md) — HARD: no dead air, keep 2nd take of repeats (whisper hides them), 1.2x speed, upbeat music, growing end words, colour grade, no frozen shots
 - [Edit hard rules](edit-hard-rules.md) — sentence-level tight cuts (no breaths/dead air/bad takes), side angle brief, b-roll never slowed + no camera flashes between, graphics always on, numbers count up & never overflow; full repeat + false-start scan before delivery; camera card filled, no jump at cuts
 - [Vibe coders edit (kit7)](vibe-coders-edit-kit7.md) — 013 IMG_3882: face-fitted morphing plate, jump hand-offs, levelsBottom captions, stills.mjs QA
 - [Motion library 2026-10-12](motion-library-2026-10-12.md) — 100 motion demos (m1-m5) + 20 caption styles for Max to score; code, renders, gallery, tools
