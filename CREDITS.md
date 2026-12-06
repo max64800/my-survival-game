@@ -105,6 +105,8 @@ Quaternius asks (but doesn't require) a credit: "Characters and animations by Qu
   (https://opengameart.org/content/medieval-fair-loop); "Celtic Loop" by stereoscopic (https://opengameart.org/content/celtic-loop);
   "Hope (Orchestral battle music)" by MintoDog (https://opengameart.org/content/hopeorchestral-battle-music);
   "Determined Pursuit" by Emma_MA (https://opengameart.org/content/determined-pursuit-epic-orchestra-loop).
+- Episode 1 let's play v4 (Dec 6): "Minstrel Dance", "King's Feast", "Rejoicing" (RandomMind) and "Celtic Loop" (stereoscopic),
+  all **CC0**, play as a quiet bed under the whole video (about 21 dB under the voice, quieter while he talks).
 | **AI-made.** `docs/design/pictures/cave-grass-6-ideas.png` and `cave-grass-mixed.png`: six cave-floor grass ideas and how they mix (concept pictures for the owner), made by us with ChatGPT image generation in the chat "Create Concept Art Grid". Not used in the game; the mushroom grass model is hand-built in Blender (`cave_mushgrass.py`). | `docs/design/pictures/` | Ours (OpenAI terms give the output to the user). Steam: disclose as pre-generated AI content | 2026-11-18 |
 | **AI-made.** `docs/art/dungeon-model-sheets/*.jpg` (25 concept pictures of the Zone 1 dungeon traps, doors and ways out, shrunk to 1024 px): made by us with ChatGPT image generation in the chat "Describe dungeon trap props", style copied from our own workbench and anvil pictures. Design reference only, not used in the game | `docs/art/dungeon-model-sheets/` | Ours (OpenAI terms give the output to the user). Steam: disclose as pre-generated AI content | 2026-11-20 |
 | **AI-made.** `docs/art/dungeon-model-sheets/junk_*.jpg` (4 concept sheets of dungeon floor junk, shrunk to 1024 px): made by us with ChatGPT image generation, 3 in the chat "Describe dungeon trap props" and `junk_shared.jpg` in a second ChatGPT account (chat "Create Game Prop Sheet"). Design reference only, not used in the game | `docs/art/dungeon-model-sheets/` | Ours (OpenAI terms give the output to the user). Steam: disclose as pre-generated AI content | 2026-11-20 |
@@ -303,4 +305,5 @@ Each one carries an "Image: Steam store" label on screen. Never copied into the 
 | Grounded (Obsidian / Xbox Game Studios) | store header, screenshot 2 | Steam store page | Episode 1 let's play |
 | 7 Days to Die (The Fun Pimps) | store header | Steam store page | Episode 1 let's play |
 | Conan Exiles (Funcom) | store header, screenshot 2 | Steam store page | Episode 1 let's play |
+| Conan Exiles (Funcom) | classic 2018 store header (v4 uses it instead of the new update art) | Steam store page, saved by the Wayback Machine | Episode 1 let's play v4 |
 | The Lord of the Rings: Return to Moria (Free Range Games / North Beach Games) | store header | Steam store page | Episode 1 let's play |

@@ -4,7 +4,8 @@ import json, re
 FPS = 60
 S = json.load(open("runs.json", encoding="utf-8"))
 
-HOOK = [(345.00, 348.45), (851.60, 853.50), (1380.70, 1383.15), (1091.55, 1092.35), (1094.30, 1096.60)]
+# v4: (src_s, src_e[, pic_s, pic_e]): clip 2 keeps the whole line and shows the tower rebuilding sped up (the game froze at 7 FPS there)
+HOOK = [(345.00, 348.45), (851.60, 853.95, 851.60, 866.60), (1380.70, 1383.15), (1091.55, 1092.35), (1094.30, 1096.60)]
 
 KEEP = [(0, 0), (2, 12), (15, 17), (19, 20), (22, 26), (28, 33), (35, 38), (40, 43), (51, 59), (62, 73), (74, 76), (82, 85),
         (99, 113), (124, 126), (129, 131), (136, 137), (139, 149), (152, 155), (157, 170), (172, 172), (174, 174),
@@ -26,7 +27,7 @@ DROP = [(0, "called Dwarves Never Die."), (22, "Basically we can come in here,")
         (197, "will need to fix. There you go."), (237, "I do"), (238, "still get poison though.")]
 # source windows kept whole (visual payoffs inside a talk stretch)
 HOLD = [(343.9, 353.2), (1084.9, 1096.6), (1489.5, 1496.0), (1373.0, 1384.0)]
-GAP, PRE, POST = 0.38, 0.07, 0.15
+GAP, PRE, POST = 0.30, 0.06, 0.12  # v4: tighter pauses (owner fix 8)
 
 def norm(t): return re.sub(r"[^a-z0-9']", "", t.lower())
 words = []
@@ -63,17 +64,17 @@ for r in ranges:
 
 snap = lambda t: round(t * FPS) / FPS
 out, t = [], 0.0
-for kind, rs in (("hook", HOOK), ("body", merged)):
-    for a, b in rs:
-        a, b = snap(a), snap(b)
-        out.append({"kind": kind, "src_s": a, "src_e": b, "out_s": round(t, 4)}); t += b - a
+for kind, rs in (("hook", HOOK), ("body", merged)):  # (hook rows may carry a picture range)
+    for r in rs:
+        a, b = snap(r[0]), snap(r[1])
+        out.append(dict({"kind": kind, "src_s": a, "src_e": b, "out_s": round(t, 4)}, **({"v_s": r[2], "v_e": r[3]} if len(r) > 2 else {}))); t += b - a
 total = t
 
 def to_out(x, kind):
     for p in out:
         if p["kind"] == kind and p["src_s"] - 1e-6 <= x <= p["src_e"] + 1e-6: return round(p["out_s"] + x - p["src_s"], 3)
 ow = []
-for kind, src_words in (("hook", [w for w in sum((s["words"] for s in S), []) if any(a <= w["s"] and w["e"] <= b + 0.15 for a, b in HOOK)]),
+for kind, src_words in (("hook", [w for w in sum((s["words"] for s in S), []) if any(h[0] <= w["s"] and w["e"] <= h[1] + 0.15 for h in HOOK)]),
                         ("body", words)):
     for w in src_words:
         s = to_out(w["s"], kind)
