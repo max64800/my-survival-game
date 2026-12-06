@@ -21389,3 +21389,17 @@ a few each frame (stopping after 30 ms), so the loading screen keeps moving: 10.
 - **Picture script opened nothing:** the first shot of an open card showed nothing open. The script set "open" after the page was drawn. Now it clicks the card the same way a player would.
 - **Not mine:** `test_authority.test_needs_pickaxe_selected` fails: a sword in your hand gives "hit" instead of "no tool". My change doesn't touch that code, so I left it for whoever changed digging.
 - **Shared files:** main.gd, hud.gd, compass.gd and game_authority.gd also hold another chat's unsaved work (map pins, secret caves). I committed only my own parts through a scratch index.
+
+
+## Dec 6, 2026: scripts for 14 Shorts (063-076)
+
+**What we did:** gave the owner 30 + 10 video ideas. The owner picked 14 (4 of them their own ideas: hotbar button,
+round doors, the story, blueprints from ruins, parry, crystal lantern, zone too big, dungeon recipes, the map).
+Wrote all 14 scripts with 3 hooks each and a fact-check table: `video/scripts/dwarf-series-063-076-plan.md`.
+
+**Mistakes and hurdles (Claude's own):**
+- The idea list used three wrong numbers, taken from quick file counts: "1,129 fixed" (that was lines in
+  FEEDBACK-done.md; really 1,038 items), "403 robot tests" (that was test files; really 1,520 tests) and
+  "2,204 models" (a folder listing; really 1,519 .glb files). Caught in the fact check and fixed in the scripts.
+- A few "mistake + fix" lines can't be checked in the repo (square door, dark lantern, hidden unparryable attacks).
+  They are marked ⚠️ for the owner to confirm or cut.
