@@ -1,6 +1,6 @@
 # Episode 1 let's play: Shorts to cut (Dec 6, 2026)
 
-Times are in the **finished Episode 1 video** (`video/out/ep01.mp4`, 15:32).
+Times are in the **finished Episode 1 video** (`video/out/ep01_v3.mp4`, 15:44; v1 and v2 have the same times).
 Start a few seconds before the time shown so the line has a lead-in. Each Short: 20-45 s, vertical crop with the face cam.
 Keep `video/raw/ep01.mp4` and `video/work/ep01/` until these are done.
 

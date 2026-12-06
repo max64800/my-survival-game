@@ -10,3 +10,8 @@ Copies of the scripts that built the Episode 1 let's play. They run inside `vide
    (`stills <props> <outdir> t1,t2` for checking frames). The look lives in `video/editor/motion/src/ep01.tsx`.
 
 `reorder.py` moves an event line when two phrases are out of time order.
+
+## Versions 2 and 3 (Dec 6)
+- `menu_detect.py`: finds menu screens in base.mp4 and the busiest part of each. Writes `menu_runs.json` (menu zooms in v3).
+- `render_chunks.sh <props> <name>`: renders 60 s muted pieces plus one sound pass, joins them and sets loudness to -14 (3x faster than one long render).
+  `EQ="eq=gamma=1.15:saturation=1.12:contrast=1.03"` in front also brightens the picture (used for v3).

@@ -15,7 +15,7 @@ const CL = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const GAME_CX = 810; // centre of the game area left of the face cam
 
 type Ev = { type: string; t: number; d: number; slot: string; [k: string]: any };
-export type Ep01Props = { duration: number; events: Ev[]; zooms: { t: number; s: number; d: number }[]; sfx: { t: number; s: string; v: number }[];
+export type Ep01Props = { duration: number; base?: number; events: Ev[]; zooms: { t: number; s: number; d: number; k?: string; o?: string }[]; sfx: { t: number; s: string; v: number }[];
   caps: { t: number; e: number; w: string[]; k: number }[]; chapters: { t: number; n: number; title: string }[] };
 
 // entrance (ease-out, 0.32 s) and exit (ease-in, 0.22 s) in local seconds
@@ -287,11 +287,13 @@ const End: React.FC<{ e: Ev }> = ({ e }) => {
   const { s, i } = useLife(e.d, 0.45);
   const b = interpolate(s, [0.5, 0.85], [0, 1], { ...CL, easing: OUT });
   const pulse = 1 + Math.max(0, Math.sin((s - 1) * 5)) * 0.04 * (s > 1 ? 1 : 0);
+  const mv = e.d > 8 ? interpolate(s, [4.2, 4.9], [0, 1], { ...CL, easing: OUT }) : 0;
   return (
     <AbsoluteFill style={{ opacity: i }}>
       <Img src={staticFile("img/library_hero_3840x1240.jpg")} style={{ position: "absolute", width: "100%", height: "100%", objectFit: "cover", transform: `scale(${1.08 - 0.08 * i + s * 0.01})` }} />
       <AbsoluteFill style={{ background: "rgba(0,0,0,0.45)" }} />
-      <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", gap: 10 }}>
+      <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", gap: 10,
+        transform: `translateY(${-310 * mv}px) scale(${1 - 0.42 * mv})` }}>
         <Img src={staticFile("img/library_logo_1280x720.png")} style={{ width: 860, marginBottom: -60, transform: `translateY(${(1 - i) * -40}px)` }} />
         <div style={{ fontFamily: DISPLAY, fontSize: 150, lineHeight: 1, color: YELLOW, ...stroke(16), opacity: b, transform: `scale(${(0.8 + 0.2 * b) * pulse})` }}>WISHLIST NOW</div>
         <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 24, ...plate(WHITE), padding: "12px 34px", opacity: b, transform: `translateY(${(1 - b) * 40}px)` }}>
@@ -299,12 +301,59 @@ const End: React.FC<{ e: Ev }> = ({ e }) => {
           <span style={{ fontFamily: UI, fontWeight: 900, fontSize: 52, color: INK }}>Dwarves Never Fall · on Steam</span>
         </div>
       </AbsoluteFill>
+      {e.d > 8 && (
+        <AbsoluteFill style={{ opacity: mv }}>
+          <div style={{ position: "absolute", left: 250, top: 500, width: 780, height: 439, border: `8px solid ${YELLOW}`, borderRadius: 24, background: "rgba(0,0,0,0.55)",
+            boxShadow: `0 10px 0 ${INK}`, transform: `translateY(${(1 - mv) * 60}px)` }}>
+            <div style={{ position: "absolute", top: -54, left: 20, ...plate(YELLOW), padding: "0 26px", fontFamily: DISPLAY, fontSize: 64, color: INK }}>WATCH NEXT ▶</div>
+          </div>
+          <div style={{ position: "absolute", left: 1250, top: 540, width: 340, height: 340, borderRadius: "50%", border: `8px solid ${WHITE}`, background: "rgba(0,0,0,0.55)",
+            boxShadow: `0 10px 0 ${INK}`, transform: `scale(${0.6 + 0.4 * mv})` }} />
+          <div style={{ position: "absolute", left: 1250, width: 340, top: 905, textAlign: "center", fontFamily: DISPLAY, fontSize: 60, color: WHITE, ...stroke(10) }}>SUBSCRIBE</div>
+        </AbsoluteFill>
+      )}
     </AbsoluteFill>
   );
 };
 
+// ---------- "COMING UP" teaser: little clips from later in the video (keeps people watching) ----------
+const Tease: React.FC<{ e: Ev }> = ({ e }) => {
+  const { s, i, o } = useLife(e.d, 0.3, 0.25);
+  const { fps } = useVideoConfig();
+  const n = e.items.length, per = e.d / n, k = Math.min(n - 1, Math.floor(s / per)), it = e.items[k];
+  const flash = interpolate(s - k * per, [0, 0.12], [1, 0], CL);
+  return (
+    <div style={{ position: "absolute", left: GAME_CX - 340, top: 120, width: 680, opacity: i * (1 - o),
+      transform: `translateY(${(1 - i) * -60 + o * -30}px) rotate(${(1 - i) * -3}deg)` }}>
+      <div style={{ display: "flex", justifyContent: "center", marginBottom: -26, position: "relative", zIndex: 2 }}>
+        <div style={{ ...plate(YELLOW), padding: "2px 30px", fontFamily: DISPLAY, fontSize: 60, color: INK, transform: "rotate(-2deg)" }}>{e.title ?? "COMING UP"}</div>
+      </div>
+      <div style={{ ...plate(INK), overflow: "hidden", height: 383, position: "relative" }}>
+        <Sequence key={k} from={Math.round(k * per * fps)} layout="none">
+          <OffthreadVideo src={staticFile("base.mp4")} muted startFrom={Math.round(it.at * fps)} style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scale(1.42)", transformOrigin: "42% 40%" }} />
+        </Sequence>
+        <div style={{ position: "absolute", inset: 0, background: WHITE, opacity: flash * 0.6 }} />
+        <div style={{ position: "absolute", left: 0, right: 0, bottom: 14, display: "flex", justifyContent: "center" }}>
+          <div style={{ fontFamily: DISPLAY, fontSize: 56, color: WHITE, ...stroke(10), textTransform: "uppercase",
+            transform: `scale(${interpolate(s - k * per, [0, 0.25], [0.8, 1], { ...CL, easing: OUT })})` }}>{it.text}</div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ---------- the real face cam, kept still on top while the gameplay zooms ----------
+const FACE = { x: 1629, y: 636, w: 291, h: 213 };
+// v3: while zoomed, cut the baked-in face cam out of the zoomed picture (the still layer underneath shows through)
+const CAM_HOLE = `polygon(0px 0px, 1920px 0px, 1920px ${FACE.y - 4}px, ${FACE.x - 4}px ${FACE.y - 4}px, ${FACE.x - 4}px ${FACE.y + FACE.h + 5}px, 1920px ${FACE.y + FACE.h + 5}px, 1920px 1080px, 0px 1080px)`;
+const FaceCam: React.FC = () => (
+  <div style={{ position: "absolute", left: FACE.x, top: FACE.y, width: FACE.w, height: FACE.h, overflow: "hidden" }}>
+    <OffthreadVideo src={staticFile("base.mp4")} muted style={{ position: "absolute", left: -FACE.x, top: -FACE.y, width: 1920, height: 1080 }} />
+  </div>
+);
+
 const PARTS: Record<string, React.FC<{ e: Ev }>> = { card: Card, count: Count, stats: Stats, pic: Pic, lineup: Lineup, steps: Steps, slots: Slots, skulls: Skulls,
-  stamp: Stamp, chapter: Chapter, hook: Hook, logo: Logo, end: End };
+  stamp: Stamp, chapter: Chapter, hook: Hook, logo: Logo, end: End, tease: Tease };
 
 // ---------- captions ----------
 const Captions: React.FC<{ caps: Ep01Props["caps"]; until: number }> = ({ caps, until }) => {
@@ -329,20 +378,40 @@ const Captions: React.FC<{ caps: Ep01Props["caps"]; until: number }> = ({ caps, 
 
 export const Ep01: React.FC<Ep01Props> = (p) => {
   const f = useCurrentFrame(), { fps } = useVideoConfig(), t = f / fps;
-  let z = 1;
+  let z = 1, org = "42% 42%";
   for (const q of p.zooms) {
     const u = t - q.t;
     if (u < 0 || u > q.d) continue;
-    const up = interpolate(u, [0, 0.14], [0, 1], { ...CL, easing: OUT }), down = interpolate(u, [q.d - 0.3, q.d], [0, 1], { ...CL, easing: IN });
-    z = Math.max(z, 1 + (q.s - 1) * up * (1 - down));
+    const drift = q.k === "drift" || q.k === "menu";
+    const up = q.k === "menu" ? interpolate(u, [0, 1.1], [0, 1], { ...CL, easing: Easing.inOut(Easing.sin) })
+      : drift ? interpolate(u, [0, q.d], [0, 1], { ...CL, easing: Easing.inOut(Easing.sin) }) : interpolate(u, [0, 0.14], [0, 1], { ...CL, easing: OUT });
+    const down = interpolate(u, [q.d - (drift ? 0.45 : 0.3), q.d], [0, 1], { ...CL, easing: drift ? Easing.inOut(Easing.sin) : IN });
+    const v = 1 + (q.s - 1) * up * (1 - down);
+    if (v > z) { z = v; org = q.o ?? org; }
   }
+  const brolls = p.events.filter((e) => e.type === "broll");
+  const inBroll = brolls.some((e) => t >= e.t && t < e.t + e.d);
   const endT = p.events.find((e) => e.type === "end")?.t ?? p.duration;
   return (
     <AbsoluteFill style={{ background: "#000" }}>
-      <AbsoluteFill style={{ transform: `scale(${z})`, transformOrigin: "42% 42%" }}>
-        <OffthreadVideo src={staticFile("base.mp4")} muted />
+      {z > 1.001 && t < (p.base ?? p.duration) && (
+        <Sequence durationInFrames={Math.round((p.base ?? p.duration) * fps)} layout="none"><AbsoluteFill><OffthreadVideo src={staticFile("base.mp4")} muted /></AbsoluteFill></Sequence>
+      )}
+      <AbsoluteFill style={{ transform: `scale(${z})`, transformOrigin: org, clipPath: z > 1.001 ? CAM_HOLE : undefined }}>
+        <Sequence durationInFrames={Math.round((p.base ?? p.duration) * fps)} layout="none"><AbsoluteFill><OffthreadVideo src={staticFile("base.mp4")} muted /></AbsoluteFill></Sequence>
+        {brolls.map((e, k) => (
+          <Sequence key={`b${k}`} from={Math.round(e.t * fps)} durationInFrames={Math.round(e.d * fps)} layout="none">
+            <AbsoluteFill><OffthreadVideo src={staticFile("base.mp4")} muted startFrom={Math.round(e.from * fps)} /></AbsoluteFill>
+          </Sequence>
+        ))}
       </AbsoluteFill>
-      <Audio src={staticFile("base.wav")} />
+      {(z > 1.001 || inBroll) && t < (p.base ?? p.duration) - 0.05 && <FaceCam />}
+      <Sequence durationInFrames={Math.round((p.base ?? p.duration) * fps)} layout="none"><Audio src={staticFile("base.wav")} /></Sequence>
+      {p.base && (
+        <Sequence from={Math.round((endT + 1.5) * fps)} layout="none">
+          <Audio src={staticFile("music/end.wav")} volume={(fr) => interpolate(fr, [0, 60, Math.round((p.duration - endT - 3.5) * fps), Math.round((p.duration - endT - 1.5) * fps)], [0, 0.32, 0.32, 0], CL)} />
+        </Sequence>
+      )}
       <Captions caps={p.caps} until={endT} />
       {p.chapters.map((c, k) => {
         const from = c.t + 2.6, to = Math.min(p.chapters[k + 1]?.t ?? endT, endT);

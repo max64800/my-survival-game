@@ -32,8 +32,9 @@ if (mode === "stills") {
   const frameRange = a !== undefined ? [Math.round(Number(a) * 60), Math.min(composition.durationInFrames - 1, Math.round(Number(b) * 60) - 1)] : null;
   let last = 0;
   await renderMedia({
-    serveUrl, composition, inputProps, codec: "h264", outputLocation: out, frameRange, crf: 18, audioCodec: "aac", audioBitrate: "256k",
-    concurrency: Number(process.env.CONC ?? 4), timeoutInMilliseconds: 180000, offthreadVideoCacheSizeInBytes: 2 * 1024 ** 3,
+    serveUrl, composition, inputProps, outputLocation: out, frameRange,
+    ...(out.endsWith(".wav") ? { codec: "wav" } : { codec: "h264", crf: 18, ...(process.env.MUTED ? { muted: true } : { audioCodec: "aac", audioBitrate: "256k" }) }),
+    concurrency: Number(process.env.CONC ?? 4), timeoutInMilliseconds: 180000, offthreadVideoCacheSizeInBytes: 2 * 1024 ** 3, ...(process.env.GL ? { chromiumOptions: { gl: process.env.GL } } : {}),
     onProgress: ({ progress, renderedFrames }) => { const p = Math.floor(progress * 100); if (p >= last + 2) { last = p; console.log(`${p}% ${renderedFrames} frames ${((Date.now() - t0) / 60000).toFixed(1)} min`); } },
   });
 }

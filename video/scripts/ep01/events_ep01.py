@@ -242,7 +242,7 @@ ev("way to get water", "card", title="Quest: find water", icon="Droplets", color
 ev("now we do have a map", "chapter", n=8, title="Map & dungeons")
 ev("map is quite large", "card", title="A big map", icon="Map", color=B)
 ev("put markers", "card", title="Place markers", icon="MapPin", color=B, off=-0.6)
-_t = at("every dungeon has", 0); ev(_t, "skulls", d=8.5, st=[round(at(x, _t) - _t, 3) for x in ("one two", "two and", "three skulls")], hl=round(at("this one is one", _t) - _t, 3)); cursor = _t
+_t = at("one two", at("every dungeon has", 0)) - 0.45; ev(_t, "skulls", d=8.5, st=[round(at(x, _t) - _t, 3) for x in ("one two", "two and", "three skulls")], hl=round(at("this one is one", _t) - _t, 3)); cursor = _t
 ev("better copper crossbow", "card", title="Reward: copper crossbow", icon="Crosshair", color=Y, off=-0.3)
 ev("switch a weapon", "card", title="Weapon swap takes time", sub="like Valheim: no spam", icon="Repeat", color=B, d=5)
 ev("drip bucket is here", "card", title="Drip bucket placed", icon="Droplets", color=B)
@@ -261,24 +261,48 @@ steps("for the next episode", "Next episode", [
 ev("already lost", "card", title="…already lost", icon="Compass", color=R, d=2.4)
 ev("enough time passed", "card", title="Water ready yet?", icon="Hourglass", color=B, d=3.2)
 ev("nothing yet", "card", title="Not yet: episode 2!", icon="Droplet", color=Y, d=3.4)
-ev("thank you guys", "end", d=TOTAL)
+HOLD_END = 12.0  # v2: end card stays 16 s so YouTube's "watch next" + subscribe boxes fit (needs 5-20 s)
+ev("thank you guys", "end", d=TOTAL + HOLD_END)
 
 ZOOM = [(0.6, 1.10, 2.2), (at("deep rise its called", 0), 1.06, 1.2), (at("hell yeah", 0) - 0.3, 1.1, 1.3),
         (at("first big bug", 0), 1.08, 1.4), (at("7 fps", 0), 1.08, 1.4), (at("oops that was", 0), 1.1, 1.6),
         (at("looks beautiful", 600), 1.06, 2.0), (at("hard dungeon", 0), 1.08, 1.6), (at("still got poisoned", 300), 1.08, 1.4),
         (at("turns into stone you saw", 0), 1.08, 1.6), (at("parry any attack", 0), 1.05, 1.2), (at("dwarves using bows", 0), 1.06, 1.4)]
 
+# ---- v2: cover the 80 s loading screen (0:13-1:32) with action from later in the episode ----
+BROLL = [480, 740, 140, 650, 355, 845, 512, 705, 470, 860]
+b0, b1 = 10.95, at("so this is your spawning", 0) - 0.05  # v3: start right when the hook ends
+step = (b1 - b0) / len(BROLL)
+for k, src in enumerate(BROLL): E.append({"type": "broll", "t": round(b0 + k * step, 3), "d": round(step, 3), "from": src, "slot": "BR"})
+
+# ---- v2: "COMING UP" teasers = open loops that give a reason to keep watching ----
+def tease(target, title, items, d=4.2):
+    busy = [(e["t"], e["t"] + e.get("d", DEF[e["type"]])) for e in E if (e.get("slot") or SLOT[e["type"]]) in ("TL", "C")]
+    t = target
+    while t < target + 40:
+        if all(b <= t - 0.2 or a >= t + d + 0.2 for a, b in busy): break
+        t += 0.25
+    else: raise SystemExit(f"no room for tease near {target}")
+    E.append({"type": "tease", "t": round(t, 3), "d": d, "title": title, "slot": "T", "items": [{"at": a, "text": x} for a, x in items]})
+SLOT0 = {"lineup": "TR", "card": "TL", "count": "TL", "stats": "TL", "pic": "TR", "steps": "TR", "slots": "TR", "skulls": "TR",
+         "stamp": "C", "logo": "C", "chapter": "B", "hook": "H", "end": "E"}
+SLOT, DEF = SLOT0, {"lineup": 5, "card": 3.2, "count": 3.4, "stats": 6, "pic": 3.6, "steps": 12, "slots": 8, "skulls": 8, "stamp": 1.9, "logo": 3.6, "chapter": 2.6, "hook": 2, "end": 5}
+tease(60, "COMING UP", [(480, "A tower rebuilds itself"), (740, "Poison snails"), (845, "A HARD dungeon")])
+tease(268, "STILL TO COME", [(480, "Rebuild a whole tower"), (650, "Round doors only"), (740, "Snail poison")])
+tease(530, "STILL TO COME", [(740, "Poison snails"), (853, "The hard dungeon")], d=3.4)
+tease(745, "LAST UP", [(845, "A HARD dungeon"), (860, "…and episode 2")], d=3.4)
+
 # ---- per-slot trimming: a new element in the same slot ends the old one ----
 SLOT = {"lineup": "TR", "card": "TL", "count": "TL", "stats": "TL", "pic": "TR", "steps": "TR", "slots": "TR", "skulls": "TR",
-        "stamp": "C", "logo": "C", "chapter": "B", "hook": "H", "end": "E"}
-DEF = {"lineup": 5, "card": 3.2, "count": 3.4, "stats": 6, "pic": 3.6, "steps": 12, "slots": 8, "skulls": 8, "stamp": 1.9, "logo": 3.6, "chapter": 2.6, "hook": 2, "end": 5}
+        "stamp": "C", "logo": "C", "chapter": "B", "hook": "H", "end": "E", "broll": "BR", "tease": "T"}
+DEF = {"lineup": 5, "card": 3.2, "count": 3.4, "stats": 6, "pic": 3.6, "steps": 12, "slots": 8, "skulls": 8, "stamp": 1.9, "logo": 3.6, "chapter": 2.6, "hook": 2, "end": 5, "broll": 8, "tease": 4}
 E.sort(key=lambda e: e["t"])
 warn = []
 for e in E:
     e.setdefault("d", DEF[e["type"]]); e["slot"] = e.get("slot") or SLOT[e["type"]]
 for i, e in enumerate(E):
     nxt = [x for x in E[i + 1:] if x["slot"] == e["slot"]]
-    end = min(e["t"] + e["d"], TOTAL)
+    end = min(e["t"] + e["d"], TOTAL + (HOLD_END if e["type"] == "end" else 0))
     if nxt and nxt[0]["t"] - 0.05 < end: end = nxt[0]["t"] - 0.05
     e["d"] = round(end - e["t"], 3)
     if e["type"] == "steps": e["items"] = [it for it in e["items"] if it["t"] < e["d"] - 0.6]
@@ -291,13 +315,16 @@ for e in E:
 # ---- SFX by role (varied) ----
 ROT = {"lineup": ["swish"], "card": ["pop", "pop_b", "pop_c"], "count": ["count_roll"], "stats": ["count_roll"], "pic": ["swish", "swish_b", "swish_c"],
        "steps": ["page_flip"], "slots": ["thock"], "skulls": ["thock"], "stamp": ["stamp"], "logo": ["low_hit"],
-       "chapter": ["whoosh", "whoosh_b", "whoosh_c"], "hook": ["impact", "impact_b"], "end": ["shine"]}
+       "chapter": ["whoosh", "whoosh_b", "whoosh_c"], "hook": ["impact", "impact_b"], "end": ["shine"], "tease": ["whoosh_b"], "broll": []}
 VOL = {"pop": .22, "pop_b": .22, "pop_c": .22, "count_roll": .18, "swish": .26, "swish_b": .26, "swish_c": .26, "page_flip": .25,
        "thock": .3, "stamp": .32, "low_hit": .42, "whoosh": .28, "whoosh_b": .28, "whoosh_c": .28, "impact": .3, "impact_b": .3,
        "shine": .3, "tick": .16, "click": .16, "glitch": .22}
 SFX, cnt = [], {}
 for e in E:
     r = ROT[e["type"]]; k = cnt.get(e["type"], 0); cnt[e["type"]] = k + 1
+    if not r: continue
+    if e["type"] == "tease":
+        for j in range(1, len(e["items"])): SFX.append({"t": round(e["t"] + j * e["d"] / len(e["items"]), 3), "s": ["swish", "swish_b"][j % 2], "v": .24})
     s = r[k % len(r)]
     if e["type"] == "stamp" and e.get("color") == R: SFX.append({"t": e["t"], "s": "glitch", "v": .2})
     SFX.append({"t": e["t"], "s": s, "v": VOL[s]})
@@ -335,14 +362,34 @@ for a, b in zip(ts2, ts2[1:]):
     if b - a > 5.5:
         c = [w for w in words if a + 1.8 < w["s"] < b - 1.8 and (norm(w["w"]) in KEY or re.search(r"\d", w["w"]))]
         if c: ZOOM.append((c[0]["s"] - 0.05, 1.045, 1.1))
+# v2: slow camera drifts fill every quiet stretch (> 3.4 s without a new pop-up), so the picture never sits still
+ZOOM = [(a, s_, d, "punch", None) for a, s_, d in ZOOM]
+ORG = ["42% 42%", "30% 50%", "55% 38%", "40% 60%"]
+ts3 = sorted([e["t"] for e in E if e["type"] != "end"] + [e["t"] + it["t"] for e in E if e["type"] in ("steps", "lineup", "tease") for it in e.get("items", []) if "t" in it]
+             + [z[0] for z in ZOOM])
+endT = [e["t"] for e in E if e["type"] == "end"][0]
+nd = 0
+for a, b in zip(ts3, ts3[1:]):
+    if b - a > 3.4 and b < endT:
+        busy = [z for z in ZOOM if z[0] < b and z[0] + z[2] > a + 0.4]
+        st = max([a + 0.4] + [z[0] + z[2] for z in busy]); dur = min(b - st - 0.2, 7.0)
+        if dur > 2.2: ZOOM.append((st, 1.06 + 0.01 * (nd % 2), dur, "drift", ORG[nd % 4])); nd += 1
+# v3: menu stretches (found by menu_detect.py + menu_runs.json) zoom in slowly on the part of the menu that is being used
+MENU = json.load(open("menu_runs.json"))
+for t0, t1, ox, oy in MENU:
+    a, b = t0 + 0.3, t1 - 0.1
+    if b - a < 2.5 or a > endT: continue
+    ZOOM = [z for z in ZOOM if not (z[3] == "drift" and z[0] < b and z[0] + z[2] > a)]
+    ZOOM.append((a, 1.2, b - a, "menu", f"{ox}% {oy}%"))
+nm = len(MENU)
 ZOOM.sort()
 chap = [{"t": e["t"], "n": e["n"], "title": e["title"]} for e in E if e["type"] == "chapter"]
-props = {"duration": TOTAL, "events": E, "zooms": [{"t": round(a, 3), "s": s, "d": d} for a, s, d in ZOOM], "sfx": SFX, "caps": caps, "chapters": chap}
+props = {"duration": round(TOTAL + HOLD_END, 3), "base": TOTAL, "events": E, "zooms": [dict({"t": round(a, 3), "s": s, "d": round(d, 3)}, **({"k": k, "o": o} if k in ("drift", "menu") else {})) for a, s, d, k, o in ZOOM], "sfx": SFX, "caps": caps, "chapters": chap}
 json.dump(props, open("props_ep01.json", "w", encoding="utf-8"), ensure_ascii=False)
 gaps = []
 ts = sorted([e["t"] for e in E] + [e["t"] + it["t"] for e in E if e["type"] in ("steps", "lineup") for it in e["items"]] + [z[0] for z in ZOOM])
 for a, b in zip(ts, ts[1:]):
-    if b - a > 6: gaps.append(f"{int(a//60)}:{a%60:04.1f}+{b-a:.1f}s")
+    if b - a > 4.5: gaps.append(f"{int(a//60)}:{a%60:04.1f}+{b-a:.1f}s")
 print(f"events {len(E)}  sfx {len(SFX)}  caps {len(caps)}  total {TOTAL:.1f}s  avg every {TOTAL/len(E):.1f}s")
-print("gaps>6s:", " ".join(gaps))
+print("drifts", nd, "gaps>4.5s:", " ".join(gaps))
 print("\n".join(warn))
