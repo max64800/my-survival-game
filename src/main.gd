@@ -155,6 +155,12 @@ func _ready() -> void:
 			_saving = false
 			if mode == "menu":
 				mode = "solo"
+		elif arg == "democheck":  # F311: photos of a demo-sealed dungeon door and the demo's end screen (add demo=1 dungeon4)
+			debug_script = "res://src/debug/democheck.gd"
+			dungeon_test = true
+			_saving = false
+			if mode == "menu":
+				mode = "solo"
 		elif arg == "menucheck" or arg == "guidecheck":  # photos of the bag, Workbench, chest and build menu (F187, F709)
 			debug_script = "res://src/debug/%s.gd" % arg  # (guidecheck: F103's goal line + ingredient hover note)
 			_saving = false

@@ -84,6 +84,7 @@ var rune_slab := RuneSlab.new()  ## one per world, shared by everyone
 var builder: Builder
 var storage: Storage
 var keys: DungeonKeys  ## dungeon keys and locked doors (F237; Mossgate's loot door: owner, Nov 20)
+var demo_end: DemoEnd  ## F311: only in the demo build (Demo.on())
 var monsters: MonsterManager
 var loot_props: LootProps  ## lootable decor in dungeons and ruins (E: take its items, it shows empty; Nov 22)
 var poi_field: PoiField
@@ -219,6 +220,10 @@ func _ready() -> void:
 	keys = DungeonKeys.new()
 	keys.name = "DungeonKeys"
 	add_child(keys)
+	if Demo.on():  # F311: the demo's end (Pell's Dig beaten or 90 minutes) and its "Thanks for playing" screen
+		demo_end = DemoEnd.new()
+		demo_end.name = "DemoEnd"
+		add_child(demo_end)
 	monsters = MonsterManager.new()
 	monsters.name = "Monsters"
 	add_child(monsters)
@@ -3655,6 +3660,8 @@ func _ev_state(state: Dictionary) -> void:
 		Landmarks.instance.set_found(world_state.get("found", []))
 	if DungeonBuild.instance:  # (F844: the signposts' ticks follow the learned recipes: a save, or a friend joining)
 		DungeonBuild.instance.update_signs()
+	if demo_end:  # (F311: a demo world whose 90 minutes are up ends again when it's loaded or joined)
+		demo_end.check_on_join()
 	for gone in ["clues", "bosses_dead", "lairs_found"]:  # old saves: boss clues and boss kills (bosses removed, Nov 19)
 		world_state.erase(gone)
 	if poi_field:

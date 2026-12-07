@@ -263,6 +263,8 @@ func _rpc_unseal(dungeon_id: String) -> void:
 ## Host: the item in the socket opens the seal for good. Returns the line for their screen.
 func request_unseal(peer_id: int, dungeon_id: String, test_switch := true) -> String:
 	var ps := auth.get_player(peer_id)
+	if ps != null and Demo.dungeon_sealed(dungeon_id):  # F311: no item opens it in the demo
+		return "This dungeon waits in the full game of Dwarves Never Fall."
 	if ps == null or not seals.has(dungeon_id) or not SEALS.has(dungeon_id):
 		return ""
 	if ps.node.global_position.distance_to(seals[dungeon_id]) > REACH + 1.0:

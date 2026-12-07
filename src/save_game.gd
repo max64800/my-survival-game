@@ -16,7 +16,9 @@ const ROBOT_FOLDER := "user://robot_saves"  ## test robots save here, so they ne
 static func folder() -> String:
 	if Controls.robot:
 		return ROBOT_FOLDER
-	return ClaudeTest.SAVE_FOLDER if ClaudeTest.active() else FOLDER  # Claude's test worlds stay out of the owner's list
+	if ClaudeTest.active():
+		return ClaudeTest.SAVE_FOLDER  # Claude's test worlds stay out of the owner's list
+	return Demo.SAVE_FOLDER if Demo.on() else FOLDER  # (F311: demo worlds never mix with the full game's)
 const VERSION := 1
 const BACKUPS := 3
 

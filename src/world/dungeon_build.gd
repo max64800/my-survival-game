@@ -245,6 +245,8 @@ const THING_ID := 10000       ## a thing's id: dungeon index * THING_ID + its pr
 ## F844 (owner, Nov 25): a signpost by every dungeon's way in: 1-3 skulls (small / medium / big), the picture of the
 ## recipe you find inside on its board, and a green tick once your group has learned it (builds/dungeon_signpost.py).
 const SIGN_MODEL := "dungeon/signpost_skulls.glb"
+const DEMO_SEAL_BACK := 0.5  ## F311: the demo's seal stands this far in behind the entrance's stone frame (no overlap)
+const DEMO_SIGN := "In the full game"
 const SIGN_BOARD := 1.0     ## the picture's centre height (= dungeon_signpost.BOARD_Y)
 const SIGN_FRONT := 0.135   ## the board's front face (= dungeon_signpost.BOARD_FRONT)
 const SIGN_PIC_X := -0.07   ## the picture sits left of the tick (= dungeon_signpost.PIC_X)
@@ -298,7 +300,21 @@ static func load_plan(map_id: String) -> Dictionary:
 	if path == "" or not FileAccess.file_exists(path):
 		return {}
 	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
-	return d if d is Dictionary else {}
+	if not d is Dictionary:
+		return {}
+	if Demo.dungeon_sealed(String(LIST_ID.get(map_id, ""))):
+		d.props = d.get("props", []) + [demo_seal(map_id)]  # (last, so every other prop keeps its index)
+	return d
+
+
+## F311: in the demo, dungeons 4-12 are shut by a sealed door just behind the round stone entrance (no item opens it).
+static func demo_seal(map_id: String) -> Dictionary:
+	var mouth := Vector2.ZERO
+	for m in DungeonMap.MAPS:
+		if m.id == map_id:
+			mouth = m.mouth
+	return {model = "dungeon/door_loot.glb", pos = [mouth.x, 0.0, mouth.y + DungeonMap.FACE - DEMO_SEAL_BACK], yaw = 0.0,
+		scale = 1.5, role = "door", label = "Sealed: in the full game", opens = "seal", demo = true}
 
 
 ## What a plan prop is: "smash", "rubble", "boulder", "drip", "floor" (breakable), "crusher", "door", "hand_door", "gate",
@@ -500,6 +516,17 @@ func _build_sign(d: Dictionary) -> void:
 		cs.position = box[0]
 		body.add_child(cs)
 	sp.set_meta("recipe", String(info.get("recipe", "")))
+	if Demo.dungeon_sealed(list_id(d)):  # F311: the demo's sealed dungeons say so on their signpost
+		var label := Label3D.new()
+		label.name = "DemoSign"
+		label.text = DEMO_SIGN
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.position = Vector3(0, SIGN_BOARD + 0.75, 0)
+		label.pixel_size = 0.004
+		label.font_size = 48
+		label.outline_size = 12
+		label.modulate = Color(1.0, 0.85, 0.5)
+		sp.add_child(label)
 	signs[list_id(d)] = sp
 	_show_tick(sp)
 
@@ -639,6 +666,13 @@ func _build_things(di: int, d: Dictionary, plan: Dictionary) -> void:
 			first = false
 		if not String(p.model) in NO_BODY or p.get("fires", false):
 			_add_boxes(body, String(p.model), t, whole)
+		if p.get("demo", false):  # (F311: the demo seal fills the whole way in: the round door alone leaves gaps)
+			var wall := CollisionShape3D.new()
+			var ws := BoxShape3D.new()
+			ws.size = Vector3(4.4, 3.8, 0.3)
+			wall.shape = ws
+			wall.transform = Transform3D(t.basis.orthonormalized(), t.origin + Vector3.UP * 1.9)
+			body.add_child(wall)
 		if kind == "portcullis":  # (its gate's own box, marked so only it comes and goes)
 			_add_boxes(body, String(p.model) + "#gate", t, whole)
 			body.get_child(body.get_child_count() - 1).set_meta("gate", true)
@@ -1758,6 +1792,8 @@ func use_info(id: int) -> Dictionary:
 			var holders: Array = keys.map(func(k): return String(DungeonKeys.KEYS[k].boss))  # (F1072: say who has it)
 			return {name = "Locked door (the %s: %s has it) · E to unlock" % [" and the ".join(names), " and ".join(holders)], use = id}
 		"seal":  # (F988: the empty socket; in a dungeon test world E opens it)
+			if th.prop.get("demo", false):
+				return {name = "Sealed: this dungeon is in the full game · E", use = id}
 			if is_seal_open(th.d):
 				return {}
 			return {name = "Sealed door: an empty socket · E", use = id}
