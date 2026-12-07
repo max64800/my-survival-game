@@ -933,22 +933,22 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/combat/ailment_looks.gd:359 _ice_mat
 - src/combat/ailment_looks.gd:372 _turn_to
 
-## src/combat/combat.gd (264 lines) — Fighting rules (docs/design/combat-and-monsters.md sections 1-3).
+## src/combat/combat.gd (268 lines) — Fighting rules (docs/design/combat-and-monsters.md sections 1-3).
 - src/combat/combat.gd:1 Combat
-- src/combat/combat.gd:97 combo_hits
-- src/combat/combat.gd:103 has_heavy
-- src/combat/combat.gd:108 is_finisher
-- src/combat/combat.gd:115 effect
-- src/combat/combat.gd:123 damage
-- src/combat/combat.gd:142 situation
-- src/combat/combat.gd:156 boost_block
-- src/combat/combat.gd:161 shot_damage
-- src/combat/combat.gd:177 range_falloff
-- src/combat/combat.gd:183 stun_value
-- src/combat/combat.gd:204 defend
-- src/combat/combat.gd:219 weapon_of
-- src/combat/combat.gd:241 type_text
-- src/combat/combat.gd:250 damage_text
+- src/combat/combat.gd:101 combo_hits
+- src/combat/combat.gd:107 has_heavy
+- src/combat/combat.gd:112 is_finisher
+- src/combat/combat.gd:119 effect
+- src/combat/combat.gd:127 damage
+- src/combat/combat.gd:146 situation
+- src/combat/combat.gd:160 boost_block
+- src/combat/combat.gd:165 shot_damage
+- src/combat/combat.gd:181 range_falloff
+- src/combat/combat.gd:187 stun_value
+- src/combat/combat.gd:208 defend
+- src/combat/combat.gd:223 weapon_of
+- src/combat/combat.gd:245 type_text
+- src/combat/combat.gd:254 damage_text
 
 ## src/combat/creature_rig.gd (419 lines) — Creatures that move by a skeleton (the KayKit miners of Lampwick Drift and Old Pell's Diggings, Nov 20).
 - src/combat/creature_rig.gd:1 CreatureRig
@@ -974,53 +974,54 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/combat/creature_rig.gd:363 get_up
 - src/combat/creature_rig.gd:376 step
 
-## src/combat/dwarf_fight.gd (723 lines) — The dwarf's fighting controls (combat doc 1.5), used while a weapon or shield is in hand:
+## src/combat/dwarf_fight.gd (739 lines) — The dwarf's fighting controls (combat doc 1.5), used while a weapon or shield is in hand:
 - src/combat/dwarf_fight.gd:1 DwarfFight
-- src/combat/dwarf_fight.gd:55 item
-- src/combat/dwarf_fight.gd:61 weapon_mode
-- src/combat/dwarf_fight.gd:65 weapon
-- src/combat/dwarf_fight.gd:69 tier
-- src/combat/dwarf_fight.gd:76 has_shield
-- src/combat/dwarf_fight.gd:96 shield_item
-- src/combat/dwarf_fight.gd:117 off_hand_free
-- src/combat/dwarf_fight.gd:122 shield_blocked_by_lantern
-- src/combat/dwarf_fight.gd:136 shield_tier
-- src/combat/dwarf_fight.gd:146 is_crossbow
-- src/combat/dwarf_fight.gd:150 aiming
-- src/combat/dwarf_fight.gd:155 block_action
-- src/combat/dwarf_fight.gd:163 tool_blocks
-- src/combat/dwarf_fight.gd:167 is_blocking
-- src/combat/dwarf_fight.gd:172 dodging
-- src/combat/dwarf_fight.gd:178 dodge_dir
-- src/combat/dwarf_fight.gd:182 invulnerable
-- src/combat/dwarf_fight.gd:187 defense_state
-- src/combat/dwarf_fight.gd:210 take_stun
-- src/combat/dwarf_fight.gd:215 _start_stun
-- src/combat/dwarf_fight.gd:230 stun_tap
-- src/combat/dwarf_fight.gd:237 is_stunned
-- src/combat/dwarf_fight.gd:241 _stun_sync
-- src/combat/dwarf_fight.gd:255 _stun_step
-- src/combat/dwarf_fight.gd:278 guard_break
-- src/combat/dwarf_fight.gd:286 knock_down
-- src/combat/dwarf_fight.gd:299 got_parry
-- src/combat/dwarf_fight.gd:307 step
-- src/combat/dwarf_fight.gd:377 has_heavy
-- src/combat/dwarf_fight.gd:381 weapon_has_heavy
-- src/combat/dwarf_fight.gd:387 _shield_bash
-- src/combat/dwarf_fight.gd:405 dodge_velocity
-- src/combat/dwarf_fight.gd:412 dodge_expected_duration
-- src/combat/dwarf_fight.gd:423 _attack
-- src/combat/dwarf_fight.gd:460 swing_yaw
-- src/combat/dwarf_fight.gd:465 _lock_targets
-- src/combat/dwarf_fight.gd:482 soft_lock_yaw
-- src/combat/dwarf_fight.gd:504 _impact
-- src/combat/dwarf_fight.gd:588 _crossbow_step
-- src/combat/dwarf_fight.gd:613 start_reload
-- src/combat/dwarf_fight.gd:633 _bolt_wheel_step
-- src/combat/dwarf_fight.gd:657 bolt_choices
-- src/combat/dwarf_fight.gd:669 bolt
-- src/combat/dwarf_fight.gd:680 _shoot
-- src/combat/dwarf_fight.gd:721 _ps
+- src/combat/dwarf_fight.gd:56 item
+- src/combat/dwarf_fight.gd:62 weapon_mode
+- src/combat/dwarf_fight.gd:66 weapon
+- src/combat/dwarf_fight.gd:70 tier
+- src/combat/dwarf_fight.gd:77 has_shield
+- src/combat/dwarf_fight.gd:97 shield_item
+- src/combat/dwarf_fight.gd:118 off_hand_free
+- src/combat/dwarf_fight.gd:123 shield_blocked_by_lantern
+- src/combat/dwarf_fight.gd:137 shield_tier
+- src/combat/dwarf_fight.gd:147 is_crossbow
+- src/combat/dwarf_fight.gd:151 aiming
+- src/combat/dwarf_fight.gd:156 block_action
+- src/combat/dwarf_fight.gd:164 tool_blocks
+- src/combat/dwarf_fight.gd:168 is_blocking
+- src/combat/dwarf_fight.gd:173 dodging
+- src/combat/dwarf_fight.gd:178 blinking
+- src/combat/dwarf_fight.gd:184 dodge_dir
+- src/combat/dwarf_fight.gd:188 invulnerable
+- src/combat/dwarf_fight.gd:195 defense_state
+- src/combat/dwarf_fight.gd:218 take_stun
+- src/combat/dwarf_fight.gd:223 _start_stun
+- src/combat/dwarf_fight.gd:238 stun_tap
+- src/combat/dwarf_fight.gd:245 is_stunned
+- src/combat/dwarf_fight.gd:249 _stun_sync
+- src/combat/dwarf_fight.gd:263 _stun_step
+- src/combat/dwarf_fight.gd:286 guard_break
+- src/combat/dwarf_fight.gd:294 knock_down
+- src/combat/dwarf_fight.gd:307 got_parry
+- src/combat/dwarf_fight.gd:315 step
+- src/combat/dwarf_fight.gd:389 has_heavy
+- src/combat/dwarf_fight.gd:393 weapon_has_heavy
+- src/combat/dwarf_fight.gd:399 _shield_bash
+- src/combat/dwarf_fight.gd:417 dodge_velocity
+- src/combat/dwarf_fight.gd:426 dodge_expected_duration
+- src/combat/dwarf_fight.gd:439 _attack
+- src/combat/dwarf_fight.gd:476 swing_yaw
+- src/combat/dwarf_fight.gd:481 _lock_targets
+- src/combat/dwarf_fight.gd:498 soft_lock_yaw
+- src/combat/dwarf_fight.gd:520 _impact
+- src/combat/dwarf_fight.gd:604 _crossbow_step
+- src/combat/dwarf_fight.gd:629 start_reload
+- src/combat/dwarf_fight.gd:649 _bolt_wheel_step
+- src/combat/dwarf_fight.gd:673 bolt_choices
+- src/combat/dwarf_fight.gd:685 bolt
+- src/combat/dwarf_fight.gd:696 _shoot
+- src/combat/dwarf_fight.gd:737 _ps
 
 ## src/combat/enemy_bar.gd (151 lines) — The little health bar over a creature's head (owner, Dec 2, F1111: the flat red strip looked "Roblox": "more e
 - src/combat/enemy_bar.gd:1 EnemyBar
@@ -1041,26 +1042,27 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 ## src/combat/fair_reach_table.gd (105 lines) — Written by tools/reach_measure.gd (write=1), F789: how far each blow's hit box really gets in front of
 - src/combat/fair_reach_table.gd:1 FairReachTable
 
-## src/combat/gems.gd (225 lines) — Gems (owner's plan, Nov 20: docs/design/gems.md). Socketed at a Gem Bench into weapons, shields, tools
+## src/combat/gems.gd (246 lines) — Gems (owner's plan, Nov 20: docs/design/gems.md). Socketed at a Gem Bench into weapons, shields, tools
 - src/combat/gems.gd:1 Gems
-- src/combat/gems.gd:76 item_id
-- src/combat/gems.gd:81 base_of
-- src/combat/gems.gd:87 level_of
-- src/combat/gems.gd:91 with_level
-- src/combat/gems.gd:96 gem_of
-- src/combat/gems.gd:104 full_name
-- src/combat/gems.gd:112 slot_kind
-- src/combat/gems.gd:125 socket_count
-- src/combat/gems.gd:135 can_socket
-- src/combat/gems.gd:142 effect
-- src/combat/gems.gd:151 bonus
-- src/combat/gems.gd:167 armor_bonus
-- src/combat/gems.gd:179 describe
-- src/combat/gems.gd:192 dungeon_key
-- src/combat/gems.gd:200 dungeon_gems
-- src/combat/gems.gd:205 end_chest_gem
-- src/combat/gems.gd:213 roll
-- src/combat/gems.gd:219 shield_slot
+- src/combat/gems.gd:80 item_id
+- src/combat/gems.gd:85 base_of
+- src/combat/gems.gd:91 level_of
+- src/combat/gems.gd:95 with_level
+- src/combat/gems.gd:100 gem_of
+- src/combat/gems.gd:108 full_name
+- src/combat/gems.gd:116 slot_kind
+- src/combat/gems.gd:129 socket_count
+- src/combat/gems.gd:138 epic_socket_count
+- src/combat/gems.gd:144 can_socket
+- src/combat/gems.gd:157 effect
+- src/combat/gems.gd:168 bonus
+- src/combat/gems.gd:184 armor_bonus
+- src/combat/gems.gd:196 describe
+- src/combat/gems.gd:213 dungeon_key
+- src/combat/gems.gd:221 dungeon_gems
+- src/combat/gems.gd:226 end_chest_gem
+- src/combat/gems.gd:234 roll
+- src/combat/gems.gd:240 shield_slot
 
 ## src/combat/ghost.gd (762 lines) — The dungeon ghosts of the medium dungeons (#5-#8, Claude, Nov 22, 2026; owner: "the ghost uses the dwarf's ske
 - src/combat/ghost.gd:1 Ghost
@@ -1769,16 +1771,16 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/debug/artpreview.gd:698 _vinetest
 - src/debug/artpreview.gd:735 _falls
 
-## src/debug/autopilot.gd (469 lines) — Autopilot: plays a short scripted run by itself, takes screenshots, prints a report
+## src/debug/autopilot.gd (483 lines) — Autopilot: plays a short scripted run by itself, takes screenshots, prints a report
 - src/debug/autopilot.gd:12 _ready
 - src/debug/autopilot.gd:26 _process
 - src/debug/autopilot.gd:34 _wait
 - src/debug/autopilot.gd:38 _shot
 - src/debug/autopilot.gd:45 _run
-- src/debug/autopilot.gd:314 _visit_jungle
-- src/debug/autopilot.gd:434 _to_hotbar
-- src/debug/autopilot.gd:446 _teleport
-- src/debug/autopilot.gd:464 _hut_pos
+- src/debug/autopilot.gd:328 _visit_jungle
+- src/debug/autopilot.gd:448 _to_hotbar
+- src/debug/autopilot.gd:460 _teleport
+- src/debug/autopilot.gd:478 _hut_pos
 
 ## src/debug/bagcheck.gd (74 lines) — Bag check (F825, F826, owner Nov 23): photos of the new bag window (Gear panel left, bag middle, crafting righ
 - src/debug/bagcheck.gd:10 _ready
@@ -2990,7 +2992,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/player/controls.gd:183 _save
 - src/player/controls.gd:193 _ensure
 
-## src/player/dwarf.gd (1592 lines) — The dwarf: walking, running, jumping, the camera behind them, and swinging the pickaxe.
+## src/player/dwarf.gd (1594 lines) — The dwarf: walking, running, jumping, the camera behind them, and swinging the pickaxe.
 - src/player/dwarf.gd:1 Dwarf
 - src/player/dwarf.gd:89 _notification
 - src/player/dwarf.gd:140 _ready
@@ -3003,72 +3005,72 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/player/dwarf.gd:303 set_dev_fly
 - src/player/dwarf.gd:310 _fly
 - src/player/dwarf.gd:327 _physics_process
-- src/player/dwarf.gd:549 _process
-- src/player/dwarf.gd:649 _head_bob
-- src/player/dwarf.gd:659 _sprint_turn
-- src/player/dwarf.gd:673 _place_camera
-- src/player/dwarf.gd:687 _hide_if_camera_inside
-- src/player/dwarf.gd:708 _jump_hang_guess
-- src/player/dwarf.gd:722 aim_far
-- src/player/dwarf.gd:738 aim
-- src/player/dwarf.gd:760 _piece_of
-- src/player/dwarf.gd:767 _aim_info
-- src/player/dwarf.gd:845 _on_swing_impact
-- src/player/dwarf.gd:931 is_small_thing
-- src/player/dwarf.gd:935 _slide_off_small_things
-- src/player/dwarf.gd:953 _try_step_up
-- src/player/dwarf.gd:992 on_steep_stairs
-- src/player/dwarf.gd:1000 step_down_steepest
-- src/player/dwarf.gd:1010 _try_step_down
-- src/player/dwarf.gd:1024 _grounded
-- src/player/dwarf.gd:1040 _footsteps
-- src/player/dwarf.gd:1064 _kick_dust
-- src/player/dwarf.gd:1073 floor_surface
-- src/player/dwarf.gd:1105 defense_state
-- src/player/dwarf.gd:1109 is_invulnerable
-- src/player/dwarf.gd:1113 guard_break
-- src/player/dwarf.gd:1123 _guard_fall
-- src/player/dwarf.gd:1150 slide_down
-- src/player/dwarf.gd:1156 sliding
-- src/player/dwarf.gd:1160 _slide_step
-- src/player/dwarf.gd:1186 hold_legs
-- src/player/dwarf.gd:1199 shove
-- src/player/dwarf.gd:1204 knock_down
-- src/player/dwarf.gd:1215 big_hit
-- src/player/dwarf.gd:1221 _net_big_hit
-- src/player/dwarf.gd:1242 got_parry
-- src/player/dwarf.gd:1247 add_shake
-- src/player/dwarf.gd:1257 fov_kick
-- src/player/dwarf.gd:1271 kill_push
-- src/player/dwarf.gd:1276 _kill_push_step
-- src/player/dwarf.gd:1291 got_hurt
-- src/player/dwarf.gd:1304 hit_stop
-- src/player/dwarf.gd:1317 _ladder_here
-- src/player/dwarf.gd:1335 face_camera
-- src/player/dwarf.gd:1339 _holding_hammer
-- src/player/dwarf.gd:1346 _send_body_xp
-- src/player/dwarf.gd:1359 _update_carry
-- src/player/dwarf.gd:1369 is_overloaded
-- src/player/dwarf.gd:1373 _progress
-- src/player/dwarf.gd:1379 _vitals
-- src/player/dwarf.gd:1386 _can_swing
-- src/player/dwarf.gd:1397 _on_dig_feedback
-- src/player/dwarf.gd:1451 vine_in_aim
-- src/player/dwarf.gd:1463 sit_on
-- src/player/dwarf.gd:1473 stand_up
-- src/player/dwarf.gd:1484 _sit_step
-- src/player/dwarf.gd:1499 crouched
-- src/player/dwarf.gd:1504 sitting
-- src/player/dwarf.gd:1509 _net_sit
-- src/player/dwarf.gd:1514 _set_crouch
-- src/player/dwarf.gd:1526 _room_to_stand
-- src/player/dwarf.gd:1539 _net_crouch
-- src/player/dwarf.gd:1545 _online
-- src/player/dwarf.gd:1550 _net_pose
-- src/player/dwarf.gd:1556 _net_swing
-- src/player/dwarf.gd:1562 _net_look
-- src/player/dwarf.gd:1571 _worn_items
-- src/player/dwarf.gd:1591 _net_react
+- src/player/dwarf.gd:551 _process
+- src/player/dwarf.gd:651 _head_bob
+- src/player/dwarf.gd:661 _sprint_turn
+- src/player/dwarf.gd:675 _place_camera
+- src/player/dwarf.gd:689 _hide_if_camera_inside
+- src/player/dwarf.gd:710 _jump_hang_guess
+- src/player/dwarf.gd:724 aim_far
+- src/player/dwarf.gd:740 aim
+- src/player/dwarf.gd:762 _piece_of
+- src/player/dwarf.gd:769 _aim_info
+- src/player/dwarf.gd:847 _on_swing_impact
+- src/player/dwarf.gd:933 is_small_thing
+- src/player/dwarf.gd:937 _slide_off_small_things
+- src/player/dwarf.gd:955 _try_step_up
+- src/player/dwarf.gd:994 on_steep_stairs
+- src/player/dwarf.gd:1002 step_down_steepest
+- src/player/dwarf.gd:1012 _try_step_down
+- src/player/dwarf.gd:1026 _grounded
+- src/player/dwarf.gd:1042 _footsteps
+- src/player/dwarf.gd:1066 _kick_dust
+- src/player/dwarf.gd:1075 floor_surface
+- src/player/dwarf.gd:1107 defense_state
+- src/player/dwarf.gd:1111 is_invulnerable
+- src/player/dwarf.gd:1115 guard_break
+- src/player/dwarf.gd:1125 _guard_fall
+- src/player/dwarf.gd:1152 slide_down
+- src/player/dwarf.gd:1158 sliding
+- src/player/dwarf.gd:1162 _slide_step
+- src/player/dwarf.gd:1188 hold_legs
+- src/player/dwarf.gd:1201 shove
+- src/player/dwarf.gd:1206 knock_down
+- src/player/dwarf.gd:1217 big_hit
+- src/player/dwarf.gd:1223 _net_big_hit
+- src/player/dwarf.gd:1244 got_parry
+- src/player/dwarf.gd:1249 add_shake
+- src/player/dwarf.gd:1259 fov_kick
+- src/player/dwarf.gd:1273 kill_push
+- src/player/dwarf.gd:1278 _kill_push_step
+- src/player/dwarf.gd:1293 got_hurt
+- src/player/dwarf.gd:1306 hit_stop
+- src/player/dwarf.gd:1319 _ladder_here
+- src/player/dwarf.gd:1337 face_camera
+- src/player/dwarf.gd:1341 _holding_hammer
+- src/player/dwarf.gd:1348 _send_body_xp
+- src/player/dwarf.gd:1361 _update_carry
+- src/player/dwarf.gd:1371 is_overloaded
+- src/player/dwarf.gd:1375 _progress
+- src/player/dwarf.gd:1381 _vitals
+- src/player/dwarf.gd:1388 _can_swing
+- src/player/dwarf.gd:1399 _on_dig_feedback
+- src/player/dwarf.gd:1453 vine_in_aim
+- src/player/dwarf.gd:1465 sit_on
+- src/player/dwarf.gd:1475 stand_up
+- src/player/dwarf.gd:1486 _sit_step
+- src/player/dwarf.gd:1501 crouched
+- src/player/dwarf.gd:1506 sitting
+- src/player/dwarf.gd:1511 _net_sit
+- src/player/dwarf.gd:1516 _set_crouch
+- src/player/dwarf.gd:1528 _room_to_stand
+- src/player/dwarf.gd:1541 _net_crouch
+- src/player/dwarf.gd:1547 _online
+- src/player/dwarf.gd:1552 _net_pose
+- src/player/dwarf.gd:1558 _net_swing
+- src/player/dwarf.gd:1564 _net_look
+- src/player/dwarf.gd:1573 _worn_items
+- src/player/dwarf.gd:1593 _net_react
 
 ## src/player/dwarf_face.gd (40 lines) — (F737, owner Nov 29: "remembered for me") which of the 4 dwarf faces you play. The menu's "Your Dwarf" picker 
 - src/player/dwarf_face.gd:1 DwarfFace
@@ -3674,7 +3676,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/ui/compass.gd:324 _safe
 - src/ui/compass.gd:329 _title_font
 
-## src/ui/craft_panel.gd (912 lines) — The crafting list: by hand (shown next to the bag) or at a station (press E at it).
+## src/ui/craft_panel.gd (914 lines) — The crafting list: by hand (shown next to the bag) or at a station (press E at it).
 - src/ui/craft_panel.gd:1 CraftPanel
 - src/ui/craft_panel.gd:46 _ready
 - src/ui/craft_panel.gd:139 make_upgrade_panel
@@ -3705,9 +3707,9 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/ui/craft_panel.gd:675 timed_text
 - src/ui/craft_panel.gd:688 _show_detail
 - src/ui/craft_panel.gd:740 _gem_bench
-- src/ui/craft_panel.gd:824 _rune_slab
-- src/ui/craft_panel.gd:867 station_role
-- src/ui/craft_panel.gd:879 _food_lines
+- src/ui/craft_panel.gd:826 _rune_slab
+- src/ui/craft_panel.gd:869 station_role
+- src/ui/craft_panel.gd:881 _food_lines
 
 ## src/ui/dev_items.gd (134 lines) — The owner's item menu (F8, Nov 19: "a menu where if I click an item, it just gets into my inventory so I don't
 - src/ui/dev_items.gd:1 DevItems
@@ -6143,7 +6145,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_durability.gd:58 test_repair_all_is_free_and_only_fixes_what_the_station_fixes
 - tests/test_durability.gd:85 test_thrifty_makes_gear_wear_slower
 
-## tests/test_dwarf.gd (1204 lines) — The dwarf standing in the real cave, with real physics.
+## tests/test_dwarf.gd (1238 lines) — The dwarf standing in the real cave, with real physics.
 - tests/test_dwarf.gd:5 test_dwarf_does_not_fall_through_floor
 - tests/test_dwarf.gd:43 _room
 - tests/test_dwarf.gd:52 _block
@@ -6166,30 +6168,31 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_dwarf.gd:419 test_holding_r_picks_the_bolt_type
 - tests/test_dwarf.gd:472 test_crossbow_reload_needs_standing_still
 - tests/test_dwarf.gd:526 test_holding_dodge_dashes_farther_than_a_tap
-- tests/test_dwarf.gd:563 test_held_dash_moves_at_the_same_speed_start_to_finish
-- tests/test_dwarf.gd:592 test_dodge_while_walking_forward_rolls_forward_not_back
-- tests/test_dwarf.gd:623 test_roll_snaps_to_face_its_real_direction_even_if_the_body_was_facing_elsewhere
-- tests/test_dwarf.gd:651 test_the_roll_cant_be_hurt_for_almost_all_of_it
-- tests/test_dwarf.gd:683 test_roll_animation_matches_how_long_the_dash_lasts
-- tests/test_dwarf.gd:728 test_held_dash_roll_still_has_recovery_left_when_the_dash_ends
-- tests/test_dwarf.gd:762 test_one_dropped_frame_doesnt_end_a_held_dash_early
-- tests/test_dwarf.gd:799 test_dodge_ignores_one_flipped_frame_and_rolls_with_your_real_momentum
-- tests/test_dwarf.gd:830 test_dodging_with_no_movement_key_rolls_forward_not_backstep
-- tests/test_dwarf.gd:856 test_beetle_charge_throws_a_couple_of_metres
-- tests/test_dwarf.gd:880 test_your_own_stun_meter
-- tests/test_dwarf.gd:914 test_stun_falls_smoothly_taps_shake_it_off_and_warns
-- tests/test_dwarf.gd:975 _robot_room
-- tests/test_dwarf.gd:990 _flat_speed
-- tests/test_dwarf.gd:994 test_sprint_ramps_up_instead_of_snapping_to_full_speed
-- tests/test_dwarf.gd:1013 test_sprint_turns_slower_than_walking
-- tests/test_dwarf.gd:1036 test_letting_go_mid_sprint_skids_a_little
-- tests/test_dwarf.gd:1055 test_sprinting_never_spends_the_last_dodge
-- tests/test_dwarf.gd:1073 test_camera_comes_in_looking_up_and_out_looking_down
-- tests/test_dwarf.gd:1089 test_camera_slides_in_for_rock_and_glides_back_out
-- tests/test_dwarf.gd:1109 test_sprint_dust_knows_wood_from_rock
-- tests/test_dwarf.gd:1141 test_jump_animation_is_stretched_to_match_how_long_hes_really_airborne
-- tests/test_dwarf.gd:1168 test_jump_hang_guess_accounts_for_landing_lower_than_launch
-- tests/test_dwarf.gd:1190 test_stuck_sprint_heals_on_the_next_mouse_move
+- tests/test_dwarf.gd:562 test_shiftstep_dodge_is_a_blink
+- tests/test_dwarf.gd:597 test_held_dash_moves_at_the_same_speed_start_to_finish
+- tests/test_dwarf.gd:626 test_dodge_while_walking_forward_rolls_forward_not_back
+- tests/test_dwarf.gd:657 test_roll_snaps_to_face_its_real_direction_even_if_the_body_was_facing_elsewhere
+- tests/test_dwarf.gd:685 test_the_roll_cant_be_hurt_for_almost_all_of_it
+- tests/test_dwarf.gd:717 test_roll_animation_matches_how_long_the_dash_lasts
+- tests/test_dwarf.gd:762 test_held_dash_roll_still_has_recovery_left_when_the_dash_ends
+- tests/test_dwarf.gd:796 test_one_dropped_frame_doesnt_end_a_held_dash_early
+- tests/test_dwarf.gd:833 test_dodge_ignores_one_flipped_frame_and_rolls_with_your_real_momentum
+- tests/test_dwarf.gd:864 test_dodging_with_no_movement_key_rolls_forward_not_backstep
+- tests/test_dwarf.gd:890 test_beetle_charge_throws_a_couple_of_metres
+- tests/test_dwarf.gd:914 test_your_own_stun_meter
+- tests/test_dwarf.gd:948 test_stun_falls_smoothly_taps_shake_it_off_and_warns
+- tests/test_dwarf.gd:1009 _robot_room
+- tests/test_dwarf.gd:1024 _flat_speed
+- tests/test_dwarf.gd:1028 test_sprint_ramps_up_instead_of_snapping_to_full_speed
+- tests/test_dwarf.gd:1047 test_sprint_turns_slower_than_walking
+- tests/test_dwarf.gd:1070 test_letting_go_mid_sprint_skids_a_little
+- tests/test_dwarf.gd:1089 test_sprinting_never_spends_the_last_dodge
+- tests/test_dwarf.gd:1107 test_camera_comes_in_looking_up_and_out_looking_down
+- tests/test_dwarf.gd:1123 test_camera_slides_in_for_rock_and_glides_back_out
+- tests/test_dwarf.gd:1143 test_sprint_dust_knows_wood_from_rock
+- tests/test_dwarf.gd:1175 test_jump_animation_is_stretched_to_match_how_long_hes_really_airborne
+- tests/test_dwarf.gd:1202 test_jump_hang_guess_accounts_for_landing_lower_than_launch
+- tests/test_dwarf.gd:1224 test_stuck_sprint_heals_on_the_next_mouse_move
 
 ## tests/test_dwarf_face.gd (24 lines) — F737 (owner, Nov 29): you pick one of the 4 dwarf faces on the menu; the game remembers it, and in co-op the h
 - tests/test_dwarf_face.gd:6 test_every_face_has_a_name_picture_and_body
@@ -6361,19 +6364,19 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_game_name.gd:6 test_the_game_has_its_steam_name
 - tests/test_game_name.gd:11 test_saves_stay_in_the_old_folder
 
-## tests/test_gems.gd (192 lines) — Gems in weapons, shields and pickaxes (combat doc 4).
+## tests/test_gems.gd (199 lines) — Gems in weapons, shields and pickaxes (combat doc 4).
 - tests/test_gems.gd:10 _setup
 - tests/test_gems.gd:31 _teardown
 - tests/test_gems.gd:35 _slot_of
 - tests/test_gems.gd:42 test_socket_counts_and_bonuses
-- tests/test_gems.gd:63 test_bench_socket_and_remove
-- tests/test_gems.gd:84 test_ember_sword_burns
-- tests/test_gems.gd:106 test_creature_burns_and_freezes
-- tests/test_gems.gd:136 test_shield_gems_change_blocks
-- tests/test_gems.gd:144 test_combine_three_into_a_better_gem
-- tests/test_gems.gd:160 test_where_gems_come_from
-- tests/test_gems.gd:170 test_armor_gems
-- tests/test_gems.gd:181 test_owner_nov21_rules
+- tests/test_gems.gd:70 test_bench_socket_and_remove
+- tests/test_gems.gd:91 test_ember_sword_burns
+- tests/test_gems.gd:113 test_creature_burns_and_freezes
+- tests/test_gems.gd:143 test_shield_gems_change_blocks
+- tests/test_gems.gd:151 test_combine_three_into_a_better_gem
+- tests/test_gems.gd:167 test_where_gems_come_from
+- tests/test_gems.gd:177 test_armor_gems
+- tests/test_gems.gd:188 test_owner_nov21_rules
 
 ## tests/test_ghost.gd (520 lines) — The dungeon ghosts (Claude, Nov 22, 2026): the dwarf's skeleton and mace moves under a ghost body (Ghost, Ghos
 - tests/test_ghost.gd:12 _setup
@@ -6623,12 +6626,13 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 ## tests/test_hurt_sound.gd (16 lines) — F551 (owner, Nov 21): "I hate the sound when you take damage (falling, any hit on you)". Now an old-world body
 - tests/test_hurt_sound.gd:6 test_taking_damage_sounds_old_world
 
-## tests/test_icons.gd (37 lines) — Item pictures (F17): every item has one, and they load as small square pictures.
+## tests/test_icons.gd (52 lines) — Item pictures (F17): every item has one, and they load as small square pictures.
 - tests/test_icons.gd:6 test_every_item_has_an_icon
 - tests/test_icons.gd:14 test_icons_are_small_squares
 - tests/test_icons.gd:22 test_runes_share_their_colour_picture
 - tests/test_icons.gd:28 test_unknown_item_has_no_icon
 - tests/test_icons.gd:32 test_every_perk_has_a_picture
+- tests/test_icons.gd:40 test_every_recipe_scroll_has_its_own_picture
 
 ## tests/test_inventory.gd (62 lines)
 - tests/test_inventory.gd:4 test_add_and_count
@@ -7034,7 +7038,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_new_pieces.gd:254 test_dwarf_walks_up_every_tower_flight
 - tests/test_new_pieces.gd:296 test_head_wheel_hangs_between_two_beams
 
-## tests/test_old_trail.gd (166 lines) — The old worn dirt path (owner, Nov 25, F870 step 5): faint packed dirt from the start to every ruin and place.
+## tests/test_old_trail.gd (168 lines) — The old worn dirt path (owner, Nov 25, F870 step 5): faint packed dirt from the start to every ruin and place.
 - tests/test_old_trail.gd:7 _maker
 - tests/test_old_trail.gd:12 test_trail_links_the_places
 - tests/test_old_trail.gd:42 test_trail_keeps_off_built_things
@@ -7042,7 +7046,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_old_trail.gd:113 test_trail_decor_along_the_path
 - tests/test_old_trail.gd:131 _path_near
 - tests/test_old_trail.gd:139 test_trail_reaches_every_ladder
-- tests/test_old_trail.gd:155 test_road_runs_in_long_straight_stretches
+- tests/test_old_trail.gd:157 test_road_runs_in_long_straight_stretches
 
 ## tests/test_open_stairs.gd (58 lines) — F169 / F626 (owner, Nov 22): stairs are only the steps on a thin slanted underside, open below, so you can
 - tests/test_open_stairs.gd:13 test_furniture_fits_under_the_stairs
@@ -7708,7 +7712,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_visuals.gd:189 test_first_three_creatures
 - tests/test_visuals.gd:213 test_forged_creatures
 
-## tests/test_vitals.gd (257 lines)
+## tests/test_vitals.gd (271 lines)
 - tests/test_vitals.gd:4 _minutes
 - tests/test_vitals.gd:9 test_hunger_takes_about_40_minutes
 - tests/test_vitals.gd:18 test_never_dies_from_hunger
@@ -7734,6 +7738,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_vitals.gd:221 test_second_wind
 - tests/test_vitals.gd:235 test_god_mode_cannot_be_hurt_and_monsters_ignore_you
 - tests/test_vitals.gd:252 test_hunger_and_thirst_dials_show_painted_pictures
+- tests/test_vitals.gd:260 test_dial_liquid_always_draws
 
 ## tests/test_walk_through.gd (95 lines) — F783 (owner, Nov 23: "both doors opening towards the towers are blocked by railings", "the spiral staircase is
 - tests/test_walk_through.gd:20 _edge_blocker
@@ -7980,6 +7985,8 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/art/make_kings_guard_tex.py:49 save
 - tools/art/make_kings_guard_tex.py:57 ramp
 
+## tools/art/make_moss_tea_icon.py (20 lines) — Moss Tea waterskin icon (F1179): the clean waterskin picture with its blue water turned into warm mossy tea.
+
 ## tools/art/make_nov25_sounds.py (102 lines) — Four sounds from the owner's Nov 25 play notes, from REAL recordings only (owner's sound rule), all CC0 from
 - tools/art/make_nov25_sounds.py:28 fs
 - tools/art/make_nov25_sounds.py:34 fade_in
@@ -7991,11 +7998,12 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/art/make_nov25_sounds.py:78 refill
 - tools/art/make_nov25_sounds.py:89 main
 
-## tools/art/make_page_icons.py (76 lines) — Recipe page icons (owner, Nov 19: "pages should look different"): one page kind per thing it teaches.
+## tools/art/make_page_icons.py (80 lines) — Recipe page icons (owner, Nov 19: "pages should look different"): one page kind per thing it teaches.
 - tools/art/make_page_icons.py:20 norm
 - tools/art/make_page_icons.py:36 tint
 - tools/art/make_page_icons.py:43 ink_sketch
 - tools/art/make_page_icons.py:55 seal
+- tools/art/make_page_icons.py:69 sketched_page
 
 ## tools/art/make_place_icons.py (96 lines) — The place symbols (F970, owner Nov 29): one small chunky picture per kind of place, used on the fork signposts
 - tools/art/make_place_icons.py:19 wob
@@ -8006,6 +8014,8 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/art/make_place_icons.py:58 great_hall
 - tools/art/make_place_icons.py:68 bed
 - tools/art/make_place_icons.py:80 main
+
+## tools/art/make_scroll_icons.py (19 lines) — Dungeon recipe scroll icons (F1180, owner Dec 7: "sketch of its item"): every recipe scroll shows a brown ink 
 
 ## tools/asset_forge/batch3d.py (85 lines) — Turn the icon sheets into 3D models, many at once (free, TripoSR on this PC).
 - tools/asset_forge/batch3d.py:31 tool_height
@@ -10365,7 +10375,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/asset_forge/builds/items_gear.py:598 waterskin
 - tools/asset_forge/builds/items_gear.py:609 water_bucket
 
-## tools/asset_forge/builds/items_materials.py (484 lines) — Materials, crystals, gems, runes, monster parts and odds and ends (folder: items), hand-built from the kit.
+## tools/asset_forge/builds/items_materials.py (472 lines) — Materials, crystals, gems, runes, monster parts and odds and ends (folder: items), hand-built from the kit.
 - tools/asset_forge/builds/items_materials.py:20 col
 - tools/asset_forge/builds/items_materials.py:25 lump
 - tools/asset_forge/builds/items_materials.py:32 rock
@@ -10376,36 +10386,36 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tools/asset_forge/builds/items_materials.py:69 ingot
 - tools/asset_forge/builds/items_materials.py:74 planks
 - tools/asset_forge/builds/items_materials.py:80 root_log
-- tools/asset_forge/builds/items_materials.py:101 mush_log
-- tools/asset_forge/builds/items_materials.py:107 fiber
-- tools/asset_forge/builds/items_materials.py:117 moss
-- tools/asset_forge/builds/items_materials.py:124 dirt
-- tools/asset_forge/builds/items_materials.py:131 rope_coil
-- tools/asset_forge/builds/items_materials.py:137 leather
-- tools/asset_forge/builds/items_materials.py:147 scrap
-- tools/asset_forge/builds/items_materials.py:156 blob
-- tools/asset_forge/builds/items_materials.py:175 snail_meat
-- tools/asset_forge/builds/items_materials.py:184 bug_meat
-- tools/asset_forge/builds/items_materials.py:193 flesh
-- tools/asset_forge/builds/items_materials.py:201 amber_block
-- tools/asset_forge/builds/items_materials.py:208 tuber
-- tools/asset_forge/builds/items_materials.py:216 mushroom
-- tools/asset_forge/builds/items_materials.py:232 morel
-- tools/asset_forge/builds/items_materials.py:238 meat
-- tools/asset_forge/builds/items_materials.py:251 plate
-- tools/asset_forge/builds/items_materials.py:270 curved_blade
-- tools/asset_forge/builds/items_materials.py:291 fang
-- tools/asset_forge/builds/items_materials.py:310 silk
-- tools/asset_forge/builds/items_materials.py:315 pouch
-- tools/asset_forge/builds/items_materials.py:324 brilliant
-- tools/asset_forge/builds/items_materials.py:351 rune
-- tools/asset_forge/builds/items_materials.py:363 bottle
-- tools/asset_forge/builds/items_materials.py:372 bomb
-- tools/asset_forge/builds/items_materials.py:385 page
-- tools/asset_forge/builds/items_materials.py:393 whetstone
-- tools/asset_forge/builds/items_materials.py:399 heartstone
-- tools/asset_forge/builds/items_materials.py:412 lens
-- tools/asset_forge/builds/items_materials.py:418 shell_piece
+- tools/asset_forge/builds/items_materials.py:89 mush_log
+- tools/asset_forge/builds/items_materials.py:95 fiber
+- tools/asset_forge/builds/items_materials.py:105 moss
+- tools/asset_forge/builds/items_materials.py:112 dirt
+- tools/asset_forge/builds/items_materials.py:119 rope_coil
+- tools/asset_forge/builds/items_materials.py:125 leather
+- tools/asset_forge/builds/items_materials.py:135 scrap
+- tools/asset_forge/builds/items_materials.py:144 blob
+- tools/asset_forge/builds/items_materials.py:163 snail_meat
+- tools/asset_forge/builds/items_materials.py:172 bug_meat
+- tools/asset_forge/builds/items_materials.py:181 flesh
+- tools/asset_forge/builds/items_materials.py:189 amber_block
+- tools/asset_forge/builds/items_materials.py:196 tuber
+- tools/asset_forge/builds/items_materials.py:204 mushroom
+- tools/asset_forge/builds/items_materials.py:220 morel
+- tools/asset_forge/builds/items_materials.py:226 meat
+- tools/asset_forge/builds/items_materials.py:239 plate
+- tools/asset_forge/builds/items_materials.py:258 curved_blade
+- tools/asset_forge/builds/items_materials.py:279 fang
+- tools/asset_forge/builds/items_materials.py:298 silk
+- tools/asset_forge/builds/items_materials.py:303 pouch
+- tools/asset_forge/builds/items_materials.py:312 brilliant
+- tools/asset_forge/builds/items_materials.py:339 rune
+- tools/asset_forge/builds/items_materials.py:351 bottle
+- tools/asset_forge/builds/items_materials.py:360 bomb
+- tools/asset_forge/builds/items_materials.py:373 page
+- tools/asset_forge/builds/items_materials.py:381 whetstone
+- tools/asset_forge/builds/items_materials.py:387 heartstone
+- tools/asset_forge/builds/items_materials.py:400 lens
+- tools/asset_forge/builds/items_materials.py:406 shell_piece
 
 ## tools/asset_forge/builds/items_tools.py (467 lines) — Tools and weapons (folder: items), hand-built from the kit, many models in one run.
 - tools/asset_forge/builds/items_tools.py:21 hm
@@ -12345,14 +12355,5 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 ## video/scripts/ep01/menu_detect.py (32 lines) — EP01 v3: find menu screens in base.mp4 and where the action is in each.
 
 ## video/scripts/ep01/reorder.py (6 lines)
-
-## video/scripts/ep01/shorts_from_longform/make_shorts.py (91 lines) — name, start, end, hook, maxgap
-- video/scripts/ep01/shorts_from_longform/make_shorts.py:11 t
-- video/scripts/ep01/shorts_from_longform/make_shorts.py:33 font
-- video/scripts/ep01/shorts_from_longform/make_shorts.py:34 hook_png
-- video/scripts/ep01/shorts_from_longform/make_shorts.py:47 outro_png
-- video/scripts/ep01/shorts_from_longform/make_shorts.py:58 run
-
-## video/scripts/ep01/shorts_from_longform/transcribe_finished.py (11 lines)
 
 ## video/scripts/ep01/transcribe_ep01.py (18 lines) — EP01: transcribe a slice of the let's play with word timings (faster-whisper medium.en, VAD).
