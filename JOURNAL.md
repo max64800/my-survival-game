@@ -21976,3 +21976,52 @@ They wanted it to build slowly and smoothly, even with all the materials put in 
   then got it wrong: most models are picked by built-up names (like "armour plate number %d"), so they looked unused.
   Dropped that way and measured what the sealed dungeons alone use instead.
 - **A comment line got doubled** in `save_game.gd` while editing; fixed right away.
+
+
+## 2026-12-07: F1177 every new world gets all 12 dungeons (zone 1 is now 640 m wide)
+
+**What we did**
+- **Why only 6 of 12 showed up.** Two reasons. 5 dungeons (Shield Hall, Orrin's Watch, Ember Deep, Hammer Works,
+  Cinder Foundry) were switched off on purpose (`since = 99`: test worlds only). And some of the other 7 were
+  sometimes left out when no spot fit.
+- **New cave layout 28** (`CaveMaker.LAYOUT_LATEST`, `ALL_DUNGEONS`). Old saves keep layout 27 and their caves. In new
+  worlds the 5 are switched on (`since = 28`), and zone 1 is **640 m wide instead of 500 m** (the owner's pick, below).
+- **Every dungeon's block of rock is kept first.** Right after the first cavern: the 7 older ones with their own
+  cave (a hall), then the 5 new ones, biggest first, each with only a small room (camp size) at its door. Caves,
+  ruins and camps then fit around them. (`_place_rooms_v20`, `_place_live_halls(..., small)`, `_dungeon_area`.)
+- **The start hall and the start room may no longer be dug into a dungeon's kept rock** (`_box_hits_keep`). That
+  is how Moss Gate went missing in some worlds.
+- **Safety net:** if a world still misses a dungeon, the cave layout is made again with other dice, up to 12 times,
+  and the best one is kept (`_try_variants`). The same world number still gives the same world on every computer.
+- **Test** `test_all_12_dungeons_and_every_ruin` (in `tests/test_zone1_layout20.gd`): seeds 42, 7 and 1 each get all
+  12 dungeons and every ruin. The zone-size test now expects 640 m for layout 28.
+
+**Mistakes and hurdles**
+- **Moss Gate disappeared** when the 5 were first switched on: the start hall had been dug into its kept rock.
+  Fix: the start hall and room skip spots inside kept rock.
+- **Placing the biggest dungeons first starved the ruins** (only 1-4 of 12 ruins got a cave), and Hammer Works
+  (127 x 113 m) never fit at all. Undone.
+- **Spare caves for the dungeons were useless:** camps and other places took them first. Removed.
+- **The owner's idea, "dungeons between the caves, the door in a tunnel", didn't fit.** Claude built a search along
+  every tunnel. The first version took about 10 minutes per world. A quick pre-check made it faster (30 s per
+  dungeon), and then the count showed why it never worked: at almost every tunnel spot a cave sat inside the
+  dungeon's area (~1,900 of ~2,600 tries). The gaps between caves are 30-50 m, and a dungeon is 70-130 m.
+  Removed.
+- **The same idea done at layout time (rock kept after the big caves, a small door room) still found no room:**
+  the scattered caves leave the rock in small pieces.
+- **Measured instead of guessed:** at 500 m, 10-11 dungeons and only 4-6 ruins. At 600 m, 11-12. At 640 m,
+  12 of 12 on every seed tried, ruins the same as today. The owner picked 640 m (new worlds only).
+- **"11 ruins" looked like a lost ruin.** It isn't: today's layout 27 shows 11 in that list too (the 12th is kept
+  apart). Checked before blaming the change.
+- **Rock missing beside 4 door frames** in the new layout (`test_door_frames_cover_their_holes`; layout 27 passed).
+  The gap was tiny: beside Pell's Dig's frame the rock was 5 cm short, softened away by two tunnels passing 2-3 m
+  off plus the cave's wall. Fix: in layout 28 a dungeon's spot is also checked right beside the frame, with 0.4 m
+  to spare, else the door moves deeper into the rock (`DungeonMap._try`, "side open").
+- **Already broken before, not fixed here:** "a rune shrine can't be walked to" fails on one seed in layout 27
+  too (seed 42 there, seed 7 now).
+- **Another chat ran the test suite while my half-done experiments were in the files** and saw ruins missing.
+  Those were trial setups. Told them it's fixed now.
+- **Paused by the owner** (every chat asked to stop) while the full test suite was running. **Left:** the full suite,
+  `test_worn_floors` and the autopilot checks, the owner's play test, then moving F1177 to FEEDBACK-done.
+- **Mostly long waits:** each world takes 2-5 minutes to plan, so Claude ran 3-4 worlds side by side and checked
+  RAM first. Other chats' Godots were left alone.
