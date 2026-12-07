@@ -113,9 +113,11 @@ func test_round_6_and_7_sounds() -> void:
 ## Owner, Nov 27: F925 a bat's bite rang like a sword ('ding'); F937 cooking sounded like repairing; F934 skill-ups were
 ## too arcade-like. Sound round 12: beasts land with a body hit, the campfire sizzles, skill-ups are a small real sound.
 func test_bites_cooking_and_skill_ups_have_their_own_sounds() -> void:
-	for kind: String in ["cave_bat", "cave_spider", "rock_beetle"]:
+	for kind: String in ["cave_spider", "rock_beetle"]:
 		var s := MonsterManager.you_hit_sound(kind, 6.0)
 		check_eq(s, "", "%s's bite adds no ring, only the dwarf's 'oof' (F925, owner Nov 28)" % kind)
+	check_eq(MonsterManager.you_hit_sound("cave_bat", 6.0), "bat_hit", "a bat's dive lands with its wing slap (F1160)")
+	check(Sfx._variants("bat_hit").size() == 3, "the bat hit has its 3 takes")
 	check(Sfx._variants("hurt").size() >= 1, "the dwarf's 'oof' that every hit plays exists")
 	check_eq(MonsterManager.you_hit_sound("lost_miner", 6.0), "hit", "an armed skeleton still lands a weapon hit")
 	check_eq(MonsterManager.you_hit_sound("ghost_lord", 20.0), "hit_heavy", "a big armed blow is heavy")

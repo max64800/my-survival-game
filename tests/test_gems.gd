@@ -56,6 +56,13 @@ func test_socket_counts_and_bonuses() -> void:
 	check_eq(Gems.full_name("bulwark_2"), "Cut Stone Amber", "level names")
 	check_eq(Gems.gem_of("gem_keen_3"), "keen_3", "leveled gem items")
 	check(not Gems.can_socket({id = "sword_copper", count = 1, gems = []}, "cinder_wake"), "epic gems need an epic socket")
+	# F1184 (owner, Dec 7): Bronze and better armor has 1 epic socket, next to its normal ones.
+	check(not Gems.can_socket({id = "helm_copper", count = 1, gems = []}, "shiftstep"), "copper armor has no epic socket")
+	check(Gems.can_socket({id = "helm_bronze", count = 1, gems = []}, "shiftstep"), "bronze armor takes an epic gem")
+	check(Gems.can_socket({id = "helm_bronze", count = 1, gems = ["shiftstep"]}, "keen"), "the epic gem doesn't use the normal socket")
+	check(not Gems.can_socket({id = "helm_bronze", count = 1, gems = ["shiftstep"]}, "bloomrot"), "only 1 epic socket")
+	check(not Gems.can_socket({id = "helm_bronze", count = 1, gems = ["keen"]}, "bulwark"), "the normal socket is still 1")
+	check_eq(Gems.bonus({id = "helm_bronze", count = 1, gems = ["shiftstep"]}), {shiftstep = 1.0}, "Shiftstep works from armor")
 	for g in Gems.NORMAL.keys() + Gems.EPIC.keys():
 		check(Items.exists(Gems.item_id(g)), "%s is an item" % g)
 

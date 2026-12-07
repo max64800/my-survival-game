@@ -193,8 +193,10 @@ def write(name, x):
     x = x / (np.max(np.abs(x)) + 1e-9) * 0.85
     pcm = (x * 32767).astype(np.int16).tobytes()
     path = os.path.join(OUT, name + ".ogg")
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(RATE), "-ac", "1",
-                    "-i", "-", "-c:a", "libvorbis", "-q:a", "5", path], input=pcm, check=True)
+    head = ["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(RATE), "-ac", "1", "-i", "-"]
+    if subprocess.run(head + ["-c:a", "libvorbis", "-q:a", "5", path], input=pcm).returncode != 0:
+        # (the Mac's Homebrew ffmpeg has no libvorbis: ffmpeg's own Vorbis encoder, which needs 2 channels)
+        subprocess.run(head + ["-c:a", "vorbis", "-strict", "-2", "-ac", "2", "-q:a", "5", path], input=pcm, check=True)
 
 
 def main():

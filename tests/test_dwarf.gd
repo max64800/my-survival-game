@@ -557,6 +557,40 @@ func test_holding_dodge_dashes_farther_than_a_tap() -> void:
 	root.queue_free()
 
 
+## F1184 (owner, Dec 7: epic gems go in Bronze gear): Shiftstep worn turns the dodge into a 5 m blink, safe all the way,
+## through monsters, for 10 more energy.
+func test_shiftstep_dodge_is_a_blink() -> void:
+	Controls.setup()
+	Controls.robot = true
+	Controls.set_captured(true)
+	var root := _room([])
+	var auth := GameAuthority.new()
+	auth.drops_root = root
+	root.add_child(auth)
+	var dwarf := _dwarf_in(root)
+	var ps := auth.add_player(1, dwarf)
+	ps.vitals.gear = {shiftstep = 1.0}
+	for i in 10:
+		await tree.physics_frame
+	var p0 := dwarf.global_position
+	var sta: float = ps.vitals.stamina
+	dwarf.bot_dodge = true
+	await tree.physics_frame
+	check(dwarf.fight.blinking() and dwarf.fight.invulnerable(), "blinking and safe")
+	check(dwarf.collision_mask & Monster.MONSTER_LAYER == 0, "passes through monsters")
+	var safe := true
+	while dwarf.fight.dodging():
+		safe = safe and dwarf.fight.invulnerable()
+		await tree.physics_frame
+	check(safe, "safe the whole blink")
+	var d := (dwarf.global_position - p0).length()
+	check(d > 4.0 and d < 6.0, "about 5 m (%.2f m)" % d)
+	check(sta - ps.vitals.stamina >= Combat.DODGE_STAMINA + Combat.BLINK_STAMINA - 1.0, "costs 10 more energy")
+	check(dwarf.collision_mask & Monster.MONSTER_LAYER != 0, "monsters are solid again after")
+	Controls.robot = false
+	root.queue_free()
+
+
 ## Owner (PC, Nov 23, F702): "the entire speed at the beginning of the dodge and the end of the dodge should be
 ## exactly the same... he's traveling too fast at the end of the long dodge" — an earlier version sped up toward
 ## DASH_HOLD_MAX; holding should only make the dash last longer, never faster.

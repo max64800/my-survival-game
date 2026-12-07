@@ -57,6 +57,10 @@ const DODGE_TIME := 0.45
 ## getting back up is open (F732, owner Nov 22: "need invulnerability window during roll"; it was 0.05-0.30 s,
 ## too short to feel). A held dash past 0.40 s is for distance, not safety.
 const DODGE_IFRAME := Vector2(0.0, 0.40)
+## Shiftstep epic gem (F1184, doc 4.3): the dodge becomes a 5 m blink through enemies, safe the whole 0.3 s, +10 energy.
+const BLINK_DISTANCE := 5.0
+const BLINK_TIME := 0.3
+const BLINK_STAMINA := 10.0
 ## Keep holding the dodge button past the usual roll and it keeps going, up to this long (F702: tap = short
 ## dash, hold = longer). Stays at or under DwarfRig.ROLL_TIME (0.75 s) so he's still mid-tumble the whole time.
 const DASH_HOLD_MAX := 0.75

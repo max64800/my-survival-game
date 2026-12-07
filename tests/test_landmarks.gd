@@ -440,3 +440,21 @@ func test_no_creature_spawns_by_the_start() -> void:
 	check(m.in_start_safe(m.start.spawn), "the spawn spot is safe ground")
 	var mm_src := FileAccess.get_file_as_string("res://src/combat/monster_manager.gd")
 	check(mm_src.count("in_start_safe(") >= 2, "packs and roosting bats both keep out of it")
+
+
+## F1156 (owner, Dec 5: the small first-fight spider asked for on Dec 4) + F1157 (no big beetle by the start).
+func test_first_fight_spider_and_calm_start() -> void:
+	var m := _maker(SEEDS[0])
+	if m == null:
+		return
+	var sp := MonsterManager.start_spider_spot(m)
+	check(sp != Vector3.INF and m.sdf_at(sp + Vector3.UP) > 0.0, "the spider stands in open air: %s" % str(sp))
+	check(sp.distance_to(m.start.tunnel[-1].b) < 6.0, "it waits at the tunnel's way out")
+	check_eq(float(MonsterManager.START_SPIDER_TOUGH.hp), 0.5, "half health")
+	var calm := 0
+	for room: Dictionary in m.rooms:
+		if MonsterManager.near_start(m, room):
+			calm += 1
+	check(calm >= 1, "at least the first cave next to the start is calm (%d)" % calm)
+	var mid: Dictionary = m.start.tunnel[0]
+	check(m.in_start_safe((mid.a + mid.b) * 0.5), "the middle of the start tunnel is safe ground")

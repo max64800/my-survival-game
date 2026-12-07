@@ -448,6 +448,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.x = move_toward(velocity.x, target.x, a * maxf(speed, WALK_SPEED) * delta)  # (knocked down = speed 0: still
 		velocity.z = move_toward(velocity.z, target.z, a * maxf(speed, WALK_SPEED) * delta)  # slow to a stop, F234)
+	if not dev_fly:  # a Shiftstep blink passes through monsters (F1184), then they're solid again
+		collision_mask = (collision_mask & ~Monster.MONSTER_LAYER) if fight and fight.blinking() else (collision_mask | Monster.MONSTER_LAYER)
 	if fight and fight.dodging() and held_left <= 0.0:
 		var dv := fight.dodge_velocity()
 		velocity.x = dv.x

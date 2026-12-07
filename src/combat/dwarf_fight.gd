@@ -21,6 +21,7 @@ var _last_press := -100.0
 var _riposte_until := 0.0
 var _lantern_hint_at := -100.0
 var _dodge_t := -1.0
+var _blink := false  ## this dodge is a Shiftstep blink (F1184)
 var _dodge_dir := Vector3.ZERO
 var _dodge_held_grace := 0.0  ## seconds of slack so one dropped input frame doesn't end a held dash early (F702)
 const DODGE_RELEASE_GRACE := 0.1
@@ -173,6 +174,11 @@ func dodging() -> bool:
 	return _dodge_t >= 0.0
 
 
+## A Shiftstep blink is on (F1184): the dwarf passes through monsters.
+func blinking() -> bool:
+	return _blink and dodging()
+
+
 ## The roll's actual, locked travel direction (world space) for this whole roll (F702: so the body can be made to
 ## face exactly this, instead of chasing wherever the camera/input happens to point mid-roll).
 func dodge_dir() -> Vector3:
@@ -180,6 +186,8 @@ func dodge_dir() -> Vector3:
 
 
 func invulnerable() -> bool:
+	if blinking():
+		return true
 	return _dodge_t >= Combat.DODGE_IFRAME.x and _dodge_t <= Combat.DODGE_IFRAME.y
 
 
@@ -322,14 +330,18 @@ func step(delta: float, playing: bool, move_dir: Vector3) -> float:
 		# "big dodge" was cutting out partway, then just sprinting the rest of the way instead of dashing).
 		_dodge_held_grace = DODGE_RELEASE_GRACE if Input.is_action_pressed("dodge") else maxf(0.0, _dodge_held_grace - delta)
 		var still_held := _dodge_held_grace > 0.0 and _dodge_t < Combat.DASH_HOLD_MAX
-		if _dodge_t >= Combat.DODGE_TIME and not still_held:
+		if _blink and _dodge_t >= Combat.BLINK_TIME:
+			still_held = false  # a blink is one fixed jump, never a held dash
+		if _dodge_t >= (Combat.BLINK_TIME if _blink else Combat.DODGE_TIME) and not still_held:
 			_dodge_t = -1.0
 			_busy = maxf(_busy, 0.15)  # recovery after a roll
 		return 0.0
 	if not playing:
 		return 1.0
-	if (Input.is_action_just_pressed("dodge") or dwarf.bot_dodge) and _busy <= 0.0 and not dwarf.is_overloaded() and _ps() and _ps().vitals.use_stamina(Combat.DODGE_STAMINA * _ps().progress.dodge_stamina_mult()):
+	var blink: bool = _ps() != null and _ps().vitals.gear.get("shiftstep", 0.0) > 0.0
+	if (Input.is_action_just_pressed("dodge") or dwarf.bot_dodge) and _busy <= 0.0 and not dwarf.is_overloaded() and _ps() and _ps().vitals.use_stamina(Combat.DODGE_STAMINA * _ps().progress.dodge_stamina_mult() + (Combat.BLINK_STAMINA if blink else 0.0)):
 		dwarf.bot_dodge = false
+		_blink = blink
 		_dodge_t = 0.0
 		# No direction pressed = roll the way you're already facing (owner, PC, Nov 22: "I'm looking forward, I
 		# press Ctrl, I dash backwards" - this used to default to a backstep, which then flips which way is
@@ -403,6 +415,8 @@ func _shield_bash() -> void:
 ## the end of the long dodge" — an earlier version sped up toward DASH_HOLD_MAX; removed). Holding goes farther
 ## only because it keeps going longer (toward DASH_HOLD_MAX), never because it moves faster.
 func dodge_velocity() -> Vector3:
+	if _blink:
+		return _dodge_dir * (Combat.BLINK_DISTANCE / Combat.BLINK_TIME)
 	return _dodge_dir * (Combat.DODGE_DISTANCE / Combat.DODGE_TIME)
 
 
@@ -412,6 +426,8 @@ func dodge_velocity() -> Vector3:
 func dodge_expected_duration() -> float:
 	if _dodge_t < 0.0:
 		return Combat.DODGE_TIME
+	if _blink:
+		return Combat.BLINK_TIME
 	var still_held := _dodge_held_grace > 0.0 and _dodge_t < Combat.DASH_HOLD_MAX
 	# A held dash is still actively moving right up to DASH_HOLD_MAX (F702), so the roll clip can't be done "stood
 	# up" by then like a tap roll is: give it its recovery tail on top, to play out after he's done moving instead

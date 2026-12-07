@@ -50,6 +50,16 @@ var carved_runes := {}  ## rune id -> true
 var shards := {"ochre": 0, "crimson": 0, "cobalt": 0, "verdant": 0}
 
 
+## F1153: each shrine's rune colour is fixed by its number (the same on every computer), so the rune stone it shows
+## is the colour you get (pick_drop's first roll).
+static func shrine_roll(poi_id: int) -> float:
+	return float(posmod(hash(poi_id * 7919 + 13), 1000)) / 1000.0
+
+
+static func shrine_colour(poi_id: int) -> String:
+	return COLOURS.keys()[int(shrine_roll(poi_id) * 4.0) % 4]
+
+
 static func colour_of(rune_id: String) -> String:
 	return rune_id.get_slice("_", 0)
 

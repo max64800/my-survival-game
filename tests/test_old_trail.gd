@@ -135,6 +135,24 @@ func _path_near(m: CaveMaker, p: Vector3, d: float, h: float) -> bool:
 	return false
 
 
+## F1118 (owner, Dec 5): the path goes on up to the ladder shafts: path near the top and the foot of every ladder.
+func test_trail_reaches_every_ladder() -> void:
+	var was := CaveMaker.layout
+	var shafts := 0
+	for sd in [42, 7]:
+		var m := _maker(sd)
+		shafts += m.shafts.size()
+		var miss := 0
+		for sh: Dictionary in m.shafts:
+			for end: Vector3 in [sh.top, sh.bottom]:
+				if not _path_near(m, end, 8.0, 3.0):
+					miss += 1
+					print("  no path near the ladder end at %s" % str(end))
+		check(miss == 0, "seed %d: path at both ends of all %d ladders (%d missed)" % [sd, m.shafts.size(), miss])
+	check(shafts > 0, "the test worlds have ladder shafts (%d; layout 28 gives seed 7 none)" % shafts)
+	CaveMaker.use_layout(was)
+
+
 ## F940 (owner, Nov 27: "it bends about"): the road is pulled tight, so it runs in long straight stretches.
 func test_road_runs_in_long_straight_stretches() -> void:
 	var was := CaveMaker.layout

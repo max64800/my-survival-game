@@ -1980,6 +1980,9 @@ func in_start_safe(p: Vector3) -> bool:
 	if _near_start(p):
 		return true
 	var tun: Array = start.tunnel
+	for sg: Dictionary in tun:
+		if _capsule_dist(p, sg.a, sg.b, sg.r, false) < 4.0:
+			return true  # (F1157: the whole tunnel, not only its way out)
 	return p.distance_to(tun[-1].b) < START_SAFE
 
 
@@ -3808,7 +3811,7 @@ func _shrine_dist(p: Vector3, i: int) -> float:
 				h = 0.38
 			return maxf(d, h - y)
 		SHAPE_SPRING:
-			# A wide way in and a pocket round a bowl: the shallow glowing pool (PoiField, its top at POOL_Y) and a rock
+			# A wide way in and a pocket round a dry bowl (it had water until F1154, its top at POOL_Y) and a rock
 			# island in it.
 			var d := minf(_sh_ell(q, Vector3(0.0, 0.7, -5.8), Vector3(4.0, 3.5, 3.3)), _sh_arch(x, y, z, 2.3, 3.4, -4.2))
 			var h := -0.75 * smoothstep(0.0, 1.0, (1.0 - Vector2(x / 3.4, (z + 6.0) / 2.6).length()) * 2.2)

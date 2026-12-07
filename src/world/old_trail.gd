@@ -51,8 +51,11 @@ static func plan(maker: CaveMaker) -> Dictionary:
 		var c := Vector2(d.x, d.z).length() + CLIMB * absf(d.y)
 		adj[a].append([b, c])
 		adj[b].append([a, c])
+	var shaft_ends: Array[Vector3] = []  # F1118 (owner, Dec 5): the path leads to the top and the foot of every ladder
 	for sg: Dictionary in maker.segments:
 		if int(sg.get("k", 0)) == CaveMaker.SHAFT:
+			shaft_ends.append(sg.a)
+			shaft_ends.append(sg.b)
 			continue  # (a ladder shaft, F983: the path never goes up or down one)
 		var a: int = stop_of.call(sg.a)
 		var b: int = stop_of.call(sg.b)
@@ -120,6 +123,7 @@ static func plan(maker: CaveMaker) -> Dictionary:
 		goals.append(p.pos)
 	for z: Dictionary in maker.reserved:
 		goals.append(z.pos)
+	goals.append_array(shaft_ends)
 	var goal_stop := PackedInt32Array()
 	var nets := {}  # piece -> true: the pieces that hold a place
 	for goal in goals:

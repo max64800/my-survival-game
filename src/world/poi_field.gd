@@ -76,7 +76,7 @@ const SPRING_STONES := [[0.1, -4.45, 15], [0.25, -5.3, -30]]
 
 
 ## Dresses a carved shrine (root stands on its rune's spot, facing out of the rock) and returns its rune.
-func _carved_shrine(root: StaticBody3D, p: Dictionary) -> MeshInstance3D:
+func _carved_shrine(root: StaticBody3D, p: Dictionary) -> Node3D:
 	var z_out: Vector3 = p.normal
 	z_out = Vector3(z_out.x, 0.0, z_out.z).normalized()
 	root.basis = Basis(Vector3.UP.cross(z_out), Vector3.UP, z_out)
@@ -96,71 +96,44 @@ func _carved_shrine(root: StaticBody3D, p: Dictionary) -> MeshInstance3D:
 		m.rotation.y = deg_to_rad(float(row[3]))
 		if top == 0.0:
 			top = m.position.y
-	var mat := _mat(Color(0.95, 0.7, 0.3), 2.5)
-	var rune: MeshInstance3D
+	var rune: Node3D
 	if p.style == "spring":
-		rune = _part(root, _box(Vector3(0.25, 0.32, 0.08)), mat, Vector3(0, top + 0.72, 0.39))
+		rune = _rune_stone(root, p, Vector3(0, top + 0.72, 0.39))
+		# F1154 (owner, Dec 5: "the water is just a flat disk... don't make that shrine with water"): a dry hollow now,
+		# its stepping stones down on the bowl's floor.
 		for st: Array in SPRING_STONES:
 			var m := _decor("stepping_stones")
 			root.add_child(m)
-			m.position = Vector3(float(st[0]) - at0.x, CaveMaker.POOL_Y - 0.06 - at0.y, float(st[1]) - at0.z)
+			var w := CaveMaker.shrine_world(o, f, Vector3(st[0], CaveMaker.POOL_Y, st[1]))
+			var fl := maker.find_floor(w.x, w.z, w.y + 1.0)
+			m.position = Vector3(float(st[0]) - at0.x, fl.y - (p.pos as Vector3).y, float(st[1]) - at0.z)
 			m.rotation.y = deg_to_rad(float(st[2]))
-		root.add_child(_pool(at0))
 	else:
-		rune = _part(root, _box(Vector3(0.25, 0.32, 0.08)), mat, Vector3(0, top + 1.05, 0.27))
+		rune = _rune_stone(root, p, Vector3(0, top + 1.05, 0.27))
 	return rune
+
+
+## F1153 (owner, Dec 5: "a glowing yellow plate/box in every shrine"): the shrine shows the real rune stone it gives,
+## in its own colour (RuneSlab.shrine_colour), standing where the old glowing block's middle was.
+func _rune_stone(root: Node3D, p: Dictionary, middle: Vector3) -> Node3D:
+	var m := _decor_at("res://assets/models/items/rune_%s.glb" % RuneSlab.shrine_colour(int(p.id)))
+	root.add_child(m)
+	m.scale = Vector3.ONE * 1.2  # (the item model is 27 cm tall, the old block 32 cm)
+	m.position = middle - Vector3(0, 0.16, 0)
+	return m
 
 
 static var _decor_scenes := {}
 
 
 func _decor(n: String) -> Node3D:
-	if not _decor_scenes.has(n):
-		_decor_scenes[n] = load("res://assets/models/decor/%s.glb" % n)
-	return (_decor_scenes[n] as PackedScene).instantiate() as Node3D
+	return _decor_at("res://assets/models/decor/%s.glb" % n)
 
 
-## The spring's glowing pool: a still, wobbly-edged sheet of water at POOL_Y over the bowl, with its teal light.
-func _pool(at0: Vector3) -> Node3D:
-	var g := Node3D.new()
-	g.name = "Pool"
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 40
-	var ring: Array[Vector3] = []
-	for i in n:
-		var a := TAU * i / n
-		var wob := 1.0 + sin(a * 3.0 + 1.3) * 0.06 + sin(a * 5.0) * 0.04
-		ring.append(Vector3(cos(a) * 2.7 * wob, 0.0, sin(a) * 2.1 * wob))
-	for i in n:
-		st.set_normal(Vector3.UP)
-		st.add_vertex(Vector3.ZERO)
-		st.add_vertex(ring[(i + 1) % n])
-		st.add_vertex(ring[i])
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.12, 0.44, 0.47, 0.82)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.emission_enabled = true
-	mat.emission = Color(0.17, 0.7, 0.69)
-	mat.emission_energy_multiplier = 0.55
-	mat.roughness = 0.1
-	mat.metallic = 0.2
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	g.add_child(mi)
-	var l := OmniLight3D.new()
-	GraphicsSettings.cheap_light(l, 30.0)
-	l.light_color = Color(0.37, 0.88, 0.82)
-	l.omni_range = 5.0
-	l.light_energy = 0.9
-	Darkness.mark(l)
-	l.position = Vector3(0, 0.5, 0)
-	g.add_child(l)
-	g.position = Vector3(0.0 - at0.x, CaveMaker.POOL_Y - at0.y, -6.0 - at0.z)
-	return g
+func _decor_at(path: String) -> Node3D:
+	if not _decor_scenes.has(path):
+		_decor_scenes[path] = load(path)
+	return (_decor_scenes[path] as PackedScene).instantiate() as Node3D
 
 
 static func poi_id_of(collider: Object) -> int:
@@ -194,12 +167,12 @@ func _make(p: Dictionary) -> Node3D:
 			root.collision_layer = POI_LAYER
 			root.set_meta("poi_id", p.id)
 			_shape(root, Vector3(0.8, 1.2, 0.8), Vector3(0, 0.6, 0))
-			var rune: MeshInstance3D
+			var rune: Node3D
 			if p.has("style"):
 				rune = _carved_shrine(root, p)  # (layout 26, F1122)
 			else:
 				_part(root, _cyl(0.35, 0.45, 0.9), _mat(Color(0.55, 0.52, 0.5)), Vector3(0, 0.45, 0))
-				rune = _part(root, _box(Vector3(0.25, 0.32, 0.08)), _mat(Color(0.95, 0.7, 0.3), 2.5), Vector3(0, 1.15, 0))
+				rune = _rune_stone(root, p, Vector3(0, 1.15, 0))
 				rune.rotation.y = 0.6
 			rune.name = "Rune"
 			var l := OmniLight3D.new()

@@ -16,6 +16,11 @@ const SPAWN_CHECK := 2.0
 const BAT_KEY := 200000  ## each cave's sleeping bat roost (room index + this)
 const DUNGEON_KEY := 300000  ## a dungeon room's creatures (DUNGEON_KEY + dungeon index * 100 + room group)
 const RUIN_KEY := 400000  ## a stone ruin's guards (RUIN_KEY + its room index; F1125)
+const START_SPIDER_KEY := 500000  ## the first fight: one small spider at the start tunnel's way out (F1142/F1156)
+## F1142/F1156 (owner, Dec 4 + Dec 5): "when you break out of the starting cave and reach the first hole, a small spider
+## attacks right away... it has half health, so it's easy to beat."
+const START_SPIDER_TOUGH := {hp = 0.5}
+const START_CALM := 60.0  ## F1157: no leaders or elites (the big beetles) in a cave this close to the start tunnel (m)
 ## F1125 (owner, Dec 2): the stone and brick ruins (Stonehold, Hearthbrick; not the wood shacks or camps) each get a
 ## few easy guards: skeletons (Bone Rot) and 1-2 shades, spread out over the ruin, never together. The Fallen Outpost
 ## keeps its beetles (owner, Nov 17) and the first cave's watchtower stays empty (owner).
@@ -164,6 +169,9 @@ func _spawn_and_despawn() -> void:
 	if not dungeon_only:
 		for r in ruin_guard_spots(maker):
 			_group_step(RUIN_KEY + int(r.room), r, _nearest_player_dist(r.center), RESPAWN, _spawn_ruin_guards.bind(true))
+		var sp := start_spider_spot(maker)
+		if sp != Vector3.INF:
+			_group_step(START_SPIDER_KEY, {center = sp}, _nearest_player_dist(sp), RESPAWN, _spawn_start_spider.bind(sp))
 	for i in maker.rooms.size():
 		if dungeon_only:
 			break
@@ -435,6 +443,32 @@ func _spawn_ruin_guards(r: Dictionary, spread := false) -> Array:
 	return uids
 
 
+## F1157 (owner, Dec 5: "a very big mini-boss beetle spawned right next to the start"): is this cave close to the start
+## tunnel's way out? Its pack then has no leader (they're 1.8x as big) and no elite.
+static func near_start(maker: CaveMaker, room: Dictionary) -> bool:
+	if not maker.start.has("tunnel"):
+		return false
+	var out: Vector3 = maker.start.tunnel[-1].b
+	var reach: float = maxf(room.radii.x, room.radii.z)
+	return Vector2(room.center.x - out.x, room.center.z - out.z).length() - reach < START_CALM
+
+
+## F1156: where the first-fight spider waits: on the floor just inside the start tunnel's way out. INF: no start tunnel.
+static func start_spider_spot(maker: CaveMaker) -> Vector3:
+	if not maker.start.has("tunnel"):
+		return Vector3.INF
+	var s: Dictionary = maker.start.tunnel[-1]
+	var p: Vector3 = s.b - (s.b - s.a).normalized() * 2.5
+	return maker.find_floor(p.x, p.z, p.y + 1.0)
+
+
+func _spawn_start_spider(_room: Dictionary, at: Vector3) -> Array:
+	var uid := _next_uid
+	_next_uid += 1
+	_now_or_later(uid, func() -> void: _ev_spawn.rpc(uid, "cave_spider", at + Vector3.UP * 0.3, false, -1, "", Vector3.ZERO, START_SPIDER_TOUGH), true)
+	return [uid]
+
+
 func _spawn_pack(room_i: int, room: Dictionary, spread := false) -> Array:
 	var maker: CaveMaker = auth.world.maker
 	var biome: String = room.get("biome", "mossy")
@@ -461,8 +495,11 @@ func _spawn_pack(room_i: int, room: Dictionary, spread := false) -> Array:
 			deeps = true
 	if deeps:
 		kind = "rock_beetle"
+	var calm := near_start(maker, room)
+	if calm and Monsters.LIST[kind].get("elite", false):
+		kind = "rock_beetle"  # (F1157: no Great Rock Beetle by the start)
 	var info: Dictionary = Monsters.LIST[kind]
-	var has_leader: bool = randf() < info.get("leader_chance", 0.0) or room.get("kind", "") == "nest" or deeps  # nests always have a leader
+	var has_leader: bool = (randf() < info.get("leader_chance", 0.0) or room.get("kind", "") == "nest" or deeps) and not calm  # nests always have a leader
 	var count := randi_range(info.pack[0], info.pack[1]) + (1 if has_leader else 0) + (1 if deeps else 0)
 	if room.get("kind", "") == "spawn":
 		count = randi_range(3, 4)  # a few gentle snails in the first cave (owner, Nov 19); no leader
@@ -2726,7 +2763,11 @@ const BEASTS := ["cave_bat", "rock_beetle", "great_rock_beetle", "cave_spider", 
 ## the old "hit" is a sword landing, so a bite rang like metal. Beasts now land with a soft body hit
 ## Rounds 12-14 found no bite the owner liked; Nov 28 the owner chose the dwarf's own "oof" (the `hurt` grunt that
 ## every hit already plays), so a beast's bite adds no sound on top. Armed creatures keep the weapon sounds.
+## F1160 (owner, Dec 5: "getting hit by bats has no good hit sound"): the bat's dive lands with a wing slap, a soft body
+## hit and a short squeak (tools/art/make_bat_hit.py), on top of the "oof".
 static func you_hit_sound(kind: String, damage: float) -> String:
+	if kind == "cave_bat":
+		return "bat_hit"
 	if kind in BEASTS:
 		return ""
 	return "hit_heavy" if damage >= 15 else "hit"

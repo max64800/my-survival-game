@@ -43,8 +43,9 @@ const NORMAL := {
 	"rime": {name = "Frost Sapphire", color = Color(0.45, 0.65, 1.0),
 		weapon = {chill_chance = ELEMENT}, shield = {parry_chill = ELEMENT}, tool = {}, armor = {resist_chill = ELEMENT}},
 }
-## Epic gems only fit a Steel item's epic socket. Steel isn't in the game yet, so for now
-## they're prizes you carry and look forward to (doc 4.3 says that's on purpose).
+## Epic gems fit an epic socket: one on every Bronze (and better) armor piece (F1184, owner Dec 7: "Epic gems go in
+## Bronze gear"; doc 4.3 said Steel, which isn't in the game). Only Shiftstep has its effect yet (it is the only one
+## that drops); the others wait for their bosses.
 const EPIC := {
 	"cinder_wake": {name = "Cinder Wake (epic gem)", color = Color(1.0, 0.45, 0.1)},
 	"hoarfrost_pulse": {name = "Hoarfrost Pulse (epic gem)", color = Color(0.6, 0.85, 1.0)},
@@ -54,6 +55,9 @@ const EPIC := {
 	"shiftstep": {name = "Shiftstep (epic gem)", color = Color(0.75, 0.5, 1.0)},
 }
 const SOCKETS := [0, 1, 1, 2, 2]  ## normal sockets by tier
+const EPIC_LOOKS := ["bronze", "silver", "iron"]  ## armor that has an epic socket (F1184)
+## What each epic gem gives (a flag the game checks). shortcut: only Shiftstep is coded; add the rest with their bosses.
+const EPIC_EFFECT := {"shiftstep": {shiftstep = 1.0}}
 const REMOVE_COST := {gold_coin = 5}
 ## Which crystal-monster colour drops which gem (doc 7.4).
 const VARIANT_GEM := {"red": "ember", "blue": "rime", "green": "blight", "violet": "swift", "amber": "bulwark"}
@@ -130,16 +134,29 @@ static func socket_count(item: String) -> int:
 	return SOCKETS[clampi(tier, 0, SOCKETS.size() - 1)]
 
 
-## Can this gem go into this bag slot right now?
+## Epic sockets in this item: 1 on Bronze and better armor (F1184), else 0.
+static func epic_socket_count(item: String) -> int:
+	return 1 if slot_kind(item) == "armor" and Items.info(item).get("look", "") in EPIC_LOOKS else 0
+
+
+## Can this gem go into this bag slot right now? Normal and epic gems each fill their own sockets.
 ## shortcut: no "highest level per metal" check yet (only Rough/Cut/Polished exist, copper holds all three).
 static func can_socket(slot: Dictionary, gem: String) -> bool:
-	if slot.is_empty() or not NORMAL.has(base_of(gem)) or level_of(gem) > MAX_LEVEL:
-		return false  # epic gems need an epic socket (Steel)
-	return slot.get("gems", []).size() < socket_count(slot.id)
+	if slot.is_empty():
+		return false
+	var gems: Array = slot.get("gems", [])
+	var epics := gems.filter(func(g): return EPIC.has(base_of(g))).size()
+	if EPIC.has(base_of(gem)):
+		return epics < epic_socket_count(slot.id)
+	if not NORMAL.has(base_of(gem)) or level_of(gem) > MAX_LEVEL:
+		return false
+	return gems.size() - epics < socket_count(slot.id)
 
 
 ## What one gem gives where it sits: {key: number}.
 static func effect(gem: String, where: String) -> Dictionary:
+	if EPIC.has(base_of(gem)):
+		return EPIC_EFFECT.get(base_of(gem), {}).duplicate() if where == "armor" else {}
 	var out := {}
 	var b: Dictionary = NORMAL.get(base_of(gem), {}).get(where, {})
 	for k in b:
@@ -177,6 +194,10 @@ static func armor_bonus(inv: Inventory) -> Dictionary:
 
 ## Short text of what a gem does in each kind of item (for tooltips).
 static func describe(gem: String) -> String:
+	if EPIC.has(gem):
+		return "%s\n%s\nGoes in the epic socket of Bronze or better armor." % [full_name(gem),
+			"Your dodge becomes a 5 m blink right through enemies (costs 10 more energy)." if gem == "shiftstep"
+			else "Its power wakes later (not in the game yet)."]
 	var lines: Array[String] = [full_name(gem)]
 	for where in ["weapon", "shield", "tool", "armor"]:
 		var e := effect(gem, where)

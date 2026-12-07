@@ -2809,7 +2809,9 @@ func request_poi(peer_id: int, poi_id: int) -> String:
 		"shrine":
 			if world_state.shrines.has(poi_id):
 				return "empty"
-			var rune := rune_slab.pick_drop(rune_biome_at(poi.pos), [randf(), randf(), randf(), randf()])
+			# (F1153: the colour the shrine's rune stone shows. shortcut: in the Fungal Jungle 1 in 5 gives a missing
+			# Mossy rune of any colour instead; upgrade: pass the shown colour to pick_drop if the owner notices.)
+			var rune := rune_slab.pick_drop(rune_biome_at(poi.pos), [RuneSlab.shrine_roll(poi_id), randf(), randf(), randf()])
 			world_state.shrines.append(poi_id)
 			if rune != "":
 				var left := ps.inventory.add("rune_" + rune, 1)

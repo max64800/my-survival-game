@@ -780,19 +780,21 @@ func _gem_bench(ps: GameAuthority.PlayerState) -> void:
 	var any := false
 	for i in ps.inventory.slots.size():
 		var s := ps.inventory.get_slot(i)
-		if s.is_empty() or Gems.socket_count(s.id) == 0:
+		var holds := Gems.socket_count(s.id) + Gems.epic_socket_count(s.id) if not s.is_empty() else 0
+		if holds == 0:
 			continue
 		any = true
 		var gems: Array = s.get("gems", [])
 		var l := Label.new()
-		l.text = "%s  (%d of %d sockets used)" % [Items.display_name(s.id), gems.size(), Gems.socket_count(s.id)]
+		l.text = "%s  (%d of %d sockets used%s)" % [Items.display_name(s.id), gems.size(), holds,
+			", 1 is epic" if Gems.epic_socket_count(s.id) > 0 else ""]
 		l.add_theme_font_size_override("font_size", 16)
 		_list.add_child(l)
 		var row := HBoxContainer.new()
 		_list.add_child(row)
 		for gi in gems.size():
 			var b := Button.new()
-			b.text = "Take out %s" % Gems.full_name(gems[gi]) if Gems.NORMAL.has(Gems.base_of(gems[gi])) else gems[gi]
+			b.text = "Take out %s" % Gems.full_name(gems[gi])
 			b.tooltip_text = Gems.describe(gems[gi])
 			var slot_i := i
 			var idx := gi
@@ -800,7 +802,7 @@ func _gem_bench(ps: GameAuthority.PlayerState) -> void:
 				GameAuthority.instance.ask_unsocket(slot_i, idx)
 				get_tree().create_timer(0.15).timeout.connect(refresh))
 			row.add_child(b)
-		if gems.size() < Gems.socket_count(s.id):
+		if gems.size() < holds:
 			for g in carried:
 				if not Gems.can_socket(s, g):
 					continue
@@ -815,7 +817,7 @@ func _gem_bench(ps: GameAuthority.PlayerState) -> void:
 				row.add_child(b)
 	if not any:
 		var l := Label.new()
-		l.text = "Copper and better weapons, shields, tools and armor have a gem socket. Stone and leather ones don't."
+		l.text = "Copper and better weapons, shields, tools and armor have a gem socket. Stone and leather ones don't. Bronze armor also has an epic socket."
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD
 		_list.add_child(l)
 
