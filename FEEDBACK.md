@@ -110,6 +110,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
   Cinder Foundry: test worlds only), and of the 7 switched on, Lamp Tunnel was left out in 2 of 3 worlds and Brass Vault in 1
   (`CaveMaker._plan_dungeons`: `DungeonMap.find_spot` came back empty -> `continue`). Owner chose: every world always gets all 12
   (fix the missing spots AND switch on the 5 waiting ones). Needs a test that every seed gets 12.
+  🛠 in progress (F1177 all 12 dungeons, Dec 7)
 
 **Dec 4 (owner OK'd a Claude-noticed item):**
 - [ ] **F461. You can't see poison, fire or frost on a creature (or on another dwarf).** Checked Nov 20: the effects all work (burning hurts, frost slows and freezes, poison stacks, armor gems lower them; tests pass), but a burning or frozen creature looks exactly like a normal one, and co-op friends' computers don't even know it. Add small flames / frost crust / green bubbles on whoever has it, shared in co-op. *Owner OK'd Dec 4.* **Done Dec 4, waiting for your play test:** small flames on a burning creature or dwarf; ice shards, drifting frost and an icy sheen when chilled (a thick ice crust when frozen); green bubbles, drops and a sickly green sheen when poisoned (more with more stacks). The host tells every computer, so co-op friends see it on creatures and on each other.
