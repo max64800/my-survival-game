@@ -127,6 +127,39 @@ func test_steps_up_small_ledge() -> void:
 	root.queue_free()
 
 
+
+## F1155 (owner, Dec 5): climbing stairs, the dwarf "skips beats and does little hops". Each step's front stopped him
+## dead (speed 3 -> 0, then 5 frames to speed up again), and on taller steps the body's glide fell behind and popped.
+func test_walks_up_stairs_smoothly() -> void:
+	Controls.setup()
+	for step in [[0.25, 0.35], [0.4, 0.5]]:  # [rise, run]: cut-stone stairs, and tall ruin steps
+		var blocks := []
+		for i in 8:
+			var h: float = step[0] * (i + 1)
+			blocks.append([Vector3(0, h * 0.5, -2.0 - step[1] * i - 5.0), Vector3(3, h, 10.0)])
+		var root := _room(blocks)
+		var dwarf := _dwarf_in(root)
+		for i in 20:
+			await tree.physics_frame
+		dwarf.bot_move = Vector2(0, -1)
+		var slowest := 99.0
+		var biggest_jump := 0.0
+		var seen_y := dwarf.global_position.y + dwarf.model.position.y
+		for i in 100:
+			await tree.physics_frame
+			if i > 15:  # (once he's up to speed)
+				slowest = minf(slowest, Vector2(dwarf.velocity.x, dwarf.velocity.z).length())
+			var y: float = dwarf.global_position.y + dwarf.model.position.y  # where his body is drawn
+			biggest_jump = maxf(biggest_jump, y - seen_y)
+			seen_y = y
+		dwarf.bot_move = Vector2.ZERO
+		check(dwarf.global_position.y > step[0] * 6, "%s steps: he got up the stairs (y %.2f)" % [step, dwarf.global_position.y])
+		check(slowest > Dwarf.WALK_SPEED * 0.8, "%s steps: he keeps walking, no stop at each step (slowest %.2f m/s)" % [step, slowest])
+		check(biggest_jump < 0.12, "%s steps: his body rises smoothly, no hop (biggest %.2f m in one frame)" % [step, biggest_jump])
+		root.queue_free()
+		await tree.physics_frame
+
+
 ## F735 (owner, Nov 22): crouched you fit under low rock, and you stay down until there's room to stand.
 func test_crouch_fits_under_low_rock() -> void:
 	Controls.setup()

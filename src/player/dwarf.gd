@@ -496,6 +496,7 @@ func _physics_process(delta: float) -> void:
 		velocity.x += _shove.x
 		velocity.z += _shove.z
 	floor_max_angle = deg_to_rad(STAIRS_FLOOR_ANGLE if _on_stairs else 52.0)
+	var walk_v := Vector2(velocity.x, velocity.z)  # (F1155: kept to give back after stepping up a stair)
 	move_and_slide()
 	_on_stairs = on_steep_stairs(self)
 	_slide_off_small_things(delta)
@@ -509,7 +510,11 @@ func _physics_process(delta: float) -> void:
 	model.set_climbing(ladder and not is_on_floor(), delta)  # hands on the rungs
 	# (F781: only a wall in front is a step: brushing past one beside you, like a spiral stair's post, lifted you)
 	if on_floor and not ladder and velocity.y <= 0.01 and dir.length() > 0.1 and is_on_wall() and get_wall_normal().dot(dir.normalized()) < -0.3:
-		_try_step_up(dir * speed * delta)
+		if _try_step_up(dir * speed * delta):
+			# F1155 (owner, Dec 5: on stairs he "skips beats and does little hops"): the step's front had stopped him
+			# dead, so every step he halted and sped up again over 5 frames. Stepping up, he keeps his walking speed.
+			velocity.x = walk_v.x
+			velocity.z = walk_v.y
 	# F791: jumped a little short of a ledge (near the top of the jump, pushing into it)? Pulled up onto it.
 	elif not on_floor and not ladder and _jump_air_expected > 0.0 and velocity.y <= 1.5 and dir.length() > 0.1 \
 			and is_on_wall() and get_wall_normal().dot(dir.normalized()) < -0.3 \
@@ -550,7 +555,7 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if _step_dy != 0.0 and model:
-		_step_dy = move_toward(_step_dy, 0.0, delta * 1.5)
+		_step_dy = move_toward(_step_dy, 0.0, delta * maxf(1.5, absf(_step_dy) * 10.0))  # (F1155: a fixed 1.5 m/s fell behind on stairs, hit the limit and popped)
 		model.position.y = _step_dy
 	if is_local and fight:
 		model.set_held(fight.item())
