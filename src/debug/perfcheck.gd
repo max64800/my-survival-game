@@ -147,6 +147,10 @@ func _run() -> void:
 	print("\n===== SPEED CHECK at %s (no frame cap) =====" % place)
 	var base := await _measure(4.0)
 	_line("everything on", base)
+	if args.has("presets"):  # F308 (Dec 7): every graphics preset at 1080p, for the Steam system requirements
+		await _preset_sweep()
+		get_tree().quit()
+		return
 	for a in OS.get_cmdline_user_args():  # `fight=<monster>`: it appears next to you; measure every 2 s while it fights
 		if a.begins_with("fight="):
 			await _fight(dwarf, a.substr(6))
@@ -1256,4 +1260,22 @@ func _spot_tour(list: String) -> void:
 				Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 			dwarf.global_position = at
 			dwarf.velocity = Vector3.ZERO
+	print("======================================")
+
+
+## F308: Potato..Ultra one after the other at 1920x1080, same spot and view; prints fps, 1% low and video memory.
+func _preset_sweep() -> void:
+	get_window().size = Vector2i(1920, 1080)
+	await _wait(1.0)
+	print("
+===== GRAPHICS PRESETS at %s, window %s, %s =====" % [RenderingServer.get_video_adapter_name(), get_window().size, OS.get_processor_name()])
+	for p in GraphicsSettings.PRESETS:
+		GraphicsSettings.preset = p
+		GraphicsSettings.v = (GraphicsSettings.VALUES[p] as Dictionary).duplicate()
+		GraphicsSettings.apply()
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)  # (apply() puts the player's frame cap back)
+		Engine.max_fps = 0
+		await _wait(2.5)  # let lights, grass and the picture size settle
+		_line(p, await _measure(5.0))
+		print("    video memory used: %.0f MB" % (Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0))
 	print("======================================")
