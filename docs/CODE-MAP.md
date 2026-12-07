@@ -1788,13 +1788,14 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/debug/bagcheck.gd:23 _shot
 - src/debug/bagcheck.gd:28 _run
 
-## src/debug/beaconcheck.gd (185 lines) — Robot (Nov 29, F970): pictures of a few landmark beacons (a ruin's, a dungeon's, a shrine's, the Great Hall's)
+## src/debug/beaconcheck.gd (214 lines) — Robot (Nov 29, F970): pictures of a few landmark beacons (a ruin's, a dungeon's, a shrine's, the Great Hall's)
 - src/debug/beaconcheck.gd:10 _ready
 - src/debug/beaconcheck.gd:20 _wait
 - src/debug/beaconcheck.gd:24 _shot
 - src/debug/beaconcheck.gd:30 _go
 - src/debug/beaconcheck.gd:44 _run
-- src/debug/beaconcheck.gd:156 _crumbs
+- src/debug/beaconcheck.gd:160 _crumbs
+- src/debug/beaconcheck.gd:195 _shrines
 
 ## src/debug/buildcheck.gd (547 lines) — Build check: puts every building piece in each Mossy material in rows, and each ready-made
 - src/debug/buildcheck.gd:11 _ready
@@ -2992,7 +2993,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/player/controls.gd:183 _save
 - src/player/controls.gd:193 _ensure
 
-## src/player/dwarf.gd (1594 lines) — The dwarf: walking, running, jumping, the camera behind them, and swinging the pickaxe.
+## src/player/dwarf.gd (1599 lines) — The dwarf: walking, running, jumping, the camera behind them, and swinging the pickaxe.
 - src/player/dwarf.gd:1 Dwarf
 - src/player/dwarf.gd:89 _notification
 - src/player/dwarf.gd:140 _ready
@@ -3005,72 +3006,72 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - src/player/dwarf.gd:303 set_dev_fly
 - src/player/dwarf.gd:310 _fly
 - src/player/dwarf.gd:327 _physics_process
-- src/player/dwarf.gd:551 _process
-- src/player/dwarf.gd:651 _head_bob
-- src/player/dwarf.gd:661 _sprint_turn
-- src/player/dwarf.gd:675 _place_camera
-- src/player/dwarf.gd:689 _hide_if_camera_inside
-- src/player/dwarf.gd:710 _jump_hang_guess
-- src/player/dwarf.gd:724 aim_far
-- src/player/dwarf.gd:740 aim
-- src/player/dwarf.gd:762 _piece_of
-- src/player/dwarf.gd:769 _aim_info
-- src/player/dwarf.gd:847 _on_swing_impact
-- src/player/dwarf.gd:933 is_small_thing
-- src/player/dwarf.gd:937 _slide_off_small_things
-- src/player/dwarf.gd:955 _try_step_up
-- src/player/dwarf.gd:994 on_steep_stairs
-- src/player/dwarf.gd:1002 step_down_steepest
-- src/player/dwarf.gd:1012 _try_step_down
-- src/player/dwarf.gd:1026 _grounded
-- src/player/dwarf.gd:1042 _footsteps
-- src/player/dwarf.gd:1066 _kick_dust
-- src/player/dwarf.gd:1075 floor_surface
-- src/player/dwarf.gd:1107 defense_state
-- src/player/dwarf.gd:1111 is_invulnerable
-- src/player/dwarf.gd:1115 guard_break
-- src/player/dwarf.gd:1125 _guard_fall
-- src/player/dwarf.gd:1152 slide_down
-- src/player/dwarf.gd:1158 sliding
-- src/player/dwarf.gd:1162 _slide_step
-- src/player/dwarf.gd:1188 hold_legs
-- src/player/dwarf.gd:1201 shove
-- src/player/dwarf.gd:1206 knock_down
-- src/player/dwarf.gd:1217 big_hit
-- src/player/dwarf.gd:1223 _net_big_hit
-- src/player/dwarf.gd:1244 got_parry
-- src/player/dwarf.gd:1249 add_shake
-- src/player/dwarf.gd:1259 fov_kick
-- src/player/dwarf.gd:1273 kill_push
-- src/player/dwarf.gd:1278 _kill_push_step
-- src/player/dwarf.gd:1293 got_hurt
-- src/player/dwarf.gd:1306 hit_stop
-- src/player/dwarf.gd:1319 _ladder_here
-- src/player/dwarf.gd:1337 face_camera
-- src/player/dwarf.gd:1341 _holding_hammer
-- src/player/dwarf.gd:1348 _send_body_xp
-- src/player/dwarf.gd:1361 _update_carry
-- src/player/dwarf.gd:1371 is_overloaded
-- src/player/dwarf.gd:1375 _progress
-- src/player/dwarf.gd:1381 _vitals
-- src/player/dwarf.gd:1388 _can_swing
-- src/player/dwarf.gd:1399 _on_dig_feedback
-- src/player/dwarf.gd:1453 vine_in_aim
-- src/player/dwarf.gd:1465 sit_on
-- src/player/dwarf.gd:1475 stand_up
-- src/player/dwarf.gd:1486 _sit_step
-- src/player/dwarf.gd:1501 crouched
-- src/player/dwarf.gd:1506 sitting
-- src/player/dwarf.gd:1511 _net_sit
-- src/player/dwarf.gd:1516 _set_crouch
-- src/player/dwarf.gd:1528 _room_to_stand
-- src/player/dwarf.gd:1541 _net_crouch
-- src/player/dwarf.gd:1547 _online
-- src/player/dwarf.gd:1552 _net_pose
-- src/player/dwarf.gd:1558 _net_swing
-- src/player/dwarf.gd:1564 _net_look
-- src/player/dwarf.gd:1573 _worn_items
-- src/player/dwarf.gd:1593 _net_react
+- src/player/dwarf.gd:556 _process
+- src/player/dwarf.gd:656 _head_bob
+- src/player/dwarf.gd:666 _sprint_turn
+- src/player/dwarf.gd:680 _place_camera
+- src/player/dwarf.gd:694 _hide_if_camera_inside
+- src/player/dwarf.gd:715 _jump_hang_guess
+- src/player/dwarf.gd:729 aim_far
+- src/player/dwarf.gd:745 aim
+- src/player/dwarf.gd:767 _piece_of
+- src/player/dwarf.gd:774 _aim_info
+- src/player/dwarf.gd:852 _on_swing_impact
+- src/player/dwarf.gd:938 is_small_thing
+- src/player/dwarf.gd:942 _slide_off_small_things
+- src/player/dwarf.gd:960 _try_step_up
+- src/player/dwarf.gd:999 on_steep_stairs
+- src/player/dwarf.gd:1007 step_down_steepest
+- src/player/dwarf.gd:1017 _try_step_down
+- src/player/dwarf.gd:1031 _grounded
+- src/player/dwarf.gd:1047 _footsteps
+- src/player/dwarf.gd:1071 _kick_dust
+- src/player/dwarf.gd:1080 floor_surface
+- src/player/dwarf.gd:1112 defense_state
+- src/player/dwarf.gd:1116 is_invulnerable
+- src/player/dwarf.gd:1120 guard_break
+- src/player/dwarf.gd:1130 _guard_fall
+- src/player/dwarf.gd:1157 slide_down
+- src/player/dwarf.gd:1163 sliding
+- src/player/dwarf.gd:1167 _slide_step
+- src/player/dwarf.gd:1193 hold_legs
+- src/player/dwarf.gd:1206 shove
+- src/player/dwarf.gd:1211 knock_down
+- src/player/dwarf.gd:1222 big_hit
+- src/player/dwarf.gd:1228 _net_big_hit
+- src/player/dwarf.gd:1249 got_parry
+- src/player/dwarf.gd:1254 add_shake
+- src/player/dwarf.gd:1264 fov_kick
+- src/player/dwarf.gd:1278 kill_push
+- src/player/dwarf.gd:1283 _kill_push_step
+- src/player/dwarf.gd:1298 got_hurt
+- src/player/dwarf.gd:1311 hit_stop
+- src/player/dwarf.gd:1324 _ladder_here
+- src/player/dwarf.gd:1342 face_camera
+- src/player/dwarf.gd:1346 _holding_hammer
+- src/player/dwarf.gd:1353 _send_body_xp
+- src/player/dwarf.gd:1366 _update_carry
+- src/player/dwarf.gd:1376 is_overloaded
+- src/player/dwarf.gd:1380 _progress
+- src/player/dwarf.gd:1386 _vitals
+- src/player/dwarf.gd:1393 _can_swing
+- src/player/dwarf.gd:1404 _on_dig_feedback
+- src/player/dwarf.gd:1458 vine_in_aim
+- src/player/dwarf.gd:1470 sit_on
+- src/player/dwarf.gd:1480 stand_up
+- src/player/dwarf.gd:1491 _sit_step
+- src/player/dwarf.gd:1506 crouched
+- src/player/dwarf.gd:1511 sitting
+- src/player/dwarf.gd:1516 _net_sit
+- src/player/dwarf.gd:1521 _set_crouch
+- src/player/dwarf.gd:1533 _room_to_stand
+- src/player/dwarf.gd:1546 _net_crouch
+- src/player/dwarf.gd:1552 _online
+- src/player/dwarf.gd:1557 _net_pose
+- src/player/dwarf.gd:1563 _net_swing
+- src/player/dwarf.gd:1569 _net_look
+- src/player/dwarf.gd:1578 _worn_items
+- src/player/dwarf.gd:1598 _net_react
 
 ## src/player/dwarf_face.gd (40 lines) — (F737, owner Nov 29: "remembered for me") which of the 4 dwarf faces you play. The menu's "Your Dwarf" picker 
 - src/player/dwarf_face.gd:1 DwarfFace
@@ -6145,7 +6146,7 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_durability.gd:58 test_repair_all_is_free_and_only_fixes_what_the_station_fixes
 - tests/test_durability.gd:85 test_thrifty_makes_gear_wear_slower
 
-## tests/test_dwarf.gd (1238 lines) — The dwarf standing in the real cave, with real physics.
+## tests/test_dwarf.gd (1271 lines) — The dwarf standing in the real cave, with real physics.
 - tests/test_dwarf.gd:5 test_dwarf_does_not_fall_through_floor
 - tests/test_dwarf.gd:43 _room
 - tests/test_dwarf.gd:52 _block
@@ -6154,45 +6155,46 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 - tests/test_dwarf.gd:81 test_jump_goes_up_and_lands
 - tests/test_dwarf.gd:98 test_jump_pressed_just_before_landing_still_counts
 - tests/test_dwarf.gd:117 test_steps_up_small_ledge
-- tests/test_dwarf.gd:131 test_crouch_fits_under_low_rock
-- tests/test_dwarf.gd:158 test_does_not_step_up_tall_wall
-- tests/test_dwarf.gd:171 test_walk_eases_into_run_not_a_snap
-- tests/test_dwarf.gd:198 test_lantern_ignores_dwarf_body_for_shadows
-- tests/test_dwarf.gd:222 test_hand_built_body_fits_the_skeleton
-- tests/test_dwarf.gd:248 test_hand_built_armor_fits_the_body
-- tests/test_dwarf.gd:259 _armor_set_fits
-- tests/test_dwarf.gd:300 _longest_edge
-- tests/test_dwarf.gd:315 test_braid_tufts_swing_when_moving
-- tests/test_dwarf.gd:369 test_dev_fly_floats_and_lands_again
-- tests/test_dwarf.gd:391 test_aim_skips_things_behind_the_dwarf
-- tests/test_dwarf.gd:419 test_holding_r_picks_the_bolt_type
-- tests/test_dwarf.gd:472 test_crossbow_reload_needs_standing_still
-- tests/test_dwarf.gd:526 test_holding_dodge_dashes_farther_than_a_tap
-- tests/test_dwarf.gd:562 test_shiftstep_dodge_is_a_blink
-- tests/test_dwarf.gd:597 test_held_dash_moves_at_the_same_speed_start_to_finish
-- tests/test_dwarf.gd:626 test_dodge_while_walking_forward_rolls_forward_not_back
-- tests/test_dwarf.gd:657 test_roll_snaps_to_face_its_real_direction_even_if_the_body_was_facing_elsewhere
-- tests/test_dwarf.gd:685 test_the_roll_cant_be_hurt_for_almost_all_of_it
-- tests/test_dwarf.gd:717 test_roll_animation_matches_how_long_the_dash_lasts
-- tests/test_dwarf.gd:762 test_held_dash_roll_still_has_recovery_left_when_the_dash_ends
-- tests/test_dwarf.gd:796 test_one_dropped_frame_doesnt_end_a_held_dash_early
-- tests/test_dwarf.gd:833 test_dodge_ignores_one_flipped_frame_and_rolls_with_your_real_momentum
-- tests/test_dwarf.gd:864 test_dodging_with_no_movement_key_rolls_forward_not_backstep
-- tests/test_dwarf.gd:890 test_beetle_charge_throws_a_couple_of_metres
-- tests/test_dwarf.gd:914 test_your_own_stun_meter
-- tests/test_dwarf.gd:948 test_stun_falls_smoothly_taps_shake_it_off_and_warns
-- tests/test_dwarf.gd:1009 _robot_room
-- tests/test_dwarf.gd:1024 _flat_speed
-- tests/test_dwarf.gd:1028 test_sprint_ramps_up_instead_of_snapping_to_full_speed
-- tests/test_dwarf.gd:1047 test_sprint_turns_slower_than_walking
-- tests/test_dwarf.gd:1070 test_letting_go_mid_sprint_skids_a_little
-- tests/test_dwarf.gd:1089 test_sprinting_never_spends_the_last_dodge
-- tests/test_dwarf.gd:1107 test_camera_comes_in_looking_up_and_out_looking_down
-- tests/test_dwarf.gd:1123 test_camera_slides_in_for_rock_and_glides_back_out
-- tests/test_dwarf.gd:1143 test_sprint_dust_knows_wood_from_rock
-- tests/test_dwarf.gd:1175 test_jump_animation_is_stretched_to_match_how_long_hes_really_airborne
-- tests/test_dwarf.gd:1202 test_jump_hang_guess_accounts_for_landing_lower_than_launch
-- tests/test_dwarf.gd:1224 test_stuck_sprint_heals_on_the_next_mouse_move
+- tests/test_dwarf.gd:133 test_walks_up_stairs_smoothly
+- tests/test_dwarf.gd:164 test_crouch_fits_under_low_rock
+- tests/test_dwarf.gd:191 test_does_not_step_up_tall_wall
+- tests/test_dwarf.gd:204 test_walk_eases_into_run_not_a_snap
+- tests/test_dwarf.gd:231 test_lantern_ignores_dwarf_body_for_shadows
+- tests/test_dwarf.gd:255 test_hand_built_body_fits_the_skeleton
+- tests/test_dwarf.gd:281 test_hand_built_armor_fits_the_body
+- tests/test_dwarf.gd:292 _armor_set_fits
+- tests/test_dwarf.gd:333 _longest_edge
+- tests/test_dwarf.gd:348 test_braid_tufts_swing_when_moving
+- tests/test_dwarf.gd:402 test_dev_fly_floats_and_lands_again
+- tests/test_dwarf.gd:424 test_aim_skips_things_behind_the_dwarf
+- tests/test_dwarf.gd:452 test_holding_r_picks_the_bolt_type
+- tests/test_dwarf.gd:505 test_crossbow_reload_needs_standing_still
+- tests/test_dwarf.gd:559 test_holding_dodge_dashes_farther_than_a_tap
+- tests/test_dwarf.gd:595 test_shiftstep_dodge_is_a_blink
+- tests/test_dwarf.gd:630 test_held_dash_moves_at_the_same_speed_start_to_finish
+- tests/test_dwarf.gd:659 test_dodge_while_walking_forward_rolls_forward_not_back
+- tests/test_dwarf.gd:690 test_roll_snaps_to_face_its_real_direction_even_if_the_body_was_facing_elsewhere
+- tests/test_dwarf.gd:718 test_the_roll_cant_be_hurt_for_almost_all_of_it
+- tests/test_dwarf.gd:750 test_roll_animation_matches_how_long_the_dash_lasts
+- tests/test_dwarf.gd:795 test_held_dash_roll_still_has_recovery_left_when_the_dash_ends
+- tests/test_dwarf.gd:829 test_one_dropped_frame_doesnt_end_a_held_dash_early
+- tests/test_dwarf.gd:866 test_dodge_ignores_one_flipped_frame_and_rolls_with_your_real_momentum
+- tests/test_dwarf.gd:897 test_dodging_with_no_movement_key_rolls_forward_not_backstep
+- tests/test_dwarf.gd:923 test_beetle_charge_throws_a_couple_of_metres
+- tests/test_dwarf.gd:947 test_your_own_stun_meter
+- tests/test_dwarf.gd:981 test_stun_falls_smoothly_taps_shake_it_off_and_warns
+- tests/test_dwarf.gd:1042 _robot_room
+- tests/test_dwarf.gd:1057 _flat_speed
+- tests/test_dwarf.gd:1061 test_sprint_ramps_up_instead_of_snapping_to_full_speed
+- tests/test_dwarf.gd:1080 test_sprint_turns_slower_than_walking
+- tests/test_dwarf.gd:1103 test_letting_go_mid_sprint_skids_a_little
+- tests/test_dwarf.gd:1122 test_sprinting_never_spends_the_last_dodge
+- tests/test_dwarf.gd:1140 test_camera_comes_in_looking_up_and_out_looking_down
+- tests/test_dwarf.gd:1156 test_camera_slides_in_for_rock_and_glides_back_out
+- tests/test_dwarf.gd:1176 test_sprint_dust_knows_wood_from_rock
+- tests/test_dwarf.gd:1208 test_jump_animation_is_stretched_to_match_how_long_hes_really_airborne
+- tests/test_dwarf.gd:1235 test_jump_hang_guess_accounts_for_landing_lower_than_launch
+- tests/test_dwarf.gd:1257 test_stuck_sprint_heals_on_the_next_mouse_move
 
 ## tests/test_dwarf_face.gd (24 lines) — F737 (owner, Nov 29): you pick one of the 4 dwarf faces on the menu; the game remembers it, and in co-op the h
 - tests/test_dwarf_face.gd:6 test_every_face_has_a_name_picture_and_body
@@ -7809,6 +7811,14 @@ only ~60 lines of the file around the line number it gives. Line numbers are fro
 ## tests/test_zone1_only.gd (30 lines) — F1152 (owner, Dec 5: "zone 2 should not exist yet"; dying could wake you in it): from layout 27 a new world ha
 - tests/test_zone1_only.gd:6 test_new_worlds_have_no_jungle
 - tests/test_zone1_only.gd:25 test_old_worlds_keep_their_jungle
+
+## tests/test_zz_bridge_cut.gd (30 lines)
+- tests/test_zz_bridge_cut.gd:3 test_zz_bridge_ruin_carves
+
+## tests/test_zz_shrine_smoke.gd (33 lines)
+- tests/test_zz_shrine_smoke.gd:3 test_zz_shrine_fires
+- tests/test_zz_shrine_smoke.gd:19 test_zz_shrine_mist
+- tests/test_zz_shrine_smoke.gd:32 SHRINE_ROW
 
 ## tools/art/bake_prop_textures.py (76 lines) — Bakes the "detail" textures for props, monsters and the dwarf (src/art/prop.gdshader).
 - tools/art/bake_prop_textures.py:38 bake

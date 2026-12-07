@@ -54,6 +54,10 @@ func _run() -> void:
 		await _crumbs(maker, dwarf)
 		get_tree().quit()
 		return
+	if "shrines" in OS.get_cmdline_user_args():
+		await _shrines(maker, dwarf)
+		get_tree().quit()
+		return
 	var lm := Landmarks.instance
 	print("BEACONCHECK %d beacons" % (lm.spots.size() if lm else -1))
 	if lm == null or lm.spots.is_empty():
@@ -183,3 +187,28 @@ func _crumbs(maker: CaveMaker, dwarf: Dwarf) -> void:
 		var look := Vector3(b.x - from.x, 0.0, b.z - from.z).normalized()
 		var right := look.cross(Vector3.UP)
 		print("BEACONCHECK crumb %d should point %s (to place %d, bright %s)" % [c.id, "RIGHT" if (aim.dir as Vector3).dot(right) > 0.0 else "LEFT", aim.id, aim.bright])
+
+
+## F1153 (owner, Dec 5: "smoke coming out of the ground under the altar"): a picture of each rune shrine from its
+## tunnel, and a list of every effect (particles, fog, see-through mesh) within 3 m of its altar.
+## Run: godot --audio-driver Dummy --path . -- seed=42 beaconcheck shrines claude=shrine_smoke shots=<folder>
+func _shrines(maker: CaveMaker, dwarf: Dwarf) -> void:
+	var n := 0
+	for p: Dictionary in maker.pois_of("shrine"):
+		if n >= 3:
+			break
+		var out: Vector3 = Vector3(p.normal.x, 0, p.normal.z).normalized()
+		await _go(dwarf, maker.find_floor(p.pos.x + out.x * 3.5, p.pos.z + out.z * 3.5, p.pos.y + 2.0), -out)
+		dwarf._pitch = -0.35
+		await _wait(2.0)
+		await _shot("shrine_%d" % n)
+		for node: Node in get_tree().root.find_children("*", "", true, false):
+			if not (node is GPUParticles3D or node is CPUParticles3D or node is FogVolume or node is MeshInstance3D):
+				continue
+			var at: Vector3 = (node as Node3D).global_position
+			if at.distance_to(p.pos) > 3.0 or not (node as Node3D).is_visible_in_tree():
+				continue
+			if node is MeshInstance3D and (node as MeshInstance3D).material_override == null:
+				continue
+			print("SHRINE %d near altar: %s %s at %s (%.2f m below the rune) parent %s" % [n, node.get_class(), node.name, at, p.pos.y - at.y, node.get_parent().name])
+		n += 1
