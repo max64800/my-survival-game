@@ -322,6 +322,10 @@ static func plan(maker: CaveMaker, spots: Array[Dictionary]) -> Array[Dictionary
 			# roots only in the tunnels between caves, never inside a cave. (The dice still roll, so the rest keeps its place.)
 			if kind in GONE:
 				continue
+			# F1151 (owner, Dec 5: ore looked like "flat camouflage blotches"): the flat tan lichen crusts sat on the ore
+			# and hid it. Nothing grows on copper or tin rock, so its painted veins show.
+			if kind in ["lichen", "moss", "moss_drape"] and _on_ore(maker, hit, n):
+				continue
 			if kind.begins_with("rootlet") and in_cave(maker, hit):
 				continue
 			var at := hit
@@ -444,6 +448,15 @@ static func _plan_everywhere(maker: CaveMaker, rock: Rock, taken: Dictionary, ou
 			var sink: float = {"gravel": 0.008, "gravel_b": 0.004, "tinycaps": 0.004}[kind] * size
 			out.append({kind = kind, xform = Transform3D(_upright(n, offs[1]) * Basis.from_scale(Vector3.ONE * size), at - n * sink),
 				color = _tint(kind, offs[3], CaveMaker.biome_at(at), 0.0), custom = Color(1, 0, 0, 0)})
+
+
+## True when the rock just behind this wall spot is copper or tin ore (F1151: no lichen hiding it).
+static func _on_ore(maker: CaveMaker, hit: Vector3, n: Vector3) -> bool:
+	for d in [0.4, 1.0]:
+		var m := maker.material_at(Vector3i((hit - n * d).round()))
+		if m == Mat.COPPER or m == Mat.TIN:
+			return true
+	return false
 
 
 ## For starts lo..hi-1: the floor spots of each cluster ([at, normal, its dice]), before the "is there room" check.

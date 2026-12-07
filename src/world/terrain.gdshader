@@ -10,6 +10,7 @@ shader_type spatial;
 
 uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray normal_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+const float ORE_TILE = 1.5;  // copper / tin tiles are this much smaller than the rock's (F1151)
 const int LOOKS = 4;  // looks per material in the arrays: slice = material * 4 + look (bake_terrain_looks.py)
 uniform float tex_scale = 0.33;  // one texture tile every ~3 m
 uniform float bump_strength = 1.0;
@@ -39,8 +40,9 @@ const vec3 GLOW[16] = vec3[16](
 // How rough (matte) each material is. Lower = a little shine under the lantern.
 const float ROUGH[16] = float[16](0.95, 0.82, 0.93, 0.8, 0.75, 0.68, 0.8, 0.8,
 	0.92, 0.8, 0.8, 0.7, 0.8, 0.84, 0.8, 0.85);
-// Ores: the veins are metal.
-const float METAL[16] = float[16](0.0, 0.0, 0.0, 0.85, 0.0, 0.0, 0.8, 0.0,
+// Ores: the veins are a little metal. F1151: copper / tin were 0.85 / 0.8, but full metal shows the dark cave's
+// reflections instead of the painted colour, so the bold orange / lilac veins came out pale flat blotches.
+const float METAL[16] = float[16](0.0, 0.0, 0.0, 0.2, 0.0, 0.0, 0.2, 0.0,
 	0.0, 0.9, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
 
 varying vec4 v_indices;
@@ -172,16 +174,18 @@ float snake(vec3 p, float which) {
 }
 
 // One material, projected from 3 sides. Returns colour+glow mask, and a world-space normal.
-void triplanar(float layer, vec3 p, vec3 bw, vec3 wn, out vec4 alb, out vec3 nrm) {
+// dx / dy: how much p changes to the next pixel, worked out once outside the material loop (F1151: inside the loop
+// the card guessed it wrong on some walls and drew the blurriest copy, so the new ore veins came out one flat colour).
+void triplanar(float layer, vec3 p, vec3 dx, vec3 dy, vec3 bw, vec3 wn, out vec4 alb, out vec3 nrm) {
 	vec2 uvx = p.zy;
 	vec2 uvy = p.xz;
 	vec2 uvz = p.xy;
-	alb = texture(albedo_tex, vec3(uvx, layer)) * bw.x
-		+ texture(albedo_tex, vec3(uvy, layer)) * bw.y
-		+ texture(albedo_tex, vec3(uvz, layer)) * bw.z;
-	vec3 tx = texture(normal_tex, vec3(uvx, layer)).xyz * 2.0 - 1.0;
-	vec3 ty = texture(normal_tex, vec3(uvy, layer)).xyz * 2.0 - 1.0;
-	vec3 tz = texture(normal_tex, vec3(uvz, layer)).xyz * 2.0 - 1.0;
+	alb = textureGrad(albedo_tex, vec3(uvx, layer), dx.zy, dy.zy) * bw.x
+		+ textureGrad(albedo_tex, vec3(uvy, layer), dx.xz, dy.xz) * bw.y
+		+ textureGrad(albedo_tex, vec3(uvz, layer), dx.xy, dy.xy) * bw.z;
+	vec3 tx = textureGrad(normal_tex, vec3(uvx, layer), dx.zy, dy.zy).xyz * 2.0 - 1.0;
+	vec3 ty = textureGrad(normal_tex, vec3(uvy, layer), dx.xz, dy.xz).xyz * 2.0 - 1.0;
+	vec3 tz = textureGrad(normal_tex, vec3(uvz, layer), dx.xy, dy.xy).xyz * 2.0 - 1.0;
 	tx.xy *= bump_strength;
 	ty.xy *= bump_strength;
 	tz.xy *= bump_strength;
@@ -221,6 +225,8 @@ void fragment() {
 	vec3 bw = pow(abs(wn), vec3(4.0));
 	bw /= (bw.x + bw.y + bw.z);
 	vec3 p = v_world * tex_scale;
+	vec3 pdx = dFdx(p);
+	vec3 pdy = dFdy(p);
 
 	vec3 col = vec3(0.0);
 	vec3 emit = vec3(0.0);
@@ -245,11 +251,15 @@ void fragment() {
 		vec4 a;
 		vec3 n;
 		float slice = float((id == 14 ? 1 : (id == 7 ? 2 : id)) * LOOKS) + look;  // old dwarf stone: the stone look, darker (below); 7 the road: dirt under its sand
-		triplanar(slice, p, bw, wn, a, n);
+		// F1151 (owner, Dec 5: ore looked like "flat camouflage blotches"): copper and tin are bold painted sheets now
+		// (bake_terrain_looks.py ore_looks), drawn smaller (a tile every ~2 m) so a vein patch shows whole nuggets.
+		float ks = (id == 3 || id == 6) ? ORE_TILE : 1.0;
+		vec3 pk = p * ks;
+		triplanar(slice, pk, pdx * ks, pdy * ks, bw, wn, a, n);
 		if (look_mix > 0.01) {  // only where two looks meet: read the next look too
 			vec4 a2;
 			vec3 n2;
-			triplanar(slice + 1.0, p, bw, wn, a2, n2);
+			triplanar(slice + 1.0, pk, pdx * ks, pdy * ks, bw, wn, a2, n2);
 			a = mix(a, a2, look_mix);
 			n = mix(n, n2, look_mix);
 		}
@@ -272,33 +282,6 @@ void fragment() {
 			a.a = 0.0;
 			vec3 sn = normalize(wn + vec3(vnoise(v_world * 23.0) - 0.5, 0.0, vnoise(v_world * 23.0 + 7.0) - 0.5) * 0.25);
 			n = normalize(mix(n, sn, up));
-		}
-		if (id == 3 || id == 6) {
-			// F966 (owner, Nov 28: "copper and tin ore are hard to spot", copper was never seen): chunky lopsided nuggets
-			// painted over the rock, about a hand wide. Copper: orange metal ringed with a green-blue crust (real copper
-			// rock wears one); tin: bigger silver-grey chips. The nuggets are the shiny, faintly glowing vein.
-			bool cu = id == 3;
-			float sc = cu ? 5.0 : 6.5;
-			vec3 q = v_world * sc + vec3(vnoise(v_world * 13.0 + vec3(3.1, 0.0, 8.0)) * 0.5);
-			float nv = vnoise(q + (cu ? vec3(11.0, 5.0, 2.0) : vec3(-7.0, 19.0, 4.0)));
-			float vein = vnoise(v_world * 0.9 + vec3(5.0, 2.0, 9.0));  // the chips gather in bands, with plain rock between
-			float cut = (cu ? 0.70 : 0.72) - 0.12 * smoothstep(0.45, 0.7, vein);
-			float chunk = smoothstep(cut, cut + 0.02, nv);
-			float rim = smoothstep(cut - 0.08, cut - 0.03, nv) * (1.0 - chunk);
-			float lum = dot(a.rgb, vec3(0.299, 0.587, 0.114));
-			float facet = hash(floor(q * 2.5)) * 0.35;  // flat chipped faces, each a little lighter or darker
-			vec3 metal_c = cu ? vec3(0.90, 0.46, 0.18) : vec3(0.80, 0.84, 0.92);
-			// F1141 (owner, Dec 4: "tin isn't pretty"; was dull grey on grey rock): bright pale silver with a cool
-			// blue-lilac sheen that shifts across its chipped faces, set in a dark near-black rim so it pops off the rock.
-			vec3 crust_c = cu ? vec3(0.20, 0.60, 0.50) : vec3(0.10, 0.10, 0.13);
-			if (!cu) {
-				float sheen = hash(floor(q * 2.5) + vec3(4.0, 1.0, 7.0));
-				metal_c = mix(metal_c, vec3(0.66, 0.78, 0.98), sheen * 0.6);
-				metal_c = mix(metal_c, vec3(0.86, 0.80, 0.96), smoothstep(0.75, 0.95, sheen) * 0.5);
-			}
-			a.rgb = mix(a.rgb, crust_c * (0.75 + 0.6 * lum), rim * (cu ? 0.9 : 0.8));
-			a.rgb = mix(a.rgb, metal_c * ((cu ? 0.6 : 0.8) + facet + 0.3 * lum), chunk);
-			a.a = max(a.a, chunk);
 		}
 		col += a.rgb * ws[k];
 		emit += GLOW[id] * a.a * ws[k];
