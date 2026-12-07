@@ -21942,3 +21942,37 @@ They wanted it to build slowly and smoothly, even with all the materials put in 
 - **Found for later:** a build made from this shared folder includes other chats' unsaved work, so the real Steam
   build must come from a clean commit (in the demo plan). The build is 4.5 GB; the plan aims to get the demo under 3 GB.
 - The first start of a fresh build took ~3.5 min to load (the graphics card builds its looks once), later 40-100 s.
+
+
+## 2026-12-07: F311 demo build, step 1 (the Next Fest demo inside the game)
+
+**What we did**
+- **One game, two builds.** A new export preset "Windows Demo" adds the word "demo" to the build. The game asks
+  `Demo.on()` (`src/demo.gd`) everywhere the demo is different. To test it without exporting: run with `-- demo=1`.
+- **Steam demo app.** Claude made the demo's own app in Steamworks through the owner's Chrome (owner: "u can do it"):
+  "Dwarves Never Fall Demo", App ID **5830440**, linked to the full game (5649350). The demo starts Steam with it.
+  It has no depots or uploaded build yet.
+- **Demo worlds save apart** (`user://demo_saves`), so they never mix with the full game's worlds.
+- **Dungeons 4-12 are sealed in the demo.** A round sealed door stands just behind each one's stone entrance, with an
+  invisible wall filling the whole way in. Looking at it says "Sealed: this dungeon is in the full game", pressing E
+  says it waits in the full game, and the signpost outside shows a gold "In the full game" line.
+  (`DungeonBuild.demo_seal`, reusing Cinderhold's "seal" door; `DungeonKeys.request_unseal` refuses it.)
+- **The demo's end** (`src/net/demo_end.gd`, co-op ready: the host decides, everyone sees it): when Pell's Dig's boss
+  is beaten, or the world reaches 90 minutes (the host's clock, saved with the world). Warnings at 10 and 1 minute.
+  Then a "Thanks for playing!" screen with a gold "Wishlist on Steam" button (Steam overlay, else the browser) and
+  "Keep exploring" (beaten) or "Back to the menu" (time's up). A friend joining a finished world sees it too.
+- **Size:** the demo leaves out the concept pictures (150 MB). The rest can't go: 3.8 of the 4.3 GB are textures
+  (13,861 of them), and almost all are used in the cave and the first three dungeons too. Models used only in
+  dungeons 4-12 are just ~94 MB. Getting under 3 GB would mean smaller textures (an art choice for the owner).
+- New robot `democheck` (pictures of the seal, walking into it, the end screen) and test `test_demo` (5 checks).
+
+**Mistakes and hurdles**
+- **The robot said the dwarf walked through the seal.** He hadn't: `democheck` started the "test the dungeon"
+  helper, which also reads `shots=` and runs its own picture tour, jumping the dwarf to spots inside. The log showed
+  him leap 18 m in half a second. Fix: `democheck` uses its own word `demoshots=`.
+- **Next the dwarf didn't move at all.** He was placed 3 m out, fell 2 m below the way in and stood stuck at the bottom
+  of the slope. Fix: place him on the way-in floor. Then he walked 1.5 m and stopped at the stone frame: the seal holds.
+- **The first "which files are unused" check took over 5 minutes** (it searched a huge pile of text 30,000 times) and
+  then got it wrong: most models are picked by built-up names (like "armour plate number %d"), so they looked unused.
+  Dropped that way and measured what the sealed dungeons alone use instead.
+- **A comment line got doubled** in `save_game.gd` while editing; fixed right away.
