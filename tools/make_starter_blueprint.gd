@@ -25,7 +25,7 @@ func _initialize() -> void:
 	# Open air inside the lodge, rock below the floor.
 	var sdf := func(p: Vector3) -> float: return p.y
 	var bp := Blueprint.capture(s, sdf, Vector3(-4, 0, -3), Vector3(4, 3, 3), "Small Rootwood Lodge")
-	bp.author = "Dwarf Game"
+	bp.author = "Dwarves Never Fall"
 	bp.source = "ancient"
 	var f := FileAccess.open("res://blueprints/small_rootwood_lodge.dwbp", FileAccess.WRITE)
 	f.store_string(bp.to_json())

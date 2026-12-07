@@ -66,7 +66,7 @@ func _ready() -> void:
 	page.add_child(_settings)
 
 	# "Dwarf workshop" look (owner F187): the game's name, then one framed panel with your worlds.
-	var title := UiKit.label(box, "Dwarf Game", 64, UiKit.AMBER)
+	var title := UiKit.label(box, "Dwarves Never Fall", 64, UiKit.AMBER)
 	title.add_theme_font_override("font", UiKit.heading_font())
 	title.add_theme_constant_override("outline_size", 10)
 	title.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.02))

@@ -75,11 +75,11 @@ function Get-RobotReason([int]$procId) {
 
 function Find-Game {
     $procs = Get-Process -ErrorAction SilentlyContinue |
-        Where-Object { $_.ProcessName -like 'Godot*' -or $_.ProcessName -like 'Dwarf*' }
+        Where-Object { $_.ProcessName -like 'Godot*' -or $_.ProcessName -like 'Dwarf*' -or $_.ProcessName -like 'Dwarves*' }
     foreach ($p in $procs) {
         $title = $p.MainWindowTitle
         if (-not $title) { continue }
-        if ($title -notlike 'Dwarf Game*') { continue }
+        if ($title -notlike 'Dwarf Game*' -and $title -notlike 'Dwarves Never Fall*') { continue }   # F307: the game's new name (old one kept for old builds)
         if ($title -like '*Godot Engine*') { continue }   # that's the editor, not the game
         if ($script:SkipPids.ContainsKey($p.Id)) { continue }
         if (-not $IncludeRobots) {

@@ -75,7 +75,7 @@ func _ready() -> void:
 	var label_text := "🤖 CLAUDE TEST: don't play this one"
 	if what() != "":
 		label_text += "   |   Testing: " + what()
-	get_window().title = "🤖 CLAUDE TEST" + (" – " + what() if what() != "" else "") + " – Dwarf Game"
+	get_window().title = "🤖 CLAUDE TEST" + (" – " + what() if what() != "" else "") + " – Dwarves Never Fall"
 
 	var frame := Panel.new()
 	frame.set_anchors_preset(Control.PRESET_FULL_RECT)

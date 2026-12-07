@@ -10,9 +10,13 @@ config_version=5
 
 [application]
 
-config/name="Dwarf Game"
+config/name="Dwarves Never Fall"
 run/main_scene="res://src/main.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
+; F307: the game was renamed from "Dwarf Game". Saves stay in the old folder (%APPDATA%/Godot/app_userdata/Dwarf Game),
+; so nobody loses their worlds or settings. Never change this name.
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/Dwarf Game"
 
 [autoload]
 

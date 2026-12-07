@@ -140,7 +140,7 @@ static func make(id: String) -> Blueprint:
 	if id != "wooden_prow_hall":
 		lib._stairs_on_the_floor()
 	lib._bp.name = NAMES.get(id, id)
-	lib._bp.author = "Dwarf Game"
+	lib._bp.author = "Dwarves Never Fall"
 	lib._bp.source = "ancient"
 	return lib._bp
 

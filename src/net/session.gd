@@ -8,8 +8,8 @@ extends Node
 ##  - Steam: the host makes a friends-only Steam lobby, friends join from the
 ##    Steam friends list ("Join game") or the invite. Needs Steam running.
 ##
-## Steam note: we use Valve's public test app id 480 ("Spacewar") until the game has
-## its own Steam app id. Everyone must be logged into Steam.
+## Steam note (F307): the game's own Steam App ID is 5649350 ("Dwarves Never Fall"). Everyone must be logged
+## into Steam and own the game (or have a key). steam_appid.txt next to the game holds the same number.
 
 signal status_changed(text: String)
 signal connected_as_client
@@ -21,7 +21,7 @@ const MAX_FRIENDS := 3  ## plus the host = 4 players
 ## F758: a joining friend's game is busy building the cave and can't answer for a while (93-181 s on a busy Mac);
 ## ENet's normal 30 s limit dropped them mid-join. A friend who really quits still leaves at once.
 const SILENT_MS := 300000  # shortcut: a friend whose game crashes stays (with a ✕) up to 5 min; upgrade: shorten it once their cave is built
-const STEAM_TEST_APP_ID := 480
+const STEAM_APP_ID := 5649350
 
 var steam: Object = null  ## the GodotSteam singleton, if Steam is running
 var lobby_id := 0
@@ -74,7 +74,7 @@ func steam_available() -> bool:
 	if not Engine.has_singleton("Steam"):
 		return false
 	var s: Object = Engine.get_singleton("Steam")
-	var r: Dictionary = s.steamInitEx(STEAM_TEST_APP_ID, false)
+	var r: Dictionary = s.steamInitEx(STEAM_APP_ID, false)
 	if r.get("status", 1) != 0:
 		push_warning("Steam not available: %s" % r.get("verbal", "?"))
 		return false
