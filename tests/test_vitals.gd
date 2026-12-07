@@ -255,3 +255,17 @@ func test_hunger_and_thirst_dials_show_painted_pictures() -> void:
 	for kind in ["hunger", "thirst"]:
 		var tex: Texture2D = script.PICTURES.get(kind)
 		check(tex != null and tex.get_width() == 128, "%s dial has its 128 px painted picture" % kind)
+
+
+func test_dial_liquid_always_draws() -> void:
+	# F1178: every fill level gives a shape Godot can cut into triangles (or nothing at all),
+	# so the dial never prints 'triangulation failed' and goes blank.
+	var script := load("res://src/ui/vital_dial.gd")
+	var bad := []
+	var f := 0.0
+	while f <= 1.0001:
+		var pts: PackedVector2Array = script.liquid_points(Vector2(23, 23), 17.5, minf(f, 1.0))
+		if not pts.is_empty() and Geometry2D.triangulate_polygon(pts).is_empty():
+			bad.append(snappedf(f, 0.001))
+		f += 0.005
+	check(bad.is_empty(), "dial liquid draws at every fill level (failed at %s)" % [bad])
