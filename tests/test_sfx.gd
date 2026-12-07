@@ -28,7 +28,7 @@ func test_every_sound_used_in_code_loads() -> void:
 			check(s is AudioStream, "sound '%s' loads as audio" % name)
 
 
-## F1178 (Dec 7 polish check): the Forge Foreman's Rally Slam asked for `snail_slam` in its data (land_sound), a
+## F1178 (Dec 7 polish check): the Prop Warden's Rally Slam asked for `snail_slam` in its data (land_sound), a
 ## sound removed on Nov 25, so it landed in silence. The check above only reads Sfx.play("x") calls; this one reads
 ## the creatures' sound fields (warn_sound, land_sound, ...) in Monsters.LIST.
 func test_creature_attack_sounds_exist() -> void:
