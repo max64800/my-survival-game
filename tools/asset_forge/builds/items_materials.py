@@ -78,12 +78,24 @@ def planks(kind):
 
 
 def root_log():
-	r = random.Random(3)
-	for k in range(4):
-		a = k * 1.6
-		o = kit.cone(0.05 - k * 0.008, 0.02, 0.42 - k * 0.06, (0, math.cos(a) * 0.03, 0.06), kit.tex_mat("wood", "dark"),
-			rot=(0, 90, r.uniform(-12, 12)), verts=8, bevel=0.01)
-		kit.roughen(o, 0.006, 1, seed=k)
+	"""F686: a little stack of chopped root logs (two below, one resting in their groove), Shack bark, pale axe-cut
+	ends, a cut-off side shoot and a thin root still curling off one end (it's ROOT wood)."""
+	sys.path.insert(0, str(Path(__file__).resolve().parent))
+	from night_stations import log  # (the shared uneven log with chopped end caps, as the Shack decor uses)
+	bark = lambda v: kit.tex_mat("shackbark", v)  # noqa: E731
+	end = kit.tex_mat("wood", "c")  # (pale fresh-cut wood, like the building logs' ends)
+	r = 0.052
+	log((-0.17, -0.056, r), (0.16, -0.056, r), r, bark("a"), end_m=end, rings=3)
+	log((-0.15, 0.056, r), (0.18, 0.056, r * 0.95), r * 1.04, bark("b"), end_m=end, rings=3, r1=r * 0.95)
+	top = r + 0.082  # (rests on both logs below: they must touch, rule FLOAT)
+	log((-0.14, 0.0, top), (0.145, 0.0, top), r * 0.92, bark("c"), end_m=end, rings=3)
+	# a cut-off side shoot on the top log, a chopped stub with its own pale end
+	log((0.02, 0.03, top + 0.02), (0.06, 0.085, top + 0.06), 0.017, bark("b"), end_m=end, rings=1, ends=False)
+	kit.cylinder(0.013, 0.006, (0.064, 0.09, top + 0.064), end, rot=(-40, 25, 0), verts=7, bevel=0.002)
+	# a thin root still hanging off the back log's far end, curling down to the floor
+	pts = [(0.185, 0.07, 0.06), (0.2, 0.1, 0.035), (0.195, 0.135, 0.016), (0.17, 0.155, 0.01)]
+	for i in range(len(pts) - 1):
+		log(pts[i], pts[i + 1], 0.012 - i * 0.003, bark("a"), r1=0.012 - (i + 1) * 0.003, rings=1, ends=False, bend=0)
 
 
 def mush_log():
