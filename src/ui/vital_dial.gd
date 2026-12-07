@@ -71,19 +71,12 @@ func _draw() -> void:
 	var ri := r - 5.5 * k
 	var f := _frac()
 	if f > 0.0:
-		var level := c.y + ri - 2.0 * ri * f
-		var half := sqrt(maxf(0.0, ri * ri - pow(level - c.y, 2.0)))
-		var pts := PackedVector2Array()
-		for i in 40:
-			var a := TAU * i / 40.0
-			var p := c + Vector2(cos(a), sin(a)) * ri
-			if p.y < level:
-				p = Vector2(clampf(p.x, c.x - half, c.x + half), level)
-			pts.append(p)
 		var col := _fill_color()
 		if f < 0.25:
 			col = col.lerp(Color(1, 0.3, 0.25), 0.5 + 0.5 * sin(_t * 5.0))
-		draw_colored_polygon(pts, col)
+		var pts := liquid_points(c, ri, f)
+		if pts.size() >= 3:
+			draw_colored_polygon(pts, col)
 	_draw_picture(c, r)
 
 
@@ -94,3 +87,20 @@ func _draw_picture(c: Vector2, r: float) -> void:
 		return
 	var side := r * 1.3
 	draw_texture_rect(tex, Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side)), false)
+
+
+## The liquid's outline when the dial is `f` full (0-1): the arc of the circle (middle `c`, radius `ri`) below the
+## level line, from where the line cuts the circle on the right, round the bottom, to where it cuts it on the left.
+## F1178: before, the points above the line were squashed onto it, so many sat on the same spot and the card
+## sometimes refused the shape ("triangulation failed"). Empty when there is almost nothing to draw.
+static func liquid_points(c: Vector2, ri: float, f: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var a0 := asin(clampf(1.0 - 2.0 * f, -1.0, 1.0))  # the right-hand cut (screen y points down)
+	var span := PI - 2.0 * a0
+	if span < 0.05:
+		return pts
+	var steps := 40
+	for i in (steps if f >= 0.999 else steps + 1):  # a full circle doesn't repeat its first point
+		var a := a0 + span * i / steps
+		pts.append(c + Vector2(cos(a), sin(a)) * ri)
+	return pts

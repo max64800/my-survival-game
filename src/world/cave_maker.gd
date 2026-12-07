@@ -20,7 +20,7 @@ extends RefCounted
 ##   1 = the first caves: 400 m areas (Mossy x -200…200, Jungle x 220…620), squashed balls and tubes.
 ##   2 = real-shaped caves: 800 m areas (Mossy x -400…400, Jungle x 420…1220), about 4x the rooms,
 ##       passages and halls shaped the way water shapes real caves (see "layout 2" below).
-const LAYOUT_LATEST := 27
+const LAYOUT_LATEST := 28
 ## What brand-new worlds get. Layout 2: the real-shaped caves (F211 step 1, OK'd by the owner Nov 17). Layout 3: the
 ## same plus tall/wide/joined caverns and cliff exits with ledge paths (F230, F231). Old saves keep the layout they were
 ## made with; robots can try older caves with "-- layout=1" or "-- layout=2". Layout 4: the same plus a huge first
@@ -67,7 +67,13 @@ const LAYOUT_LATEST := 27
 ## a spring or a ledge cut into a tunnel's wall (the owner picked "mix all 3" on the 3D page), dressed with decor.
 ## Layout 27: zone 1 only (owner, Dec 5, F1152: "zone 2 should not exist yet"; you could die and wake up in it). The
 ## Fungal Jungle, its gate tunnels and its places aren't made; the world stops just past the border-rock slab.
-const LAYOUT_DEFAULT := 27
+## Layout 28: all 12 dungeons in every world (owner, Dec 7, F1177): the 5 that were in test worlds only (Shield Hall,
+## Orrin's Watch, Ember Deep, Hammer Works, Cinder Foundry) are switched on, and zone 1 is 640 m wide, not 500 (the
+## owner's pick: 12 dungeons and their rock didn't fit in 500 m beside the caves and 12 ruins). Each new one gets its
+## rock kept right after the others', with a small room at its door. A world that still misses one is laid out again
+## with other dice (_try_variants; same world number = same world on every computer).
+const LAYOUT_DEFAULT := 28
+const ALL_DUNGEONS := 28  ## from this layout on, every dungeon must find its spot
 const ZONE1_ONLY := 27  ## from this layout on, only zone 1 is built (has_zone2)
 ## The dungeon test world (owner, Nov 20: "do not build any caves at all, the way in should be a small cave like where
 ## you spawn"): one small cave with Mossgate Hold behind its wall, nothing else. A layout number of its own (higher
@@ -124,6 +130,8 @@ static func use_layout(v: int) -> void:
 	layout = v if DUNGEON_TESTS.has(v) or not RuinTests.of_layout(v).is_empty() else clampi(v, 1, LAYOUT_LATEST)
 	var half := 200.0 if layout == 1 else 400.0
 	var mossy := 250.0 if layout >= 20 else half  # (layout 20: zone 1 is 500 m wide, owner Nov 28, F972)
+	if layout >= ALL_DUNGEONS and not DUNGEON_TESTS.has(layout) and RuinTests.of_layout(layout).is_empty():
+		mossy = 320.0  # (layout 28: 640 m wide, so all 12 dungeons fit, owner Dec 7, F1177)
 	HALF_SIZE = maxf(half, mossy)
 	SLAB_X = mossy
 	X_MIN = -mossy
@@ -254,6 +262,7 @@ const ROCKY_AMP := 2.8  ## how far sharp rock juts out or cuts in (meters)
 func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void:
 	seed = p_seed
 	made_layout = layout
+	variant = _probe_variant
 	_start_away = Vector3.INF
 	_old_spots.clear()
 	_setup_noise()
@@ -270,7 +279,7 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 	_tick_ms = Time.get_ticks_msec()
 	# Mossy Hollows first, with the same dice as before biomes existed (old caves stay the same).
 	var rng := RandomNumberGenerator.new()
-	rng.seed = p_seed
+	rng.seed = p_seed if variant == 0 else p_seed + variant * 1000003  # (F1177: a variant's caves are laid out anew)
 	_lay_out(rng, big_caverns, small_rooms, 0.0, "mossy")
 	_tick("_lay_out")
 	_bake_shapes()
@@ -329,6 +338,11 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 	if made_layout >= 14:
 		_plan_dungeons()  # last, so nothing above moves
 		_tick("_plan_dungeons")
+	if made_layout >= ALL_DUNGEONS and made_layout < DUNGEON_ONLY:
+		if variant > 0:
+			return  # (a variant being tried: _try_variants looks at its dungeons, then carries on with the best)
+		if dungeons.size() < DungeonMap.MAPS.size():
+			_try_variants(p_seed, big_caverns, small_rooms)
 	_fill_empty_v20()  # (layout 20: a cave left without its ruin or dungeon gets a camp)
 	_tick("_fill_empty_v20")
 	_plan_shafts()  # (layout 20, F983: after everything built is known, so they keep off it; own dice)
@@ -357,6 +371,36 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 	if made_layout >= 25 and made_layout < DUNGEON_ONLY:
 		_plan_secrets()  # (F108: after everything, so they keep off it all and the cave walker never digs to them)
 		_tick("_plan_secrets")
+
+
+## Layout 28 (owner, Dec 7, F1177: "every world always gets all 12 dungeons"). When a dungeon doesn't fit, the caves
+## are laid out again with the next variant of the same world number (1, 2, 3...) until all 12 fit; this cave then takes
+## on that variant's plan and carries on. Every computer takes the same steps, so friends get the same caves.
+const MAX_VARIANTS := 12
+var variant := 0  ## 0 = the world number's own caves; 1+ = laid out anew because a dungeon didn't fit
+static var _probe_variant := 0
+
+
+func _try_variants(p_seed: int, big_caverns: int, small_rooms: int) -> void:
+	var best: CaveMaker = null
+	for v in range(1, MAX_VARIANTS + 1):
+		_probe_variant = v
+		var p := CaveMaker.new(p_seed, big_caverns, small_rooms)
+		_probe_variant = 0
+		if best == null or _fit_score(p) > _fit_score(best):
+			best = p
+		if p.dungeons.size() == DungeonMap.MAPS.size() and p.ruin_taken.size() >= ruin_taken.size():
+			break
+	if _fit_score(best) <= _fit_score(self):
+		return
+	for pr in get_property_list():
+		if pr.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			set(pr.name, best.get(pr.name))
+
+
+## Every dungeon first, then as many ruins as can be.
+static func _fit_score(m: CaveMaker) -> int:
+	return m.dungeons.size() * 100 + m.ruin_taken.size()
 
 
 var _tick_ms := 0
@@ -747,6 +791,8 @@ func _spot_cache_key() -> String:
 	if code == 0:
 		return ""
 	h.update(("%d|%d|%d|%d" % [seed, made_layout, rooms.size(), segments.size()]).to_utf8_buffer())
+	if variant > 0:
+		h.update(("|v%d" % variant).to_utf8_buffer())  # (F1177: a variant never reads another one's spots)
 	return h.finish().hex_encode()
 
 
@@ -1612,6 +1658,8 @@ func _plan_start() -> void:
 		for s in plan.tunnel:
 			lo = lo.min(s.a.min(s.b) - Vector3.ONE * (s.r + 3.0))
 			hi = hi.max(s.a.max(s.b) + Vector3.ONE * (s.r + 3.0))
+		if made_layout >= ALL_DUNGEONS and _box_hits_keep(lo, hi):
+			continue  # (F1177: never in the rock kept for a dungeon)
 		plan.min = lo
 		plan.max = hi
 		start = plan
@@ -1688,6 +1736,9 @@ func _plan_hall(rng: RandomNumberGenerator) -> bool:
 			for s in plan.tunnel:
 				lo = lo.min(s.a.min(s.b) - Vector3.ONE * (s.r + 3.0))
 				hi = hi.max(s.a.max(s.b) + Vector3.ONE * (s.r + 3.0))
+			if made_layout >= ALL_DUNGEONS and _box_hits_keep(lo, hi):
+				start = {}
+				continue  # (F1177: never in the rock kept for a dungeon; Moss Gate or Lamp Tunnel was left out)
 			start.min = lo
 			start.max = hi
 			_place_hall_things(rng)
@@ -2298,6 +2349,7 @@ func dist_scale() -> float:
 
 func _place_rooms_v20(rng: RandomNumberGenerator, cx: float) -> void:
 	var r0 := rooms.size()
+	r0_v20 = r0
 	var span := _half_at_cx(cx) - 45.0
 	# Big caverns: the first one (you start beside it) near the middle, then the ruins' caverns and the Great Hall's.
 	var bigs := ["start"]
@@ -2310,12 +2362,17 @@ func _place_rooms_v20(rng: RandomNumberGenerator, cx: float) -> void:
 	for k in range(1, V20_DUNGEON_CAVES + 1):
 		if _dungeon_live(k):
 			live.append(k)
+	# Layout 28 (F1177): the dungeons switched on there come right after them (below): their rock, and a small room.
+	var late: Array[int] = []
+	for k in range(1, V20_DUNGEON_CAVES + 1):
+		if not _dungeon_live(k) and _dungeon_in_world(k):
+			late.append(k)
 	var halls := []
 	for k in live.size():
 		halls.append("dungeon_live")
 	for k in V20_DEEPS:
 		halls.append("deeps")
-	for k in V20_DUNGEON_CAVES - live.size():
+	for k in V20_DUNGEON_CAVES - live.size() - late.size():
 		halls.append("dungeon")
 	for place in bigs:
 		var reach := 70.0 if place == "start" else span
@@ -2333,6 +2390,10 @@ func _place_rooms_v20(rng: RandomNumberGenerator, cx: float) -> void:
 					_start_away = (dungeon_keep[0].lo + dungeon_keep[0].hi) * 0.5  # (the start room is dug the other way)
 					rooms.append(rm)
 					_place_live_halls(rng, live, cx, span)
+					# Layout 28 (F1177): then the 5 dungeons switched on there, biggest first, each with only a small
+					# room at its door (so the caves still have room).
+					late.sort_custom(func(a, b): return _dungeon_area(a) > _dungeon_area(b))
+					_place_live_halls(rng, late, cx, span, true)
 				else:
 					rooms.append(rm)
 				break
@@ -2379,16 +2440,18 @@ func _place_rooms_v20(rng: RandomNumberGenerator, cx: float) -> void:
 
 ## Layout 20: the built dungeons' caves, nearest the start first, each with its dungeon's block of rock kept whole
 ## behind one of its walls (dungeons are 40-80 m across: in a 500 m zone, tunnels and caves would eat the rock).
-func _place_live_halls(rng: RandomNumberGenerator, live: Array[int], cx: float, span: float) -> void:
-	var c0: Vector3 = rooms[rooms.size() - 1].center
+func _place_live_halls(rng: RandomNumberGenerator, live: Array[int], cx: float, span: float, small := false) -> void:
+	var c0: Vector3 = rooms[r0_v20].center
 	for k in live:
 		var best := {}
 		var best_d := INF
 		for tries in 2500:
 			var c := Vector3(cx + rng.randf_range(-span, span), rng.randf_range(-44, -12), rng.randf_range(-span, span))
 			var r := Vector3(rng.randf_range(13, 17), rng.randf_range(6, 9), rng.randf_range(13, 17))
+			if small:  # (layout 28's late ones: a room the size of a camp, just in front of the door)
+				r = Vector3(rng.randf_range(8, 10), rng.randf_range(5, 6), rng.randf_range(8, 10))
 			var d0 := Vector2(c.x - c0.x, c.z - c0.z).length()
-			if d0 >= best_d or not _far_from_rooms(c, V20_HALL_GAP[1]) or not _clear_of_keep(c, r):
+			if d0 >= best_d or not _far_from_rooms(c, V20_SMALL_GAP[1] if small else V20_HALL_GAP[1]) or not _clear_of_keep(c, r):
 				continue
 			var rm := {center = c, radii = r, big = false, kind = "room", sealed = false, biome = "mossy", hall = true,
 					place = "dungeon", slot = k}
@@ -2401,6 +2464,12 @@ func _place_live_halls(rng: RandomNumberGenerator, live: Array[int], cx: float, 
 			continue
 		_keep_rock_for(best, k, cx)
 		rooms.append(best)
+
+
+## How much ground dungeon k takes, seen from above (m²): the biggest are placed first.
+static func _dungeon_area(k: int) -> float:
+	var d := DungeonMap.place(DungeonMap.MAPS[k], Vector3.ZERO, 0, 8.0)
+	return (d.whi.x - d.wlo.x) * (d.whi.z - d.wlo.z)
 
 
 ## Layout 20: the block of rock DungeonMap.MAPS[k] needs behind room rm's wall: tries the 4 ways (outward from the
@@ -2444,12 +2513,23 @@ func _keep_rock_for(rm: Dictionary, k: int, cx: float) -> bool:
 	return false
 
 
+var r0_v20 := 0  ## the first room _place_rooms_v20 made (the start cavern)
+
+
 ## Layout 20: blocks of rock kept whole for the built dungeons ({lo, hi}); no cave, and as few tunnels as can be, in them.
 var dungeon_keep: Array[Dictionary] = []
 
 
 static func _box_hits_room(lo: Vector3, hi: Vector3, c: Vector3, r: Vector3) -> bool:
 	return c.x + r.x > lo.x and c.x - r.x < hi.x and c.y + r.y > lo.y and c.y - r.y < hi.y and c.z + r.z > lo.z and c.z - r.z < hi.z
+
+
+## Does the box lo-hi reach into a block of rock kept for a dungeon (F1177: the start hall took Moss Gate's)?
+func _box_hits_keep(lo: Vector3, hi: Vector3) -> bool:
+	for o in dungeon_keep:
+		if lo.x < o.hi.x and hi.x > o.lo.x and lo.y < o.hi.y and hi.y > o.lo.y and lo.z < o.hi.z and hi.z > o.lo.z:
+			return true
+	return false
 
 
 ## Is a new room at c (radii r) clear of every block of rock kept for a dungeon?
@@ -3351,14 +3431,23 @@ func _plan_places_v20(r0: int, r1: int, spawn: Vector3) -> void:
 				rm.kind = t
 				_add_poi(t, at, Vector3.UP, i)
 			"dungeon":
-				if not _dungeon_live(int(rm.get("slot", 99))):
+				if not _dungeon_live(int(rm.get("slot", 99))) and not _dungeon_in_world(int(rm.get("slot", 99))):
 					rm.kind = "camp"  # (its dungeon isn't made yet: a camp keeps the cave from being empty)
 					_add_poi("camp", at, Vector3.UP, i)
 
 
-## Is DungeonMap.MAPS[k] in this cave's layout?
-func _dungeon_live(k: int) -> bool:
+## Is DungeonMap.MAPS[k] in this cave's layout (with or without a block of rock kept for it)?
+func _dungeon_in_world(k: int) -> bool:
 	return k < DungeonMap.MAPS.size() and int(DungeonMap.MAPS[k].get("since", 14)) <= made_layout
+
+
+## Is DungeonMap.MAPS[k] one of the dungeons whose cave (a hall) and block of rock come first? (Those switched on in
+## layout 28 come right after, each with a small room at its door: _place_rooms_v20, F1177.)
+func _dungeon_live(k: int) -> bool:
+	if k >= DungeonMap.MAPS.size():
+		return false
+	var since := int(DungeonMap.MAPS[k].get("since", 14))
+	return since <= made_layout and since < ALL_DUNGEONS
 
 
 ## Layout 20: a ruin cavern no ruin took, or a dungeon cave whose dungeon didn't fit, gets a camp (no empty caves).

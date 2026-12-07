@@ -388,13 +388,13 @@ const BRASSGATE := {
 ## Back Stair up south into the Armoury Door hall. The Shield Bridge crosses a 10 m chasm (open both sides). The way out:
 ## the bolt-hole from the Captain's Armoury ends behind the barred gate in the Muster Gate's west wall (a lever opens it).
 ## Built by tools/dungeons/make_shieldbearers.py (docs/design/zone1-dungeons/2026-11-28-shieldbearers-decisions.md).
-## `since = 99`: only its test world has it until the owner says it is done.
+## `since = 28`: in every new world from layout 28 on (owner, Dec 7, F1177: all 12 in every world).
 const CELLAR := -8.0
 const SHIELDBEARERS := {
 	id = "shieldbearers",
 	name = "Shield Hall",
 	mouth = Vector2(46, 70),
-	since = 99,
+	since = 28,
 	mood = "tomb",
 	torch_energy = 1.0,
 	torch_range = 7.0,
@@ -460,14 +460,14 @@ const SHIELDBEARERS := {
 ## Stair up west off the Hall of Pillars, the Tower Stair up south from the Rune Door hall. The Broken Bridge crosses a
 ## 10 m chasm (open both sides). The way out: the Pilgrims' Slide down from Orrin's Rest to a ledge 8 m up in the
 ## Pilgrims' Door's east wall; jump down. Built by tools/dungeons/make_orrin.py
-## (docs/design/zone1-dungeons/2026-11-28-orrin-decisions.md). `since = 99`: only its test world has it for now.
+## (docs/design/zone1-dungeons/2026-11-28-orrin-decisions.md). `since = 28`: in every new world from layout 28 on (owner, Dec 7, F1177).
 const RUNE := 8.0
 const BELL := 16.0
 const ORRIN := {
 	id = "orrin",
 	name = "Orrin's Watch",
 	mouth = Vector2(46, 70),
-	since = 99,
+	since = 28,
 	mood = "tomb",
 	torch_energy = 0.9,
 	torch_range = 6.5,
@@ -535,14 +535,14 @@ const ORRIN := {
 ## the Great Door. The Coal Chute drops 10 m from the Coal Store onto the coal heap in the Coal Cellar (one way). The way
 ## out: the Ember Lift rises 20 m from beside the Forge Treasury to a room behind the barred gate in the Ember Gate (the
 ## lever opens it). Built by tools/dungeons/make_emberdeep.py
-## (docs/design/zone1-dungeons/2026-11-28-emberdeep-decisions.md). `since = 99`: only its test world has it for now.
+## (docs/design/zone1-dungeons/2026-11-28-emberdeep-decisions.md). `since = 28`: in every new world from layout 28 on (owner, Dec 7, F1177).
 const COOL := -10.0
 const FURNACE := -20.0
 const EMBERDEEP := {
 	id = "emberdeep",
 	name = "Ember Deep",
 	mouth = Vector2(38, 90),
-	since = 99,
+	since = 28,
 	mood = "tomb",
 	torch_energy = 0.9,
 	torch_range = 6.5,
@@ -632,14 +632,14 @@ const EMBERDEEP := {
 ## Hammer Key; both keys open the two-lock gate north of the Great Anvil Hall, on to the Press Hall, the Bridge of Chains,
 ## the Ore Stair down and the Master of the Works. The treasury's portcullis lifts when he falls; the chain hoist rises
 ## 10 m to the barred gate in the Works Gate (the lever opens it). Built by tools/dungeons/make_hammerfall.py
-## (docs/design/zone1-dungeons/2026-11-28-hammerfall-decisions.md). `since = 99`: only its test world has it for now.
+## (docs/design/zone1-dungeons/2026-11-28-hammerfall-decisions.md). `since = 28`: in every new world from layout 28 on (owner, Dec 7, F1177).
 const GEARS := 10.0
 const UNDER := -10.0
 const HAMMERFALL := {
 	id = "hammerfall",
 	name = "Hammer Works",
 	mouth = Vector2(60, 104),
-	since = 99,
+	since = 28,
 	mood = "tomb",
 	torch_energy = 0.9,
 	torch_range = 6.5,
@@ -738,14 +738,14 @@ const HAMMERFALL := {
 ## world E opens it). The Crucible Captain holds the Foundry Key, the Watch Captain the Crown Key; both open the Throne
 ## Door. The treasury's portcullis lifts when the Iron King falls; the Ash Slide runs down from it to a ledge high in the
 ## Cinder Gate. Built by tools/dungeons/make_cinderhold.py (docs/design/zone1-dungeons/2026-11-30-cinderhold-decisions.md).
-## `since = 99`: only its test world has it for now.
+## `since = 28`: in every new world from layout 28 on (owner, Dec 7, F1177).
 const CRUCIBLE := 10.0
 const CROWN := 20.0
 const CINDERHOLD := {
 	id = "cinderhold",
 	name = "Cinder Foundry",
 	mouth = Vector2(60, 112),
-	since = 99,
+	since = 28,
 	mood = "tomb",
 	torch_energy = 0.9,
 	torch_range = 6.5,
@@ -1156,6 +1156,14 @@ static func _try(maker: CaveMaker, map: Dictionary, rm: Dictionary, turn: int, s
 					_side_open = true
 					return _no("side open")
 		ez += 1.0
+	# Layout 28 (F1177): right beside the frame too, with a little to spare (a tunnel passing 2-3 m away, blended with
+	# the cave's wall, left the rock beside Pell's Dig's frame 5 cm short: test_door_frames_cover_their_holes).
+	if maker.made_layout >= CaveMaker.ALL_DUNGEONS:
+		for q in [Vector3(map.mouth.x - 2.6, 1.0, mouth_z(map) - 0.5), Vector3(map.mouth.x + 2.6, 1.0, mouth_z(map) - 0.5),
+				Vector3(map.mouth.x - 2.6, 2.0, mouth_z(map) - 1.0), Vector3(map.mouth.x + 2.6, 2.0, mouth_z(map) - 1.0)]:
+			if maker._smooth_at(to_world(d, q)) > -0.4:
+				_side_open = true
+				return _no("side open")
 	# Every room (and its stone round it) in solid rock, inside Mossy, off built ground and away from the start.
 	for i in map.spaces.size():
 		var s: Array = map.spaces[i]

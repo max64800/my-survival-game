@@ -28,6 +28,20 @@ func test_every_sound_used_in_code_loads() -> void:
 			check(s is AudioStream, "sound '%s' loads as audio" % name)
 
 
+## F1178 (Dec 7 polish check): the Forge Foreman's Rally Slam asked for `snail_slam` in its data (land_sound), a
+## sound removed on Nov 25, so it landed in silence. The check above only reads Sfx.play("x") calls; this one reads
+## the creatures' sound fields (warn_sound, land_sound, ...) in Monsters.LIST.
+func test_creature_attack_sounds_exist() -> void:
+	var n := 0
+	for id in Monsters.LIST:
+		for atk in Monsters.LIST[id].get("attacks", []):
+			for key in atk:
+				if String(key).ends_with("_sound") and atk[key] is String and atk[key] != "":
+					n += 1
+					check(Sfx._variants(atk[key]).size() >= 1, "%s's %s: %s '%s' has a file" % [id, atk.get("name", "?"), key, atk[key]])
+	check(n >= 3, "found the creatures' attack sounds (%d)" % n)
+
+
 ## Owner, Nov 25: F854 the mace sounded like a sword; F881 bats and snails died with a dwarf's cry; F883 the lantern
 ## refill sounded like a gulp of water. Each has its own sound now.
 func test_mace_and_creature_death_sounds() -> void:

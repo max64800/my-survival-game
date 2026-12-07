@@ -2,6 +2,7 @@ extends TestCase
 ## Cave layout 20 (owner, Nov 28: F969, F971-F974, docs/design/2026-11-28-zone1-shrink-plan.md): a smaller zone 1
 ## (500 m wide), one place per cave, every ruin in its own cave, the 7 built dungeons all placed (Mossgate Hold in the
 ## first cavern's wall), every rune shrine open, and every place reachable through the tunnels from the start.
+## Layout 28 (owner, Dec 7, F1177): zone 1 is 640 m wide and every world has all 12 dungeons (and still every ruin).
 ## Each world takes about a minute to plan, so each seed is made once and shared by all the checks below.
 
 const SEEDS := [42, 7, 1]
@@ -24,16 +25,17 @@ func _mossy(m: CaveMaker, i: int) -> bool:
 	return CaveMaker.biome_at(m.rooms[i].center) == "mossy"
 
 
-func test_zone1_is_500_m_wide() -> void:
+func test_zone1_size() -> void:
 	for sd in SEEDS:
 		var m := _maker(sd)
 		if m == null:
 			return
-		check_eq(float(CaveMaker.BIOMES[0].half), 250.0, "zone 1's half-size is 250 m")
+		var half := 320.0 if m.made_layout >= CaveMaker.ALL_DUNGEONS else 250.0  # (F1177: 640 m from layout 28, else 500)
+		check_eq(float(CaveMaker.BIOMES[0].half), half, "zone 1's half-size")
 		for i in m.rooms.size():
 			if _mossy(m, i):
 				var c: Vector3 = m.rooms[i].center
-				check(absf(c.x) <= 250.0 and absf(c.z) <= 250.0, "seed %d: room %d inside zone 1 (%s)" % [sd, i, c.round()])
+				check(absf(c.x) <= half and absf(c.z) <= half, "seed %d: room %d inside zone 1 (%s)" % [sd, i, c.round()])
 
 
 func test_one_place_per_cave() -> void:
@@ -86,7 +88,7 @@ func test_all_built_dungeons_placed() -> void:
 			return
 		var live := 0
 		for k in DungeonMap.MAPS.size():
-			if m._dungeon_live(k):
+			if m._dungeon_in_world(k):
 				live += 1
 		check(live >= 7, "seed %d: at least 7 built dungeons" % sd)
 		check_eq(m.dungeons.size(), live, "seed %d: every built dungeon placed" % sd)
@@ -97,6 +99,26 @@ func test_all_built_dungeons_placed() -> void:
 			check_eq(CaveMaker.biome_at((d.wlo + d.whi) * 0.5), "mossy", "seed %d: %s in Mossy" % [sd, d.map.id])
 			if d.map == DungeonMap.MAPS[0]:
 				check_eq(int(d.get("room", -1)), 0, "seed %d: Mossgate Hold is in the first cavern's wall" % sd)
+
+
+## F1177 (owner, Dec 7: "every new world must have all 12 dungeons"): only 6 of 12 showed up. Every seed gets all 12,
+## each with its own cave, and still every ruin.
+func test_all_12_dungeons_and_every_ruin() -> void:
+	for sd in SEEDS:
+		var m := _maker(sd)
+		if m == null or m.made_layout < CaveMaker.ALL_DUNGEONS:
+			return
+		var names := []
+		for d in m.dungeons:
+			names.append(String(d.map.name))
+		for map in DungeonMap.MAPS:
+			check(String(map.name) in names, "seed %d: %s is in the world" % [sd, map.name])
+		check_eq(m.dungeons.size(), 12, "seed %d: 12 dungeons" % sd)
+		var ruins := 0
+		for n in RUIN_SPOTS:
+			if m.get(n) != null and not (m.get(n) as Dictionary).is_empty():
+				ruins += 1
+		check_eq(ruins, RUIN_SPOTS.size(), "seed %d: every ruin has its cave" % sd)
 
 
 func test_no_sealed_shrines_in_mossy() -> void:
