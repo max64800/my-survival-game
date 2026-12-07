@@ -2088,11 +2088,28 @@ func _judge_hit(ps: PlayerState, point: Vector3, normal: Vector3) -> Dictionary:
 	ps.dig_hits = 0
 	ps.dig_target = Vector3.INF
 	var counts := _host_dig(center, tool_tier)
+	_open_secret(center, tool_tier, counts)
 	_dig_ramp(ps, center, tool_tier, counts)
 	_give_dig_drops(ps, counts, center + normal * 0.8)
 	give_xp(_peer_of(ps), Mat.DIG_XP.get(mat, 1), "mining")
 	return {state = "dug", hits = needed, needed = needed, material = mat, point = point, normal = normal,
 		look = most_dug(counts, mat)}
+
+
+## F108 (Dec 4): a finished dig in a cracked wall's stone plug brings the whole plug down at once (its stone drops
+## like any dig), with a rumble, so the way to the hidden cave is open.
+func _open_secret(center: Vector3, tool_tier: int, counts: Dictionary) -> void:
+	var m := world.maker
+	if m.secrets.is_empty():
+		return
+	var id := m.secret_plug_at(center, DIG_RADIUS)
+	if id < 0:
+		return
+	for ball in SecretCaves.open_balls(m.secrets[id]):
+		var more := _host_dig(ball, tool_tier, SecretCaves.OPEN_R, true)
+		for k in more:
+			counts[k] = int(counts.get(k, 0)) + int(more[k])
+	Sfx.play("dig_break", center, 0.0)
 
 
 ## F1113 (Dec 2): what the rock you hit is mostly made of, for the looks (cracks, heavy chunks). The hardness still
@@ -3603,6 +3620,34 @@ func _rpc_inventory(data: Array, selected: int) -> void:
 		me.selected_slot = selected
 
 
+## F1167: the group's own map markers (MapPins). Anyone asks, the host writes world_state.pins and sends it to all.
+## `id` < 0 = a new marker at `pos`; `remove` = delete marker `id`; otherwise rename marker `id`.
+func ask_pin(id: int, pos: Vector3, text: String, remove := false) -> void:
+	if is_host():
+		request_pin(id, pos, text, remove)
+	else:
+		_rpc_pin.rpc_id(1, id, pos, text, remove)
+
+
+@rpc("any_peer", "reliable")
+func _rpc_pin(id: int, pos: Vector3, text: String, remove: bool) -> void:
+	if is_host():
+		request_pin(id, pos, text, remove)
+
+
+func request_pin(id: int, pos: Vector3, text: String, remove: bool) -> bool:
+	var ok: bool
+	if remove:
+		ok = MapPins.remove(world_state, id)
+	elif id < 0:
+		ok = MapPins.add(world_state, pos, text) >= 0
+	else:
+		ok = MapPins.rename(world_state, id, text)
+	if ok:
+		_ev_state.rpc(world_state)
+	return ok
+
+
 @rpc("authority", "call_local", "reliable")
 func _ev_state(state: Dictionary) -> void:
 	world_state = state.duplicate(true)
@@ -3681,6 +3726,36 @@ func seed_poi_loot() -> void:
 			if rng.randf() < 0.5:
 				storage.put(id, ["dish_hollowcap_stew", "dish_tuber_mash", "drink_glowcap_tea"][rng.randi_range(0, 2)], 1)
 			storage.put(id, "tuber_seed", rng.randi_range(1, 2))
+	seed_secret_loot()
+
+
+## Host, new world only (F108): an old chest in every hidden cave whose reward is a chest. Rare finds only (RUIN-RULES
+## 6.6): a recipe page, gold, maybe a gem or a rune, a bite of food. Its own dice, so no other chest changes.
+func seed_secret_loot() -> void:
+	var m := world.maker
+	var rng := RandomNumberGenerator.new()
+	rng.seed = m.seed + 10802
+	for sc in m.secrets:
+		if sc.reward != "chest":
+			continue
+		var at := SecretCaves.chest_spot(sc)
+		var fl := m.find_floor(at.x, at.z, at.y + 1.5)
+		if absf(fl.y - at.y) < 1.5:
+			at = fl
+		var id := storage.create_box("chest_loot", at, SecretCaves.chest_yaw(sc))
+		var fungal: bool = sc.biome == "fungal"
+		storage.put(id, Recipes.random_page(rng.randf()) if rng.randf() < 0.7 else "blueprint_page", 1)
+		storage.put(id, "gold_coin", rng.randi_range(4, 10))
+		for g in ([["keen", 0.1], ["leech", 0.1]] if fungal else [["keen", 0.1], ["ember", 0.1]]):
+			if rng.randf() < g[1]:
+				storage.put(id, Gems.item_id(g[0]), 1)
+		if rng.randf() < 0.4:
+			var b := "f" if fungal else "m"
+			storage.put(id, "rune_" + rune_slab.pick_drop(b, [rng.randf(), rng.randf(), rng.randf(), rng.randf()]), 1)
+		if fungal:
+			storage.put(id, "crystal_amber", rng.randi_range(1, 2))
+		else:
+			storage.put(id, ["dish_hollowcap_stew", "dish_tuber_mash", "drink_glowcap_tea"][rng.randi_range(0, 2)], 1)
 
 
 @rpc("authority", "reliable")

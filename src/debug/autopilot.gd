@@ -314,6 +314,9 @@ func _run() -> void:
 func _visit_jungle(dwarf: Dwarf, ps: GameAuthority.PlayerState) -> void:
 	var auth: GameAuthority = _main.authority
 	var maker: CaveMaker = _main.world.maker
+	if maker.gates.is_empty():  # F1152: layout 27+ worlds have no jungle yet
+		_report.append("jungle: this world has no Fungal Jungle (zone 1 only), skipped")
+		return
 	auth.monsters.enabled = false
 	var gate: Dictionary = maker.pois_of("gate", "mossy")[0]
 	await _teleport(dwarf, gate.pos + Vector3(-6.0, 0.6, 0), gate.pos + Vector3.UP * 1.0)

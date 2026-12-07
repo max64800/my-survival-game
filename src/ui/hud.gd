@@ -1292,7 +1292,9 @@ func set_map_open(open: bool) -> void:
 	map_panel.visible = open
 	var d := _local_dwarf()
 	if open and d:
-		map_panel.open(map_data, d.global_position, d.model.rotation.y + PI, GameAuthority.instance.stations.values())
+		# F1170 (owner, Dec 5: "the player triangle points the wrong way"): the way you look (the camera, like the
+		# compass), not the body turned round by PI
+		map_panel.open(map_data, d.global_position, d._yaw, d.dev_fly)
 
 
 func is_skills_open() -> bool:
@@ -1561,6 +1563,9 @@ func _process(delta: float) -> void:
 	if _map_timer <= 0.0 and dwarf and auth and auth.world:
 		_map_timer = 0.5
 		map_data.reveal(dwarf.global_position, auth.world.sdf_at)
+	if dwarf and dwarf.dev_fly and auth and auth.world and auth.world.maker:
+		# F1170 (owner, Dec 5: "when I start to fly all maps reveal"): the whole biome drawn in from the cave plan
+		map_data.fill_full(dwarf.global_position, auth.world.maker.sdf_at, 3.0)
 	_toast_timer -= delta
 	_toast.modulate.a = clampf(_toast_timer, 0.0, 1.0)
 

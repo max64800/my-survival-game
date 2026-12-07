@@ -154,6 +154,7 @@ func _draw() -> void:
 	var bed := _bed()
 	if bed != Vector3.INF:
 		_marker(Landmarks.icon("bed"), bed, at, yaw, BED_COLOR, 1.0, "")
+	_draw_pins(at, yaw)  # F1167: the group's own map markers
 	# the places
 	var lm := Landmarks.instance
 	if lm == null:
@@ -204,6 +205,39 @@ func _marker(tex: Texture2D, p: Vector3, at: Vector3, yaw: float, col: Color, al
 		var y := r.position.y - 3.0 if up else r.end.y + 3.0
 		var s := 4.0 if up else -4.0
 		draw_colored_polygon(PackedVector2Array([Vector2(x, y - s), Vector2(x - 4.0, y), Vector2(x + 4.0, y)]), Color(col, a))
+
+
+## F1167 (owner, Dec 5: "their markers also show on the compass"): every marker the group placed on the map, as a
+## blue pin (a little arrow under/over it when it is on another depth); looking straight at one shows its name.
+func _draw_pins(at: Vector3, yaw: float) -> void:
+	var auth := GameAuthority.instance
+	if auth == null:
+		return
+	var best := 0.05
+	var said := ""
+	for p: Dictionary in MapPins.list(auth.world_state):
+		var pos: Vector3 = p.pos
+		var x := strip_x(bearing(at, pos), yaw)
+		if is_nan(x) or Vector2(pos.x - at.x, pos.z - at.z).length() < 2.0:
+			continue
+		var a := _edge_fade(x)
+		var r := ICON * 0.22
+		MapPins.draw_pin(self, Vector2(x, TALL * 0.5 + r * 1.3), r, a)
+		var dy := pos.y - at.y
+		if absf(dy) > LEVEL:
+			var y := TALL * 0.5 - r * 2.0 - 6.0 if dy > 0.0 else TALL * 0.5 + r * 1.3 + 5.0
+			var s := 4.0 if dy > 0.0 else -4.0
+			draw_colored_polygon(PackedVector2Array([Vector2(x, y - s), Vector2(x - 4.0, y), Vector2(x + 4.0, y)]), Color(MapPins.COLOR.lightened(0.4), a))
+		var rel := absf(wrapf(bearing(at, pos) - yaw, -PI, PI))
+		if rel < best:
+			best = rel
+			said = "%s  %d m" % [p.name, roundi(Vector2(pos.x - at.x, pos.z - at.z).length())]
+	if said != "":
+		var fs := 16
+		var w := _font.get_string_size(said, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x
+		var spot := Vector2(WIDE * 0.5 - w * 0.5, TALL + 20.0)  # (where a place's name goes)
+		draw_string_outline(_font, spot, said, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.85))
+		draw_string(_font, spot, said, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, MapPins.COLOR.lightened(0.5))
 
 
 ## Your bed, or the world start if you have none (where you'd wake up).

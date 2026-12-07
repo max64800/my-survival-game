@@ -92,6 +92,75 @@ func reveal(p: Vector3, sdf: Callable) -> void:
 					img.set_pixel(px.x + ox, px.y + oy, col)
 
 
+## F1170 (owner, Dec 5: "when I start to fly all maps reveal"): while dev-flying (F6) a second set of pages is drawn
+## in from the cave plan itself, the whole biome, a few rows per frame (your depth first, the rows near you first).
+## Never saved: landing shows your own explored map again.
+var full_pages := {}  ## biome id -> Array[Image], like `pages`
+var _fill := {}  ## the drawing-in job: {biome, order: Array[[floor, row]], next}
+
+
+## The pages of `biome` to draw: everything while flying (`full`), else what you explored.
+func shown_pages(biome: String, full: bool) -> Array:
+	return full_pages[biome] if full and full_pages.has(biome) else pages[biome]
+
+
+## Is the whole-biome drawing of `biome` finished?
+func full_done(biome: String) -> bool:
+	return full_pages.has(biome) and _fill.get("biome", "") != biome
+
+
+## Draws in more of the whole biome around `p` for at most `budget_ms`. `sdf` = the cave plan's (CaveMaker.sdf_at:
+## it knows rock that isn't loaded yet). Returns true while there is more to draw.
+func fill_full(p: Vector3, sdf: Callable, budget_ms: float) -> bool:
+	var biome := CaveMaker.biome_at(p)
+	if full_done(biome):
+		return false
+	if _fill.get("biome", "") != biome:
+		_start_fill(p, biome)
+	var size := page_size(biome)
+	var list: Array = full_pages[biome]
+	var end := Time.get_ticks_usec() + int(budget_ms * 1000.0)
+	while int(_fill.next) < _fill.order.size():
+		var job: Array = _fill.order[_fill.next]
+		_fill.next = int(_fill.next) + 1
+		var f: int = job[0]
+		var py: int = job[1]
+		var img: Image = list[f]
+		var y0 := CaveMaker.Y_MIN + f * FLOOR_HEIGHT
+		for px in range(0, size - STEP, STEP):
+			var w := Vector3(px - size * 0.5 + center_x(biome), 0.0, py - size * 0.5)
+			var open := false
+			for h in [4.0, 10.0, 16.0]:  # (open if there is air somewhere in this 20 m slice)
+				w.y = y0 + h
+				if sdf.call(w) > 0.0:
+					open = true
+					break
+			img.fill_rect(Rect2i(px, py, STEP, STEP), OPEN if open else ROCK)
+		if Time.get_ticks_usec() > end:
+			return true
+	_fill = {}
+	return false
+
+
+func _start_fill(p: Vector3, biome: String) -> void:
+	var size := page_size(biome)
+	var list: Array[Image] = []
+	for i in floor_count():
+		var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+		img.fill(UNSEEN)
+		list.append(img)
+	full_pages[biome] = list
+	var here := floor_of(p.y)
+	var row := clampi(to_pixel(p, biome).y / STEP * STEP, 0, size - STEP)
+	var order := []
+	for f in [here] + range(floor_count()).filter(func(x): return x != here):
+		for k in range(0, size, STEP):  # (rows nearest you first: here, one above, one below, two above...)
+			for r in ([row + k, row - k] if k > 0 else [row]):
+				if r >= 0 and r < size - STEP:
+					order.append([f, r])
+	_fill = {biome = biome, order = order, next = 0}
+
+
 ## For saving: each floor page as a PNG, plus the ▲/▼ marks.
 ## Mossy pages stay under "pages" (saves from before the Jungle still load).
 func to_data() -> Dictionary:

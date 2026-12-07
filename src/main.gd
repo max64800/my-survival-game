@@ -244,6 +244,12 @@ func _ready() -> void:
 			_monsters = false
 			if mode == "menu":
 				mode = "solo"
+		elif arg == "mapcheck":  # pictures of the map: markers, the name card, the compass, flying (F1167-F1170)
+			debug_script = "res://src/debug/mapcheck.gd"
+			_saving = false
+			_monsters = false
+			if mode == "menu":
+				mode = "solo"
 		elif arg == "beaconcheck":  # pictures of a few landmark beacons, then walks up to one (F970)
 			debug_script = "res://src/debug/beaconcheck.gd"
 			_saving = false
@@ -845,6 +851,10 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	beacons.name = "Landmarks"
 	add_child(beacons)
 	beacons.build(world.maker)
+	var secret_walls := SecretCaves.new()  # F108: the cracked walls' glowing cracks and moss (layout 25)
+	secret_walls.name = "SecretCaves"
+	add_child(secret_walls)
+	secret_walls.build(authority)
 	var wayposts := Signposts.new()  # the old wayposts at the path's forks (F970 part 2)
 	wayposts.name = "Signposts"
 	add_child(wayposts)

@@ -69,7 +69,7 @@ func test_old_save_still_loads() -> void:
 	check_eq(back.markers.size(), 2, "the climb marks came back")
 	var v := MapView.new()
 	v.size = Vector2(640, 540)
-	v.show_map(back, "mossy", Vector3(12, -30, 10), 0.0, [])
+	v.show_map(back, "mossy", Vector3(12, -30, 10), 0.0)
 	check_eq(v.focus, MapData.floor_of(-30.0), "the map opens on the depth you stand on")
 	v.free()
 
@@ -79,7 +79,7 @@ func test_zoom_and_drag_limits() -> void:
 	var m := MapData.new()
 	var v := MapView.new()
 	v.size = Vector2(640, 540)
-	v.show_map(m, "mossy", Vector3(0, -30, 0), 0.0, [])
+	v.show_map(m, "mossy", Vector3(0, -30, 0), 0.0)
 	var page := v.page_m()
 	check(absf(v.center.x - page * 0.5) < 1.5, "opens centred on you")
 	for i in 60:
@@ -100,12 +100,12 @@ func test_zoom_and_drag_limits() -> void:
 	v.free()
 
 
-## F1127: ladder shafts show as ▼ at the top and ▲ at the foot, only where the map is drawn in.
+## F1127: the map knows what you have drawn in (F1167, Dec 5: the ladder arrows are gone, no automatic marks).
 func test_ladders_show_once_seen() -> void:
 	var m := MapData.new()
 	var v := MapView.new()
 	v.size = Vector2(640, 540)
-	v.show_map(m, "mossy", Vector3(0, -30, 0), 0.0, [])
+	v.show_map(m, "mossy", Vector3(0, -30, 0), 0.0)
 	check(not v.seen(Vector3(5, -30, 5), MapData.floor_of(-30.0)), "nothing seen yet")
 	m.reveal(Vector3(5, -30, 5), func(_p: Vector3) -> float: return 1.0)
 	check(v.seen(Vector3(5, -30, 5), MapData.floor_of(-30.0)), "seen after walking there")

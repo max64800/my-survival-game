@@ -140,7 +140,7 @@ func _run() -> void:
 		for p in [sh.top, sh.bottom]:
 			hud.map_data.reveal(p, GameAuthority.instance.world.sdf_at)
 		mp._biome = CaveMaker.biome_at(sh.top)  # (the shaft may be in the other biome: show its page)
-		v.show_map(hud.map_data, mp._biome, dwarf.global_position, 0.0, [])
+		v.show_map(hud.map_data, mp._biome, dwarf.global_position, 0.0)
 		mp.show_floor(MapData.floor_of((sh.top as Vector3).y))
 		v.center = Vector2(mp.data.to_pixel(sh.top, mp._biome))
 		print("BEACONCHECK ladder shaft top %s foot %s" % [sh.top, sh.bottom])

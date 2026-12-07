@@ -318,6 +318,10 @@ func _fly(delta: float) -> void:
 	velocity = velocity.lerp(dir.normalized() * speed if dir.length() > 0.1 else Vector3.ZERO, minf(1.0, delta * 8.0))
 	global_position += velocity * delta
 	model.set_motion(0.0, true, false)
+	# F1170 (owner, Dec 5: "the dwarf faces where I am flying"): the way he moves, or where you look when hovering
+	var flat := Vector2(velocity.x, velocity.z)
+	var want := atan2(-flat.x, -flat.y) if flat.length() > 0.5 else _yaw
+	model.rotation.y = lerp_angle(model.rotation.y, want, minf(1.0, delta * 10.0))
 
 
 func _physics_process(delta: float) -> void:
