@@ -35,3 +35,18 @@ func test_every_perk_has_a_picture() -> void:
 		if SkillsPanel.perk_icon(id) == null:
 			missing.append(id)
 	check(missing.is_empty(), "perks without a picture: %s" % [missing])
+
+
+func test_every_recipe_scroll_has_its_own_picture() -> void:
+	# F1180: each dungeon recipe scroll shows its own item, not one shared picture.
+	var seen := {}
+	for id in Items.ids():
+		if not Items.info(id).has("teaches_recipe"):
+			continue
+		var tex := Items.icon(id)
+		check(tex != null and not Items.info(id).has("icon_of"), "%s has a picture of its own" % id)
+		if tex != null:
+			var key := tex.get_image().get_data().hex_encode().sha256_text()
+			check(not seen.has(key), "%s doesn't look the same as %s" % [id, seen.get(key, "")])
+			seen[key] = id
+	check(seen.size() >= 12, "found the recipe scrolls (%d)" % seen.size())

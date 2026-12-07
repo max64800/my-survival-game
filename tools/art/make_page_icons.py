@@ -66,11 +66,15 @@ PAGES = {  # id: (paper tint, amount, icon drawn on, seal colour)
     "weapon_page": ((185, 120, 100), 0.30, "sword_copper", (150, 35, 30)),
     "tool_page": ((150, 160, 105), 0.30, "pickaxe_copper", (60, 110, 50)),
 }
-seal(base.copy(), (200, 120, 30)).save(ICONS + "cook_page.png")
-for pid, (paper, amt, icon_id, seal_c) in PAGES.items():
+def sketched_page(paper, amt, icon_id, seal_c):
     page = tint(clean, paper, amt)
     sk = ink_sketch(icon_id, int(W * 0.62))
     page.alpha_composite(sk, (int(W * 0.19), int(H * 0.2)))
-    seal(page, seal_c)
-    page.save(ICONS + pid + ".png")
-print("ok")
+    return seal(page, seal_c)
+
+
+if __name__ == "__main__":  # (make_scroll_icons.py borrows the helpers above)
+    seal(base.copy(), (200, 120, 30)).save(ICONS + "cook_page.png")
+    for pid, (paper, amt, icon_id, seal_c) in PAGES.items():
+        sketched_page(paper, amt, icon_id, seal_c).save(ICONS + pid + ".png")
+    print("ok")

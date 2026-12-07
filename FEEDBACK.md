@@ -386,7 +386,6 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1170. Map: the legend is too small (make it bigger and simpler); the player triangle points the wrong way; when flying, the view should help use the map.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×*
 
 **Dec 7 polish check (Claude looked for unfinished parts; owner picked these):**
-- [ ] **F1180. All 14 recipe scrolls use one picture** (the Lampwick scroll), so they look the same in the bag. *From: Claude noticed (polish check, Dec 7); owner said yes. Said: 1×* 🛠 in progress (Dec 7 polish check part 2, Dec 7)
 - [ ] **F1181. Dwarf death and parry have no move of their own:** death plays the knock-back move, then goes floppy; a parry only shakes the camera. *From: Claude noticed (polish check, Dec 7); owner said yes. Said: 1×* (not started; handed back Dec 7, owner paused the chats)
 - [ ] **F1182. Snail, bat, beetles and spider have no skeleton moves:** walking is made by code, an attack is a squash, a hit is a jolt. Give them real attack/hurt moves (goes with F315 bat round 2). *From: Claude noticed (polish check, Dec 7); owner said yes. Said: 1×*
 - [ ] **F1183. Sergeant Halfhelm (dungeon 8 boss) is a copy of the Vault Captain:** give him his own shield bash and soldier look (`monsters.gd` 'step 2'; goes with F977). *From: Claude noticed (polish check, Dec 7); owner said yes. Said: 1×*
