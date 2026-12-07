@@ -274,18 +274,32 @@ func _run() -> void:
 	var shrine: Dictionary = maker.pois_of("shrine")[0]
 	await _teleport(dwarf, shrine.pos + shrine.normal * 2.5, shrine.pos)
 	await _shot("19_rune_shrine")
-	var ruin: Dictionary = maker.pois_of("ruin")[0]
-	await _teleport(dwarf, ruin.pos + Vector3(0, 1.0, 6.0), ruin.pos)
-	await _shot("20_ruin")
+	# Layout 20+ has no plain "ruin" places: the named ruins stand in caverns made for them (ruin_taken). The old
+	# `pois_of("ruin")[0]` crashed here and the robot froze for good (Dec 7).
+	var ruin_at := Vector3.INF
+	if not maker.pois_of("ruin").is_empty():
+		ruin_at = maker.pois_of("ruin")[0].pos
+	elif not maker.ruin_taken.is_empty():
+		var rm: Dictionary = maker.rooms[maker.ruin_taken[0]]
+		ruin_at = rm.center + Vector3(0, -rm.radii.y * 0.5, 0)
+	if ruin_at != Vector3.INF:
+		await _teleport(dwarf, ruin_at + Vector3(0, 1.0, 6.0), ruin_at)
+		await _shot("20_ruin")
+	else:
+		_report.append("step 6: no ruin in this world, no ruin photo")
 	_main.hud.set_map_open(true)
 	await _wait(0.5)
 	await _shot("21_map")
 	_main.hud.set_map_open(false)
 	auth.monsters.enabled = true
-	var hall: Dictionary = maker.pois_of("great_hall")[0]
-	await _teleport(dwarf, hall.pos + Vector3(0, 1.0, 12.0), hall.pos + Vector3.UP * 2.0)
-	await _wait(2.0)
-	await _shot("22_great_hall")
+	var halls: Array = maker.pois_of("great_hall")
+	if not halls.is_empty():
+		var hall: Dictionary = halls[0]
+		await _teleport(dwarf, hall.pos + Vector3(0, 1.0, 12.0), hall.pos + Vector3.UP * 2.0)
+		await _wait(2.0)
+		await _shot("22_great_hall")
+	else:
+		_report.append("step 6: no Great Hall in this world, no hall photo")
 	for m: Monster in auth.monsters.monsters.values():
 		auth.monsters._ev_remove(m.uid)
 	await _visit_jungle(dwarf, ps)
