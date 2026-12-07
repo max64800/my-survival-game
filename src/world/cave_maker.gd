@@ -20,7 +20,7 @@ extends RefCounted
 ##   1 = the first caves: 400 m areas (Mossy x -200…200, Jungle x 220…620), squashed balls and tubes.
 ##   2 = real-shaped caves: 800 m areas (Mossy x -400…400, Jungle x 420…1220), about 4x the rooms,
 ##       passages and halls shaped the way water shapes real caves (see "layout 2" below).
-const LAYOUT_LATEST := 26
+const LAYOUT_LATEST := 27
 ## What brand-new worlds get. Layout 2: the real-shaped caves (F211 step 1, OK'd by the owner Nov 17). Layout 3: the
 ## same plus tall/wide/joined caverns and cliff exits with ledge paths (F230, F231). Old saves keep the layout they were
 ## made with; robots can try older caves with "-- layout=1" or "-- layout=2". Layout 4: the same plus a huge first
@@ -61,10 +61,14 @@ const LAYOUT_LATEST := 26
 ## starts when you touch it). The small sealed room becomes the hall; the soft wall and the tunnel stay the same.
 ## Layout 24: worn cave floors (owner, Dec 2, F1120: "some caves are still hard to walk through"): on every tunnel and
 ## cavern floor the step-making rock (slab tiles, layer ledges, sharp facets) is worn down; walls stay rough.
-## Layout 25: (another chat's next step; the number is kept for it).
+## Layout 25: secret tunnels with loot (owner, Dec 4, F108): about 4 cracked walls per world (glowing cracks + moss), a
+## short tunnel behind each to a small hidden cave with an old chest or walls full of ore (SecretCaves).
 ## Layout 26: carved rune shrines (owner, Dec 4, F1122: "we need a better rune shrine"): each open shrine is a grotto,
 ## a spring or a ledge cut into a tunnel's wall (the owner picked "mix all 3" on the 3D page), dressed with decor.
-const LAYOUT_DEFAULT := 26
+## Layout 27: zone 1 only (owner, Dec 5, F1152: "zone 2 should not exist yet"; you could die and wake up in it). The
+## Fungal Jungle, its gate tunnels and its places aren't made; the world stops just past the border-rock slab.
+const LAYOUT_DEFAULT := 27
+const ZONE1_ONLY := 27  ## from this layout on, only zone 1 is built (has_zone2)
 ## The dungeon test world (owner, Nov 20: "do not build any caves at all, the way in should be a small cave like where
 ## you spawn"): one small cave with Mossgate Hold behind its wall, nothing else. A layout number of its own (higher
 ## than every real one, so every "layout 14 or later" rule holds), so saves, friends and the planning caches keep it
@@ -130,6 +134,14 @@ static func use_layout(v: int) -> void:
 	BIOMES[1].cx = mossy + SLAB_W + half
 	BIOMES[1].half = half
 	X_MAX = mossy + SLAB_W + half * 2.0
+	if not has_zone2(layout):  # (F1152: the world ends at the border-rock slab; nothing past it to build or load)
+		X_MAX = mossy + SLAB_W
+		HALF_SIZE = mossy
+
+
+## Is the Fungal Jungle (zone 2) built in this layout? (F1152: not from layout 27 on, until zone 2 is made.)
+static func has_zone2(v: int) -> bool:
+	return v < ZONE1_ONLY or DUNGEON_TESTS.has(v) or not RuinTests.of_layout(v).is_empty()
 
 
 ## A biome's half-size (m): its box runs ±half round its middle in x and z.
@@ -270,22 +282,23 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 	poi_rng.seed = p_seed + 999  # its own dice, so adding places never moves the caves
 	_plan_pois(poi_rng, 0, rooms.size(), 0, segments.size(), rooms[0].center, "mossy", 0.0)
 	_tick("_plan_pois")
-	# The Fungal Jungle, then the gates that join them.
-	var frng := RandomNumberGenerator.new()
-	frng.seed = p_seed + 7000
-	var r0 := rooms.size()
-	var s0 := segments.size()
-	_lay_out(frng, big_caverns, small_rooms, BIOMES[1].cx, "fungal")
-	_tick("_lay_out")
-	var s1 := segments.size()  # the gate tunnels (added next) cross both biomes: no jungle shrines on them
-	_dig_gates(frng, r0)
-	_tick("_dig_gates")
-	_bake_shapes()
-	_tick("_bake_shapes")
-	var fpoi := RandomNumberGenerator.new()
-	fpoi.seed = p_seed + 7999
-	_plan_pois(fpoi, r0, rooms.size(), s0, s1, gates[0].pos, "fungal", BIOMES[1].cx)
-	_tick("_plan_pois")
+	# The Fungal Jungle, then the gates that join them (not from layout 27 on, F1152).
+	if has_zone2(made_layout):
+		var frng := RandomNumberGenerator.new()
+		frng.seed = p_seed + 7000
+		var r0 := rooms.size()
+		var s0 := segments.size()
+		_lay_out(frng, big_caverns, small_rooms, BIOMES[1].cx, "fungal")
+		_tick("_lay_out")
+		var s1 := segments.size()  # the gate tunnels (added next) cross both biomes: no jungle shrines on them
+		_dig_gates(frng, r0)
+		_tick("_dig_gates")
+		_bake_shapes()
+		_tick("_bake_shapes")
+		var fpoi := RandomNumberGenerator.new()
+		fpoi.seed = p_seed + 7999
+		_plan_pois(fpoi, r0, rooms.size(), s0, s1, gates[0].pos, "fungal", BIOMES[1].cx)
+		_tick("_plan_pois")
 	# Last, so it never moves anything above: the small room where you wake up.
 	cavern_spawn = spawn_point
 	_plan_columns()
@@ -341,6 +354,9 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 	if made_layout >= 22 and made_layout < DUNGEON_ONLY:
 		_plan_room_columns()  # (F1124: last of all, so it keeps off everything built and moves nothing; own dice)
 		_tick("_plan_room_columns")
+	if made_layout >= 25 and made_layout < DUNGEON_ONLY:
+		_plan_secrets()  # (F108: after everything, so they keep off it all and the cave walker never digs to them)
+		_tick("_plan_secrets")
 
 
 var _tick_ms := 0
@@ -350,6 +366,49 @@ func _tick(what: String) -> void:
 	if now - _tick_ms >= 300:
 		print("PLAN cave %s: %.1f s" % [what, (now - _tick_ms) / 1000.0])
 	_tick_ms = now
+
+
+var secrets: Array[Dictionary] = []  ## layout 25 (F108): the cracked walls and their hidden caves (SecretCaves.plan)
+
+
+func _plan_secrets() -> void:
+	secrets = SecretCaves.plan(self)
+	if secrets.is_empty():
+		return
+	for sc in secrets:
+		segments.append({a = sc.ta, b = sc.tb, r = SecretCaves.TUN_R, k = TUBE, h = 0.0, secret = true})
+		segments.append({a = sc.room_a, b = sc.room_b, r = SecretCaves.ROOM_R, k = TUBE, h = 0.0, secret = true})
+	_bake_shapes()
+
+
+## The shape of the cracked walls' plugs and ways at p (`s` = the cave's own shape).
+func _with_secrets(p: Vector3, s: float) -> float:
+	for sc in secrets:
+		var lo: Vector3 = sc.lo
+		var hi: Vector3 = sc.hi
+		if p.x >= lo.x and p.y >= lo.y and p.z >= lo.z and p.x <= hi.x and p.y <= hi.y and p.z <= hi.z:
+			s = SecretCaves.shape(sc, p, s)
+	return s
+
+
+## The cracked wall whose stone plug p is in (within `margin`), or -1.
+func secret_plug_at(p: Vector3, margin := 0.0) -> int:
+	for sc in secrets:
+		if SecretCaves.plug_dist(sc, p) < margin:
+			return int(sc.id)
+	return -1
+
+
+## Ore all round a hidden cave whose reward is ore (about half its wall blocks).
+func _secret_ore(p: Vector3i) -> bool:
+	var pf := Vector3(p)
+	for sc in secrets:
+		if sc.reward != "ore":
+			continue
+		var c: Vector3 = sc.room_c
+		if pf.distance_to(c) < SecretCaves.ROOM_R + SecretCaves.ROOM_HALF + 2.5 and _hash01(p + Vector3i(4111, 77, -913)) < 0.55:
+			return true
+	return false
 
 
 ## One biome's rooms and the tunnels that join them, in this cave's layout.
@@ -503,6 +562,9 @@ func is_reserved(p: Vector3, margin := 0.0) -> bool:
 			return true
 	for d in dungeons:
 		if DungeonMap.covers(d, p, margin):
+			return true
+	for sc in secrets:  # (F108: the cracked walls' faces and ways)
+		if SecretCaves.keeps(sc, p, margin):
 			return true
 	for k in shrine_keep:  # (layout 26, F1122: the carved rune shrines; the placement rule)
 		if _in_shrine(k, p, margin):
@@ -3999,6 +4061,11 @@ func material_at(p: Vector3i) -> int:
 		return pal.rock  # the room you wake in and its wall: all rock, so you see how breaking rock works (owner, Nov 18)
 	if in_start_plug(pf):
 		return Mat.DIRT
+	if not secrets.is_empty():
+		if secret_plug_at(pf, 0.6) >= 0:
+			return pal.rock  # (F108: the cracked wall is plain rock: 3 hits with a stone pickaxe)
+		if _secret_ore(p):
+			return pal.ore
 	if _is_ore(p):
 		return pal.ore
 	if _is_tin(p):
@@ -4027,6 +4094,8 @@ func _wall_rock(p: Vector3) -> int:
 func _sdf_with(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Array) -> float:
 	if made_layout >= 2:
 		var s2 := _sdf_with_v2(p, room_ids, seg_ids)
+		if not secrets.is_empty():
+			s2 = minf(_with_secrets(p, s2), _region_dist(p))
 		if not dungeons.is_empty():
 			s2 = minf(maxf(s2, _dungeon_sdf(p)), _region_dist(p))
 		return s2
@@ -4159,6 +4228,8 @@ func _seg_dist(p: Vector3, i: int) -> float:
 func _region_dist(p: Vector3) -> float:
 	var d := -1e9
 	for b in BIOMES:
+		if b.id == "fungal" and not has_zone2(made_layout):
+			continue  # (F1152: no jungle; past the slab is the world's edge)
 		var h: float = b.half
 		d = maxf(d, minf(minf(h - absf(p.x - b.cx), h - absf(p.z)), minf(p.y - Y_MIN, Y_MAX - p.y)))
 	for i in _gate_min.size():
@@ -4302,6 +4373,9 @@ func generate_block(buf: VoxelBuffer, origin: Vector3i) -> void:
 	var pal: Dictionary = Mat.PALETTES[mid]
 
 	var near_start := _start_overlaps(lo, hi)
+	var near_secret := false
+	for sc in secrets:
+		near_secret = near_secret or _overlaps(lo, hi, sc.lo, sc.hi)
 	var blocky := _style == BLOCKS
 	var in_dg := not dungeons.is_empty() and _overlaps_dungeon(lo, hi)
 	var trail_near := _trail_near_box(bmin, bmax)
@@ -4371,6 +4445,10 @@ func generate_block(buf: VoxelBuffer, origin: Vector3i) -> void:
 					m = p_rock  # the room you wake in: all rock (owner, Nov 18; the same rule as material_at)
 				elif near_start and in_start_plug(Vector3(pi)):
 					m = Mat.DIRT
+				elif near_secret and secret_plug_at(Vector3(pi), 0.6) >= 0:
+					m = p_rock  # (F108: the cracked wall: plain rock)
+				elif near_secret and _secret_ore(pi):
+					m = p_ore
 				elif _is_ore(pi):
 					m = p_ore
 				elif p_rock == Mat.STONE and _is_tin(pi):
