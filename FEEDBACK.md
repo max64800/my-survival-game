@@ -383,6 +383,16 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1169. Map: a header with the zone's number and name, and 12 question marks for dungeons and 12 for ruins that fill in as you discover them.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×*
 - [ ] **F1170. Map: the legend is too small (make it bigger and simpler); the player triangle points the wrong way; when flying, the view should help use the map.** *From: you (PC, Dec 5 play test, screenshots). Said: 1×*
 
+**Dec 7 polish check (Claude looked for unfinished parts; owner picked these):**
+- [ ] **F1178. The Forge Foreman's Rally Slam lands with no sound** (it asks for `snail_slam`, which has no sound file), **and the health/hunger dial sometimes fails to draw its liquid** (`vital_dial.gd:86`, 'triangulation failed' twice in the autopilot run). *From: Claude noticed (polish check, Dec 7); owner said yes. Said: 1×* 🛠 in progress (polish chat, Dec 7)
+- [ ] **F1179. Moss Tea (`waterskin_moss_tea`) has no picture:** it shows a coloured square with 'Mt'. *From: Claude noticed (polish check, Dec 7); owner said yes. Said: 1×* 🛠 in progress (polish chat, Dec 7)
+- [ ] **F1180. All 14 recipe scrolls use one picture** (the Lampwick scroll), so they look the same in the bag. *From: Claude noticed (polish check, Dec 7); owner said yes. Said: 1×* 🛠 in progress (polish chat, Dec 7)
+- [ ] **F1181. Dwarf death and parry have no move of their own:** death plays the knock-back move, then goes floppy; a parry only shakes the camera. *From: Claude noticed (polish check, Dec 7); owner said yes. Said: 1×* 🛠 in progress (polish chat, Dec 7)
+- [ ] **F1182. Snail, bat, beetles and spider have no skeleton moves:** walking is made by code, an attack is a squash, a hit is a jolt. Give them real attack/hurt moves (goes with F315 bat round 2). *From: Claude noticed (polish check, Dec 7); owner said yes. Said: 1×*
+- [ ] **F1183. Sergeant Halfhelm (dungeon 8 boss) is a copy of the Vault Captain:** give him his own shield bash and soldier look (`monsters.gd` 'step 2'; goes with F977). *From: Claude noticed (polish check, Dec 7); owner said yes. Said: 1×*
+- [ ] **F1184. Epic gems can never be socketed:** their slots need Steel gear and Steel doesn't exist. Add Steel, or let epic gems go in bronze gear. *From: Claude noticed (polish check, Dec 7); owner said yes. Said: 1×*
+- [ ] **F1185. Bigger ready-made blueprints** (the blueprint book's are 'simple for now', `blueprint_library.gd`). Later. *From: Claude noticed (polish check, Dec 7); owner said yes. Said: 1×*
+
 ## Done
 
 Fixed items live in `FEEDBACK-done.md` (moved there unchanged on Nov 16 to keep this file short). Before adding a new item, Grep BOTH files for a keyword: if it matches a fixed item, bump its Said count there, or if it came back, mark it 🔁 and add it to "Things that keep coming back" above.
