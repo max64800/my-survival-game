@@ -415,16 +415,18 @@ creature("hald_shade", 25.6, 52.8, 0.0, floor=D3)
 
 # Cave Spiders (owner: ghosts and spiders): many, most up in the dark corners near the ceiling (they drop on you), a
 # few on the floor. Not in the Keeper's fight, the chasm or the Air Shaft.
+# F1212 (owner, Dec 8: "a spider that was spawned above the dungeon and was yelling at me"): 4.0-4.6 m up in a 4 m room
+# put it on top of the stone ceiling, outside the dungeon. They start 0.8 m under the ceiling now and drop down.
 SPIDERS = [  # (x, z, floor, height over the floor)
 	(37.0, 55.0, 0.0, 3.0),                                    # 1 Barrow Door (low on its tall walls)
-	(36.6, 47.0, 0.0, 2.6), (43.4, 49.0, 0.0, 2.6),            # 2 Long Barrow's alcoves
-	(34.6, 41.4, 0.0, 4.6), (45.4, 30.6, 0.0, 4.6),            # 3 First Ring
-	(31.4, 32.6, 0.0, 4.0), (31.0, 39.4, 0.0, 0.25),           # 4 Smith's Barrow
-	(24.6, 20.6, 0.0, 4.0), (31.4, 20.6, 0.0, 4.0), (28.0, 21.0, 0.0, 0.25), (25.0, 26.4, 0.0, 0.25),  # 5 Hunter's
-	(56.6, 39.4, D2, 4.6), (67.4, 28.6, D2, 4.6),              # 7 Second Ring
-	(58.6, 51.4, D2, 4.0),                                     # 8 Twins
-	(42.6, 4.6, D2, 4.6), (53.4, 15.4, D2, 4.6), (47.0, 15.0, D2, 0.25),  # 12 Sunken Barrow
-	(34.6, 22.6, D3, 5.6), (45.4, 33.4, D3, 5.6), (35.4, 26.0, D3, 0.25), (42.0, 26.0, D3, 0.25),  # 15 Hall of Bones
+	(36.6, 47.0, 0.0, 2.2), (43.4, 49.0, 0.0, 2.2),            # 2 Long Barrow's alcoves
+	(34.6, 41.4, 0.0, 3.2), (45.4, 30.6, 0.0, 3.2),            # 3 First Ring
+	(31.4, 32.6, 0.0, 3.2), (31.0, 39.4, 0.0, 0.25),           # 4 Smith's Barrow
+	(24.6, 20.6, 0.0, 3.2), (31.4, 20.6, 0.0, 3.2), (28.0, 21.0, 0.0, 0.25), (25.0, 26.4, 0.0, 0.25),  # 5 Hunter's
+	(56.6, 39.4, D2, 3.2), (67.4, 28.6, D2, 3.2),              # 7 Second Ring
+	(58.6, 51.4, D2, 3.2),                                     # 8 Twins
+	(42.6, 4.6, D2, 3.2), (53.4, 15.4, D2, 3.2), (47.0, 15.0, D2, 0.25),  # 12 Sunken Barrow
+	(34.6, 22.6, D3, 5.0), (45.4, 33.4, D3, 5.0), (35.4, 26.0, D3, 0.25), (42.0, 26.0, D3, 0.25),  # 15 Hall of Bones
 	(18.6, 33.0, D3, 3.4), (21.4, 41.0, D3, 3.4),              # 17 Spear Gate (clear of the spear walls)
 	(37.4, 55.4, D3, 4.0),                                     # 21 King's Grave
 ]

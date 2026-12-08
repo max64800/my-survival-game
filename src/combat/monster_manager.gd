@@ -2616,12 +2616,21 @@ func smash_statues_in_reach(m: Monster, atk: Dictionary) -> int:
 
 
 ## F603: host — a monster's attack lands: break any smash/rubble furniture within its reach.
+## F1193 (owner, Dec 8: "the beetles can destroy in the boss room the box, the chair, the table"): a charge's reach is
+## its whole run (9-12 m), so every crate, stool and table up to 12 m ahead broke as it ended. A charge breaks no
+## furniture now (boulders, columns and stone bodies still burst on its way: charge_smash); a pounce or leap only
+## breaks what is right in front of it.
+const LUNGE_SMASH_REACH := 1.8
+
+
 func attack_smash_things(m: Monster, atk: Dictionary) -> void:
-	if DungeonBuild.instance == null or m.dungeon.is_empty():
+	if DungeonBuild.instance == null or m.dungeon.is_empty() or is_charge(atk):
 		return
 	var fwd := -Basis(Vector3.UP, m.model.rotation.y).z if m.model else Vector3.FORWARD
 	var all_round := String(atk.get("anim", "")).contains("Spin")
 	var reach := float(atk.get("reach", 2.0)) + 0.3
+	if atk.get("lunge", false):
+		reach = minf(reach, LUNGE_SMASH_REACH)
 	for id: int in DungeonBuild.instance.things.keys():
 		var th: Dictionary = DungeonBuild.instance.things[id]
 		if th.kind not in ["smash", "rubble"]:

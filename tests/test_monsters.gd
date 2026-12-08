@@ -1766,3 +1766,26 @@ func test_the_pick_whirl_hits_only_where_the_pick_passes() -> void:
 	check_eq(ps.vitals.health, 88.0, "the pick passes through you: 12 damage, at once")
 	check(mgr._incoming.is_empty(), "and only once")
 	_teardown()
+
+
+## F1192 (owner, Dec 8): "they would charge, get stunned, do 180 completely, and charge again without actually turning
+## around. They have to turn around." A charge used to snap the beetle round to face you in one frame; now a beetle
+## with its back to you walks round at its own turn speed first and only then charges.
+func test_beetle_turns_round_before_it_charges() -> void:
+	await _setup()
+	var m := _spawn("rock_beetle", Vector3(0, 0, -5))
+	var charge: Dictionary = Monsters.LIST.rock_beetle.attacks[1]
+	m.target_peer = 1
+	var to := (player.global_position - m.global_position) * Vector3(1, 0, 1)
+	var facing := atan2(-to.x, -to.z)
+	m.model.rotation.y = facing + PI  # its back to you, as after a charge that ran past
+	check(not m.charge_faces_target(charge, auth.monsters), "back to you: not ready to charge")
+	m._start_attack(charge, auth.monsters)
+	check(m.state != Monster.State.ATTACK, "so the charge doesn't start")
+	check(absf(angle_difference(m.model.rotation.y, facing + PI)) < 0.01, "and it didn't spin round in one go")
+	check(m.charge_faces_target(Monsters.LIST.rock_beetle.attacks[0], auth.monsters), "(a bite isn't held back)")
+	m.model.rotation.y = facing + 0.2
+	check(m.charge_faces_target(charge, auth.monsters), "facing you (within a little): it may charge")
+	m._start_attack(charge, auth.monsters)
+	check_eq(m.state, Monster.State.ATTACK, "and the charge starts")
+	_teardown()

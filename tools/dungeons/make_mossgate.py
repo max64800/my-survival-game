@@ -338,16 +338,15 @@ prop("cave/boulder_round.glb", 49.0, 0.0, 6.0, 30.0, scale=3.0, role="secret", l
 prop("dungeon/trap_crusher.glb", 57.2, 1.25, 5.0, 90.0, role="trap", label="Crushers (wake once you've crossed)")
 prop("dungeon/trap_crusher.glb", 57.2, 1.25, 7.0, 90.0, role="trap")
 
-# Pack Hall: hanging chains, an old cauldron and firewood; the pack leader (a bigger beetle) with beetles and spiders.
+# Pack Hall: hanging chains, an old cauldron and firewood; the pack leader (a bigger beetle) with a beetle.
 for x, z in [(60.0, 4.0), (68.0, 4.0), (60.0, 14.0), (68.0, 14.0)]:
 	prop("dungeon/chain_hanging.glb", x, 4.0, z, 0.0)
 prop("decor/furn_cauldron.glb", 70.0, 0.25, 16.6, 0.0)
 prop("decor/firewood_rack.glb", 57.4, 0.25, 16.4, 90.0)
 creature("great_rock_beetle", 64.5, 0.25, 9.0, 270.0)
-# (owner, Nov 20: "a bit too difficult": the leader, one beetle and three spiders)
+# (owner, Nov 20: "a bit too difficult": the leader, one beetle and three spiders; Dec 8, F1191: "remove the spiders
+# from the boss room": only the beetles now)
 creature("rock_beetle", 61.0, 0.25, 13.0, 270.0)
-for i, (x, z) in enumerate([(67.0, 13.5), (70.0, 9.0), (58.0, 9.5)]):
-	creature("cave_spider", x, 0.25, z, 270.0 + i * 30.0)
 
 # 14 Loot Room: the big chest, the recipe stand with its glowing scroll, coins, candles, banners.
 chest("chest_copper", 82.4, 10.0, 270.0, "Big loot chest (always)", True, "big")

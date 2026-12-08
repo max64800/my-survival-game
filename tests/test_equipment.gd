@@ -185,6 +185,33 @@ func test_weapon_put_on_from_the_bag_is_in_your_hands() -> void:
 	auth.queue_free()
 
 
+## F1199 (owner, Dec 8, screenshot): "I was holding a spear, selected a pickaxe, I'm still holding a spear, but the
+## toolbar says pickaxe". Picking the spear started its ring; picking the worn pickaxe before it was full let the
+## spear finish and jump into the hands. Now it still goes on, but the hands keep the pickaxe.
+func test_switching_slot_while_a_weapon_goes_on_keeps_the_new_pick() -> void:
+	var auth := GameAuthority.new()
+	tree.root.add_child(auth)
+	var ps := auth.add_player(1, null, false)
+	ps.inventory.slots[3] = {id = "spear_stone", count = 1}
+	ps.inventory.slots[4] = {id = "pickaxe_stone", count = 1}
+	ps.inventory.changed.emit()
+	auth.ask_select_slot(4)
+	auth.tick_equip(2.0)
+	check(ps.inventory.is_worn(4), "the pickaxe is on")
+	auth.ask_select_slot(3)  # the spear: its ring starts
+	check(not ps.equip_job.is_empty(), "the spear's ring is filling")
+	auth.tick_equip(0.1)
+	auth.ask_select_slot(4)  # back to the pickaxe before the ring is full
+	auth.tick_equip(2.0)
+	check(ps.inventory.is_worn(3), "the spear still went on")
+	check(not ps.weapon_drawn, "...but it isn't drawn")
+	check_eq(ps.selected_item(), "pickaxe_stone", "the hands hold the pickaxe the hotbar shows")
+	auth.ask_select_slot(3)
+	auth.tick_equip(2.0)
+	check_eq(ps.selected_item(), "spear_stone", "picking the spear again holds it")
+	auth.queue_free()
+
+
 ## F828 (owner, Nov 24): armour comes off with a ring too; several pieces fill their rings together; dragging into
 ## a gear slot fills the ring first. F829: swapping to a one-hand weapon keeps the shield on.
 func test_armour_off_ring_queue_and_drag() -> void:

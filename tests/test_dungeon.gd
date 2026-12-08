@@ -759,7 +759,7 @@ func test_the_dungeon_hooks_in_when_built_first() -> void:
 
 
 ## The pack came out and crushed the owner in the hallway: dungeon creatures stay in their room and keep out from
-## under the crushers; the Pack Hall is easier (the leader, one beetle, three spiders).
+## under the crushers; the Pack Hall is easier (the leader and one beetle: F1191 took the spiders out).
 func test_dungeon_creatures_stay_in_their_room() -> void:
 	var r := _rig()
 	if r.is_empty():
@@ -784,8 +784,42 @@ func test_dungeon_creatures_stay_in_their_room() -> void:
 		"inside its hall it still stops at the edge")
 	mon.free()
 	var pack: Array = DungeonBuild.load_plan("mossgate").creatures.filter(func(c): return float(c.pos[0]) > 56.0 and float(c.pos[0]) < 72.0 and float(c.pos[2]) < 18.0)
-	check_eq(pack.size(), 5, "five in the Pack Hall")
-	check_eq(pack.filter(func(c): return c.kind == "cave_spider").size(), 3, "three of them spiders")
+	check_eq(pack.size(), 2, "two in the Pack Hall: the leader and one beetle")
+	check_eq(pack.filter(func(c): return c.kind == "cave_spider").size(), 0, "no spiders in the boss room (owner F1191, Dec 8)")
+	r.root.free()
+
+
+## F1193 (owner, Dec 8): "the beetles can destroy in the boss room the box, the chair, the table". A charge's reach is
+## its whole run, so every crate, stool and table up to 12 m ahead broke when it ended. A charge breaks no furniture
+## now; a bite still breaks what is right in front of it.
+func test_a_charge_breaks_no_furniture() -> void:
+	var r := _rig()
+	if r.is_empty():
+		return
+	var db: DungeonBuild = r.db
+	var was := DungeonBuild.instance
+	DungeonBuild.instance = db
+	var id := _kind(db, "smash")
+	check(id >= 0, "there is furniture to smash")
+	var mon := Monster.new()
+	mon.dungeon = r.d
+	mon.data = Monsters.LIST.rock_beetle
+	r.root.add_child(mon)
+	var centre: Vector3 = db.things[id].centre
+	mon.global_position = centre + Vector3(0, 0, 1.2)  # (it faces -Z: the thing is right in front)
+	var mgr := MonsterManager.new()
+	var charge: Dictionary = Monsters.LIST.great_rock_beetle.attacks[1]
+	check(MonsterManager.is_charge(charge), "the leader's Charge is a charge")
+	mgr.attack_smash_things(mon, charge)
+	check(not db._hits.has(id), "a charge ending right at a crate doesn't hit it")
+	mon.global_position = centre + Vector3(0, 0, 8.0)
+	mgr.attack_smash_things(mon, charge)
+	check(not db._hits.has(id), "nor one 8 m away")
+	mon.global_position = centre + Vector3(0, 0, 1.2)
+	mgr.attack_smash_things(mon, Monsters.LIST.rock_beetle.attacks[0])
+	check(db._hits.has(id), "a bite right at it still hits it")
+	mgr.free()
+	DungeonBuild.instance = was
 	r.root.free()
 
 

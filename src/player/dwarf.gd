@@ -324,6 +324,26 @@ func _fly(delta: float) -> void:
 	model.rotation.y = lerp_angle(model.rotation.y, want, minf(1.0, delta * 10.0))
 
 
+## F1211 (owner, Dec 8, Quiet Graves: "I want to be able to dodge through the ghosts"): while you roll, ghosts don't
+## block you (other creatures still do); they are solid again once the roll ends.
+var _ghosts_passed: Array = []
+func _roll_through_ghosts(rolling: bool) -> void:
+	if not rolling:
+		for g in _ghosts_passed:
+			if is_instance_valid(g):
+				remove_collision_exception_with(g)
+		_ghosts_passed.clear()
+		return
+	var auth := GameAuthority.instance
+	if auth == null or auth.monsters == null:
+		return
+	for m in auth.monsters.monsters.values():
+		var mon := m as Monster
+		if mon != null and mon.data.get("ghost", false) and not mon in _ghosts_passed 				and mon.global_position.distance_to(global_position) < 8.0:
+			add_collision_exception_with(mon)
+			_ghosts_passed.append(mon)
+
+
 func _physics_process(delta: float) -> void:
 	if dev_fly and is_local:
 		_fly(delta)
@@ -450,6 +470,7 @@ func _physics_process(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, target.z, a * maxf(speed, WALK_SPEED) * delta)  # slow to a stop, F234)
 	if not dev_fly:  # a Shiftstep blink passes through monsters (F1184), then they're solid again
 		collision_mask = (collision_mask & ~Monster.MONSTER_LAYER) if fight and fight.blinking() else (collision_mask | Monster.MONSTER_LAYER)
+		_roll_through_ghosts(fight != null and fight.dodging())
 	if fight and fight.dodging() and held_left <= 0.0:
 		var dv := fight.dodge_velocity()
 		velocity.x = dv.x

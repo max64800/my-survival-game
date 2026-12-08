@@ -114,6 +114,39 @@ func test_creatures_stand_in_their_rooms() -> void:
 		check(room != "" and not room in d.map.deadly, "a %s stands in a room (%s)" % [c.kind, room])
 
 
+## F1212 (owner, Dec 8: "a spider that was spawned above the dungeon and was yelling at me"): no creature starts on top of
+## (or inside) a stone ceiling: it starts at least 0.5 m under any ceiling slab over its spot.
+func test_no_creature_starts_above_a_ceiling() -> void:
+	var plan := DungeonBuild.load_plan("barrows")
+	for c in plan.creatures:
+		var y := float(c.pos[1])
+		for p in plan.pieces:
+			if String(p.id) != "floor" or absf(float(p.pos[0]) - float(c.pos[0])) > 1.0 or absf(float(p.pos[2]) - float(c.pos[2])) > 1.0:
+				continue
+			var py := float(p.pos[1])
+			if py > float(c.floor) + 0.5:
+				check(y < py - 0.5, "a %s at %s starts under the ceiling at %.1f m" % [c.kind, c.pos, py])
+
+
+## F1213 (owner, Dec 8: "one of the balls stopped moving, and it just hangs in the air in the middle"): a shot boulder
+## lands on the floor and its loose chain flops over (it fell 0.2 m and its stiff chain stood straight up).
+func test_a_shot_boulder_lands_and_its_chain_flops_over() -> void:
+	var mt := MineTraps.new()
+	for model in ["dungeon/trap_swing_boulder.glb", "dungeon/trap_swing_boulder_big.glb"]:
+		var sw: Dictionary = MineTraps.SWINGS[model]
+		var swing := Node3D.new()
+		var th := {swing = swing, swing_rest = Transform3D.IDENTITY, sw = sw}
+		var r := float(sw.ball.y) - 0.45  # its stone's radius (its bottom sits 0.45 m up at rest)
+		mt._swing_pose(th, 0.0, float(sw.drop))
+		check(absf((swing.transform * (sw.ball as Vector3)).y - r) < 0.02, "%s: dropped, it rests on the floor" % model)
+		mt._flop_pose(th, 1.0)
+		check(absf((swing.transform * (sw.ball as Vector3)).y - r) < 0.02, "%s: still on the floor after its chain flops" % model)
+		var top := swing.transform * ((sw.pivot as Vector3) + Vector3.DOWN * 0.25)
+		check(top.y < 0.3 and top.y > -0.3, "%s: the chain's loose end lies on the floor (%.2f m)" % [model, top.y])
+		swing.free()
+	mt.free()
+
+
 func test_only_the_chasm_kills() -> void:
 	var d := _barrows(_test_world())
 	for safe in ["barrow_door", "first_ring", "second_ring", "shrine", "hall_of_bones", "kings_barrow", "kings_grave"]:

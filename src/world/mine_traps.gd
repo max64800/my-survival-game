@@ -73,7 +73,10 @@ const SWING_DAMAGE := 28.0
 ## hit it leaves you alone this long (time to get up and step away).
 const SWING_SPARE := 6.0
 const SWING_DAZE := 2.0       ## a creature it hits is thrown back and dazed this long (no damage: owner, Nov 20)
-const SWING_DROP := 0.2       ## how far the shot boulder falls (onto the planks)
+## How far the shot boulder falls: right down onto the floor (its bottom sits 0.45 m up at rest, big one too). F1213
+## (owner, Dec 8, Quiet Graves: "one of the balls stopped moving, and it just hangs in the air in the middle"): it fell
+## 0.2 m and its stiff chain stayed straight up, so it looked frozen in mid-air. Now it lands and its chain flops over.
+const SWING_DROP := 0.45
 const JAWS_REACH := 0.6  ## (owner, Dec 1, F1010: "I barely stepped on them": was 0.33)
 const JAWS_DAMAGE := 25.0     ## owner, Nov 20 (trap_bear_jaws.md)
 const JAWS_HOLD := 3.5
@@ -859,6 +862,21 @@ func _swing_pose(th: Dictionary, deg: float, drop := 0.0) -> void:
 	(th.swing as Node3D).transform = Transform3D(r * rest.basis, pivot + r * (rest.origin - pivot) + Vector3.DOWN * drop)
 
 
+## F1213: the fallen boulder (lying on the floor) with its loose chain tipped `f` of the way over, round the stone
+## (`f` -1 or 1: which way), till its loose end lies on the floor.
+func _flop_pose(th: Dictionary, f: float) -> void:
+	if th.get("swing") == null:
+		return
+	var sw: Dictionary = th.get("sw", SWINGS["dungeon/trap_swing_boulder.glb"])
+	var c: Vector3 = (sw.ball as Vector3) + Vector3.DOWN * float(sw.drop)  # the stone's middle, lying on the floor
+	var chain := float((sw.pivot as Vector3).y) - 0.225 - float((sw.ball as Vector3).y)  # stone's middle to the chain's top
+	var tip := acos(clampf(-c.y / chain, -1.0, 1.0))  # tipped this far, the chain's top end touches the floor
+	var r := Basis(Vector3.RIGHT, tip * f)
+	var rest: Transform3D = th.swing_rest
+	var lying := Transform3D(rest.basis, rest.origin + Vector3.DOWN * float(sw.drop))
+	(th.swing as Node3D).transform = Transform3D(r * lying.basis, c + r * (lying.origin - c))
+
+
 ## Where the boulder's (anvil's, blade's) middle is at `deg`, in the world.
 func ball_at(th: Dictionary, deg: float) -> Vector3:
 	var sw: Dictionary = th.get("sw", SWINGS["dungeon/trap_swing_boulder.glb"])
@@ -922,11 +940,17 @@ func _drop_swing(th: Dictionary, now: float) -> void:
 	var sw: Dictionary = th.get("sw", SWINGS["dungeon/trap_swing_boulder.glb"])
 	var drop := float(sw.drop)
 	var from := swing_angle_of(th, Time.get_unix_time_from_system())
+	var stone: bool = sw.get("stone", false)
+	var side := -1.0 if from < 0.0 else 1.0  # (the chain flops the way it was swinging)
 	if now >= 1.0:
 		_swing_pose(th, 0.0, drop)
+		if stone:
+			_flop_pose(th, side)
 		return
 	var tw := db.create_tween()
 	tw.tween_method(func(f: float) -> void: _swing_pose(th, from * (1.0 - f), drop * f * f), 0.0, 1.0, 0.35)
+	if stone:  # F1213: then its loose chain topples over onto the floor
+		tw.tween_method(func(f: float) -> void: _flop_pose(th, side * f * f), 0.0, 1.0, 0.45)
 	tw.tween_callback(func() -> void:
 		var at := ball_at(th, 0.0) + Vector3.DOWN * drop
 		if sw.get("stone", false):

@@ -755,7 +755,7 @@ func think(delta: float, mgr: Node) -> void:
 			var atk :=_pick_attack(dist, mgr) if to.y < 1.3 and (is_on_floor() or to.y < 0.4) else {}
 			if not atk.is_empty() and data.get("ghost", false) and not Ghost.clear_to(self, target.global_position):
 				atk = {}  # owner, Nov 25: "he is trying to hit me through the tomb": no swing through stone; it walks round
-			if not atk.is_empty():
+			if not atk.is_empty() and charge_faces_target(atk, mgr):  # (F1192: turned away, it walks round first)
 				_start_attack(atk, mgr)
 				return
 			if rig != null and rig._busy_kind == "rise" and rig._busy > 0.0:
@@ -1144,6 +1144,8 @@ func _start_attack(atk: Dictionary, mgr: Node) -> void:
 		if String(atk.get("parry", "")) in ["shield", "none"]:
 			clear_red()  # F680: abort clears red so the outline doesn't hang with no attack
 		return  # never attack while on the floor or still getting up
+	if not charge_faces_target(atk, mgr):
+		return  # F1192: turn round first (CHASE turns it at its own turn speed), then charge
 	if atk.has("rest"):
 		_rest_until[atk.name] = _clock + float(atk.rest)
 	if atk.has("quiet_after"):
@@ -1151,7 +1153,9 @@ func _start_attack(atk: Dictionary, mgr: Node) -> void:
 		for o: Dictionary in attack_options():
 			if o.name != atk.name:
 				_rest_until[o.name] = maxf(float(_rest_until.get(o.name, 0.0)), _clock + float(atk.tell) + float(atk.quiet_after))
-	# F602: snap to face the player before the wind-up so a straight charge never starts half-turned.
+	# F602: a straight charge never starts half-turned. It used to snap round to face you here, so a beetle with its
+	# back to you spun 180 degrees in one frame and charged at once (owner F1192, Dec 8: "they have to turn around").
+	# Now it only starts once it already faces you (charge_faces_target); this last small snap lines it up exactly.
 	if atk.get("lunge", false) and data.get("straight_charge", false) and target_peer != 0:
 		var tgt: Node3D = mgr.player_node(target_peer)
 		if tgt != null:
@@ -1168,6 +1172,20 @@ func _start_attack(atk: Dictionary, mgr: Node) -> void:
 	mgr.send_tell(self, atk)
 	if atk.has("raise_miners"):
 		mgr.start_raise(self, atk)
+
+
+## F1192: may this attack start with the way it faces now? A straight charge (the beetles) only starts once it faces
+## you (within CHARGE_AIM, the same 25 degrees charge_line aims within); turned away (just after its last charge or its daze), it walks round first at its own turn speed.
+func charge_faces_target(atk: Dictionary, mgr: Node) -> bool:
+	if not (atk.get("lunge", false) and data.get("straight_charge", false)) or target_peer == 0 or mgr == null:
+		return true
+	var tgt: Node3D = mgr.player_node(target_peer)
+	if tgt == null or model == null:
+		return true
+	var to_tgt: Vector3 = (tgt.global_position - global_position) * Vector3(1, 0, 1)
+	if to_tgt.length() < 0.1:
+		return true
+	return absf(angle_difference(model.rotation.y, atan2(-to_tgt.x, -to_tgt.z))) <= CHARGE_AIM
 
 
 ## Is there a drop deeper than MAX_DROP just ahead (a hole it couldn't climb back out of)?
@@ -2114,6 +2132,10 @@ func _process(delta: float) -> void:
 			# computer knows the stun (set_hp), so everyone sees the same; the host's think does the same for itself.
 			if rig.dazed:
 				rig.undaze()
+			if stun.is_stunned() and is_alive() and not rig.knocked_down and _kd_looks <= -0.5:
+				rig.knock_down()
+			elif not stun.is_stunned() and rig.knocked_down and _kd_daze <= 0.0 and _kd_looks <= 0.0 and is_alive():
+				rig.get_up()
 		rig.step(delta, _speed, float(data.run), _awake_looks(), _stop > 0.0)
 		_stop = maxf(0.0, _stop - delta)
 		if rig.ap and _looks_every > 1:
@@ -2132,10 +2154,6 @@ func _process(delta: float) -> void:
 	_daze_stars()
 	if data.get("flies", false) and not model.get_meta("roosting", false):
 		# A flyer tips its nose down as it dives and up as it climbs (F460).
-			if stun.is_stunned() and is_alive() and not rig.knocked_down and _kd_looks <= -0.5:
-				rig.knock_down()
-			elif not stun.is_stunned() and rig.knocked_down and _kd_daze <= 0.0 and _kd_looks <= 0.0 and is_alive():
-				rig.get_up()
 		_vy = lerpf(_vy, _rise / maxf(delta, 0.001), minf(1.0, delta * 10.0))
 		model.rotation.x += clampf(atan2(_vy, maxf(_speed, 1.0)), -0.8, 0.6) * 0.8
 	if _trail_left > 0.0 or not _trail_pts.is_empty():

@@ -20899,7 +20899,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 36.6,
-2.6,
+2.2,
 47.0
 ],
 "yaw":97.0,
@@ -20911,7 +20911,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 43.4,
-2.6,
+2.2,
 49.0
 ],
 "yaw":194.0,
@@ -20923,7 +20923,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 34.6,
-4.6,
+3.2,
 41.4
 ],
 "yaw":291.0,
@@ -20935,7 +20935,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 45.4,
-4.6,
+3.2,
 30.6
 ],
 "yaw":28.0,
@@ -20947,7 +20947,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 31.4,
-4.0,
+3.2,
 32.6
 ],
 "yaw":125.0,
@@ -20971,7 +20971,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 24.6,
-4.0,
+3.2,
 20.6
 ],
 "yaw":319.0,
@@ -20983,7 +20983,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 31.4,
-4.0,
+3.2,
 20.6
 ],
 "yaw":56.0,
@@ -21019,7 +21019,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 56.6,
--3.4,
+-4.8,
 39.4
 ],
 "yaw":347.0,
@@ -21031,7 +21031,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 67.4,
--3.4,
+-4.8,
 28.6
 ],
 "yaw":84.0,
@@ -21043,7 +21043,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 58.6,
--4.0,
+-4.8,
 51.4
 ],
 "yaw":181.0,
@@ -21055,7 +21055,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 42.6,
--3.4,
+-4.8,
 4.6
 ],
 "yaw":278.0,
@@ -21067,7 +21067,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 53.4,
--3.4,
+-4.8,
 15.4
 ],
 "yaw":15.0,
@@ -21091,7 +21091,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 34.6,
--10.4,
+-11.0,
 22.6
 ],
 "yaw":209.0,
@@ -21103,7 +21103,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 45.4,
--10.4,
+-11.0,
 33.4
 ],
 "yaw":306.0,

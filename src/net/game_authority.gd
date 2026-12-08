@@ -1817,7 +1817,7 @@ func ask_equip(index: int) -> void:
 	if secs <= 0.0:
 		_send_equip(index, id)
 		return
-	_queue_equip(me, {index = index, id = id, left = secs, total = secs})
+	_queue_equip(me, {index = index, id = id, left = secs, total = secs, sel = me.selected_slot})
 
 
 ## Dragging into or out of a gear slot (F828: it used to skip the ring). Swaps a and b once the ring is full.
@@ -1874,7 +1874,9 @@ func tick_equip(delta: float) -> void:
 		if job.has("to"):
 			ask_swap(job.index, job.to)
 		else:
-			_send_equip(job.index, job.id)
+			# F1199: picked another hotbar slot while its ring filled (spear, then the pickaxe): it still goes on, but
+			# stays off your hands; the spear used to jump into them while the hotbar showed the pickaxe.
+			_send_equip(job.index, job.id, me.selected_slot == int(job.get("sel", me.selected_slot)))
 
 
 ## A hit (or anything else) stops it and everything waiting; nothing changes.
@@ -1885,24 +1887,24 @@ func cancel_equip() -> void:
 		me.equip_queue.clear()
 
 
-func _send_equip(index: int, id: String) -> void:
+func _send_equip(index: int, id: String, draw: bool = true) -> void:
 	var me := get_player(local_peer_id())
-	if me and not me.inventory.is_worn(index) and Inventory.equip_slot_for(id) in ["weapon", "shield"]:
+	if draw and me and not me.inventory.is_worn(index) and Inventory.equip_slot_for(id) in ["weapon", "shield"]:
 		me.weapon_drawn = true  # F959: show it in your hands right away (the host does the same in request_equip)
 	if is_host():
-		request_equip(local_peer_id(), index, id)
+		request_equip(local_peer_id(), index, id, draw)
 	else:
-		_rpc_equip.rpc_id(1, index, id)
+		_rpc_equip.rpc_id(1, index, id, draw)
 
 
 @rpc("any_peer", "reliable")
-func _rpc_equip(index: int, id: String) -> void:
+func _rpc_equip(index: int, id: String, draw: bool = true) -> void:
 	if is_host():
-		request_equip(multiplayer.get_remote_sender_id(), index, id)
+		request_equip(multiplayer.get_remote_sender_id(), index, id, draw)
 
 
 ## Host: put on / take off what's in `index`, if it's still the item the player meant. Returns "" or why not.
-func request_equip(peer_id: int, index: int, id: String) -> String:
+func request_equip(peer_id: int, index: int, id: String, draw: bool = true) -> String:
 	var ps := get_player(peer_id)
 	if ps == null:
 		return "?"
@@ -1911,7 +1913,7 @@ func request_equip(peer_id: int, index: int, id: String) -> String:
 	var why := ps.inventory.equip_problem(index)
 	if why == "" and not ps.inventory.toggle_equip(index):
 		why = "?"
-	if why == "" and ps.inventory.is_worn(index) and Inventory.equip_slot_for(id) in ["weapon", "shield"]:
+	if draw and why == "" and ps.inventory.is_worn(index) and Inventory.equip_slot_for(id) in ["weapon", "shield"]:
 		ps.weapon_drawn = true  # F959 (owner, Nov 28): a weapon you just put on goes straight into your hands
 	if why != "" and peer_id == local_peer_id():
 		hud_message.emit(why)
