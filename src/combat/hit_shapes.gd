@@ -513,14 +513,39 @@ static func touch(a: Part, b: Part) -> bool:
 
 
 ## Does any of `hits` (this one's hit shapes, by name) touch any hurt bubble of `other`?
-func touches(hits: Array, other: HitShapes) -> bool:
+## `reach_down` (m, F1227): a tall creature's spin sweeps over a short dwarf's head; it still lands when the weapon
+## passes up to this far above a hurt bubble (judged as if the bubble stood that much higher, in small steps).
+func touches(hits: Array, other: HitShapes, reach_down := 0.0) -> bool:
 	for p in parts:
 		if p.hurt or not p.name in hits:
 			continue
 		for q in other.parts:
-			if q.hurt and touch(p, q):
+			if not q.hurt:
+				continue
+			if touch(p, q):
 				return true
+			var lift := 0.2
+			while lift <= reach_down + 0.001:
+				if touch_lifted(p, q, lift):
+					return true
+				lift += 0.2
 	return false
+
+
+## touch(), with hurt bubble `b` (a capsule or ball) judged `lift` metres higher than it is.
+static func touch_lifted(a: Part, b: Part, lift: float) -> bool:
+	if not (is_instance_valid(a.area) and is_instance_valid(b.area)) or a.shape.shape == null or b.shape.shape == null:
+		return false
+	var sb := _seg(b)
+	if sb.is_empty():
+		return false
+	var up := Vector3(0.0, lift, 0.0)
+	var lifted := [(sb[0] as Vector3) + up, (sb[1] as Vector3) + up, sb[2]]
+	var sa := _seg(a)
+	if sa.is_empty():
+		return _seg_box(lifted, a)
+	var c := Geometry3D.get_closest_points_between_segments(sa[0], sa[1], lifted[0], lifted[1])
+	return c[0].distance_to(c[1]) <= float(sa[2]) + float(lifted[2])
 
 
 ## A capsule or ball as [end A, end B, radius] in the world ([] = a box).

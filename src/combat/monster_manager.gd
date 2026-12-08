@@ -1370,7 +1370,13 @@ func weapon_touches(m: Monster, dwarf: Node3D) -> bool:
 		return false
 	m.hit_shapes.sync()
 	mine.sync()
-	return m.hit_shapes.touches(SWEEP_PARTS, mine)
+	return m.hit_shapes.touches(SWEEP_PARTS, mine, spin_reach_down(m))
+
+
+## F1227 (owner, Dec 8, Sergeant Halfhelm: "his spin doesn't hurt me, I think I'm too short"): a tall creature's spin
+## swings at its own chest height, over a dwarf's head. It reaches down by how much taller than 1.4 m it is (at most 1 m).
+static func spin_reach_down(m: Monster) -> float:
+	return clampf(float(m.data.get("height", 1.45)) - 1.4, 0.0, 1.0) if m else 0.0
 
 
 # ================================================================== spore clouds

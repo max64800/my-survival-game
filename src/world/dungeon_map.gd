@@ -413,8 +413,9 @@ const SHIELDBEARERS := {
 		["kitchen_door", 52, 30, 54, 34, 0, 3.5],
 		["kitchens", 54, 28, 62, 36, 0, 4.5],              # 5 the loose stone (a buried chest)
 		["row_door", 36, 30, 40, 34, 0, 3.5],
-		["barracks_row", 24, 30, 36, 34, 0, 4],            # 6 spears stab out of the walls
-		["bunk_door", 28, 34, 32, 36, 0, 3.5],
+		["barracks_row", 24, 30, 34, 32, 0, 4],            # 6 spears stab out of the walls (F1221: 2 m narrow, spears both sides)
+		["row_end", 34, 30, 36, 34, 0, 4],                 #    its east end, as wide as the row door
+		["bunk_door", 28, 32, 32, 36, 0, 3.5],
 		["bunk_rooms", 26, 36, 34, 44, 0, 4.5],            # 7 Bone Rots in the bunks; the cracked west wall
 		["deserters_stash", 22, 38, 26, 42, 0, 3],         # 8 behind the cracked wall
 		["yard_door", 28, 26, 32, 30, 0, 3.5],
@@ -444,7 +445,8 @@ const SHIELDBEARERS := {
 		["sergeants_quarters", 32, 0, 40, 8, CELLAR, 5],   # 14 the bodyguard and his pack; the portcullis drops behind you
 		["infirmary_door", 30, 2, 32, 6, CELLAR, 3.5],
 		["infirmary", 22, 0, 30, 8, CELLAR, 4.5],          # 15 the healing basin
-		["back_foot", 18, 4, 22, 8, CELLAR, 12],           # 16 the Back Stair: 8 m up in four steps, north to south
+		["back_foot", 18, 2, 22, 8, CELLAR, 12],           # 16 the Back Stair: 8 m up in four steps, north to south (F1226: its foot
+		                                                   #    opens into the Infirmary at floor level, z 2-6)
 		["back_c", 18, 8, 22, 10, -6, 10],
 		["back_b", 18, 10, 22, 12, -4, 8],
 		["back_a", 18, 12, 22, 14, -2, 6],

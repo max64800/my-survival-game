@@ -1,6 +1,6 @@
 extends TestCase
 ## F594 step 2 (feel every hit, docs/design/HIT-FEEL-PLAN.md): every hit rocks the enemy back a small step, the combo
-## finisher shoves it harder with a longer freeze, a nearly full stun meter shows as sway + small stars, and a stunned
+## finisher shoves it harder with a longer freeze, a nearly full stun meter shows as sway + sweat drops (F1228), and a stunned
 ## skeleton falls down for the whole stun, then gets up (F1205; it stood dazed before). Real cave, like test_bell_strike.
 
 var world: World
@@ -84,7 +84,7 @@ func test_a_real_finisher_pushes_harder_than_a_normal_hit() -> void:
 	_teardown()
 
 
-func test_a_nearly_full_meter_sways_with_small_stars() -> void:
+func test_a_nearly_full_meter_sways_and_sweats() -> void:
 	await _setup()
 	var m := _spawn("cave_spider") if Monsters.LIST.has("cave_spider") else _spawn("lost_miner")
 	m.stun.value = m.stun.max_value * 0.5
@@ -92,12 +92,13 @@ func test_a_nearly_full_meter_sways_with_small_stars() -> void:
 	m.stun.value = m.stun.max_value * 0.75
 	check(m.wobbly(), "75% full: wobbly")
 	await _frames(8)
-	check(m._stars != null and m._stars.visible, "small stars show")
-	check(m._stars.scale.x < 0.9, "the stars are smaller than a real stun's")
+	check(m._sweat != null and m._sweat.visible, "sweat drops show (F1228)")
+	check(m._stars == null or not m._stars.visible, "no stars yet: stars mean a real stun (F1228)")
 	m.stun.add(m.stun.max_value)
 	check(m.stun.is_stunned() and not m.wobbly(), "stunned is not wobbly")
 	await _frames(8)
-	check_eq(m._stars.scale.x, 1.0, "a stun shows the full-size stars")
+	check(m._stars != null and m._stars.visible, "a stun shows the stars")
+	check(not m._sweat.visible, "the sweat stops once it is stunned")
 	_teardown()
 
 

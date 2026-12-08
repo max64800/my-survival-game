@@ -26,7 +26,8 @@ rng = random.Random(8021)
 
 NOT_ROOMS = {"chasm", "practice_spikes"}   # spaces that are no floor cells of their own (you fall into them)
 GROUP = {"cellar_a": "cellar_stair", "cellar_b": "cellar_stair", "cellar_c": "cellar_stair", "cellar_foot": "cellar_stair",
-	"back_a": "back_stair", "back_b": "back_stair", "back_c": "back_stair", "back_foot": "back_stair"}
+	"back_a": "back_stair", "back_b": "back_stair", "back_c": "back_stair", "back_foot": "back_stair",
+	"row_end": "barracks_row"}
 NATURAL = {"cellar_stair", "back_stair"}   # rock overhead (no stone ceiling): the stairs
 # The stairs: cell (x, z, level) -> (its bottom, rot). A straight stair piece climbs 2 m over its 2 m cell, from its
 # front (+z at rot 0) to its back; rot 1 turns the front to +x, 2 to -z, 3 to -x.
@@ -181,6 +182,12 @@ for (x, z, lvl), g in cells.items():
 			line, along, rot = (z if side == "n" else z + 2), x + 1.0, 0
 		if other == g:
 			continue
+		if other is not None and nkey[2] == lvl and ((x, z, lvl) in STAIRS) != (nkey in STAIRS):
+			# A stair's side next to a flat room of its own level (F1225/F1226: the Back Stair's last step beside the
+			# Infirmary): a plain wall, built once from the stair's side. The doorway sits beside it, on flat floor.
+			if (x, z, lvl) in STAIRS:
+				rock_edges.append((g, side, line, along, rot, (x, z, lvl)))
+			continue
 		if other is None:
 			if g == "entry" and side == "s":
 				continue  # the cave
@@ -210,9 +217,16 @@ def wall_piece(x, y, z, rot, yaw, top_row):
 
 
 # The dart wall: the Drill Cellar's west wall at z 12-14 (a tripwire runs east across the room from its hole): a crossbow
-# in a guard slot. The spear walls: one on each side of Barracks Row's east end, out of step (go when they pull back).
+# in a guard slot. The spear walls: below.
 DART = {("drill_cellar", "w", 46, 13.0)}
-SPEARS = {("barracks_row", "n", 30, 35.0): 0.0, ("barracks_row", "s", 34, 33.0): 1.0}
+# F1221 (owner, Dec 8: "1 wide, a lot more spikes"): Barracks Row is 2 m narrow, a spear wall on every stretch of both
+# sides. Across from each other they stab out of step, and down the row each pair is a little later: walk in the gaps.
+# (phase = seconds into MineTraps.SPEAR_CYCLE, 2.6 s: the south wall half a cycle after the north one.)
+SPEARS = {}
+for _i, (_a, _s) in enumerate(((35.0, 34), (33.0, 32), (27.0, 32), (25.0, 32))):
+	SPEARS[("barracks_row", "n", 30, _a)] = round(0.4 * _i, 2)
+	SPEARS[("barracks_row", "s", _s, _a)] = round(0.4 * _i + 1.3, 2)
+SPEARS[("barracks_row", "w", 24, 31.0)] = 1.6   # (and one at the dead end, facing you down the row)
 torch_every = {}
 for g, side, line, along, rot, key in rock_edges:
 	x, z = wall_pos(rot, line, along)
@@ -319,13 +333,15 @@ G = D + 0.25
 for x, z, yaw in [(42.6, 45.0, 90.0), (49.6, 49.0, 200.0), (49.0, 42.4, 300.0)]:
 	creature("lost_miner", x, z, yaw)
 
-# 3 Sentry Walk: two guards, a chest at its far end.
-for x, z, yaw in [(56.0, 49.4, 180.0), (55.4, 42.0, 20.0)]:
+# F1220 (owner, Dec 8: "we need a lot more of them"): Bone Rots in nearly every room, packs of them in the big ones.
+# 3 Sentry Walk: four guards, a chest at its far end.
+for x, z, yaw in [(56.0, 49.4, 180.0), (55.4, 42.0, 20.0), (57.0, 45.6, 250.0), (56.6, 40.8, 330.0)]:
 	creature("tunnel_rat", x, z, yaw)
 chest("chest_small", 57.0, 51.0, 270.0, "Sentry's chest")
 
 # 4 Mess Hall: Bone Rots at the tables, a chest by the wall.
-for x, z, yaw in [(42.6, 33.0, 90.0), (49.4, 28.6, 250.0), (46.0, 35.4, 160.0)]:
+for x, z, yaw in [(42.6, 33.0, 90.0), (49.4, 28.6, 250.0), (46.0, 35.4, 160.0), (41.2, 29.8, 90.0), (45.0, 27.4, 10.0),
+		(50.8, 34.0, 270.0), (48.4, 36.8, 180.0), (44.4, 31.2, 120.0)]:
 	creature("tunnel_rat", x, z, yaw)
 chest("chest_small", 41.0, 27.0, 90.0, "Mess chest")
 
@@ -333,12 +349,14 @@ chest("chest_small", 41.0, 27.0, 90.0, "Mess chest")
 chest("chest_small", 61.0, 33.0, 270.0, "Buried chest (under the loose stone)", True, "buried")
 
 # 7 Bunk Rooms: Bone Rots in the bunks; 8 what a deserter hid behind the cracked wall.
-for x, z, yaw in [(28.0, 42.0, 120.0), (32.4, 38.6, 300.0)]:
+for x, z, yaw in [(28.0, 42.0, 120.0), (32.4, 38.6, 300.0), (27.4, 37.4, 45.0), (33.0, 42.6, 250.0), (30.2, 40.4, 200.0),
+		(27.0, 40.0, 90.0)]:
 	creature("tunnel_rat", x, z, yaw)
 chest("chest_small", 23.0, 40.0, 90.0, "The deserter's stash (always)", True, "vault")
 
 # 9 Training Yard: Bone Rots drilling; bear jaws in the sand (a rusty glint: step round them).
-for x, z, yaw in [(26.6, 18.0, 60.0), (33.4, 23.0, 250.0)]:
+for x, z, yaw in [(26.6, 18.0, 60.0), (33.4, 23.0, 250.0), (33.0, 15.0, 300.0), (25.4, 15.2, 30.0), (30.0, 25.0, 180.0),
+		(34.6, 20.4, 270.0), (28.2, 14.8, 10.0)]:
 	creature("tunnel_rat", x, z, yaw)
 prop("dungeon/trap_bear_jaws.glb", 29.4, F - 0.01, 21.6, 40.0, role="trap", label="Bear jaws (a rusty glint in the sand)")
 prop("dungeon/trap_bear_jaws.glb", 31.6, F - 0.01, 17.6, 160.0, role="trap")
@@ -355,7 +373,10 @@ for x in range(int(CHASM[1]), int(CHASM[3]), 2):
 	for z in range(int(CHASM[2]), int(CHASM[4]), 2):
 		prop("dungeon/trap_spikes.glb", x + 1.0, CHASM[5], z + 1.0, rng.choice([0, 90, 180, 270]), role="trap",
 			label="The chasm (falling in kills)" if (x, z) == (4, 26) else "")
-for x, z, yaw in [(5.0, 37.0, 150.0), (11.0, 37.0, 210.0)]:
+for x, z, yaw in [(5.0, 37.0, 150.0), (11.0, 37.0, 210.0), (8.0, 37.2, 180.0)]:
+	creature("tunnel_rat", x, z, yaw)
+# 19 Banner Hall and 10 the Armoury Door hall: a few more.
+for x, z, yaw in [(7.2, 42.0, 160.0), (8.8, 46.4, 200.0), (16.0, 17.0, 90.0), (20.4, 20.4, 230.0)]:
 	creature("tunnel_rat", x, z, yaw)
 
 # 20 Captain's Hall: Sergeant Halfhelm waits at the back, about 9 m from the door (the Armoury Key on him), two soldiers.
@@ -369,6 +390,7 @@ prop("dungeon/tripwire_iron.glb", 48.0, G - 0.01, 12.88, 0.0, role="trap", label
 	stretch=round(4.0 - 0.3, 2))
 creature("lost_miner", 51.0, 16.0, 200.0, floor=D)
 creature("tunnel_rat", 52.0, 11.6, 300.0, floor=D)
+creature("tunnel_rat", 48.6, 16.4, 220.0, floor=D)
 
 # 13 Practice Pit: the loose slabs in its middle (above), the spikes 4 m under them.
 for x in range(int(PIT[1]), int(PIT[3]), 2):
@@ -459,7 +481,7 @@ JUNK_THEMES = {
 	"sentry_walk": ["helmet", "bones", "torch_dropped", "lantern", "rags"],
 	"mess_hall": ["furn_table_long", "stone_stool", "meal", "candles", "bones", "cookpot_tipped"],
 	"kitchens": ["cookpot_tipped", "meal", "furn_crate_iron", "crate_stack", "bones", "urns"],
-	"barracks_row": ["helmet", "bones", "rags", "torch_dropped"],
+	"barracks_row": ["helmet", "bones", "rags", "torch_dropped"],   # (dropped again below: F1221's 2 m spear row)
 	"bunk_rooms": ["bedroll_rotten", "rags", "bones", "stone_stool", "candles", "helmet"],
 	"deserters_stash": ["rags", "bones"],
 	"training_yard": SOLDIERS + ["furn_weapon_stand", "rubble_brick"],
@@ -494,6 +516,8 @@ for l in (1, 2):
 		x, z = j["pos"][0], j["pos"][2]
 		k = (*junk.cell_of(x, z), l)
 		if k not in cells or cells[k] in NATURAL or k in OPEN or k in FAKE_FLOOR:   # (NATURAL: the stairs and their feet)
+			return False
+		if cells[k] == "barracks_row":   # (F1221: nothing underfoot in the narrow spear row)
 			return False
 		return not any(SP[n][1] - 0.8 < x < SP[n][3] + 0.8 and SP[n][2] - 0.8 < z < SP[n][4] + 0.8 and level(n) == l
 			for n in NOT_ROOMS)

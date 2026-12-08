@@ -87,6 +87,29 @@ func test_creatures_stand_in_their_rooms() -> void:
 		check(room != "" and not room in d.map.deadly, "a %s stands in a room (%s)" % [c.kind, room])
 
 
+## F1220 (owner, Dec 8: "we need a lot more of them"): packs of Bone Rots.
+func test_lots_of_bone_rots() -> void:
+	var n: int = (DungeonBuild.load_plan(ID).creatures as Array).filter(func(c): return String(c.kind) == "tunnel_rat").size()
+	check(n >= 30, "lots of Bone Rots (%d)" % n)
+
+
+## F1221: Barracks Row is one cell (2 m) wide; F1224: the mini bosses wait in their own rooms (too big for the doors).
+func test_narrow_row_and_bosses_keep_their_rooms() -> void:
+	var row: Array = DungeonMap.SHIELDBEARERS.spaces.filter(func(s): return s[0] == "barracks_row")[0]
+	check_eq(float(row[4]) - float(row[2]), 2.0, "Barracks Row is 2 m wide")
+	for kind in ["halfhelm", "shield_guard"]:
+		check(Monsters.info(kind).get("keeps_room", false), "%s keeps to his room" % kind)
+
+
+## F1225/F1226 (owner, Dec 8: a round door high up in the wall): the Back Stair's foot opens into the Infirmary at its
+## floor, so you can walk round the loop both ways.
+func test_the_infirmary_door_is_at_floor_level() -> void:
+	var doors: Array = DungeonBuild.load_plan(ID).pieces.filter(func(p): return String(p.id) == "doorway" 		and absf(float(p.pos[0]) - 22.0) < 0.1 and float(p.pos[2]) < 8.0)
+	check_eq(doors.size(), 1, "one round door from the Back Stair into the Infirmary")
+	if doors.size() == 1:
+		check_eq(float(doors[0].pos[1]), DungeonMap.CELLAR, "it stands on the Infirmary's floor")
+
+
 func test_the_captains_armoury_needs_the_armoury_key() -> void:
 	check_eq(DungeonKeys.keys_of("hall_of_the_shieldbearers").map(func(k): return String(k)), ["key_armoury"], "one key: the Armoury Key")
 	check_eq(String(Monsters.info("halfhelm").get("key", "")), "key_armoury", "Sergeant Halfhelm drops it")
@@ -112,7 +135,7 @@ func test_the_way_out_gate_and_lever() -> void:
 func test_the_reused_traps() -> void:
 	var props: Array = DungeonBuild.load_plan(ID).props
 	var count := func(model: String) -> int: return props.filter(func(p): return String(p.model) == model).size()
-	check_eq(count.call("dungeon/trap_spear_wall.glb"), 2, "two spear walls (Barracks Row)")
+	check_eq(count.call("dungeon/trap_spear_wall.glb"), 9, "nine spear walls down narrow Barracks Row (F1221)")
 	check_eq(count.call("dungeon/trap_bear_jaws.glb"), 3, "three bear jaws (Training Yard)")
 	check_eq(count.call("dungeon/tripwire_iron.glb"), 1, "one tripwire (Drill Cellar)")
 	check_eq(count.call("dungeon/trap_crossbow_wall_stone.glb"), 1, "its crossbow in a guard slot")
@@ -253,6 +276,9 @@ func test_only_the_chasm_and_the_pit_kill() -> void:
 	check_eq(DungeonBuild.deadly_space(d, DungeonMap.space_floor(d, "chasm") + Vector3.UP * 0.3), "chasm", "the chasm's bottom kills")
 	check_eq(DungeonBuild.deadly_space(d, DungeonMap.space_floor(d, "practice_spikes") + Vector3.UP * 0.3), "practice_spikes",
 		"the pit's bottom kills")
+	# F1222 (owner, Dec 8: "I fell in and was left with 1 HP"): anywhere down in the pit kills, not only its very bottom.
+	check_eq(DungeonBuild.deadly_space(d, DungeonMap.space_floor(d, "practice_spikes") + Vector3.UP * 1.7), "practice_spikes",
+		"1.7 m up in the pit (on the spike tips) kills too")
 	await tree.physics_frame
 	check(not _blocked(db, DungeonMap.to_world(d, Vector3(5.0, -0.1, 30.0))), "no floor in the bridge's open strip")
 	check(_blocked(db, DungeonMap.to_world(d, Vector3(7.0, -0.1, 30.0))), "a stone slab down the bridge's middle")

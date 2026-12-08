@@ -716,6 +716,50 @@ static func spin_daze_stars(ring: Node3D, clock: float) -> void:
 		star.rotation = Vector3(0.25, -a + clock * 4.0, 0.0)
 
 
+## Nearly stunned (F1228, owner Dec 8: the small stars looked like a stun, "he should fall down"): 3 pale-blue sweat
+## drops fly off its head and drip down, over and over. Only a real stun shows stars (and then it falls over, F1205).
+static func add_sweat_drops(model: Node3D) -> Node3D:
+	var ring := Node3D.new()
+	ring.name = "sweat_drops"
+	ring.visible = false
+	var head := _head_spot(model)
+	ring.position = head[0]
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.62, 0.86, 1.0)
+	var r: float = head[1]
+	var size := 0.035 * clampf(r / 0.2, 0.8, 1.5)
+	for i in 3:
+		var drop := MeshInstance3D.new()
+		var ball := SphereMesh.new()
+		ball.radius = size
+		ball.height = size * 2.0
+		ball.radial_segments = 8
+		ball.rings = 4
+		drop.mesh = ball
+		drop.material_override = mat
+		drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		drop.set_meta("angle", TAU * i / 3.0 + 0.5)
+		drop.set_meta("radius", r)
+		ring.add_child(drop)
+	model.add_child(ring)
+	drip_sweat(ring, 0.0)
+	return ring
+
+
+## Moves the sweat drops: each pops out from the head, arcs up a little, then falls and shrinks away (out of step).
+static func drip_sweat(ring: Node3D, clock: float) -> void:
+	var i := 0
+	for drop: Node3D in ring.get_children():
+		var t := fposmod(clock * 1.3 + i / 3.0, 1.0)
+		var a: float = float(drop.get_meta("angle")) + float(i) * 0.7 * floorf(clock * 1.3 + i / 3.0)
+		var out: float = float(drop.get_meta("radius")) * (0.7 + 0.7 * t)
+		drop.position = Vector3(cos(a) * out, 0.25 * t - 0.55 * t * t, sin(a) * out)
+		var grow := clampf(t / 0.15, 0.0, 1.0) * (1.0 - smoothstep(0.7, 1.0, t))
+		drop.scale = Vector3(1.0, 1.6, 1.0) * maxf(grow, 0.01)  # (a teardrop: taller than wide)
+		i += 1
+
+
 ## Where its head is, in the model's own space, and how wide a ring fits round it: above its eyes if it has any,
 ## otherwise over the front of its body.
 static func _head_spot(model: Node3D) -> Array:

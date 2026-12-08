@@ -136,7 +136,10 @@ def walk_lines(spaces, group_of, cells, doors, extra=()):
 	for dx_, dz_ in doors:
 		for ox, oz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
 			g = cells.get(cell_of(dx_ + ox * 0.9, dz_ + oz * 0.9))
-			if g:
+			# (Once per room: a door on a room's west or north wall line also "finds" the room when probed along that
+			# line, which gave a one-door room 3 copies of its door and no walk line to its middle; Shield Hall's
+			# Kitchens, Dec 8.)
+			if g and all(d[0] != (dx_, dz_) for d in by_group.get(g, [])):
 				by_group.setdefault(g, []).append(((dx_, dz_), (dx_ + ox * 0.9, dz_ + oz * 0.9)))
 
 	def box_at(g, p):

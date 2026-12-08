@@ -93,11 +93,22 @@ func test_each_stun_makes_the_next_harder() -> void:
 	check_near(meter.max_value, 50.0 * StunMeter.GROW_CAP, 0.01, "but it stops growing at %.2fx" % StunMeter.GROW_CAP)
 
 
-## F1087 (owner, Dec 2): a Bone Rot's shovel poisons: 3 hits = 1 poison stack (2 hits: none yet).
+## F1087 (owner, Dec 2) + F1219 (owner, Dec 8): a Bone Rot's shovel poisons with every hit that lands.
 func test_bone_rots_poison_in_three_hits() -> void:
 	var chop: Dictionary = Monsters.info("tunnel_rat").attacks[0]
 	var a := Ailments.new()
 	var got := []
 	for i in 3:
 		got.append(a.add("poison", float(chop.get("buildup", {}).get("poison", 0.0))))
-	check_eq(got, ["", "", "poison"], "the 3rd hit starts the poison")
+	check_eq(got, ["poison", "poison", "poison"], "every hit poisons (F1219)")
+
+
+## F1227 (owner, Dec 8: "his spin doesn't hurt me, I think I'm too short"): a tall creature's spin also reaches down
+## to a dwarf's height; a dwarf-sized one's doesn't need to.
+func test_tall_spins_reach_down_to_a_dwarf() -> void:
+	var m := Monster.new()
+	m.data = Monsters.info("halfhelm")
+	check(MonsterManager.spin_reach_down(m) >= 0.9, "Halfhelm (2.35 m) swings low enough for a dwarf")
+	m.data = Monsters.info("lost_miner")
+	check(MonsterManager.spin_reach_down(m) < 0.3, "a Hollow Miner's spin stays where it is")
+	m.free()

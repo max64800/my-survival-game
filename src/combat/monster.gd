@@ -42,7 +42,7 @@ var _timer := 0.0
 var _leap_to := Vector3.INF  ## where a Hammerfall leap lands (the target's spot when it began)
 const CHARGE_DAZE := 3.0  ## seconds a monster stands catching its breath after a pounce (F111; not a real daze)
 const CHARGE_STARS := 2.5  ## s a beetle is really dazed (stars) after every charge, hit or miss (owner F471)
-const WOBBLY := 0.7  ## F594 step 2: stun meter this full = it sways with small stars (one more good hit stuns it)
+const WOBBLY := 0.7  ## F594 step 2: stun meter this full = it sways and sweats (F1228) (one more good hit stuns it)
 const CHARGE_AIM := 0.45   ## rad: a target this far off its nose is still charged at; farther, it runs where it looks
 const CHARGE_GRIP := 80.0  ## m/s² a charging beetle speeds up (a normal step is 20: the charge died after 2-4 m, F472)
 const CHARGE_RUN_PART := 0.6  ## a charge: it rears up for the first 40% of its wind-up, then runs for the last 60%
@@ -56,6 +56,7 @@ var _net_yaw := 0.0
 var _hp_label: Label3D
 var _bar_fill: EnemyBar
 var _stars: Node3D            ## only looks: the stars that circle a dazed creature's head (owner F449)
+var _sweat: Node3D            ## only looks: sweat drops off a nearly stunned (wobbly) creature's head (F1228)
 var _bars: Node3D
 var _flash := 0.0
 ## Rock Snail (data.shell_hide): seconds left hidden in the shell, and how many of its hiding marks (health) it has used.
@@ -317,6 +318,9 @@ func die_visual(statue := -1) -> void:
 
 func max_hp() -> float:
 	return Monsters.max_hp(kind, leader, variant, Monsters.party()) * float(tough.get("hp", 1.0))
+	if _sweat:
+		_sweat.queue_free()
+		_sweat = null
 
 
 ## Numbers for damage math.
@@ -544,7 +548,7 @@ func think(delta: float, mgr: Node) -> void:
 	if was_dazed and not stun.is_stunned():
 		mgr.monster_changed(self)  # the daze wore off: everyone's stars go away (F448: they stayed up until its next hit)
 	elif _was_wobbly and not wobbly():
-		mgr.monster_changed(self)  # its meter drained below WOBBLY: everyone's sway and small stars stop
+		mgr.monster_changed(self)  # its meter drained below WOBBLY: everyone's sway and sweat stop
 	_was_wobbly = wobbly()
 	_timer -= delta
 	if variant == "green":
@@ -2368,7 +2372,7 @@ func _draw_trail(delta: float) -> void:
 		im.surface_end()
 
 
-## F594 step 2: its stun meter is nearly full (WOBBLY): it sways and small stars circle (not while stunned).
+## F594 step 2: its stun meter is nearly full (WOBBLY): it sways and sweats (F1228: not stars; not while stunned).
 func wobbly() -> bool:
 	return is_alive() and not stun.is_stunned() and stun.max_value < 1.0e8 and stun.fraction() >= WOBBLY
 
@@ -2377,15 +2381,15 @@ func wobbly() -> bool:
 func _daze_stars() -> void:
 	# Knocked down = already on the floor; stars above an empty space look wrong.
 	var on_floor := rig != null and rig.knocked_down
-	var wob := wobbly()  # F594 step 2: nearly stunned shows smaller stars (the warning: one more good hit)
-	var dazed: bool = (stun.is_stunned() or wob) and is_alive() and not on_floor and not model.get_meta("roosting", false)  # (a hanging bat wakes when hit)
+	var shown: bool = is_alive() and not on_floor and not model.get_meta("roosting", false)  # (a hanging bat wakes when hit)
+	var dazed: bool = stun.is_stunned() and shown
+	var wob: bool = wobbly() and shown
 	if dazed and _stars == null:
 		_stars = MonsterModel.add_daze_stars(model)
 	if _stars:
 		_stars.visible = dazed
 		if dazed:
-			_stars.scale = Vector3.ONE * (0.6 if wob else 1.0)
-			MonsterModel.spin_daze_stars(_stars, _clock * (0.6 if wob else 1.0))
+			MonsterModel.spin_daze_stars(_stars, _clock)
 			if rig:  # (a skeleton's mesh box is its rest pose: the stars sat inside its body, owner Nov 20; over its head)
 				_stars.top_level = true
 				_stars.global_position = global_position + Vector3.UP * (float(data.get("height", 1.0)) + 0.25)
@@ -2413,3 +2417,13 @@ func _crash_into_wall(mgr: Node) -> void:
 	velocity.z = 0.0
 	if mgr and mgr.has_method("wall_crash"):
 		mgr.wall_crash.rpc(uid, global_position + _charge_dir * float(data.get("size", 1.0)) * 0.5)
+## Nearly stunned (wobbly): sweat drops instead (F1228, owner Dec 8: small stars looked like the stun itself).
+	if wob and _sweat == null:
+		_sweat = MonsterModel.add_sweat_drops(model)
+	if _sweat:
+		_sweat.visible = wob
+		if wob:
+			MonsterModel.drip_sweat(_sweat, _clock)
+			if rig:
+				_sweat.top_level = true
+				_sweat.global_position = global_position + Vector3.UP * (float(data.get("height", 1.0)) + 0.1)
