@@ -71,5 +71,5 @@ if __name__ == "__main__":
 	if done:
 		sys.exit("%s: already shaped: %s" % (path.name, sorted(done)))
 	moved = shape_plan(plan, name)
-	path.write_text(json.dumps(plan, **style), encoding="utf-8")
+	path.write_text(json.dumps(plan, **style), encoding="utf-8", newline="\n")
 	print("shaped %s: %s; moved to fit (%d): %s" % (path.name, [s[0] for s in SPECS[name]], len(moved), moved))
