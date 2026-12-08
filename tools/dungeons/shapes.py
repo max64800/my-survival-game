@@ -188,16 +188,22 @@ class Shape:
 			out.append(("floor_triangle", cx + vx * d, cz + vz * d, rot_of((90.0 - phi2) % 360.0)))
 		return out
 
-	def doorsteps(self, doors):
+	def doorsteps(self, doors, stairs_below=None):
 		"""[(x, z)]: a 2 m floor slab under each doorway's hole, from the round floor's rim back into the corridor
-		(it covers the 27 cm between the old wall line and the round floor)."""
+		(it covers the 27 cm between the old wall line and the round floor). Where stairs come up to the doorway
+		(stairs_below(x, z) is true), the slab lies inside instead, from the old line over the rim (Dec 8: Brassgate's
+		Back Stair: a slab out over its top step was a ceiling you walked into)."""
 		out = []
 		for side, spans in doors.items():
 			inward = {"n": 1, "s": -1, "w": 1, "e": -1}[side]
 			c = self.old[side] + inward * (INSET - 1.0)
 			for lo, hi in spans:
 				mid = (lo + hi) / 2
-				out.append((mid, c) if side in "ns" else (c, mid))
+				x, z = (mid, c) if side in "ns" else (c, mid)
+				if stairs_below and stairs_below(x, z):
+					c2 = self.old[side] + inward * 1.0
+					x, z = (mid, c2) if side in "ns" else (c2, mid)
+				out.append((x, z))
 		return out
 
 	# --- inside? ---
@@ -366,7 +372,7 @@ LINE_IDS = ROCK_WALLS + ("half_wall", "wall_narrow", "doorway", "wall_barred")
 WALL_PROPS = ("dungeon/wall_old.glb",)    # (the wood dungeons' rotten walls and floors: props in the pieces' places)
 FLOOR_PROPS = ("dungeon/floor_old.glb",)
 DOOR_PROPS = ("dungeon/dungeon_entrance.glb", "dungeon/wall_cracked.glb", "dungeon/door_loot.glb", "dungeon/gate_round.glb",
-	"dungeon/portcullis.glb")   # (doors in a wall line: junk and decor keep 2 m from them, like from a doorway)
+	"dungeon/portcullis.glb", "dungeon/brass_door_ring.glb", "dungeon/entrance_stone.glb", "dungeon/gate_iron.glb")   # (doors in a wall line: junk and decor keep 2 m from them, like from a doorway)
 FIXED_IDS = ("stairs", "column", "column_shaft", "column_base", "column_capital", "pillar", "railing", "ladder", "beam",
 	"brace", "mine_prop", "foundation")
 
@@ -539,10 +545,13 @@ def apply(plan, shapes, seed=1304, allow_wall_props=False):
 		if sh.conan:
 			for pid, x, z, rot in sh.conan_floor():
 				pieces.append({"id": pid, "mat": floor_mat, "pos": [round(x, 3), sh.floor_y, round(z, 3)], "rot": rot})
-			for x, z in sh.doorsteps({s: v for s, v in doors.items() if v}):   # (1 cm over the corridor's floor)
+			def stairs_below(x, z, fy=sh.floor_y):
+				return any(p["id"].startswith("stairs") and abs(p["pos"][0] - x) < 1.6 and abs(p["pos"][2] - z) < 1.6
+					and fy - 4.0 < p["pos"][1] < fy - 0.05 for p in pieces)
+			for x, z in sh.doorsteps({s: v for s, v in doors.items() if v}, stairs_below):   # (1 cm over the corridor's floor)
 				pieces.append({"id": "floor", "mat": floor_mat, "pos": [round(x, 3), round(sh.floor_y + 0.01, 3), round(z, 3)], "rot": 0})
 	was = {id(pr): list(pr["pos"]) for pr in plan["props"]}
-	moved = fit(shapes, plan["props"], plan["creatures"], plan["chests"], plan["lights"], skip_models=WALL_PROPS + FLOOR_PROPS)
+	moved = fit(shapes, plan["props"], plan["creatures"], plan["chests"], plan["lights"], skip_models=WALL_PROPS + FLOOR_PROPS + DOOR_PROPS)   # (doors stay in their doorways)
 	_clear_moved(plan, shapes, door_pts, [pr for pr in plan["props"] if (pr.get("role") == "junk" or pr.get("cat"))
 		and pr["pos"] != was.get(id(pr))])
 	have = [s for s in plan.get("shapes", []) if s["room"] not in {sh.room for sh in shapes}]

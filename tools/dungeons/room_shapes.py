@@ -51,6 +51,14 @@ SPECS = {
 		("keepers_barrow", (56, 4, 68, 16), (), ("nw", "ne"), False, -8),
 		("kings_barrow", (14, 44, 28, 56), ALL, (), False, -16),
 	],
+	# Brass Vault: the Toll Hall a round hall, the Inner Door round with a Conan triangle floor, round towers in the
+	# Weighing Hall's north corners (its west wall holds the tripwire), the Old Mint round.
+	"brassgate_vault": [
+		("toll_hall", (34, 40, 46, 52), ALL, (), False, 0),
+		("inner_door", (24, 18, 32, 26), ALL, (), True, 0),   # (the Back Stair comes up its north door: shapes.py lays that doorstep inside)
+		("weighing_hall", (34, 16, 46, 28), (), ("nw", "ne"), False, 0),
+		("old_mint", (52, 28, 64, 40), ALL, (), False, -8),
+	],
 }
 
 

@@ -8,12 +8,14 @@ const WALLS := ["wall", "wall_narrow", "ruin_wall_worn", "ruin_wall_collapsed", 
 const HALF_LEN := {"wall": 1.0, "wall_narrow": 0.5, "ruin_wall_worn": 1.0, "ruin_wall_collapsed": 1.0, "doorway": 1.6, "wall_mossy": 1.0, "wall_barred": 1.0}
 const WALL_PROPS := ["dungeon/wall_old.glb"]   # (the wood dungeons build most walls and floors as props: 2 m long, yaw 0 = along x)
 const FLOOR_PROPS := ["dungeon/floor_old.glb"]
+const DOOR_PROPS := ["dungeon/dungeon_entrance.glb", "dungeon/door_loot.glb", "dungeon/gate_round.glb", "dungeon/portcullis.glb",
+	"dungeon/brass_door_ring.glb", "dungeon/entrance_stone.glb", "dungeon/gate_iron.glb"]   # (doors stay in their doorways on the old line: tools/dungeons/shapes.py DOOR_PROPS)
 ## A trap or secret built into a wall line (a push wall, a spear wall, a dart hole, the cracked wall): part of the wall.
 static func _in_wall(p: Dictionary) -> bool:
 	return String(p.get("role", "")) in ["trap", "secret"] and String(p.model).begins_with("dungeon/") and String(p.model).contains("wall")
 
 
-const MIN_SHAPES := {"hald": 4, "cinderhold": 4, "mossgate": 4, "lampwick": 2, "pell": 2, "mossprop": 2, "barrows": 4}   # (the owner's pick: 2-4 shaped rooms in every dungeon)
+const MIN_SHAPES := {"hald": 4, "cinderhold": 4, "mossgate": 4, "lampwick": 2, "pell": 2, "mossprop": 2, "barrows": 4, "brassgate": 4}   # (the owner's pick: 2-4 shaped rooms in every dungeon)
 
 
 func _plans() -> Array:
@@ -107,7 +109,7 @@ func test_things_in_shaped_rooms_stand_inside_the_walls() -> void:
 			var poly := _poly(s)
 			var things := []
 			for p in plan.props:
-				if p.get("role", "") != "door" and not String(p.model) in WALL_PROPS + FLOOR_PROPS and not _in_wall(p) and _in_room(s, p.pos):
+				if p.get("role", "") != "door" and not String(p.model) in WALL_PROPS + FLOOR_PROPS + DOOR_PROPS and not _in_wall(p) and _in_room(s, p.pos):
 					things.append([String(p.model), _xz(p.pos), 0.05])
 			for c in plan.creatures:
 				if _in_room(s, c.pos):
