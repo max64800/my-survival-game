@@ -137,6 +137,30 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 **Dec 2 play test: Emberdeep Forge (dungeon 10), 1st round (owner, 10 pictures):**
 - 🔁 F1041 again (3rd time): the Forge Foreman's boss bar keeps a sliver after the kill (pictures 8-10). Left to the Orrin 2nd round chat, which has it.
 
+**Dec 8 play test: Ember Deep (dungeon 10), 2nd round (owner, 5 pictures):** 🛠 in progress (Ember Deep 2nd round chat, Dec 8)
+- [ ] **F1235. A King's Guard turns into a grey blob when it dies** (picture 1). *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1236. The sword King's Guard's attack has too little reach.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1237. A King's Guard sometimes plays his hurt animation when I'm no longer hitting him.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1238. Many more small skeletons where the hidden door is.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1239. The same horde of small skeletons in the piston hallway, and out of the fallen cauldrons.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1240. The pistons fire so fast that running through them you can't avoid them.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1241. The room after the pistons has only one skeleton; it needs a couple.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1242. No (or very faint) whoosh when a King's Guard swings his axe or spins.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1243. King's Guards stand still when they attack: they should step toward you, so you can't just keep them away by stepping back.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1244. The parry star (every creature) shows too early: it should show when you actually need to parry** (the mace King's Guard). *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1245. The spear King's Guard's parry star shows above his head.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1246. Dead end: the spike hallway (spikes at the end do nothing) and the poison-dart plate room lead nowhere, so you go back through the anvils. Rethink as a loop (Skyrim rule), no dead ends.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1247. The rolling anvil: remove its tracks.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1248. The anvil ramp: put enemies in the side rooms (left and right) so you can't just hide in them.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1249. The swinging traps: remove the grey strips on the floor (pictures 4-5), and swing a little faster.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1250. The slag the Slag Throwers throw follows them when they walk** (bug). *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1251. The Forge Foreman's lava needs a much better look** (picture 2: dark blobs). *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1252. The Forge Foreman can't reach you on the raised blocks.** When there's no lava, the blocks get spikes going up and down that poison you; while lava is on the floor the spikes stay down. *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1253. The Foreman's lava pours from nowhere, and a chain goes up for no reason.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1254. The trap-chest room near the boss: the chest should just open, not be locked.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1255. A lantern faces the wall: turn it around.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1256. The lift out should start going up faster when you step on.** *From: you (PC, Dec 8). Said: 1×*
+
 **Dec 2 play test: The Hammerfall Works (dungeon 11), 1st round (owner, 7 pictures):** 🛠 Dec 2 (Hammerfall 2nd chat): F1078, F1083, F1084, F1086-F1091, F1093-F1096 done and moved to FEEDBACK-done.md. Left: F1076 (other stone/brick dungeons), F1077, F1079, F1080, F1081, F1082 (model items: an art chat), F1085 + F1092 wait for your look.
 
 **Dec 2 play test: The Hammerfall Works (dungeon 11), 2nd round (owner, 5 pictures):** the hammer works; the horde of small skeletons is nice. 🛠 Dec 2 (Hammerfall 3rd round chat): F1080, F1098, F1100, F1103-F1105, F1109, F1110 done (in FEEDBACK-done.md); F1077, F1081, F1112 half done; the rest are for an art chat and a speed chat. Also 🔁 F1098-F1101 (see "Things that keep coming back"), and F1077, F1079, F1080, F1081, F1082 said again.
