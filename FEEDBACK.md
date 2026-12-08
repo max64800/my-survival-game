@@ -186,7 +186,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1275. The Master of the Works: the lines + spikes should only come from his jump. One attack makes lines and spikes without jumping; fix that.** *From: you (PC, Dec 8). Said: 1×* Built Dec 8: every Rage Slam is now a hop, so lines + spikes only ever come from a jump. Waiting for your play test.
 - [ ] **F1276. Hammer Works: the lantern after the boss faces the wall.** *From: you (PC, Dec 8). Said: 1×* Built Dec 8: turned to 170° (its broken front faces the way in, north). Waiting for your play test.
 
-**Dec 8 play test: Cinderhold Foundry (dungeon 12), 1st round (owner, 4 pictures):** 🛠 in progress (Cinderhold 1st round chat, Dec 8): F1205 + F1277-F1303 (F1304 later), in small groups. Also 🔁 F1205 (stunned King's Guards stay standing instead of falling down like the player).
+**Dec 8 play test: Cinderhold Foundry (dungeon 12), 1st round (owner, 4 pictures):** 🛠 in progress (Cinderhold 1st round chats, Dec 8, split): Iron King/guards/player chat = F1205, F1277-F1279, F1287-F1289, F1294, F1297-F1303; rooms/traps chat = F1280-F1286, F1290-F1293, F1295, F1296 (F1304 later). Also 🔁 F1205 (stunned King's Guards stay standing instead of falling down like the player).
 - [ ] **F1277. Bubbles float above some enemies (probably the new stun/daze look). The owner doesn't like them: change them.** *From: you (PC, Dec 8). Said: 1×*
 - [ ] **F1278. A dying King's Guard (dwarf enemy) should fall the same way the playable dwarf falls when he dies.** *From: you (PC, Dec 8). Said: 1×*
 - [ ] **F1279. Freezing: the icicles that appear round you need a new look.** *From: you (PC, Dec 8). Said: 1×*
