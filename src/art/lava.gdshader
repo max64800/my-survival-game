@@ -15,6 +15,8 @@ uniform float heat : hint_range(0.0, 1.0) = 1.0;
 uniform float reach : hint_range(0.0, 1.0) = 1.0;
 uniform float bubble = 0.035;
 uniform float crust_size = 0.9;   // metres across a crust plate
+uniform float crust_cover = 0.5;  // F1251: higher = fewer, smaller crust islands (0.5 old pit; the fresh pour ~0.66)
+uniform float glow_gain = 0.75;   // F1251: how brightly it glows (the fresh pour glows harder)
 uniform bool vertical = false;    // a falling stream: the pattern runs round it and down it (flow.y m/s)
 
 varying vec3 wpos;
@@ -94,10 +96,10 @@ void fragment() {
 	float melt = fbm(p * 1.1 + warp * 2.5);
 	// crust: dark islands of cooling slag drifting on it (blobby, not tiles), cracked into plates
 	float isl = fbm(p * 0.55 / crust_size + warp * 0.8 + vec2(3.1, 7.7));
-	float crust = smoothstep(0.5, 0.56, isl);
+	float crust = smoothstep(crust_cover, crust_cover + 0.06, isl);
 	vec2 c = cells(p * 1.6 / crust_size + warp, TIME);
 	float crack = 1.0 - smoothstep(0.015, 0.07, c.x);
-	float rim = smoothstep(0.42, 0.5, isl) * (1.0 - crust);          // the hot rim round each island
+	float rim = smoothstep(crust_cover - 0.08, crust_cover, isl) * (1.0 - crust);          // the hot rim round each island
 	// colours: deep red, orange, a little yellow only in the hottest streaks
 	vec3 deep = vec3(0.35, 0.025, 0.004);
 	vec3 orange = vec3(0.9, 0.2, 0.012);
@@ -125,7 +127,7 @@ void fragment() {
 	ROUGHNESS = mix(0.3, 0.85, crust);
 	METALLIC = 0.0;
 	SPECULAR = 0.5;
-	EMISSION = e * 0.75 * heat;
+	EMISSION = e * glow_gain * heat;
 	// cooled: it all goes dark slag
 	ALBEDO = mix(vec3(0.06, 0.045, 0.04), ALBEDO, heat);
 }

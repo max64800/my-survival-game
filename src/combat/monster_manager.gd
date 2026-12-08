@@ -2295,6 +2295,8 @@ func _pour_fx(m: Monster, d: Dictionary, room: String, seconds: float, chain: Ve
 	mat.set_shader_parameter("reach", 0.0)
 	mat.set_shader_parameter("heat", 1.0)  # (set, so the tween can find it)
 	mat.set_shader_parameter("bubble", 0.06)
+	mat.set_shader_parameter("crust_cover", 0.66)  # (F1251: "dark blobs": fresh metal, only a few small crust islands)
+	mat.set_shader_parameter("glow_gain", 1.25)
 	mat.set_shader_parameter("flow", Vector2(0.0, -from_back * 0.25))
 	sheet.material_override = mat
 	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2383,8 +2385,10 @@ func _pour_fx(m: Monster, d: Dictionary, room: String, seconds: float, chain: Ve
 	# 3) it cools dark
 	t.chain().tween_interval(maxf(0.1, seconds - stop - 0.6))
 	t.chain().tween_property(mat, "shader_parameter/heat", 0.0, POUR_COOL)
+	t.parallel().tween_property(mat, "shader_parameter/crust_cover", 0.3, POUR_COOL)  # (F1251: it crusts over as it cools)
 	t.parallel().tween_property(light, "light_energy", 0.0, POUR_COOL)
 	t.parallel().tween_callback(func(): sparks.emitting = false)
+	t.chain().tween_property(sheet, "position:y", -0.4, 0.8)  # (F1251: then sinks into the floor, no pop)
 	t.chain().tween_callback(node.queue_free)
 
 
