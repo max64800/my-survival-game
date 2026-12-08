@@ -152,6 +152,8 @@ func _ready() -> void:
 	add_child(model)
 	rig = CreatureRig.find(model)  # (a skeleton creature: it plays its model's own moves)
 	hit_shapes = HitShapes.for_monster(model, kind, data)  # hurt bubbles + what it hits with (F9 shows them)
+	if rig and data.get("spin_flat", false):
+		rig.flat_spin()  # (the Bell-Ringer: his hammer out flat while he whirls, not up over his head: F1233)
 	if rig and data.get("front_shield", false):
 		rig.hold_shield()  # (the Prop Warden: his plank shield up in front while he comes at you, F548)
 		if data.get("shield_drops", false):
@@ -206,7 +208,9 @@ func show_rise() -> void:
 	_risen = true
 	if rig:
 		rig.rise()
-		Sfx.play("dig_soft", global_position, -6.0, 0.6 * _voice())  # (a dry rattle of bones on the floor)
+		# (a dry rattle of bones; F1230, owner Dec 8: it was "dig_soft", a rock hitting dirt, and in a fight it sounded
+		# like falling stone over and over)
+		Sfx.play("bones_move", global_position, -8.0, 0.85 * _voice())
 
 
 var _risen := false  ## only looks: it got up (a fighting stance from now on)
@@ -500,7 +504,8 @@ func show_knockdown(duration: float) -> void:
 	_kd_looks = duration
 	if rig:
 		rig.knock_down()
-		Sfx.play("dig_soft", global_position, -3.0, 0.7 * _voice())  # (bones clatter to the floor)
+		# (bones clatter to the floor; not a rock sound: F1230. Ghosts and armoured kings just thud.)
+		Sfx.play("bones_move" if data.get("rises", false) and not data.get("ghost", false) else "thud", global_position, -5.0, 0.8 * _voice())
 	else:
 		_on_back = duration
 		_back_len = duration
@@ -2046,9 +2051,51 @@ func _ring_warning(seconds: float, radius: float) -> void:
 	add_child(ring)
 	ring.top_level = true
 	ring.global_position = global_position + Vector3.UP * 0.08
+	var secs := maxf(0.05, seconds)
+	mat.albedo_color.a = 0.18  # F1234: lit from the start, not only at the very end
 	var t := ring.create_tween()
-	t.tween_property(mat, "albedo_color:a", 0.55, maxf(0.05, seconds)).set_ease(Tween.EASE_IN)
+	t.tween_property(mat, "albedo_color:a", 0.6, secs).set_ease(Tween.EASE_IN)
 	t.tween_callback(ring.queue_free)
+	# F1234 (owner, Dec 8: "there's no wind up to this attack. Sometimes I stand very close to him and it just goes
+	# off"): up close the far ring is behind you and his swing looks like his Hammer Crack. Now the bell gathers: a
+	# bright bronze ring pulses at his feet, a warm light swells on him and you, sparks rise round him, and a low bell
+	# hum grows. All of it comes from him, so you see it however near you stand.
+	var feet := MeshInstance3D.new()
+	var fm := TorusMesh.new()
+	fm.inner_radius = 1.05
+	fm.outer_radius = 1.4
+	fm.rings = 40
+	fm.ring_segments = 4
+	feet.mesh = fm
+	feet.scale = Vector3(1.0, 0.12, 1.0)
+	var fmat := mat.duplicate() as StandardMaterial3D
+	fmat.albedo_color = Color(1.0, 0.8, 0.45, 0.25)
+	feet.material_override = fmat
+	feet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(feet)
+	feet.position = Vector3.UP * 0.1
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.72, 0.35)
+	glow.light_energy = 0.0
+	glow.omni_range = 4.5
+	add_child(glow)
+	glow.position = Vector3.UP * 1.0
+	var pulses := maxi(2, roundi(secs / 0.4))
+	var f := feet.create_tween()
+	for i in pulses:  # it beats faster and brighter, like a bell being swung harder
+		var k := float(i + 1) / pulses
+		f.tween_property(fmat, "albedo_color:a", 0.35 + 0.6 * k, secs / pulses * 0.5)
+		f.parallel().tween_property(feet, "scale", Vector3(1.0 - 0.25 * k, 0.12, 1.0 - 0.25 * k), secs / pulses * 0.5)
+		f.tween_property(fmat, "albedo_color:a", 0.2 + 0.3 * k, secs / pulses * 0.5)
+	f.tween_callback(feet.queue_free)
+	var gl := glow.create_tween()
+	gl.tween_property(glow, "light_energy", 3.0, secs).set_ease(Tween.EASE_IN)
+	gl.tween_callback(glow.queue_free)
+	for i in pulses:
+		get_tree().create_timer(secs * i / pulses, false).timeout.connect(func() -> void:
+			if is_inside_tree():
+				Fx.burst(get_parent(), global_position + Vector3.UP * 0.2, Color(1.0, 0.78, 0.4), 4, 1.6, Vector3.UP, 25.0, false, 0.5))
+	Sfx.play(Sfx.pick("bell_toll", "parry_ring"), global_position, -14.0, 0.5, 30.0)  # (a low hum before the boom)
 
 
 const STEP_IN_STOP := 1.6  ## m: a step_in attacker stops closing in this near (in mace reach, not on top of you)

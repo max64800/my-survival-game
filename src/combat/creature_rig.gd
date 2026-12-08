@@ -100,6 +100,16 @@ func hold_shield() -> void:
 		shield = arm
 
 
+## A creature whose spin holds its long weapon out flat (the Bell-Ringer, F1233: the hammer stood up over his head).
+func flat_spin() -> void:
+	if skel == null:
+		return
+	var grip := SpinGrip.new()
+	grip.name = "SpinGrip"
+	if grip.setup(ap, skel, tips):
+		skel.add_child(grip)
+
+
 ## The host: his shield hangs down for `seconds` (the Vault Captain, after a swing or a charge: F975).
 func lower_shield(seconds: float) -> void:
 	if shield_rest > 0.0:

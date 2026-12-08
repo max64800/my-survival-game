@@ -2377,9 +2377,7 @@ func ring_wave(uid: int, radius: float, hit: Dictionary, daze: float = 0.0) -> b
 		# F1050 (owner, Dec 2: "I want to be able to jump over the shockwave"): the wave rolls out along the floor at
 		# RING_SPEED; it knocks you flat only if your feet are on the floor when it reaches you (jump it!).
 		caught = true
-		var base_y := m.global_position.y
-		var wait := (tgt.global_position - m.global_position).length() / RING_SPEED
-		get_tree().create_timer(wait, false, true).timeout.connect(_ring_reaches.bind(tgt, base_y, hit))
+		_ring_track(tgt, m.global_position, radius, hit)
 	if auth.is_host() and daze > 0.0:
 		m.stun.value = 0.0
 		m.stun.stunned_left = daze
@@ -2400,19 +2398,48 @@ func ring_catches(m: Node3D, dwarf: Node3D, radius: float) -> bool:
 	return m.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
-## The ring reaches this computer's dwarf: it knocks him flat unless he is in the air over it (a jump).
-func _ring_reaches(dwarf: Node3D, base_y: float, hit: Dictionary) -> void:
-	if not is_instance_valid(dwarf) or not dwarf.is_inside_tree():
-		return
-	if ring_jumped(dwarf, base_y):
+## F1234 (owner, Dec 8: "sometimes it's gonna hit me while I'm in the air"): the ring used to be judged once, at the
+## moment it would reach where you stood when the bell rang. Step back or forward and that moment was wrong: it could
+## hit you mid-jump, or before it got to you. Now it is followed every physics frame: it knocks this computer's dwarf
+## flat on the frame its edge passes his feet where he is now, unless he is in the air right then (a jump). Out of its
+## reach when it stops: safe.
+func _ring_track(dwarf: Node3D, center: Vector3, radius: float, hit: Dictionary) -> void:
+	var t := 0.0
+	var start_y := dwarf.global_position.y
+	while true:
+		await get_tree().physics_frame
+		if not is_instance_valid(dwarf) or not dwarf.is_inside_tree():
+			return
+		t += get_physics_process_delta_time()
+		var edge := minf(t * RING_SPEED, radius)
+		if ((dwarf.global_position - center) * Vector3(1, 0, 1)).length() <= edge:
+			break
+		if edge >= radius:
+			return  # (ran out of its reach)
+	if ring_jumped(dwarf, _floor_under(dwarf, minf(start_y, dwarf.global_position.y))):
 		print("BOSS: the ring rolls under a jumping dwarf")
 		return
 	bolt_hit(hit)
 
 
-## Is `dwarf` in the air over the ring (feet more than RING_JUMP above the floor the ring rolls on)?
+## The height of the floor right under `dwarf` (rock or a built piece, up to 3 m down), or `fallback` if none (his
+## height when the bell rang, or now if lower: no floor shape loaded there yet): the ring
+## rolls over every bump, so "in the air" is measured from his own floor, not the Bell-Ringer's.
+func _floor_under(dwarf: Node3D, fallback: float) -> float:
+	var p := dwarf.global_position
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.2, p + Vector3.DOWN * 3.0,
+		World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
+	var hit := dwarf.get_world_3d().direct_space_state.intersect_ray(q)
+	return float(hit.position.y) if not hit.is_empty() else fallback
+
+
+## Is `dwarf` in the air over the ring (feet more than RING_JUMP above the floor the ring rolls on, or off the floor
+## at all: F1234, a jump that is just leaving or just landing counts)?
 static func ring_jumped(dwarf: Node3D, base_y: float) -> bool:
-	return dwarf.global_position.y - base_y > RING_JUMP
+	var up := dwarf.global_position.y - base_y
+	if up > RING_JUMP:
+		return true
+	return dwarf is CharacterBody3D and not (dwarf as CharacterBody3D).is_on_floor() and up > RING_AIR
 
 
 ## Only looks: the bell's boom, a bronze ring of light rolling out along the floor, and dust.
@@ -2420,34 +2447,100 @@ func _ring_fx(m: Monster, radius: float) -> void:
 	var at := m.global_position + Vector3.UP * 0.15
 	Sfx.play(Sfx.pick("bell_toll", "parry_ring"), at, 6.0, 0.42 if not Sfx.has("bell_toll") else 1.0, 60.0)
 	Sfx.play("beetle_rumble", at, 0.0, 0.7)
+	# F1234 (owner, Dec 8: "make the ring that goes up, like around him, a little bit more beautiful"): one thin ring
+	# was too plain. Now: a bright leading edge, a soft echo just behind it, a wall of light rising off it that fades
+	# upward, a bronze flash at the bell and dust thrown up all round.
+	var parent := m.get_parent()
+	var secs := radius / RING_SPEED
+	var edge := _ring_piece(parent, at, 0.94, Color(1.0, 0.86, 0.55, 1.0))
+	var echo := _ring_piece(parent, at, 0.8, Color(1.0, 0.62, 0.25, 0.55))
+	var wall := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 1.0
+	cm.bottom_radius = 1.0
+	cm.height = 1.0
+	cm.cap_top = false
+	cm.cap_bottom = false
+	cm.radial_segments = 48
+	cm.rings = 1
+	wall.mesh = cm
+	var wm := _ring_mat(Color(1.0, 0.74, 0.38, 0.5))
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0))
+	g.set_color(1, Color(1, 1, 1, 1))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.width = 4
+	gt.height = 64
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)  # (clear at the top, bright at the floor)
+	wm.albedo_texture = gt
+	wall.material_override = wm
+	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(wall)
+	wall.global_position = at + Vector3.UP * 0.1
+	wall.scale = Vector3(0.3, 0.2, 0.3)
+	var flash := OmniLight3D.new()
+	flash.light_color = Color(1.0, 0.75, 0.4)
+	flash.light_energy = 5.0
+	flash.omni_range = 7.0
+	parent.add_child(flash)
+	flash.global_position = at + Vector3.UP * 1.2
+	var t := edge.create_tween().set_parallel()
+	t.tween_property(edge, "scale", Vector3(radius, 1.6, radius), secs)  # (steady: it reaches you when it hits)
+	t.tween_property(edge.material_override, "albedo_color:a", 0.0, secs).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_EXPO)
+	t.tween_property(echo, "scale", Vector3(radius * 0.88, 3.0, radius * 0.88), secs * 1.1)
+	t.tween_property(echo.material_override, "albedo_color:a", 0.0, secs * 1.1).set_ease(Tween.EASE_IN)
+	t.tween_property(wall, "scale", Vector3(radius * 0.97, 1.8, radius * 0.97), secs)
+	t.tween_property(wall, "global_position", at + Vector3.UP * 0.85, secs)  # (its foot stays on the floor as it rises)
+	t.tween_property(wm, "albedo_color:a", 0.0, secs).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	t.tween_property(flash, "light_energy", 0.0, 0.5).set_ease(Tween.EASE_OUT)
+	t.chain().tween_callback(func() -> void:
+		for n: Node in [edge, echo, wall, flash]:
+			if is_instance_valid(n):
+				n.queue_free())
+	Fx.burst(parent, at, Color(0.75, 0.62, 0.42), 18, 3.5)
+	Fx.burst(parent, at + Vector3.UP * 0.8, Color(1.0, 0.8, 0.45), 10, 2.5, Vector3.UP, 40.0, false, 0.6)  # (bronze sparks off the bell)
+	for i in 8:  # dust thrown up as the ring passes
+		var dir := Vector3.FORWARD.rotated(Vector3.UP, TAU * (i + 0.5) / 8.0)
+		var d := 0.55 * radius
+		var dust_at := at + dir * d
+		get_tree().create_timer(d / RING_SPEED, false).timeout.connect(func() -> void:
+			if is_instance_valid(parent):
+				Fx.dust(parent, dust_at, Color(0.62, 0.55, 0.45), 2, 0.5))
+
+
+## One glowing floor ring for _ring_fx (a flat torus, `inner` of its outer size).
+func _ring_piece(parent: Node, at: Vector3, inner: float, color: Color) -> MeshInstance3D:
 	var ring := MeshInstance3D.new()
 	var tm := TorusMesh.new()
-	tm.inner_radius = 0.92
+	tm.inner_radius = inner
 	tm.outer_radius = 1.0
 	tm.rings = 48
 	tm.ring_segments = 6
 	ring.mesh = tm
+	ring.material_override = _ring_mat(color)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(ring)
+	ring.global_position = at
+	ring.scale = Vector3(0.3, 1.6, 0.3)
+	return ring
+
+
+static func _ring_mat(color: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.albedo_color = RING_COLOR
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	ring.material_override = mat
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.get_parent().add_child(ring)
-	ring.global_position = at
-	ring.scale = Vector3(0.3, 2.0, 0.3)
-	var t := ring.create_tween().set_parallel()
-	t.tween_property(ring, "scale", Vector3(radius, 3.0, radius), radius / RING_SPEED)  # (steady: it reaches you when it hits)
-	t.tween_property(mat, "albedo_color:a", 0.0, radius / RING_SPEED).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_EXPO)
-	t.chain().tween_callback(ring.queue_free)
-	Fx.burst(m.get_parent(), at, Color(0.75, 0.62, 0.42), 18, 3.5)
+	mat.albedo_color = color
+	return mat
 
 const RING_COLOR := Color(1.0, 0.78, 0.4, 0.85)
 const RING_TIME := 0.6
-const RING_SPEED := 9.0  ## m/s the ring rolls out (F1050: slow enough to see it come and jump it)
+const RING_SPEED := 13.0  ## m/s the ring rolls out (F1050: you can see it come and jump it; F1234: was 9, "should be faster")
 const RING_JUMP := 0.3   ## m: feet higher than this over its floor and it rolls under you
+const RING_AIR := 0.08   ## m: off the floor (jumping) and this high: it rolls under you too (F1234)
 
 
 ## This computer's dwarf was hit by a bolt: judged at once like any blow (block, parry, dodge roll, armour).

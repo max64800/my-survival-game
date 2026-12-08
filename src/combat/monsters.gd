@@ -384,14 +384,14 @@ static var LIST := {
 	# help, a well-timed roll does). Then he stands dazed 3.5 s while the bell hums: hit him then. He holds the Rune Key
 	# (DungeonKeys.KEYS.key_rune) to Orrin's Rest.
 	"bell_ringer": {name = "The Bell-Ringer", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 5, boss = true,
-		no_push = true, key = "key_rune", size = 1.25, height = 2.35, hp = 450, armor = 50, stun = 360, slash = 1.0, blunt = 1.25, pierce = 0.75,
+		no_push = true, key = "key_rune", size = 1.25, height = 2.35, spin_flat = true, hp = 450, armor = 50, stun = 360, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = 0.0, frost = 0.5, poison = 1.0, walk = 1.3, run = 3.4, pack = [1, 1], xp = 100,
 		color = Color(0.6, 0.55, 0.45), shape = "foreman", recover = 1.6,
 		# F1051 (owner, Dec 2: "he does one spin, but then he can still hit you when he's getting close, even though he's
 		# not spinning any more"): his whirl is one spin and one blow (it was 4 blows after a single visible turn).
 		attacks = [{name = "Hammer Whirl", anim = "2H_Melee_Attack_Spin", warn_sound = "beetle_rumble", tell = 0.97, damage = 22, type = "blunt", reach = 2.2, rest = 9.0, parry = "shield", knockdown = true, knock = 3.5},
 			{name = "Hammer Crack", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.9, damage = 20, type = "blunt", reach = 2.6, parry = "any", knock = 2.5, rest = 5.0},
-			{name = "Bell Strike", anim = "2H_Melee_Attack_Chop", warn_sound = "beetle_rumble", tell = 1.6, damage = 18, type = "blunt", reach = 10.0, parry = "any", knockdown = true, knock = 4.0,
+			{name = "Bell Strike", anim = "2H_Melee_Attack_Chop", warn_sound = "beetle_rumble", tell = 1.3, damage = 18, type = "blunt", reach = 10.0, parry = "any", knockdown = true, knock = 4.0,
 				ring = 10.0, daze_after = 3.5, rest = 13.0}],
 		drops = []},
 	# Emberdeep Forge (owner, Nov 28, F982). The Slag Thrower: a skeleton smith that lobs glowing lumps of hot slag from

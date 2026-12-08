@@ -239,4 +239,12 @@ func test_jump_over_the_ring() -> void:
 		check_eq((player as FakeDwarf).knocked, 0, "not knocked flat")
 		player.global_position = feet
 		check(not MonsterManager.ring_jumped(player, feet.y), "on the floor: it would catch you")
+		# F1234 (owner, Dec 8: "there's no wind up... I stand very close to him and it just goes off"): the wind-up
+		# lights at his feet and on him, not only far out on the floor.
+		m.show_tell(0.6, "Bell Strike")
+		await tree.process_frame
+		var lights := m.get_children().filter(func(c: Node) -> bool: return c is OmniLight3D)
+		check(not lights.is_empty(), "a bronze glow swells on him while he winds up")
+		await tree.create_timer(0.9).timeout
+		check(lights.is_empty() or not is_instance_valid(lights[0]), "and goes when the bell rings")
 	_teardown()

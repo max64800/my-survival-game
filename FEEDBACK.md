@@ -66,6 +66,9 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - **F582/F583 🔁, Mossprop still looks like a box (said 2×).** F539 (Nov 21): ~100 stalactites, 70 rock lumps and 14 shelves were added inside the square room. Nov 21 play: the lumps look awful and the room is still square. **Different approach:** shape the cave itself (dimples and bulges in the walls and ceiling), and drop the lumps. **Nov 21 (Mossprop chat), tried now:** all rock lumps and wall shelves out of the game; the cave's own walls and roof bulge and dimple (up to 1.8 m), floor flat.
 - **F591 🔁, the boss room has no door (said 2×).** F490 gave an earlier boss room a door you open; Mossprop's boss room never got one. **Different approach:** every dungeon's boss room gets the door, with a test that checks it. **Nov 21 (Mossprop chat), tried now:** a round door (E) on both ways into the Prop Warden's room, and a test over every dungeon's boss room.
 
+- **F1265 🔁 (F1090), the Smeltwarden's floor puddles can't be seen (Dec 8).** F1090 (Dec 2) made more, bigger, further-spread puddles; the owner still doesn't see them. Try a different look (glowing, raised, lit), not just more.
+- **F1266 🔁 (F1103), Exhaustion isn't shown (Dec 8).** F1103 (Dec 2) added Exhaustion; the owner can't tell when it's on. It needs a clear debuff icon/screen look like poison and cold (F799).
+
 ## Patterns (what kind of things you notice most)
 
 | Area | Items | Notes |
@@ -160,6 +163,28 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1254. The trap-chest room near the boss: the chest should just open, not be locked.** *From: you (PC, Dec 8). Said: 1×* — 🧪 built Dec 8: no door at all now (your pick). Waiting for your play test.
 - [ ] **F1255. A lantern faces the wall: turn it around.** *From: you (PC, Dec 8). Said: 1×*
 - [ ] **F1256. The lift out should start going up faster when you step on.** *From: you (PC, Dec 8). Said: 1×* — 🧪 built Dec 8: rises 0.4 s after you step on (was up to its whole wait), 6.5 s ride (was 8). Waiting for your play test.
+
+**Dec 8 play test: Hammer Works (dungeon 11), 3rd round (owner, 3 pictures):** also 🔁 F1230 (falling-rock sounds still play a lot, now in Hammer Works).
+- [ ] **F1257. Hammer Works, the room with a chest near the entrance: the chest stands on the stone floor patch and faces the wrong way. Fix both.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1258. The swinging anvils swing far too slowly and hang too far apart.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1259. The big room with the fallen anvil: a block next to the anvil lets any dwarf climb on top and shoot the whole room with a crossbow while enemies can't reach. Remove that block so no dwarf can climb the anvil.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1260. The wall pistons: the first one can push you into the wall.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1261. The morning stars (swinging spiked balls): getting pushed into them should give 1 stack of poison (now they don't hurt at all); you should be able to dodge-roll through them (now they bounce you around and you get stuck); and they swing with no sound.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1262. The Gearmaster: his flying gears give no way to dodge. All of them should roll along the floor so you can jump them. His unblockable one-gear attack should send 3 gears along the floor, not 1.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1263. The Gearmaster is stunned far too easily: you can keep him stunned forever.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1264. Hitting a bridge makes no sound (only its landing does). It should sound like hitting wood.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1265. 🔁 (F1090) The Smeltwarden: you still can't see the embers/puddles he puts on the floor.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1266. 🔁 (F1103) Exhaustion: when you use up all your stamina it doesn't show as a debuff, so you can't tell when you're exhausted.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1267. Exhaustion should end at about 30% stamina, not 50% (the wait is too long).** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1268. The boss (Master of the Works) takes a lot of damage while he's stunned and lying down. (Owner flagged it; ask whether to lower it.)** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1269. Brick dungeons need more variety: the walls all look the same. Add things like windows and moss on some.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1270. The room behind the big two-key door: the enemies all got stuck in the doorway because the big guy with the top hat blocked them.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1271. Stun needs a change: nothing tells you that you have to press a button to shorten the stun.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1272. The swinging axes: add 2 more and make them swing faster.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1273. The Master of the Works: his lines on the floor are just plain orange lines; make them much better looking. The spikes that come out of the ground should be black.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1274. The Master of the Works' spinning attack can't hit you, you're too short.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1275. The Master of the Works: the lines + spikes should only come from his jump. One attack makes lines and spikes without jumping; fix that.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1276. Hammer Works: the lantern after the boss faces the wall.** *From: you (PC, Dec 8). Said: 1×*
 
 **Dec 2 play test: The Hammerfall Works (dungeon 11), 1st round (owner, 7 pictures):** 🛠 Dec 2 (Hammerfall 2nd chat): F1078, F1083, F1084, F1086-F1091, F1093-F1096 done and moved to FEEDBACK-done.md. Left: F1076 (other stone/brick dungeons), F1077, F1079, F1080, F1081, F1082 (model items: an art chat), F1085 + F1092 wait for your look.
 
@@ -461,11 +486,11 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1227. Shield Hall boss: his spin attack doesn't hurt me, I think I'm too short.** *From: you (PC, Dec 8). Said: 1×* Built Dec 8: a tall creature's spin now also reaches down to a dwarf (Halfhelm's by up to about 1 m). Waiting for your play test.
 - [ ] **F1228. Shield Hall boss: when stunned (stars round his head) he should fall down; he only fell at the very end. Double-check.** *From: you (PC, Dec 8). Said: 1×* Built Dec 8 (you picked: warning looks different): a real stun already makes him fall (F1205); the small stars were only the "nearly stunned" warning. That warning is now 3 pale-blue sweat drops, so stars always mean a real stun (and a fall). Waiting for your play test.
 - [ ] **F1229. Broken walls: only one kind (top-left bricks missing), so it repeats over and over across a whole wall.** Make many broken-wall versions and use them in every dungeon and ruin. *From: you (PC, Dec 8, Orrin, picture). Said: 1×*
-- [ ] **F1230. Fighting in Orrin: the falling-stone sound plays over and over.** Tone it down. *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Orrin play test chat, Dec 8)
+- [ ] **F1230. Fighting in Orrin: the falling-stone sound plays over and over.** Tone it down. *From: you (PC, Dec 8). Said: 2×* Built Dec 8: skeletons falling, being knocked down and getting up made a rock-on-dirt sound (dig_soft); now a dry bone rattle or a soft thud. Waiting for your play test. **Said again Dec 8 (Hammer Works): "there's still a lot of rock falling sounds".**
 - [ ] **F1231 🔁 (F1035/F1036). Orrin's broken floors.** The broken brick floor looks like a mosaic, not broken, and every one is the same (picture 2); it also looks too different from the normal floor. The grey stone broken slab in a brick floor is far too obvious and its fallen stones don't look good (picture 3). Needs more versions. (Close to F1223, collapsing floors.) *From: you (PC, Dec 8, 2 pictures). Said: 1×*
-- [ ] **F1232. Orrin bell trap is too harsh:** dodged forward, got hit by side spikes, then the bell, then stuck in a trap = instant death. Spikes stay, but give at most 1 stack of poison, and get green tips so you can tell. *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Orrin play test chat, Dec 8)
-- [ ] **F1233. Bell-Ringer's spin: his hammer is held above his head.** Fix the hammer pose. *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Orrin play test chat, Dec 8)
-- [ ] **F1234. Bell-Ringer's ring attack:** needs a wind-up (it goes off with no warning when you stand close), should be faster, the ring rising round him should look much nicer (too simple now), and it sometimes hits you while you're in the air. *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Orrin play test chat, Dec 8)
+- [ ] **F1232. Orrin bell trap is too harsh:** dodged forward, got hit by side spikes, then the bell, then stuck in a trap = instant death. Spikes stay, but give at most 1 stack of poison, and get green tips so you can tell. *From: you (PC, Dec 8). Said: 1×* Built Dec 8: spear-wall spikes never poison past 1 stack (any other poison stacks stay), and their points are now smeared green. Waiting for your play test.
+- [ ] **F1233. Bell-Ringer's spin: his hammer is held above his head.** Fix the hammer pose. *From: you (PC, Dec 8). Said: 1×* Built Dec 8: while he whirls, his hammer is now held out flat at hip height. Waiting for your play test.
+- [ ] **F1234. Bell-Ringer's ring attack:** needs a wind-up (it goes off with no warning when you stand close), should be faster, the ring rising round him should look much nicer (too simple now), and it sometimes hits you while you're in the air. *From: you (PC, Dec 8). Said: 1×* Built Dec 8: a bronze ring pulses at his feet, a warm light swells on him, sparks rise and a low bell hum grows (you see it even up close); wind-up 1.6 s -> 1.3 s; ring rolls 13 m/s (was 9); new look: bright edge, an echo ring, a wall of light rising off it, a flash and dust; it now checks you the moment its edge really passes your feet, and misses you if you're off the floor. Waiting for your play test.
 
 
 ## Done

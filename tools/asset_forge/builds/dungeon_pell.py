@@ -89,13 +89,15 @@ def trap_spear_wall(extra=0.0):
 	# The stakes: a split root shaft and an axe-cut, fire-blackened point; waiting with the point just inside the hole.
 	before = meshes()
 	tip_m = kit.mat("charcoal", -0.35, rough=0.7)
+	venom_m = kit.mat("poison", 0.0, rough=0.45, glow=0.35)  # F1232 (owner, Dec 8): green tips say "these poison you"
 	for row, y in enumerate(SPEAR_ROWS):
 		for k, x in enumerate(SPEAR_XS):
 			show = 0.07 if (row, k) == (0, 3) else 0.0  # (one tip shows a little: the clue)
 			front = 0.06 + show
 			yy = y - (SPEAR_HOLE_R - SPEAR_R * 1.12)  # (each lies on the bottom of its hole: it touches, and slides along it)
 			K.log((x, yy, front - 0.95 - extra), (x, yy, front - 0.17), SPEAR_R, T("wood"), seg=7, rings=2, ends=False, bend=0.0)
-			kit.cone(SPEAR_R * 0.95, 0.003, 0.19, K.G((x, yy, front - 0.095)), tip_m, rot=(90, 0, 0), verts=6, bevel=0.002)
+			kit.cone(SPEAR_R * 0.95, SPEAR_R * 0.6, 0.07, K.G((x, yy, front - 0.155)), tip_m, rot=(90, 0, 0), verts=6, bevel=0.002)
+			kit.cone(SPEAR_R * 0.6, 0.003, 0.12, K.G((x, yy, front - 0.06)), venom_m, rot=(90, 0, 0), verts=6, bevel=0.002)  # the green-smeared point
 	return {"frame": frame, "spears": meshes() - before}
 
 

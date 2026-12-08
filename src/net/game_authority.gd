@@ -4135,8 +4135,13 @@ func _take_hurt(ps: PlayerState, amount: float, buildup: Dictionary) -> void:
 	ps.vitals.take_damage(amount * (1.0 if buildup.get("pierce", false) else 1.0 - ps.armor_cut()))
 	Sfx.ui("hurt", -2.0)  # F551: a leather-and-gear body thump (old-world, not a hard impact)
 	for k in buildup:
-		if k != "pierce":
-			ps.vitals.add_ailment(k, buildup[k])
+		if k == "pierce" or String(k).ends_with("_max"):
+			continue
+		# "<effect>_max": this hit adds that effect only while you have fewer stacks of it (F1232, owner Dec 8: Orrin's
+		# spear walls "can only do you a maximum of one stack of poison").
+		if buildup.has(k + "_max") and ps.vitals.ailments.stacks_of(k) >= int(buildup[k + "_max"]):
+			continue
+		ps.vitals.add_ailment(k, buildup[k])
 
 
 ## Host only: friendly fire on/off (combat doc 2.7: on by default).

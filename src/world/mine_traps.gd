@@ -1881,7 +1881,8 @@ func _move_spears(id: int, th: Dictionary, now: float, auth: GameAuthority) -> v
 			continue
 		_spear_hit[key] = stab
 		print("MINE: player %d stabbed by a spear wall" % pid)
-		auth.hurt(pid, SPEAR_DAMAGE, {poison = DART_POISON})  # (every spike poisons: one stack, owner Dec 1, F1009)
+		# (every spike poisons: one stack, owner Dec 1, F1009; but never past one stack, F1232: Orrin's bell trap + spears killed)
+		auth.hurt(pid, SPEAR_DAMAGE, {poison = DART_POISON, poison_max = 1})
 		auth.tell(pid, "Sharp stakes stab out of the wall!")
 
 
