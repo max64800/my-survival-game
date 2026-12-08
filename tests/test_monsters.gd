@@ -272,6 +272,28 @@ func test_parry_stuns_the_monster() -> void:
 	_teardown()
 
 
+## F1190 (owner, Dec 8: "I still can parry the beetle's red charge, which should not be possible"): nothing parries
+## a beetle's charge, not even a shield right on time; the shield only blocks it (less damage).
+func test_beetle_charge_cant_be_parried() -> void:
+	for kind in ["rock_beetle", "great_rock_beetle"]:
+		for a: Dictionary in Monsters.LIST[kind].attacks:
+			if a.name == "Charge":
+				check_eq(String(a.parry), "none", "%s: its charge says no parry (red outline)" % kind)
+	await _setup()
+	var m := _spawn("rock_beetle", Vector3(1.0, 0, 0))
+	var fake := player as FakeDwarf
+	fake.defense = {holding = true, pressed_ago = 0.05, weapon = "sword", shield = true, tier = 1}
+	auth.monsters._ev_tell(m.uid, 1, 0.0, 18.0, 1.5, true, false, "Charge")
+	auth.monsters._judge_incoming()
+	check(not fake.parried, "a perfect shield press is no parry")
+	check(ps.vitals.health < 100.0 and ps.vitals.health > 82.0, "the shield blocks part of it (health %.1f)" % ps.vitals.health)
+	fake.parried = false
+	auth.monsters._ev_tell(m.uid, 1, 0.0, 10.0, 1.5, false, false, "Mandible Snap")
+	auth.monsters._judge_incoming()
+	check(fake.parried, "its bite can still be parried")
+	_teardown()
+
+
 func test_unblocked_hit_hurts() -> void:
 	await _setup()
 	var m := _spawn("cave_spider", Vector3(1.0, 0, 0))

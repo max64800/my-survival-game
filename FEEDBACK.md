@@ -393,7 +393,12 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1185. Bigger ready-made blueprints** (the blueprint book's are 'simple for now', `blueprint_library.gd`). Later. *From: Claude noticed (polish check, Dec 7); owner said yes. Said: 1×*
 - [ ] **F1186. Fewer rune shrines in the new 640 m worlds:** `test_carved_shrines.test_shrines_mix_all_three` wants 12+ with 3 of each kind; seed 42 now has 6, seed 7 has 2 (layout 28, F1177). Not from the Dec 7 shrine-look changes. *From: Claude noticed (Mac, Dec 7), waiting for your OK. Said: 1×*
 - [ ] **F1187. The Forge Garnet sword test fails: 0 of 40 hits set a snail burning** (`test_gems.test_ember_sword_burns`). Fails on the code from before Dec 7 too. *From: Claude noticed (Mac, Dec 7), waiting for your OK. Said: 1×*
-- [ ] **F1188. Rename worlds:** a way to give a saved world a new name from the world list. *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (PC rename-worlds chat, Dec 8)
+- [ ] **F1188. Rename worlds:** a way to give a saved world a new name from the world list. *From: you (PC, Dec 8). Said: 1×* Built Dec 8: Rename on each world card (Enter saves, Esc cancels); test_worlds_can_be_renamed. Waiting for your play test.
+- [ ] **F1189. The Hip Lantern gives too little light.** *From: you (PC, Dec 8, screenshot). Said: 1×* (F562/F612 follow-up.) Built Dec 8: 24 m like the hand lantern (was 16), and its light shines from chest height instead of by his knees. Waiting for your play test.
+- [ ] **F1190. The beetle's red charge can still be parried.** *From: you (PC, Dec 8). Said: 1×* You chose: nothing parries it, not even a shield; a shield still blocks it. Built Dec 8 (both beetles, new "no parry" attack kind); test_beetle_charge_cant_be_parried. Waiting for your play test.
+- [ ] **F1191. Dungeon 1 (Moss Gate): no spiders in the boss room.** *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (PC rename-worlds chat, Dec 8)
+- [ ] **F1192. Beetles turn on the spot after a charge:** after the daze they spin 180° in an instant and charge again; they must really turn around. *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (PC rename-worlds chat, Dec 8)
+- [ ] **F1193. Dungeon 1 boss room: beetle charges break the box, chair and table.** *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (PC rename-worlds chat, Dec 8)
 
 ## Done
 

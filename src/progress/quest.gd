@@ -172,6 +172,8 @@ static func creature_lines(kind: String) -> Array[String]:
 	for a in d.get("attacks", []):
 		if a.get("parry", "any") == "shield":
 			out.append("Its %s can only be stopped with a shield: block it or step aside." % a.name)
+		elif a.get("parry", "any") == "none":  # F1190
+			out.append("Its %s can't be parried: roll aside, or block it with a shield." % a.name)
 		for ill in ILL_WORDS:
 			if a.get("buildup", {}).has(ill):
 				out.append("Its %s %s." % [a.name, ILL_WORDS[ill]])

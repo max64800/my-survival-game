@@ -1141,7 +1141,7 @@ func _leap_step(delta: float) -> void:
 
 func _start_attack(atk: Dictionary, mgr: Node) -> void:
 	if rig != null and (rig.knocked_down or (rig._busy_kind == "rise" and rig._busy > 0.0)):
-		if String(atk.get("parry", "")) == "shield":
+		if String(atk.get("parry", "")) in ["shield", "none"]:
 			clear_red()  # F680: abort clears red so the outline doesn't hang with no attack
 		return  # never attack while on the floor or still getting up
 	if atk.has("rest"):
@@ -1774,7 +1774,7 @@ func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null, aga
 	for a: Dictionary in data.get("attacks", []):
 		if a.name == attack_name:
 			atk = a
-	if String(atk.get("parry", "any")) == "shield":
+	if String(atk.get("parry", "any")) in ["shield", "none"]:  # ("none" = nothing parries it, F1190)
 		_red_outline(seconds)  # (owner, Nov 20: the Foreman's spin can't be parried with a weapon: a red outline says so)
 	if atk.get("spit", false):
 		# The Rock Snail's spit (owner, Nov 17): he rears up, snaps forward and a gob flies 2-3 m (MonsterModel._snail).
@@ -1801,7 +1801,7 @@ func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null, aga
 		_charge_len = seconds
 		MonsterModel.set_angry(model, true)
 	if rig:
-		rig.attack(String(atk.get("anim", "1H_Melee_Attack_Chop")), seconds, String(atk.get("parry", "")) == "shield",
+		rig.attack(String(atk.get("anim", "1H_Melee_Attack_Chop")), seconds, String(atk.get("parry", "")) in ["shield", "none"],
 			atk.has("whirl_speed") or again)  # its own swing; the blow lands with the hit (a whirl's next turns: no new wind-up)
 		return
 	# Squash relative to the monster's own size (leaders are bigger than 1).

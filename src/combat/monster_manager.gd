@@ -710,7 +710,7 @@ func send_tell(m: Monster, atk: Dictionary) -> void:
 		for k in v.get("buildup", {}):
 			buildup[k] = buildup.get(k, 0.0) + v.buildup[k]
 	# Amber skin: its heaviest attack can only be parried with a shield (doc 7.1).
-	var crushing: bool = atk.parry == "shield" or (m.variant == "amber" and atk.damage >= _heaviest(m))
+	var crushing: bool = atk.parry in ["shield", "none"] or (m.variant == "amber" and atk.damage >= _heaviest(m))
 	# A charge reaches far while it winds up, but it only hits if the monster really gets to you
 	# (F111: it was hitting from 9 m away): at the end it counts as touching range.
 	var reach: float = atk.reach if not atk.get("lunge", false) else float(atk.get("lunge_reach", m.data.get("size", 1.0) * 0.6 + 0.8))
@@ -1507,6 +1507,10 @@ func _judge_incoming() -> void:
 					sb = sb.duplicate()
 				sb["parry_mult"] = me.progress.parry_mult(def.weapon, def.shield) * (1.0 + sb.get("parry_window", 0.0))  # Sword ★50, Shield ★100, Edge Quartz
 				result = Combat.defend(hit.damage, def.pressed_ago, def.holding, def.weapon, def.shield, def.tier, hit.crushing, sb)
+				if result.result == "parry" and m and String(attack_named(m, String(hit.name)).get("parry", "")) == "none":
+					# F1190 (owner, Dec 8: "I can still parry the beetle's red charge"): nothing parries it, not even a
+					# shield; holding guard only blocks it (roll out of the way instead).
+					result = Combat.defend(hit.damage, -1.0, true, def.weapon, def.shield, def.tier, true, sb)
 				if hit.get("wave", false):
 					result = {result = "hit", damage = hit.damage, stun = 0.0, stamina = 0.0}  # a bell's ring goes through any shield (F980)
 				if result.result == "hit" and dwarf.get("running") and me.progress.has_star("running", 75) and randf() < 0.2:

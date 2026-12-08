@@ -10,7 +10,8 @@ const EMPTY_RANGE := 4.5
 const EMPTY_ENERGY := 0.45
 const WARM := Color(1.0, 0.78, 0.52)
 const LOW_FUEL := 30.0  ## seconds left when it starts to flicker
-const HIP_RANGE := 16.0  ## (owner, Nov 22: was 13) the Hip Lantern (F562): both hands free, but the body blocks a little light
+const HIP_RANGE := 24.0  ## F1189 (owner, Dec 8: "on the hip it doesn't give a lot of light"): as far as in the hand (was 16, before that 13)
+const HIP_LIGHT_UP := 0.4  ## F1189: on the belt the light itself shines from this much higher (about his chest), not from by his knees
 const HOOK_MODEL := "res://assets/models/items/lantern_hip_hook.glb"
 const BACK_RANGE := 24.0  ## the Back Lantern (owner, Nov 22: was 16)
 const HOOK_DROP := 0.054  ## the hook's bottom, above the lantern's middle (it hangs on the carry ring)
@@ -163,8 +164,10 @@ func _process(delta: float) -> void:
 		_hang(spot)
 	if spot == "hip":
 		_swing_step(delta)
+		light.global_position = global_position + Vector3(0, HIP_LIGHT_UP, 0)  # (F1189: his body never blocks it, so lift it)
 	else:
 		_belt_seen = false
+		light.position = Vector3(0, -0.1, 0)
 	var full_range: float = {back = BACK_RANGE, hip = HIP_RANGE}.get(spot, FULL_RANGE) * (ps.progress.lantern_range_mult() if ps else 1.0)  # (Lantern Bearer perk)
 	var t := 1.0 if fuel > 0.0 else 0.0
 	if fuel > 0.0 and fuel < LOW_FUEL:

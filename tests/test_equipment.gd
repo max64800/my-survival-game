@@ -326,7 +326,7 @@ func test_hip_lantern_hangs_at_the_belt() -> void:
 	check(lantern._hook != null and lantern._hook.visible, "the belt hook shows")
 	lantern.place("hand")
 	check(not lantern._hook.visible, "no hook when it's back in the hand")
-	check(Lantern.HIP_RANGE < Lantern.FULL_RANGE, "a bit less light than in the hand")
+	check(Lantern.HIP_RANGE >= Lantern.FULL_RANGE, "as much light as in the hand (F1189, owner Dec 8)")
 	dm.queue_free()
 
 
