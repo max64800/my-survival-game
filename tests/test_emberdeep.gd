@@ -571,6 +571,23 @@ func test_the_slag_thrower_lobs_slag() -> void:
 	check(st.attacks.size() >= 2, "it still swipes up close")
 
 
+## F1250 (owner, Dec 8: "the slag they throw follows them when they walk"): the glowing lump in his tongs leaves them
+## when he throws, and a new one is there for his next wind-up.
+func test_the_lump_leaves_his_tongs() -> void:
+	var m := Monster.new()
+	m.setup(1, "slag_thrower", false, Vector3.ZERO)
+	tree.root.add_child(m)
+	var lumps: Array = (m.model.get_meta("glow_mats", []) as Array).filter(func(g: StandardMaterial3D) -> bool: return String(g.resource_name).begins_with("glow_slag"))
+	check(not lumps.is_empty(), "his tongs hold a glowing lump")
+	check(m.tong_lump(false), "it can leave the tongs")
+	for g: StandardMaterial3D in lumps:
+		check(g.albedo_color.a == 0.0 and g.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED, "thrown: no lump in the tongs")
+	m.tong_lump(true)
+	for g: StandardMaterial3D in lumps:
+		check(g.albedo_color.a == 1.0 and g.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED, "a new lump for the next throw")
+	m.free()
+
+
 ## The lump flies in an arc (up, then down) and lands where the dwarf stood.
 func test_a_slag_lump_arcs_onto_the_spot() -> void:
 	for at: Vector3 in [Vector3(10, 0, 0), Vector3(4, -2, 5), Vector3(-6, 1.5, -8)]:

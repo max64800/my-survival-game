@@ -1632,6 +1632,8 @@ func throw_bolt(uid: int, target: int, speed: float, hit: Dictionary) -> RuneBol
 		b.global_position = from
 		if first == null:
 			first = b
+	if look == "slag":
+		m.tong_lump(false)  # (F1250: the lump left his tongs; it grows back at his next wind-up)
 	return first
 
 

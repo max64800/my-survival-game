@@ -1964,6 +1964,9 @@ func _bolt_glow(seconds: float, look: String = "") -> void:
 		Sfx.play("warn_ghost", global_position, 0.0, _voice())
 	elif look == "slag":
 		Sfx.play("beetle_hiss", global_position, 0.0, _voice())
+		if tong_lump(true):  # (F1250: a fresh lump in his tongs, glowing hotter until he throws; no second one in his hand)
+			_ladle_glow(seconds, "glow_slag")
+			return
 	var hand: Node3D = null
 	if rig != null and rig.get("dm") != null and rig.dm.dwarf_rig != null:
 		hand = rig.dm.dwarf_rig.grip
@@ -1996,6 +1999,19 @@ func _bolt_glow(seconds: float, look: String = "") -> void:
 			glow.global_position = global_position + fallback
 		glow.scale = Vector3.ONE * lerpf(0.2, 1.2 if look != "roller" else 0.7, k), 0.0, 1.0, maxf(0.05, seconds))
 	t.tween_callback(glow.queue_free)
+
+
+## The Slag Thrower's tongs hold a glowing lump (its own "glow_slag" material, F982). F1250 (owner, Dec 8: "the slag
+## they throw follows them when they walk"): the lump stayed in the tongs after he threw it. Now it vanishes when he
+## throws and comes back at his next wind-up. Returns false if this model has no lump.
+func tong_lump(show: bool) -> bool:
+	var found := false
+	for g: StandardMaterial3D in (model.get_meta("glow_mats", []) if model != null else []):
+		if String(g.resource_name).begins_with("glow_slag"):
+			found = true
+			g.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if show else BaseMaterial3D.TRANSPARENCY_ALPHA
+			g.albedo_color.a = 1.0 if show else 0.0
+	return found
 
 
 ## The Smeltwarden's Ladle Splash wind-up (F984 step 4): the molten metal in his ladle (its "glow_ladle" material)
