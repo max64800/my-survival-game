@@ -12,7 +12,10 @@ var dm: DwarfModel
 var guard := 1
 var _blocks := false  ## guard 1: his shield up while he comes at you (front_shield), down after each swing
 var _wake := 0.0  ## s since he started waking (-1 = not waking)
-var _daze := 0.0  ## s until the dazed stagger plays again
+var _daze := -1.0  ## s he has been dazed (-1 = not dazed). F1237 (owner, Dec 8: "he plays his hurt animation when I'm no
+## longer hitting him"): the stagger clip played again every 1.1 s for the whole daze, so it looked like more hits.
+## Now it plays once, then he only sways slowly (DAZE_SWAY) until he gets up.
+const DAZE_SWAY := 0.07  ## radians he rocks side to side while dazed
 var _base_y := 0.0
 var _charging := 0.0  ## s his Shield Charge still runs (the Crucible Captain: shield up, leaning in, no swing)
 var _lean := 0.0
@@ -164,6 +167,8 @@ func knock_down() -> void:
 	_busy = 0.0
 	_busy_kind = "hit"
 	_daze = 0.0
+	if dm:
+		dm.react("stunned", 1.1)  # (the one stagger; then he sways in step)
 
 
 func get_up() -> void:
@@ -172,6 +177,9 @@ func get_up() -> void:
 	knocked_down = false
 	_busy = 0.3
 	_busy_kind = "rise"
+	_daze = -1.0
+	if dm:
+		dm.rotation.z = 0.0
 
 
 ## Beaten (F1106, owner Dec 2: "they fall stiff like stone and turn to stone right away"): his body goes loose and
@@ -217,10 +225,8 @@ func step(delta: float, speed: float, run: float, alert: bool, frozen: bool) -> 
 	_lean = move_toward(_lean, 1.0 if _charging > 0.0 else 0.0, delta * 4.0)
 	dm.rotation.x = -0.28 * _lean  # (leaning in behind his shield)
 	if knocked_down:
-		_daze -= delta
-		if _daze <= 0.0:
-			dm.react("stunned", 1.1)
-			_daze = 1.1
+		_daze += delta
+		dm.rotation.z = sin(_daze * 2.4) * DAZE_SWAY * minf(1.0, _daze)  # (slow, unsteady; no new stagger: F1237)
 		dm.set_motion(0.0, true, false)
 		dm.set_pose(false, false, false)
 		return

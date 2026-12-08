@@ -83,6 +83,10 @@ func _run() -> void:
 			await _ailment_shots(arg.trim_prefix("ailshots="))
 			get_tree().quit()
 			return
+		if arg.begins_with("guarddeath="):  # F1235: pictures of a King's Guard as he dies and turns to stone
+			await _guard_death_shots(arg.trim_prefix("guarddeath="))
+			get_tree().quit()
+			return
 		if arg.begins_with("shots="):
 			await get_tree().create_timer(6.0).timeout
 			var moved := 0
@@ -112,6 +116,38 @@ func _run() -> void:
 			await RenderingServer.frame_post_draw
 			print("MONSTER_ARENA shot ", _main.take_screenshot(arg.trim_prefix("shots=").path_join("monster_arena.png")))
 			get_tree().quit()
+
+
+## Robots (F1235): kill King's Guard 2 and take a picture of his body now and then while he falls and turns to stone.
+func _guard_death_shots(dir: String) -> void:
+	await get_tree().create_timer(4.0).timeout
+	var m: Monster = _mgr.monsters.get(_uids.get("kings_guard_2", -1))
+	if m == null:
+		print("GUARD_DEATH no guard")
+		return
+	m.global_position = ORIGIN + Vector3(3.0, 0.3, 2.0)  # (onto the floor near you: the back rows stand past its edge)
+	m.velocity = Vector3.ZERO
+	await get_tree().create_timer(1.5).timeout
+	var at := m.global_position
+	var cam := Camera3D.new()
+	cam.fov = 50.0
+	add_child(cam)
+	cam.global_position = at + Vector3(-1.6, 1.6, 2.6)
+	cam.look_at(at + Vector3.UP * 0.4)
+	cam.make_current()
+	await RenderingServer.frame_post_draw
+	print("GUARD_DEATH alive: ", _main.take_screenshot(dir.path_join("guard_0_alive.png")))
+	var parent := m.get_parent()
+	_mgr._kill(m, _main.authority.local_peer_id())
+	var t := 0.0
+	for when in [0.05, 0.2, 0.4, 0.9, 1.5, 4.0, 10.0, 24.0]:
+		await get_tree().create_timer(when - t).timeout
+		t = when
+		cam.make_current()
+		await RenderingServer.frame_post_draw
+		for c: Node3D in parent.find_children("Corpse", "StaticBody3D", false, false):
+			print("GUARD_DEATH %.1f s: body's hips at %s (he died at %s)" % [when, Statue._hips(c, c.global_position), at])
+		print("GUARD_DEATH %.1f s: %s" % [when, _main.take_screenshot(dir.path_join("guard_%04.1f.png" % when))])
 
 
 ## Robots (F461): set three creatures on fire, freeze one, poison one (through the host, like a real fight), then a

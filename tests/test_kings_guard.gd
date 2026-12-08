@@ -224,7 +224,41 @@ func test_beaten_he_falls_and_turns_to_stone_with_his_scrap() -> void:
 			lying = lying or Statue._hips(c, Vector3.UP * 9.0).y - at.y < 0.45
 			check(c.has_meta("statue"), "the stone has started once he lies still")
 	check(lying, "he lies on the floor (crumpled), not standing")
+	# F1235 (owner, Dec 8: "he turns into a grey blob when he dies"): moving his body into its corpse freed every
+	# piece of his armour (they went with their holder leaving the scene), leaving his bare dried body.
+	var armour := 0
+	for id in Statue.nodes:
+		var c: Node3D = Statue.nodes[id]
+		if is_instance_valid(c) and c.global_position.distance_to(at) < 2.5:
+			for mi: MeshInstance3D in c.find_children("armor_*", "MeshInstance3D", true, false):
+				armour += 1 if mi.is_visible_in_tree() else 0
+	check(armour >= 4, "his stone body still wears his armour (%d armour pieces)" % armour)
 	_teardown()
+
+
+## F1237 (owner, Dec 8: "he plays his hurt animation when I'm no longer hitting him"): dazed, he staggers once, then
+## only sways; the stagger used to play again every 1.1 s for the whole daze, which looked like more hits.
+func test_dazed_he_staggers_once_then_sways() -> void:
+	var model := MonsterModel.build("kings_guard", Color.WHITE, 1.0, false, "kings_guard_2", 1)
+	tree.root.add_child(model)
+	for i in 3:
+		await tree.process_frame
+	var rig := CreatureRig.find(model) as KingsGuardRig
+	check(rig != null, "he has his rig")
+	if rig:
+		var plays := []
+		rig.dm.reacted.connect(func(what: String, _d: float) -> void: plays.append(what))
+		rig.knock_down()
+		var tilt := 0.0
+		for i in 40:  # (4 s dazed)
+			rig.step(0.1, 0.0, 0.0, true, false)
+			tilt = maxf(tilt, absf(rig.dm.rotation.z))
+		check_eq(plays.count("stunned"), 1, "the stagger plays once")
+		check(plays.count("hit") == 0, "no hurt move with no hit")
+		check(tilt > 0.03, "he sways while dazed (%.3f)" % tilt)
+		rig.get_up()
+		check(rig.dm.rotation.z == 0.0, "upright again once he gets up")
+	model.free()
 
 
 ## Dungeons 10 and 11: a few guards in the big rooms and halls (owner, Nov 30), every one in a room, standing

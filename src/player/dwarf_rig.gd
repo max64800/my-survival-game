@@ -1579,7 +1579,7 @@ func _wear_built_armor(slot: String, path: String) -> Node3D:
 				holder.set_meta("no_rings", true)
 			if is_instance_valid(_body_head):  # (painted with the normal head's pictures: same picture map)
 				mi.material_override = _body_head.get_active_material(0)
-		holder.tree_exiting.connect(mi.queue_free)
+		_free_with(holder, mi)
 	holder.set_meta("meshes", found)  # (they sit on the skeleton, not in the holder)
 	src.free()
 	if own_hair:
@@ -1630,8 +1630,18 @@ func _on_bone(bone: String, holder: Node3D) -> Node3D:
 	att.bone_name = bone
 	skeleton.add_child(att)
 	# Freed together with the piece: the holder remembers its bone attachments.
-	holder.tree_exiting.connect(att.queue_free)
+	_free_with(holder, att)
 	return _head_space(att)
+
+
+## `part` goes when the armour piece `holder` is taken off (thrown away), not when the whole body only moves: F1235
+## (owner, Dec 8: "a King's Guard turns into a grey blob when it dies"): his body moves into its corpse when he dies
+## (Statue.from_guard: reparent), and moving leaves the scene for a moment too, so every piece of his armour was
+## freed there and his bare dried body was left, a grey blob.
+static func _free_with(holder: Node, part: Node) -> void:
+	holder.tree_exiting.connect(func() -> void:
+		if holder.is_queued_for_deletion() and is_instance_valid(part):
+			part.queue_free())
 
 
 ## For a piece riding on the neck or head: ride on its unskewed twin instead (EvenHead), in a node that stands exactly
