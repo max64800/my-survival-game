@@ -695,6 +695,9 @@ if missing:
 	sys.exit("missing models: %s" % missing)
 plan = {"name": "Vigil of Orrin Stonejaw", "map": "orrin", "pieces": pieces, "props": props, "creatures": creatures,
 	"chests": chests, "lights": lights, "recipe_stand": RECIPE_STAND}
+# F1304 part 2 (Dec 8): round and shaped rooms (tools/dungeons/room_shapes.py, tests/test_dungeon_shapes.gd).
+import room_shapes  # noqa: E402
+room_shapes.shape_plan(plan, "vigil_of_orrin_stonejaw")
 out = ROOT / "blueprints/dungeons/vigil_of_orrin_stonejaw.json"
 out.write_bytes(json.dumps(plan, indent=0, separators=(",", ":")).encode("utf-8"))
 print("WROTE %s: %d pieces, %d props, %d creatures, %d chests, %d junctions, %d lights, %d ceiling holes" % (out.name,

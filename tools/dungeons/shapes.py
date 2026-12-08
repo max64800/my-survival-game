@@ -440,6 +440,7 @@ def apply(plan, shapes, seed=1304, allow_wall_props=False):
 		x0, z0, x1, z1 = sh.box
 		top = sh.floor_y + sh.height
 		doors, gone, gone_props, rows, looks, mat = {}, set(), set(), {}, {}, None
+		all_spans = {}   # (every side's doorways, also on sides that keep their line: for the walk lines)
 
 		def in_rows(y):
 			return sh.floor_y - 0.05 <= y < top - 0.05
@@ -489,6 +490,7 @@ def apply(plan, shapes, seed=1304, allow_wall_props=False):
 				if not sh.inset[side]:
 					continue   # (a side that keeps its line: its walls only tell the rows and the looks)
 				(gone if kind == "piece" else gone_props).add(i)
+			all_spans[side] = spans
 			if sh.inset[side]:
 				doors[side] = spans
 				for pr in props:   # (a trap or a secret built into the wall)
@@ -541,7 +543,7 @@ def apply(plan, shapes, seed=1304, allow_wall_props=False):
 		for pid, x, y, z, rot in new_pieces:
 			pieces.append({"id": pid, "mat": mat, "pos": [round(x, 3), round(y, 3), round(z, 3)], "rot": rot})
 		door_pts[sh.room] = [((lo + hi) / 2, sh.old[sd]) if sd in "ns" else (sh.old[sd], (lo + hi) / 2)
-			for sd, spans in doors.items() for lo, hi in (spans or [])]
+			for sd, spans in all_spans.items() for lo, hi in (spans or [])]
 		if sh.conan:
 			for pid, x, z, rot in sh.conan_floor():
 				pieces.append({"id": pid, "mat": floor_mat, "pos": [round(x, 3), sh.floor_y, round(z, 3)], "rot": rot})
@@ -551,9 +553,11 @@ def apply(plan, shapes, seed=1304, allow_wall_props=False):
 			for x, z in sh.doorsteps({s: v for s, v in doors.items() if v}, stairs_below):   # (1 cm over the corridor's floor)
 				pieces.append({"id": "floor", "mat": floor_mat, "pos": [round(x, 3), round(sh.floor_y + 0.01, 3), round(z, 3)], "rot": 0})
 	was = {id(pr): list(pr["pos"]) for pr in plan["props"]}
+	chest_was = [list(c["pos"]) for c in plan["chests"]]
 	moved = fit(shapes, plan["props"], plan["creatures"], plan["chests"], plan["lights"], skip_models=WALL_PROPS + FLOOR_PROPS + DOOR_PROPS)   # (doors stay in their doorways)
+	chests_moved = [c["pos"] for c, w in zip(plan["chests"], chest_was) if c["pos"] != w]   # (things by a moved chest: check them too)
 	_clear_moved(plan, shapes, door_pts, [pr for pr in plan["props"] if (pr.get("role") == "junk" or pr.get("cat"))
-		and pr["pos"] != was.get(id(pr))])
+		and (pr["pos"] != was.get(id(pr)) or any(math.hypot(pr["pos"][0] - c[0], pr["pos"][2] - c[2]) < 3.5 for c in chests_moved))])
 	have = [s for s in plan.get("shapes", []) if s["room"] not in {sh.room for sh in shapes}]
 	plan["shapes"] = have + [s.plan_entry() for s in shapes]
 	return moved
@@ -614,7 +618,7 @@ def _clear_moved(plan, shapes, door_pts, moved):
 				if any(_seg_dist(m2, a, b) < 1.25 or min(_seg_dist(c, a, b) for c in cs) < 1.0 for a, b in lines):
 					return False
 				return not any(_quads_meet(cs, _corners_of(q["mid"], q["foot"], q["yaw"])) for q in others)
-			if any(abs(ky - y) < 1.5 and math.dist((px, pz), (kx, kz)) < jd for kx, kz, ky, jd, _fd in keep):
+			if any(abs(ky - y) < 3.5 and math.dist((px, pz), (kx, kz)) < jd for kx, kz, ky, jd, _fd in keep):
 				return False
 			return all(_seg_dist((px, pz), a, b) >= 1.25 for a, b in lines)
 		if ok(x, z, pr["yaw"]):

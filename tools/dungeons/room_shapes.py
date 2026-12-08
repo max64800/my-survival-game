@@ -29,11 +29,11 @@ SPECS = {
 		("office", (38, 18, 48, 28), (), ("ne", "se"), False),
 		("old_shaft", (26, 0, 36, 8), ("nw", "ne"), (), False),
 	],
-	# Old Pell's Diggings: the Last Dig a big round hall, the Sorting room's south end half round (its north wall holds
-	# the tripwire; Pell's hut is too full of his things for new walls).
+	# Old Pell's Diggings: the Last Dig a big round hall, Pell's hut's south end half round. (The Sorting room keeps its
+	# corners: since the walk lines count every door, its sieves and scales find no free spot by the new walls.)
 	"old_pells_diggings": [
 		("dig", (36, 40, 54, 58), ALL, (), False),
-		("sorting", (22, 22, 30, 30), ("sw", "se"), (), False),
+		("pells_hut", (32, 44, 40, 52), ("sw", "se"), (), False, 0),
 	],
 	# Mossprop Workings (small rooms on stacked decks, so each names its floor): the Roost's north-west and the Store
 	# Shed's south-east corners rounded (away from doors, traps and the cracked wall). The Prop Room keeps its square
@@ -58,6 +58,22 @@ SPECS = {
 		("inner_door", (24, 18, 32, 26), ALL, (), True, 0),   # (the Back Stair comes up its north door: shapes.py lays that doorstep inside)
 		("weighing_hall", (34, 16, 46, 28), (), ("nw", "ne"), False, 0),
 		("old_mint", (52, 28, 64, 40), ALL, (), False, -8),
+	],
+	# Shield Hall (the drill cellars lie under it, so each names its floor): the Mess Hall a round hall, round towers in
+	# the Parade Ground's north corners, the Captain's Hall round, the Captain's Armoury round with a Conan floor.
+	"hall_of_the_shieldbearers": [
+		("mess_hall", (40, 26, 52, 38), ALL, (), False, 0),
+		("parade_ground", (40, 40, 52, 52), (), ("nw", "ne"), False, 0),
+		("captains_hall", (2, 52, 14, 66), ALL, (), False, 0),
+		("captains_armoury", (16, 56, 24, 64), ALL, (), True, 0),
+	],
+	# Orrin's Watch (three levels, so each names its floor): the Robing Room round, the Acolytes' Sanctum round with a
+	# Conan floor, round towers in the Rune Gallery's north corners, the Antechamber round.
+	"vigil_of_orrin_stonejaw": [
+		("robing_room", (54, 40, 62, 48), ALL, (), False, 0),
+		("acolytes_sanctum", (4, 12, 12, 20), ALL, (), True, 8),
+		("rune_gallery", (16, 36, 28, 48), (), ("nw", "ne"), False, 8),
+		("antechamber", (24, 62, 32, 70), ALL, (), False, 16),
 	],
 }
 
