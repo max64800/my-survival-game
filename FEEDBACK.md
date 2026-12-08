@@ -215,6 +215,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1302. The Iron King is quite slow.** *From: you (PC, Dec 8). Said: 1×*
 - [ ] **F1303. The Iron King's sword poke after the teleport (Fade and Rush) is very short: he should dash a lot further.** *From: you (PC, Dec 8). Said: 1×*
 - [ ] **F1304. Every dungeon: all the rooms are square boxes. Use triangle foundations here and there to make round (12-sided) rooms and other shapes, not just squares.** *From: you (PC, Dec 8). Said: 1×*
+  🛠 in progress (F1304 round rooms chat, Dec 8)
 
 **Dec 2 play test: The Hammerfall Works (dungeon 11), 1st round (owner, 7 pictures):** 🛠 Dec 2 (Hammerfall 2nd chat): F1078, F1083, F1084, F1086-F1091, F1093-F1096 done and moved to FEEDBACK-done.md. Left: F1076 (other stone/brick dungeons), F1077, F1079, F1080, F1081, F1082 (model items: an art chat), F1085 + F1092 wait for your look.
 
