@@ -1288,6 +1288,10 @@ func _ev_tell(uid: int, target: int, tell: float, dmg: float, reach: float, crus
 		_parry_ok[uid] = target  # only this player may parry this swing, once
 		_block_ok[uid] = target
 	if pour > 0.0:
+		if m:  # (F1252: the spike blocks sink from the wind-up until the metal has cooled and sunk away)
+			var held_room := String(pour_info(m).get("room", ""))
+			if held_room != "":
+				_pour_hold[held_room] = Time.get_ticks_msec() / 1000.0 + maxf(0.0, tell) + pour + POUR_COOL + 1.0
 		# The Forge Foreman's Molten Pour (F982): no hit now. When the wind-up ends the Heart's floor floods on every
 		# computer; the host burns whoever stands on that floor while it glows (the raised blocks are safe).
 		if tell <= 0.0:
@@ -2201,6 +2205,15 @@ func pour_info(m: Monster) -> Dictionary:
 				break
 	m.set_meta("pour_info", out)
 	return out
+
+
+## F1252: room -> the time (s, this computer's clock) until which its spike blocks stay down (a pour on its way or flowing).
+var _pour_hold := {}
+
+
+## F1252: does a pour (its wind-up, the flood, the cooling) keep `room`'s spike blocks down right now?
+func pour_holds_spikes(room: String) -> bool:
+	return Time.get_ticks_msec() / 1000.0 < float(_pour_hold.get(room, 0.0))
 
 
 ## Is a dwarf at `p` on the flooded floor of `room` (inside it, feet on its floor, not up on a raised block)?

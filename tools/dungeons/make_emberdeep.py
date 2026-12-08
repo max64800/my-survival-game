@@ -586,6 +586,14 @@ lights.append([68.0, D + 2.0, 76.0])
 POUR_BLOCKS = [(64.0, 66.5), (72.0, 66.5), (64.0, 73.5), (72.0, 73.5)]
 for x, z in POUR_BLOCKS:
 	piece("foundation", x, H, z, 0)
+# F1252 (owner, Dec 8: "the Foreman can't reach you on the raised blocks"): each block's top is a popping spike floor
+# (MineTraps "spike_pop", like Shield Hall's Barracks Row): with no lava the spikes rattle, slam up and poison you, so
+# you can't wait up there; from his pour's wind-up until the metal has cooled they stay down (pour_room). Diagonal
+# pairs take turns. The plate sinks into the block, its top 1 cm above the block's (no shimmer).
+for i, (x, z) in enumerate(POUR_BLOCKS):
+	prop("dungeon/trap_floor_spikes_stone.glb", x, H + 0.76, z, 0.0, role="trap",
+		label="Spike holes on the block (they rattle first; down while the lava flows)",
+		phase=0.0 if i in (0, 3) else 1.5, pour_room="heart_of_emberdeep")
 
 # 31 Forge Treasury: the recipe stand on the north wall, the big chest by the south wall.
 RECIPE_STAND = {"pos": [54.0, H, 70.6], "yaw": 180.0, "page": "scroll_emberdeep", "kind": "recipe_stand"}

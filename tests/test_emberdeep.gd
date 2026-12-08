@@ -665,6 +665,38 @@ func test_the_molten_pour() -> void:
 	r.root.free()
 
 
+## F1252 (owner, Dec 8: "the Foreman can't reach you on the raised blocks"): each block is a popping spike floor; it stays
+## down from his pour's wind-up until the metal has gone, then waits for a fresh round (with its warning rattle).
+func test_the_spike_blocks() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	await tree.physics_frame
+	var ids: Array = db.things.keys().filter(func(id): return db.things[id].kind == "spike_pop" \
+		and String(db.things[id].prop.get("pour_room", "")) == "heart_of_emberdeep")
+	check_eq(ids.size(), 4, "a spike floor on each of the four blocks")
+	var spots := ids.map(func(id): return Vector2(db.things[id].prop.pos[0], db.things[id].prop.pos[2]))
+	for xz in [Vector2(64, 66.5), Vector2(72, 66.5), Vector2(64, 73.5), Vector2(72, 73.5)]:
+		check(xz in spots, "spikes on the block at %s" % xz)
+	if ids.is_empty():
+		r.root.free()
+		return
+	var id: int = ids[0]
+	var th: Dictionary = db.things[id]
+	var mm: MonsterManager = r.auth.monsters
+	var start := 3000.0 + float(th.prop.get("phase", 0.0))  # (the start of a round)
+	db.mine._pop_spikes(id, th, start + 0.8, r.auth)
+	check_eq(float(th.out), 1.0, "no lava: they slam up")
+	mm._pour_hold["heart_of_emberdeep"] = Time.get_ticks_msec() / 1000.0 + 60.0
+	db.mine._pop_spikes(id, th, start + 3.0 + 0.8, r.auth)
+	check_eq(float(th.out), 0.0, "while the pour comes and flows they stay down")
+	mm._pour_hold["heart_of_emberdeep"] = 0.0
+	db.mine._pop_spikes(id, th, start + 3.0 + 0.85, r.auth)
+	check_eq(float(th.out), 0.0, "the lava gone: not straight up mid-round")
+	db.mine._pop_spikes(id, th, start + 6.0 + 0.3, r.auth)
+	check(float(th.out) > 0.1 and float(th.out) < 0.3, "the next round starts with the rattle")
+	r.root.free()
+
+
 ## Step 4, the forge look: cold hearths, each with its copper hood sitting on it (both backs to the wall), anvils down the Hall of Anvils, and the
 ## rest of the Emberdeep decor set spread through the rooms (decor.check already keeps them off the paths).
 func test_the_forge_look() -> void:

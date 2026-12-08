@@ -1916,6 +1916,15 @@ static func on_pop_floor(th: Dictionary, p: Vector3) -> bool:
 func _pop_spikes(id: int, th: Dictionary, now: float, auth: GameAuthority) -> void:
 	var t := now - float(th.prop.get("phase", 0.0))
 	var out := spike_pop_out(t)
+	var held_room := String(th.prop.get("pour_room", ""))
+	if held_room != "" and auth != null and auth.monsters != null:
+		# F1252: the Forge Foreman's blocks: down while his pour comes and flows, and after it they wait for a fresh
+		# round (which starts with the rattle), so they never slam up without the warning.
+		var rnd := int(floor(t / SPIKE_POP_CYCLE))
+		if auth.monsters.pour_holds_spikes(held_room):
+			th.held = rnd
+		if int(th.get("held", -999999)) >= rnd:
+			out = 0.0
 	var sp := th.get("spikes") as Node3D
 	if sp:
 		var rest: Transform3D = th.spike_rest
