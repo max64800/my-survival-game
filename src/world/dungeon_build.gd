@@ -1316,7 +1316,7 @@ func _traps_hit_creatures(auth: GameAuthority) -> void:
 			if not DungeonMap.near_box(d, at, 2.0):
 				continue
 			var why := "" if mon.data.get("ghost", false) else deadly_space(d, at)  # (F1086: ghosts float over pits)
-			if why == "" and _under_crusher(at):
+			if why == "" and not mon.data.get("ghost", false) and _under_crusher(at):  # (F1216: ghosts float through)
 				why = "crusher"
 			if why == "" and mine.press_creature(at):
 				why = "great press"
@@ -1475,7 +1475,17 @@ func _make_crusher(id: int) -> void:
 	cs.position = Vector3(0, 2.07, 0)
 	body.add_child(cs)
 	weight.add_child(body)
+	th.body = body
 	crushers.append(id)
+
+
+## Every crusher weight's moving box (ghosts float through them: F1216).
+func crusher_bodies() -> Array:
+	var out := []
+	for id in crushers:
+		if things[id].has("body"):
+			out.append(things[id].body)
+	return out
 
 
 ## How far down a crusher's weight is at time t (0 = up, 1 = on the floor), and whether it is slamming right now.

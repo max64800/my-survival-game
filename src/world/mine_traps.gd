@@ -1411,16 +1411,50 @@ func on_spike_floor(th: Dictionary, p: Vector3) -> bool:
 func _fire_spikes(id: int, auth: GameAuthority, opener := 0) -> void:
 	if db.is_broken(id):
 		return
-	db._break(id)
-	var th: Dictionary = db.things[id]
-	print("MINE: the vault's spikes slam up")
+	var ids := spike_group(id)
+	for k in ids:
+		db._break(k)
+	print("MINE: the vault's spikes slam up (%d floor%s)" % [ids.size(), "" if ids.size() == 1 else "s"])
 	await db.get_tree().create_timer(0.12).timeout
 	for pid in auth.players:
+	var on_any := func(p: Vector3) -> bool:
+		for k in ids:
+			if on_spike_floor(db.things[k], p):
+				return true
+		return false
 		var node: Node3D = auth.players[pid].node
-		if node and (pid == opener or on_spike_floor(th, node.global_position)):
+		# (A lone floor also stabs its opener, wherever they reach from; a hallway of them only stabs who stands on
+		# them: F1217, owner Dec 8: "I get poisoned even though I'm not standing on spikes".)
+		if node and ((pid == opener and ids.size() == 1) or on_any.call(node.global_position)):
 			auth.hurt(pid, SPIKE_DAMAGE, {poison = DART_POISON})  # (every spike poisons: one stack, owner Dec 1, F1009)
 			auth.tell(pid, "Spikes shoot up out of the floor!")
 
+	# F1217 (owner: "I still want the enemies to get poisoned"): creatures on them are stabbed too (ghosts float over).
+	var mm := auth.monsters
+	if mm == null or ids.size() == 1:
+		return
+	for m in mm.monsters.values():
+		var mon := m as Monster
+		if mon == null or not mon.is_alive() or mon.data.get("ghost", false) or not on_any.call(mon.global_position):
+			continue
+		mon.add_buildup("poison", DART_POISON)
+		mon.hp -= SPIKE_DAMAGE
+		if mon.hp <= 0.0:
+			mm._kill(mon, 0)
+
+
+## The spike floors that go off together with this one: the plan prop's "group" (F1217, owner Dec 8: Brassgate's
+## Treasury Corridor is spike holes wall to wall; each chest's half of the hallway fires as one). No group = just it.
+func spike_group(id: int) -> Array:
+	var g := String(db.things[id].get("prop", {}).get("group", ""))
+	if g == "":
+		return [id]
+	var out := []
+	for k in db.things:
+		var t: Dictionary = db.things[k]
+		if t.kind == "chest_spikes" and String(t.get("prop", {}).get("group", "")) == g:
+			out.append(k)
+	return out
 
 ## The chest a spike floor guards (its body; null if there's none near).
 func chest_by(th: Dictionary) -> Node3D:

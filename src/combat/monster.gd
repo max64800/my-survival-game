@@ -264,9 +264,54 @@ func hit_flash() -> void:
 func die_visual(statue := -1) -> void:
 	hp = minf(hp, 0.0)  # (dead is dead: the boss bar showed a sliver left after the kill, owner Dec 1)
 	set_physics_process(false)
+## F1218 (owner, Dec 8, Brassgate: "if I defeat the boss near the wall, sometimes he falls through the wall"): a big
+## creature (or a boss) killed with its back to a wall steps out from it first, so its fall, its bones and the stone
+## they turn into stay in the room. Every computer does the same from its own copy, before the body stops colliding.
+func _step_off_walls() -> void:
+	if not is_inside_tree() or data.get("ghost", false) or data.get("flies", false):
+		return
+	var size := float(data.get("size", 1.0))
+	if size < 1.1 and not big_bar():
+		return
+	var push := wall_clearance(size * 0.6 + 0.7)
+	if push.length() > 0.01:
+		move_and_collide(push)  # (stops at anything in the way: never into another wall)
+
+
+## How far to move (flat) so no wall is closer than `reach` around it: one push per wall (by its facing), so a corner
+## pushes out of both walls.
+func wall_clearance(reach: float) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var need := {}  # rounded wall facing -> [facing, how far]
+	for h: float in [0.5, 1.2]:
+		var from := global_position + Vector3.UP * h
+		for i in 16:
+			var dir := Vector3(cos(TAU * i / 16.0), 0.0, sin(TAU * i / 16.0))
+			var q := PhysicsRayQueryParameters3D.create(from, from + dir * reach)
+			q.collision_mask = World.TERRAIN_LAYER
+			q.exclude = [get_rid()]
+			var hit := space.intersect_ray(q)
+			if hit.is_empty():
+				continue
+			var n: Vector3 = hit.normal
+			n.y = 0.0
+			if n.length() < 0.7:
+				continue  # (a floor or a slope, not a wall)
+			n = n.normalized()
+			var short: float = reach - (from - (hit.position as Vector3)).dot(n)
+			var key := Vector2i(roundi(n.x * 4.0), roundi(n.z * 4.0))
+			if short > 0.0 and short > float(need.get(key, [n, 0.0])[1]):
+				need[key] = [n, short]
+	var push := Vector3.ZERO
+	for k in need:
+		push += (need[k][0] as Vector3) * float(need[k][1])
+	return push.limit_length(reach)
+
+
 	set_process(false)
 	_set_looks_every(1)  # (F750: its bones play the fall by themselves again, now that _process is off)
 	if _stars:  # (owner, Nov 20: the daze stars stayed on the stone corpse)
+	_step_off_walls()
 		_stars.queue_free()
 		_stars = null
 	collision_layer = 0
@@ -1205,6 +1250,10 @@ func _drop_ahead(dir: Vector3) -> bool:
 	# so it stood still and never climbed out).
 	var wall := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.4, ahead + Vector3.UP * 0.4)
 	wall.collision_mask = World.TERRAIN_LAYER
+	# F1215 (owner, Dec 8, Brassgate: "they should be able to fly over spikes because they're ghosts"): a ghost sees no
+	# drop over its dungeon's spike pit; it floats across (_over_pit keeps it from sinking).
+	if data.get("ghost", false) and not dungeon.is_empty() 			and DungeonMap.space_at(dungeon, ahead + Vector3.DOWN * 0.3) in dungeon.map.get("deadly", []):
+		return false
 	if not space.intersect_ray(wall).is_empty():
 		return false
 	# Owner, Nov 25: "they get stuck on the stairs": walking right up the middle of a steep stair, the wall ray slid
@@ -1242,6 +1291,8 @@ func chases_out() -> bool:
 
 ## Hit (owner F572 🔁, Nov 21: "I shot them from another room and they did nothing"): for GRUDGE seconds after a hit it
 ## follows you out of its room, its dungeon or its bat cave, instead of giving up at once because you stand elsewhere.
+	if data.get("keeps_room", false):
+		return false  # (F1214: the Vault Guard is too big for the doorways: he waits for you in his own room)
 const GRUDGE := 15.0
 var grudge_until := -1.0  ## (host) its _clock time the grudge ends
 
@@ -1281,11 +1332,33 @@ func angry() -> bool:
 ## Nov 20, F473).
 func may_step(p: Vector3, from := Vector3.INF) -> bool:
 	if chases_out() and state in [State.CHASE, State.ATTACK, State.RECOVER, State.RETURN]:
-		return DungeonMap.space_at(dungeon, p + Vector3.UP * 0.5) != "" and (DungeonBuild.instance == null or not DungeonBuild.instance.near_crusher(p))
+		return DungeonMap.space_at(dungeon, p + Vector3.UP * 0.5) != "" and not _crusher_in_way(p)
 	var outside_now := from != Vector3.INF and DungeonMap.space_at(dungeon, from + Vector3.UP * 0.5) != dungeon_room
 	if not outside_now and DungeonMap.space_at(dungeon, p + Vector3.UP * 0.5) != dungeon_room:
 		return false
-	return DungeonBuild.instance == null or not DungeonBuild.instance.near_crusher(p)
+	return not _crusher_in_way(p)
+
+
+## Is a crusher in the way at `p`? Not for a ghost: it drifts right through the weight (F1216, owner Dec 8, Brassgate:
+## "they get stuck there and they don't want to go to me. They should fly through the crushers because they're ghosts").
+func _crusher_in_way(p: Vector3) -> bool:
+	if data.get("ghost", false):
+		_pass_crushers()
+		return false
+	return DungeonBuild.instance != null and DungeonBuild.instance.near_crusher(p)
+
+
+var _crushers_passed := -1  ## how many crusher weights this ghost already floats through
+func _pass_crushers() -> void:
+	if DungeonBuild.instance == null:
+		return
+	var bodies: Array = DungeonBuild.instance.crusher_bodies()
+	if bodies.size() == _crushers_passed:
+		return
+	_crushers_passed = bodies.size()
+	for b in bodies:
+		if is_instance_valid(b):
+			add_collision_exception_with(b)
 
 
 ## Owner, Nov 25: "I can bait them and they get stuck on the stairs": at the top of the Grand Stair the hall's floor

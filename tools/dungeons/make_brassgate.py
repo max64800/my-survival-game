@@ -345,10 +345,15 @@ prop("cave/boulder_round.glb", 6.4, 0.0, 21.0, 30.0, scale=2.4, role="secret", l
 prop("dungeon/trap_chest_spikes_stone.glb", 5.0, 0.0, 21.0, 90.0, role="trap", label="Spike holes round the chest")
 chest("chest_small", 4.6, 21.0, 90.0, "The niche hoard (always): shoot it first", True, "buried", y=0.24)
 
-# 20 Treasury Corridor: two chests set by the walls, each with spike holes round it (shoot it first).
-for cx, tx, z, yaw in [(8.6, 9.0, 27.0, 90.0), (11.4, 11.0, 33.0, 270.0)]:
-	prop("dungeon/trap_chest_spikes_stone.glb", tx, 0.0, z, yaw, role="trap", label="Spike holes round the chest",
-		on_open=True)   # (F975: open it unshot and the spikes stab you; walking past is safe)
+# 20 Treasury Corridor: two chests set by the walls, the whole hallway spike holes (shoot a chest first).
+# F1217 (owner, Dec 8: "I get poisoned even though I'm not standing on spikes... cover this entire hallway in spikes"):
+# six spike floors wall to wall; each chest's half (group) fires together when that chest is opened unshot, and stabs
+# everyone standing on it, creatures too. (The JSON was edited by hand to match: never regenerate it.)
+for i, z in enumerate((25.0, 27.0, 29.0, 31.0, 33.0, 35.0)):
+	prop("dungeon/trap_chest_spikes_stone.glb", 10.0, 0.0, z, 90.0 if z < 30 else 270.0, role="trap",
+		label="Spike holes all along the hallway" if i == 1 else "Spike holes", on_open=True,
+		group="treasury_south" if z < 30 else "treasury_north")   # (F975: walking over them is safe)
+for cx, z, yaw in [(8.6, 27.0, 90.0), (11.4, 33.0, 270.0)]:
 	chest("chest_small", cx, z, yaw, "Treasury chest: shoot it first", True, "vault", y=0.24)
 
 # 21 Vault Hall: the Vault Captain waits at the back, about 8 m from the door (the Vault Key on him), two miners with him.
@@ -465,7 +470,7 @@ JUNK_THEMES = {
 	"clerks_hoard": ["furn_crate_iron", "bones"],
 	"inner_door": ["helmet", "bones", "rubble_brick", "torch_dropped"],
 	"swing_hall": ["rubble_brick", "bones", "helmet", "shield_iron"],
-	"treasury_corridor": ["bones", "rags", "torch_dropped"],
+	"treasury_corridor": ["torch_dropped"],   # (F1217: the floor is all spike holes now, no room for bones/rags)
 	"vault_hall": GUARDS + ["armour_pile", "axe_head", "furn_crate_iron", "rubble_brick"],
 	"strongroom": ["furn_crate_iron", "crate_stack", "candles", "bones"],
 	"old_mint": ["crucible_mould", "slag", "tongs_hammer", "scrap", "bones", "rags", "furn_anvil_log"],

@@ -249,7 +249,9 @@ static var LIST := {
 		drops = []},
 	# The Captain's bodyguard leader (Claude, F975): a big Hollow Miner in the Pit Boss's body, not a boss (the exit
 	# lever only waits for the Captain). His pick chop is slow and heavy; the miners with him are ordinary ones.
-	"vault_guard": {name = "Vault Guard", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false,
+	# F1214 (owner, Dec 8: "that big skeleton does not fit through the room. And he got aggressive when I entered the
+	# other room"): keeps_room = he wakes only for you in his own room and never follows you out of it.
+	"vault_guard": {name = "Vault Guard", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, keeps_room = true,
 		no_push = true, size = 1.1, height = 1.9, hp = 220, armor = 30, stun = 120, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = 0.0, frost = 0.5, poison = 1.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 35,
 		color = Color(0.66, 0.6, 0.48), shape = "foreman", recover = 1.4,

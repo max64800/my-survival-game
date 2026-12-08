@@ -2802,7 +2802,9 @@ static func you_hit_sound(kind: String, damage: float) -> String:
 		return "bat_hit"
 	if kind in BEASTS:
 		return ""
-	return "hit_heavy" if damage >= 15 else "hit"
+	# F1198 (owner, Dec 8: "the zing sound is actually when enemies hit me, not me hitting the enemies"): "hit" is
+	# made from sword recordings and rang like metal. An armed creature's blow now lands with the dull blunt knock.
+	return "hit_blunt"
 
 
 func hit_sound(peer: int, heavy: bool) -> String:

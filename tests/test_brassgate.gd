@@ -260,37 +260,147 @@ func test_the_tripwire_fires_the_crossbow() -> void:
 
 
 ## Step 3: the Treasury Corridor's two chests stand on spike holes. Walking past is safe; opening one unshot stabs you;
-## shoot it first and the spikes go off harmlessly.
+## shoot it first and the spikes go off harmlessly. F1217 (owner, Dec 8: "I get poisoned even though I'm not standing on
+## spikes... cover this entire hallway in spikes"): the holes run wall to wall, each chest's half goes off together and
+## stabs whoever stands on it (creatures too), and nobody off them.
 func test_the_treasury_chests_stab_when_opened() -> void:
 	var r := _rig()
 	var db: DungeonBuild = r.db
 	var ps: GameAuthority.PlayerState = r.ps
 	var traps: Array = _all(db, "chest_spikes").filter(func(id): return MineTraps.fires_on_open(db.things[id]))
-	check_eq(traps.size(), 2, "two treasury chests on spike holes")
-	if traps.size() < 2:
+	check_eq(traps.size(), 6, "six spike floors along the treasury hallway")
+	# One per chest: the floor the opened chest finds.
+	var d: Dictionary = r.d
+	var south: int = db.mine.open_spikes_near(DungeonMap.to_world(d, Vector3(8.6, 0.24, 27.0)))
+	var north: int = db.mine.open_spikes_near(DungeonMap.to_world(d, Vector3(11.4, 0.24, 33.0)))
+	check(south != -1 and north != -1, "each chest finds its spikes")
+	if south == -1 or north == -1:
 		r.root.free()
 		return
-	var id: int = traps[0]
-	var th: Dictionary = db.things[id]
-	var on: Vector3 = (th.xform as Transform3D) * Vector3(0, 0.25, 0.9)
+	var group: Array = db.mine.spike_group(south)
+	check_eq(group.size(), 3, "the south chest's half: three floors")
+	check(not north in group, "the north chest's floors are their own")
+	# Walking over them: nothing.
+	var far_floor: int = group.filter(func(k): return k != south)[0]
+	var on: Vector3 = (db.things[far_floor].xform as Transform3D) * Vector3(0, 0.25, 0.0)
 	(r.player as Node3D).global_position = on
 	var hp0: float = ps.vitals.health
 	for i in 6:
 		db.mine.host_check(r.auth, 1, on, 0.1)
-	check(not db.is_broken(id), "walking over the spike holes: nothing happens")
-	check_eq(db.mine.open_spikes_near(th.centre), id, "opening the chest finds its spikes")
-	db.ask_use(id)  # (what main.gd asks when you open a chest: host -> everyone)
-	check(db.is_broken(id), "opened unshot: the spikes fire")
+	check(not db.is_broken(south), "walking over the spike holes: nothing happens")
+	# Opened unshot while standing on another floor of its half: all three fire and stab you.
+	db.ask_use(south)
+	for k in group:
+		check(db.is_broken(k), "opened unshot: the whole half fires")
+	check(not db.is_broken(north), "the other half stays armed")
 	await tree.create_timer(0.3).timeout
-	check(ps.vitals.health < hp0 - 20.0, "and stab you (%.0f -> %.0f)" % [hp0, ps.vitals.health])
-	check_eq(db.mine.open_spikes_near(th.centre), -1, "spent: the chest is safe now")
-	# The other one: shoot it first.
-	var id2: int = traps[1]
-	var th2: Dictionary = db.things[id2]
-	db.request_hit(1, id2, true)
-	check(db.is_broken(id2), "shot: its spikes go off with nobody on them")
+	check(ps.vitals.health < hp0 - 20.0, "and stabs you on its far floor (%.0f -> %.0f)" % [hp0, ps.vitals.health])
+	check_eq(db.mine.open_spikes_near(DungeonMap.to_world(d, Vector3(8.6, 0.24, 27.0))), -1, "spent: the chest is safe now")
+	# The north one, opened from off the spikes (the doorway): nobody is stabbed.
+	(r.player as Node3D).global_position = DungeonMap.to_world(d, Vector3(10.0, 0.3, 37.0))
+	var hp1: float = ps.vitals.health
+	db.mine._fire_spikes(north, r.auth, 1)
 	await tree.create_timer(0.3).timeout
-	check_eq(db.mine.open_spikes_near(th2.centre), -1, "then it is safe to open")
+	check(db.is_broken(north), "the north half fires")
+	check(ps.vitals.health >= hp1 - 3.0, "off the spikes, opening it stabs nobody (%.0f -> %.0f)" % [hp1, ps.vitals.health])
+	r.root.free()
+
+
+## F1217: a creature on a firing half is stabbed and poisoned too.
+func test_treasury_spikes_stab_creatures() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var mgr: MonsterManager = r.auth.monsters
+	await tree.physics_frame
+	var south: int = db.mine.open_spikes_near(DungeonMap.to_world(d, Vector3(8.6, 0.24, 27.0)))
+	var uid: int = mgr._next_uid
+	mgr._ev_spawn(uid, "lost_miner", DungeonMap.to_world(d, Vector3(10.0, 0.3, 29.0)), false, 0, "")
+	var m: Monster = mgr.get_monster(uid)
+	m.set_physics_process(false)
+	var hp0: float = m.hp
+	(r.player as Node3D).global_position = DungeonMap.to_world(d, Vector3(10.0, 0.3, 37.0))
+	db.mine._fire_spikes(south, r.auth, 1)
+	await tree.create_timer(0.3).timeout
+	check(m.hp < hp0 or not m.is_alive(), "the miner on the spikes is stabbed (%.0f -> %.0f)" % [hp0, m.hp])
+	r.root.free()
+
+
+## F1215/F1216 (owner, Dec 8: "they should be able to fly over spikes because they're ghosts... they should fly through
+## the crushers"): a ghost steps under a coin press and sees no drop over the coin chute; a miner does neither.
+func test_ghosts_float_through_crushers_and_over_the_chute() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var d: Dictionary = r.d
+	var mgr: MonsterManager = r.auth.monsters
+	await tree.physics_frame
+	await tree.physics_frame
+	var made := {}
+	for kind in ["ghost_c", "lost_miner"]:
+		var uid: int = mgr._next_uid
+		mgr._ev_spawn(uid, kind, DungeonMap.to_world(d, Vector3(58.0, DungeonMap.MINT + 0.3, 22.0)), false, 0, "")
+		var m: Monster = mgr.get_monster(uid)
+		m.dungeon = d
+		m.dungeon_room = "workers_hall"
+		made[kind] = m
+	var press: int = _all(db, "crusher")[0]
+	var under: Vector3 = (db.things[press].xform as Transform3D).origin
+	under.y = DungeonMap.to_world(d, Vector3(0, DungeonMap.MINT, 0)).y + 0.1
+	check(made.ghost_c.may_step(under), "a ghost may float under the coin press")
+	check(not made.lost_miner.may_step(under), "a miner never steps under it")
+	var body: Object = db.things[press].get("body")
+	check(body != null and body in made.ghost_c.get_collision_exceptions(), "the ghost floats through the press's weight")
+	# The coin chute: standing on its south strip, the spike pit is right ahead (north).
+	for kind in made:
+		var m: Monster = made[kind]
+		m.global_position = DungeonMap.to_world(d, Vector3(47.0, DungeonMap.MINT + 0.05, 16.9))
+	await tree.physics_frame
+	check(not made.ghost_c._drop_ahead(Vector3(0, 0, -1)), "a ghost sees no drop over the chute's spikes")
+	check(made.lost_miner._drop_ahead(Vector3(0, 0, -1)), "a miner does (it's a real drop)")
+	r.root.free()
+
+
+## F1214 (owner, Dec 8: "that big skeleton does not fit through the room. And he got aggressive when I entered the
+## other room"): the Vault Guard wakes only for you in his own room and never follows you out.
+func test_the_vault_guard_keeps_to_his_room() -> void:
+	var r := _rig()
+	var d: Dictionary = r.d
+	var mgr: MonsterManager = r.auth.monsters
+	await tree.physics_frame
+	var uid: int = mgr._next_uid
+	mgr._ev_spawn(uid, "vault_guard", DungeonMap.to_world(d, Vector3(36.0, DungeonMap.MINT + 0.3, 18.6)), false, 0, "")
+	var m: Monster = mgr.get_monster(uid)
+	m.dungeon = d
+	m.dungeon_room = "captains_quarters"
+	check(not m.chases_out(), "he never chases out of his room")
+	(r.player as Node3D).global_position = DungeonMap.to_world(d, Vector3(41.0, DungeonMap.MINT + 0.3, 16.5))
+	check_eq(DungeonMap.space_at(d, (r.player as Node3D).global_position + Vector3.UP), "coin_chute", "(you stand in the coin chute)")
+	check_eq(mgr.nearest_noticer(m), 0, "you in the coin chute, 5 m off: he sleeps on")
+	(r.player as Node3D).global_position = DungeonMap.to_world(d, Vector3(38.5, DungeonMap.MINT + 0.3, 18.6))
+	check_eq(mgr.nearest_noticer(m), 1, "you in his room: he wakes")
+	r.root.free()
+
+
+## F1218 (owner, Dec 8: "if I defeat the boss near the wall, sometimes he falls through the wall"): killed with his
+## back to a wall, the Vault Captain steps out from it before he falls.
+func test_a_boss_killed_by_a_wall_falls_in_the_room() -> void:
+	var r := _rig()
+	var d: Dictionary = r.d
+	var mgr: MonsterManager = r.auth.monsters
+	await tree.physics_frame
+	await tree.physics_frame
+	var uid: int = mgr._next_uid
+	mgr._ev_spawn(uid, "vault_captain", DungeonMap.to_world(d, Vector3(4.9, 0.3, 44.0)), false, 0, "")
+	var m: Monster = mgr.get_monster(uid)
+	await tree.physics_frame
+	var reach := float(m.data.size) * 0.6 + 0.7
+	var push: Vector3 = m.wall_clearance(reach)
+	check(push.length() > 0.3, "by the west wall he is too close to it (push %s)" % push)
+	var x0 := m.global_position.x
+	m._step_off_walls()
+	await tree.physics_frame
+	check(m.global_position.x > x0 + 0.3, "he steps out into the hall (%.2f -> %.2f)" % [x0, m.global_position.x])
+	check(m.wall_clearance(reach).length() < 0.1, "then no wall is within his fall")
 	r.root.free()
 
 
