@@ -92,13 +92,13 @@ func test_a_nearly_full_meter_sways_and_sweats() -> void:
 	m.stun.value = m.stun.max_value * 0.75
 	check(m.wobbly(), "75% full: wobbly")
 	await _frames(8)
-	check(m._sweat != null and m._sweat.visible, "sweat drops show (F1228)")
+	check(m._sweat != null and m._sweat.visible and m._sweat.name == "dizzy_swirl", "the dizzy swirl shows (F1228, F1277)")
 	check(m._stars == null or not m._stars.visible, "no stars yet: stars mean a real stun (F1228)")
 	m.stun.add(m.stun.max_value)
 	check(m.stun.is_stunned() and not m.wobbly(), "stunned is not wobbly")
 	await _frames(8)
 	check(m._stars != null and m._stars.visible, "a stun shows the stars")
-	check(not m._sweat.visible, "the sweat stops once it is stunned")
+	check(not m._sweat.visible, "the swirl goes once it is stunned")
 	_teardown()
 
 

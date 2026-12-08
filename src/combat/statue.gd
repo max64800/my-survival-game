@@ -287,8 +287,8 @@ static func bone_box(corpse: Node3D) -> AABB:
 	return box.grow(0.12)
 
 
-## A King's Guard (F1052, F1106, owner Dec 2: "a real fall, then the stone spreads slowly"): his body goes loose and
-## crumples to the floor in his armour (a heavy clank and dust as he lands), lies still a moment, and only then does
+## A King's Guard (F1052, F1106, owner Dec 2: "a real fall, then the stone spreads slowly"): he falls the way the
+## player does when he dies (F1278, KingsGuardRig.die; a heavy clank and dust as he lands), lies still, and only then does
 ## the stone creep over him, slowly (GUARD_STONE_TIME). Mine him for his copper scrap (his statue's loot).
 const GUARD_STONE_TIME := 16.0
 
@@ -307,7 +307,7 @@ static func from_guard(m: Node3D, model: Node3D, id: int, rig: KingsGuardRig) ->
 	rig.fall_push = back.normalized() * 1.6 + model.global_basis.x * (0.5 if id % 2 == 0 else -0.5)
 	var fall := rig.die()
 	var t := sb.create_tween()
-	if rig.ragdoll == null:  # (no skeleton: the old stiff topple)
+	if rig.ragdoll == null and not rig.fell:  # (no skeleton: the old stiff topple)
 		t.tween_property(model, "rotation:x", deg_to_rad(-84.0), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		t.tween_interval(maxf(0.0, fall - 0.55))
 	else:

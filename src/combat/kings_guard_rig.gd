@@ -6,7 +6,8 @@ extends CreatureRig
 ##   Statue:  he starts as old armour on display: stock still (his rig stops moving), until someone comes near.
 ##   Wake:    creak, dust shaken off his shoulders, a shudder, then he staggers loose and comes at you (RISE_TIME).
 ##   Fight:   his own swings and combos, the blow landing exactly when the host's attack lands (HIT_AT of the move).
-##   Dazed:   he staggers on his feet; beaten: he falls in a heap of armour and sinks away (fall).
+##   Stunned: he falls over and lies there, then gets up, the player's own moves (F1205 🔁, owner Dec 8).
+##   Beaten:  he falls the way the player falls when he dies (F1278), then lies still and turns to stone.
 
 var dm: DwarfModel
 var guard := 1
@@ -159,7 +160,12 @@ func hit() -> void:
 	_busy_kind = "hit"
 
 
-## Dazed (his stun meter filled): he staggers on his feet, guard down, until he gets up.
+## Stunned (his stun meter filled). F1205 🔁 (owner, Dec 8, Cinderhold: "they stay in place; they should fall down like
+## the player does"): he falls over backwards with the player's own stun fall and lies there for the whole stun
+## (stun_hold), then gets up with the player's get-up move (was: one stagger, then he swayed on his feet, F1237).
+const STUN_LIE := 60.0  ## s he may lie at most (get_up always comes first)
+
+
 func knock_down() -> void:
 	if dead or knocked_down:
 		return
@@ -167,34 +173,56 @@ func knock_down() -> void:
 	_busy = 0.0
 	_busy_kind = "hit"
 	_daze = 0.0
+	_charging = 0.0
 	if dm:
-		dm.react("stunned", 1.1)  # (the one stagger; then he sways in step)
+		dm.rotation = Vector3.ZERO
+		dm.stun_hold = STUN_LIE
+		dm.react("stun_fall", DwarfFight.STUN_FALL)
 
 
 func get_up() -> void:
 	if dead or not knocked_down:
 		return
 	knocked_down = false
-	_busy = 0.3
-	_busy_kind = "rise"
+	_busy = DwarfFight.STUN_RISE
+	_busy_kind = "getup"  # (not "rise": an attack the host starts now still shows its swing)
 	_daze = -1.0
 	if dm:
 		dm.rotation.z = 0.0
+		dm.react("get_up", DwarfFight.STUN_RISE)
 
 
-## Beaten (F1106, owner Dec 2: "they fall stiff like stone and turn to stone right away"): his body goes loose and
-## crumples to the floor in his armour (DwarfRagdoll), and lies where it lands. Statue.from_guard then lets the stone
-## creep over him slowly. fall_push: which way he is knocked (m/s).
+## Beaten. F1278 (owner, Dec 8: "a dying King's Guard should fall the same way the playable dwarf falls when he
+## dies"): the player's own death fall (the knock-back, DwarfFight.DEATH_FALL), and he stays lying there. (F1106's
+## loose DwarfRagdoll body is gone.) F1288 (owner, Dec 8: "dead King's Guards keep moving after they turn to stone"):
+## once he lies still (STILL_AT) his whole body stops: no breathing, no cape or beard swing, no bones settling.
+## Statue.from_guard then lets the stone creep over him slowly. fall_push is no longer used (kept for old callers).
 func die() -> float:
 	dead = true
+	knocked_down = false
+	_charging = 0.0
 	if dm:
-		ragdoll = DwarfRagdoll.for_dead(dm, fall_push)
-		if ragdoll == null:  # (no skeleton: his joints just lock)
+		dm.rotation = Vector3.ZERO
+		dm.position.x = 0.0
+		dm.position.z = 0.0
+		if dm.dwarf_rig == null:  # (no skeleton: his joints just lock; Statue.from_guard tips him over)
 			dm.process_mode = Node.PROCESS_MODE_DISABLED
+			return FALL_TIME
+		fell = true
+		dm.stun_hold = STUN_LIE
+		dm.react("stun_fall", DwarfFight.DEATH_FALL)
+		var body: Node = dm.get_parent() if dm.get_parent() is KingsGuard else dm
+		var held: WeakRef = weakref(body)
+		dm.get_tree().create_timer(STILL_AT).timeout.connect(func() -> void:
+			var b: Node = held.get_ref() as Node
+			if b != null:
+				b.process_mode = Node.PROCESS_MODE_DISABLED)
 	return FALL_TIME
 
 
-const FALL_TIME := 3.0  ## s from his death until he lies still on the floor (then the stone starts creeping)
+const FALL_TIME := 3.0  ## s from his death until the stone starts creeping
+const STILL_AT := 1.6  ## s from his death until he lies still for good (the fall, then the floor lift settles)
+var fell := false  ## he fell with the player's death fall (not tipped over stiff)
 var ragdoll: DwarfRagdoll
 var fall_push := Vector3.ZERO
 
@@ -225,8 +253,7 @@ func step(delta: float, speed: float, run: float, alert: bool, frozen: bool) -> 
 	_lean = move_toward(_lean, 1.0 if _charging > 0.0 else 0.0, delta * 4.0)
 	dm.rotation.x = -0.28 * _lean  # (leaning in behind his shield)
 	if knocked_down:
-		_daze += delta
-		dm.rotation.z = sin(_daze * 2.4) * DAZE_SWAY * minf(1.0, _daze)  # (slow, unsteady; no new stagger: F1237)
+		_daze += delta  # (lying on the floor: no sway, F1205)
 		dm.set_motion(0.0, true, false)
 		dm.set_pose(false, false, false)
 		return

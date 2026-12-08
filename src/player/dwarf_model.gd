@@ -350,6 +350,8 @@ func set_pose(blocking: bool, aiming: bool, shield: bool) -> void:
 const WHIRL_TIME := 0.55
 const KNOCK_FADE_IN := 0.25  ## s the knock-back blends in (F1133)
 const STUN_HOLD_MAX := 3.0  ## s he can lie after a stun fall at most (the get-up always comes sooner)
+## How long "stun_fall" may lie (s). A King's Guard (F1205, F1278) lies for his whole stun, or for good when he dies.
+var stun_hold := STUN_HOLD_MAX
 
 
 func react(what: String, duration := -1.0) -> void:
@@ -365,7 +367,7 @@ func react(what: String, duration := -1.0) -> void:
 			dwarf_rig.play_full("knock", 0.9, KNOCK_FADE_IN)
 			_down_left = INF
 		"stun_fall":  # F1133: the same fall, then he lies there until "get_up" comes (taps make that sooner)
-			dwarf_rig.play_full("knock", duration if duration > 0.0 else 0.8, KNOCK_FADE_IN, STUN_HOLD_MAX)
+			dwarf_rig.play_full("knock", duration if duration > 0.0 else 0.8, KNOCK_FADE_IN, stun_hold)
 			_down_left = INF
 		"stunned":  # (owner, chat 15: UAL 2's Shield broken when you're stunned or your guard breaks)
 			dwarf_rig.play_full("stunned", duration if duration > 0.0 else 1.1)

@@ -56,7 +56,7 @@ var _net_yaw := 0.0
 var _hp_label: Label3D
 var _bar_fill: EnemyBar
 var _stars: Node3D            ## only looks: the stars that circle a dazed creature's head (owner F449)
-var _sweat: Node3D            ## only looks: sweat drops off a nearly stunned (wobbly) creature's head (F1228)
+var _sweat: Node3D            ## only looks: the dizzy swirl over a nearly stunned (wobbly) creature's head (F1277)
 var _bars: Node3D
 var _flash := 0.0
 ## Rock Snail (data.shell_hide): seconds left hidden in the shell, and how many of its hiding marks (health) it has used.
@@ -264,10 +264,6 @@ func hit_flash() -> void:
 
 ## Only looks: the monster is already gone from the game. Its body tips over and sinks into
 ## the ground in a puff of dust, instead of popping out of existence.
-## `statue` >= 0: it turns into that stone statue (owner, Nov 18: everything that dies turns to stone; mine it).
-func die_visual(statue := -1) -> void:
-	hp = minf(hp, 0.0)  # (dead is dead: the boss bar showed a sliver left after the kill, owner Dec 1)
-	set_physics_process(false)
 ## F1218 (owner, Dec 8, Brassgate: "if I defeat the boss near the wall, sometimes he falls through the wall"): a big
 ## creature (or a boss) killed with its back to a wall steps out from it first, so its fall, its bones and the stone
 ## they turn into stay in the room. Every computer does the same from its own copy, before the body stops colliding.
@@ -312,12 +308,19 @@ func wall_clearance(reach: float) -> Vector3:
 	return push.limit_length(reach)
 
 
+## `statue` >= 0: it turns into that stone statue (owner, Nov 18: everything that dies turns to stone; mine it).
+func die_visual(statue := -1) -> void:
+	hp = minf(hp, 0.0)  # (dead is dead: the boss bar showed a sliver left after the kill, owner Dec 1)
+	_step_off_walls()
+	set_physics_process(false)
 	set_process(false)
 	_set_looks_every(1)  # (F750: its bones play the fall by themselves again, now that _process is off)
 	if _stars:  # (owner, Nov 20: the daze stars stayed on the stone corpse)
-	_step_off_walls()
 		_stars.queue_free()
 		_stars = null
+	if _sweat:
+		_sweat.queue_free()
+		_sweat = null
 	collision_layer = 0
 	collision_mask = 0
 	for l in find_children("*", "Label3D", true, false):
@@ -367,9 +370,6 @@ func wall_clearance(reach: float) -> Vector3:
 
 func max_hp() -> float:
 	return Monsters.max_hp(kind, leader, variant, Monsters.party()) * float(tough.get("hp", 1.0))
-	if _sweat:
-		_sweat.queue_free()
-		_sweat = null
 
 
 ## Numbers for damage math.
@@ -864,6 +864,8 @@ func think(delta: float, mgr: Node) -> void:
 						mgr.charge_smash(self, _charge_dir)  # it breaks what it runs into (owner F447)
 					if _attack.get("wall_crash", false) and hit_wall_head_on(_charge_dir):
 						_crash_into_wall(mgr)
+					if data.get("shoves", false):
+						shove_aside(_charge_dir)
 				elif rush.length() > 1.2:
 					_move(delta, rush.normalized(), charge_speed)
 				else:
@@ -1142,6 +1144,40 @@ func _charge_clear(target: Node3D) -> bool:
 	return hit.is_empty() or Boulders.id_of(hit.collider) >= 0 or PoiField.column_id_of(hit.collider) >= 0
 
 
+## F1287 (owner, Dec 8, Cinderhold: "the charging Captain should push the other King's Guards out of his way so he can
+## charge through them"): every other creature just in front of him on his run is knocked aside, away from his line
+## (it stumbles: its hurt move), so he runs on through. Host only (the knock moves it; everyone sees it move).
+const SHOVE_AHEAD := 1.6  ## m in front of his middle that he clears
+const SHOVE_WIDE := 1.3   ## m to either side of his line
+const SHOVE_SPEED := 7.0  ## m/s sideways (a bit forward too)
+var shoved := 0  ## (the tests count them)
+
+
+func shove_aside(dir: Vector3) -> void:
+	var fwd := Vector3(dir.x, 0.0, dir.z).normalized()
+	if fwd == Vector3.ZERO or get_parent() == null:
+		return
+	var side := Vector3(-fwd.z, 0.0, fwd.x)
+	var reach := SHOVE_AHEAD + float(data.get("size", 1.0)) * 0.5
+	for o in get_parent().get_children():
+		var m := o as Monster
+		if m == null or m == self or not m.is_alive() or (m.rig and m.rig.lying):
+			continue  # (a guard still asleep as a statue stays put)
+		var d := m.global_position - global_position
+		d.y = 0.0
+		var along := d.dot(fwd)
+		var off := d.dot(side)
+		if along < -0.2 or along > reach or absf(off) > SHOVE_WIDE + float(m.data.get("size", 1.0)) * 0.5:
+			continue
+		if m._knock.length() > SHOVE_SPEED * 0.5:
+			continue  # (already flying out of the way)
+		var way := side * (1.0 if off >= 0.0 else -1.0)
+		m.knock(way * SHOVE_SPEED + fwd * 2.0)
+		if m.rig:
+			m.rig.hit()
+		shoved += 1
+
+
 ## `mgr` (when given) lets a raise move be picked only while there is a fallen miner to raise.
 func _pick_attack(dist: float, mgr: Node = null) -> Dictionary:
 	var options := []
@@ -1250,15 +1286,15 @@ func _drop_ahead(dir: Vector3) -> bool:
 	if not is_inside_tree():
 		return false
 	var ahead := global_position + Vector3(dir.x, 0.0, dir.z).normalized() * (float(data.get("size", 1.0)) * 0.5 + 0.6)
+	# F1215 (owner, Dec 8, Brassgate: "they should be able to fly over spikes because they're ghosts"): a ghost sees no
+	# drop over its dungeon's spike pit; it floats across (_over_pit keeps it from sinking).
+	if data.get("ghost", false) and not dungeon.is_empty() 			and DungeonMap.space_at(dungeon, ahead + Vector3.DOWN * 0.3) in dungeon.map.get("deadly", []):
+		return false
 	var space := get_world_3d().direct_space_state
 	# A wall ahead isn't a drop (F236: in a hole the spot ahead is inside the wall, the floor ray found nothing there,
 	# so it stood still and never climbed out).
 	var wall := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.4, ahead + Vector3.UP * 0.4)
 	wall.collision_mask = World.TERRAIN_LAYER
-	# F1215 (owner, Dec 8, Brassgate: "they should be able to fly over spikes because they're ghosts"): a ghost sees no
-	# drop over its dungeon's spike pit; it floats across (_over_pit keeps it from sinking).
-	if data.get("ghost", false) and not dungeon.is_empty() 			and DungeonMap.space_at(dungeon, ahead + Vector3.DOWN * 0.3) in dungeon.map.get("deadly", []):
-		return false
 	if not space.intersect_ray(wall).is_empty():
 		return false
 	# Owner, Nov 25: "they get stuck on the stairs": walking right up the middle of a steep stair, the wall ray slid
@@ -1298,8 +1334,6 @@ func chases_out() -> bool:
 
 ## Hit (owner F572 🔁, Nov 21: "I shot them from another room and they did nothing"): for GRUDGE seconds after a hit it
 ## follows you out of its room, its dungeon or its bat cave, instead of giving up at once because you stand elsewhere.
-	if data.get("keeps_room", false):
-		return false  # (F1214: the Vault Guard is too big for the doorways: he waits for you in his own room)
 const GRUDGE := 15.0
 var grudge_until := -1.0  ## (host) its _clock time the grudge ends
 
@@ -2516,6 +2550,7 @@ func wobbly() -> bool:
 
 
 ## Dazed: little stars circle its head (owner F449, every creature). Built the first time it is dazed.
+## Nearly stunned (wobbly): a dizzy swirl instead (F1228 + F1277, owner Dec 8: not stars, not sweat bubbles).
 func _daze_stars() -> void:
 	# Knocked down = already on the floor; stars above an empty space look wrong.
 	var on_floor := rig != null and rig.knocked_down
@@ -2531,6 +2566,15 @@ func _daze_stars() -> void:
 			if rig:  # (a skeleton's mesh box is its rest pose: the stars sat inside its body, owner Nov 20; over its head)
 				_stars.top_level = true
 				_stars.global_position = global_position + Vector3.UP * (float(data.get("height", 1.0)) + 0.25)
+	if wob and _sweat == null:
+		_sweat = MonsterModel.add_dizzy_swirl(model)
+	if _sweat:
+		_sweat.visible = wob
+		if wob:
+			MonsterModel.spin_swirl(_sweat, _clock)
+			if rig:
+				_sweat.top_level = true
+				_sweat.global_position = global_position + Vector3.UP * (float(data.get("height", 1.0)) + 0.2)
 
 
 ## Did the last move run into a wall nearly head-on (its push `dir` straight into the rock or a pillar, not along it)?
@@ -2555,13 +2599,3 @@ func _crash_into_wall(mgr: Node) -> void:
 	velocity.z = 0.0
 	if mgr and mgr.has_method("wall_crash"):
 		mgr.wall_crash.rpc(uid, global_position + _charge_dir * float(data.get("size", 1.0)) * 0.5)
-## Nearly stunned (wobbly): sweat drops instead (F1228, owner Dec 8: small stars looked like the stun itself).
-	if wob and _sweat == null:
-		_sweat = MonsterModel.add_sweat_drops(model)
-	if _sweat:
-		_sweat.visible = wob
-		if wob:
-			MonsterModel.drip_sweat(_sweat, _clock)
-			if rig:
-				_sweat.top_level = true
-				_sweat.global_position = global_position + Vector3.UP * (float(data.get("height", 1.0)) + 0.1)

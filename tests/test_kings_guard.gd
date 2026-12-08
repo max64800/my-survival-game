@@ -233,12 +233,20 @@ func test_beaten_he_falls_and_turns_to_stone_with_his_scrap() -> void:
 			for mi: MeshInstance3D in c.find_children("armor_*", "MeshInstance3D", true, false):
 				armour += 1 if mi.is_visible_in_tree() else 0
 	check(armour >= 4, "his stone body still wears his armour (%d armour pieces)" % armour)
+	# F1278: he fell with the player's death fall; F1288 (owner, Dec 8: "dead guards keep moving after they turn to
+	# stone"): lying there, his whole body has stopped.
+	for id in Statue.nodes:
+		var c: Node3D = Statue.nodes[id]
+		if is_instance_valid(c) and c.global_position.distance_to(at) < 2.5:
+			for g: KingsGuard in c.find_children("*", "KingsGuard", true, false):
+				check(not g.can_process(), "his body stops moving once he lies still")
+				check(c.find_children("*", "DwarfRagdoll", true, false).is_empty(), "no loose rag-doll body")
 	_teardown()
 
 
-## F1237 (owner, Dec 8: "he plays his hurt animation when I'm no longer hitting him"): dazed, he staggers once, then
-## only sways; the stagger used to play again every 1.1 s for the whole daze, which looked like more hits.
-func test_dazed_he_staggers_once_then_sways() -> void:
+## F1205 🔁 (owner, Dec 8, Cinderhold: "they should fall down like the player does"): stunned, he plays the player's
+## stun fall once and lies (no repeated hurt move: F1237), then the player's get-up move when the stun ends.
+func test_stunned_he_falls_like_the_player_then_gets_up() -> void:
 	var model := MonsterModel.build("kings_guard", Color.WHITE, 1.0, false, "kings_guard_2", 1)
 	tree.root.add_child(model)
 	for i in 3:
@@ -249,14 +257,13 @@ func test_dazed_he_staggers_once_then_sways() -> void:
 		var plays := []
 		rig.dm.reacted.connect(func(what: String, _d: float) -> void: plays.append(what))
 		rig.knock_down()
-		var tilt := 0.0
-		for i in 40:  # (4 s dazed)
+		for i in 40:  # (4 s stunned)
 			rig.step(0.1, 0.0, 0.0, true, false)
-			tilt = maxf(tilt, absf(rig.dm.rotation.z))
-		check_eq(plays.count("stunned"), 1, "the stagger plays once")
-		check(plays.count("hit") == 0, "no hurt move with no hit")
-		check(tilt > 0.03, "he sways while dazed (%.3f)" % tilt)
+		check_eq(plays.count("stun_fall"), 1, "the player's stun fall plays once")
+		check(plays.count("hit") == 0 and plays.count("stunned") == 0, "no hurt move or stagger with no hit")
+		check(rig.dm.stun_hold > 4.0, "he may lie for the whole stun (%.1f s)" % rig.dm.stun_hold)
 		rig.get_up()
+		check_eq(plays.count("get_up"), 1, "the player's get-up move plays")
 		check(rig.dm.rotation.z == 0.0, "upright again once he gets up")
 	model.free()
 
@@ -314,3 +321,30 @@ func test_a_second_guard_reuses_the_first_ones_fit() -> void:
 	check(not is_same(mine, first_ref), "each has his own copy")
 	print("  second guard built in %.0f ms" % ms)
 	holder.free()
+
+
+## F1289 (FPS 30-40 in a guard fight): his 51 armour pieces made 41 skins, and the skeleton worked out every one each
+## frame (4760 bones a guard). Pieces bound alike share one Skin now.
+func test_his_armour_pieces_share_their_skins() -> void:
+	var holder := Node3D.new()
+	tree.root.add_child(holder)
+	var g := KingsGuard.new(3)
+	holder.add_child(g)
+	for i in 3:
+		await tree.process_frame
+	var pieces := 0
+	var skins := {}
+	var binds := 0
+	for n: Node in g.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.skin == null:
+			continue
+		pieces += 1
+		if not skins.has(mi.skin):
+			skins[mi.skin] = true
+			binds += mi.skin.get_bind_count()
+	check(pieces > 20, "he wears many skinned pieces (%d)" % pieces)
+	check(skins.size() <= 8, "they share a few skins (%d)" % skins.size())
+	check(binds < 1000, "the skeleton works out few bones a frame (%d)" % binds)
+	holder.queue_free()
+	await tree.process_frame

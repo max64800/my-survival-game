@@ -207,3 +207,28 @@ func test_the_leap_slam_lands_where_you_stood() -> void:
 	check(float(ps.vitals.health) < 100.0, "it hurt (%.0f)" % float(ps.vitals.health))
 	check(m.state == Monster.State.STUNNED and m.stun.stunned_left > 1.5, "then he is stuck (%.1f s)" % m.stun.stunned_left)
 	_teardown()
+
+
+## F1287 (owner, Dec 8: "the charging Captain should push the other King's Guards out of his way so he can charge
+## through them. He also needs a real boss bar."): a guard in his path is knocked aside, away from his line; one
+## behind him or well off to the side isn't. Both Captains show the big iron boss bar.
+func test_his_charge_shoves_guards_aside_and_he_has_a_boss_bar() -> void:
+	await _setup()
+	var at := player.global_position + Vector3(3, 0, 0)
+	var m := _spawn("kings_captain_1", at)
+	var ahead := _spawn("kings_guard_1", at + Vector3(0.3, 0, -1.4))  # (just right of his line, in front)
+	var behind := _spawn("kings_guard_2", at + Vector3(0, 0, 2.5))
+	var far := _spawn("kings_guard_3", at + Vector3(4.0, 0, -1.0))
+	check(m != null and ahead != null and behind != null and far != null, "the Captain and three guards appear")
+	if m == null or ahead == null or behind == null or far == null:
+		_teardown()
+		return
+	ahead.rig.lying = false
+	m.shove_aside(Vector3.FORWARD)
+	check(ahead._knock.x > 3.0, "the guard in front is knocked aside, away from his line (%.1f m/s)" % ahead._knock.x)
+	check(behind._knock == Vector3.ZERO, "the one behind him isn't")
+	check(far._knock == Vector3.ZERO, "nor the one well off to the side")
+	check(m.big_bar(), "the Crucible Captain shows the big boss bar")
+	var w := _spawn("kings_captain_2", at + Vector3(-4, 0, 3))
+	check(w != null and w.big_bar(), "the Watch Captain too")
+	_teardown()

@@ -528,6 +528,11 @@ func _hide_skin_under_shirt(src: Node) -> void:
 
 ## Moves a mesh made around the dwarf's rest pose (the hand-built body, or armor made over it) onto our skeleton,
 ## each bone bound where it stands in that pose: standing still it looks as built, and every animation bends it along.
+## Pieces bound the same way share one Skin (F1289: a guard's 51 pieces made 41 skins, 4760 bones worked out every
+## frame; by what they hold they were 4). The skeleton works out each Skin once a frame, however many pieces use it.
+var _skins := {}
+
+
 func _bind_to_skeleton(mi: MeshInstance3D) -> void:
 	var skin := Skin.new()
 	if mi.skin:
@@ -541,6 +546,13 @@ func _bind_to_skeleton(mi: MeshInstance3D) -> void:
 				mi.set_meta("stray_binds", int(mi.get_meta("stray_binds", 0)) + 1)
 			var pose: Transform3D = _bind_poses[bone] if bone >= 0 and bone < _bind_poses.size() else Transform3D()
 			skin.add_named_bind(bname, pose.affine_inverse() * _model_to_skel)
+	var key := ""
+	for b in skin.get_bind_count():
+		key += "%s %s;" % [skin.get_bind_name(b), skin.get_bind_pose(b)]
+	if _skins.has(key):
+		skin = _skins[key]
+	else:
+		_skins[key] = skin
 	mi.owner = null
 	mi.get_parent().remove_child(mi)
 	skeleton.add_child(mi)

@@ -299,7 +299,7 @@ static var LIST := {
 	# Cinderhold Foundry (owner, Nov 30, F988). The two King's Captains: step 1 stand-ins = big King's Guards (1.3x) with
 	# the guards' normal moves (their own look and one special move each are build step 4). The Crucible Captain (shield +
 	# mace) holds the Foundry Key, the Watch Captain (great axe) the Crown Key: both open the Throne Door. Not bosses.
-	"kings_captain_1": {name = "The Crucible Captain", guard = 1, look = 5, key = "key_foundry", hp = 360, front_shield = true, dungeon_only = true, rises = true, sleeps = true, rise_near = 10.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
+	"kings_captain_1": {name = "The Crucible Captain", guard = 1, mini_boss = true, shoves = true, look = 5, key = "key_foundry", hp = 360, front_shield = true, dungeon_only = true, rises = true, sleeps = true, rise_near = 10.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
 		size = 1.3, height = 1.9, armor = 35, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
 		fire = 0.5, frost = 0.5, poison = 0.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 70,
 		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.4,
@@ -312,7 +312,7 @@ static var LIST := {
 			# dazed (wall_crash: Monster._crash_into_wall): hit him then.
 			{name = "Shield Charge", anim = "charge", warn_sound = "beetle_rumble", tell = 1.2, damage = 20, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 9.0, parry = "shield",
 				knockdown = true, knock = 3.5, lunge = true, straight = true, lunge_reach = 0.7, wall_crash = true}]},
-	"kings_captain_2": {name = "The Watch Captain", guard = 3, look = 6, key = "key_crown", hp = 380, dungeon_only = true, rises = true, sleeps = true, rise_near = 10.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
+	"kings_captain_2": {name = "The Watch Captain", guard = 3, mini_boss = true, look = 6, key = "key_crown", hp = 380, dungeon_only = true, rises = true, sleeps = true, rise_near = 10.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
 		size = 1.3, height = 1.9, armor = 30, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
 		fire = 0.5, frost = 0.5, poison = 0.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 70,
 		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.4,

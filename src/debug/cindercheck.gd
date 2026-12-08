@@ -15,7 +15,57 @@ var _light: OmniLight3D
 var _hold := Vector3.INF  ## the dwarf stands here (pinned: he doesn't walk or fall during the pictures)
 
 
+var _timed: Array[Monster] = []
+var _brain_us := 0
+var _looks_us := 0
+var _timed_frames := 0
+var _timed_phys := 0
+
+
+var _rigs: Array = []
+var _rig_us := [0, 0, 0, 0, 0]
+var _rig_frames := 0
+
+
+func _process(delta: float) -> void:
+	if not _rigs.is_empty():
+		_rig_frames += 1
+		for r in _rigs:
+			if not is_instance_valid(r):
+				continue
+			var t0 := Time.get_ticks_usec()
+			for h in [r.right_hand, r.left_hand]:
+				var p := (h as Node3D).get_parent() as Node3D
+				h.scale = Vector3.ONE / p.global_transform.basis.get_scale()
+			var t1 := Time.get_ticks_usec()
+			r._update_grip(delta)
+			var t2 := Time.get_ticks_usec()
+			r._lift_roll(delta)
+			r._hold_amount = move_toward(r._hold_amount, 1.0 if r._hold != "" else 0.0, delta * 8.0)
+			r.tree.set("parameters/hold/blend_amount", r._hold_amount)
+			var t3 := Time.get_ticks_usec()
+			r._watch_feet()
+			var t4 := Time.get_ticks_usec()
+			_rig_us[0] += t1 - t0
+			_rig_us[1] += t2 - t1
+			_rig_us[2] += t3 - t2
+			_rig_us[3] += t4 - t3
+	if _timed.is_empty():
+		return
+	var t0 := Time.get_ticks_usec()
+	for g in _timed:
+		if is_instance_valid(g):
+			g._process(delta)
+	_looks_us += Time.get_ticks_usec() - t0
+	_timed_frames += 1
+
+
 func _physics_process(_delta: float) -> void:
+	if not _timed.is_empty():
+		var t0 := Time.get_ticks_usec()
+		_main.authority.monsters._physics_process(_delta)  # (every creature's brain: only these guards are near)
+		_brain_us += Time.get_ticks_usec() - t0
+		_timed_phys += 1
 	if _hold != Vector3.INF and _main and _main.dwarf:
 		_main.dwarf.global_position = _hold
 		_main.dwarf.velocity = Vector3.ZERO
@@ -99,6 +149,10 @@ func _run() -> void:
 		await _shot("r3_crucible_hall")
 		await _stand(d, Vector3(83.0, 20.55, 74.0), Vector3(83.0, 21.5, 88.0))
 		await _shot("r4_throne")
+		get_tree().quit()
+		return
+	if "fpsonly" in OS.get_cmdline_user_args():  # F1289 (my-survival-game-ea): where the frames go in a guard fight
+		await _fps(d)
 		get_tree().quit()
 		return
 	if "captainsonly" in OS.get_cmdline_user_args():
@@ -226,6 +280,183 @@ func _king_feet() -> void:
 			if p and p.read:
 				lows.append(snappedf(p.pb.y - fy, 0.01))
 		print("CINDERCHECK king feet: king y %.2f body y %.2f floor %.2f boots-bottom %.2f (bbox) dm.y %.3f shins-over-floor %s stage %d" % [king.global_position.y, m.global_position.y, fy, low - fy, king.dm.position.y, lows, king.stage])
+
+
+## F1289 (owner, Dec 8: "FPS drops to 30-40 whenever I fight King's Guards or the boss"): measure, don't guess. The
+## dwarf (who can't be hurt) stands in the Crucible Hall; frame time, CPU and GPU time, script and physics time, draw
+## calls and triangles are measured with no creatures, then with `fpsguards=` (6) awake guards fighting him, then with
+## their bodies hidden (drawing cost) and frozen (thinking cost), then the Iron King. Vsync off, so nothing caps it.
+func _fps(d: Dictionary) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var n := 6
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("fpsguards="):
+			n = a.trim_prefix("fpsguards=").to_int()
+	var mgr: MonsterManager = _main.authority.monsters
+	var me = _main.authority.get_player(_main.authority.local_peer_id())
+	if me:
+		me.vitals.god = true
+	await _stand(d, Vector3(40.0, 10.3, 36.5), Vector3(40.0, 11.0, 30.0))
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	await _wait(8.0)  # (the world around finishes loading first)
+	await _measure("no creatures")
+	var guards: Array[Monster] = []
+	for i in n:
+		var a := TAU * i / n
+		var uid: int = mgr._next_uid
+		mgr._ev_spawn(uid, "kings_guard_%d" % (i % 4 + 1), _hold + Vector3(cos(a), 0.0, sin(a)) * 4.5 + Vector3.UP * 0.3, false, 0, "")
+		var m := mgr.get_monster(uid)
+		if m:
+			guards.append(m)
+	await _wait(Monster.RISE_TIME + 2.0)
+	await _measure("%d guards fighting" % guards.size())
+	var g0: Node = guards[0]
+	var sks: Array = g0.find_children("*", "Skeleton3D", true, false)
+	var skinned := 0
+	var atts := 0
+	var uniq := {}
+	var binds := 0
+	var same := {}
+	for gp: Node in g0.find_children("*", "", true, false):
+		if gp is MeshInstance3D and (gp as MeshInstance3D).skin != null:
+			skinned += 1
+			var sk: Skin = (gp as MeshInstance3D).skin
+			if not uniq.has(sk):
+				uniq[sk] = true
+				binds += sk.get_bind_count()
+				var key := ""
+				for b in sk.get_bind_count():
+					key += "%s|%d|%s;" % [sk.get_bind_name(b), sk.get_bind_bone(b), str(sk.get_bind_pose(b))]
+				same[key] = int(same.get(key, 0)) + 1
+		if gp is BoneAttachment3D:
+			atts += 1
+	print("CINDERCHECK one guard: %d skeletons (%s bones), %d skinned meshes (%d different skins, %d binds), %d bone attachments, %d skins by content %s" % [
+		sks.size(), str(sks.map(func(k: Skeleton3D) -> int: return k.get_bone_count())), skinned, uniq.size(), binds, atts, same.size(), str(same.keys().map(func(k: String) -> int: return k.count(";")))])
+	# Their own code timed directly (steady even when other programs slow the PC): brain (_physics_process) and looks
+	# (_process) of every guard, called here instead of by the engine.
+	_timed = guards
+	mgr.set_physics_process(false)
+	for g in guards:
+		if is_instance_valid(g):
+			g.set_process(false)
+	_brain_us = 0
+	_looks_us = 0
+	_timed_frames = 0
+	_timed_phys = 0
+	await _wait(5.0)
+	mgr.set_physics_process(true)
+	for g in guards:
+		if is_instance_valid(g):
+			g.set_process(true)
+	_timed = []
+	print("CINDERCHECK FPS timed: all creatures' brains (%d guards) %.2f ms per physics step, their looks %.2f ms per frame" % [guards.size(),
+		_brain_us / 1000.0 / maxf(_timed_phys, 1), _looks_us / 1000.0 / maxf(_timed_frames, 1)])
+	for g in guards:
+		if is_instance_valid(g):
+			g.model.visible = false
+	_rigs = []
+	for g in guards:
+		if is_instance_valid(g):
+			for r in g.find_children("*", "DwarfRig", true, false):
+				r.set_process(false)
+				_rigs.append(r)
+	await _measure("their DwarfRig._process timed", 5.0)
+	var f := float(maxi(_rig_frames, 1))
+	print("CINDERCHECK FPS DwarfRig._process of %d guards per frame: hands %.2f ms, grip %.2f ms, roll+hold %.2f ms, feet %.2f ms" % [
+		_rigs.size(), _rig_us[0] / 1000.0 / f, _rig_us[1] / 1000.0 / f, _rig_us[2] / 1000.0 / f, _rig_us[3] / 1000.0 / f])
+	for r in _rigs:
+		if is_instance_valid(r):
+			r.set_process(true)
+	_rigs = []
+	await _measure("their bodies hidden")
+	for g in guards:
+		if is_instance_valid(g):
+			g.model.visible = true
+			g.process_mode = Node.PROCESS_MODE_DISABLED
+	await _measure("their brains + bones frozen")
+	for g in guards:
+		if is_instance_valid(g):
+			g.process_mode = Node.PROCESS_MODE_INHERIT
+			for rp: Node in g.model.find_children("*", "", true, false):
+				if rp is AnimationMixer or rp is SkeletonModifier3D:
+					rp.process_mode = Node.PROCESS_MODE_DISABLED
+	await _measure("brains on, their bones frozen")
+	if "fpsdeep" in OS.get_cmdline_user_args():  # which part of a guard costs the most: each kind switched off alone
+		var kinds := {}
+		for rp: Node in guards[0].find_children("*", "", true, false):
+			var key := _part_key(rp)
+			if key != "":
+				kinds[key] = int(kinds.get(key, 0)) + 1
+		print("CINDERCHECK one guard's parts: ", kinds)
+		for key in kinds:
+			for g in guards:
+				if is_instance_valid(g):
+					for rp: Node in g.find_children("*", "", true, false):
+						if _part_key(rp) == key:
+							rp.process_mode = Node.PROCESS_MODE_DISABLED
+			await _measure("off: " + key, 3.0)
+			for g in guards:
+				if is_instance_valid(g):
+					for rp: Node in g.find_children("*", "", true, false):
+						if _part_key(rp) == key:
+							rp.process_mode = Node.PROCESS_MODE_INHERIT
+		var sk_count := guards[0].model.find_children("*", "Skeleton3D", true, false).size()
+		var mi_count := guards[0].model.find_children("*", "MeshInstance3D", true, false).size()
+		print("CINDERCHECK one guard: %d skeletons, %d meshes" % [sk_count, mi_count])
+	for g in guards:
+		if is_instance_valid(g):
+			for rp: Node in g.model.find_children("*", "", true, false):
+				if rp is AnimationMixer or rp is SkeletonModifier3D:
+					rp.process_mode = Node.PROCESS_MODE_INHERIT
+	for g in guards:
+		if is_instance_valid(g) and g.is_alive():
+			mgr._kill(g, _main.authority.local_peer_id())
+	await _wait(KingsGuardRig.FALL_TIME + 2.0)
+	await _measure("their stone bodies lying")
+	var uid: int = mgr._next_uid
+	mgr._ev_spawn(uid, "iron_king", _hold + Vector3(0, 0.3, -6.0), false, 0, "")
+	var k := mgr.get_monster(uid)
+	if k:
+		k.target_peer = _main.authority.local_peer_id()
+		if k.has_method("show_rise"):
+			k.show_rise()
+	await _wait(Monster.RISE_TIME + 2.0)
+	await _measure("the Iron King fighting")
+
+
+func _measure(tag: String, seconds := 6.0) -> void:
+	var vp := get_viewport().get_viewport_rid()
+	var t := 0.0
+	var frames := 0
+	var worst := 0.0
+	var sums := {cpu = 0.0, gpu = 0.0, process = 0.0, physics = 0.0, draws = 0.0, tris = 0.0}
+	while t < seconds:
+		await get_tree().process_frame
+		var dt := get_process_delta_time()
+		t += dt
+		frames += 1
+		worst = maxf(worst, dt)
+		sums.cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
+		sums.gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+		sums.process += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		sums.physics += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+		sums.draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		sums.tris += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+	var f := float(maxi(frames, 1))
+	print("CINDERCHECK FPS %-32s %5.1f fps (worst %4.1f ms) | render cpu %5.2f ms gpu %5.2f ms | scripts %5.2f ms physics %5.2f ms | %5d draws %7d k tris | %d nodes" % [
+		tag, frames / maxf(t, 0.001), worst * 1000.0, sums.cpu / f, sums.gpu / f, sums.process / f, sums.physics / f,
+		int(sums.draws / f), int(sums.tris / f / 1000.0), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
+
+
+## A guard's part worth switching off on its own: anything with its own script, an animation player or tree, a
+## physics body or area, a particle or a skeleton modifier.
+func _part_key(n: Node) -> String:
+	if n.get_script():
+		return (n.get_script() as Script).resource_path.get_file()
+	if n is AnimationMixer or n is SkeletonModifier3D or n is CollisionObject3D or n is GPUParticles3D or n is CPUParticles3D or n is Skeleton3D:
+		return n.get_class()
+	return ""
 
 
 var _keep_king := false

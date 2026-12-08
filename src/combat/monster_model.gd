@@ -716,48 +716,68 @@ static func spin_daze_stars(ring: Node3D, clock: float) -> void:
 		star.rotation = Vector3(0.25, -a + clock * 4.0, 0.0)
 
 
-## Nearly stunned (F1228, owner Dec 8: the small stars looked like a stun, "he should fall down"): 3 pale-blue sweat
-## drops fly off its head and drip down, over and over. Only a real stun shows stars (and then it falls over, F1205).
-static func add_sweat_drops(model: Node3D) -> Node3D:
+## Nearly stunned (F1228, owner Dec 8: the small stars looked like a stun, "he should fall down"). F1277 (owner, Dec 8:
+## the pale-blue sweat bubbles: "change them", his pick: a dizzy swirl): a chunky gold-white spiral ribbon, flat over
+## its head, slowly turning. Hand-made, not a perfect curve (its band swells and thins, the coil rises a little toward
+## its outer end so you see it from the side too). Only a real stun shows stars (and then it falls over, F1205).
+static func add_dizzy_swirl(model: Node3D) -> Node3D:
 	var ring := Node3D.new()
-	ring.name = "sweat_drops"
+	ring.name = "dizzy_swirl"
 	ring.visible = false
 	var head := _head_spot(model)
 	ring.position = head[0]
+	ring.set_meta("base_y", (head[0] as Vector3).y)
 	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(0.62, 0.86, 1.0)
-	var r: float = head[1]
-	var size := 0.035 * clampf(r / 0.2, 0.8, 1.5)
-	for i in 3:
-		var drop := MeshInstance3D.new()
-		var ball := SphereMesh.new()
-		ball.radius = size
-		ball.height = size * 2.0
-		ball.radial_segments = 8
-		ball.rings = 4
-		drop.mesh = ball
-		drop.material_override = mat
-		drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		drop.set_meta("angle", TAU * i / 3.0 + 0.5)
-		drop.set_meta("radius", r)
-		ring.add_child(drop)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED  # (lit by itself: seen in a dark cave, like the stars)
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var swirl := MeshInstance3D.new()
+	swirl.name = "swirl"
+	swirl.mesh = _swirl_mesh(0.16 * clampf(float(head[1]) / 0.2, 0.8, 1.6))
+	swirl.material_override = mat
+	swirl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.add_child(swirl)
 	model.add_child(ring)
-	drip_sweat(ring, 0.0)
+	spin_swirl(ring, 0.0)
 	return ring
 
 
-## Moves the sweat drops: each pops out from the head, arcs up a little, then falls and shrinks away (out of step).
-static func drip_sweat(ring: Node3D, clock: float) -> void:
-	var i := 0
-	for drop: Node3D in ring.get_children():
-		var t := fposmod(clock * 1.3 + i / 3.0, 1.0)
-		var a: float = float(drop.get_meta("angle")) + float(i) * 0.7 * floorf(clock * 1.3 + i / 3.0)
-		var out: float = float(drop.get_meta("radius")) * (0.7 + 0.7 * t)
-		drop.position = Vector3(cos(a) * out, 0.25 * t - 0.55 * t * t, sin(a) * out)
-		var grow := clampf(t / 0.15, 0.0, 1.0) * (1.0 - smoothstep(0.7, 1.0, t))
-		drop.scale = Vector3(1.0, 1.6, 1.0) * maxf(grow, 0.01)  # (a teardrop: taller than wide)
-		i += 1
+## The swirl's ribbon: 1.6 turns from the middle out to `size` (m), a band with a top, a bottom and two edges.
+static func _swirl_mesh(size: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const N := 40
+	const TURNS := 1.6
+	var rows := []  # each: [inner top, outer top, inner bottom, outer bottom, colour]
+	for i in N + 1:
+		var k := float(i) / N
+		var a := k * TURNS * TAU
+		var r := size * (0.12 + 0.88 * k) * (1.0 + 0.06 * sin(k * 17.0))  # (a hand-drawn wobble)
+		var w := size * (0.13 + 0.07 * sin(k * 9.0 + 1.0)) * (0.55 + 0.45 * sin(minf(k * 1.2, 1.0) * PI * 0.5 + 0.3))
+		var h := size * 0.11
+		var y := size * 0.22 * k  # (the coil rises toward its outer end)
+		var d := Vector3(cos(a), 0.0, sin(a))
+		var col := Color(1.0, 0.97, 0.78).lerp(Color(0.95, 0.66, 0.16), k)  # pale middle, deep gold outside
+		rows.append([d * (r - w * 0.5) + Vector3.UP * (y + h), d * (r + w * 0.5) + Vector3.UP * (y + h),
+				d * (r - w * 0.5) + Vector3.UP * y, d * (r + w * 0.5) + Vector3.UP * y, col])
+	for i in N:
+		var p: Array = rows[i]
+		var q: Array = rows[i + 1]
+		var dark: Color = (p[4] as Color).darkened(0.25)
+		for face in [[0, 1], [3, 2], [1, 3], [2, 0]]:  # top, bottom, outer edge, inner edge
+			var c: Color = p[4] if face[0] == 0 else dark
+			st.set_color(c)
+			st.add_vertex(p[face[0]]); st.add_vertex(q[face[0]]); st.add_vertex(q[face[1]])
+			st.add_vertex(p[face[0]]); st.add_vertex(q[face[1]]); st.add_vertex(p[face[1]])
+	return st.commit()
+
+
+## Turns the swirl slowly round and bobs it a little (not in step with the stars' quick spin).
+static func spin_swirl(ring: Node3D, clock: float) -> void:
+	ring.position.y = float(ring.get_meta("base_y", ring.position.y)) + sin(clock * 2.2) * 0.02
+	var s := ring.get_node_or_null("swirl") as Node3D
+	if s:
+		s.rotation = Vector3(sin(clock * 1.7) * 0.12, -clock * 2.6, cos(clock * 1.3) * 0.12)
 
 
 ## Where its head is, in the model's own space, and how wide a ring fits round it: above its eyes if it has any,
