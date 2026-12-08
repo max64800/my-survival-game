@@ -146,7 +146,7 @@ static var LIST := {
 		size = 1.25, height = 1.9, hp = 280, armor = 20, stun = 200, slash = 0.8, blunt = 0.9, pierce = 0.6,
 		fire = 1.25, frost = 0.25, poison = 0.0, walk = 1.1, run = 2.9, pack = [1, 1], xp = 50,
 		color = Color(0.62, 0.92, 0.75), shape = "ghost", recover = 1.7,
-		attacks = [{name = "Shield Charge", anim = "charge", warn_sound = "beetle_rumble", tell = 1.1, damage = 18, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 8.0, parry = "shield", knockdown = true, lunge = true, straight = true, lunge_reach = 3.0},
+		attacks = [{name = "Shield Charge", anim = "charge", warn_sound = "beetle_rumble", tell = 1.1, damage = 18, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 8.0, parry = "shield", knockdown = true, lunge = true, straight = true, lunge_reach = 0.7},
 			{name = "Oath Chop", anim = "Chop", warn_sound = "beetle_rumble", tell = 1.0, damage = 20, type = "blunt", reach = 2.4, parry = "any", rest = 3.5},
 			{name = "Grave Smash", anim = "mace_4", warn_sound = "beetle_rumble", tell = 1.1, damage = 22, type = "blunt", reach = 3.2, parry = "any", lunge = true, small_lunge = true, lunge_speed = 3.4, rest = 7.0}],
 		drops = []},
@@ -244,7 +244,7 @@ static var LIST := {
 		color = Color(0.72, 0.58, 0.3), shape = "foreman", recover = 1.6,
 		attacks = [{name = "Axe Chop", anim = "1H_Melee_Attack_Chop", warn_sound = "beetle_rumble", tell = 0.9, damage = 24, type = "slash", reach = 2.6, rest = 5.0, parry = "any", knock = 2.5},
 			{name = "Shield Sweep", anim = "2H_Melee_Attack_Spin", warn_sound = "beetle_rumble", tell = 0.97, damage = 18, type = "blunt", reach = 2.6, rest = 8.0, parry = "shield", knockdown = true, knock = 3.5},
-			{name = "Shield Charge", anim = "Running_B", warn_sound = "beetle_rumble", tell = 1.2, damage = 22, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 9.0, parry = "shield", knockdown = true, lunge = true, straight = true, lunge_reach = 3.0}],  # (no Rally Slam: the Vault's map says no_raising)
+			{name = "Shield Charge", anim = "Running_B", warn_sound = "beetle_rumble", tell = 1.2, damage = 22, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 9.0, parry = "shield", knockdown = true, lunge = true, straight = true, lunge_reach = 0.7}],  # (no Rally Slam: the Vault's map says no_raising)
 		drops = []},
 	# The Captain's bodyguard leader (Claude, F975): a big Hollow Miner in the Pit Boss's body, not a boss (the exit
 	# lever only waits for the Captain). His pick chop is slow and heavy; the miners with him are ordinary ones.
@@ -306,7 +306,7 @@ static var LIST := {
 			# it: the red outline). A hit knocks you flat; sidestep and he runs on, and if he hits a wall he crashes and is
 			# dazed (wall_crash: Monster._crash_into_wall): hit him then.
 			{name = "Shield Charge", anim = "charge", warn_sound = "beetle_rumble", tell = 1.2, damage = 20, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 9.0, parry = "shield",
-				knockdown = true, knock = 3.5, lunge = true, straight = true, lunge_reach = 3.0, wall_crash = true}]},
+				knockdown = true, knock = 3.5, lunge = true, straight = true, lunge_reach = 0.7, wall_crash = true}]},
 	"kings_captain_2": {name = "The Watch Captain", guard = 3, look = 6, key = "key_crown", hp = 380, dungeon_only = true, rises = true, sleeps = true, rise_near = 10.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
 		size = 1.3, height = 1.9, armor = 30, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
 		fire = 0.5, frost = 0.5, poison = 0.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 70,
@@ -341,7 +341,7 @@ static var LIST := {
 		color = Color(0.62, 0.6, 0.55), shape = "foreman", recover = 1.6,
 		attacks = [{name = "Axe Chop", anim = "1H_Melee_Attack_Chop", warn_sound = "beetle_rumble", tell = 0.9, damage = 24, type = "slash", reach = 2.6, rest = 5.0, parry = "any", knock = 2.5},
 			{name = "Shield Sweep", anim = "2H_Melee_Attack_Spin", warn_sound = "beetle_rumble", tell = 0.97, damage = 18, type = "blunt", reach = 2.6, rest = 8.0, parry = "shield", knockdown = true, knock = 3.5},
-			{name = "Shield Charge", anim = "Running_B", warn_sound = "beetle_rumble", tell = 1.2, damage = 22, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 9.0, parry = "shield", knockdown = true, lunge = true, straight = true, lunge_reach = 3.0}],  # (no Rally Slam: the Vault's map says no_raising)
+			{name = "Shield Charge", anim = "Running_B", warn_sound = "beetle_rumble", tell = 1.2, damage = 22, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 9.0, parry = "shield", knockdown = true, lunge = true, straight = true, lunge_reach = 0.7}],  # (no Rally Slam: the Vault's map says no_raising)
 		drops = []},
 	# His bodyguard leader in the Sergeant's Quarters (Claude, F977): like the Vault Guard.
 	"shield_guard": {name = "Shield Guard", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false,
