@@ -375,8 +375,7 @@ static func placements(d: Dictionary, plan: Dictionary, game := false) -> Dictio
 	for p in plan.get("pieces", []):
 		var r := int(p.rot)
 		var steps := r * 3 if r < 4 else r - 4
-		var v := Pieces.look_at(String(p.id), Vector3(p.pos[0], p.pos[1], p.pos[2])).x  # F1229: broken walls differ
-		add.call("build/%s.glb" % PieceNode.model_key(String(p.id), String(p.mat), v), _xform(d, p.pos, steps * 30.0, float(p.get("scale", 1.0)), 0.0))
+		add.call("build/%s__%s.glb" % [p.id, p.mat], _xform(d, p.pos, steps * 30.0, float(p.get("scale", 1.0)), 0.0))
 	for p in plan.get("props", []):
 		if game and (thing_kind(p) != "" or p.get("role", "") == "loot" or LootProps.is_lootable(p)):
 			continue  # (breakables are built one by one; the recipe stand is a Storage box that draws itself; lootable decor: LootProps)
