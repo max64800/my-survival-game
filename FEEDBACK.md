@@ -393,6 +393,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1185. Bigger ready-made blueprints** (the blueprint book's are 'simple for now', `blueprint_library.gd`). Later. *From: Claude noticed (polish check, Dec 7); owner said yes. Said: 1×*
 - [ ] **F1186. Fewer rune shrines in the new 640 m worlds:** `test_carved_shrines.test_shrines_mix_all_three` wants 12+ with 3 of each kind; seed 42 now has 6, seed 7 has 2 (layout 28, F1177). Not from the Dec 7 shrine-look changes. *From: Claude noticed (Mac, Dec 7), waiting for your OK. Said: 1×*
 - [ ] **F1187. The Forge Garnet sword test fails: 0 of 40 hits set a snail burning** (`test_gems.test_ember_sword_burns`). Fails on the code from before Dec 7 too. *From: Claude noticed (Mac, Dec 7), waiting for your OK. Said: 1×*
+- [ ] **F1188. Rename worlds:** a way to give a saved world a new name from the world list. *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (PC rename-worlds chat, Dec 8)
 
 ## Done
 
