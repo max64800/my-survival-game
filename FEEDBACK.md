@@ -412,6 +412,11 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1201. Root Mine: posts hang in the air under the catwalks; every post must touch what it holds up.** *From: you (PC, Dec 8, screenshot). Said: 1×* 🛠 in progress (Root Mine chat, Dec 8)
 - [ ] **F1202. Root Mine: you can still parry the Prop Warden's big spinning attack.** *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Root Mine chat, Dec 8)
 - [ ] **F1203. Root Mine: the Prop Warden's charge hits from too far: "I seem to dodge him, but then I don't".** *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Root Mine chat, Dec 8)
+- [ ] **F1207. Tomb of Hald: the fake floors in the rooms are too cheap ("I would be so mad if I died there, it's so hard to see"). Remove the ones in the Hall of Candles and the Hall of Names (the 2 cracked slabs on the Bridge of Oaths stay).** *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Hald + poison chat, Dec 8)
+- [ ] **F1208. Poisoned: green bubbles rise off your own dwarf. Remove them, they're not needed.** *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Hald + poison chat, Dec 8)
+- [ ] **F1209. To do: fix the running animation while holding tools and the hammer.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1210. To do: two-handed hammer spin attack: the body turns but the legs don't.** *From: you (PC, Dec 8: "or I guess you can fix it here with the dungeon update"). Said: 1×* 🛠 in progress (Hald + poison chat, Dec 8)
+
 
 ## Done
 
