@@ -199,13 +199,13 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1294. The fire on the playable dwarf (when burning) needs to look better.** *From: you (PC, Dec 8). Said: 1×*
 - [ ] **F1295. Dungeon 12: the arenas for the Captains and the bosses should be better than a square box.** *From: you (PC, Dec 8). Said: 1×*
 - [ ] **F1296. Dungeon 12: the Iron King's arena should be a lot more grand, and the throne should have real fire round it.** *From: you (PC, Dec 8). Said: 1×*
-- [ ] **F1297. The Iron King floats quite a bit above the floor (picture 4).** *From: you (PC, Dec 8). Said: 1×*
-- [ ] **F1298. The Iron King's attacks have no parry sign (star).** *From: you (PC, Dec 8). Said: 1×*
-- [ ] **F1299. The Iron King's spin attack is far too fast.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1297. The Iron King floats quite a bit above the floor (picture 4).** *From: you (PC, Dec 8). Said: 1×* Dec 8 robots measured: flat test floor = boots touch; Cinderhold hall = his boots as near the floor as yours (dm lift 0, standing on the floor collider). Owner: "all the time in the fight". Not found yet: next try a side picture of his feet in the hall, or the hall's floor bricks lower than its collider.
+- [ ] **F1298. The Iron King's attacks have no parry sign (star).** *From: you (PC, Dec 8). Said: 1×* Built Dec 8 (6e44fc4b): a star + clink 0.4 s before every blow you can parry (on his weapon tip or shield); crushing and red blows get none. Waiting for your play test.
+- [ ] **F1299. The Iron King's spin attack is far too fast.** *From: you (PC, Dec 8). Said: 1×* Built Dec 8: the spin turns in 0.9 s (was 0.45), longer wind-up. Waiting for your play test.
 - [ ] **F1300. After F1266: the exhausted debuff is not good yet (it just says "exhausted").** *From: you (PC, Dec 8). Said: 1×*
-- [ ] **F1301. 🔁 (Nov 30 axe-hands fix, page v8/v9) The Iron King's hands still go into his body when he winds up the axe.** *From: you (PC, Dec 8). Said: 1×*
-- [ ] **F1302. The Iron King is quite slow.** *From: you (PC, Dec 8). Said: 1×*
-- [ ] **F1303. The Iron King's sword poke after the teleport (Fade and Rush) is very short: he should dash a lot further.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1301. 🔁 (Nov 30 axe-hands fix, page v8/v9) The Iron King's hands still go into his body when he winds up the axe.** *From: you (PC, Dec 8). Said: 1×* Built Dec 8: robots measured his upper fist 8-9 cm inside his chest; now each fist leaves by the shorter way (forward, or out to its side if the arm is stretched): under 3 cm, test checks it. Waiting for your play test.
+- [ ] **F1302. The Iron King is quite slow.** *From: you (PC, Dec 8). Said: 1×* Built Dec 8: walk 3.0 m/s (was 2.2), angry 3.6 (was 2.8), rests between moves 0.6 s (was 0.9). Waiting for your play test.
+- [ ] **F1303. The Iron King's sword poke after the teleport (Fade and Rush) is very short: he should dash a lot further.** *From: you (PC, Dec 8). Said: 1×* Built Dec 8: he now reappears 7 m from you (was 3.2) and the poke dashes up to 6 m. Waiting for your play test.
 - [ ] **F1304. Every dungeon: all the rooms are square boxes. Use triangle foundations here and there to make round (12-sided) rooms and other shapes, not just squares.** *From: you (PC, Dec 8). Said: 1×*
   🛠 Hald (dungeon 5) done Dec 8, waiting for your play test: round Quiet Chapel (triangle floor), 12-sided Hald's Tomb, half-round Honour Chapel, rounded Wardens' Hall (tools/dungeons/shapes.py, tests/test_dungeon_shapes.gd). 🛠 in progress (F1304 part 2 chat, Dec 8): the other 10 dungeons (not Cinderhold: the 0b chat shapes it), Mossgate first, 2-4 rooms each, round corner towers somewhere.
 
