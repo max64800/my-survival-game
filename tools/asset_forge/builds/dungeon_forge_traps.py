@@ -575,7 +575,7 @@ def trough_gear_teeth():
 #   trap_tipping_brazier_low  the brazier for a 4.5 m room (Soot Corridor): its chains 2.5 m shorter, the same pin
 #   trap_swing_crucible  (Crucible Bridge, 6 m high) the blade's ceiling yoke, a chain, an iron bail and a big clay
 #                        crucible brimming with glowing metal. Swings ACROSS (z) round CRUCIBLE_PIVOT, out over the pit.
-#                        Parts: "frame", "swing", "scrape" (a scorched stripe and cold splashes on the bridge under it)
+#                        Parts: "frame", "swing" (F1249: no stripe on the floor any more)
 #   trap_roll_anvil      (Ingot Ramp) a giant smith's anvil strapped onto a low forged iron sled; its side skirts hide
 #                        four 0.15 m wheels (MineTraps "cart": wheel0..3 spin round their own axles). Front (+z) = the horn.
 #   ember_anvil_ruts     two dark wheel ruts 1.32 m apart, 2 m long (along z), the clue down the ramp. One part
@@ -623,23 +623,8 @@ def trap_swing_crucible():
 		iron((sx * (r + 0.07), (rim - 0.16 + bar_y + 0.03) / 2, 0), (0.035, bar_y + 0.03 - rim + 0.16, 0.055), "a")
 	iron((0, bar_y, 0), (2 * (r + 0.09), 0.06, 0.07), "dark")   # the bar across the top
 	swing = meshes() - s0
-	c0 = meshes()
-	# the clue: a scorched stripe across the bridge under its path, and cold splashes of metal (1 cm up)
-	n = 18
-	verts, faces = [], []
-	for i in range(n + 1):
-		z = -2.0 + 4.0 * i / n
-		w = 0.55 + J(0.08)
-		verts += [(-w, 0.01, z), (w, 0.01, z)]
-	for i in range(n):
-		a = 2 * i
-		faces.append((a, a + 2, a + 3, a + 1))
-	sc = K.mesh(verts, faces, kit.mat("charcoal", 0.25, rough=0.95))
-	K.fix_normals(sc)
-	for (x, z, s) in ((0.3, -1.2, 0.12), (-0.25, 0.4, 0.15), (0.1, 1.5, 0.1), (-0.4, -0.5, 0.09)):
-		S.boulder((x, 0.02, z), s, 0.012, s * 0.8, m=T("iron", "b"), floor=0.011)["role"] = "slag"
-	scrape = meshes() - c0
-	return {"frame": frame, "swing": swing, "scrape": scrape}
+	# (F1249, owner Dec 8: the scorched stripe and metal splashes on the bridge under it are gone: "no strips on the floor")
+	return {"frame": frame, "swing": swing}
 
 
 def loft(rings, m, caps=True):

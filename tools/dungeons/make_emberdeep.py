@@ -8,7 +8,7 @@
 # onto coal) or the Deep Stair (two flights of five 2 m steps); the Back Stair climbs from the cooling halls to the Great
 # Door. The way out: the Ember Lift, a platform that rises 20 m from the lift shaft to the room behind the barred gate.
 # Step 1 of the decisions file: rooms, stairs, chute, lift, monsters, the old traps. (The forge traps: step 2.)
-import json, random, re, sys
+import json, math, random, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -50,7 +50,7 @@ CROSS = {("back_stair", "great_door"), ("deep_stair", "bridge_end"), ("deep_stai
 	("coal_chute", "coal_store")}
 NO_PIECES = {(56, 62, 1), (56, 64, 1)}   # the Coal Store's nook: bare rock behind the hidden boulder
 DARK = {"entry", "ash_door", "coal_door", "coal_nook", "coal_chute", "dorm_door", "anvils_door", "ramp_alcove", "deep_alcove",
-	"coal_cellar", "cool_door", "sort_door", "collapsed_tunnel", "office_door", "rest_door", "gallery_door", "slag_door",
+	"coal_cellar", "cool_door", "sort_door", "collapsed_tunnel", "rubble_way", "office_door", "rest_door", "gallery_door", "slag_door",
 	"study_door", "shrine_door", "heart_door", "forge_lock", "lift_walk", "lift_shaft", "lift_top", "back_stair",
 	"deep_stair", "deep_stair2", "crucible_pit"}
 DOOR_SCALE = 1.5   # the round doorway at 1.5x: a hole about 2 m wide and 2.6 m high
@@ -120,6 +120,28 @@ for n in (1, 2, 3, 4):  # the King's Guards (F985): the game dresses them itself
 def creature(kind, x, z, yaw=0.0, floor=0.0, wake=None, up=0.25):
 	creatures.append({"kind": kind, "model": CREATURE_MODEL[kind], "pos": r3((x, floor + up, z)), "yaw": yaw, "scale": 1.0,
 		"floor": floor, **({"wake": wake} if wake else {})})
+
+
+def pack(kind, room, cx, cz, n, floor=0.0, avoid=(), gap=1.4, margin=1.2):
+	"""F1076 (owner, Dec 2; here F1238/F1239, Dec 8): small skeletons come in packs of 8-10 (as make_hammerfall.py).
+	`n` of `kind` round (cx, cz), about `gap` apart, in rings outwards, all inside `room` (kept `margin` off its walls)
+	and over 1 m from each `avoid` (x, z) spot."""
+	s, out, ring = SP[room], [], 0
+	while len(out) < n and ring < 8:
+		spots = [(cx, cz)] if ring == 0 else [(cx + ring * gap * math.cos(a), cz + ring * gap * math.sin(a))
+			for a in [2.0 * math.pi * i / (6 * ring) + ring * 0.4 for i in range(6 * ring)]]
+		for x, z in spots:
+			if len(out) >= n:
+				break
+			if not (s[1] + margin <= x <= s[3] - margin and s[2] + margin <= z <= s[4] - margin):
+				continue
+			if any(math.hypot(x - ax, z - az) < 1.0 for ax, az in avoid):
+				continue
+			out.append((x, z))
+		ring += 1
+	assert len(out) == n, "pack in %s: room for only %d of %d" % (room, len(out), n)
+	for x, z in out:
+		creature(kind, x, z, math.degrees(math.atan2(x - cx, z - cz)) + rng.uniform(-40.0, 40.0), floor=floor)
 
 
 def chest(kind, x, z, yaw, label, sure=False, loot="random", y=0.25):
@@ -237,7 +259,7 @@ DART = {("collapsed_tunnel", "n", 40, 55.0)}
 # side. They shove you east into the slag. (The room keeps its 4 m ends for the doorways; the strip behind is shut off.)
 PUSH = set()
 PUSH_LINE = (2.0, (49.0, 51.0, 53.0, 55.0, 57.0))
-PUSH_WAIT = 0.18   # (s of click before the slam: Old Pell's walls give you 0.45)
+PUSH_WAIT = 0.45   # (s of click before the slam, like Old Pell's: F1240, owner Dec 8: at 0.18 "running through you can't avoid them")
 torch_every = {}
 for g, side, line, along, rot, key in rock_edges:
 	x, z = wall_pos(rot, line, along)
@@ -291,7 +313,7 @@ for x in range(int(QUENCH[1]), int(QUENCH[3]), 2):
 # Special ones: the cracked wall to the Hidden Smithy, the Heart's and the Study's round doors, the locked Forge door, the
 # barred way-out gate, and the Slag Trough's long open side (a 1 m step down off the Bellows Walk, no doorway).
 SPECIAL_J = {("dorm", "hidden_smithy"): "cracked", ("heart_door", "heart_of_emberdeep"): "hand_door",
-	("masters_study", "study_door"): "hand_door", ("forge_lock", "heart_of_emberdeep"): "locked",
+	("forge_lock", "heart_of_emberdeep"): "locked",
 	("ember_gate", "lift_top"): "gate", ("bellows_walk", "slag_trough"): "trough"}
 GATE_LEVER = None
 for (a, b, along_z, line, lvl), j in junctions.items():
@@ -327,10 +349,7 @@ for (a, b, along_z, line, lvl), j in junctions.items():
 		sys.exit("junction %s/%s is %.0f m wide (doorways need 4 m)" % (a, b, hi - lo))
 	x, z = p(mid)
 	piece("doorway", x, y, z, rot, DOOR_SCALE)
-	if kind == "hand_door" and "masters_study" in (a, b):   # (no handle: the secret lever in the Slag Pits opens it, F982)
-		prop("dungeon/door_loot.glb", x, y, z, 90.0 if along_z else 0.0, DOOR_SCALE, role="door", label="Round door: shut fast (a lever somewhere?)",
-			opens="hand", lever="study")
-	elif kind == "hand_door":
+	if kind == "hand_door":   # (the Study's door and its secret lever are gone: F1254, owner Dec 8 "just no door at all")
 		prop("dungeon/door_loot.glb", x, y, z, 90.0 if along_z else 0.0, DOOR_SCALE, role="door", label="Round door: E to open", opens="hand")
 	if kind == "locked":   # (DungeonKeys: the Forge Key opens it; the Forge Foreman holds the key)
 		prop("dungeon/door_loot.glb", x, y, z, 90.0 if along_z else 0.0, DOOR_SCALE, role="door", label="Forge door (locked: the Forge Key)")
@@ -396,15 +415,18 @@ for x, z, yaw in [(4.0, 64.0, 120.0), (11.0, 68.6, 250.0)]:
 chest("chest_small", 1.0, 70.0, 90.0, "Tool Hall chest")
 
 # 7 Apprentices' Dorm: Bone Rots in the bunks; the loose stone (4-6, 78-80) hides a buried chest.
-for x, z, yaw in [(2.0, 76.0, 160.0), (6.4, 80.6, 300.0)]:
-	creature("tunnel_rat", x, z, yaw)
+# (F1238, owner Dec 8: "a lot more small skeletons where the hidden door is": a pack of 8, like Hammerfall's)
+pack("tunnel_rat", "dorm", 3.6, 77.4, 8, avoid=[(5.0, 79.0)], gap=1.3, margin=1.0)
 chest("chest_small", 5.0, 79.0, 270.0, "Buried chest (under the loose stone)", True, "buried")
 
 # 8 Hidden Smithy: behind the dorm's cracked east wall, the vault chest.
 chest("chest_small", 15.0, 78.0, 270.0, "The hidden smithy's chest (always)", True, "vault")
 
-# 6 Great Door: a Hollow Miner by the broken door.
+# 6 Great Door: Hollow Miners and Bone Rots by the broken door (F1241, owner Dec 8: "only one skeleton" after the pistons).
 creature("lost_miner", 3.0, 41.0, 60.0)
+creature("lost_miner", 9.6, 43.6, 220.0)
+for x, z, yaw in [(6.0, 40.0, 0.0), (5.0, 44.0, 150.0), (10.0, 40.0, 300.0)]:
+	creature("tunnel_rat", x, z, yaw)
 
 # 20 Hall of Anvils: the big fight (Hollow Miners and Bone Rots among the rows).
 for x, z, yaw in [(4.0, 28.0, 30.0), (12.0, 32.0, 210.0)]:
@@ -435,8 +457,11 @@ for x, z in ((35.0, 26.0), (39.0, 30.0)):
 ANVIL_STOP = 2.0
 prop("dungeon/trap_roll_anvil.glb", 28.4, F, 28.0, 270.0, role="trap", label="Rolling anvil (hide in the alcove)",
 	path=[[28.4, F, 28.0], [ANVIL_STOP, F, 28.0]], lane=[19.0, 26.0, 25.0, 30.0], spaces=["ingot_ramp", "hall_of_anvils"], hit=1.0)
-for x in (19.0, 21.0, 23.0, 25.0, 27.0):
-	prop("dungeon/ember_anvil_ruts.glb", x, F, 28.0, 90.0, label="Wheel ruts" if x == 23.0 else "")
+# (F1247, owner Dec 8: its wheel ruts are gone.) F1248: Bone Rots wait in both side alcoves (no hiding there for free).
+for x, z, yaw in [(21.4, 32.6, 0.0), (22.8, 31.4, 300.0)]:
+	creature("tunnel_rat", x, z, yaw)
+for x, z, yaw in [(25.4, 20.0, 160.0), (26.6, 22.4, 200.0), (25.6, 24.6, 180.0)]:
+	creature("tunnel_rat", x, z, yaw)
 # 23 Crucible Bridge: the crucible of glowing metal swings across the bridge, out over the pit (shoot its chain).
 # (F1059, owner Dec 2: "a lot more of them swinging": four across the bridge, out of step.)
 for x, ph in ((33.0, 0.0), (35.7, 1.1), (38.4, 2.2), (41.1, 3.3)):
@@ -453,6 +478,11 @@ for x, z, yaw in [(26.5, 66.0, 270.0), (23.0, 65.2, 90.0), (19.5, 66.8, 270.0)]:
 for z in (49.0, 51.0, 53.0, 55.0, 57.0):
 	prop("dungeon/slag_bed.glb", 5.0, F - 1.0, z, rng.choice([0, 90, 180, 270]), role="trap",
 		label="Hot slag (it burns)" if z == 53.0 else "")
+# (F1239, owner Dec 8: a horde of small skeletons in the push-wall walk too: the walls shove them into the slag as well.)
+for z in (48.9, 50.4, 51.9, 53.4, 54.9, 56.4):
+	creature("tunnel_rat", 3.1, z, rng.choice([0.0, 180.0]))
+# ... and at the Crucible Bridge's far end (by the crucibles).
+pack("tunnel_rat", "bridge_end", 46.0, 28.0, 7, gap=1.3, margin=0.9)
 
 # Cooling halls (level 2). 11 Coal Cellar: the coal heap under the chute (a soft landing; there is no fall damage);
 # Bone Rots in the dark.
@@ -471,7 +501,7 @@ for x, z, yaw in [(45.0, 41.0, 30.0), (48.6, 44.0, 220.0)]:
 chest("chest_small", 43.0, 39.0, 90.0, "Sorting room chest", y=G)
 
 # 19 Collapsed Tunnel: the dart hole in the north wall, a cracked plate 2.5 m out in front of it; a chest at the
-# blocked far end.
+# far end. (F1246, owner Dec 8, no dead ends: the Rubble Way goes on south to the Deep Stair's landing: a loop.)
 prop("dungeon/trap_dart_plate.glb", 54.88, G - 0.01, 42.5, 0.0, role="trap", label="Cracked floor plate", fires=True)
 # (F1067, owner Dec 2: "rig that chest with spikes and poison"): open it unshot and the spikes stab up (they poison).
 prop("dungeon/trap_chest_spikes.glb", 62.6, C, 42.0, 270.0, role="trap", label="Spike holes round the chest", on_open=True)
@@ -527,11 +557,7 @@ for x, z, yaw in [(69.0, 51.0, 60.0), (79.0, 53.0, 240.0), (74.0, 58.0, 0.0)]:
 	creature("tunnel_rat", x, z, yaw, floor=D)
 creature("kings_guard_2", 80.8, 58.8, 225.0, floor=D)   # King's Guard: the Slag Pits' south-east corner (the study door: z 52-56)
 
-# The secret lever (step 2b): the Study's round door has no handle. A sooty lever hides in the Slag Pits' dark north-west
-# corner, far from the door, its back on the north wall (DungeonBuild: opens_door "study" opens the door with lever "study").
-STUDY_LEVER = (67.3, SP["slag_pits"][2] + 0.15)
-prop("dungeon/lever_iron.glb", STUDY_LEVER[0], H, STUDY_LEVER[1], 0.0, role="secret", label="Sooty lever, hidden in the corner: E to pull",
-	opens_door="study")
+# (The Study's secret lever and its door are gone: F1254, owner Dec 8, "just no door at all".)
 
 # 27 Master's Study: the master's chest on the spike holes (the clue: holes in the floor; shoot it first).
 prop("dungeon/trap_chest_spikes.glb", 90.6, D, 54.0, 270.0, role="trap", label="Spike holes round the chest")

@@ -104,6 +104,25 @@ func test_creatures_stand_in_their_rooms() -> void:
 		check(room != "" and not room in d.map.deadly, "a %s stands in a room (%s)" % [c.kind, room])
 
 
+## Dec 8 play test (owner): packs of small skeletons by the hidden door (F1238), in the push-wall walk and at the
+## crucibles (F1239), more after the pistons (F1241), in both anvil-ramp alcoves (F1248); and no dead end (F1246): the
+## Collapsed Tunnel goes on to the Deep Stair's landing.
+func test_dec8_packs_and_the_loop() -> void:
+	var d := _forge(_test_world())
+	var per := {}
+	for c in DungeonBuild.load_plan(ID).creatures:
+		var room := DungeonMap.space_at(d, DungeonMap.to_world(d, Vector3(c.pos[0], float(c.floor) + 1.0, c.pos[2])))
+		per[room] = int(per.get(room, 0)) + 1
+	for want in [["dorm", 8], ["bellows_walk", 6], ["bridge_end", 7], ["great_door", 5], ["ramp_alcove", 2], ["deep_alcove", 3]]:
+		check(int(per.get(want[0], 0)) >= int(want[1]), "%s: %d creatures (want %d+)" % [want[0], int(per.get(want[0], 0)), want[1]])
+	var ways := 0
+	for p in DungeonBuild.load_plan(ID).pieces:
+		if String(p.id) == "doorway" and absf(float(p.pos[0]) - 60.0) < 0.1 and absf(float(p.pos[1]) + 10.0) < 0.1 \
+				and (absf(float(p.pos[2]) - 32.0) < 0.1 or absf(float(p.pos[2]) - 40.0) < 0.1):
+			ways += 1
+	check_eq(ways, 2, "the Rubble Way: doorways at both ends (tunnel and landing)")
+
+
 
 ## F1070 (owner Dec 2): a big skeleton didn't fit its room. Every big one (Forge Guards, the Foreman) stands in the
 ## open: 2.2 m of its own room's floor all round it (never jammed in a corner or against the furnace).
@@ -336,7 +355,7 @@ func test_the_forge_traps_are_placed() -> void:
 			check_eq(DungeonMap.space_at(d, o + inward + Vector3.UP * 0.5), want[2], "a %s in the %s" % [want[0], want[2]])
 	for id in _all(db, "trap_push_wall_brick"):
 		check_eq(String(db.things[id].kind), "push", "the Bellows Walk's push walls shove")
-		check(MineTraps.push_wait(db.things[id]) < 0.25, "quick pistons (F1056)")
+		check(absf(MineTraps.push_wait(db.things[id]) - 0.45) < 0.01, "pistons click 0.45 s first: you can run past (F1240)")
 	for z in [48.6, 51.0, 53.4, 56.0, 57.4]:  # (F1056: the walk is one square wide, its push walls fire wherever you walk)
 		var walk := DungeonMap.to_world(d, Vector3(3.6, 0.25, z))
 		var fires := _all(db, "trap_push_wall_brick").filter(func(id):
@@ -348,7 +367,7 @@ func test_the_forge_traps_are_placed() -> void:
 	var props: Array = DungeonBuild.load_plan(ID).props
 	var count := func(model: String) -> int: return props.filter(func(p): return String(p.model) == model).size()
 	check_eq(count.call("dungeon/slag_bed.glb"), 5, "hot slag all along the trough")
-	check_eq(count.call("dungeon/ember_anvil_ruts.glb"), 5, "wheel ruts down the ramp (the clue)")
+	check_eq(count.call("dungeon/ember_anvil_ruts.glb"), 0, "no wheel ruts down the ramp (F1247)")
 	for p in props.filter(func(p): return String(p.model) == "dungeon/trap_spikes.glb"):  # (F1069: stakes in the channel)
 		check_eq(DungeonMap.space_at(d, DungeonMap.to_world(d, Vector3(p.pos[0], p.pos[1] + 0.5, p.pos[2]))), "quench_channel", "spikes only in the quench channel")
 	check(count.call("dungeon/molten_pool.glb") >= 20, "glowing metal in the pit and the channel")
@@ -521,36 +540,16 @@ func test_the_slag_trough_burns() -> void:
 
 ## Step 2b: the Master's Study's round door has no handle; a sooty lever hidden in the Slag Pits' corner opens it
 ## (and the exit gate's lever still only opens the gate).
-func test_the_secret_lever_opens_the_study() -> void:
+## F1254 (owner, Dec 8: "just no door at all"): the Master's Study is open: no door, no secret lever.
+func test_the_study_has_no_door() -> void:
 	var r := _rig()
 	var db: DungeonBuild = r.db
 	var d: Dictionary = r.d
-	var doors: Array = db.things.keys().filter(func(id): return String(db.things[id].prop.get("lever", "")) == "study")
-	var levers: Array = db.things.keys().filter(func(id): return db.is_secret_lever(id))
-	check_eq(doors.size(), 1, "one round door that waits for a lever")
-	check_eq(levers.size(), 1, "one secret lever")
-	if doors.size() != 1 or levers.size() != 1:
-		r.root.free()
-		return
-	var door: int = doors[0]
-	var lever: int = levers[0]
-	check_eq(db.lever_door(lever), door, "the lever belongs to the Study door")
-	var dt: Transform3D = db.things[door].xform
-	var lt: Transform3D = db.things[lever].xform
-	check_eq(DungeonMap.space_at(d, lt.origin + Vector3.UP), "slag_pits", "the lever hides in the Slag Pits")
-	check(lt.origin.distance_to(dt.origin) > 10.0, "far from the door (%.1f m)" % lt.origin.distance_to(dt.origin))
-	check(not db.use_info(door).has("use"), "the door has no handle")
-	check_eq(String(db.use_info(lever).get("name", "")), "Sooty lever · E to pull", "E on the lever")
-	(r.player as Node3D).global_position = dt.origin + dt.basis.z * 1.5
-	db.request_use(1, door)
-	check_eq(db.opened_by_hand(door), 0, "pushing the door does nothing")
-	(r.player as Node3D).global_position = lt.origin + lt.basis.z * 1.2
-	db.request_use(1, lever)
-	check(db.opened_by_hand(door) != 0, "the lever opens the Study door")
-	check(not db.is_gate_open(d), "the exit gate stays shut")
-	await tree.process_frame
-	check(bool(db.things[door].get("open", false)), "the door swung open")
-	check_eq(String(db.use_info(lever).get("name", "")), "Sooty lever (pulled)", "the lever stays down")
+	check_eq(db.things.keys().filter(func(id): return db.is_secret_lever(id)).size(), 0, "no secret lever")
+	var study_doors: Array = db.things.keys().filter(func(id):
+		var sp := DungeonMap.space_at(d, (db.things[id].xform as Transform3D).origin + Vector3.UP)
+		return String(db.things[id].prop.get("role", "")) == "door" and sp in ["study_door", "masters_study"])
+	check_eq(study_doors.size(), 0, "no door into the Study")
 	r.root.free()
 
 

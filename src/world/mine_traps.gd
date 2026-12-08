@@ -138,7 +138,8 @@ const SWINGS := {
 		hit = 0.75, damage = 30.0, drop = 0.45, throw = 10.0, shoot = [Vector3(0, 3.1, 0), Vector3(0.3, 4.2, 0.3)]},
 	# Emberdeep's swinging crucible (F982): brim-full of glowing metal, across the Crucible Bridge, out over the pit.
 	# Shot, it drops onto the bridge (its bottom 0.78 m up: it lands flat).
-	"dungeon/trap_swing_crucible.glb": {pivot = Vector3(0, 5.35, 0), ball = Vector3(0, 1.15, 0), period = 4.4, max = 45.0,
+	# F1249 (owner, Dec 8: "swing a little faster"): period 4.4 -> 3.6 s.
+	"dungeon/trap_swing_crucible.glb": {pivot = Vector3(0, 5.35, 0), ball = Vector3(0, 1.15, 0), period = 3.6, max = 45.0,
 		hit = 0.75, damage = 30.0, drop = 0.76, throw = 10.0, shoot = [Vector3(0, 3.7, 0), Vector3(0.3, 3.0, 0.3)]},
 }
 ## The spiked flail (F984): its arm turns round the post, the spiked ball on its chain sweeps a ring round it.

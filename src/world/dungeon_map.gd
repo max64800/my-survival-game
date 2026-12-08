@@ -595,7 +595,8 @@ const EMBERDEEP := {
 		["cooling_room", 42, 48, 50, 56, COOL, 7],         # 12 racks of blades; Slag Throwers on a ledge along the west wall
 		["sort_door", 44, 46, 48, 48, COOL, 3.5],
 		["ore_sorting", 42, 38, 50, 46, COOL, 4.5],        # 18 sorting tables, a chest, Bone Rots
-		["collapsed_tunnel", 50, 40, 64, 44, COOL, 3.5],   # 19 the dart wall; blocked by rubble at the far end, a chest there
+		["collapsed_tunnel", 50, 40, 64, 44, COOL, 3.5],   # 19 the dart wall; a chest at the far end
+		["rubble_way", 58, 32, 62, 40, COOL, 3.5],         #    F1246 (owner, Dec 8: no dead ends): on south to the Deep Stair's landing
 		["hammer_row", 30, 50, 42, 54, COOL, 5],           # 13 swinging anvils (step 2)
 		["quench_hall", 14, 44, 30, 56, COOL, 6],          # 14 the molten channel across the middle (beams + the plank bridge)
 		["quench_channel", 20, 44, 24, 56, COOL - 2.0, 2.5], #    falling in kills (2.5 tall: 0.5 m up into the hall, or a paper-thin skin of rock is left where they meet: Dec 4)

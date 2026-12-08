@@ -1578,8 +1578,8 @@ func _move_crusher(id: int, now: float, auth: GameAuthority) -> void:
 
 # ================================================================== the Ember Lift (Emberdeep Forge's way out, F982)
 
-const LIFT_TIME := 8.0      ## seconds the lift takes to rise (or sink) all the way
-const LIFT_BOARD := 1.0     ## seconds a dwarf stands on it at the bottom before it rises
+const LIFT_TIME := 6.5      ## seconds the lift takes to rise (or sink) all the way (F1256, owner Dec 8: was 8, "a bit faster")
+const LIFT_BOARD := 0.4     ## seconds a dwarf stands on it at the bottom before it rises (F1256: was 1)
 const LIFT_EMPTY := 5.0     ## seconds it waits empty at the top before it sinks back for the others
 const LIFT_WAIT := 4.0      ## a looping lift (F1096): seconds it waits at the bottom and at the top
 ## The way-out lifts that go round by themselves (owner, Dec 2, F1096: "once the boss is beaten it runs by itself: up,
@@ -1658,8 +1658,22 @@ func on_lift(lift: Dictionary, p: Vector3) -> bool:
 func _host_lift(lift: Dictionary, auth: GameAuthority, step: float) -> void:
 	var now := Time.get_unix_time_from_system()
 	var st := lift_state(lift)
-	if bool(st.get("loop", false)):
-		return  # (F1096: it goes round by itself now)
+	if bool(st.get("loop", false)):  # (F1096: it goes round by itself now)
+		# F1256 (owner, Dec 8: "when you step in, it should start going up faster"): waiting at the bottom with a dwarf
+		# on it, it sets off after LIFT_BOARD instead of waiting out the rest of its LIFT_WAIT.
+		var t := fposmod(now - float(st.get("at", 0.0)), 2.0 * (LIFT_WAIT + LIFT_TIME))
+		if t >= LIFT_WAIT - LIFT_BOARD:
+			return
+		for pid in auth.players:
+			var rider: Node3D = auth.players[pid].node
+			if rider and on_lift(lift, rider.global_position):
+				lift.stood = float(lift.stood) + step
+				if float(lift.stood) >= LIFT_BOARD:
+					lift.stood = 0.0
+					_set_lift(lift, auth, false, now - LIFT_WAIT, true)  # (its loop clock moved on: it rises now)
+				return
+		lift.stood = 0.0
+		return
 	if String(lift.d.id) in LOOP_LIFTS:
 		for pid in auth.players:
 			var dwarf: Node3D = auth.players[pid].node
