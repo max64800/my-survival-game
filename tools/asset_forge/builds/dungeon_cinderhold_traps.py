@@ -28,6 +28,11 @@
 #                        stand on z = +1), the same 28 spike holes, but only small sooty iron rings with a dark hole,
 #                        1.5 cm over the bricks, half hidden under coal dust and ash. Parts "floor" (rings, dust) and
 #                        "spikes" (built up, tips 0.62 m over the floor; the game hides them 0.62 m down, slams them up)
+#   trap_slag_barrel     the Ash Stair's rolling slag drum (F1283, owner Dec 8: instead of the folding steps): a long
+#                        iron drum lying on its side along x (3.0 m: it fills the stair's width, so you hide in a side
+#                        niche or jump it), four hoops, both ends crusted with slag glowing in its cracks. Its hoops
+#                        touch the floor; origin = that bottom line's middle (it rolls round its middle, DRUM_R up).
+#                        One part: "model"
 import math
 import sys
 from pathlib import Path
@@ -292,9 +297,45 @@ def trap_chest_spikes_brick():
 	return {"floor": floor, "spikes": spikes}
 
 
+DRUM_R, DRUM_L = 0.435, 3.0   # the hoops' outside radius (they touch the floor) and the drum's length
+
+
+def trap_slag_barrel():
+	y = DRUM_R
+	body = 0.4
+	# the drum: a 9-sided iron barrel (nothing perfectly round), a little fatter in the middle, four hoops round it
+	kit.cylinder(body, DRUM_L, K.G((0, y, 0)), T("iron", "dark"), rot=(0, 90, 0), verts=11, bevel=0.02)
+	kit.cylinder(body + 0.012, DRUM_L * 0.6, K.G((0, y, 0)), T("rust", "dark"), rot=(0, 90, 0), verts=11, bevel=0.02)
+	for x in (-1.32, -0.45, 0.45, 1.32):
+		kit.ring(DRUM_R - 0.03, 0.03, K.G((x + J(0.03), y, 0)), T("iron", "a"), rot=(0, 90, 0), seg=14)
+	for s in (-1, 1):
+		ex = s * DRUM_L / 2
+		kit.ring(body - 0.01, 0.035, K.G((ex - s * 0.02, y, 0)), T("iron", "b"), rot=(0, 90, 0), seg=14)   # the rim
+		# the slag crust over its open end: a lumpy dark lid, sunk a little into the rim, glowing in its cracks
+		kit.cylinder(body - 0.05, 0.07, K.G((ex - s * 0.01, y, 0)), T("rust", "dark"), rot=(0, 90, 0),
+			verts=9, bevel=0.015)
+		for k in range(5):
+			a = k * math.tau / 5 + J(0.4)
+			r = K.rng.uniform(0.08, 0.22)
+			K.blk((ex + s * 0.04, y + r * math.sin(a), r * math.cos(a)), (0.08, K.rng.uniform(0.1, 0.17), K.rng.uniform(0.1, 0.17)),
+				T("iron", "dark"), bevel=0.02, rx=K.rng.uniform(0, 90), ry=J(20.0))
+		hot = kit.mat("fire", 0.0, rough=0.4, glow=1.3)
+		for k in range(3):
+			a = k * math.tau / 3 + 0.5 + J(0.3)
+			K.blk((ex + s * 0.031, y + 0.12 * math.sin(a), 0.12 * math.cos(a)), (0.012, 0.03, 0.2), hot, bevel=0.004,
+				rx=math.degrees(a) + J(15.0))
+	# slag dribbled down its side, and a few dents (it has rolled down this stair a thousand times)
+	for k in range(6):
+		x = K.rng.uniform(-1.2, 1.2)
+		a = K.rng.uniform(0.0, math.tau)
+		K.blk((x, y + (body + 0.005) * math.sin(a), (body + 0.005) * math.cos(a)), (K.rng.uniform(0.12, 0.3), 0.03, 0.08),
+			T("rust", "dark"), bevel=0.01, rx=90.0 - math.degrees(a))
+	return {"model": meshes()}
+
+
 BUILDS = {"cinder_girder": cinder_girder, "mould_lid": mould_lid, "mould_lid_cracked": mould_lid_cracked,
 	"trap_chain_drop": trap_chain_drop, "trap_ash_fold": trap_ash_fold,
-	"trap_chest_spikes_brick": trap_chest_spikes_brick}
+	"trap_chest_spikes_brick": trap_chest_spikes_brick, "trap_slag_barrel": trap_slag_barrel}
 
 if __name__ == "__main__":
 	for name, fn in BUILDS.items():

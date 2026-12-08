@@ -272,7 +272,7 @@ func test_the_reused_traps() -> void:
 	check_eq(props.filter(func(p): return String(p.model) == "dungeon/trap_chest_spikes_brick.glb" and p.get("on_open", false)).size(), 2,
 		"F1291: they fire when the chest is opened")
 	check_eq(count.call("dungeon/portcullis.glb"), 2, "the Crucible Hall ambush and the treasury portcullis")
-	check_eq(count.call("dungeon/trap_spiked_flail.glb"), 1, "the spiked flail in the Bellows Hall")
+	check_eq(count.call("dungeon/trap_spiked_flail.glb"), 3, "F1290: three spiked flails in the Bellows Hall")
 	check_eq(count.call("decor/healing_fountain.glb"), 2, "two healing shrines")
 	check_eq(DungeonBuild.load_plan(ID).chests.size(), 9, "nine chests")
 
@@ -297,7 +297,7 @@ func test_walk_every_stair() -> void:
 	await tree.physics_frame
 	await tree.physics_frame
 	var stairs: Array = DungeonBuild.placements(r.d, DungeonBuild.load_plan(ID)).get("build/stairs__clay_brick.glb", [])
-	check_eq(stairs.size(), 19, "the Ash Stair's brick half (5) and the Ash Slide (7 x 2); its iron half folds (ash_fold)")
+	check_eq(stairs.size(), 24, "the Ash Stair (5 x 2, F1283: no folding half now) and the Ash Slide (7 x 2)")
 	var space := db.get_world_3d().direct_space_state
 	for t: Transform3D in stairs:
 		for f in [0.15, 0.5, 0.85]:
@@ -328,6 +328,8 @@ func test_a_guard_follows_you_up_the_ash_stair() -> void:
 	var r := _rig()
 	var d: Dictionary = r.d
 	var mgr: MonsterManager = r.auth.monsters
+	for id in _all(r.db, "trap_slag_barrel"):   # (no slag drums now: they'd bowl it back down, F1283)
+		r.db.things[id].prop.period = 1.0e12
 	await tree.physics_frame
 	await tree.physics_frame
 	r.player.global_position = DungeonMap.to_world(d, Vector3(96.0, DungeonMap.CRUCIBLE + 0.3, 55.0))
@@ -598,60 +600,63 @@ func test_the_push_walls_shove_you_into_the_pit() -> void:
 	r.root.free()
 
 
-## The Ash Stair's east half: iron steps that fold into a slide when you step on them halfway up; they slide you
-## down (hurt once a fold), fold back up, rest, and wait again. The brick half stays steps. A bolt folds them early.
-func test_the_ash_stair_folds() -> void:
+## The Ash Stair's slag drums (F1283, owner Dec 8): every 10 s a drum drops onto the top, rolls down the whole stair
+## and smashes at its foot. It hits whoever is on the stair, all the way across; not who hides in a niche or jumps it.
+func test_the_slag_drums_roll_down_the_ash_stair() -> void:
 	var r := _rig()
 	var db: DungeonBuild = r.db
 	var d: Dictionary = r.d
 	var ps: GameAuthority.PlayerState = r.ps
-	var folds: Array = _all(db, "trap_ash_fold")
-	check_eq(folds.size(), 1, "one folding half")
-	if folds.size() != 1:
+	check(_all(db, "trap_ash_fold").is_empty(), "the folding steps are gone")
+	var drums: Array = _all(db, "trap_slag_barrel")
+	check_eq(drums.size(), 1, "one slag drum")
+	if drums.size() != 1:
 		r.root.free()
 		return
-	var id: int = folds[0]
+	var id: int = drums[0]
 	var th: Dictionary = db.things[id]
-	check_eq(String(th.kind), "ash_fold", "it folds")
-	var x: Transform3D = th.xform
-	var o := DungeonMap.to_local(d, x.origin)
-	check(absf(o.x - 97.0) < 0.05 and absf(o.z - 63.0) < 0.05 and absf(o.y) < 0.05, "the Ash Stair's east half")
-	check_eq((th.treads as Array).filter(func(t): return t != null).size(), MineTraps.FOLD_STEPS, "all its steps")
+	check_eq(String(th.kind), "slag_roll", "it rolls")
+	var period := float(th.prop.period)
+	var w := func(x: float, y: float, z: float) -> Vector3: return DungeonMap.to_world(d, Vector3(x, y, z))
+	var on_stair := false
+	var across := false
+	var in_niche := false
+	var jumped := false
+	var foot := false
+	var t := 0.0
+	while t < period:
+		var m := MineTraps.slag_motion(th, t)
+		if m.x >= float(th.drop):
+			var c: Transform3D = db.mine._slag_xform(th, m.x)
+			var z := DungeonMap.to_local(d, c.origin).z
+			var y := 10.25 - (z - 58.0) + 0.6
+			if absf(z - 63.0) < 0.3:
+				on_stair = on_stair or MineTraps.slag_touches(c, w.call(96.0, y, 63.0))
+				across = across or MineTraps.slag_touches(c, w.call(94.4, y, 63.0))
+				in_niche = in_niche or MineTraps.slag_touches(c, w.call(93.0, 4.75 + 0.6, 63.0))
+				in_niche = in_niche or MineTraps.slag_touches(c, w.call(99.0, 4.75 + 0.6, 63.0))
+				jumped = jumped or MineTraps.slag_touches(c, w.call(96.0, y + 1.4, 63.0))
+			foot = foot or DungeonMap.to_local(d, c.origin).z > 68.5
+		t += 0.01
+	check(on_stair, "it hits you on the stair")
+	check(across, "all the way across (by the wall too)")
+	check(not in_niche, "not in the niches")
+	check(not jumped, "not if you jump it")
+	check(foot, "it rolls on to the stair's foot")
+	var last: Transform3D = db.mine._slag_xform(th, float(th.length))
+	check(DungeonMap.to_local(d, last.origin).z < 70.0, "it smashes in the Ash Door (Smelter Row is safe)")
+	check(MineTraps.slag_motion(th, period - 0.01).x < 0.0, "smashed before the next one comes")
+	# The host: a drum rolling into you hurts you and throws you down the stair.
 	await tree.physics_frame
-	await tree.physics_frame
-	var space := db.get_world_3d().direct_space_state
-	for z in [3.0, 0.0, -3.0]:
-		var on := x * Vector3(0.3, MineTraps.fold_slope_y(z), z)
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(on + Vector3.UP * 1.5, on + Vector3.DOWN, World.TERRAIN_LAYER))
-		check(not hit.is_empty() and absf((hit.position as Vector3).y - on.y) < 0.1, "a slope to walk on (z %.0f)" % z)
-	var feet := func(z: float) -> Vector3: return x * Vector3(0.3, MineTraps.fold_slope_y(z), z)
-	db.mine.host_check(r.auth, 1, feet.call(4.0), 0.1)
-	check(db.mine.fold_ready(th), "the bottom steps don't set it off")
-	db.mine.host_check(r.auth, 1, x * Vector3(-1.5, MineTraps.fold_slope_y(0.0), 0.0), 0.1)
-	check(db.mine.fold_ready(th), "the brick half doesn't")
-	db.mine.host_check(r.auth, 1, feet.call(0.0), 0.1)
-	check(not db.mine.fold_ready(th), "halfway up: it folds")
+	var tm := 0.0
+	while MineTraps.slag_motion(th, tm).x < 12.0:
+		tm += 0.01
+	var c2: Transform3D = db.mine._slag_xform(th, MineTraps.slag_motion(th, tm).x)
+	(r.player as Node3D).global_position = c2.origin - Vector3.UP * 0.6
 	var hp0: float = ps.vitals.health
-	db.mine.host_check(r.auth, 1, feet.call(0.0), 0.1)
-	check_eq(ps.vitals.health, hp0, "the crunch first: no slide yet")
-	db.mine._clock += MineTraps.FOLD_WAIT + MineTraps.FOLD_TIME + 0.1
-	db.mine._move_ash_fold(th)
-	var tr: Node3D = th.treads[10]
-	var front: Vector3 = tr.transform * (th.tread_rest[10] as Transform3D).affine_inverse() * Vector3(0, 5.5, 4.5 - 5.0 + 0.69)
-	check(absf(front.y - (5.0 - front.z)) < 0.03, "a folded step lies on the slope (%.2f over)" % (front.y - (5.0 - front.z)))
-	db.mine.host_check(r.auth, 1, feet.call(0.0), 0.1)
-	check(ps.vitals.health < hp0, "folded: it hurts you (you slide down)")
-	var hp1: float = ps.vitals.health
-	db.mine.host_check(r.auth, 1, feet.call(2.0), 0.1)
-	check_eq(ps.vitals.health, hp1, "once a fold")
-	check(MineTraps.ASH_DAMAGE < 20, "a little hurt, not a kill")
-	db.mine._clock += MineTraps.FOLD_HOLD + MineTraps.FOLD_RISE
-	db.mine._move_ash_fold(th)
-	check(tr.transform.is_equal_approx(th.tread_rest[10]), "folded back up")
-	check(not db.mine.fold_ready(th), "resting")
-	db.mine._clock += MineTraps.FOLD_REST + 0.1
-	check(db.mine.fold_ready(th), "rested, it waits again")
-	(r.player as Node3D).global_position = x * Vector3(-1.5, 0.3, 8.0)
-	db.request_hit(1, id, true)
-	check_eq(int(th.folds), 2, "a bolt folds it")
+	db.mine._move_slag_roll(id, th, period * 1000.0 + tm, r.auth)
+	check(ps.vitals.health < hp0, "it hurts you")
+	check((th.inst as Node3D).visible, "you see it rolling")
+	db.mine._move_slag_roll(id, th, period * 1000.0 + period - 0.01, r.auth)
+	check(not (th.inst as Node3D).visible, "smashed: gone until the next one")
 	r.root.free()

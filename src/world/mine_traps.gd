@@ -45,6 +45,10 @@ extends Node
 ##                 Step on them halfway up and they crunch, then fold flat: everyone on them slides to the bottom
 ##                 (ASH_DAMAGE). They fold back up after FOLD_HOLD s. The brick half beside them is safe. A bolt folds
 ##                 them early.
+##   slag_roll     Cinderhold's Ash Stair (F1283, owner Dec 8, instead of the folding steps): every SLAG_PERIOD s (every
+##                 computer off the same clock) a long slag drum drops out of the dark over the stair's top, thuds,
+##                 and rolls down the whole stair faster and faster, then smashes at the bottom. It fills the stair's
+##                 width: hide in a side niche, or jump it. Hit: SLAG_DAMAGE and a rag doll knock down the stair.
 ##   chest_spikes  the vault's spike floor: stand on it a moment (to open the chest) and the spikes slam up. Shoot the
 ##                 chest (or the floor) first: they slam up harmlessly and stay down.
 ##                 Brassgate's treasury chests (prop on_open): the spikes fire when you open the chest instead.
@@ -242,6 +246,13 @@ const FOLD_REST := 2.0        ## up again, before they can fold again
 const FOLD_STEPS := 20        ## its parts "tread_00".."tread_19": step i's top at 0.5 (i + 1), its hinge at z 4.5 - 0.5 i
 const FOLD_HALF_W := 0.84     ## half its width
 const ASH_DAMAGE := 6
+const SLAG_PERIOD := 10.0     ## a slag drum comes this often (prop "period")
+const SLAG_G := 14.0          ## m/s² it falls out of the dark
+const SLAG_ACCEL := 3.5       ## m/s² down the stair (about 12 m/s at the foot)
+const SLAG_V0 := 1.2          ## m/s as it starts rolling, after its thud
+const SLAG_DAMAGE := 25.0
+const SLAG_HALF := 1.8        ## m along its length (and a little more) that it hits you
+const SLAG_REACH := 0.85      ## m from its middle line that it hits you
 const DECK_EYES := [Vector3(-1.8, 0.29, 3.85), Vector3(1.8, 0.29, 3.85)]     ## and their ends (the deck's front eyes)
 var db: DungeonBuild
 var _plate_cooling := {}  ## F618: host: plate/dart id -> unix time when it rearmed
@@ -298,6 +309,8 @@ static func kind_of(p: Dictionary) -> String:
 			return "drop_deck"
 		"dungeon/trap_ash_fold.glb":
 			return "ash_fold"
+		"dungeon/trap_slag_barrel.glb":
+			return "slag_roll" if p.has("path") else ""   # (the ones without a path are only lying about)
 		"dungeon/lift_platform.glb":
 			return "lift" if p.has("travel") else ""
 		"dungeon/lift_winch.glb", "dungeon/lever.glb", "dungeon/lever_iron.glb":
@@ -311,7 +324,7 @@ static func kind_of(p: Dictionary) -> String:
 
 ## Kinds whose body melee hits do nothing to (the tripwire can be cut; bolts are handled in on_hit).
 const NO_MELEE := ["lamp", "cart", "wedge", "swing", "dart_wall", "chest_spikes", "slide", "flail", "brazier", "drop_bridge",
-	"topple", "press", "drop_deck", "ash_fold", "spike_pop"]
+	"topple", "press", "drop_deck", "ash_fold", "spike_pop", "slag_roll"]
 ## Mossprop Workings' rope slide (owner, Nov 21: "a way to get down that rope back to the first level"), in the
 ## model's own metres: where you grab the rope at the top post, and where you let go before the bottom post.
 const SLIDE_GRAB := Vector3(0, 1.85, 0.55)
@@ -484,6 +497,21 @@ func setup(id: int) -> void:
 			th.fold_t = -100.0
 			th.folds = 0
 			th.slid = {}
+		"slag_roll":
+			var pts: Array = []
+			for q in th.prop.path:
+				pts.append(DungeonMap.to_world(th.d, Vector3(q[0], q[1], q[2])))
+			th.path = pts
+			var total := 0.0
+			for i in range(1, pts.size()):
+				total += (pts[i] as Vector3).distance_to(pts[i - 1])
+			th.length = total
+			th.drop = (pts[0] as Vector3).distance_to(pts[1])   # (its first leg falls straight down)
+			th.roll = float(th.prop.get("roll", 0.435))
+			th.cyc = -1
+			th.stage = 0
+			(th.node as CollisionObject3D).collision_layer = 0   # (nothing to bump: it hits you instead)
+			(th.inst as Node3D).visible = false
 		"lift":
 			th.rest = inst.transform
 			th.rope = inst.find_child("rope", true, false) as MeshInstance3D
@@ -569,7 +597,8 @@ func show_spent(id: int) -> bool:
 
 # ================================================================== everyone, every frame
 
-const MOVERS := ["cart", "swing", "flail", "lamp", "spears", "push", "press", "lift", "drop_deck", "ash_fold", "spike_pop"]  ## the kinds step() moves
+const MOVERS := ["cart", "swing", "flail", "lamp", "spears", "push", "press", "lift", "drop_deck", "ash_fold", "spike_pop",
+	"slag_roll"]  ## the kinds step() moves
 var _ids: Array = []
 var _ids_of := -1
 
@@ -609,6 +638,8 @@ func step(delta: float) -> void:
 				_move_deck(th)
 			"ash_fold":
 				_move_ash_fold(th)
+			"slag_roll":
+				_move_slag_roll(id, th, now, auth)
 			"lift":
 				_move_lift(id, th, now)
 
@@ -2344,6 +2375,89 @@ func _move_ash_fold(th: Dictionary) -> void:
 		th.clank = int(th.folds)
 		var at := (th.xform as Transform3D) * Vector3(0, 3.0, 2.0)
 		Sfx.play("shell_clank", at, 6.0, 0.7, 30.0)
+
+
+# ------------------------------------------------------------------ slag drums (the Ash Stair, F1283)
+
+## How far along its path a slag drum is and how fast it goes (x, y), `t` s into its run: it falls its drop, then
+## rolls on from SLAG_V0, faster and faster. Past the end: (-1, 0), it has smashed.
+static func slag_motion(th: Dictionary, t: float) -> Vector2:
+	var drop := float(th.drop)
+	var fall := sqrt(2.0 * drop / SLAG_G)
+	if t < fall:
+		return Vector2(0.5 * SLAG_G * t * t, SLAG_G * t)
+	var u := t - fall
+	var s := drop + SLAG_V0 * u + 0.5 * SLAG_ACCEL * u * u
+	return Vector2(-1.0, 0.0) if s >= float(th.length) else Vector2(s, SLAG_V0 + SLAG_ACCEL * u)
+
+
+## Where a slag drum's middle is, s m along its path (its front down the path; it turns as it rolls).
+func _slag_xform(th: Dictionary, s: float) -> Transform3D:
+	var t := cart_xform(th, s)
+	var r := float(th.roll)
+	var turn := Basis(Vector3.RIGHT, maxf(0.0, s - float(th.drop)) / r)
+	return Transform3D(t.basis * turn, t.origin + t.basis.y * r)
+
+
+## Everyone: each SLAG_PERIOD s a drum falls, rolls, smashes (off the shared clock); the host hurts who it meets.
+func _move_slag_roll(id: int, th: Dictionary, now: float, auth: GameAuthority) -> void:
+	var period := float(th.prop.get("period", SLAG_PERIOD))
+	var tt := now + float(th.prop.get("phase", 0.0))
+	var cyc := int(floor(tt / period))
+	var m := slag_motion(th, fmod(tt, period))
+	var inst := th.inst as Node3D
+	if m.x < 0.0:
+		if inst.visible:   # (it has just smashed at the stair's foot)
+			inst.visible = false
+			Sfx.fade_out(_rumble.get(id))
+			_rumble.erase(id)
+			if int(th.stage) == 1 and cyc == int(th.cyc):
+				var at: Vector3 = th.pos
+				Sfx.cut(Sfx.play("thud", at, 6.0, 0.6), 0.6)
+				Sfx.play("shell_clank", at, 4.0, 0.5)
+				Fx.burst(db.get_parent(), at, DungeonBuild.STONE, 22, 3.5)
+			th.stage = 2
+		return
+	if cyc != int(th.cyc):
+		th.cyc = cyc
+		th.stage = 0
+	var c := _slag_xform(th, m.x)
+	inst.visible = true
+	inst.global_transform = Transform3D(c.basis, c.origin - c.basis.y * float(th.roll))
+	th.pos = c.origin
+	if int(th.stage) == 0 and m.x >= float(th.drop):   # it lands: THUD, then the rumble down the stair
+		th.stage = 1
+		Sfx.cut(Sfx.play("thud", c.origin, 8.0, 0.5), 0.7)
+		Sfx.play("shell_clank", c.origin, 3.0, 0.6)
+		Fx.burst(db.get_parent(), c.origin, DungeonBuild.STONE, 14, 2.5)
+		_rumble[id] = Sfx.play("beetle_rumble", c.origin, -1.0, 0.45)
+	if _rumble.has(id) and _rumble[id] is Node3D and is_instance_valid(_rumble[id]):
+		(_rumble[id] as Node3D).global_position = c.origin
+	if auth == null or not auth.is_host() or m.x < float(th.drop):
+		return
+	var fwd := c.basis.z
+	var flat := Vector3(fwd.x, 0.0, fwd.z).normalized()
+	for pid in auth.players:
+		var node: Node3D = auth.players[pid].node
+		if node == null or _clock - float(_swing_hit.get(pid, -100.0)) < SWING_SPARE:
+			continue
+		if slag_touches(c, node.global_position + Vector3.UP * 0.6):
+			_swing_hit[pid] = _clock
+			print("MINE: player %d hit by a slag drum" % pid)
+			auth.hurt(pid, SLAG_DAMAGE)
+			if node.has_method("big_hit"):
+				node.big_hit(flat * 8.0 + Vector3.UP * 3.0)
+	_knock_creatures(auth, func(mon: Monster) -> bool: return not mon.data.get("ghost", false) and slag_touches(c, mon.global_position + Vector3.UP * 0.6),
+		flat * 9.0, "slag")
+
+
+## Is point p (a body's lower middle) inside a slag drum's reach? `c` = the drum's middle (x = its length).
+static func slag_touches(c: Transform3D, p: Vector3) -> bool:
+	var d := p - c.origin
+	var b := c.basis.orthonormalized()
+	if absf(d.dot(b.x)) > SLAG_HALF:
+		return false
+	return Vector2(d.dot(b.y), d.dot(b.z)).length() < SLAG_REACH
 
 
 ## The rope lift: is it up (or on its way up)?

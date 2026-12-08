@@ -777,6 +777,8 @@ const CINDERHOLD := {
 		["ash_c", 94, 62, 98, 64, 4, 6],
 		["ash_d", 94, 60, 98, 62, 6, 6],
 		["ash_e", 94, 58, 98, 60, 8, 6],
+		["ash_niche_w", 92, 62, 94, 64, 4.5, 3],           #   F1283: a niche each side halfway up: hide from the slag drums
+		["ash_niche_e", 98, 62, 100, 64, 4.5, 3],
 		["chasm_ledge", 76, 52, 100, 58, CRUCIBLE, 6],     # 10 open over the chasm (railing); 2 spear Guards
 		["chasm", 30, 40, 90, 52, 2, 28],                  #   60 m long, 12 m wide (no jumping it); falling in kills (F1286: 8 m deep, was 20)
 		["first_bridge", 78, 40, 82, 52, CRUCIBLE, 6],     # 11 the swinging crucible (step 2)

@@ -29,7 +29,7 @@ rng = random.Random(12021)
 
 NOT_ROOMS = {"chasm", "casting_moulds", "gantry_pit"}   # spaces that are no floor cells of their own (you fall into them)
 GROUP = {}
-for n in ("ash_door", "ash_a", "ash_b", "ash_c", "ash_d", "ash_e"):
+for n in ("ash_door", "ash_a", "ash_b", "ash_c", "ash_d", "ash_e", "ash_niche_w", "ash_niche_e"):
 	GROUP[n] = "ash_stair"
 for n in ("slide_top", "slide_a", "slide_b", "slide_c", "slide_d", "slide_e", "slide_f", "slide_g", "slide_run", "exit_ledge"):
 	GROUP[n] = "slide"
@@ -166,11 +166,15 @@ OPEN |= DROP_DECK
 GPIT = SP["gantry_pit"]
 GPIT_CELLS = {(x, z, 5) for x in range(int(GPIT[1]), int(GPIT[3]), 2) for z in range(int(GPIT[2]), int(GPIT[4]), 2)}
 OPEN |= GPIT_CELLS
-# The Ash Stair's east half (owner, Dec 4: "folds into a slide"): iron steps on hinges instead of brick. Step on them
-# halfway up and they fold flat: you slide to the bottom. The brick (west) half is safe.
-ASH_FOLD = {(96, z, 1) for z in (66, 64, 62, 60, 58)}
-prop("dungeon/trap_ash_fold.glb", 97.0, 0.0, 63.0, 0.0, role="trap",
-	label="Iron steps on hinges, ash on them (the brick side is safe)")
+# The Ash Stair's slag drums (F1283, owner Dec 8: instead of the steps that folded into a slide): every 10 s a long
+# slag drum drops out of the dark over the stair's top, thuds onto its top edge and rolls down the whole stair, faster
+# and faster, and smashes in the Ash Door at its foot (Smelter Row stays safe). It fills the stair's width: hide in a side niche halfway up, or jump it.
+DRUM_X, DRUM_R = 96.0, 0.435   # (DRUM_R: dungeon_cinderhold_traps.py trap_slag_barrel, its hoops' radius)
+prop("dungeon/trap_slag_barrel.glb", DRUM_X, 15.2, 57.3, 180.0, role="trap", label="Slag drums roll down (hide in a niche)",
+	path=[[DRUM_X, 15.2, 57.3], [DRUM_X, 10.25, 57.3], [DRUM_X, 10.35, 57.9], [DRUM_X, 0.35, 67.9], [DRUM_X, 0.25, 69.0]],
+	roll=DRUM_R, period=10.0)
+for x, z, yaw in ((92.6, 63.0, 90.0), (99.4, 63.0, 270.0)):   # (a broken drum in each niche: the clue what they're for)
+	prop("dungeon/junk_slag.glb", x, 4.75, z, yaw, scale=0.6)
 # (room, side, wall line, along): the push walls' spots. North: either side of the Bellows Door; east: by the lift;
 # south: across from the ladder.
 PUSH = {("upper_gantry", "n", 30, 89.0), ("upper_gantry", "n", 30, 95.0), ("upper_gantry", "e", 98, 37.0),
@@ -182,9 +186,7 @@ for key, g in cells.items():
 	if key in NO_PIECES:
 		piece("floor", cx, fy, cz, 0)   # (F1282: a brick floor under the hidden spike holes; rock walls, no ceiling)
 		continue
-	if key in ASH_FOLD:
-		pass   # (the folding iron steps: one prop for the whole half, below)
-	elif key in STAIRS:
+	if key in STAIRS:
 		bottom, rot = STAIRS[key]
 		piece("stairs", cx, bottom, cz, rot)
 	elif key in OPEN:
@@ -513,11 +515,15 @@ creature("lost_miner", 86.0, 33.0, 60.0, floor=CW)
 creature("lost_miner", 92.0, 35.0, 220.0, floor=GPIT_F)   # (down in the Gantry Pit: waits for whoever is shoved in)
 chest("chest_small", 79.0, 34.0, 90.0, "The alcove's chest (always)", True, "vault", y=W)
 
-# 22 Bellows Hall: Rune Callers and a Guard; the spiked flail sweeps a ring round its post (shoot its chain to stop it).
-for x, z, yaw in [(88.0, 17.0, 60.0), (96.0, 24.0, 240.0)]:
+# 22 Bellows Hall: Rune Callers and a Guard. F1290 (owner Dec 8: "too simple, make it like Hammer Works' room with 3"):
+# three spiked flails in the Belt Walk's zig-zag (make_hammerfall.py: the same spacing and steps, so balls, chains and
+# posts never meet), right inside the door: no safe spot. Shoot a chain to stop one.
+for x, z, yaw in [(86.5, 24.5, 60.0), (98.0, 25.5, 240.0)]:
 	creature("rune_caller", x, z, yaw, floor=CW)
 creature("kings_guard_3", 98.4, 15.4, 315.0, floor=CW)
-prop("dungeon/trap_spiked_flail.glb", 92.0, W, 20.0, 0.0, role="trap", label="Spiked flail (shoot its chain)")
+for i, (x, z) in enumerate([(91.0, 19.0), (94.8, 21.0), (91.0, 23.8)]):
+	prop("dungeon/trap_spiked_flail.glb", x, W, z, 0.0, role="trap", phase=round(0.2 * i, 2),
+		label="Spiked flails (shoot a chain to stop one)" if i == 0 else "")
 
 # 24 Chain Bridge (star trap 3): its middle section (z 44-48) drops into the chasm when you step on its cracked plate
 # (the north end, met first coming from the gantry), then is winched back up. Bait it, step back, wait, run.
