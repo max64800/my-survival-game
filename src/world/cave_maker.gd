@@ -528,7 +528,7 @@ func _plan_dungeons() -> void:
 		dungeons.append(d)
 		# The cave floor in front of its door is kept clear too (no rocks, plants or crystals in the doorway).
 		var door := DungeonMap.to_world(d, Vector3(map.mouth.x, 0.0, map.mouth.y + float(d.entry_out) + 1.0))
-		reserve(door, 4.5, 5.0)
+		reserve(door, door_clear(map), 5.0)
 	_corner_cache.clear()
 
 
@@ -547,8 +547,13 @@ func _make_dungeon_only(map_i := 0) -> void:
 	var mouth := Vector3(0.0, roundf(fl.y), -18.0)
 	var d := DungeonMap.place(map, mouth, 0, -4.0 - mouth.z)
 	dungeons.append(d)
-	reserve(DungeonMap.to_world(d, Vector3(map.mouth.x, 0.0, map.mouth.y + float(d.entry_out) + 1.0)), 4.5, 5.0)
+	reserve(DungeonMap.to_world(d, Vector3(map.mouth.x, 0.0, map.mouth.y + float(d.entry_out) + 1.0)), door_clear(map), 5.0)
 	_corner_cache.clear()
+
+
+## How far round a dungeon's door the cave floor stays clear: 4.5 m, or past the statues of a grand porch (F1292).
+static func door_clear(map: Dictionary) -> float:
+	return maxf(4.5, (map.get("porch", Vector2.ZERO) as Vector2).x * 0.5 + 3.0)
 
 
 ## A ruin test world (owner, Nov 21; RuinTests): one dome cave with a flat floor, the ruin's middle a little behind its

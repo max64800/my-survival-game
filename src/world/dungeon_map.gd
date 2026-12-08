@@ -746,6 +746,7 @@ const CINDERHOLD := {
 	id = "cinderhold",
 	name = "Cinder Foundry",
 	mouth = Vector2(60, 112),
+	porch = Vector2(12, 8),  # F1292 (owner: a grand entrance): a 12 x 8 m hole through the rock for the foundry's front
 	since = 28,
 	mood = "tomb",
 	torch_energy = 0.9,
@@ -851,8 +852,10 @@ static func place(map: Dictionary, mouth_world: Vector3, turn: int, entry_out: f
 		lo = lo.min(mn)
 		hi = hi.max(mx)
 	# The door hole: from just behind the door's frame out into the cave (always the last box).
-	var hmn := Vector3(mouth.x - DOOR_HOLE.x * 0.5, 0.0, mouth.y + FACE - 0.3)
-	var hmx := Vector3(mouth.x + DOOR_HOLE.x * 0.5, DOOR_HOLE.y, mouth.y + entry_out)
+	# (A map with a `porch` (Cinderhold, F1292) gets a big carved hole instead: its brick front stands in it.)
+	var hole: Vector2 = map.get("porch", DOOR_HOLE)
+	var hmn := Vector3(mouth.x - hole.x * 0.5, 0.0, mouth.y + FACE - 0.3)
+	var hmx := Vector3(mouth.x + hole.x * 0.5, hole.y, mouth.y + entry_out)
 	boxes.append([hmn, hmx])
 	hi = hi.max(hmx)
 	var rough_i := -1

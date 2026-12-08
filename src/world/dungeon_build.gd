@@ -638,6 +638,20 @@ func _build(d: Dictionary, plan: Dictionary) -> void:
 		root.add_child(o)
 		Darkness.mark(o)
 	add_child(root)  # F1146: last, so its thousands of boxes reach the physics at once (a little faster)
+	# Real flames (F1292, F1296: Cinderhold's grand braziers and the fire round the Iron King's throne): the campfire's
+	# Fire at [x, y, z, size], with a warm flickerless light over each (only looks: the braziers are decor).
+	for f: Array in plan.get("fires", []):
+		var fire := Fire.new(float(f[3]) if f.size() > 3 else 1.0)
+		fire.position = DungeonMap.to_world(d, Vector3(f[0], f[1], f[2]))
+		root.add_child(fire)
+		var fl := OmniLight3D.new()
+		fl.light_color = Color(1.0, 0.58, 0.28)
+		fl.light_energy = 1.6
+		fl.omni_range = 8.0
+		fl.position = fire.position + Vector3.UP * 0.7
+		GraphicsSettings.cheap_light(fl, 40.0)
+		root.add_child(fl)
+		Darkness.mark(fl)
 	print("DUNGEON_BUILD %s: %d models placed" % [d.id, built])
 
 

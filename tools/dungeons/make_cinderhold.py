@@ -90,6 +90,17 @@ def height(g):
 
 
 pieces, props, creatures, chests, lights = [], [], [], [], []
+
+# F1295 / F1296 / F1292 (owner, Dec 8: "the arenas should be better than a square box"; F1304's helper,
+# tools/dungeons/shapes.py): the two Captains' halls and the Iron King's hall get all four corners rounded (30 + 60 deg
+# walls), the Cinder Gate its west end. Every doorway stays on a flat side.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shapes  # noqa: E402
+SHAPES = [shapes.Shape(r, SP[r][1:5], c, SP[r][5], height(r), level(r)) for r, c in (
+	("crucible_hall", shapes.CORNERS), ("captains_watch", shapes.CORNERS), ("throne_hall", shapes.CORNERS),
+	("cinder_gate", ("nw", "sw")))]
+SHAPE_OF = {s.room: s for s in SHAPES}
+SHAPE_RNG = random.Random(1295)   # (their walls' own dice: the rest of the foundry stays as it was)
 DOORWAYS = []   # (x, z, level) of every doorway, for the decor and junk checks
 
 
@@ -259,13 +270,16 @@ for g, side, line, along, rot, key in rock_edges:
 	if key in STAIRS:
 		h = min(6, int(SP[space_of(key[0], key[1], key[2])[0]][6] // 2 * 2))
 	rows = h // 2
+	gone = g in SHAPE_OF and SHAPE_OF[g].replaces(side, line, along)   # (its shape's walls stand there instead)
 	for r in range(rows):
-		if r == 0 and (g, side, line, along) in PUSH:
+		if gone:
+			rng.random()   # (the dice still roll: every other wall keeps its look)
+		elif r == 0 and (g, side, line, along) in PUSH:
 			prop("dungeon/trap_push_wall_brick.glb", x, fy, z, yaw, role="trap",
 				label="Push wall (it shoves you into the pit)" if along == 89.0 else "")
 		else:
 			wall_piece(x, fy + 2.0 * r, z, rot)
-	if h % 2:
+	if h % 2 and not gone:
 		piece("half_wall", x, fy + 2.0 * rows, z, rot)
 	# A lamp on about every eighth wall of a lit room (the dark places get none: your lantern).
 	n = torch_every.get(g, 0)
@@ -280,6 +294,21 @@ for g, side, line, along, rot, key in rail_edges:
 	x, z = wall_pos(rot, line, along)
 	inward = {"n": 0.15, "s": -0.15}[side]
 	piece("railing", x, cell_floor[key] + 0.24, z + inward, rot)
+
+# The shaped rooms' walls: rows of them up to the ceiling, now and then worn like the others.
+for sh in SHAPES:
+	doors = {}
+	for (a, b, along_z, line, lvl), j in junctions.items():
+		if sh.room not in (a, b):
+			continue
+		side = [k for k, v in sh.old.items() if (k in "we") == along_z and abs(v - line) < 1e-6]
+		if side:
+			doors.setdefault(side[0], []).append((min(j["spots"]) - 1.0, max(j["spots"]) + 1.0))
+	rows = sh.height // 2
+	for pid, x, z, rot in sh.walls(doors):
+		for r in range(rows):
+			worn = pid == "wall" and SHAPE_RNG.random() < WORN
+			piece("ruin_wall_worn" if worn else pid, x, sh.floor_y + 2.0 * r, z, rot)
 
 # The moulds' own walls: 2 m deep under the Casting Floor, round each pit (and along both sides of the walkway).
 for z in range(int(MOULDS[2]), int(MOULDS[4]), 2):
@@ -387,12 +416,35 @@ for (a, b, along_z, line, lvl), j in junctions.items():
 if SEAL is None:
 	sys.exit("the sealed door is missing")
 
+def fire_brazier(x, y, z, scale=1.3, yaw=0.0):
+	"""A grand brazier with a real fire in its bowl (the plan's "fires": DungeonBuild; F1292, F1296)."""
+	prop("decor/th_brazier_grand.glb", x, y, z, yaw, scale, label="A burning brazier", flame=round(0.8 * scale, 2))
+
+
 # --- 3. The way in: the round stone door where the tunnel meets the cave. ---
 prop("dungeon/entrance_stone.glb", MOUTH_X, 0.0, CAVE_Z, 0.0, role="door", label="The way in: round stone door")
 for x in (MOUTH_X - 1.5, MOUTH_X + 1.5):
 	piece("wall_narrow", x, 0.0, CAVE_Z, 0, mat="cut_stone")
 for x in (MOUTH_X - 1.0, MOUTH_X + 1.0):
 	piece("half_wall", x, 2.0, CAVE_Z, 0, mat="cut_stone")
+# F1292 (owner, Dec 8: "the entrance needs to be much more grand"): the foundry's front. A 12 x 8 m hole through the
+# rock (DungeonMap CINDERHOLD.porch) with a brick front wall round the round door, an iron girder across its top, two
+# statues of the King, two grand braziers burning with real fire, the King's banners and a smith's lintel over the door.
+PORCH_W, PORCH_H = 12.0, 8.0
+for x in (MOUTH_X - 5.0, MOUTH_X - 3.0, MOUTH_X + 3.0, MOUTH_X + 5.0):   # (each side of the door: 4 m wide, 8 m up)
+	for y in range(0, int(PORCH_H), 2):
+		piece("wall", x, float(y), CAVE_Z, 0)
+for x in (MOUTH_X - 1.0, MOUTH_X + 1.0):   # (over the door's stone: 3 m up to the top)
+	for y in (3.0, 5.0):
+		piece("wall", x, y, CAVE_Z, 0)
+	piece("half_wall", x, 7.0, CAVE_Z, 0)
+prop("dungeon/cinder_girder.glb", MOUTH_X, 6.7, CAVE_Z + 0.3, 90.0, label="")
+prop("decor/ef_smiths_lintel.glb", MOUTH_X, 3.0, CAVE_Z + 0.22, 0.0)
+prop("decor/banner_anvil.glb", MOUTH_X, 3.75, CAVE_Z + 0.2, 0.0, 1.5)
+for s in (-1, 1):
+	prop("decor/kd_king_statue.glb", MOUTH_X + s * 4.4, 0.0, CAVE_Z + 1.25, 0.0, 0.7, label="The Iron King, in stone")
+	fire_brazier(MOUTH_X + s * 2.4, 0.0, CAVE_Z + 1.4, 1.3)
+	prop("decor/furn_banner_tall_%d.glb" % (1 if s < 0 else 2), MOUTH_X + s * 3.0, 4.0, CAVE_Z + 0.2, 0.0, 1.5)
 
 
 # --- 4. The rooms, one by one. F / C / W = the floor tops of the docks, the crucible floor, the crown floor. ---
@@ -404,6 +456,14 @@ W = CW + 0.25
 # jump down onto it.
 for x, z, yaw in [(66.4, 95.4, 30.0), (66.6, 97.0, 200.0), (65.6, 96.2, 110.0)]:
 	prop("dungeon/junk_rags%s.glb" % rng.choice(["", "_b", "_c"]), x, F, z, yaw, label="Old rags (a soft heap)" if yaw == 30.0 else "")
+
+# F1292: the Cinder Gate is the foundry's grand front hall: the King in stone each side of the sealed door, burning
+# braziers in front of them, his banners high on the walls (its west end is rounded: SHAPES).
+for s in (-1, 1):
+	prop("decor/kd_king_statue.glb", 60.0 + s * 3.8, F, 102.5, 180.0, 0.8, label="The Iron King, in stone")
+	fire_brazier(60.0 + s * 2.4, F, 100.6)
+prop("decor/furn_banner_tall_1.glb", 52.45, 5.0, 98.0, 90.0, 2.0)
+prop("decor/banner_anvil.glb", 60.0, 5.2, 92.2, 0.0, 2.0)
 
 # 2 Ore Dock: Bone Rots among the dead carts; two King's Guards stand like statues by the dock door (south wall, x 58-62).
 for x, z, yaw in [(54.0, 80.0, 30.0), (66.0, 82.0, 200.0), (56.0, 86.0, 150.0)]:
@@ -500,6 +560,8 @@ lights.append([60.0, CR + 1.6, 12.6])
 creature("kings_captain_1", 38.0, 30.0, 90.0, floor=CR)
 creature("kings_guard_1", 42.0, 25.0, 90.0, floor=CR)
 creature("kings_guard_3", 42.0, 35.0, 90.0, floor=CR)
+for z in (25.6, 34.4):   # F1295: a round arena (SHAPES); burning braziers behind the Captain
+	fire_brazier(34.8, C, z, 1.4)
 
 # 18 Lift Gate: two Guards by the shaft (east wall, z 32-36).
 creature("kings_guard_1", 94.0, 31.4, 90.0, floor=CR)
@@ -539,6 +601,8 @@ chest("chest_small", 109.0, 20.0, 270.0, "The coal bunker's chest: shoot it firs
 creature("kings_captain_2", 72.0, 20.0, 90.0, floor=CW)
 creature("kings_guard_2", 78.0, 15.0, 90.0, floor=CW)
 creature("kings_guard_4", 78.0, 25.0, 90.0, floor=CW)
+for z in (15.6, 24.4):   # F1295: a round arena (SHAPES); burning braziers behind the Captain
+	fire_brazier(68.8, W, z, 1.4)
 
 # 25 Tapping Hall: six Guard statues in two rows along the way to the throne door (z 68, x 82-86), two Slag Throwers;
 # tipping braziers over the way through.
@@ -559,6 +623,15 @@ lights.append([105.4, CW + 1.6, 60.0])
 # cold braziers before them (they light green when he wakes). He waits at the foot of the steps (his body; his look sits
 # on the throne, IronKingRig.SEAT_BACK = 3.35 m behind): the throne's middle is 2.9 m behind him. The middle kept clear.
 prop("dungeon/iron_throne.glb", 83.0, W, 86.0 + 2.9, 180.0, label="The Iron King's throne")
+# F1296 (owner: a lot more grand, real fire round the throne): four burning braziers round the throne's steps, the King
+# in stone on each side wall, tall banners behind the throne. The middle stays clear for the fight.
+for x in (77.6, 88.4):
+	for z in (85.0, 89.6):
+		fire_brazier(x, W, z, 1.5)
+prop("decor/kd_king_statue.glb", 74.0, W, 76.0, 90.0, 0.9, label="The Iron King, in stone")
+prop("decor/kd_king_statue.glb", 92.0, W, 76.0, 270.0, 0.9, label="The Iron King, in stone")
+for x in (76.0, 90.0):
+	prop("decor/furn_banner_tall_%d.glb" % (1 if x < 83 else 2), x, W + 4.5, 91.55, 180.0, 2.2)
 creature("iron_king", 83.0, 86.0, 180.0, floor=CW)
 
 # 29 Foundry Treasury (behind the portcullis that lifts when the King falls): the recipe stand on the east wall, the big
@@ -690,6 +763,9 @@ for l in LEVELS:
 		return not (l == 3 and MOULDS[1] - 0.8 < x < MOULDS[3] + 0.8 and MOULDS[2] - 0.8 < z < MOULDS[4] + 0.8)
 	props += [j for j in _new if _ok(j)]
 
+_moved = shapes.fit(SHAPES, props, creatures, chests, lights)
+FIRES = [[p["pos"][0], round(p["pos"][1] + 1.0 * p["scale"], 2), p["pos"][2], p["flame"]] for p in props if "flame" in p]
+
 # --- Write it out. ---
 import brick_variety  # noqa: E402
 brick_variety.vary(pieces, props)  # F1269: about 1 plain brick wall in 4 mossy or with a barred window
@@ -699,8 +775,10 @@ missing = sorted({p["model"] for p in props if not (ROOT / "assets/models" / p["
 if missing:
 	sys.exit("missing models: %s" % missing)
 plan = {"name": "Cinderhold Foundry", "map": "cinderhold", "pieces": pieces, "props": props, "creatures": creatures,
-	"chests": chests, "lights": lights, "recipe_stand": RECIPE_STAND, "lift": LIFT}
+	"chests": chests, "lights": lights, "fires": FIRES, "recipe_stand": RECIPE_STAND, "lift": LIFT,
+	"shapes": [s.plan_entry() for s in SHAPES]}
 out = ROOT / "blueprints/dungeons/cinderhold_foundry.json"
 out.write_bytes(json.dumps(plan, indent=0, separators=(",", ":")).encode("utf-8"))
 print("WROTE %s: %d pieces, %d props, %d creatures, %d chests, %d junctions, %d lights" % (out.name,
 	len(pieces), len(props), len(creatures), len(chests), len(junctions), len(lights)))
+print("shaped rooms: %d; moved to fit: %s" % (len(SHAPES), _moved))

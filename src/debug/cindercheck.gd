@@ -90,6 +90,17 @@ func _run() -> void:
 		await _king(d)
 		get_tree().quit()
 		return
+	if "roomsonly" in OS.get_cmdline_user_args():  # F1292/F1295/F1296 (my-survival-game-0b): the grand front, the gate hall, the shaped rooms
+		await _stand(d, Vector3(60.0, 0.3, 124.0), Vector3(60.0, 3.5, 116.0))
+		await _shot("r1_front")
+		await _stand(d, Vector3(60.0, 0.55, 94.5), Vector3(60.0, 3.0, 104.0))
+		await _shot("r2_gate_hall")
+		await _stand(d, Vector3(40.0, 10.55, 37.0), Vector3(40.0, 11.5, 26.0))
+		await _shot("r3_crucible_hall")
+		await _stand(d, Vector3(83.0, 20.55, 74.0), Vector3(83.0, 21.5, 88.0))
+		await _shot("r4_throne")
+		get_tree().quit()
+		return
 	if "captainsonly" in OS.get_cmdline_user_args():
 		await _captain(d, "kings_captain_1", "Shield Charge", Vector3(40.0, 10.3, 36.5), Vector3(40.0, 11.0, 30.0), [0.3, 0.8, 1.15, 1.6, 2.4], "7_charge", true)
 		await _captain(d, "kings_captain_2", "Leap Slam", Vector3(74.0, 20.3, 26.5), Vector3(74.0, 21.0, 20.0), [0.4, 0.95, 1.2, 1.45, 1.7, 2.6], "8_leap")

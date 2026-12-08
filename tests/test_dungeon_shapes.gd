@@ -4,9 +4,9 @@ extends TestCase
 ## one's wall line). Their walls close all the way round, everything in them stands inside the new walls (nothing left
 ## in a hidden corner or in a wall), and a round room's floor of triangles and squares has no gap and no overlap.
 
-const WALLS := ["wall", "wall_narrow", "ruin_wall_worn", "ruin_wall_collapsed", "doorway"]
-const HALF_LEN := {"wall": 1.0, "wall_narrow": 0.5, "ruin_wall_worn": 1.0, "ruin_wall_collapsed": 1.0, "doorway": 1.6}
-const MIN_SHAPES := {"hald": 4}   # (the owner's pick: 2-4 shaped rooms in every dungeon)
+const WALLS := ["wall", "wall_narrow", "ruin_wall_worn", "ruin_wall_collapsed", "doorway", "wall_mossy", "wall_barred"]   # (the brick dungeons' old walls: F1269)
+const HALF_LEN := {"wall": 1.0, "wall_narrow": 0.5, "ruin_wall_worn": 1.0, "ruin_wall_collapsed": 1.0, "doorway": 1.6, "wall_mossy": 1.0, "wall_barred": 1.0}
+const MIN_SHAPES := {"hald": 4, "cinderhold": 4}   # (the owner's pick: 2-4 shaped rooms in every dungeon)
 
 
 func _plans() -> Array:
