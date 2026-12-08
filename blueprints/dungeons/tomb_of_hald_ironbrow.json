@@ -1,5 +1,5 @@
 {
-"name":"Hald's Tomb",
+"name":"Tomb of Hald Ironbrow",
 "map":"hald",
 "pieces":[
 {
@@ -948,6 +948,16 @@
 "pos":[
 33.0,
 0.0,
+57.0
+],
+"rot":0
+},
+{
+"id":"floor",
+"mat":"cut_stone",
+"pos":[
+33.0,
+0.0,
 59.0
 ],
 "rot":0
@@ -3449,6 +3459,16 @@
 23.0,
 -2.0,
 11.0
+],
+"rot":0
+},
+{
+"id":"floor",
+"mat":"cut_stone",
+"pos":[
+23.0,
+-8.0,
+13.0
 ],
 "rot":0
 },
@@ -15936,18 +15956,6 @@
 {
 "model":"dungeon/floor_loose_flagstone.glb",
 "pos":[
-33.0,
-0.0,
-57.0
-],
-"yaw":180,
-"scale":1.0,
-"role":"trap",
-"label":"Fake floor (it gives way: spikes below)"
-},
-{
-"model":"dungeon/floor_loose_flagstone.glb",
-"pos":[
 13.0,
 0.0,
 57.0
@@ -15960,23 +15968,11 @@
 {
 "model":"dungeon/floor_loose_flagstone.glb",
 "pos":[
-23.0,
--8.0,
-13.0
-],
-"yaw":270,
-"scale":1.0,
-"role":"trap",
-"label":"Fake floor (it gives way: spikes below)"
-},
-{
-"model":"dungeon/floor_loose_flagstone.glb",
-"pos":[
 33.0,
 -8.0,
 13.0
 ],
-"yaw":270,
+"yaw":180,
 "scale":1.0,
 "role":"trap",
 "label":"Fake floor (it gives way: spikes below)"
@@ -15988,7 +15984,7 @@
 -8.0,
 15.0
 ],
-"yaw":0,
+"yaw":270,
 "scale":1.0,
 "role":"trap",
 "label":"Fake floor (it gives way: spikes below)"
@@ -16548,30 +16544,6 @@
 "scale":1.0,
 "role":"trap",
 "label":""
-},
-{
-"model":"dungeon/trap_spikes.glb",
-"pos":[
-33.0,
--3.0,
-57.0
-],
-"yaw":90,
-"scale":1.0,
-"role":"trap",
-"label":"A spike pit under the fake floor (falling in kills)"
-},
-{
-"model":"dungeon/trap_spikes.glb",
-"pos":[
-23.0,
--11.0,
-13.0
-],
-"yaw":90,
-"scale":1.0,
-"role":"trap",
-"label":"A spike pit under the fake floor (falling in kills)"
 },
 {
 "model":"cave/boulder_round.glb",
@@ -17639,6 +17611,18 @@
 59.447
 ],
 "yaw":125.9,
+"scale":1.0,
+"role":"junk",
+"label":""
+},
+{
+"model":"dungeon/junk_urn_broken_e.glb",
+"pos":[
+31.289,
+0.25,
+56.653
+],
+"yaw":160.1,
 "scale":1.0,
 "role":"junk",
 "label":""
@@ -19251,6 +19235,19 @@
 16.971
 ],
 "yaw":88.2,
+"scale":1.0,
+"role":"junk",
+"label":"",
+"spot":"room"
+},
+{
+"model":"dungeon/junk_rags.glb",
+"pos":[
+21.249,
+-7.75,
+13.604
+],
+"yaw":170.2,
 "scale":1.0,
 "role":"junk",
 "label":"",

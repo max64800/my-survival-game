@@ -294,6 +294,10 @@ func _great_hold(sk: Skeleton3D, delta: float) -> void:
 		_hold(sk)
 		return
 	_plant = move_toward(_plant, 1.0 if rig.move_speed < 0.3 else 0.0, delta * 4.0)
+	# F1210 (owner, Dec 8: "doing the spin attack with the two-handed hammer, my body is rotating but my legs are
+	# not"): the whirl turns his whole body round, hips and legs too, so walking or not his legs take its turns.
+	if DwarfGreatSwing.LOOPS.has(rig.great_move):
+		_plant = 1.0
 	_apply_pose(sk, p, _plant)
 	var sk_world := sk.global_transform
 	var rb := rig.global_basis.orthonormalized()

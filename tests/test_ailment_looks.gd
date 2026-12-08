@@ -100,9 +100,16 @@ func test_host_tells_everyone_about_a_burning_creature_and_a_poisoned_friend() -
 		auth.monsters.monster_ailments(m)
 		await tree.process_frame
 		check(m.get_node_or_null(AilmentLooks.NODE_NAME) == null, "the fire is out on every computer too")
-	auth.monsters._ev_dwarf_ailments(7, {"poison": 2})
+	auth.monsters._ev_dwarf_ailments(7, {"poison": 2, "burn": 1})
 	var fl := friend.get_node_or_null(AilmentLooks.NODE_NAME) as AilmentLooks
-	check(fl != null and fl.looks == {"poison": 2}, "a poisoned friend shows green bubbles")
+	check(fl != null and fl.looks == {"burn": 1}, "a burning friend shows flames (no poison bubbles on dwarves: F1208)")
 	auth.monsters._ev_dwarf_ailments(1, {"burn": 1})
 	check(me.get_node_or_null(AilmentLooks.NODE_NAME) != null, "our own dwarf burns too (the camera is behind him)")
 	root.queue_free()
+
+
+## F1208 (owner, Dec 8): no poison bubbles on a dwarf; fire and frost still show, and creatures keep their poison look.
+func test_dwarves_show_no_poison_bubbles() -> void:
+	check_eq(MonsterManager.dwarf_looks({"poison": 3}), {}, "poison alone: nothing on the dwarf")
+	check_eq(MonsterManager.dwarf_looks({"poison": 2, "burn": 1}), {"burn": 1}, "burning still shows")
+	check_eq(AilmentLooks.clean({"poison": 2}), {"poison": 2}, "(creatures keep it)")

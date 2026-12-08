@@ -783,7 +783,15 @@ func _rpc_dwarf_ailments(l: Dictionary) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _ev_dwarf_ailments(peer: int, l: Dictionary) -> void:
-	AilmentLooks.apply(player_node(peer), l)  # (our own dwarf too: the camera is behind him)
+	AilmentLooks.apply(player_node(peer), dwarf_looks(l))  # (our own dwarf too: the camera is behind him)
+
+
+## F1208 (owner, Dec 8: "if you're poisoned we added bubbles to your character, remove them, they're not needed"):
+## a dwarf shows no poison look (the green screen edges already tell you); creatures keep theirs.
+static func dwarf_looks(l: Dictionary) -> Dictionary:
+	var out := l.duplicate()
+	out.erase("poison")
+	return out
 
 
 # ================================================================== players attacking

@@ -79,16 +79,16 @@ func test_only_the_pit_and_chasm_kill() -> void:
 	var d := _hald(_test_world())
 	for safe in ["mourners_gate", "candle_hall", "honour_chapel", "names_hall", "quiet_chapel", "halds_tomb"]:
 		check_eq(DungeonBuild.deadly_space(d, DungeonMap.space_floor(d, safe) + Vector3.UP * 0.3), "", "standing in %s is safe" % safe)
-	for deadly in ["stair_pit", "chasm", "candle_pit", "names_pit"]:
+	for deadly in ["stair_pit", "chasm"]:
 		check_eq(DungeonBuild.deadly_space(d, DungeonMap.space_floor(d, deadly) + Vector3.UP * 0.3), deadly, "%s kills" % deadly)
 
 
-## Owner, Nov 25: "add a few spikes and fake floor, we don't have a full death trap anywhere": four loose slabs give
-## way (two over new spike pits, two on the Bridge of Oaths over the chasm), and right under each one you die.
+## Owner, Nov 25: "add a few spikes and fake floor, we don't have a full death trap anywhere": loose slabs give way
+## and right under each one you die. F1207 (Dec 8: "too cheap, so hard to see"): only the two on the Bridge of Oaths stay.
 func test_the_fake_floors_give_way_over_a_deadly_drop() -> void:
 	var d := _hald(_test_world())
 	var fakes: Array = DungeonBuild.load_plan("hald").props.filter(func(p): return DungeonBuild.thing_kind(p) == "floor")
-	check_eq(fakes.size(), 4, "four fake floor slabs")
+	check_eq(fakes.size(), 2, "two fake floor slabs (F1207: none in the rooms)")
 	for p in fakes:
 		check_eq(String(p.model), "dungeon/floor_loose_flagstone.glb", "a stone slab, not boards (a stone tomb, F856)")
 		var hit := ""
@@ -716,7 +716,7 @@ func test_spikes_you_can_see_under_every_fake_floor() -> void:
 	var d := _hald(m)
 	var props: Array = DungeonBuild.load_plan("hald").props
 	var fakes: Array = props.filter(func(q): return DungeonBuild.thing_kind(q) == "floor")
-	check_eq(fakes.size(), 4, "four fake floors")
+	check_eq(fakes.size(), 2, "two fake floors (the bridge's)")
 	for p in fakes:
 		var spikes: Array = props.filter(func(q): return String(q.model) == "dungeon/trap_spikes.glb" 			and absf(float(q.pos[0]) - float(p.pos[0])) < 1.1 and absf(float(q.pos[2]) - float(p.pos[2])) < 1.1 			and float(q.pos[1]) < float(p.pos[1]) - 1.0)
 		check_eq(spikes.size(), 1, "spikes right under the slab at %s" % [p.pos])

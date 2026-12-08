@@ -289,3 +289,31 @@ func test_swings_have_rhythm() -> void:
 	var strike_speed := (hit - float(rt.call(at - near))) / near
 	check(strike_speed > 1.8 * hit / at, "the strike plays much faster than an even swing")
 	check(length - float(rt.call(1.0 - (1.0 - at) * 0.5)) < (length - hit) * 0.45, "the recovery settles calmly at the end")
+
+
+## F1210 (owner, Dec 8: "doing the spin attack with the two-handed hammer, my body is rotating but my legs are not"):
+## walking through the great maul's whirl, his hips (and the legs under them) turn round with his chest.
+func test_whirl_turns_the_legs_too() -> void:
+	var m := DwarfModel.new()
+	tree.root.add_child(m)
+	var rig := m.dwarf_rig
+	m.set_held("mace_2h_copper")
+	for i in 30:
+		rig.set_motion(1.6, true, false)
+		await frames(1)
+	m.attack(1.2, true)
+	var worst := 0.0
+	var seen := 0
+	var sk := rig.skeleton
+	for i in 60:
+		rig.set_motion(1.6, true, false)
+		await sk.skeleton_updated
+		if rig.great_move != "Spinning" or rig.great_t < 0.15:
+			continue
+		seen += 1
+		var hips := sk.get_bone_global_pose(sk.find_bone("pelvis")).basis.z
+		var chest := sk.get_bone_global_pose(sk.find_bone("spine_03")).basis.z
+		worst = maxf(worst, rad_to_deg(Vector2(hips.x, hips.z).angle_to(Vector2(chest.x, chest.z))))
+	check(seen > 5, "the whirl played (%d frames)" % seen)
+	check(absf(worst) < 40.0, "walking, hips and chest turn round together in the whirl (worst %.0f degrees apart)" % worst)
+	m.queue_free()
