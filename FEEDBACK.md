@@ -164,7 +164,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1255. A lantern faces the wall: turn it around.** *From: you (PC, Dec 8). Said: 1×*
 - [ ] **F1256. The lift out should start going up faster when you step on.** *From: you (PC, Dec 8). Said: 1×* — 🧪 built Dec 8: rises 0.4 s after you step on (was up to its whole wait), 6.5 s ride (was 8). Waiting for your play test.
 
-**Dec 8 play test: Hammer Works (dungeon 11), 3rd round (owner, 3 pictures):** also 🔁 F1230 (falling-rock sounds still play a lot, now in Hammer Works).
+**Dec 8 play test: Hammer Works (dungeon 11), 3rd round (owner, 3 pictures):** also 🔁 F1230 (falling-rock sounds still play a lot, now in Hammer Works). 🛠 in progress (Hammer Works 3rd round chat, Dec 8)
 - [ ] **F1257. Hammer Works, the room with a chest near the entrance: the chest stands on the stone floor patch and faces the wrong way. Fix both.** *From: you (PC, Dec 8). Said: 1×*
 - [ ] **F1258. The swinging anvils swing far too slowly and hang too far apart.** *From: you (PC, Dec 8). Said: 1×*
 - [ ] **F1259. The big room with the fallen anvil: a block next to the anvil lets any dwarf climb on top and shoot the whole room with a crossbow while enemies can't reach. Remove that block so no dwarf can climb the anvil.** *From: you (PC, Dec 8). Said: 1×*
