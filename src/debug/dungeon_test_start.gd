@@ -16,6 +16,10 @@ const BAG := [["bolt_metal", 60], ["axe_copper", 1], ["spore_bomb", 10], ["blast
 ## Food and drink for a long dungeon run (owner, Nov 25: "give me food and 15 levels anytime I start dev dungeon").
 const FOOD := [["dish_hearth_stew", 10], ["dish_miners_pie", 10], ["dish_beetle_roast", 10], ["drink_moss_ale", 10],
 	["drink_bellcap_juice", 10]]
+## Dungeon 12 (Cinderhold) also packs a full bronze set in the bag, to try the dungeon with bronze too (owner, Dec 8, F1293).
+const BRONZE := [["sword_bronze", 1], ["mace_bronze", 1], ["spear_bronze", 1], ["axe_bronze", 1], ["crossbow_bronze", 1],
+	["axe_2h_bronze", 1], ["mace_2h_bronze", 1], ["pickaxe_bronze", 1], ["shield_bronze", 1], ["helm_bronze", 1],
+	["mail_bronze", 1], ["greaves_bronze", 1], ["boots_bronze", 1]]
 const LEVEL := 15  ## the dwarf starts at level 15 (owner, Nov 25), plus the 15 test perk points below
 ## The owner's perk build, already bought at every dev dungeon start (owner, Nov 26). Order matters: each perk's
 ## needed one comes first.
@@ -56,7 +60,7 @@ func _run() -> void:
 		for i in Inventory.HOTBAR_SIZE:  # the starting tools are replaced by the copper ones (owner, Nov 20: silver made the dungeon far too easy)
 			inv.slots[i] = {id = HOTBAR[i][0], count = HOTBAR[i][1]} if i < HOTBAR.size() else {}
 		inv.hand_slots_out()  # the worn pickaxe, sword and shield sit in the hotbar/bag with the worn mark (F825)
-		for it in BAG + FOOD:
+		for it in BAG + FOOD + (BRONZE if String(d.id) == "cinderhold" else []):
 			inv.add(it[0], it[1])
 		inv.changed.emit()
 		ps.fuel = GameAuthority.MAX_FUEL
@@ -87,7 +91,7 @@ func _run() -> void:
 	dwarf._yaw = atan2(-dir.x, -dir.z)
 	dwarf._pitch = 0.0
 	dwarf.model.rotation.y = dwarf._yaw
-	_main.hud.show_toast("Dungeon test: %s is straight ahead. Copper gear on." % dungeon_name, 5.0)
+	_main.hud.show_toast("Dungeon test: %s is straight ahead. Copper gear on%s." % [dungeon_name, ", bronze in the bag" if String(d.id) == "cinderhold" else ""], 5.0)
 	print("DUNGEON_TEST at the door ", dwarf.global_position)
 	for a in OS.get_cmdline_user_args():  # robots: one picture, then quit
 		if a.begins_with("shots="):

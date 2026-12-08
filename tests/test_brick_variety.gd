@@ -17,7 +17,7 @@ func test_some_brick_walls_are_mossy_or_barred() -> void:
 			elif String(p.id) in AGED:
 				kinds[String(p.id)] = int(kinds.get(String(p.id), 0)) + 1
 		var aged: int = kinds.values().reduce(func(a, b): return a + b, 0)
-		check(aged > (plain + aged) * 0.12 and aged < (plain + aged) * 0.3, "%s: about 1 wall in 4-5 aged (%d of %d)" % [id, aged, plain + aged])
+		check(aged > (plain + aged) * 0.25 and aged < (plain + aged) * 0.6, "%s: about 2 walls in 5 aged, moss in damp patches: F1280 (%d of %d)" % [id, aged, plain + aged])
 		check(int(kinds.get("wall_mossy", 0)) > int(kinds.get("wall_barred", 0)) and kinds.get("wall_barred", 0) > 0, "%s: mostly moss, some windows %s" % [id, kinds])
 
 
