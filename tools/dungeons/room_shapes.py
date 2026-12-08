@@ -43,6 +43,14 @@ SPECS = {
 		("roost", (14, 12, 20, 18), ("nw",), (), False, 10),
 		("store_shed", (24, 18, 30, 24), ("se",), (), False, 5),
 	],
+	# Quiet Graves (levels stack, so each names its floor): the First Ring a round hall, the Hunter's Barrow round
+	# with a Conan triangle floor, round towers in the Keeper's Barrow's north corners, the King's Barrow round.
+	"the_quiet_barrows": [
+		("first_ring", (34, 30, 46, 42), ALL, (), False, 0),
+		("hunter_barrow", (24, 20, 32, 28), ALL, (), True, 0),
+		("keepers_barrow", (56, 4, 68, 16), (), ("nw", "ne"), False, -8),
+		("kings_barrow", (14, 44, 28, 56), ALL, (), False, -16),
+	],
 }
 
 
