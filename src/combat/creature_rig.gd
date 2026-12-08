@@ -186,7 +186,9 @@ func attack(clip: String, tell: float, red := false, again := false) -> void:
 
 ## The star + "ting" on the pick a moment before the blow (owner, Nov 20: "I don't see when to parry"):
 ## GLINT_LEAD seconds before it lands, or right away when the whole warning is shorter than that.
-const GLINT_LEAD := 0.4
+## F1244 (owner, Dec 8: "the parry star shows too early, it should show when you need to parry"): a parry counts only
+## ~0.15 s before the blow (Combat parry_ms) and you react in ~0.2 s, so press when you see it: was 0.4 (too early).
+const GLINT_LEAD := 0.3
 
 
 static func glint_wait(tell: float) -> float:

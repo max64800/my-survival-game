@@ -263,37 +263,39 @@ static var LIST := {
 	# a few at once). F1057 (owner, Dec 2: "quite easy"): about 1.8x health, more armour, a 200 stun meter, hits 30% harder.
 	# F1052 (owner, Dec 2): beaten, he falls and turns to stone like a skeleton; the copper scrap comes out when you mine him.
 	# anim "kg_light_<n>" = his combo's hit n, "kg_heavy" = his heavy (KingsGuardRig.attack).
+	# F1243/F1236 (owner, Dec 8: "they stand still when they attack, you keep them away by stepping back"; "the sword
+	# guard's reach is too short"): every King's Guard swing steps in after you (step_in m/s, like the Barrow Keeper).
 	"kings_guard_1": {name = "King's Guard (shield)", guard = 1, hp = 260, front_shield = true, shield_drops = true, dungeon_only = true, rises = true, sleeps = true, rise_near = 5.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
 		size = 1.0, height = 1.45, armor = 25, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
 		fire = 0.75, frost = 0.5, poison = 0.0, walk = 1.2, run = 2.8, pack = [1, 1], xp = 40,
 		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.3,
 		drops = [["copper_scrap", 2, 1.0], ["copper_scrap", 1, 0.5]],
-		attacks = [{name = "Guard's Mace", anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.0, damage = 13, type = "blunt", reach = 2.2, parry = "any", rest = 4.2,
+		attacks = [{name = "Guard's Mace", step_in = 2.6, anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.0, damage = 13, type = "blunt", reach = 2.2, parry = "any", rest = 4.2,
 				follow = {anim = "kg_light_1", tell = 0.8, damage = 16, warn_sound = null}},
-			{name = "Guard's Smash", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.0, damage = 21, type = "blunt", reach = 2.3, parry = "any", knock = 2.5, rest = 6.0}]},
+			{name = "Guard's Smash", step_in = 2.6, anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.0, damage = 21, type = "blunt", reach = 2.3, parry = "any", knock = 2.5, rest = 6.0}]},
 	"kings_guard_2": {name = "King's Guard (sword)", guard = 2, hp = 250, dungeon_only = true, rises = true, sleeps = true, rise_near = 5.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
 		size = 1.0, height = 1.45, armor = 25, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
 		fire = 0.75, frost = 0.5, poison = 0.0, walk = 1.2, run = 2.8, pack = [1, 1], xp = 40,
 		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.3,
 		drops = [["copper_scrap", 2, 1.0], ["copper_scrap", 1, 0.5]],
-		attacks = [{name = "Guard's Sword", anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.0, damage = 10, type = "slash", reach = 2.2, parry = "any", rest = 4.2,
+		attacks = [{name = "Guard's Sword", step_in = 2.6, anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.0, damage = 10, type = "slash", reach = 2.2, parry = "any", rest = 4.2,
 				follow = {anim = "kg_light_1", tell = 0.8, damage = 10, warn_sound = null, follow = {anim = "kg_light_2", tell = 0.85, damage = 16}}},
-			{name = "Guard's Cleave", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.0, damage = 21, type = "slash", reach = 2.3, parry = "any", rest = 6.0}]},
+			{name = "Guard's Cleave", step_in = 2.6, anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.0, damage = 21, type = "slash", reach = 2.3, parry = "any", rest = 6.0}]},
 	"kings_guard_3": {name = "King's Guard (great axe)", guard = 3, hp = 290, dungeon_only = true, rises = true, sleeps = true, rise_near = 5.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
 		size = 1.0, height = 1.45, armor = 25, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
 		fire = 0.75, frost = 0.5, poison = 0.0, walk = 1.2, run = 2.8, pack = [1, 1], xp = 40,
 		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.3,
 		drops = [["copper_scrap", 2, 1.0], ["copper_scrap", 1, 0.5]],
-		attacks = [{name = "Guard's Chop", anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.0, damage = 23, type = "slash", reach = 2.5, parry = "any", knock = 2.5, rest = 3.5},
-			{name = "Guard's Spin", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.1, damage = 21, type = "slash", reach = 2.6, parry = "any", rest = 6.0}]},
+		attacks = [{name = "Guard's Chop", step_in = 2.2, anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.0, damage = 23, type = "slash", reach = 2.5, parry = "any", knock = 2.5, rest = 3.5},
+			{name = "Guard's Spin", step_in = 2.2, anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.1, damage = 21, type = "slash", reach = 2.6, parry = "any", rest = 6.0}]},
 	"kings_guard_4": {name = "King's Guard (spear)", guard = 4, hp = 260, dungeon_only = true, rises = true, sleeps = true, rise_near = 5.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
 		size = 1.0, height = 1.45, armor = 25, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
 		fire = 0.75, frost = 0.5, poison = 0.0, walk = 1.2, run = 2.8, pack = [1, 1], xp = 40,
 		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.3,
 		drops = [["copper_scrap", 2, 1.0], ["copper_scrap", 1, 0.5]],
-		attacks = [{name = "Guard's Thrusts", anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.0, damage = 13, type = "pierce", reach = 2.8, parry = "any", rest = 4.2,
+		attacks = [{name = "Guard's Thrusts", step_in = 2.6, anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.0, damage = 13, type = "pierce", reach = 2.8, parry = "any", rest = 4.2,
 				follow = {anim = "kg_light_1", tell = 0.8, damage = 13, warn_sound = null}},
-			{name = "Guard's Sweep", anim = "kg_light_2", warn_sound = "warn_bones", tell = 1.1, damage = 16, type = "blunt", reach = 2.4, parry = "any", rest = 5.0}]},
+			{name = "Guard's Sweep", step_in = 2.6, anim = "kg_light_2", warn_sound = "warn_bones", tell = 1.1, damage = 16, type = "blunt", reach = 2.4, parry = "any", rest = 5.0}]},
 	# Cinderhold Foundry (owner, Nov 30, F988). The two King's Captains: step 1 stand-ins = big King's Guards (1.3x) with
 	# the guards' normal moves (their own look and one special move each are build step 4). The Crucible Captain (shield +
 	# mace) holds the Foundry Key, the Watch Captain (great axe) the Crown Key: both open the Throne Door. Not bosses.

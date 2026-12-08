@@ -34,6 +34,7 @@ static func make(model: Node3D) -> KingsGuardRig:
 		return null
 	var r := KingsGuardRig.new()
 	r.dm = g.dm
+	r.dm.whoosh_db = 8.0  # (F1242, owner Dec 8: "no or very faint whoosh when a King's Guard swings his axe or spins")
 	r.guard = g.guard
 	r._wake = -1.0
 	return r
@@ -135,7 +136,10 @@ func _glint_later(wait: float) -> void:
 		var g: Node3D = held.get_ref() as Node3D
 		if g == null or not g.is_inside_tree() or dead or knocked_down:
 			return
-		var tip := Vector3(0, 0.6, 0)
+		# F1245 (owner, Dec 8: "the spear guard's star sits above his head"): on his own weapon's tip, measured: the spear
+		# points along the hand's -Z (as the dwarf's does), the mace, sword and axe up the grip (was a fixed 0.6 m up).
+		var axis := Vector3.FORWARD if guard == 4 else Vector3.UP
+		var tip := axis * WeaponTrail._tool_length(g, axis) * 0.92
 		PickGlint.on(g, tip)
 		Sfx.play("clink", g.global_transform * tip, -3.0, 0.9)
 	if wait <= 0.01:
