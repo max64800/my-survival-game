@@ -22261,3 +22261,10 @@ teleprompter and only J closed it.
 - The new skeleton test first expected dizzy stars over the fallen skeleton. The game hides stars while a creature lies on the floor (they'd float over empty air). The test was wrong, not the game.
 - `monster.gd`, `monster_manager.gd` and `test_monsters.gd` also held another chat's unsaved changes, so only our own lines were committed.
 - Other bosses (like Brassgate's) still have the 3 m charge reach. We asked the owner before changing them.
+
+
+## Dec 8: every shield charge hits only up close (F1203, part 2)
+
+The owner said yes to giving every boss charge the same fix as the Prop Warden's. The Shield Brother, the Vault Captain (Brassgate), the King's Captain and the Halfhelm now hit only when they really run into you (1.5 m, was 3 m). Beetles already measure their charge from their own body size, so they didn't change. The check now looks at every creature, so a new long charge can't sneak back in. The Brassgate and King's Captains tests still pass.
+
+**Hurdle:** the first staging helper read files as plain text, which dropped the Windows line endings in two files. Git then saw every line as changed. We re-staged them byte by byte, which kept the endings.
