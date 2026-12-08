@@ -22710,3 +22710,101 @@ F1295, F1296, plus Cinderhold's part of F1304). The other chat did the Iron King
 - **Hammer Works' plan has hand edits.** Rebuilding it from its script would have changed 1,861 other pieces and props. So I put it back and re-rolled only its walls inside the JSON file. Its script and plan are out of step, which is worth fixing one day.
 - `test_jump_the_rolling_gear` (Hammer Works boss) fails. It was already a known problem and has nothing to do with this work.
 - Shared files (dungeon_build.gd, FEEDBACK.md, test_dungeon_shapes.gd) held other chats' unsaved lines. Only my own lines were committed each time, from a separate index (never git stash).
+
+
+## Dec 8: F1304 part 2, round and shaped rooms in 10 more dungeons
+
+**What we did:** every dungeon except Cinderhold (another chat shaped that one) now has 2-4 rooms that aren't square boxes.
+- **Mossgate, Lampwick, Mossprop:** shaped first. They were rebuilt again at the end with the improved shape tool.
+- **Old Pell's Diggings:** Pell's hut has a half-round south end. It replaced the Sorting room, whose decor no longer had a free spot.
+- **Quiet Barrows:**
+  - round First Ring;
+  - triangle-floor Hunter's Barrow;
+  - round towers in the Keeper's Barrow;
+  - round King's Barrow.
+- **Brass Vault:**
+  - round Toll Hall;
+  - triangle-floor Inner Door;
+  - Weighing Hall towers;
+  - round Old Mint.
+- **Shield Hall:**
+  - round Mess Hall;
+  - Parade Ground towers;
+  - round Captain's Hall;
+  - triangle-floor Captain's Armoury.
+- **Orrin's Watch:**
+  - round Robing Room;
+  - triangle-floor Acolytes' Sanctum;
+  - Rune Gallery towers;
+  - round Antechamber.
+- **Ember Deep:**
+  - Furnace Gallery towers;
+  - half-round ends on the Smelters' Rest, the Hidden Smithy and the Anvil Shrine.
+- **Hammerfall Works:**
+  - round Gearmaster's Loft;
+  - half-round Toolroom and Yard ends;
+  - Press Hall towers.
+
+  This one was edited as a JSON file only, never rebuilt by its maker.
+
+Each dungeon's rooms live in one list, `tools/dungeons/room_shapes.py`. The test `tests/test_dungeon_shapes.gd` now checks every dungeon has its shaped rooms.
+
+**Mistakes and hurdles, and how they were fixed:**
+- **Doorstep over the stairs (Brass Vault):** a stone doorstep hung out over the top step of the Back Stair. It made an invisible wall, and the ghost and skeleton couldn't follow you up. Fix: where stairs come up to a door, the doorstep now sits inside the room.
+- **Brass door rings slid away from their doors:** the "push things inside the new wall" step moved them into the room. Fix: door things (door rings, entrance stones, gate irons) are never moved.
+- **Junk next to chests (Shield Hall):** bones landed next to a chest that had just been moved. Fix: when a chest moves, junk near its new spot is checked again.
+- **A lantern on a walking path:**
+  - What happened: a room with only towers kept its straight walls, and the tool forgot that those walls had doors. So it didn't know where people walk.
+  - Fix: every door counts, on every wall.
+- **Pell's Sorting room:** once every door counted, its sieve stack had no free spot left, so we shaped Pell's hut instead.
+- **Orrin bones near stairs:**
+  - What happened: the tool only checked things up to 1.5 m higher or lower, but the test checks 3.5 m.
+  - Fix: the tool now checks 3.5 m too, the same as the test.
+- **Barred windows blocked almost every Ember Deep room:**
+  - What happened: any wall with a barred window stopped the whole room from being shaped.
+  - Fix: now a barred wall only blocks the shape if that wall itself would move.
+- **Forge hoods fell off their hearths (Ember Deep):** the tool moved a hearth but left its chimney hood floating where it was. Fix: something standing on top of another thing (a hood on a hearth) now rides along with it.
+- **The Hammerfall Toolroom couldn't be fully round:** its wall rack was wider than the short curved walls of a small round room. We gave it a half-round end instead.
+- **Claude's own slip:** a test run with `only=file.test_name` ran 0 checks. `only=` takes a file name only.
+
+**Things that were already failing before this work (not caused by it):**
+- the Barrows boulder landing check;
+- the Pell dart plate;
+- loot behind the pack door;
+- a dungeon key test ("material is null");
+- the Lampwick decor rule-clash check;
+- the Hammerfall rolling-gear check (it fails with the old Hammerfall file too, probably another chat's unsaved player changes).
+
+
+## Dec 8: Cinderhold play test, groups 2 and 3 (King's Guards, and how ailments look on the dwarf)
+
+**What we did:**
+- **Group 2, the King's Guards** (commit 195ef638):
+  - F1205 🔁: a stunned guard now falls flat, using the player's own fall, and gets up with the player's get-up move.
+  - F1278: a dying guard falls the same way, then turns to stone where he lies.
+  - F1288: a dead stone guard no longer moves.
+  - F1277: the pale-blue "nearly stunned" bubbles are now a golden dizzy swirl (the owner picked it).
+  - F1287: the charging Captain knocks guards aside, and both Captains get the big boss bar.
+  - F1289: the FPS drop is fixed (see below).
+- **Group 3, the player's look:**
+  - F1279: hanging icicles stuck to his bones (helmet brim, shoulders, back, arms).
+  - F1294: small flames on his back, shoulders and arms instead of one fire.
+  - F1300: exhausted now shows and does something. He hunches and pants (friends see it too), walks 15% slower and hits 15% weaker until stamina is back to 30%. The badge says "slower, weaker".
+
+**Mistakes and hurdles:**
+- **F1289, measure first.** The owner said "don't guess", so I built a robot that counts what each guard costs.
+  - My first suspect was the guard's animation script. It cost almost nothing (0.18 ms).
+  - The real cause: each guard's 51 armour pieces had 41 separate copies of the bone list (Godot calls it a "Skin"). So the game moved 4,760 bones per guard every frame, where only 430 were really different.
+  - Fix: pieces with the same list now share one copy. 12 guards fighting went from about 15 ms per frame to about 3 ms.
+- **The robot itself had a typo.** I used the same name twice in one script, so the robot didn't start. Renamed it.
+- **Icicles took several tries** (comparing pictures each time):
+  - too small, and the camera was too close;
+  - buried inside his bulky armour (pushed them 1.5× further out);
+  - the "Head" bone sits at his neck, so the head icicles were too low;
+  - they pointed the wrong way, then some floated in the air. They were placed on the wrong body shape (the skeleton's default pose). Placing them on the shape the armour was built around fixed both.
+  - A blue lump "on his helmet" was a creature far behind him, not ice.
+- **The flames were too small at first.** In the pictures they were faint glows, so I made them twice as big. On the white test floor glowing fire always looks pale; in the dark cave it shows much better.
+- **The exhausted slowdown had a co-op trap.** Each player's stamina is worked out on their own computer, so the host didn't know who was worn out. Now the player's game sends "I'm exhausted" (like crouching), and the host uses that for the weaker hits.
+- **The hunch test read the bones at the wrong moment.** Godot's bone add-ons only bend the bones for drawing, then put them back. So the test saw a 6 mm move instead of 13 cm. Fixed by reading right after the add-on runs.
+- **Not ours:** two test_dwarf checks (the camera slide and the aim) and one test_ghost check fail. They fail without my changes too.
+- **Shared files:** another chat had unsaved changes in FEEDBACK.md and monster.gd. I committed only my own lines (written straight into git's list, no stash). I kept their fix for monster.gd's bad merge.
