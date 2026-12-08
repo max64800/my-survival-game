@@ -595,10 +595,12 @@ for i, (x, z) in enumerate(POUR_BLOCKS):
 		label="Spike holes on the block (they rattle first; down while the lava flows)",
 		phase=0.0 if i in (0, 3) else 1.5, pour_room="heart_of_emberdeep")
 
+# F1255 (owner, Dec 8: "the lectern holding the recipe faces the wall"): turned to face into the room (yaw 0 on a north
+# wall, like Mossgate's; was 180).
 # 31 Forge Treasury: the recipe stand on the north wall, the big chest by the south wall.
-RECIPE_STAND = {"pos": [54.0, H, 70.6], "yaw": 180.0, "page": "scroll_emberdeep", "kind": "recipe_stand"}
-prop("dungeon/recipe_stand.glb", 54.0, H, 70.6, 180.0, role="loot", label="Recipe stand (same recipe every time)")
-prop("dungeon/recipe_scroll.glb", 54.0, H + 0.90, 70.6 - 0.007, 180.0, role="loot", tilt=20.0)
+RECIPE_STAND = {"pos": [54.0, H, 70.6], "yaw": 0.0, "page": "scroll_emberdeep", "kind": "recipe_stand"}
+prop("dungeon/recipe_stand.glb", 54.0, H, 70.6, 0.0, role="loot", label="Recipe stand (same recipe every time)")
+prop("dungeon/recipe_scroll.glb", 54.0, H + 0.90, 70.6 + 0.007, 0.0, role="loot", tilt=20.0)
 chest("chest_copper", 54.0, 77.0, 0.0, "The Foreman's chest (always)", True, "big", y=H)
 
 # 30 The Ember Lift: a 4 x 4 platform in the shaft; it waits at the bottom and rises 20 m when a dwarf stands on it

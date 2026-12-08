@@ -37264,7 +37264,7 @@
 -19.75,
 70.6
 ],
-"yaw":180.0,
+"yaw":0.0,
 "scale":1.0,
 "role":"loot",
 "label":"Recipe stand (same recipe every time)"
@@ -37274,9 +37274,9 @@
 "pos":[
 54.0,
 -18.85,
-70.593
+70.607
 ],
-"yaw":180.0,
+"yaw":0.0,
 "scale":1.0,
 "role":"loot",
 "label":"",
@@ -41867,7 +41867,7 @@
 -19.75,
 70.6
 ],
-"yaw":180.0,
+"yaw":0.0,
 "page":"scroll_emberdeep",
 "kind":"recipe_stand"
 },

@@ -140,7 +140,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 **Dec 2 play test: Emberdeep Forge (dungeon 10), 1st round (owner, 10 pictures):**
 - 🔁 F1041 again (3rd time): the Forge Foreman's boss bar keeps a sliver after the kill (pictures 8-10). Left to the Orrin 2nd round chat, which has it.
 
-**Dec 8 play test: Ember Deep (dungeon 10), 2nd round (owner, 5 pictures):** 🛠 in progress (Ember Deep 2nd round chat, Dec 8) Left: F1235 (grey blob), F1237 (hurt with no hit), F1255 (which lantern?).
+**Dec 8 play test: Ember Deep (dungeon 10), 2nd round (owner, 5 pictures):** 🛠 in progress (Ember Deep 2nd round chat, Dec 8) Left: F1235 (grey blob), F1237 (hurt with no hit).
 - [ ] **F1235. A King's Guard turns into a grey blob when it dies** (picture 1). *From: you (PC, Dec 8). Said: 1×*
 - [ ] **F1236. The sword King's Guard's attack has too little reach.** *From: you (PC, Dec 8). Said: 1×* — 🧪 built Dec 8: every King's Guard now steps in after you while he swings (like the Barrow Keeper), so backing off doesn't keep him away. His sword still only hits where the blade really gets (the fair-hits rule), but now he walks into you. Waiting for your play test.
 - [ ] **F1237. A King's Guard sometimes plays his hurt animation when I'm no longer hitting him.** *From: you (PC, Dec 8). Said: 1×*
@@ -161,7 +161,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1252. The Forge Foreman can't reach you on the raised blocks.** When there's no lava, the blocks get spikes going up and down that poison you; while lava is on the floor the spikes stay down. *From: you (PC, Dec 8). Said: 1×* — 🧪 built Dec 8: each block's top is now a popping spike floor (rattles first, then poison spikes; diagonal pairs take turns). From his pour's wind-up until the lava is gone they stay down. Waiting for your play test.
 - [ ] **F1253. The Foreman's lava pours from nowhere, and a chain goes up for no reason.** *From: you (PC, Dec 8). Said: 1×* — 🧪 built Dec 8: the metal now wells up in the great furnace's fire pot and spills over its front rim; the pour chain hangs from the furnace's hood (the chains up to the ceiling are gone). Waiting for your play test.
 - [ ] **F1254. The trap-chest room near the boss: the chest should just open, not be locked.** *From: you (PC, Dec 8). Said: 1×* — 🧪 built Dec 8: no door at all now (your pick). Waiting for your play test.
-- [ ] **F1255. A lantern faces the wall: turn it around.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1255. A lantern faces the wall: turn it around.** *From: you (PC, Dec 8). Said: 1×* — 🧪 built Dec 8 (you said: the lectern holding the recipe): the treasury's recipe stand now faces into the room. Waiting for your play test.
 - [ ] **F1256. The lift out should start going up faster when you step on.** *From: you (PC, Dec 8). Said: 1×* — 🧪 built Dec 8: rises 0.4 s after you step on (was up to its whole wait), 6.5 s ride (was 8). Waiting for your play test.
 
 **Dec 8 play test: Hammer Works (dungeon 11), 3rd round (owner, 3 pictures):** also 🔁 F1230 (falling-rock sounds still play a lot, now in Hammer Works). 🛠 in progress (Hammer Works 3rd round chat, Dec 8)
