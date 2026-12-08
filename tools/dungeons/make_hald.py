@@ -75,6 +75,17 @@ def height(g):
 
 pieces, props, creatures, chests, lights = [], [], [], [], []
 
+# F1304 (owner, Dec 8: "all the rooms are square boxes"): four rooms get shapes (tools/dungeons/shapes.py). The Quiet
+# Chapel is round (12 sides, a floor of triangles and squares round the basin), Hald's Tomb is a 12-sided hall, the
+# Honour Chapel ends in a half-round apse behind its altar, the Wardens' Hall has its corners rounded off.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shapes  # noqa: E402
+SHAPES = [shapes.Shape(r, SP[r][1:5], c, SP[r][5], height(r), level(r), conan=(r == "quiet_chapel")) for r, c in (
+	("quiet_chapel", shapes.CORNERS), ("halds_tomb", shapes.CORNERS), ("honour_chapel", ("ne", "se")),
+	("wardens_hall", shapes.CORNERS))]
+SHAPE_OF = {s.room: s for s in SHAPES}
+SHAPE_RNG = random.Random(1304)   # (their walls' own dice: the rest of the tomb stays as it was)
+
 
 def r3(v):
 	return [round(float(c), 3) for c in v]
@@ -151,7 +162,7 @@ for key, g in cells.items():
 			label="Fake floor (it gives way: spikes below)")
 	elif key in SPECIAL_FLOOR:
 		prop("dungeon/%s.glb" % SPECIAL_FLOOR[key], cx, fy, cz, 0.0, role="secret", label="Loose stone")
-	else:
+	elif not (g in SHAPE_OF and SHAPE_OF[g].conan):   # (a round room's floor: its own pattern, below)
 		piece("floor", cx, fy, cz, 0)
 	if g in NATURAL or g == "entry":
 		continue
@@ -221,13 +232,16 @@ for g, side, line, along, rot, key in rock_edges:
 	if key in STAIRS:
 		h = min(6, int(SP[space_of(key[0], key[1], key[2])[0]][6] // 2 * 2))
 	rows = h // 2
+	gone = g in SHAPE_OF and SHAPE_OF[g].replaces(side, line, along)   # (its shape's walls stand there instead)
 	for r in range(rows):
 		y = fy + 2.0 * r
-		if r == 0 and (g, side, line, along) in DART:
+		if gone:
+			rng.random()   # (the dice still roll: every other wall keeps its look)
+		elif r == 0 and (g, side, line, along) in DART:
 			prop("dungeon/trap_tripwire_wall_stone.glb", x, y, z, yaw, role="trap", label="Dart hole (green stain under it)")
 		else:
 			wall_piece(x, y, z, rot, yaw, r == rows - 1 and rows >= 2)
-	if h % 2:
+	if h % 2 and not gone:
 		piece("half_wall", x, fy + 2.0 * rows, z, rot)
 	# A lamp on about every seventh wall of a lit room (the dark places get none: your lantern). (F860, owner Nov 25:
 	# "make it darker": was every fourth wall; the game dims Hald's torches too, DungeonMap.HALD torch_energy.)
@@ -297,6 +311,32 @@ for (a, b, along_z, line, lvl), j in junctions.items():
 		for al in (mid - 1.0, mid + 1.0):
 			x, z = p(al)
 			piece("wall", x, float(wy), z, rot)
+
+# The shaped rooms' walls (rows of them up to the ceiling, worn and broken like the others), and the round floor.
+for sh in SHAPES:
+	doors = {}
+	for (a, b, along_z, line, lvl), j in junctions.items():
+		if sh.room not in (a, b):
+			continue
+		side = [k for k, v in sh.old.items() if (k in "we") == along_z and abs(v - line) < 1e-6]
+		if side:
+			doors.setdefault(side[0], []).append((min(j["spots"]) - 1.0, max(j["spots"]) + 1.0))
+	rows = sh.height // 2
+	for pid, x, z, rot in sh.walls(doors):
+		for r in range(rows):
+			v = SHAPE_RNG.random()
+			if pid == "wall" and r == rows - 1 and rows >= 2 and v < COLLAPSED:
+				pid_r = "ruin_wall_collapsed"
+			elif pid == "wall" and v < COLLAPSED + WORN:
+				pid_r = "ruin_wall_worn"
+			else:
+				pid_r = pid
+			piece(pid_r, x, sh.floor_y + 2.0 * r, z, rot)
+	if sh.conan:
+		for pid, x, z, rot in sh.conan_floor():
+			piece(pid, x, sh.floor_y, z, rot)
+		for x, z in sh.doorsteps(doors):   # (1 cm over the corridor's floor: no shimmer)
+			piece("floor", x, sh.floor_y + 0.01, z, 0)
 
 # --- 3. The way in: the round stone door where the tunnel meets the cave (stone pillars and lintel, F859). ---
 prop("dungeon/entrance_stone.glb", MOUTH_X, 0.0, CAVE_Z, 0.0, role="door", label="The way in: round stone door")
@@ -572,6 +612,9 @@ for l in (1, 2):
 			for n in NOT_ROOMS)
 	props += [j for j in _new if _ok(j)]  # (a group with no space of its own, F860's fewer torches: its level's floor, then _ok drops stair ones)
 
+# The shaped rooms: everything that stood against a wall that moved (or now in a hidden corner) moves with it.
+_moved = shapes.fit(SHAPES, props, creatures, chests, lights)
+
 # --- Write it out. ---
 missing =sorted({p["model"] for p in props if not (ROOT / "assets/models" / p["model"]).exists()} |
 	{c["model"] for c in creatures if not (ROOT / "assets/models" / c["model"]).exists()} |
@@ -579,8 +622,10 @@ missing =sorted({p["model"] for p in props if not (ROOT / "assets/models" / p["m
 if missing:
 	sys.exit("missing models: %s" % missing)
 plan = {"name": "Tomb of Hald Ironbrow", "map": "hald", "pieces": pieces, "props": props, "creatures": creatures,
-	"chests": chests, "lights": lights, "recipe_stand": RECIPE_STAND}
+	"chests": chests, "lights": lights, "recipe_stand": RECIPE_STAND,
+	"shapes": [s.plan_entry() for s in SHAPES]}
 out = ROOT / "blueprints/dungeons/tomb_of_hald_ironbrow.json"
 out.write_text(json.dumps(plan, indent=0, separators=(",", ":")), encoding="utf-8")
 print("WROTE %s: %d pieces, %d props, %d creatures, %d chests, %d junctions, %d lights, %d ceiling holes" % (out.name,
 	len(pieces), len(props), len(creatures), len(chests), len(junctions), len(lights), len(holes)))
+print("shaped rooms: %d; moved to fit: %s" % (len(SHAPES), _moved))

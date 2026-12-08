@@ -105,6 +105,16 @@ func test_junk_lies_on_the_floor_by_a_wall() -> void:
 			for dir in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 				if not _in_any(map, at + dir * NEAR_WALL, float(p.pos[1])):
 					by_wall = true
+			for sh in mp[1].get("shapes", []):   # (F1304: a shaped room's walls stand inside its old box)
+				var y := float(p.pos[1])
+				if y >= float(sh.floor) - 0.6 and y <= float(sh.top):
+					var poly := PackedVector2Array()
+					for q in sh.poly:
+						poly.append(Vector2(float(q[0]), float(q[1])))
+					for i in poly.size():
+						var c := Geometry2D.get_closest_point_to_segment(at, poly[i], poly[(i + 1) % poly.size()])
+						if at.distance_to(c) <= NEAR_WALL + 0.3:
+							by_wall = true
 			check(by_wall, "%s junk %s at %s is along a wall or in a corner" % [map.id, p.model, at])
 			check(float(p.get("tilt", 0.0)) == 0.0 and float(p.get("scale", 1.0)) == 1.0, "%s junk %s lies flat, normal size" % [map.id, p.model])
 
