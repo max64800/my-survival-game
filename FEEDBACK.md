@@ -15,7 +15,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 ## Things that keep coming back 🔁
 
 - **F1204 🔁 (F663), the dwarf's stun (Dec 8, Root Mine).** F663 (Nov 22): a stun made him freeze, so it was changed to a full fall + get up. Still: "I get hit, I cannot move the dwarf, then after like a second he falls down, then gets up." Mostly the Prop Warden's charge. It should fall right away. **Built Dec 8:** the fall was being replaced by the normal "ouch" flinch right after it started, so he stood frozen and then fell late. Now nothing replaces a fall: he drops right away and gets up. Waiting for your play test.
-- **F1205 🔁 (F625/F624), stunned skeletons only look dazed (Dec 8, Root Mine).** F625 (Nov 22): stunned enemies fell apart (death animation) and got back up. Now they just stand dazed: "they should be falling down like they're dying, but not dying." **Built Dec 8:** stunned skeletons fall apart again (like dying, but not) and stand back up when the stun ends. Waiting for your play test.
+- **F1205 🔁 (F625/F624), stunned skeletons only look dazed (Dec 8, Root Mine).** F625 (Nov 22): stunned enemies fell apart (death animation) and got back up. Now they just stand dazed: "they should be falling down like they're dying, but not dying." **Built Dec 8:** stunned skeletons fall apart again (like dying, but not) and stand back up when the stun ends. Waiting for your play test. **Again Dec 8 (Cinderhold):** stunned King's Guards just stay in place; they should fall down like the player does. Said: 2×
 - **F1206 🔁 (F668), Root Mine's second-floor skeletons wake before you get there (Dec 8).** F668 (Nov 22): a `second_floor_hall` room was added so they wake only on floor 2. Still waking too early. **Built Dec 8:** they could see you through the deck from the cave floor below. Now a sleeper ignores anyone more than 2.5 m above or below it in another room. Waiting for your play test.
 
 - **F1028 🔁 (F999), the rolling boulder's sound (Dec 1, Barrows 2nd round).** F999 (Dec 1): the rumble was made to fade out when the boulder stops. Still: "the audio still doesn't work very well with the boulder, it stays there for a very long time after the boulder is finished rolling." Try: find what really keeps playing (maybe a second sound, or the boulder never counts as stopped), and cut it the moment it stops. **Dec 1 round 2 fix:** the boulder did stop; the two landing thuds are 4 s rumbles and played slow they rang 6-8 s. Now cut after ~0.5 s (Sfx.cut). If it comes back: record what sound is playing in game.
@@ -185,6 +185,36 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1274. The Master of the Works' spinning attack can't hit you, you're too short.** *From: you (PC, Dec 8). Said: 1×* Built Dec 8: tall creatures' spins reach down further (he is 2.6 m: it was capped short of a dwarf). Waiting for your play test.
 - [ ] **F1275. The Master of the Works: the lines + spikes should only come from his jump. One attack makes lines and spikes without jumping; fix that.** *From: you (PC, Dec 8). Said: 1×* Built Dec 8: every Rage Slam is now a hop, so lines + spikes only ever come from a jump. Waiting for your play test.
 - [ ] **F1276. Hammer Works: the lantern after the boss faces the wall.** *From: you (PC, Dec 8). Said: 1×* Built Dec 8: turned to 170° (its broken front faces the way in, north). Waiting for your play test.
+
+**Dec 8 play test: Cinderhold Foundry (dungeon 12), 1st round (owner, 4 pictures):** also 🔁 F1205 (stunned King's Guards stay standing instead of falling down like the player).
+- [ ] **F1277. Bubbles float above some enemies (probably the new stun/daze look). The owner doesn't like them: change them.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1278. A dying King's Guard (dwarf enemy) should fall the same way the playable dwarf falls when he dies.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1279. Freezing: the icicles that appear round you need a new look.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1280. More moss (after F1269): moss is still very rare to find. Many more brick walls should be mossy, with more moss round them.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1281. Dungeon 12 (Cinderhold): a chest sometimes stands on the stone foundation, not the brick one (same problem as F1257 in Hammer Works).** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1282. Dungeon 12: the trap chest after the boulder is far too obvious (picture 1: alone on a wooden platform over a dark pit).** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1283. Dungeon 12: the Ash Stair that folds into a ramp (slide): the owner doesn't like it. Think of something better.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1284. Dungeon 12: "the whole way with the switching things": the owner really likes it, but they should be a lot faster. (Check which moving parts the owner means.)** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1285. Dungeon 12: the floor that goes down to the lava (the mould room edge, picture 2) doesn't match and doesn't look good.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1286. Dungeon 12: the swinging crucibles: the void under them is too big and not all of it has spikes (picture 2).** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1287. Dungeon 12: the charging Captain should push the other King's Guards out of his way so he can charge through them. He also needs a real boss bar.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1288. Dead King's Guards keep moving after they turn to stone.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1289. FPS drops to 30-40 whenever the owner fights King's Guards or the boss. Find out why.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1290. Dungeon 12: the room with the morning star is too simple. Make it like Hammer Works' room with 3 of them (the owner really liked that one).** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1291. Dungeon 12: a trap chest (picture 3, on planks with a bucket) lets you take everything out without setting off the trap, and it's too obvious.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1292. Dungeon 12: the entrance needs to be much more grand. Right now it's too simple.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1293. Dungeon 12: add bronze weapons and armour so the owner can test the dungeon with them (not just copper). Owner: don't change the number of King's Guards before the boss: he drops them off the bridge.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1294. The fire on the playable dwarf (when burning) needs to look better.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1295. Dungeon 12: the arenas for the Captains and the bosses should be better than a square box.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1296. Dungeon 12: the Iron King's arena should be a lot more grand, and the throne should have real fire round it.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1297. The Iron King floats quite a bit above the floor (picture 4).** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1298. The Iron King's attacks have no parry sign (star).** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1299. The Iron King's spin attack is far too fast.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1300. After F1266: the exhausted debuff is not good yet (it just says "exhausted").** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1301. 🔁 (Nov 30 axe-hands fix, page v8/v9) The Iron King's hands still go into his body when he winds up the axe.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1302. The Iron King is quite slow.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1303. The Iron King's sword poke after the teleport (Fade and Rush) is very short: he should dash a lot further.** *From: you (PC, Dec 8). Said: 1×*
+- [ ] **F1304. Every dungeon: all the rooms are square boxes. Use triangle foundations here and there to make round (12-sided) rooms and other shapes, not just squares.** *From: you (PC, Dec 8). Said: 1×*
 
 **Dec 2 play test: The Hammerfall Works (dungeon 11), 1st round (owner, 7 pictures):** 🛠 Dec 2 (Hammerfall 2nd chat): F1078, F1083, F1084, F1086-F1091, F1093-F1096 done and moved to FEEDBACK-done.md. Left: F1076 (other stone/brick dungeons), F1077, F1079, F1080, F1081, F1082 (model items: an art chat), F1085 + F1092 wait for your look.
 
