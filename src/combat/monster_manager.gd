@@ -2154,7 +2154,7 @@ func _splash_fx(m: Monster, spots: Array, seconds: float) -> void:
 				floor_y = hit.position.y
 		# F1109 (owner, Dec 2 2nd round: "when he does his thing, it is under the floor"): the brick floor's top sits a
 		# little over its collision, so the puddle goes 8 cm up (it was 2 cm: hidden in the bricks).
-		var at := Vector3(s.x, floor_y + 0.08, s.z)
+		var at := Vector3(s.x, floor_y + 0.12, s.z)  # (F1265: 12 cm, the bricks' lumps hid more of it)
 		mid += at / spots.size()
 		Fx.burst(parent, at + Vector3.UP * 0.5, POUR_COLOR, 8, 3.0)
 		var pud := Node3D.new()
@@ -2180,6 +2180,7 @@ func _splash_fx(m: Monster, spots: Array, seconds: float) -> void:
 		flick.tween_property(hot, "emission_energy_multiplier", 2.6, 0.22 + 0.05 * (i % 3))
 		flick.tween_property(hot, "emission_energy_multiplier", 4.0, 0.25)
 		_puddle_sparks(pud, seconds, i)
+		_puddle_flames(pud, seconds, i)
 	if spots.is_empty():
 		return
 	var light := OmniLight3D.new()  # one warm glow over the whole splash
@@ -2229,6 +2230,52 @@ func _add_blob(pud: Node3D, r: float, lift: float, seed_n: int, mat: Material, o
 
 
 ## A few sparks spit up from a puddle now and then while it glows.
+## F1265 (🔁 F1090/F1109, owner Dec 8: "you still can't see the puddles"): flat glowing blobs were lost in the bricks,
+## so every puddle also burns: a ring of flickering flame tongues stands up out of it (seen from anywhere in the room),
+## dying down as it cools. Only looks.
+const PUDDLE_FLAMES := 6
+const PUDDLE_FLAME_HIGH := 0.75  ## m
+static var _flame_mesh: CylinderMesh
+static var _flame_mat: StandardMaterial3D
+
+
+func _puddle_flames(pud: Node3D, seconds: float, i: int) -> void:
+	if _flame_mesh == null:
+		_flame_mesh = CylinderMesh.new()
+		_flame_mesh.top_radius = 0.0
+		_flame_mesh.bottom_radius = 0.16
+		_flame_mesh.height = 1.0
+		_flame_mesh.radial_segments = 6
+		_flame_mesh.rings = 1
+		_flame_mat = StandardMaterial3D.new()
+		_flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_flame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_flame_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_flame_mat.albedo_color = Color(1.0, 0.5, 0.12, 0.85)
+		_flame_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for k in PUDDLE_FLAMES:
+		var a := TAU * k / PUDDLE_FLAMES + i * 0.9
+		var d := SPLASH_R * (0.25 if k == 0 else 0.6)
+		var f := MeshInstance3D.new()
+		f.mesh = _flame_mesh
+		f.material_override = _flame_mat
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pud.add_child(f)
+		var high := PUDDLE_FLAME_HIGH * (1.3 if k == 0 else randf_range(0.6, 1.0))
+		f.position = Vector3(cos(a) * d, high * 0.5, sin(a) * d)
+		f.scale = Vector3(1.0, high, 1.0)
+		var flick := f.create_tween().set_loops(int(seconds / 0.4) + 1)  # each tongue licks up and down on its own beat
+		var beat := 0.16 + 0.03 * ((i + k) % 4)
+		flick.tween_property(f, "scale:y", high * 0.6, beat)
+		flick.tween_property(f, "scale:y", high, beat)
+	var die := pud.create_tween()  # the flames sink into the puddle as it cools
+	die.tween_interval(maxf(0.1, seconds - 0.8))
+	die.tween_callback(func() -> void:
+		for f in pud.get_children():
+			if f is MeshInstance3D and f.mesh == _flame_mesh:
+				f.create_tween().tween_property(f, "position:y", -0.45, 0.8))
+
+
 func _puddle_sparks(pud: Node3D, seconds: float, i: int) -> void:
 	var left := seconds - 0.8
 	await get_tree().create_timer(0.3 + 0.15 * (i % 4), false).timeout

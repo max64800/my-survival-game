@@ -193,6 +193,13 @@ func test_the_ladle_splash_leaves_burning_puddles() -> void:
 		far = maxf(far, off.length())
 		check(off.length() > 1.2 and off.length() < 9.0 and off.angle_to(toward) < deg_to_rad(55.0), "a puddle in front of him, toward you")
 	check(far > 7.5, "they spread far from him (%.1f m, F1090)" % far)
+	await tree.process_frame
+	var flames := 0
+	for n in m.get_parent().get_children():
+		for f in n.get_children():
+			if f is MeshInstance3D and f.mesh != null and f.mesh == MonsterManager._flame_mesh:
+				flames += 1
+	check(flames >= spots.size() * MonsterManager.PUDDLE_FLAMES, "flames stand up out of every puddle, so you can see them (%d, F1265)" % flames)
 	check(float(_attack("smeltwarden", "Ladle Splash").puddle_damage) >= 8.0, "the puddles hurt a lot (F1090)")
 	var buildup: Dictionary = _attack("smeltwarden", "Ladle Splash").puddle_buildup
 	player.global_position = spots[0]

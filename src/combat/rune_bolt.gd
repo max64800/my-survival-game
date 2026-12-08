@@ -170,7 +170,8 @@ func step(delta: float) -> bool:
 	var to := from + vel * delta
 	# 1. This computer's dwarf in the way?
 	if look == "roller" and is_inside_tree():  # it follows the floor (small steps, ramps), always ROLL_HIGH over it
-		var fq := PhysicsRayQueryParameters3D.create(to + Vector3.UP * 0.4, to + Vector3.DOWN * 1.0, World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
+		var fq := PhysicsRayQueryParameters3D.create(to + Vector3.UP * 0.7, to + Vector3.DOWN * 1.0,  # (F1262: rolls up bumps to 0.7 m; 0.4 burst it on a lumpy floor)
+			 World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
 		var fl := get_world_3d().direct_space_state.intersect_ray(fq)
 		if not fl.is_empty():
 			to.y = fl.position.y + ROLL_HIGH

@@ -842,7 +842,7 @@ for l in LEVELS:
 # F1095 (owner, Dec 2: "the lantern at the very end faces the wall: turn it 180°"): the dropped lantern by the lift top.
 for _p in props:
 	if _p["model"] == "dungeon/junk_lantern.glb" and _p["role"] == "junk" and abs(_p["pos"][0] - 56.4) < 0.5 and abs(_p["pos"][2] - 90.9) < 0.5:
-		_p["yaw"] = round((_p["yaw"] + 180.0) % 360.0, 1)
+		_p["yaw"] = 170.0  # F1276 (owner, Dec 8: 63.2 and 243.2 both face a wall): its broken front (+Z) faces the way in, north
 
 # --- Write it out. ---
 missing = sorted({p["model"] for p in props if not (ROOT / "assets/models" / p["model"]).exists()} |
