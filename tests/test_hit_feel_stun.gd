@@ -109,6 +109,8 @@ func test_tall_spins_reach_down_to_a_dwarf() -> void:
 	var m := Monster.new()
 	m.data = Monsters.info("halfhelm")
 	check(MonsterManager.spin_reach_down(m) >= 0.9, "Halfhelm (2.35 m) swings low enough for a dwarf")
+	m.data = Monsters.info("master_of_works")
+	check(MonsterManager.spin_reach_down(m) >= 1.15, "the Master of the Works (2.6 m) swings low enough too (F1274)")
 	m.data = Monsters.info("lost_miner")
 	check(MonsterManager.spin_reach_down(m) < 0.3, "a Hollow Miner's spin stays where it is")
 	m.free()

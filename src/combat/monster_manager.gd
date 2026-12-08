@@ -1310,6 +1310,8 @@ func _ev_tell(uid: int, target: int, tell: float, dmg: float, reach: float, crus
 		var sh := {uid = uid, damage = dmg, reach = 0.0, crushing = false, kd = true, name = attack_name, buildup = buildup,
 			charge = false, shield_stops = false, knock = knock, ranged = true, wave = true}
 		get_tree().create_timer(maxf(0.01, tell), false, true).timeout.connect(rage_slam.bind(uid, slam, sh))
+		if m and m.has_method("_leap_look"):  # (F1275, owner Dec 8: rings only come from a jump, so every slam is a hop)
+			m._leap_look(maxf(0.01, tell), minf(RAGE_HOP, maxf(0.01, tell) * 0.6), RAGE_HOP_HIGH)
 		return
 	if ring > 0.0:
 		# The Bell-Ringer's bell strike (F980): no hit now. When the wind-up ends the bell rings on every computer; a
@@ -1383,9 +1385,10 @@ func weapon_touches(m: Monster, dwarf: Node3D) -> bool:
 
 
 ## F1227 (owner, Dec 8, Sergeant Halfhelm: "his spin doesn't hurt me, I think I'm too short"): a tall creature's spin
-## swings at its own chest height, over a dwarf's head. It reaches down by how much taller than 1.4 m it is (at most 1 m).
+## swings at its own chest height, over a dwarf's head. It reaches down by how much taller than 1.4 m it is (at most
+## 1.4 m; F1274: was 1 m, which cut the 2.6 m Master of the Works short, so his spin still missed).
 static func spin_reach_down(m: Monster) -> float:
-	return clampf(float(m.data.get("height", 1.45)) - 1.4, 0.0, 1.0) if m else 0.0
+	return clampf(float(m.data.get("height", 1.45)) - 1.4, 0.0, 1.4) if m else 0.0
 
 
 # ================================================================== spore clouds
@@ -1853,28 +1856,42 @@ func _shadow(parent: Node, spot: Vector3, radius: float, seconds: float) -> Mesh
 ## The shock ring: a low ring of dust and orange cracks rolling out to `radius` m. Each step this computer checks its
 ## own dwarf once (shock_catches): on the floor at the ring's edge = knocked flat (shields don't help, a jump does).
 func _shock_ring(parent: Node, at: Vector3, radius: float, hit: Dictionary, skip_me: bool = false) -> void:
+	# F1273 (owner Dec 8: "just plain orange lines"): a jagged crack of fire (white-hot middle, red edges) over a wide
+	# dark scorch band, instead of a smooth orange torus.
+	if _crack_mesh == null:
+		_crack_mesh = _make_crack(1.0, 0.05)
+		_scorch_mesh = _make_crack(3.5, 0.0)
 	var ring := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.94
-	tm.outer_radius = 1.0
-	tm.rings = 64
-	tm.ring_segments = 4
-	ring.mesh = tm
+	ring.mesh = _crack_mesh
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.albedo_color = Color(1.0, 0.5, 0.15, 0.9)
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	ring.material_override = mat
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(ring)
 	ring.global_position = at + Vector3.UP * 0.1
+	ring.rotation.y = randf() * TAU  # (a different crack every time)
+	var scorch := MeshInstance3D.new()
+	scorch.mesh = _scorch_mesh
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.vertex_color_use_as_albedo = true
+	smat.albedo_color = Color(1.0, 1.0, 1.0, 0.85)
+	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	scorch.material_override = smat
+	scorch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.add_child(scorch)
+	scorch.position = Vector3.DOWN * 0.03
 	var state := [skip_me, 0.0, 0.0]  # [this dwarf already checked off, radius of the last dust puffs, of the last shards]
 	var step := func(r: float) -> void:
 		if not is_instance_valid(ring):
 			return
-		ring.scale = Vector3(r, 2.5, r)
+		ring.scale = Vector3(r, 1.0, r)
 		if r - float(state[2]) >= SHARD_EVERY:  # F1112: the floor heaves up along the ring as it rolls
 			state[2] = r
 			_shards(parent, at, r)
@@ -1891,9 +1908,47 @@ func _shock_ring(parent: Node, at: Vector3, radius: float, hit: Dictionary, skip
 				bolt_hit(hit)
 	var t := ring.create_tween()
 	t.tween_method(step, 0.3, radius, radius / SHOCK_SPEED)
-	t.parallel().tween_property(mat, "albedo_color:a", 0.25, radius / SHOCK_SPEED).set_ease(Tween.EASE_IN)
+	t.parallel().tween_property(mat, "albedo_color:a", 0.35, radius / SHOCK_SPEED).set_ease(Tween.EASE_IN)
+	t.parallel().tween_property(smat, "albedo_color:a", 0.3, radius / SHOCK_SPEED).set_ease(Tween.EASE_IN)
 	t.tween_property(mat, "albedo_color:a", 0.0, 0.25)
+	t.parallel().tween_property(smat, "albedo_color:a", 0.0, 0.25)
 	t.tween_callback(ring.queue_free)
+
+
+## F1273: the shock ring's look, a flat ring of radius 1 (scaled to the ring's size) with a jagged, wobbling line like
+## a crack. `wide` 1 = the fire crack (white-hot middle, deep red edges, glowing), more = the soot band under it (dark
+## middle fading out). `jag` = how much the line zigzags.
+const RAGE_HOP := 0.45       ## s each Rage Slam hop is in the air (F1275: only looks, he lands where he took off)
+const RAGE_HOP_HIGH := 1.1   ## m high
+static var _crack_mesh: ArrayMesh
+static var _scorch_mesh: ArrayMesh
+
+
+static func _make_crack(wide: float, jag: float) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1273
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 120
+	var rows: Array = []  # per step: [inner, middle, outer]
+	for k in n + 1:
+		var a := TAU * (k % n) / n
+		var wob := 1.0 + jag * (0.6 * sin(a * 7.0) + 0.4 * sin(a * 19.0 + 1.3)) + (rng.randf_range(-jag, jag) * 0.5 if k % n != 0 else 0.0)
+		var w := (0.035 + 0.025 * absf(sin(a * 11.0 + 0.7))) * wide
+		var d := Vector3(cos(a), 0.0, sin(a))
+		rows.append([d * (wob - w), d * wob, d * (wob + w)])
+	var hot := Color(1.0, 0.9, 0.55, 1.0) if wide <= 1.0 else Color(0.03, 0.02, 0.02, 1.0)
+	var rim := Color(0.85, 0.15, 0.02, 0.0) if wide <= 1.0 else Color(0.05, 0.03, 0.02, 0.0)
+	for k in n:
+		var r0: Array = rows[k]
+		var r1: Array = rows[k + 1]
+		for side in [[0, 1], [1, 2]]:
+			var c0 := rim if side[0] == 0 else hot
+			var c1 := hot if side[0] == 0 else rim
+			for v in [[r0[side[0]], c0], [r1[side[0]], c0], [r1[side[1]], c1], [r0[side[0]], c0], [r1[side[1]], c1], [r0[side[1]], c1]]:
+				st.set_color(v[1])
+				st.add_vertex(v[0])
+	return st.commit()
 
 
 ## F1112 (owner, Dec 2: how the rings come up out of the ground was "too simple"): a ring of jagged floor slabs
@@ -1913,13 +1968,13 @@ func _shards(parent: Node, at: Vector3, r: float) -> void:
 		return
 	if _shard_mesh == null:
 		_shard_mesh = _make_shard()
-		for c in [Color(0.3, 0.26, 0.23), Color(0.22, 0.19, 0.17)]:
+		for c in [Color(0.06, 0.055, 0.05), Color(0.035, 0.03, 0.03)]:  # F1273 (owner Dec 8): the spikes are black
 			var m := StandardMaterial3D.new()
 			m.albedo_color = c
-			m.roughness = 0.95
-			m.emission_enabled = true   # (lit from below by the fire in the crack)
-			m.emission = Color(0.9, 0.3, 0.05)
-			m.emission_energy_multiplier = 0.35
+			m.roughness = 0.55
+			m.emission_enabled = true   # (only a faint red from the fire in the crack, so they still read in the dark)
+			m.emission = Color(0.6, 0.12, 0.02)
+			m.emission_energy_multiplier = 0.12
 			_shard_mats.append(m)
 	var n := clampi(int(TAU * r / SHARD_GAP), 6, 56)
 	var a0 := randf() * TAU

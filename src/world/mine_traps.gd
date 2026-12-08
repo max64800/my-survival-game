@@ -158,8 +158,9 @@ const FLAIL_PERIOD := 2.4     ## seconds for one turn
 const FLAIL_BALL := Vector3(2.6, 1.0, 0.0)  ## the ball's middle, in the model (dungeon_forge_traps.py FLAIL_R, FLAIL_Y)
 const FLAIL_DRUM := Vector3(0.0, 2.08, 0.0)  ## where its arm meets the post (a shot chain: the arm sags from here)
 const FLAIL_SAG := -17.0      ## degrees the shot flail sags (its ball rests on the floor)
-const FLAIL_HIT := 0.85
-const FLAIL_DAMAGE := 25.0
+const FLAIL_HIT := 1.0  ## F1261: was 0.85 (the ball pushed you aside before it counted as a hit: "they don't hurt at all")
+const FLAIL_DAMAGE := 15.0  ## F1261 (owner, Dec 8): a hit = a little damage + 1 stack of poison (its spikes), a short shove
+const FLAIL_SHOVE := 6.0  ## m/s a hit shoves you (F1261: no more flinging you around like a rag doll and getting stuck)
 const FLAIL_SPARE := 3.0
 const FLAIL_THROW := 11.0  ## m/s sideways a hit throws you (F1082: far, maybe into the Belt Walk's spike pits)
 const FLAIL_POST_HIT := 0.75  ## m from the post's middle: its spiked collars (F1082: no safe spot by the post)
@@ -1008,6 +1009,11 @@ func flail_ball_at(th: Dictionary, deg: float) -> Vector3:
 func _move_flail(id: int, th: Dictionary, now: float, auth: GameAuthority) -> void:
 	var deg := flail_angle(th, now)
 	_flail_pose(th, deg)
+	# F1261 (owner, Dec 8: "they swing with no sound"): a heavy whoosh once every turn, on every computer
+	var turn := int(floor((now + float(th.get("phase", 0.0))) / FLAIL_PERIOD))
+	if int(th.get("whoosh", turn)) != turn:
+		Sfx.play("swing_heavy", flail_ball_at(th, deg), -3.0, 0.75)
+	th.whoosh = turn
 	if auth == null or not auth.is_host():
 		return
 	var ball := flail_ball_at(th, deg)
@@ -1018,12 +1024,15 @@ func _move_flail(id: int, th: Dictionary, now: float, auth: GameAuthority) -> vo
 		var key := "%d:%d" % [id, pid]
 		if node == null or _clock - float(_flail_hit.get(key, -100.0)) < FLAIL_SPARE:
 			continue
+		var fight = node.get("fight")
+		if fight != null and fight.dodging():
+			continue  # F1261 (owner, Dec 8: "you should be able to dodge-roll through them"): a roll slips past the ball
 		if (node.global_position + Vector3.UP * 0.9).distance_to(ball) < FLAIL_HIT:
 			_flail_hit[key] = _clock
 			print("MINE: player %d hit by the spiked flail" % pid)
-			auth.hurt(pid, FLAIL_DAMAGE)
-			if node.has_method("big_hit"):
-				node.big_hit(throw + Vector3.UP * 3.0)
+			auth.hurt(pid, FLAIL_DAMAGE, {poison = DART_POISON, poison_max = 1})  # (F1261: one stack of poison, never more)
+			if node.has_method("shove"):
+				node.shove(throw.normalized() * FLAIL_SHOVE)
 	_knock_creatures(auth, func(mon: Monster) -> bool: return (mon.global_position + Vector3.UP * 0.8).distance_to(ball) < FLAIL_HIT + 0.2,
 		throw * 1.1, "f%d:" % id)
 
@@ -1045,9 +1054,9 @@ func _spiked_post(id: int, th: Dictionary, auth: GameAuthority) -> void:
 		print("MINE: player %d pricked by the flail's spiked post" % pid)
 		auth.hurt(pid, FLAIL_POST_DAMAGE)
 		auth.tell(pid, "The post is spiked!")
-		if node.has_method("big_hit"):
+		if node.has_method("shove"):  # (F1261: a shove, no rag doll: "they bounce you around and you get stuck")
 			var out := Vector3(off.x, 0.0, off.z)
-			node.big_hit((out.normalized() if out.length() > 0.05 else Vector3.FORWARD) * 5.0 + Vector3.UP * 1.5)
+			node.shove((out.normalized() if out.length() > 0.05 else Vector3.FORWARD) * 5.0)
 
 
 ## The shot flail runs down and its arm sags until the ball rests on the floor (`now` 1 = at once).

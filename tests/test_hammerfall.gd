@@ -489,6 +489,7 @@ func test_the_spiked_flail() -> void:
 	var hp0: float = ps.vitals.health
 	db.mine.step(0.0)
 	check(ps.vitals.health < hp0, "in its ring: the ball hits you (%.0f)" % (hp0 - ps.vitals.health))
+	check_eq(ps.vitals.ailments.stacks_of("poison"), 1, "its spikes poison you: one stack (F1261)")
 	var shooter2: Node3D = GameAuthority.instance.get_player(1).node  # F755: a bolt needs its shooter within range
 	var was2 := shooter2.global_position
 	shooter2.global_position = db.things[id].centre + Vector3.UP * 30.0

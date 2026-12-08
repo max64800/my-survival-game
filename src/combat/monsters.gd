@@ -441,15 +441,17 @@ static var LIST := {
 	# lever waits only for the Master of the Works).
 	# F1083 (owner, Dec 2: "too easy, you can stun-lock him"): faster wind-ups and rests, the Gear Fan throws 3, then 5,
 	# then 4 gears (in turn, the same on every computer), faster gears, and a bigger stun bar (it also grows after each stun).
+	# F1262 (owner, Dec 8: "his flying gears give no way to dodge"): every Gear Fan gear rolls along the floor (jump
+	# them), and the Rolling Gear sends 3. F1263 ("stunned far too easily, you can keep him stunned forever"): stun 280 -> 480.
 	"gearmaster": {name = "The Gearmaster", dungeon_only = true, mini_boss = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 3,
-		no_push = true, key = "key_gear", size = 1.2, height = 2.1, hp = 300, armor = 30, stun = 280, slash = 1.0, blunt = 1.25, pierce = 0.75,
+		no_push = true, key = "key_gear", size = 1.2, height = 2.1, hp = 300, armor = 30, stun = 480, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = 0.0, frost = 0.5, poison = 1.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 60,
 		color = Color(0.66, 0.6, 0.5), shape = "foreman", recover = 1.4, bolt_color = BOLT_AMBER, bolt_look = "gear",
 		attacks = [{name = "Gear Staff Crack", anim = "2H_Melee_Attack_Chop", warn_sound = "warn_bones", tell = 0.75, damage = 18, type = "blunt", reach = 2.3, parry = "any", knock = 2.5, rest = 2.6},
 			{name = "Gear Fan", anim = "1H_Melee_Attack_Stab", warn_sound = "shell_clank", tell = 0.75, damage = 12, type = "slash", reach = 13.0, min_reach = 4.5, parry = "any", shield_stops = true, rest = 2.2,
-				bolt = 13.0, fan = [3, 5, 4], bolt_look = "gear", knock = 2.0},
+				bolt = 9.0, fan = [3, 5, 4], bolt_look = "roller", knock = 2.0},
 			{name = "Rolling Gear", anim = "2H_Melee_Attack_Chop", warn_sound = "shell_clank", tell = 1.0, damage = 16, type = "blunt", reach = 14.0, min_reach = 3.5, parry = "shield", rest = 4.0,
-				bolt = 8.0, bolt_look = "roller", knockdown = true, knock = 3.0}],  # (no shield_stops: jump it)
+				bolt = 8.0, fan = 3, bolt_look = "roller", knockdown = true, knock = 3.0}],  # (no shield_stops: jump them)
 		drops = []},
 	# The Smeltwarden (owner, F984): the undercroft's mini boss, a big skeleton smith with a long ladle. Step 4 (owner's
 	# picks, Dec 1): up close a ladle crack; the Ladle Splash: a long wind-up (the ladle's metal glows brighter and

@@ -103,7 +103,7 @@ func _bolts_of(m: Monster, look: String) -> Array:
 func test_their_moves() -> void:
 	var fan := _attack("gearmaster", "Gear Fan")
 	check_eq(fan.get("fan", []), [3, 5, 4], "the Gearmaster throws 3, 5, then 4 gears (F1083)")
-	check(fan.get("bolt_look", "") == "gear" and float(fan.get("tell", 9.0)) <= 0.8 and float(fan.get("rest", 9.0)) <= 2.5, "quick throws (F1083)")
+	check(fan.get("bolt_look", "") == "roller" and float(fan.get("tell", 9.0)) <= 0.8 and float(fan.get("rest", 9.0)) <= 2.5, "quick throws (F1083)")
 	check(float(fan.get("min_reach", 0.0)) >= 4.0 and fan.get("shield_stops", false), "from afar; a shield stops a gear")
 	var roll := _attack("gearmaster", "Rolling Gear")
 	check(roll.get("bolt_look", "") == "roller" and not roll.get("shield_stops", false), "his rolling gear: no shield stops it, jump it")
@@ -143,8 +143,8 @@ func test_the_gear_fan_throws_three() -> void:
 	for n in [3, 5, 4]:
 		ps.vitals.health = 100.0
 		auth.monsters.throw_bolt(m.uid, 1, float(atk.bolt), _hit(m, atk))
-		var bolts := _bolts_of(m, "gear")
-		check_eq(bolts.size(), n, "%d gears fly" % n)
+		var bolts := _bolts_of(m, "roller")
+		check_eq(bolts.size(), n, "%d gears roll along the floor (F1262)" % n)
 		await _fly(bolts)
 		check_eq(ps.vitals.health, 100.0 - float(atk.damage), "only one of the %d gears hits (the others fly wide)" % n)
 	_teardown()
@@ -160,7 +160,7 @@ func test_jump_the_rolling_gear() -> void:
 	var atk := _attack("gearmaster", "Rolling Gear")
 	auth.monsters.throw_bolt(m.uid, 1, float(atk.bolt), _hit(m, atk))
 	var bolts := _bolts_of(m, "roller")
-	check_eq(bolts.size(), 1, "one big gear rolls")
+	check_eq(bolts.size(), 3, "three big gears roll (F1262)")
 	if bolts.is_empty():
 		_teardown()
 		return
@@ -345,7 +345,7 @@ func test_three_burning_rings_and_his_rage() -> void:
 		return
 	var mm := auth.monsters
 	var rings := func() -> int:
-		return m.get_parent().get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and n.mesh is TorusMesh).size()
+		return m.get_parent().get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and n.mesh != null and n.mesh == MonsterManager._crack_mesh).size()
 	var before: int = rings.call()
 	var at := m.global_position
 	var to := (player.global_position - at) * Vector3(1, 0, 1)
@@ -374,6 +374,11 @@ func test_three_burning_rings_and_his_rage() -> void:
 	before = rings.call()
 	var hit := {uid = m.uid, damage = 10.0, reach = 0.0, crushing = false, kd = true, name = "Rage Slams", buildup = {burn = 25.0},
 		charge = false, shield_stops = false, knock = 1.0, ranged = true, wave = true}
+	for k in 40:  # (he may still be getting up from the daze after his Hammerfall)
+		if m.rig == null or not m.rig.knocked_down:
+			break
+		await tree.create_timer(0.25).timeout
+	before = rings.call()
 	check(mm.rage_slam(m.uid, 10.0, hit), "a slam lands")
 	check_eq(rings.call() - before, 1, "each slam sends its own ring")
 	_teardown()

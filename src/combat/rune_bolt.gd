@@ -30,6 +30,7 @@ const SLAG_SIZE := 0.15  ## the lump's radius (m)
 const ROLL_HIGH := 0.46  ## a rolling gear's middle over the floor (= its radius with the teeth)
 const ROLL_TOUCH := 0.55  ## it rolls over feet this close (sideways) to its path
 const ROLL_CLEAR := 0.55  ## feet this high over the floor are over it (a jump)
+const ROLL_GROUNDED := 1.2  ## a dwarf standing on the ground this high over the gear's floor is still rolled over
 const GEAR_MODELS := {"gear": "res://assets/models/dungeon/gear_bolt.glb", "roller": "res://assets/models/dungeon/gear_roller.glb"}
 
 var mgr: Node  ## the MonsterManager that judges a hit on this computer's dwarf
@@ -237,7 +238,10 @@ func _spark(at: Vector3) -> void:
 static func _roll_touches(dwarf: Node3D, a: Vector3, b: Vector3) -> bool:
 	var feet := dwarf.global_position
 	var floor_y := a.y - ROLL_HIGH
-	if feet.y > floor_y + ROLL_CLEAR or feet.y < floor_y - 0.8:
+	# A dwarf standing on the ground is under it, even where the floor dips under the gear (F1262: a bumpy floor made a
+	# standing dwarf look "jumping" to it); in the air, the feet must clear its top.
+	var grounded: bool = dwarf is CharacterBody3D and (dwarf as CharacterBody3D).is_on_floor() and feet.y < floor_y + ROLL_GROUNDED
+	if (feet.y > floor_y + ROLL_CLEAR and not grounded) or feet.y < floor_y - 0.8:
 		return false
 	var f := Vector3(feet.x, 0.0, feet.z)
 	var p := Geometry3D.get_closest_point_to_segment(f, Vector3(a.x, 0.0, a.z), Vector3(b.x, 0.0, b.z))
