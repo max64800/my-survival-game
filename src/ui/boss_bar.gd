@@ -125,8 +125,14 @@ func _eye() -> Vector3:
 	return cam.global_position if cam else Vector3.INF
 
 
-func _still_on(m: Monster) -> bool:
-	if not is_instance_valid(m) or not m.is_alive() or (m.rig != null and m.rig.get("dead") == true) or m.is_queued_for_deletion():
+## (F1041 🔁 4th time, Dec 8, caught in the play log: `m` was typed Monster, and passing the boss after its body was
+## freed is a script error, so _process stopped every frame right here and the bar froze on its last picture, a
+## sliver of health. Untyped, a freed boss is just "gone".)
+func _still_on(o) -> bool:
+	if not is_instance_valid(o) or not o is Monster:
+		return false
+	var m := o as Monster
+	if not m.is_alive() or (m.rig != null and m.rig.get("dead") == true) or m.is_queued_for_deletion():
 		return false  # (F1041 🔁: gone, dead, or its body already falling apart)
 	if _pinned:
 		return true

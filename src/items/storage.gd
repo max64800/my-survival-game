@@ -8,7 +8,9 @@ const BOX_LAYER := 16  ## same layer as stations, so you can aim at them and pre
 const REACH := 4.5
 ## Rows of 8 (owner, Nov 17): a barrel one row, a chest two, a stone chest three.
 const SIZES := {"barrel": 8, "chest_small": 16, "chest_stone": 24, "chest_copper": 36, "crate_ore": 60, "grave": Inventory.EQUIP_START, "builder": 24,
-	"rebuild": 24, "chest_loot": 16, "recipe_stand": 4, "recipe_stand_stone": 4}  ## (rebuild: the Rebuilding Chest at a ruin, owner Nov 19; docs/design/ruin-rebuild-plan.md)
+	"rebuild": 24, "chest_loot": 16, "recipe_stand": 2, "recipe_stand_stone": 2}  ## (rebuild: the Rebuilding Chest at a ruin, owner Nov 19; docs/design/ruin-rebuild-plan.md)
+## A dungeon's recipe stand (owner, Dec 8, F1196): 2 places, its recipe and the king's page its boss left (put there by
+## GameAuthority.quest_boss_beaten). Nothing goes in; a king's page taken out goes to the journal, never the bag.
 ## The Ore Crate only takes ores, stone types, clay and crystals (doc 8 storage table).
 const ORE_CRATE := ["stone", "dirt", "moss", "clay", "copper_ore", "tin_ore", "silver_ore", "sporestone", "amberrock", "marble", "basalt", "brown_rock"]
 
@@ -165,6 +167,8 @@ func request_read(peer_id: int, box_id: int, slot: int) -> String:
 	if ps == null or box.is_empty() or _far(ps, box):
 		return ""
 	var s: Dictionary = box.inv.get_slot(slot)
+	if not s.is_empty() and Quest.page_of_item(String(s.id)) != "":
+		return "learned" if _take_page(peer_id, box_id, slot) else ""  # (F1196: reading the king's page = it's yours)
 	if s.is_empty() or Items.kind(s.id) != "page":
 		return ""
 	var r := auth._read_page(ps, peer_id, s.id, box.inv)
@@ -191,6 +195,8 @@ func request_transfer(peer_id: int, box_id: int, from_box: bool, slot: int) -> b
 	var s := src.get_slot(slot)
 	if s.is_empty():
 		return false
+	if from_box and Quest.page_of_item(String(s.id)) != "":
+		return _take_page(peer_id, box_id, slot)
 	if not from_box and not accepts(box.kind, s.id):
 		return false
 	if _move_slot(src, slot, dst) == 0:
@@ -212,6 +218,8 @@ func request_place(peer_id: int, box_id: int, from_box: bool, from_i: int, to_bo
 	var b: Dictionary = dst.slots[to_i]
 	if a.is_empty():
 		return false
+	if from_box and not to_box and Quest.page_of_item(String(a.id)) != "":
+		return _take_page(peer_id, box_id, from_i)  # (dragged out: into the journal, not that bag slot)
 	if not _fits(box.kind, dst, to_box, to_i, a) or not _fits(box.kind, src, from_box, from_i, b):
 		return false
 	if src == ps.inventory and Inventory.is_equip_index(from_i) or dst == ps.inventory and Inventory.is_equip_index(to_i):
@@ -286,9 +294,25 @@ func request_take_all(peer_id: int, box_id: int) -> int:
 		return 0
 	var moved := 0
 	for i in box.inv.slots.size():
-		moved += _move_slot(box.inv, i, ps.inventory)
+		if Quest.page_of_item(String(box.inv.get_slot(i).get("id", ""))) != "":
+			moved += 1 if _take_page(peer_id, box_id, i) else 0
+		else:
+			moved += _move_slot(box.inv, i, ps.inventory)
 	_changed(box_id)
 	return moved
+
+
+## Host (F1196): a king's page out of a box (the recipe stand): into the journal, and it opens on the taker's screen.
+func _take_page(peer_id: int, box_id: int, slot: int) -> bool:
+	var box := get_box(box_id)
+	var page := Quest.page_of_item(String(box.inv.get_slot(slot).get("id", "")))
+	if page == "":
+		return false
+	box.inv.slots[slot] = {}
+	box.inv.changed.emit()
+	_changed(box_id)
+	auth.quest_read_page(peer_id, page, box.node.global_position if is_instance_valid(box.node) else Vector3.ZERO)
+	return true
 
 
 ## F888 (owner, Nov 25: "crafting should take from nearby chests and barrels, a big thing in crafting games"):
@@ -347,6 +371,8 @@ func pull_for_craft(bag: Inventory, at: Vector3, item: String, n: int) -> int:
 
 ## What a box will hold. Builder's Chests only take building materials (and the rock they carve).
 static func accepts(kind: String, item: String) -> bool:
+	if kind.begins_with("recipe_stand"):
+		return false  # (F1196: only its recipe and the king's page, put there by the dungeon)
 	if kind == "crate_ore":
 		return item in ORE_CRATE or item.begins_with("crystal_")
 	if kind != "builder" and kind != "rebuild":

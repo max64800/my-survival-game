@@ -151,6 +151,11 @@ func test_the_plan() -> void:
 	check(kinds.get("tunnel_rat", 0) >= 10, "Tunnel Rats in four rooms")
 	check(kinds.get("lost_miner", 0) >= 4, "Lost Miners")
 	check_eq(kinds.get("foreman", 0), 1, "one Foreman")
+	var guards: Array = plan.creatures.filter(func(c): return String(c.kind) == "lost_miner" and float(c.pos[0]) > 38.0 and float(c.pos[0]) < 48.0 and float(c.pos[2]) > 18.0 and float(c.pos[2]) < 30.0)
+	check_eq(guards.size(), 2, "2 Lost Miners with the Foreman, not 3 (owner, Dec 8, F1195)")
+	check(not plan.props.any(func(p): return String(p.model).contains("lw_broken_lamp_rack")), "no little wall left in the office corner (F1194)")
+	for m in ["decor/barrel_smashed.glb", "decor/timber_stack.glb"]:
+		check(m in DungeonBuild.SMASH, "the Foreman breaks %s (F1194)" % m)
 	check(plan.chests.any(func(c): return c.loot == "big"), "the Foreman's big chest")
 
 

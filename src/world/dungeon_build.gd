@@ -189,7 +189,8 @@ const SMASH := ["decor/crate_stack.glb", "decor/keg.glb", "props/barrel.glb", "d
 	"decor/grain_sacks.glb", "decor/shack_shelf.glb", "decor/shack_table.glb", "decor/shack_stool.glb", "decor/shack_bench.glb",
 	"decor/furn_weapon_stand.glb", "decor/furn_whetstone.glb", "decor/furn_candle_stand.glb", "decor/furn_vase_tall.glb",
 	"decor/furn_vase_wide.glb", "decor/furn_cauldron.glb", "decor/firewood_rack.glb", "decor/furn_banner_tall_1.glb",
-	"decor/furn_banner_tall_2.glb"]
+	"decor/furn_banner_tall_2.glb",
+	"decor/barrel_smashed.glb", "decor/timber_stack.glb"]  # (owner, Dec 8, F1194: the Pit Boss breaks Lampwick's smashed barrel and wood pile)
 const DRIPS := ["dungeon/trap_drip_thin.glb", "dungeon/trap_drip_fat.glb", "dungeon/trap_drip_cluster.glb"]
 const SMASH_HITS := 3
 const RUBBLE_HITS := 4

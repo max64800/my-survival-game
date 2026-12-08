@@ -93,7 +93,8 @@ func refresh() -> void:
 	if box.is_empty():
 		visible = false
 		return
-	_title.text = {"barrel": "Barrel", "chest_small": "Chest", "chest_stone": "Stone Chest", "grave": "Your grave", "chest_loot": "Old Chest", "builder": "Builder's Chest", "rebuild": "Rebuilding Chest"}.get(box.kind,
+	_title.text = {"barrel": "Barrel", "chest_small": "Chest", "chest_stone": "Stone Chest", "grave": "Your grave", "chest_loot": "Old Chest", "builder": "Builder's Chest", "rebuild": "Rebuilding Chest",
+		"recipe_stand": "Recipe Stand", "recipe_stand_stone": "Recipe Stand"}.get(box.kind,  # (F1196: it said "Box")
 		Pieces.LIST[box.kind].name if Pieces.LIST.has(box.kind) else "Box")
 	_status.text = GameAuthority.instance.builder.site_status(box_id) if box.kind in ["builder", "rebuild"] else ""
 	var intro: bool = box.kind == "rebuild" and _status.text == ""
@@ -103,7 +104,7 @@ func refresh() -> void:
 	elif box.kind in ["builder", "rebuild"]:
 		_show_missing(GameAuthority.instance.builder.still_needed(box_id))
 	_ways.visible = _ways.get_child_count() > 0 and box.kind in ["builder", "rebuild"]
-	_same.visible = box.kind != "grave"  # (nothing goes back into a grave)
+	_same.visible = box.kind != "grave" and not String(box.kind).begins_with("recipe_stand")  # (nothing goes back into a grave or a recipe stand)
 	var inv: Inventory = box.inv
 	if visible and _had and not has_items(inv):
 		_had = false
@@ -139,7 +140,10 @@ func refresh() -> void:
 		else:
 			b.text = "" if int(s.count) <= 1 else str(s.count)
 		b.tooltip_text = "" if s.is_empty() else Items.display_name(s.id)
-		if not s.is_empty() and Items.kind(s.id) == "page":
+		if not s.is_empty() and Quest.page_of_item(String(s.id)) != "":
+			b.tooltip_text += "
+Take it or right-click it: it goes in your journal (J)"  # F1196
+		elif not s.is_empty() and Items.kind(s.id) == "page":
 			b.tooltip_text += "
 Right-click to read it here"  # F928
 
@@ -149,7 +153,8 @@ func _on_slot_input(event: InputEvent, i: int) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT):
 		return
 	var st := GameAuthority.instance.storage
-	if Items.kind(st.get_box(box_id).inv.get_slot(i).get("id", "")) == "page":
+	var id := String(st.get_box(box_id).inv.get_slot(i).get("id", ""))
+	if Items.kind(id) == "page" or Quest.page_of_item(id) != "":  # (F1196: the king's page too)
 		st.ask_read(box_id, i)
 		accept_event()
 

@@ -80,3 +80,28 @@ func test_every_page_is_two_short_paragraphs() -> void:
 		check_eq(paras.size(), 2, "%s: two paragraphs" % id)
 		check(Items.exists(Quest.PAGE_ITEM + id), "%s: an item" % id)
 	check_eq(Quest.PAGE_ORDER.size(), 10, "10 story pages (more than there are dungeon bosses besides the king)")
+
+
+## F1196 (owner, Dec 8): the page waits in the dungeon's recipe stand (2 slots: the recipe and the page). Taking it,
+## or right-clicking it to read it, puts it in the journal, never in the bag. The stand takes nothing back.
+func test_the_page_waits_in_the_recipe_stand() -> void:
+	_setup()
+	check_eq(int(Storage.SIZES.recipe_stand), 2, "the wooden stand has 2 slots")
+	check_eq(int(Storage.SIZES.recipe_stand_stone), 2, "so has the stone one")
+	check(not Storage.accepts("recipe_stand", "rootwood"), "it takes nothing from your bag")
+	var st: Storage = auth.storage
+	for how in ["take", "read"]:
+		var page: String = "p1" if how == "take" else "p2"
+		var box := st.create_box("recipe_stand", Vector3(1, 0, 0), 0.0)
+		var inv: Inventory = st.get_box(box).inv
+		check_eq(inv.slots.size(), 2, "2 slots in the game too")
+		inv.slots[1] = {id = Quest.PAGE_ITEM + page, count = 1}
+		if how == "take":
+			check(st.request_transfer(auth.local_peer_id(), box, true, 1), "taking the page works")
+		else:
+			check_eq(st.request_read(auth.local_peer_id(), box, 1), "learned", "right-click reads it")
+		check(inv.slots[1].is_empty(), "%s: the page left the stand" % how)
+		check(page in Quest.pages(auth.world_state), "%s: it's in the journal" % how)
+		check_eq(ps.inventory.count_of(Quest.PAGE_ITEM + page), 0, "%s: not in the bag" % how)
+		check(page in shown, "%s: the scroll opens" % how)
+	_teardown()

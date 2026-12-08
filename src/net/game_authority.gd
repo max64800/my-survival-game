@@ -4244,8 +4244,8 @@ func kingdom_door_open() -> bool:
 	return String(world_state.get("kingdom_door", "")) == "open"
 
 
-## Host (F1130): a dungeon's boss fell. The first time per dungeon its stone body gets the next king's page (returned
-## as loot), and stone and brick dungeons count a seal piece: the 3rd piece's page is the last one (it gives the seal).
+## Host (F1130): a dungeon's boss fell. The first time per dungeon the next king's page goes in its recipe stand (F1196;
+## no stand: returned as loot for his stone body), and stone and brick dungeons count a seal piece: the 3rd piece's page is the last one (it gives the seal).
 func quest_boss_beaten(dungeon_id: String) -> Array:
 	if not is_host() or dungeon_id == "" or dungeon_id == Quest.KING_HOME:
 		return []
@@ -4266,7 +4266,32 @@ func quest_boss_beaten(dungeon_id: String) -> Array:
 	if page == "":
 		return []
 	q.owed.append(page)
+	if _page_to_stand(dungeon_id, Quest.PAGE_ITEM + page):
+		return []  # (F1196: it waits in the recipe stand, not in his stone body)
 	return [[Quest.PAGE_ITEM + page, 1]]
+
+
+## Host (owner, Dec 8, F1196: "the note should not come from the bosses, it should come from the lantern"): the king's
+## page goes in the dungeon's recipe stand, in its second place beside the recipe. False if this dungeon has no stand
+## (then the boss's stone body holds it, as before).
+func _page_to_stand(dungeon_id: String, item: String) -> bool:
+	if storage == null:
+		return false
+	for id in storage.boxes:
+		var b: Dictionary = storage.boxes[id]
+		if not String(b.kind).begins_with("recipe_stand") or not is_instance_valid(b.node):
+			continue
+		if dungeon_at(b.node.global_position) != dungeon_id:
+			continue
+		var inv: Inventory = b.inv
+		var at := 1 if inv.slots.size() > 1 and inv.slots[1].is_empty() else inv.slots.find({})
+		if at < 0:
+			return false
+		inv.slots[at] = {id = item, count = 1}
+		inv.changed.emit()
+		storage._changed(id)
+		return true
+	return false
 
 
 ## Host: someone picked up a king's page (it never goes in the bag). Into the journal for the whole group, the next
@@ -4327,6 +4352,11 @@ func _quest_settle_owed() -> void:
 		for st in monsters.statues.values():
 			for it in st.loot:
 				lying[it[0]] = true
+	if storage:  # (F1196: waiting in a recipe stand)
+		for b: Dictionary in storage.boxes.values():
+			for sl: Dictionary in b.inv.slots:
+				if not sl.is_empty():
+					lying[String(sl.id)] = true
 	for page in Quest.owed(world_state).duplicate():
 		if not lying.has(Quest.PAGE_ITEM + page):
 			var pid: int = players.keys()[0]  # shortcut: the first player gets it (the host), fine for a rare lost page

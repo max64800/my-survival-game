@@ -41,8 +41,9 @@ static func card_line(title: String, fallback: String) -> String:
 
 
 ## F1130 (owner, Dec 3): the king's expedition pages (story: docs/design/zone1-quest.md "The story, round 2").
-## Every dungeon boss (once per dungeon) leaves the next page in story order in its stone body; mine it, pick the page
-## up and it opens as a scroll (ScrollReveal), then stays in the journal. Stone and brick dungeons' bosses also give a
+## Every dungeon boss (once per dungeon) leaves the next page in story order in its dungeon's recipe stand, beside the
+## recipe (F1196, Dec 8; no stand: in its stone body). Take it and it opens as a scroll (ScrollReveal), then stays in
+## the journal. Stone and brick dungeons' bosses also give a
 ## seal piece; the 3rd piece comes with LAST_PAGE, and reading it gives the King's Seal. id -> [title, two paragraphs]
 const PAGES := {
 	p1 = ["The Stone Sickness", "It began in the lowest halls. A smith stopped at his anvil, and by morning he was grey stone from beard to boots. Then a baker, then two children at their game. Now not a day passes without a new statue in my kingdom.\n\nMy scholars have no answer, and my healers have no cure. Whatever does this, it comes from below. So I will go below. Tomorrow I take my King's Guard into the deep roads, and I will not come back without the cause."],
@@ -58,7 +59,7 @@ const PAGES := {
 	last = ["The Last Page", "If you are reading this, then you have gathered my broken seal, and I am lost. I have locked myself in Cinderhold Foundry with what is left of my guard. Whatever sits on that throne now, it is no longer your king.\n\nTake the seal and open the door. Do not pity the thing you find there. The King's Key hangs at its belt: take it, open the Kingdom Door, and find what I could not. Why do our people turn to stone? Someone must find out."],
 }
 const PAGE_ORDER := ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10"]
-const PAGE_ITEM := "kings_page_"  ## + page id: the page lying in the boss's stone body (never goes in the bag)
+const PAGE_ITEM := "kings_page_"  ## + page id: the page waiting in the recipe stand (never goes in the bag)
 const LAST_PAGE := "last"
 const SEAL_PIECES := 3
 const SEAL_ITEM := "kings_seal"

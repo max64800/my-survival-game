@@ -118,8 +118,11 @@ func test_the_boss_bar_follows_its_boss() -> void:
 	bar._process(0.0)
 	check(not bar.visible, "an empty bar is never shown (F1041)")
 	check(bar.offset_top >= Compass.TOP + Compass.TALL + 40.0, "sits under the compass")
+	m.free()  # (F1041, 4th time, Dec 8: the boss's body was freed and the bar froze with a sliver, an error every frame)
+	bar.visible = true
+	bar._process(0.0)
+	check(not bar.visible, "a boss that's gone (freed) hides the bar too")
 	bar.free()
-	m.free()
 
 
 ## F1031: the boss's own little bar over its head is hidden (the big one is at the top).

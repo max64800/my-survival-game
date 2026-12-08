@@ -1,8 +1,8 @@
 class_name ScrollReveal
 extends Control
 ## F1130 (owner, Dec 3): a king's page you pick up opens on screen as a scroll, then goes into the journal (J).
-## The game keeps running behind it (co-op can't pause). E or Esc: the first press shows all the words at once, the
-## next one rolls it away. The owner picks one of 5 openings (STYLES; src/debug/scroll_show.gd shows them all).
+## The game keeps running behind it (co-op can't pause). Owner, Dec 8 (F1197: "it appears like a teleprompter"): the
+## page opens with all its words already on it, and one press of Esc (or E) sends it off to the journal. The owner picks one of 5 openings (STYLES; src/debug/scroll_show.gd shows them all).
 
 const STYLES := ["unroll", "quill", "ghost", "slide", "ember"]
 const STYLE_NAMES := {
@@ -107,7 +107,7 @@ func _build(title: String, text: String) -> void:
 	col.add_child(_body)
 	_text_len = text.length()
 	var foot := Label.new()
-	foot.text = "From the lost king's journal  ·  kept in your journal (J)  ·  %s: close" % Controls.key_name("interact")
+	foot.text = "From the lost king's journal  ·  kept in your journal (J)  ·  Esc: close"
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	foot.add_theme_font_size_override("font_size", 14)
 	foot.add_theme_color_override("font_color", Color(INK, 0.6))
@@ -182,12 +182,10 @@ func _play() -> void:
 			_fx.front = _text_len + 10
 		"ember":
 			_mat.set_shader_parameter("burn", 0.0)
-			_tween.tween_method(func(b: float): _mat.set_shader_parameter("burn", b), 0.0, 1.0, 1.3).set_ease(Tween.EASE_IN_OUT)
+			_tween.tween_method(func(b: float): _mat.set_shader_parameter("burn", b), 0.0, 1.0, 0.35).set_ease(Tween.EASE_OUT)
 			_mat.set_shader_parameter("glow", Color(1.0, 0.45, 0.1, 0.7))
-			_fade_glow(Color(1.0, 0.45, 0.1), 0.7, 3.0, 1.0)
-			_fx.glow = Color(1.0, 0.55, 0.15)
-			_fx.cool = 30.0
-			_write(80.0, 3.0)
+			_fade_glow(Color(1.0, 0.45, 0.1), 0.7, 1.5, 0.2)
+			_fx.front = _text_len + 100.0  # (F1197: the words are all there at once, no writing-in)
 
 
 ## The paper's rim glow fades on its own tween (so the words don't wait for it).
@@ -264,10 +262,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("interact") or event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
-		if busy():
-			show_all()
-		else:
-			close()
+		close()  # (F1197: one press, even while it's still opening)
 	elif event.is_action_pressed("toggle_notes"):  # J: the scroll flies off and the journal opens on the Quest tab
 		get_viewport().set_input_as_handled()
 		close()

@@ -371,7 +371,7 @@ chest("chest_small", 33.0, 15.4, 180.0, "Random chest")
 
 # 12 The Foreman's Office: the Foreman and his Lost Miners, the recipe stand, the big chest, a desk and shelves.
 creature("foreman", 43.0, 23.5, 0.0)
-for x, z in [(40.2, 21.0), (45.8, 21.0), (44.6, 26.4)]:
+for x, z in [(40.2, 21.0), (45.8, 21.0)]:  # (owner, Dec 8, F1195: 2 Lost Miners with him, not 3)
 	creature("lost_miner", x, z, 0.0)
 RECIPE_STAND = {"pos": [47.2, F, 23.0], "yaw": 270.0, "page": "scroll_lampwick"}
 prop("dungeon/recipe_stand.glb", 47.2, F, 23.0, 270.0, role="loot", label="Recipe stand (same recipe every time)")
@@ -457,7 +457,7 @@ DECOR = [
 	# barrow and the ledger desk just outside it in the way in (the room itself is doors, rails and the chest); the spare
 	# rails over the Tool Store's trunk; the last shift's stool by the copper face; the sorting table and sieve in the
 	# niche behind the boulder (the copper face is ore piles and bear jaws); the switch lever, the signal lamp and the jammed cart
-	# where the back rails turn west; the walkway ladder at the top of the junction's rails; the fallen lamp in the Bat Gallery; the broken lamp rack by the office's north door.
+	# where the back rails turn west; the walkway ladder at the top of the junction's rails; the fallen lamp in the Bat Gallery. (The broken lamp rack by the office's north door went, F1194.)
 	("lw_lamp_rack_wall", "lamp_room", W(_d("lw_lamp_rack_wall"), "s", 52, 24.6, out=HUNG), 0.6),
 	("lw_lamp_barrow", "entry", decor.mid(_d("lw_lamp_barrow"), 24.55, 55.0, 0.0)),
 	("lw_ledger_desk", "entry", W(_d("lw_ledger_desk"), "e", 28, 54.6)),
@@ -470,7 +470,7 @@ DECOR = [
 	("lw_signal_lamp_post", "back_rails", decor.mid(_d("lw_signal_lamp_post"), 42.8, 47.0, 0.0)),
 	("lw_walkway_ladder", "cart_junction", decor.mid(_d("lw_walkway_ladder"), 21.43, 20.1, 270.0)),
 	("lw_lamp_fallen_spill", "bat_gallery", decor.mid(_d("lw_lamp_fallen_spill"), 20.1, 5.2, 90.0)),
-	("lw_broken_lamp_rack", "office", decor.mid(_d("lw_broken_lamp_rack"), 39.9, 19.6, 0.0)),
+	# (the broken lamp rack in the office's north-west corner went: owner, Dec 8, F1194: "a random small wall in the corner")
 	# the leftovers (owner, Nov 22: the rules are fluid). The Copper Face is full, so the dead miner sits in the
 	# Miners' Rest by the healing basin, his last meal beside him; the smashed barrel went to the Foreman's Office
 	("skeleton_with_note", "miners_rest", decor.mid(_d("skeleton_with_note"), 37.21, 11.5, 270.0)),
