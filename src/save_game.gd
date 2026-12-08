@@ -70,6 +70,43 @@ static func delete_world(path: String) -> void:
 			DirAccess.remove_absolute(p)
 
 
+const NAME_MAX := 40  ## longest world name (fits the menu card)
+
+
+## F1188 (owner, Dec 8: "we need to rename the worlds"): gives a saved world a new name. Only the name changes;
+## the world file and its backups are rewritten through a temp file. Returns "" or what went wrong.
+static func rename_world(path: String, new_name: String) -> String:
+	var n := new_name.strip_edges().left(NAME_MAX)
+	if n == "":
+		return "A world needs a name."
+	if not path.begins_with(folder()) or not path.ends_with(".save"):
+		return "That world isn't in the saves folder."
+	var done := 0
+	for p in [path, path + ".1", path + ".2", path + ".3"]:
+		if not FileAccess.file_exists(p):
+			continue
+		var f := FileAccess.open_compressed(p, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		if f == null:
+			continue
+		var data = f.get_var(false)
+		f.close()
+		if not data is Dictionary or not data.has("seed"):
+			continue  # (a broken backup stays as it is)
+		if int(data.get("version", 0)) > VERSION:
+			return "That world was saved by a newer version of the game."
+		data.name = n
+		var tmp: String = p + ".tmp"
+		var w := FileAccess.open_compressed(tmp, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		if w == null:
+			return "Couldn't write the save (%s)." % error_string(FileAccess.get_open_error())
+		w.store_var(data, false)
+		w.close()
+		DirAccess.remove_absolute(p)
+		DirAccess.rename_absolute(tmp, p)
+		done += 1
+	return "" if done > 0 else "That world's save is broken."
+
+
 ## The world's name (older saves had none: "Cave 1234").
 static func world_name(data: Dictionary) -> String:
 	var n: String = str(data.get("name", ""))

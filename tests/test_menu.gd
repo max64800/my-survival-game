@@ -43,6 +43,39 @@ func test_worlds_are_listed_and_deleted() -> void:
 	_clean()
 
 
+## F1188 (owner, Dec 8): a world can be renamed from the main menu; the backups get the new name too and nothing else changes.
+func test_worlds_can_be_renamed() -> void:
+	_clean()
+	var a := _fake_world("world_774_1.save", 774, "Cave 774")
+	_fake_world("world_774_1.save.1", 774, "Cave 774")
+	check_eq(SaveGame.rename_world(a, "  Ironroot Home  "), "", "renaming works")
+	check_eq(SaveGame.load_world(a).name, "Ironroot Home", "the world has its new name (spaces trimmed)")
+	check_eq(int(SaveGame.load_world(a).seed), 774, "and keeps its cave")
+	check_eq(str(SaveGame.read(a + ".1").get("name", "")), "Ironroot Home", "the backup has the new name too")
+	check(SaveGame.rename_world(a, "   ") != "", "an empty name is refused")
+	check_eq(SaveGame.load_world(a).name, "Ironroot Home", "and the old name stays")
+	SaveGame.rename_world(a, "x".repeat(80))
+	check_eq(String(SaveGame.load_world(a).name).length(), SaveGame.NAME_MAX, "very long names are cut short")
+	check(SaveGame.rename_world("user://somewhere_else.save", "Hi") != "", "never touches files outside the saves folder")
+	# The menu: Rename opens the box, Enter saves, the card shows the new name.
+	SaveGame.rename_world(a, "Deep Rest")
+	var menu: CanvasLayer = load("res://src/ui/start_menu.gd").new()
+	tree.root.add_child(menu)
+	await tree.process_frame
+	var row: Node = menu.find_child("World_world_774_1", true, false)
+	check(row != null and row.has_node("Rename"), "each world card has a Rename button")
+	if row:
+		var edit := row.find_child("NameEdit", true, false) as LineEdit
+		(row.get_node("Rename") as Button).pressed.emit()
+		check(edit.visible and edit.text == "Deep Rest", "Rename opens a box with the old name")
+		edit.text = "Moss Haven"
+		edit.text_submitted.emit(edit.text)
+		check(not edit.visible, "Enter closes the box")
+		check_eq(SaveGame.load_world(a).name, "Moss Haven", "and saves the new name")
+	menu.queue_free()
+	_clean()
+
+
 func test_main_menu_rows_and_delete_asks_first() -> void:
 	_clean()
 	var a := _fake_world("world_773_1.save", 773, "Deep Hall")

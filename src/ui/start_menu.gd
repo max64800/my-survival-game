@@ -200,7 +200,13 @@ func _fill_worlds() -> void:
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_theme_constant_override("separation", 0)
 		row.add_child(info)
-		UiKit.label(info, str(w.name), 20, UiKit.AMBER).add_theme_font_override("font", UiKit.heading_font())
+		var name_lbl := UiKit.label(info, str(w.name), 20, UiKit.AMBER)
+		name_lbl.add_theme_font_override("font", UiKit.heading_font())
+		# F1188 (owner, Dec 8): "Rename" swaps the name for a box; Enter (or the button again) saves, Esc cancels.
+		var name_edit := _field(info, "World name")
+		name_edit.name = "NameEdit"
+		name_edit.max_length = SaveGame.NAME_MAX
+		name_edit.visible = false
 		UiKit.label(info, "saved %s  ·  seed %d" % [str(w.saved_at).replace("T", " ").left(16), w.seed], 13, UiKit.DIM)
 		if w.newer:
 			UiKit.label(info, "Saved by a newer version of the game: update it to play this world.", 13, UiKit.MISSING)
@@ -210,10 +216,43 @@ func _fill_worlds() -> void:
 		play.custom_minimum_size = Vector2(96, 44)
 		var host := _button(row, "Host", func(): _open_world(path, true))
 		host.name = "Host"
+		if not w.newer:
+			var ren := _button(row, "Rename", func(): pass)
+			ren.name = "Rename"
+			ren.add_theme_font_size_override("font_size", 13)
+			ren.pressed.connect(func(): _rename_toggle(path, name_lbl, name_edit, ren))
+			name_edit.text_submitted.connect(func(_t: String): _rename_toggle(path, name_lbl, name_edit, ren))
+			name_edit.gui_input.connect(func(e: InputEvent):
+				if e.is_action_pressed("ui_cancel"):  # Esc: keep the old name
+					name_edit.visible = false
+					name_lbl.visible = true
+					ren.text = "Rename"
+					name_edit.accept_event())
 		var del := _button(row, "Delete", func(): ask_delete(path, w.name))
 		del.name = "Delete"
 		del.add_theme_color_override("font_color", UiKit.MISSING)
 		del.add_theme_font_size_override("font_size", 13)
+
+
+## F1188: first press opens the name box (old name selected, ready to type over); second press (or Enter) saves it.
+func _rename_toggle(path: String, lbl: Label, edit: LineEdit, btn: Button) -> void:
+	if not edit.visible:
+		edit.text = lbl.text
+		lbl.visible = false
+		edit.visible = true
+		btn.text = "Save"
+		edit.grab_focus()
+		edit.select_all()
+		return
+	var err := SaveGame.rename_world(path, edit.text)
+	if err != "":
+		set_status(err)
+		return
+	lbl.text = edit.text.strip_edges().left(SaveGame.NAME_MAX)
+	edit.visible = false
+	lbl.visible = true
+	btn.text = "Rename"
+	set_status("World renamed to \"%s\"." % lbl.text)
 
 
 func _open_world(path: String, host: bool) -> void:
