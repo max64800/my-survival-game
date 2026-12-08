@@ -207,7 +207,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1302. The Iron King is quite slow.** *From: you (PC, Dec 8). Said: 1×*
 - [ ] **F1303. The Iron King's sword poke after the teleport (Fade and Rush) is very short: he should dash a lot further.** *From: you (PC, Dec 8). Said: 1×*
 - [ ] **F1304. Every dungeon: all the rooms are square boxes. Use triangle foundations here and there to make round (12-sided) rooms and other shapes, not just squares.** *From: you (PC, Dec 8). Said: 1×*
-  🛠 Hald (dungeon 5) done Dec 8, waiting for your play test: round Quiet Chapel (triangle floor), 12-sided Hald's Tomb, half-round Honour Chapel, rounded Wardens' Hall (tools/dungeons/shapes.py, tests/test_dungeon_shapes.gd). Left: the other 11 dungeons, 2-4 rooms each, round corner towers somewhere (F1304 round rooms chat).
+  🛠 Hald (dungeon 5) done Dec 8, waiting for your play test: round Quiet Chapel (triangle floor), 12-sided Hald's Tomb, half-round Honour Chapel, rounded Wardens' Hall (tools/dungeons/shapes.py, tests/test_dungeon_shapes.gd). 🛠 in progress (F1304 part 2 chat, Dec 8): the other 10 dungeons (not Cinderhold: the 0b chat shapes it), Mossgate first, 2-4 rooms each, round corner towers somewhere.
 
 **Dec 2 play test: The Hammerfall Works (dungeon 11), 1st round (owner, 7 pictures):** 🛠 Dec 2 (Hammerfall 2nd chat): F1078, F1083, F1084, F1086-F1091, F1093-F1096 done and moved to FEEDBACK-done.md. Left: F1076 (other stone/brick dungeons), F1077, F1079, F1080, F1081, F1082 (model items: an art chat), F1085 + F1092 wait for your look.
 
