@@ -22208,3 +22208,56 @@ teleprompter and only J closed it.
 - `monster_manager.gd` also held another chat's unsaved changes, so I committed only my own part of it.
 - `test_the_tomb_is_dark` fails on "emberdeep/hammerfall/cinderhold keeps its light". Those dungeons got their own light
   settings from other work. That's not from this change; I left it.
+
+
+## Dec 8: rename worlds, brighter hip lantern, beetle fixes, the swing "zing", the stuck spear
+
+**What we did**
+- **F1188 rename worlds:** every world card in the main menu has a Rename button. Type a new name, Enter saves, Esc cancels. The backups get the new name too.
+- **F1189 hip lantern:** on the hip it lit only 16 m from knee height. Now it lights 24 m from chest height.
+- **F1190 beetle charge:** nothing can parry it any more (a new parry kind, "none"). A shield still blocks it.
+- **F1191 dungeon 1 boss room:** the three spiders are gone; the leader and one beetle stay.
+- **F1192 beetles turn round:** after a charge and its daze, a beetle with its back to you spun 180° in one frame and charged again. Starting a charge snapped it to face you (F602). Now a straight charge only starts once the beetle already faces you (within 25°). Before that, it walks round at its own turn speed.
+- **F1193 furniture:** charges broke the boss room's crate, stool and table. The cause: "break furniture in reach" used the attack's reach, and a charge's reach is its whole run (9-12 m). So when a charge ended, everything up to 12 m ahead broke. Charges now break no furniture (boulders and stone still burst on the way). Pounces only break what is right in front.
+- **F1198 the swing "zing":** the owner said it's his own swing. The quick swing sound had bright hiss on top (its middle pitch was about 3,500 Hz). We filtered it down to a soft, deep whoosh (about 600 Hz).
+- **F1199 spear still in hand:** picking the spear starts its "putting on" ring. If you picked the pickaxe before the ring filled, the spear still went on and was then put in your hands. Meanwhile the hotbar showed the pickaxe. Now it still goes on, but only goes into your hands if you haven't picked another slot since.
+
+**Mistakes and hurdles**
+- Re-running the Mossgate map maker would have rebuilt the whole map: 220 junk pieces moved, and the "Moss Gate" name change was lost (the saved map had been edited after the last run). We threw that away and only deleted the 3 spider entries from the saved map.
+- I added a constant `CHARGE_AIM`, but monster.gd already had one with the same value. The test file then wouldn't load. Fixed by using the old one.
+- The first furniture test crashed because a bare `Monster.new()` needs its creature data before it enters the tree.
+- I used F1195 for the spear fix, but another chat (Lampwick stand) had already taken F1194-F1197. It told me, so I pulled and renumbered to F1198/F1199. Lesson: pull right before taking new numbers, not at the start of the task.
+- The beetle turning test is slow (about 108 s), because the monster tests grow a real cave first.
+
+**Quiet Graves round (same chat, later)**
+- **F1211 roll through ghosts:** while you dodge-roll, the ghosts near you stop blocking you (other creatures still do). When the roll ends they are solid again. Same idea as the Shiftstep blink, but for ghosts only.
+- **F1212 spider above the dungeon:** the map maker put spiders "high in the dark corners", but some were 4.0-4.6 m up in rooms only 4 m tall. That is on top of the stone ceiling, outside the dungeon, where they shrieked at you through the roof. 12 spiders were moved to start under their ceilings (they drop down). A new check makes sure no creature starts on or above a ceiling. The Tomb of Hald has the same problem (4 spiders), but another chat was working on Hald, so it was only reported.
+- **F1213 the frozen ball:** a swinging boulder stops for good when a crossbow bolt hits its chain (that's the trap's trick). But it only dropped 20 cm, and its stiff chain stayed straight up, so it looked frozen in mid-air. Now it falls all the way to the floor and its chain flops over. A check proves the stone lands and the chain's end lies on the floor.
+
+**Mistakes and hurdles (Quiet Graves)**
+- Rewriting the Quiet Graves map file with Python's JSON writer changed its whole layout (21,000 lines changed). Undone, then the spider heights were changed as small text edits instead.
+- My first flop angle (100°) left the big boulder's chain end 30 cm in the air. Now the angle is worked out from each ball's size.
+- The rolling-boulder sound test in the Quiet Graves fails, even with my changes taken out. Another chat's change causes it; it was reported, not fixed here.
+
+
+## Dec 8: Root Mine fixes (F1200-F1206)
+
+**What the owner said:** after a run through the Root Mine, the owner sent a list. Timber stood in and over the spike pit. The second-floor skeletons woke too early. Some posts didn't touch the catwalks. The dwarf's stun felt bad (frozen, then a late fall). The boss's spin could still be parried. Stunned skeletons only looked dizzy and didn't fall. The boss's charge hit after you had dodged it.
+
+**What we did:**
+- **Pit (F1200):** after the mine script builds its towers, it now removes every timber frame and brace over the pit (5 pieces, 16 props). They're removed *after* being built, so the random numbers for the rest of the mine stay the same and nothing else moves.
+- **Posts (F1201):** the robot camera showed the Lower Walk and Rockfall Ledge posts standing 20 cm past the boards' edge. They moved under the boards.
+- **Spin (F1202):** the Prop Warden's Plank Sweep is now "no parry". A shield still blocks part of it.
+- **Charge (F1203):** the charge hit anyone within 3 m of the boss's middle. That made sense when hits were only checked at the end of a run (F671). Now hits are checked every frame, so 1.5 m is enough.
+- **Dwarf stun (F1204, came back from F663):** the real cause was the fall starting and the normal "ouch" flinch replacing it in the same moment. The dwarf stood frozen, and then the "get up" move played from a fall that never showed. Now no flinch can replace a fall.
+- **Skeletons (F1205, came back from F625):** F594 step 2 had made skeletons stand dizzy. They fall apart again and stand up when the stun ends. The owner's newest wish wins.
+- **Waking early (F1206, came back from F668):** the floor-2 skeletons could notice you from the cave floor through the deck, because this mine lets sleepers notice you from other rooms. Now a sleeper ignores anyone more than 2.5 m above or below it in another room.
+- New check: `test_prop_warden_spin_cant_be_parried_and_his_charge_is_short`. The skeleton stun test now checks for the fall.
+
+**Mistakes and hurdles:**
+- F1198 and F1199 were already taken by another chat's unsaved work, so we used F1200 and up.
+- A find-and-replace on the boss's attacks stopped with an error, because the Brassgate boss has the exact same Shield Charge line. We changed only the Prop Warden's lines, by line number.
+- When the skeleton test was rewritten, the search for the end of the test matched too early and left old lines behind. We deleted those lines by hand.
+- The new skeleton test first expected dizzy stars over the fallen skeleton. The game hides stars while a creature lies on the floor (they'd float over empty air). The test was wrong, not the game.
+- `monster.gd`, `monster_manager.gd` and `test_monsters.gd` also held another chat's unsaved changes, so only our own lines were committed.
+- Other bosses (like Brassgate's) still have the 3 m charge reach. We asked the owner before changing them.
