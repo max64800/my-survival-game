@@ -416,6 +416,9 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1208. Poisoned: green bubbles rise off your own dwarf. Remove them, they're not needed.** *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Hald + poison chat, Dec 8)
 - [ ] **F1209. To do: fix the running animation while holding tools and the hammer.** *From: you (PC, Dec 8). Said: 1×*
 - [ ] **F1210. To do: two-handed hammer spin attack: the body turns but the legs don't.** *From: you (PC, Dec 8: "or I guess you can fix it here with the dungeon update"). Said: 1×* 🛠 in progress (Hald + poison chat, Dec 8)
+- [ ] **F1211. Quiet Graves: let me dodge-roll through the ghosts.** *From: you (PC, Dec 8: "I want to be able to dodge through the ghosts.")* 🛠 in progress (Quiet Graves round, Dec 8)
+- [ ] **F1212. Quiet Graves: a spider spawned above the dungeon and shrieked at me.** *From: you (PC, Dec 8: "We still have a spider that was spawned above the dungeon and was yelling at me.")* 🛠 in progress (Quiet Graves round, Dec 8)
+- [ ] **F1213. Quiet Graves: one of the swinging balls stopped and hangs still in the air in the middle.** *From: you (PC, Dec 8: "one of the balls stopped moving, and it just hangs in the air in the middle.")* 🛠 in progress (Quiet Graves round, Dec 8)
 
 
 ## Done
