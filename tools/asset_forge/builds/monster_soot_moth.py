@@ -1,0 +1,294 @@
+# Soot Moth, a flying enemy for the last dungeons (F1305, owner Dec 8). Hand-built by script (MODEL-RULES rule 1)
+# after the ChatGPT sheet assets/concepts/creatures/new_enemies/soot_moth_v2.png (owner OK'd Dec 8: dwarf size, fur
+# greyer/blacker like v1): a fuzzy grey-black body with ember speckles, 4 rust/charcoal wings with glowing orange
+# eye-spots, feathery antennae, two hooked mouth claws. About a dwarf's size: ~1.5 m wingspan, ~0.85 m long.
+#
+# Built in its flying pose like the cave bat: body level, head first, wings spread level; front = -Y, up = +Z.
+# Moving parts (src/combat/monster_model.gd, moved by code like the bat): body; wing_l / wing_r (fore + hind wing on
+# each side, flapping at the shoulder). Material "eye" = the eyes (they flash before the dive), "glow_ember" = the
+# wing eye-spots and the ember speckles (they blaze while it winds up its dive).
+#
+# No shimmer (rule 2): the wing eye-spots and veins are thicker than the wing skin, so they pass through it (joined,
+# never lying on it); the fore and hind wings stay 1.3 cm apart where they overlap.
+#
+#   blender --background --factory-startup --python tools/asset_forge/builds/monster_soot_moth.py -- [out.glb] [preview.png]
+import math
+import random
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import bpy  # noqa: E402
+import creature_kit as ck  # noqa: E402
+import kit  # noqa: E402
+import numpy as np  # noqa: E402
+from mathutils import Vector  # noqa: E402
+
+MODELS = ["soot_moth_v0"]
+R = random.Random(1305)
+CTEX = Path(__file__).resolve().parents[3] / "assets" / "textures" / "creatures"
+BODY_Z = 0.62  ## the body's middle line
+WING_Z = 0.672  ## the forewings' middle (the hind wings sit 2.5 cm lower)
+
+
+# ---------------------------------------------------------------- paint: our hand-painted tiles, recoloured
+def _tile(name):
+	img = bpy.data.images.load(str(CTEX / name), check_existing=True)
+	w, h = img.size
+	px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
+	lum = px[..., 0] * 0.3 + px[..., 1] * 0.59 + px[..., 2] * 0.11
+	return (lum - lum.min()) / max(1e-4, lum.max() - lum.min())
+
+
+def _image(name, rgb):
+	h, w = rgb.shape[:2]
+	img = bpy.data.images.new(name, w, h)
+	px = np.ones((h, w, 4), dtype=np.float32)
+	px[..., :3] = np.clip(rgb, 0, 1)
+	img.pixels[:] = px.ravel()
+	img.pack()
+	return img
+
+
+def _tex_material(name, img, tile=None, rough=0.9):
+	m = bpy.data.materials.new(name)
+	m.use_nodes = True
+	nt = m.node_tree
+	b = nt.nodes["Principled BSDF"]
+	b.inputs["Roughness"].default_value = rough
+	t = nt.nodes.new("ShaderNodeTexImage")
+	t.image = img
+	nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
+	if tile:
+		m["tile"] = tile  # (the kit wraps it round each part like paper on a box)
+	return m
+
+
+def _lin(c):
+	return np.array([((v + 0.055) / 1.055) ** 2.4 if v > 0.04045 else v / 12.92 for v in c], dtype=np.float32)
+
+
+def fur_material():
+	"""Grey-black soot fur: the bat's painted fur strokes, recoloured charcoal to ash grey, with ember speckles."""
+	lum = _tile("batv2_fur_tile.png")
+	dark, light = _lin((0.11, 0.1, 0.1)), _lin((0.5, 0.47, 0.45))
+	rgb = dark + (light - dark) * lum[..., None] ** 1.5
+	r = np.random.default_rng(13)
+	h, w = lum.shape
+	yy, xx = np.mgrid[0:h, 0:w]
+	ember = _lin((1.0, 0.42, 0.08))
+	for _ in range(38):  # small glowing-orange flecks in the fur (painted; the bigger embers are glowing lumps)
+		cx, cy, rad = r.uniform(0, w), r.uniform(0, h), r.uniform(1.5, 3.5) * w / 512
+		d = np.hypot((xx - cx + w / 2) % w - w / 2, (yy - cy + h / 2) % h - h / 2)
+		k = np.clip(1.0 - d / rad, 0, 1)[..., None]
+		rgb = rgb * (1 - k) + ember * k
+	return _tex_material("soot_fur", _image("soot_fur_paint", rgb), tile=0.28)
+
+
+def wing_material():
+	"""Charcoal near the body, rusty toward the edges, a darker worn rim; painted with the bat wing's strokes.
+	Mapped flat over the whole wing (see wing_uv): u = out from the body, v = front to back."""
+	lum = _tile("batv2_membrane_tile.png")
+	h, w = lum.shape
+	v, u = np.mgrid[0:h, 0:w] / np.array([h, w], dtype=np.float32)[:, None, None]
+	charcoal, rust, rim = _lin((0.2, 0.13, 0.1)), _lin((0.78, 0.36, 0.14)), _lin((0.14, 0.08, 0.05))
+	out = np.clip((u - 0.1) / 0.6, 0, 1)[..., None]
+	rgb = charcoal + (rust - charcoal) * out ** 0.6
+	rgb = rgb * (0.72 + 0.5 * lum[..., None])  # the painted strokes
+	# rust bands across the wing (moth scale rows), a bit irregular
+	band = 0.5 + 0.5 * np.sin(u * 38.0 + np.sin(v * 9.0) * 1.4)
+	rgb *= (0.9 + 0.12 * band)[..., None]
+	edge = np.clip((np.hypot(u - 0.08, (v - 0.5) * 1.1) - 0.78) / 0.12, 0, 1)[..., None]
+	rgb = rgb * (1 - edge) + rim * edge
+	return _tex_material("soot_wing", _image("soot_wing_paint", rgb), rough=0.85)
+
+
+def plain(name, srgb, rough=0.85, glow=0.0):
+	return ck.color(name, tuple(_lin(srgb)), rough=rough, glow=glow)
+
+
+# ---------------------------------------------------------------- body
+def body_shape(t):
+	"""(y, half-width, half-height, z) along the body, t = 0 (neck) .. 1 (tail tip)."""
+	y = -0.25 + 0.67 * t
+	if t < 0.38:  # the thorax: a round fuzzy chest
+		k = t / 0.38
+		wdt = 0.1 + 0.06 * math.sin(math.pi * min(1.0, k * 1.1))
+		hgt = 0.095 + 0.055 * math.sin(math.pi * min(1.0, k * 1.1))
+	else:  # the abdomen: banded, tapering, drooping a little
+		k = (t - 0.38) / 0.62
+		wdt = 0.125 * (1 - k ** 1.6) + 0.025
+		hgt = 0.11 * (1 - k ** 1.6) + 0.022
+	z = BODY_Z - 0.06 * max(0.0, t - 0.4) ** 1.3
+	return y, wdt, hgt, z
+
+
+def build_body(fur, rust, ember, eye, claw_m):
+	rings = []
+	for i in range(15):
+		t = i / 14
+		y, wdt, hgt, z = body_shape(t)
+		bump = 1.0 + (0.07 if (t > 0.42 and i % 2 == 0) else 0.0)  # the abdomen's segment rings
+		rings.append(((0, y, z), wdt * bump, hgt * bump))
+	ck.loft("body_core", rings, fur, sides=14, subsurf=1, wobble=0.04, seed=3)
+	# fur tufts all over, lying back along the body (like the sheet's fluffy chest and banded belly)
+	for i in range(170):
+		t = R.uniform(0.0, 0.95)
+		y, wdt, hgt, z = body_shape(t)
+		a = R.uniform(-0.15, 1.15) * math.pi if t < 0.38 else R.uniform(-0.05, 1.05) * math.pi
+		a = a if R.random() < 0.85 else R.uniform(0, 2 * math.pi)  # (most on the top and sides, a few underneath)
+		out = Vector((math.cos(a), 0, math.sin(a)))
+		root = Vector((out.x * wdt * 0.8, y, z + out.z * hgt * 0.8))
+		ln = R.uniform(0.045, 0.085) * (1.25 if t < 0.38 else 1.0)
+		tip = root + out * ln * 0.75 + Vector((0, ln * 0.85, 0))
+		mid = root.lerp(tip, 0.5) + out * ln * 0.12
+		ck.limb(f"tuft{i}", [root, mid, tip], R.uniform(0.016, 0.024), 0.002, fur, sides=5, subsurf=0)
+	# the neck ruff: a collar of long tufts sweeping back over the shoulders
+	for i in range(26):
+		a = (i / 26) * 2 * math.pi
+		out = Vector((math.cos(a), 0, math.sin(a) * 0.9))
+		root = Vector((out.x * 0.09, -0.26, BODY_Z + out.z * 0.085))
+		tip = root + out * 0.08 + Vector((0, 0.07, 0))
+		ck.limb(f"ruff{i}", [root, root.lerp(tip, 0.5) + out * 0.015, tip], 0.026, 0.003, fur, sides=5, subsurf=0)
+	# glowing embers caught in the fur: small lumps half sunk into the body (they glow, and blaze on the wind-up)
+	for i in range(16):
+		t = R.uniform(0.05, 0.8)
+		y, wdt, hgt, z = body_shape(t)
+		a = R.uniform(0.1, 0.9) * math.pi
+		p = (math.cos(a) * wdt * 0.98, y, z + math.sin(a) * hgt * 0.98)
+		s = R.uniform(0.008, 0.014)
+		ck.blob(p, (s, s, s * 0.8), ember, seed=40 + i, subsurf=0, jitter=0.2, detail=1)
+
+	# ---- the head: a fuzzy round face, big glowing eyes, brow tufts, two hooked mouth claws
+	head = Vector((0, -0.335, BODY_Z + 0.01))
+	ck.blob(tuple(head), (0.095, 0.085, 0.085), fur, seed=7, subsurf=1, jitter=0.06, detail=2)
+	for i in range(30):  # face fluff, pointing out and back
+		a, b = R.uniform(0, 2 * math.pi), R.uniform(-0.2, 0.9)
+		out = Vector((math.cos(a) * math.cos(b), -math.sin(b) * 0.6 - 0.2, math.sin(a) * math.cos(b))).normalized()
+		root = head + Vector((out.x * 0.085, out.y * 0.075, out.z * 0.075))
+		if root.y < head.y - 0.06 and abs(root.z - head.z - 0.015) < 0.04:
+			continue  # (keep the eyes clear)
+		tip = root + out * 0.04 + Vector((0, 0.035, 0))
+		ck.limb(f"face{i}", [root, tip], 0.015, 0.002, fur, sides=5, subsurf=0)
+	for sx in (-1, 1):
+		ck.blob((sx * 0.052, -0.405, BODY_Z + 0.03), (0.034, 0.028, 0.032), eye, seed=20 + sx, subsurf=1, jitter=0.03, detail=2)
+		brow = [Vector((sx * 0.022, -0.41, BODY_Z + 0.068)), Vector((sx * 0.06, -0.405, BODY_Z + 0.074)), Vector((sx * 0.092, -0.38, BODY_Z + 0.062))]
+		ck.limb(f"brow{sx}", brow, 0.014, 0.008, fur, sides=6, subsurf=0)
+		# the mouth claws: two hooks under the face curling in (the dive pose's bite)
+		pts = ck.bezier((sx * 0.025, -0.4, BODY_Z - 0.045), (sx * 0.04, -0.47, BODY_Z - 0.085), (sx * 0.008, -0.49, BODY_Z - 0.135), n=6)
+		ck.limb(f"mouthclaw{sx}", pts, 0.013, 0.002, claw_m, sides=6, subsurf=0)
+
+	# ---- the feathery antennae: a curved stalk with barbs either side, longest in the middle (a leaf shape)
+	for sx in (-1, 1):
+		stalk = ck.bezier((sx * 0.03, -0.39, BODY_Z + 0.07), (sx * 0.08, -0.47, BODY_Z + 0.25), (sx * 0.2, -0.43, BODY_Z + 0.36), n=14)
+		ck.limb(f"antenna{sx}", stalk, 0.009, 0.004, rust, sides=6, subsurf=0)
+		for k in range(1, 13):
+			p = stalk[k]
+			d = (stalk[k + 1] - stalk[k - 1]).normalized()
+			side = d.cross(Vector((0, -1, 0.15))).normalized()  # across the stalk, in the leaf's plane
+			ln = 0.06 * math.sin(math.pi * (k / 13) ** 0.8) + 0.012
+			for sgn in (-1, 1):
+				q = p + side * sgn * ln + d * ln * 0.45
+				ck.limb(f"barb{sx}_{k}_{sgn}", [p, p.lerp(q, 0.5) + d * 0.005, q], 0.0045, 0.0012, rust, sides=4, subsurf=0)
+
+	# ---- six legs tucked under the chest, hanging back in flight; a dark hooked claw at each foot
+	for sx in (-1, 1):
+		for j, y in enumerate((-0.2, -0.13, -0.06)):
+			hip = Vector((sx * 0.06, y, BODY_Z - 0.08))
+			knee = Vector((sx * 0.15, y + 0.02, BODY_Z - 0.15))
+			foot = Vector((sx * 0.12, y + 0.1 + 0.02 * j, BODY_Z - 0.22))
+			ck.limb(f"thigh{sx}{j}", [hip, hip.lerp(knee, 0.5) + Vector((0, 0, 0.01)), knee], 0.02, 0.016, rust, sides=6, knobs=(2,), subsurf=0)
+			ck.limb(f"shin{sx}{j}", [knee, knee.lerp(foot, 0.5), foot], 0.016, 0.01, rust, sides=6, subsurf=0)
+			c = ck.bezier(foot, foot + Vector((0, 0.025, -0.03)), foot + Vector((-sx * 0.01, 0.0, -0.06)), n=5)
+			ck.limb(f"footclaw{sx}{j}", c, 0.009, 0.0015, claw_m, sides=5, subsurf=0)
+
+
+# ---------------------------------------------------------------- wings
+# Right wing outlines in (out from the middle, front-back), drawn after the sheet's front view; the left is mirrored.
+FORE = [(0.09, -0.17), (0.22, -0.23), (0.4, -0.27), (0.58, -0.28), (0.72, -0.24), (0.78, -0.17), (0.77, -0.09),
+	(0.7, -0.02), (0.6, 0.03), (0.47, 0.06), (0.33, 0.06), (0.2, 0.03), (0.1, -0.03)]
+HIND = [(0.09, -0.04), (0.22, 0.0), (0.38, 0.05), (0.52, 0.12), (0.58, 0.21), (0.55, 0.3), (0.46, 0.37), (0.34, 0.4),
+	(0.22, 0.37), (0.13, 0.29), (0.09, 0.17), (0.08, 0.06)]
+FORE_SPOT, HIND_SPOT = ((0.53, -0.12), 0.075), ((0.34, 0.23), 0.06)
+
+
+def wing_z(x, z0):
+	return z0 + 0.09 * max(0.0, x - 0.09)  # the wings tilt up a little toward the tips (like the sheet's front view)
+
+
+def dense(outline, scallop):
+	"""Add points between the outline's corners; the outer and back edges get small scallops (a moth's soft edge)."""
+	out = []
+	n = len(outline)
+	for i in range(n):
+		a, b = Vector(outline[i]), Vector(outline[(i + 1) % n])
+		for k in range(3):
+			t = k / 3
+			p = a.lerp(b, t)
+			if k == 1 and scallop and p.x > 0.3:
+				c = sum((Vector(q) for q in outline), Vector((0, 0))) / n
+				p = p + (c - p).normalized() * 0.012  # a little dip between scallops
+			out.append(p)
+	return out
+
+
+def wing_uv(o, sx):
+	"""Flat mapping over the whole wing: u = out from the body (0..0.8 m), v = front to back."""
+	uv = o.data.uv_layers.new(name="UV")
+	for loop in o.data.loops:
+		co = o.data.vertices[loop.vertex_index].co
+		uv.data[loop.index].uv = (abs(co.x) / 0.82, (co.y + 0.32) / 0.75)
+	return o
+
+
+def one_wing(name, sx, outline, z0, spot, skin, ember, core, rust):
+	pts3 = [Vector((sx * p.x, p.y, wing_z(p.x, z0))) for p in dense(outline, True)]
+	c2 = sum((Vector(q) for q in outline), Vector((0, 0))) / len(outline)
+	o = ck.membrane(name, pts3, skin, thick=0.012, center=(sx * c2.x, c2.y, wing_z(c2.x, z0)))
+	wing_uv(o, sx)
+	# the eye-spot: a glowing orange ring (a flat lump thicker than the skin: it passes through, glowing on both
+	# faces) and a dark middle that sticks out further still
+	(cx, cy), r = spot
+	p = (sx * cx, cy, wing_z(cx, z0))
+	ck.blob(p, (r, r * 0.9, 0.011), ember, seed=60 + int(cy * 100), subsurf=1, jitter=0.05, detail=2)
+	ck.blob(p, (r * 0.45, r * 0.4, 0.015), core, seed=70 + int(cy * 100), subsurf=1, jitter=0.08, detail=2)
+	# a few dark veins from the shoulder out across the wing (round, thicker than the skin)
+	base = Vector(outline[0]).lerp(Vector(outline[-1]), 0.5)
+	for k, q in enumerate(outline[2:-2:2]):
+		tip = base.lerp(Vector(q), 0.9)
+		pts = []
+		for i in range(6):
+			t = i / 5
+			xy = base.lerp(tip, t) + Vector((0, 0.02 * math.sin(t * math.pi)))
+			pts.append(Vector((sx * xy.x, xy.y, wing_z(xy.x, z0))))
+		ck.limb(f"{name}_vein{k}", pts, 0.0085, 0.0065, rust, sides=6, subsurf=0)
+
+
+def build_wings(skin, ember, core, rust):
+	for sx, side in ((-1, "l"), (1, "r")):
+		with ck.part(f"wing_{side}", (sx * 0.09, -0.1, WING_Z)):
+			one_wing(f"fore_{side}", sx, FORE, WING_Z, FORE_SPOT, skin, ember, core, rust)
+			one_wing(f"hind_{side}", sx, HIND, WING_Z - 0.025, HIND_SPOT, skin, ember, core, rust)
+			# the wing root: a fuzzy shoulder lump joining both wings to the body (no gap where they meet)
+			ck.blob((sx * 0.085, -0.09, WING_Z - 0.012), (0.04, 0.09, 0.035), bpy.data.materials["soot_fur"], seed=80 + sx,
+				subsurf=1, jitter=0.1, detail=2)
+
+
+def build(out, preview=None):
+	ck.reset()
+	fur = fur_material()
+	skin = wing_material()
+	ember = ck.color("glow_ember", tuple(_lin((1.0, 0.36, 0.05))), rough=0.5, glow=1.1)
+	core = plain("spot_core", (0.16, 0.05, 0.03), rough=0.6)
+	rust = plain("moth_rust", (0.46, 0.24, 0.13))
+	claw_m = plain("moth_claw", (0.2, 0.1, 0.07), rough=0.45)
+	eye = ck.eye_mat(tuple(_lin((1.0, 0.45, 0.1))))
+	build_body(fur, rust, ember, eye, claw_m)
+	build_wings(skin, ember, core, rust)
+	ck.save(out, preview)
+
+
+if __name__ == "__main__":
+	args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+	out = args[0] if args else str(Path(__file__).resolve().parents[3] / "assets" / "models" / "monsters" / (MODELS[0] + ".glb"))
+	build(out, args[1] if len(args) > 1 else None)

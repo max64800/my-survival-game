@@ -342,6 +342,10 @@ func die_visual(statue := -1) -> void:
 		Statue.from_rig(self, model, statue, rig)
 		queue_free.call_deferred()
 		return
+	if data.get("ash_burst", false) and is_inside_tree():
+		Fx.ash_burst(get_parent(), global_position + Vector3.UP * 0.6 * _size, _size)  # F1305: the Soot Moth bursts into ash and embers
+		queue_free.call_deferred()
+		return
 	if data.get("ragdoll", true):  # (every creature, owner Nov 18)
 		# It goes limp and falls apart into physics pieces, pushed away from the player (Ragdoll, owner Nov 18).
 		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -1932,6 +1936,10 @@ func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null, aga
 		get_tree().create_timer(seconds).timeout.connect(_land_sound.bind(atk.land_sound))
 	if atk.get("dive", false):
 		_trail_left = seconds + 0.5  # a streak of air behind it while it dives through you and climbs away (F460)
+		if data.get("dive_blaze", false):  # F1305: the Soot Moth folds its wings back and its spots blaze until it's through
+			_blazing = seconds + 0.3
+			model.set_meta("dive_fold", true)
+			MonsterModel.set_angry(model, true)
 	if atk.get("lunge", false) and data.get("straight_charge", false):
 		_charging = seconds + 0.6
 		_charge_len = seconds
@@ -2404,7 +2412,13 @@ static func move_sound(k: String) -> Array:
 
 
 ## Only looks and sounds: charge dust, wing beats, the jolt when hit.
+var _blazing := 0.0  ## F1305: seconds left of the Soot Moth's dive look (wings folded back, spots blazing)
 func _creature_fx(delta: float) -> void:
+	if _blazing > 0.0:
+		_blazing -= delta
+		if _blazing <= 0.0:
+			model.set_meta("dive_fold", false)
+			MonsterModel.set_angry(model, false)
 	if _charging > 0.0:
 		_charging -= delta
 		_dust_t -= delta

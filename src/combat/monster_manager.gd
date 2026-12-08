@@ -3155,7 +3155,7 @@ func _ev_spawn(uid: int, kind: String, pos: Vector3, leader: bool, pack: int, va
 ## F881 (owner, Nov 25: bats and Rock Snails died with a dwarf's death cry): their own last sounds.
 ## Owner, Nov 25: "fix the enemy dying, it doesn't match anyone": every other creature too (tools/art/make_death_sounds.py).
 const DEATH_SOUNDS := {"cave_bat": "bat_death", "rock_snail": "snail_death", "rock_beetle": "beetle_death",
-	"great_rock_beetle": "beetle_death", "cave_spider": "spider_death"}
+	"great_rock_beetle": "beetle_death", "cave_spider": "spider_death", "soot_moth": "moth_death"}
 
 
 ## The ghosts blow apart into mist; the skeleton miners (they rise from the floor) fall into a heap of bones.
@@ -3181,7 +3181,7 @@ static func hurt_sound(kind: String) -> String:
 
 ## F854 (owner, Nov 25: "the mace makes a sword sound"): blunt weapons land with a dull knock and crunch.
 ## Creatures that bite, claw or ram you with their own body (no weapon in hand).
-const BEASTS := ["cave_bat", "rock_beetle", "great_rock_beetle", "cave_spider", "rock_snail"]
+const BEASTS := ["cave_bat", "rock_beetle", "great_rock_beetle", "cave_spider", "rock_snail", "soot_moth"]
 
 
 ## The sound when a creature's blow lands on YOU. F925 (owner, Nov 27: "getting hit by a bat sounds like a 'ding'"):
@@ -3191,7 +3191,7 @@ const BEASTS := ["cave_bat", "rock_beetle", "great_rock_beetle", "cave_spider", 
 ## F1160 (owner, Dec 5: "getting hit by bats has no good hit sound"): the bat's dive lands with a wing slap, a soft body
 ## hit and a short squeak (tools/art/make_bat_hit.py), on top of the "oof".
 static func you_hit_sound(kind: String, damage: float) -> String:
-	if kind == "cave_bat":
+	if kind == "cave_bat" or kind == "soot_moth":  # (the Soot Moth's dive lands the same way: a wing slap through you)
 		return "bat_hit"
 	if kind in BEASTS:
 		return ""

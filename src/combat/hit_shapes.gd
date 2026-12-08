@@ -203,7 +203,7 @@ func _build_monster(model: Node3D, kind: String, data: Dictionary) -> void:
 			var head := [_named(root, "peek"), _named(root, "soft_stalk_l"), _named(root, "soft_stalk_r")]
 			mesh_box(body, head, 0.08, "bite", false)
 			spit_ball(body, head, front)
-		"cave_bat":
+		"cave_bat", "soot_moth":
 			var body := _named(root, "body")
 			hurt_box(body, [body], 0.03)
 			mesh_box(body, [root], 0.03, "body", false)  # it flies through you: the whole bat, wings too

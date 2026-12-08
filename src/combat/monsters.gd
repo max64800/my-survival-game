@@ -49,6 +49,19 @@ static var LIST := {
 		# climbs away on the other side; no stopping. The tell is worked out from how far it has to fly (Monster._start_dive).
 		attacks = [{name = "Dive Through", warn_sound = "bat_screech", tell = 0.6, damage = 6, type = "pierce", reach = 1.2, parry = "any", dive = true}],
 		drops = [["wing_leather", 1, 1.0], ["wing_leather", 1, 0.3], ["bat_fang", 1, 0.75], ["bat_meat", 1, 0.8]]},  # (fang 0.4 -> 0.75: F964, owner Nov 28 "too hard to get")
+	# The Soot Moth (F1305, owner Dec 8): a dwarf-sized moth of the last dungeons (Ember Deep first). It flutters round
+	# you at a distance like a bat, then warns before it dives: its wings fold back, its glowing spots blaze
+	# (dive_blaze: Monster.show_tell) and it gives its own rising flutter. Its touch sets you on fire at once (burn
+	# 100 = Ailments.FULL: the burn meter fills in one hit). Killed, it bursts into a cloud of ash and embers
+	# (ash_burst: Monster.die_visual); no stone body, its loot falls loose. Pack members take turns to dive (DIVE_GAP).
+	"soot_moth": {name = "Soot Moth", dungeon_only = true, no_variant = true, turns_in_place = true, turn_speed = 3.0, weaves = true,
+		ragdoll = false, loose_loot = true, ash_burst = true, size = 1.0, hp = 26, armor = 0, stun = 35, slash = 1.0, blunt = 1.0, pierce = 1.25,
+		fire = -0.5, frost = 0.5, poison = 0.0, walk = 2.6, run = 5.5, pack = [2, 3], xp = 9,
+		color = Color(0.3, 0.27, 0.26), shape = "soot_moth", plain_crest = true, flap_sound = "moth_flap", flies = true, swoops = true,
+		hit_and_run = true, retreat = 7.0, recover = 1.8, dive_blaze = true,
+		attacks = [{name = "Ember Dive", warn_sound = "moth_warn", tell = 0.9, damage = 5, type = "fire", reach = 1.2, parry = "any", dive = true,
+			buildup = {burn = 100.0}}],
+		drops = [["coal", 1, 0.6]]},
 	# statue_hits: pickaxe hits to break its stone statue (default 2; owner, Nov 21, F586: bats 1, every other creature 2,
 	# bosses 5).
 	# ragdoll: on death it goes limp and falls apart into physics pieces (Ragdoll; the beetle first, owner Nov 18).

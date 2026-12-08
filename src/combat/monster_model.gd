@@ -242,6 +242,10 @@ static func variant_count(kind: String) -> int:
 	return _variants[kind]
 
 
+## Creatures that fly: they hover and bob in the air (animate). F1305: the Soot Moth too.
+const FLYERS := ["cave_bat", "soot_moth"]
+
+
 ## Hand-built creatures (tools/asset_forge/creature_kit.py) name their moving parts:
 ## leg* walk, wing_l / wing_r flap, soft* pull into the shell, material "eye*" flashes.
 ## Each part turns around its own hinge (hip, shoulder, shell mouth).
@@ -370,7 +374,7 @@ static func _tag_forged(holder: Node3D, forged: Node3D, shape: String) -> void:
 			low = minf(low, (mi.get_aabb().position.y + mi.position.y) * sc)
 		holder.set_meta("upright", 0.0 if low == INF else low)
 	holder.set_meta("forged_root", forged)
-	holder.set_meta("flyer", shape == "cave_bat")
+	holder.set_meta("flyer", shape in FLYERS)
 	holder.set_meta("rest_y", 0.0)
 
 ## Finds the parts that move: legs (thin tubes near the ground), wings (thin flat boxes on
@@ -391,7 +395,7 @@ static func _tag_parts(root: Node3D, shape: String) -> void:
 			legs.append([mi, mi.rotation, phase])
 	root.set_meta("legs", legs)
 	root.set_meta("wings", wings)
-	root.set_meta("flyer", shape == "cave_bat")
+	root.set_meta("flyer", shape in FLYERS)
 	root.set_meta("rest_y", root.position.y)
 
 
@@ -472,6 +476,10 @@ static func animate(model: Node3D, speed: float, size: float, clock: float) -> v
 		mi.visible = not (roosting and not folds.is_empty())
 		if roosting:
 			mi.rotation = wing[1] + Vector3(0, 0, -1.25 * wing[2])  # folded around the body
+		elif model.get_meta("dive_fold", false):
+			# F1305: the Soot Moth's dive warning: its wings swept back along its body and a little up, quivering
+			mi.rotation = wing[1] + Vector3(0, 0.95 * wing[2], 0.35 * wing[2] + sin(clock * 30.0) * 0.06)
+			mi.scale = Vector3.ONE
 		else:
 			var beat := sin(clock * 9.0)
 			mi.rotation = wing[1] + Vector3(0, 0, beat * 0.6 * wing[2])

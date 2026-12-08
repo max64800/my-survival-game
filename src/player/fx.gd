@@ -206,6 +206,61 @@ static func _chunk_mat(color: Color, glowing: bool) -> Material:
 	return _chunk_mats[key]
 
 
+## F1305 (owner, Dec 8): a Soot Moth killed bursts into a cloud of ash with embers in it. A big grey cloud that
+## spreads and hangs, a quick orange flash, and glowing sparks that drift up slowly, flicker and wink out.
+static func ash_burst(parent: Node, pos: Vector3, size := 1.0) -> void:
+	dust(parent, pos, Color(0.34, 0.32, 0.31), 14, 0.9 * size, Vector3(0.35, 0.25, 0.35) * size)  # the ash cloud
+	dust(parent, pos + Vector3.UP * 0.2, Color(0.2, 0.19, 0.19), 6, 0.6 * size, Vector3(0.2, 0.15, 0.2) * size)  # darker soot in the middle
+	var e := CPUParticles3D.new()
+	e.one_shot = true
+	e.emitting = false
+	e.amount = 26
+	e.lifetime = 1.8
+	e.explosiveness = 0.85
+	e.randomness = 0.6
+	e.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	e.emission_sphere_radius = 0.3 * size
+	e.direction = Vector3.UP
+	e.spread = 90.0
+	e.initial_velocity_min = 0.6
+	e.initial_velocity_max = 2.4
+	e.gravity = Vector3(0, 0.6, 0)  # embers rise on the hot air
+	e.damping_min = 1.2
+	e.damping_max = 2.4
+	e.scale_amount_min = 0.5
+	e.scale_amount_max = 1.2
+	var fade := Gradient.new()  # bright yellow-orange, then deep red, then out
+	fade.set_color(0, Color(1.0, 0.75, 0.3, 1.0))
+	fade.add_point(0.5, Color(1.0, 0.4, 0.08, 0.9))
+	fade.set_color(fade.get_point_count() - 1, Color(0.6, 0.1, 0.02, 0.0))
+	e.color_ramp = fade
+	var q := QuadMesh.new()
+	q.size = Vector2(0.05, 0.05)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = _dust()
+	q.material = m
+	e.mesh = q
+	e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(e)
+	e.global_position = pos
+	e.emitting = true
+	e.finished.connect(e.queue_free)
+	var light := OmniLight3D.new()  # the flash as it goes up in sparks
+	light.light_color = Color(1.0, 0.5, 0.15)
+	light.light_energy = 2.5
+	light.omni_range = 4.0
+	parent.add_child(light)
+	light.global_position = pos
+	var t := light.create_tween()
+	t.tween_property(light, "light_energy", 0.0, 0.6).set_ease(Tween.EASE_OUT)
+	t.tween_callback(light.queue_free)
+
+
 ## A soft round blob for dust (made once in code: bright middle, see-through edge).
 static func _dust() -> Texture2D:
 	if _dust_tex == null:

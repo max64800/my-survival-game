@@ -112,7 +112,7 @@ def prop(model, x, y, z, yaw=0.0, scale=1.0, role="decor", label="", tilt=0.0, *
 # (The Slag Throwers, the Forge Guards and the Foreman wear the miners' bodies for now: their looks are step 3.)
 CREATURE_MODEL = {"lost_miner": "creatures/lost_miner_frost.glb", "tunnel_rat": "creatures/tunnel_rat_soot.glb",
 	"slag_thrower": "creatures/slag_thrower.glb", "forge_guard": "creatures/forge_guard.glb",
-	"forge_foreman": "creatures/forge_foreman.glb"}
+	"forge_foreman": "creatures/forge_foreman.glb", "soot_moth": "monsters/soot_moth_v0.glb"}
 for n in (1, 2, 3, 4):  # the King's Guards (F985): the game dresses them itself (KingsGuard); the plan's stand-in model
 	CREATURE_MODEL["kings_guard_%d" % n] = "creatures/foreman.glb"
 
@@ -400,6 +400,10 @@ def cell_floor_level(fy):
 for x, z, yaw in [(34.0, 64.0, 30.0), (42.0, 62.0, 200.0), (38.6, 69.0, 150.0)]:
 	creature("tunnel_rat", x, z, yaw)
 chest("chest_small", 31.0, 61.0, 90.0, "Ash Hall chest")
+# F1305 (owner, Dec 8): three Soot Moths flutter high under the Ash Hall's 6 m ceiling (they start 3 m up) and take
+# turns diving at you; one touch sets you on fire.
+for x, z, yaw in [(37.0, 65.5, 0.0), (40.5, 67.5, 120.0), (34.5, 68.0, 240.0)]:
+	creature("soot_moth", x, z, yaw, up=3.0)
 
 # 9 Coal Store: bear jaws in the coal dust; 10 the Coal Chute in its north wall (step in: 10 m down onto the coal).
 prop("dungeon/trap_bear_jaws.glb", 50.6, F - 0.01, 63.4, 40.0, role="trap", label="Bear jaws (a rusty glint in the coal dust)")
