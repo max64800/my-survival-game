@@ -33,6 +33,10 @@
 #   trap_push_wall_stone    the Brassgate Vault's push wall (F975 step 3): a Stonehold wall with one big ashlar block
 #                           set in a dark gap (the clue), 2 m deep into the rock. Parts "frame" and "block" (the same
 #                           opening as dungeon_pell.trap_push_wall, so the game slams it out the same way)
+#   trap_spear_wall_stone   Shield Hall's spear wall (F1221): a Stonehold wall, ten iron-ringed holes in the wooden spear
+#                           wall's two rows, a forged iron spear with a green point in each. Parts "frame" and "spears"
+#   trap_floor_spikes_stone Barracks Row's popping spike floor (F1221): 2 x 2 m of flagstones, 25 ringed spike holes.
+#                           Parts "floor" and "spikes" (MineTraps "spike_pop" pops them up again and again)
 import math
 import sys
 from pathlib import Path
@@ -525,6 +529,66 @@ def trap_push_wall_stone(w=2.0, h=2.0, d=0.3):
 	return {"frame": frame, "block": meshes() - b4}
 
 
+SPEAR_ROWS = (0.6, 1.1)                    # = dungeon_pell.SPEAR_ROWS: the game's spear rows (MineTraps.SPEAR_ROWS_AT)
+SPEAR_XS = (-0.6, -0.3, 0.0, 0.3, 0.6)     # = dungeon_pell.SPEAR_XS
+
+
+def trap_spear_wall_stone(w=2.0, h=2.0, d=0.3):
+	"""The stone twin of dungeon_pell.trap_spear_wall (F1221, owner Dec 8: "use the stone spike walls, not wooden"): a
+	Stonehold wall with ten holes drilled through its stones in the same two rows, an iron ring riveted round each,
+	a forged iron spear with a green-smeared point waiting in every hole (one point shows a little: the clue).
+	Parts "frame" and "spears" (the game slides them out 0.8 m along z)."""
+	hole_r, spear_r = 0.042, 0.022
+	before = set(bpy.data.objects)
+	S.courses(w, h, d)
+	made = [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
+	for o in made:
+		if o.get("role") is None:
+			o["role"] = "mortar"
+	holes = [(x, y) for y in SPEAR_ROWS for x in SPEAR_XS]
+	for o in made:   # drill every stone (and the dark sheet behind) a hole passes through: the spears slide in them
+		vs = [o.matrix_world @ v.co for v in o.data.vertices]
+		lo_x, hi_x = min(v.x for v in vs), max(v.x for v in vs)
+		lo_y, hi_y = min(v.z for v in vs), max(v.z for v in vs)
+		for hx, hy in holes:
+			if lo_x - hole_r < hx < hi_x + hole_r and lo_y - hole_r < hy < hi_y + hole_r:
+				bore_z(o, hx, hy, hole_r, depth=1.2)
+	front = d / 2 - E
+	for i, (hx, hy) in enumerate(holes):
+		kit.ring(hole_r + 0.012, 0.01, K.G((hx, hy, front)), iron(), rot=(90, 0, 0), seg=14)   # the iron ring round the hole
+		for a in (90 + 120 * k + 25 * (i % 3) for k in range(3)):   # three rivets holding it
+			kit.rivet(K.G((hx + 0.056 * math.cos(math.radians(a)), hy + 0.056 * math.sin(math.radians(a)), front + 0.011)), iron(), r=0.009)
+	# (no poison stains run down: as thin strips they looked like green sticks glued on, round 1)
+	frame = {o.name for o in bpy.data.objects if o.type == "MESH"}
+	# the spears: a dark forged iron shaft, a collar, a square-forged point smeared green (F1232: "these poison you")
+	b0 = meshes()
+	venom_m = kit.mat("poison", 0.0, rough=0.45, glow=0.35)
+	for i, (hx, hy) in enumerate(holes):
+		show = 0.06 if i == 3 else 0.0          # (one point shows a little: the clue)
+		tip = front - 0.025 + show
+		yy = hy - (hole_r - spear_r * 1.35 - 0.002)   # (its collar rests on the bottom of its hole: it slides along it)
+		kit.cylinder(spear_r, 0.82, K.G((hx, yy, tip - 0.2 - 0.41)), iron(), rot=(90, 0, 0), verts=8, bevel=0.003)
+		kit.cylinder(spear_r * 1.35, 0.035, K.G((hx, yy, tip - 0.2 + 0.012)), iron("a"), rot=(90, 0, 0), verts=8, bevel=0.004)
+		kit.cone(spear_r * 1.3, spear_r * 0.5, 0.09, K.G((hx, yy, tip - 0.2 + 0.03 + 0.045)), iron("a"), rot=(90, 0, 0), verts=4, bevel=0.002)
+		kit.cone(spear_r * 0.5, 0.002, 0.08, K.G((hx, yy, tip - 0.04)), venom_m, rot=(90, 0, 0), verts=4, bevel=0.0)
+	return {"frame": frame, "spears": meshes() - b0}
+
+
+def trap_floor_spikes_stone():
+	"""Barracks Row's popping spike floor (F1221, owner Dec 8: "some spikes that come up from the floor too"): one 2 x 2 m
+	square of the spike floor's flagstones, 25 iron-ringed holes, an iron spike in each (built up: the game hides them
+	MineTraps.SPIKE_DEPTH down and pops them up over and over). Parts "floor" and "spikes"."""
+	holes = [(x, z) for x in (-0.8, -0.4, 0.0, 0.4, 0.8) for z in (-0.8, -0.4, 0.0, 0.4, 0.8)]
+	f0 = meshes()
+	spike_floor_stone(0.0, holes)
+	floor = meshes() - f0
+	before = meshes()
+	for hx, hz in holes:   # the same spikes as trap_chest_spikes_stone (tip 0.6 m above the floor when up)
+		kit.cylinder(SPIKE_HOLE - 0.003, 0.3, K.G((hx, 0.1, hz)), iron(), verts=10, bevel=0.003)
+		kit.cone(SPIKE_HOLE - 0.003, 0.003, 0.62, K.G((hx, 0.25 + 0.31 - 0.002, hz)), iron("a"), verts=10, bevel=0.0)
+	return {"floor": floor, "spikes": meshes() - before}
+
+
 def save(name, groups=None):
 	"""Apply modifiers, join each group into one named part (or everything into "model"), export .glb."""
 	objs = [o for o in bpy.data.objects if o.type == "MESH"]
@@ -573,7 +637,8 @@ BUILDS = {"entrance_stone": entrance_stone, "gate_iron": gate_iron, "lever_iron"
 	"wall_cracked_stone": wall_cracked_stone, "trap_chest_spikes_stone": trap_chest_spikes_stone,
 	"floor_loose_flagstone": floor_loose_flagstone, "recipe_stand_stone": recipe_stand_stone,
 	"trap_tripwire_wall_stone": trap_tripwire_wall_stone, "tripwire_iron": tripwire_iron,
-	"trap_crossbow_wall_stone": trap_crossbow_wall_stone, "trap_push_wall_stone": trap_push_wall_stone}
+	"trap_crossbow_wall_stone": trap_crossbow_wall_stone, "trap_push_wall_stone": trap_push_wall_stone,
+	"trap_spear_wall_stone": trap_spear_wall_stone, "trap_floor_spikes_stone": trap_floor_spikes_stone}
 
 if __name__ == "__main__":
 	for name, fn in BUILDS.items():

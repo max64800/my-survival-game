@@ -48,6 +48,9 @@ extends Node
 ##   chest_spikes  the vault's spike floor: stand on it a moment (to open the chest) and the spikes slam up. Shoot the
 ##                 chest (or the floor) first: they slam up harmlessly and stay down.
 ##                 Brassgate's treasury chests (prop on_open): the spikes fire when you open the chest instead.
+##   spike_pop     Shield Hall's Barracks Row floor (F1221): its spikes rattle up a finger, then slam up and sink back,
+##                 over and over (every computer off the same clock; a floor's "phase" sets when). Up, they stab whoever
+##                 (and whatever) stands on it. Wait for them to sink, then cross.
 
 const CART_WAIT := 0.6        ## seconds of cracking and rattling after the wedge snaps, before the cart moves
 const CART_ACCEL := 4.0       ## m/s² down the lane (it reaches about 9 m/s at the foot)
@@ -117,6 +120,14 @@ const LIFT_DRUM_AXIS := Vector3(0.0, 2.45, 0.0)
 const SPIKE_STAND := 0.35     ## seconds on the spike floor before it fires
 const SPIKE_DEPTH := 0.62     ## the spikes wait this far down
 const SPIKE_DAMAGE := 30.0
+## F1221: Barracks Row's popping spike floor (spike_pop): one round every SPIKE_POP_CYCLE s.
+const SPIKE_POP_CYCLE := 3.0
+const SPIKE_POP_WARN := 0.6   ## seconds the tips rattle up a little first (the warning: step back!)
+const SPIKE_POP_PEEK := 0.2   ## how far up they rattle (of SPIKE_DEPTH: about 12 cm)
+const SPIKE_POP_UP := 0.1     ## seconds to slam up
+const SPIKE_POP_HOLD := 0.6   ## seconds they stay up
+const SPIKE_POP_DOWN := 0.5   ## seconds to sink back (then the floor is safe: the time to cross)
+const SPIKE_POP_DAMAGE := 22.0
 ## Everything that swings on a chain from its pivot (the Hammerfall Works, F984, adds the anvil and the pendulum blade;
 ## models: tools/asset_forge/builds/dungeon_forge_traps.py). A prop's "phase" (seconds) staggers a row of them.
 ## "half": a wide blade (it hits anywhere along its width, this far either side of its middle) instead of a ball.
@@ -274,8 +285,10 @@ static func kind_of(p: Dictionary) -> String:
 			return "dart_wall"
 		"dungeon/trap_chest_spikes.glb", "dungeon/trap_chest_spikes_stone.glb":
 			return "chest_spikes"
-		"dungeon/trap_spear_wall.glb", "dungeon/trap_spear_wall_long.glb":
+		"dungeon/trap_spear_wall.glb", "dungeon/trap_spear_wall_long.glb", "dungeon/trap_spear_wall_stone.glb":
 			return "spears"
+		"dungeon/trap_floor_spikes_stone.glb":
+			return "spike_pop"
 		"dungeon/trap_push_wall.glb", "dungeon/trap_push_wall_stone.glb", "dungeon/trap_push_wall_brick.glb":
 			return "push"
 		"dungeon/trap_press.glb":
@@ -297,7 +310,7 @@ static func kind_of(p: Dictionary) -> String:
 
 ## Kinds whose body melee hits do nothing to (the tripwire can be cut; bolts are handled in on_hit).
 const NO_MELEE := ["lamp", "cart", "wedge", "swing", "dart_wall", "chest_spikes", "slide", "flail", "brazier", "drop_bridge",
-	"topple", "press", "drop_deck", "ash_fold"]
+	"topple", "press", "drop_deck", "ash_fold", "spike_pop"]
 ## Mossprop Workings' rope slide (owner, Nov 21: "a way to get down that rope back to the first level"), in the
 ## model's own metres: where you grab the rope at the top post, and where you let go before the bottom post.
 const SLIDE_GRAB := Vector3(0, 1.85, 0.55)
@@ -495,6 +508,11 @@ func setup(id: int) -> void:
 			if th.spikes:
 				th.spike_rest = (th.spikes as Node3D).transform
 				(th.spikes as Node3D).position.y -= SPIKE_DEPTH
+		"spike_pop":
+			th.spikes = inst.find_child("spikes", true, false)
+			if th.spikes:
+				th.spike_rest = (th.spikes as Node3D).transform
+				(th.spikes as Node3D).position.y -= SPIKE_DEPTH
 
 
 ## A spent trap as it stays (on loading a world, or a friend joining): the cart at the stopper, the jaws shut, the
@@ -547,7 +565,7 @@ func show_spent(id: int) -> bool:
 
 # ================================================================== everyone, every frame
 
-const MOVERS := ["cart", "swing", "flail", "lamp", "spears", "push", "press", "lift", "drop_deck", "ash_fold"]  ## the kinds step() moves
+const MOVERS := ["cart", "swing", "flail", "lamp", "spears", "push", "press", "lift", "drop_deck", "ash_fold", "spike_pop"]  ## the kinds step() moves
 var _ids: Array = []
 var _ids_of := -1
 
@@ -577,6 +595,8 @@ func step(delta: float) -> void:
 					_light(th, false)
 			"spears":
 				_move_spears(id, th, now, auth)
+			"spike_pop":
+				_pop_spikes(id, th, now, auth)
 			"push":
 				_move_push(id, th, auth)
 			"press":
@@ -1866,6 +1886,77 @@ func _move_spears(id: int, th: Dictionary, now: float, auth: GameAuthority) -> v
 
 
 ## Everyone: a sleeping spear wall wakes (the host saw someone come near) and stabs on from then, for good.
+## How far up a popping spike floor's spikes are (0 down, 1 up) at `t` seconds into its round (F1221): a little
+## rattle up first (SPIKE_POP_PEEK), then the slam.
+static func spike_pop_out(t: float) -> float:
+	t = fposmod(t, SPIKE_POP_CYCLE)
+	if t < SPIKE_POP_WARN:
+		return SPIKE_POP_PEEK * minf(1.0, t / 0.15)
+	t -= SPIKE_POP_WARN
+	if t < SPIKE_POP_UP:
+		return lerpf(SPIKE_POP_PEEK, 1.0, t / SPIKE_POP_UP)
+	t -= SPIKE_POP_UP
+	if t < SPIKE_POP_HOLD:
+		return 1.0
+	t -= SPIKE_POP_HOLD
+	if t < SPIKE_POP_DOWN:
+		return 1.0 - t / SPIKE_POP_DOWN
+	return 0.0
+
+
+## Is `p` (feet) on a popping spike floor (its 2 x 2 m square)?
+static func on_pop_floor(th: Dictionary, p: Vector3) -> bool:
+	var q := (th.xform as Transform3D).affine_inverse() * p
+	return absf(q.x) < 0.95 and absf(q.z) < 0.95 and q.y > -0.3 and q.y < 0.9
+
+
+## Everyone: the spikes rattle, slam up and sink (the same clock everywhere); the host stabs whoever stands on them,
+## creatures too (F1217: "I still want the enemies to get poisoned"; ghosts float over).
+func _pop_spikes(id: int, th: Dictionary, now: float, auth: GameAuthority) -> void:
+	var t := now - float(th.prop.get("phase", 0.0))
+	var out := spike_pop_out(t)
+	var sp := th.get("spikes") as Node3D
+	if sp:
+		var rest: Transform3D = th.spike_rest
+		sp.position = rest.origin + Vector3.DOWN * SPIKE_DEPTH * (1.0 - out)
+	var was := float(th.get("out", 0.0))
+	th.out = out
+	if auth and ((was <= 0.0 and out > 0.0) or (was < 0.5 and out >= 0.5)):  # the rattle, then the clank (only near you)
+		var me := auth.get_player(auth.local_peer_id())
+		if me and me.node and me.node.global_position.distance_to(th.centre) < 14.0:
+			if out >= 0.5:
+				Sfx.play("shell_clank", th.centre, 2.0, 0.85)
+			else:
+				Sfx.play("clink", th.centre, -2.0, 0.6)
+	if auth == null or not auth.is_host() or out < 0.5:
+		return
+	var stab := int(floor(t / SPIKE_POP_CYCLE))
+	for pid in auth.players:
+		var node: Node3D = auth.players[pid].node
+		var key := "%d:%d" % [id, pid]
+		if node == null or int(_spear_hit.get(key, -1)) == stab or not on_pop_floor(th, node.global_position):
+			continue
+		_spear_hit[key] = stab
+		print("MINE: player %d stabbed by a spike floor" % pid)
+		auth.hurt(pid, SPIKE_POP_DAMAGE, {poison = DART_POISON})  # (every spike poisons: one stack, F1009)
+		auth.tell(pid, "Spikes shoot up out of the floor!")
+	var mm := auth.monsters
+	if mm == null:
+		return
+	for m in mm.monsters.values():
+		var mon := m as Monster
+		if mon == null or not mon.is_alive() or mon.data.get("ghost", false):
+			continue
+		var key := "%d:m%d" % [id, mon.get_instance_id()]
+		if int(_spear_hit.get(key, -1)) == stab or not on_pop_floor(th, mon.global_position):
+			continue
+		_spear_hit[key] = stab
+		mon.add_buildup("poison", DART_POISON)
+		mon.hp -= SPIKE_POP_DAMAGE
+		if mon.hp <= 0.0:
+			mm._kill(mon, 0)
+
+
 @rpc("authority", "call_local", "reliable")
 func _ev_spears_wake(id: int, at: float) -> void:
 	var th: Dictionary = db.things.get(id, {})

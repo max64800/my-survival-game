@@ -136,6 +136,10 @@ TRAP_RNG = random.Random(812)
 PIT = SP["practice_spikes"]
 FAKE_FLOOR = {(6, 28, 1), (8, 32, 1)} | {(x, z, 2) for x in range(int(PIT[1]), int(PIT[3]), 2)
 	for z in range(int(PIT[2]), int(PIT[4]), 2)}
+# F1221 (owner, Dec 8: "some spikes that come up from the floor too"): the two Barracks Row cells with no spear walls
+# (by the Bunk Room door) are spike floors that pop up again and again (MineTraps "spike_pop", 3 s a round; phase =
+# seconds into it). Half a round apart: while one is up the other is down.
+POP_FLOOR = {(28, 30, 1): 0.0, (30, 30, 1): 1.5}
 holes = set()   # the cells whose ceiling fell in
 for key, g in cells.items():
 	if key in NO_PIECES:
@@ -150,6 +154,9 @@ for key, g in cells.items():
 	elif key in FAKE_FLOOR:
 		prop("dungeon/floor_loose_flagstone.glb", cx, fy, cz, TRAP_RNG.choice([0, 90, 180, 270]), role="trap",
 			label="Fake floor (it gives way: spikes below)")
+	elif key in POP_FLOOR:
+		prop("dungeon/trap_floor_spikes_stone.glb", cx, fy, cz, 0.0, role="trap",
+			label="Spike holes in the floor (they rattle first)", phase=POP_FLOOR[key])
 	elif key in SPECIAL_FLOOR:
 		prop("dungeon/%s.glb" % SPECIAL_FLOOR[key], cx, fy, cz, 0.0, role="secret", label="Loose stone")
 	else:
@@ -220,7 +227,7 @@ def wall_piece(x, y, z, rot, yaw, top_row):
 # in a guard slot. The spear walls: below.
 DART = {("drill_cellar", "w", 46, 13.0)}
 # F1221 (owner, Dec 8: "1 wide, a lot more spikes"): Barracks Row is 2 m narrow, a spear wall on every stretch of both
-# sides. Across from each other they stab out of step, and down the row each pair is a little later: walk in the gaps.
+# sides (the stone spear wall: owner, "not wooden"). Across from each other they stab out of step, and down the row each pair is a little later: walk in the gaps.
 # (phase = seconds into MineTraps.SPEAR_CYCLE, 2.6 s: the south wall half a cycle after the north one.)
 SPEARS = {}
 for _i, (_a, _s) in enumerate(((35.0, 34), (33.0, 32), (27.0, 32), (25.0, 32))):
@@ -241,7 +248,7 @@ for g, side, line, along, rot, key in rock_edges:
 		if r == 0 and (g, side, line, along) in DART:
 			prop("dungeon/trap_crossbow_wall_stone.glb", x, y, z, yaw, role="trap", label="A guard slot (something glints inside)")
 		elif r == 0 and (g, side, line, along) in SPEARS:
-			prop("dungeon/trap_spear_wall.glb", x, y, z, yaw, role="trap", label="Rows of holes (a rusty tip shows)",
+			prop("dungeon/trap_spear_wall_stone.glb", x, y, z, yaw, role="trap", label="Rows of ringed holes (a green tip shows)",
 				phase=SPEARS[(g, side, line, along)])
 		else:
 			wall_piece(x, y, z, rot, yaw, r == rows - 1 and rows >= 2)

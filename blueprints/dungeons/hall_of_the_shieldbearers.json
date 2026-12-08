@@ -2997,27 +2997,7 @@
 "mat":"cut_stone",
 "pos":[
 29.0,
-0.0,
-31.0
-],
-"rot":0
-},
-{
-"id":"floor",
-"mat":"cut_stone",
-"pos":[
-29.0,
 4.0,
-31.0
-],
-"rot":0
-},
-{
-"id":"floor",
-"mat":"cut_stone",
-"pos":[
-31.0,
-0.0,
 31.0
 ],
 "rot":0
@@ -19104,6 +19084,32 @@
 "label":"Loose stone"
 },
 {
+"model":"dungeon/trap_floor_spikes_stone.glb",
+"pos":[
+29.0,
+0.0,
+31.0
+],
+"yaw":0.0,
+"scale":1.0,
+"role":"trap",
+"label":"Spike holes in the floor (they rattle first)",
+"phase":0.0
+},
+{
+"model":"dungeon/trap_floor_spikes_stone.glb",
+"pos":[
+31.0,
+0.0,
+31.0
+],
+"yaw":0.0,
+"scale":1.0,
+"role":"trap",
+"label":"Spike holes in the floor (they rattle first)",
+"phase":1.5
+},
+{
 "model":"dungeon/floor_loose_flagstone.glb",
 "pos":[
 7.0,
@@ -19284,7 +19290,7 @@
 "label":""
 },
 {
-"model":"dungeon/trap_spear_wall.glb",
+"model":"dungeon/trap_spear_wall_stone.glb",
 "pos":[
 24.0,
 0.0,
@@ -19293,11 +19299,11 @@
 "yaw":90.0,
 "scale":1.0,
 "role":"trap",
-"label":"Rows of holes (a rusty tip shows)",
+"label":"Rows of ringed holes (a green tip shows)",
 "phase":1.6
 },
 {
-"model":"dungeon/trap_spear_wall.glb",
+"model":"dungeon/trap_spear_wall_stone.glb",
 "pos":[
 25.0,
 0.0,
@@ -19306,11 +19312,11 @@
 "yaw":0.0,
 "scale":1.0,
 "role":"trap",
-"label":"Rows of holes (a rusty tip shows)",
+"label":"Rows of ringed holes (a green tip shows)",
 "phase":1.2
 },
 {
-"model":"dungeon/trap_spear_wall.glb",
+"model":"dungeon/trap_spear_wall_stone.glb",
 "pos":[
 25.0,
 0.0,
@@ -19319,11 +19325,11 @@
 "yaw":180.0,
 "scale":1.0,
 "role":"trap",
-"label":"Rows of holes (a rusty tip shows)",
+"label":"Rows of ringed holes (a green tip shows)",
 "phase":2.5
 },
 {
-"model":"dungeon/trap_spear_wall.glb",
+"model":"dungeon/trap_spear_wall_stone.glb",
 "pos":[
 27.0,
 0.0,
@@ -19332,11 +19338,11 @@
 "yaw":0.0,
 "scale":1.0,
 "role":"trap",
-"label":"Rows of holes (a rusty tip shows)",
+"label":"Rows of ringed holes (a green tip shows)",
 "phase":0.8
 },
 {
-"model":"dungeon/trap_spear_wall.glb",
+"model":"dungeon/trap_spear_wall_stone.glb",
 "pos":[
 27.0,
 0.0,
@@ -19345,11 +19351,11 @@
 "yaw":180.0,
 "scale":1.0,
 "role":"trap",
-"label":"Rows of holes (a rusty tip shows)",
+"label":"Rows of ringed holes (a green tip shows)",
 "phase":2.1
 },
 {
-"model":"dungeon/trap_spear_wall.glb",
+"model":"dungeon/trap_spear_wall_stone.glb",
 "pos":[
 33.0,
 0.0,
@@ -19358,11 +19364,11 @@
 "yaw":0.0,
 "scale":1.0,
 "role":"trap",
-"label":"Rows of holes (a rusty tip shows)",
+"label":"Rows of ringed holes (a green tip shows)",
 "phase":0.4
 },
 {
-"model":"dungeon/trap_spear_wall.glb",
+"model":"dungeon/trap_spear_wall_stone.glb",
 "pos":[
 33.0,
 0.0,
@@ -19371,11 +19377,11 @@
 "yaw":180.0,
 "scale":1.0,
 "role":"trap",
-"label":"Rows of holes (a rusty tip shows)",
+"label":"Rows of ringed holes (a green tip shows)",
 "phase":1.7
 },
 {
-"model":"dungeon/trap_spear_wall.glb",
+"model":"dungeon/trap_spear_wall_stone.glb",
 "pos":[
 35.0,
 0.0,
@@ -19384,11 +19390,11 @@
 "yaw":0.0,
 "scale":1.0,
 "role":"trap",
-"label":"Rows of holes (a rusty tip shows)",
+"label":"Rows of ringed holes (a green tip shows)",
 "phase":0.0
 },
 {
-"model":"dungeon/trap_spear_wall.glb",
+"model":"dungeon/trap_spear_wall_stone.glb",
 "pos":[
 35.0,
 0.0,
@@ -19397,7 +19403,7 @@
 "yaw":180.0,
 "scale":1.0,
 "role":"trap",
-"label":"Rows of holes (a rusty tip shows)",
+"label":"Rows of ringed holes (a green tip shows)",
 "phase":1.3
 },
 {

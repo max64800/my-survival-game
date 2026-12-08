@@ -48,6 +48,7 @@ const BOXES := {
 	"dungeon/gate_iron.glb": [[Vector3(0, 0.75, 0.05), Vector3(1.5, 1.5, 0.14)]],
 	"dungeon/lever_iron.glb": [[Vector3(0, 1.05, 0.1), Vector3(0.4, 0.75, 0.22)]],
 	"dungeon/trap_chest_spikes_stone.glb": [[Vector3(0, 0.125, 0), Vector3(2, 0.25, 4)]],
+	"dungeon/trap_floor_spikes_stone.glb": [[Vector3(0, 0.125, 0), Vector3(2, 0.25, 2)]],  # (Barracks Row, F1221)
 	"dungeon/entrance_stone.glb": [[Vector3(-1.22, 1.25, 0.02), Vector3(0.68, 2.5, 0.6)], [Vector3(1.22, 1.25, 0.02), Vector3(0.68, 2.5, 0.6)],
 		[Vector3(0, 2.73, 0.02), Vector3(3.2, 0.5, 0.6)]],
 	"build/wall_narrow__plank_root.glb": [[Vector3(0, 1, 0), Vector3(1, 2, 0.26)]],
@@ -124,6 +125,7 @@ const BOXES := {
 	# just its two posts (the shaft under its arms stays open). The lift platform has its own moving body.
 	"dungeon/trap_spear_wall.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],
 	"dungeon/trap_spear_wall_long.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],  # (Orrin, F1048)
+	"dungeon/trap_spear_wall_stone.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],  # (Shield Hall, F1221)
 	"dungeon/recipe_stand.glb": [[Vector3(0, 0.48, 0), Vector3(0.7, 0.97, 0.62)]],
 	"dungeon/recipe_stand_stone.glb": [[Vector3(0, 0.48, 0), Vector3(0.62, 0.97, 0.5)]],  # (Hald's, F856)
 	"dungeon/trap_push_wall.glb": [[Vector3(0, 1, 0), Vector3(2, 2, 0.29)]],

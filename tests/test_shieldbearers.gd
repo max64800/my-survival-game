@@ -135,7 +135,9 @@ func test_the_way_out_gate_and_lever() -> void:
 func test_the_reused_traps() -> void:
 	var props: Array = DungeonBuild.load_plan(ID).props
 	var count := func(model: String) -> int: return props.filter(func(p): return String(p.model) == model).size()
-	check_eq(count.call("dungeon/trap_spear_wall.glb"), 9, "nine spear walls down narrow Barracks Row (F1221)")
+	check_eq(count.call("dungeon/trap_spear_wall_stone.glb"), 9, "nine stone spear walls down narrow Barracks Row (F1221)")
+	check_eq(count.call("dungeon/trap_spear_wall.glb"), 0, "no wooden spear walls (F1221: stone ones)")
+	check_eq(count.call("dungeon/trap_floor_spikes_stone.glb"), 2, "two popping spike floors in Barracks Row (F1221)")
 	check_eq(count.call("dungeon/trap_bear_jaws.glb"), 3, "three bear jaws (Training Yard)")
 	check_eq(count.call("dungeon/tripwire_iron.glb"), 1, "one tripwire (Drill Cellar)")
 	check_eq(count.call("dungeon/trap_crossbow_wall_stone.glb"), 1, "its crossbow in a guard slot")
@@ -143,6 +145,19 @@ func test_the_reused_traps() -> void:
 	check_eq(count.call("dungeon/trap_chest_spikes_stone.glb"), 1, "the spike-hole chest behind the boulder")
 	check_eq(count.call("dungeon/wall_cracked_stone.glb"), 1, "the cracked wall to the Deserter's Stash")
 	check_eq(count.call("dungeon/floor_loose_flagstone.glb"), 7, "6 fake slabs + the Kitchens' loose stone")
+
+
+## F1221: the stone spear walls stab like the wooden ones; the spike floors rattle, slam up, sink, again and again.
+func test_barracks_row_stone_spears_and_popping_spikes() -> void:
+	check_eq(MineTraps.kind_of({model = "dungeon/trap_spear_wall_stone.glb"}), "spears", "the stone spear wall stabs")
+	check_eq(MineTraps.kind_of({model = "dungeon/trap_floor_spikes_stone.glb"}), "spike_pop", "the spike floor pops")
+	check(MineTraps.spike_pop_out(0.3) > 0.1 and MineTraps.spike_pop_out(0.3) < 0.3, "first the tips rattle up a little")
+	check_eq(MineTraps.spike_pop_out(0.8), 1.0, "then they slam all the way up")
+	check_eq(MineTraps.spike_pop_out(2.5), 0.0, "then they sink and the floor is safe")
+	check_eq(MineTraps.spike_pop_out(3.8), 1.0, "and again, every round")
+	var th := {xform = Transform3D(Basis(), Vector3(29, 0, 31))}
+	check(MineTraps.on_pop_floor(th, Vector3(29.5, 0.25, 30.4)), "standing on the plate: stabbed")
+	check(not MineTraps.on_pop_floor(th, Vector3(31.2, 0.25, 31)), "on the next cell: not")
 
 
 func _rig() -> Dictionary:
