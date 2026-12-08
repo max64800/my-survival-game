@@ -51,6 +51,10 @@ func _setup() -> void:
 			break
 		await tree.physics_frame
 	await tree.physics_frame
+	# F1234: stand him on the floor (the spawn point hangs in the air, and "jumped over the ring" is measured from the
+	# floor under him).
+	var p := player.global_position
+	player.global_position = world.maker.find_floor(p.x, p.z, p.y + 1.0)
 
 
 func _teardown() -> void:
