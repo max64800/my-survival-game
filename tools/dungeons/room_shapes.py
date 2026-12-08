@@ -84,6 +84,15 @@ SPECS = {
 		("hidden_smithy", (8, 74, 16, 82), ("ne", "se"), (), False, 0),
 		("anvil_shrine", (56, 50, 64, 58), ("ne", "se"), (), False, -20),
 	],
+	# The Hammerfall Works (edit the JSON only: never rebuild it with make_hammerfall.py; each room names its floor):
+	# a round Gearmaster's Loft up on the gear level, the Toolroom's and the Yard's far ends half round, round towers
+	# in the Press Hall's north corners. (The Toolroom can't be fully round: its wall rack is wider than the curved walls.)
+	"the_hammerfall_works": [
+		("gearmasters_loft", (32, 10, 44, 22), ("nw", "ne", "se", "sw"), (), False, 10),
+		("toolroom", (70, 72, 78, 80), ("nw", "ne"), (), False, 0),
+		("yard", (52, 70, 68, 82), ("se", "sw"), (), False, 0),
+		("press_hall", (52, 18, 68, 32), (), ("nw", "ne"), False, 0),
+	],
 }
 
 
