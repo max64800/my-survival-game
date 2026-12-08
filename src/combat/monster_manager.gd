@@ -2194,6 +2194,10 @@ func pour_info(m: Monster) -> Dictionary:
 				var t: Transform3D = th.xform
 				var fwd := t.basis.z * Vector3(1, 0, 1)
 				out = {chain = t.origin, spot = t.origin + fwd.normalized() * 1.2, room = DungeonMap.space_at(m.dungeon, t.origin + Vector3.UP + fwd.normalized() * 1.2)}
+				for k in ["spout", "pot"]:  # (F1253: where the metal spills out and wells up, in the plan's numbers)
+					var v: Variant = th.prop.get(k)
+					if v is Array and (v as Array).size() == 3:
+						out[k] = DungeonMap.to_world(m.dungeon, Vector3(float(v[0]), float(v[1]), float(v[2])))
 				break
 	m.set_meta("pour_info", out)
 	return out
@@ -2223,7 +2227,7 @@ func molten_pour(uid: int, seconds: float, dmg: float, buildup: Dictionary, daze
 	var room := String(at.get("room", ""))
 	if room == "":
 		room = DungeonMap.space_at(d, m.global_position + Vector3.UP) if not d.is_empty() else ""
-	_pour_fx(m, d, room, seconds, at.get("chain", m.global_position))
+	_pour_fx(m, d, room, seconds, at.get("chain", m.global_position), at.get("spout", Vector3.ZERO), at.get("pot", Vector3.ZERO))
 	if auth.is_host():
 		if daze > 0.0:
 			m.stun.value = 0.0
@@ -2258,7 +2262,7 @@ func pour_burn_once(d: Dictionary, room: String, dmg: float, buildup: Dictionary
 
 ## Only looks: clanks and a hiss at the chain, then glowing metal spreads over the room's floor from the furnace,
 ## glows, and cools dark.
-func _pour_fx(m: Monster, d: Dictionary, room: String, seconds: float, chain: Vector3) -> void:
+func _pour_fx(m: Monster, d: Dictionary, room: String, seconds: float, chain: Vector3, spout := Vector3.ZERO, pot := Vector3.ZERO) -> void:
 	Sfx.play("shell_clank", chain, 4.0, 0.6)
 	Sfx.play("beetle_hiss", chain, 4.0, 0.7)
 	Sfx.play("beetle_rumble", chain, 0.0, 0.8)
@@ -2306,10 +2310,43 @@ func _pour_fx(m: Monster, d: Dictionary, room: String, seconds: float, chain: Ve
 	# the stream: from the chain's height down to the floor, at the chain
 	var foot := Vector3(local_chain.x + 1.3, 0.0, local_chain.z - from_back * 0.4)  # (beside the chain, off the boss)
 	var top_y := maxf(1.5, local_chain.y + 0.6)
+	var thin := 1.0
+	if spout != Vector3.ZERO and not d.is_empty():
+		# F1253 (owner, Dec 8: "it pours from nowhere"): the metal spills over the furnace's front rim, a short wide
+		# tongue down to the floor, while the fire pot behind it brims with glowing metal.
+		var ls := (d.inv as Basis) * (spout - o)
+		foot = Vector3(ls.x, 0.0, ls.z)
+		top_y = maxf(0.3, ls.y)
+		thin = 0.5
+	if pot != Vector3.ZERO and not d.is_empty():
+		var pool := MeshInstance3D.new()
+		var pp := PlaneMesh.new()
+		pp.size = Vector2(0.56, 0.52)
+		pool.mesh = pp
+		var pmat := Lava.fresh()
+		pmat.set_shader_parameter("heat", 1.0)
+		pmat.set_shader_parameter("bubble", 0.08)
+		pmat.set_shader_parameter("crust_size", 3.0)
+		pool.material_override = pmat
+		pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pool.position = (d.inv as Basis) * (pot - o)
+		pool.scale = Vector3(0.01, 1.0, 0.01)
+		node.add_child(pool)
+		var pt := pool.create_tween()
+		pt.tween_property(pool, "scale", Vector3.ONE, 0.2)  # (it wells up as the chain is hauled)
+		pt.tween_interval(maxf(0.1, seconds - 0.2))
+		pt.tween_property(pmat, "shader_parameter/heat", 0.0, POUR_COOL)
+		var pl := OmniLight3D.new()  # (the furnace's mouth glows)
+		pl.light_color = POUR_COLOR
+		pl.light_energy = 2.0
+		pl.omni_range = 3.0
+		pl.position = pool.position + Vector3.UP * 0.5
+		node.add_child(pl)
+		pt.parallel().tween_property(pl, "light_energy", 0.0, POUR_COOL)
 	var stream := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.32
-	cm.bottom_radius = 0.5
+	cm.top_radius = 0.32 * thin
+	cm.bottom_radius = 0.5 * thin
 	cm.height = top_y
 	cm.radial_segments = 14
 	cm.rings = 10

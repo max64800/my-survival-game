@@ -577,9 +577,11 @@ for x, z, yaw in [(62.8, 70.0, 90.0), (73.2, 70.0, 270.0)]:  # (F1070: in the op
 # raised brick blocks (1 m high: jump up) stand round the room: on a block you are safe (MonsterManager.pour_catches).
 prop("decor/ef_forge_hearth.glb", 68.0, H, 77.0, 180.0, role="decor", label="The great furnace")
 prop("decor/ef_chimney_hood.glb", 68.0, H + 0.88, 77.0, 180.0, role="decor")   # (step 4: its copper hood on top)
-prop("dungeon/chain_hanging.glb", 68.0, H + 3.0, 75.6, 180.0, role="trap", label="The furnace's pour chain", pour_chain=True)
-for k in range(1, 5):
-	prop("dungeon/chain_hanging.glb", 68.0, H + 3.0 + 1.5 * k, 75.6, 180.0)
+# F1253 (owner, Dec 8: "the lava pours from nowhere, and a chain goes up for no reason"): the chain now hangs from the
+# hood's hook rail (no chain up to the ceiling), and the metal wells up in the furnace's fire pot (`pot`) and spills
+# over its front rim (`spout`) onto the floor (MonsterManager._pour_fx).
+prop("dungeon/chain_hanging.glb", 67.55, H + 2.08, 76.25, 180.0, role="trap", label="The furnace's pour chain", pour_chain=True,
+	spout=[68.0, H + 0.75, 76.44], pot=[68.0, H + 0.76, 77.0])
 lights.append([68.0, D + 2.0, 76.0])
 POUR_BLOCKS = [(64.0, 66.5), (72.0, 66.5), (64.0, 73.5), (72.0, 73.5)]
 for x, z in POUR_BLOCKS:
