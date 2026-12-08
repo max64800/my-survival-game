@@ -57,6 +57,8 @@ static func find(model: Node3D) -> CreatureRig:
 		return GhostRig.make(model)  # (a dungeon ghost: the dwarf's skeleton and moves, Ghost)
 	if model.has_meta("kings_guard_model"):
 		return KingsGuardRig.make(model)  # (a King's Guard, F985: his own moves on the dwarf's skeleton)
+	if model.has_meta("chain_warden_model"):
+		return ChainWardenRig.make_warden(model)  # (the Chain Warden, F1305: a dwarf body, his chain and hook)
 	if model.has_meta("iron_king_model"):
 		return IronKingRig.make(model)  # (the Iron King, F988: his F981 moves, played from the host's orders)
 	var forged: Node3D = model.get_meta("forged_root", null)

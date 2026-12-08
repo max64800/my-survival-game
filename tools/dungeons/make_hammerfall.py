@@ -124,6 +124,7 @@ CREATURE_MODEL = {"lost_miner": "creatures/lost_miner_frost.glb", "tunnel_rat": 
 	"master_of_works": "creatures/master_of_works.glb"}
 for n in (1, 2, 3, 4):  # the King's Guards (F985): the game dresses them itself (KingsGuard); the plan's stand-in model
 	CREATURE_MODEL["kings_guard_%d" % n] = "creatures/foreman.glb"
+CREATURE_MODEL["chain_warden"] = "creatures/foreman.glb"  # (F1305: the game dresses him itself, ChainWarden)
 
 
 def creature(kind, x, z, yaw=0.0, floor=0.0, wake=None, up=0.25, near=None, keeps_room=False):
@@ -499,7 +500,9 @@ for x, z, yaw in ((50.6, 53.6, 135.0), (65.2, 54.2, 225.0)):
 # round gate to the Press Hall (gate: x 58-62 on the north wall), facing into the hall, off the way through.
 # F1270 (owner, Dec 8: "the enemies all got stuck in the doorway because the big guy with the top hat blocked them"):
 # they keep to this hall, so they never squeeze into the round gate after you.
-creature("kings_guard_1", 55.4, 35.2, 0.0, keeps_room=True)
+# F1305 (owner, Dec 8): the Chain Warden takes the west one's place, the first of his kind (he whips his chain round
+# and throws his hook; he replaces the King's Guards over time).
+creature("chain_warden", 55.4, 35.2, 0.0, keeps_room=True)
 creature("kings_guard_4", 64.6, 35.2, 0.0, keeps_room=True)
 
 # 20 Press Hall: the great press (F984 step 3, owner Nov 30: "only way across", "bait it"). A wrecked brick wall cuts

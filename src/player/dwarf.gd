@@ -1235,6 +1235,11 @@ func shove(push: Vector3) -> void:
 	_shake = maxf(_shake, 0.6)
 
 
+## Pulled along every step (the Chain Warden's hook, F1305): like a shove, without the camera shake.
+func drag(push: Vector3) -> void:
+	_shove = Vector3(push.x, 0.0, push.z)
+
+
 func knock_down() -> void:
 	fight.knock_down()
 

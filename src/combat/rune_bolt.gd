@@ -19,6 +19,10 @@ extends Node3D
 ## glowing (assets/models/dungeon/gear_bolt.glb). look = "roller": a big upright gear that rolls along the floor
 ## (gear_roller.glb, ROLL_HIGH up at its middle, following the floor): it hits a dwarf whose feet it rolls over, so
 ## jumping clears it.
+##
+## look = "hook" (the Chain Warden's Hook Throw, F1305): nothing of its own to see; the Warden's chain (WardenChain.fly)
+## follows it, so his own hook flies at you with the chain paying out behind it. It hits like any bolt; a dwarf it
+## hooks is dragged in (MonsterManager.ask_hook).
 
 const COLOR := Color(0.7, 0.85, 1.0)  ## (the thrower's colour is used when it has one)
 const RANGE := 20.0  ## it flies this far, then fades
@@ -37,7 +41,7 @@ var mgr: Node  ## the MonsterManager that judges a hit on this computer's dwarf
 var hit: Dictionary = {}
 var vel := Vector3.ZERO
 var color := COLOR
-var look := "rune"  ## "rune", "slag", "gear" or "roller" (set before setup / _build)
+var look := "rune"  ## "rune", "slag", "gear", "roller" or "hook" (set before setup / _build)
 var gravity := 0.0  ## m/s² down (a slag lump's arc)
 var chase: Node3D  ## the dwarf it bends toward (homing > 0)
 var homing := 0.0  ## degrees a second it can turn toward `chase` (owner, Dec 1, F1018: walking gets hit, running gets away)
@@ -64,6 +68,10 @@ func _build() -> void:
 		_rune = _slag_lump()
 	elif GEAR_MODELS.has(look):
 		_rune = _gear()
+	elif look == "hook":
+		_rune = Node3D.new()  # (the Warden's own hook on his chain flies with it)
+		add_child(_rune)
+		return
 	else:
 		_rune = _quad(SIZE, Breadcrumbs._glyph_tex(randi() % Breadcrumbs.GLYPHS.size(), false), 3.0)
 	add_child(_rune)
@@ -201,12 +209,15 @@ func step(delta: float) -> bool:
 		var pulse := 1.0 + sin(_left * 30.0) * 0.12
 		_rune.scale = Vector3(pulse, pulse, pulse)
 	_spark_t -= delta
-	if _spark_t <= 0.0 and is_inside_tree():
+	if _spark_t <= 0.0 and is_inside_tree() and look != "hook":
 		_spark_t = SPARK_EVERY
 		_spark(from)
 	if _left <= 0.0:
 		_done = true
-		_burst(to)
+		if look == "hook":
+			queue_free()  # (out of chain: it just falls back, no clang in thin air)
+		else:
+			_burst(to)
 		return false
 	return true
 
@@ -251,7 +262,7 @@ static func _roll_touches(dwarf: Node3D, a: Vector3, b: Vector3) -> bool:
 
 ## It shatters: a puff of pale sparks, the crystal ring, then it's gone.
 func _burst(at: Vector3) -> void:
-	if is_inside_tree() and GEAR_MODELS.has(look):  # (a clang and a spray of sparks)
+	if is_inside_tree() and (GEAR_MODELS.has(look) or look == "hook"):  # (a clang and a spray of sparks)
 		Fx.burst(get_parent(), at, color, 12, 3.0)
 		Sfx.play("shell_clank", at, -2.0, 1.2 if look == "gear" else 0.8)
 	elif is_inside_tree() and look == "slag":  # (a splash of glowing drops, a thud and a hiss)

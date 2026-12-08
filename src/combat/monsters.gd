@@ -337,6 +337,24 @@ static var LIST := {
 		drops = [["keeper_heartstone", 1, 1.0], ["gold_coin", 12, 1.0]],
 		attacks = []},
 	# Sergeant Halfhelm (owner, Nov 28, F977): the Hall of the Shieldbearers' boss, a shield-bash skeleton sergeant.
+	# The Chain Warden (F1305, owner Dec 8): an undead dwarf forge overseer with a hook on a long chain (ChainWarden,
+	# looks ChainWardenRig, chain WardenChain), for the last dungeons, slowly taking the King's Guards' place. Slim:
+	# fewer hit points and less armour than a guard, but he hits from far. Every attack has a clear wind-up (the chain
+	# whirls and whirrs over his head, the hook glows, his body turns away):
+	#   Chain Sweep / Backsweep: a wide whip round him at waist height, right to left / left to right (anim cw_sweep_r /
+	#     cw_sweep_l). Duck under it (crouch: duck = true) or roll through it.
+	#   Hook Throw: from afar he throws the hook at you (a bolt, look "hook", only as far as his chain: hook_reach).
+	#     Hooked: he drags you to him (MonsterManager.ask_hook: about 1.6 s, a roll breaks free) and waits a moment
+	#     after (no sure hit). Missed: he stumbles forward off balance, a blue glow: hit him now for more damage.
+	"chain_warden": {name = "Chain Warden", hp = 200, dungeon_only = true, sleeps = true, statue = true, no_variant = true, ragdoll = false,
+		size = 1.0, height = 1.45, armor = 12, stun = 150, slash = 1.1, blunt = 1.0, pierce = 0.9,
+		fire = 0.6, frost = 1.0, poison = 0.0, walk = 1.3, run = 3.0, pack = [1, 1], xp = 40,
+		color = Color(1.0, 0.45, 0.12), shape = "chain_warden", recover = 1.2,
+		drops = [["copper_scrap", 2, 1.0], ["copper_scrap", 1, 0.5]],
+		attacks = [{name = "Chain Sweep", anim = "cw_sweep_r", tell = 1.15, damage = 14, type = "blunt", reach = 2.8, parry = "any", duck = true, knock = 2.5, rest = 3.5},
+			{name = "Chain Backsweep", anim = "cw_sweep_l", tell = 1.15, damage = 14, type = "blunt", reach = 2.8, parry = "any", duck = true, knock = 2.5, rest = 3.5},
+			{name = "Hook Throw", anim = "cw_throw", tell = 1.2, damage = 10, type = "pierce", reach = 9.0, min_reach = 3.5, parry = "any", rest = 6.0,
+				bolt = 12.0, bolt_look = "hook", hook_reach = 9.5, homing = 20.0, knock = 0.0}]},
 	# For now he fights like the Vault Captain (shield in front, charge); his own bash and soldier look are step 2.
 	# He holds the Armoury Key (DungeonKeys.KEYS.key_armoury) to the Captain's Armoury.
 	"halfhelm": {name = "Sergeant Halfhelm", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 5, boss = true, keeps_room = true,

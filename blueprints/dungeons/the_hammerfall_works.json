@@ -52788,7 +52788,7 @@
 "floor":0.0
 },
 {
-"kind":"kings_guard_1",
+"kind":"chain_warden",
 "model":"creatures/foreman.glb",
 "pos":[
 55.4,

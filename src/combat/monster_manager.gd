@@ -90,6 +90,7 @@ func _physics_process(delta: float) -> void:
 		for m in monsters.values():
 			m.puppet_step(delta)
 	_judge_incoming()
+	_drag_step()
 	_clouds_step(delta)
 
 
@@ -1021,6 +1022,12 @@ func _hurt_monster(m: Monster, peer: int, dmg: int, stun_amount: float, eff := 0
 	var down_cut: float = m.data.get("down_cut", 0.0)
 	if down_cut > 0.0 and m.stun.is_stunned():
 		dmg = maxi(1, roundi(dmg * (1.0 - down_cut)))
+	# F1305: the Chain Warden off balance after a missed Hook Throw: the punish window (more damage and stun, and
+	# every hit there knocks him back with the finisher's push and freeze)
+	if float(m.get_meta("off_balance_until", -1.0)) > _clock:
+		dmg = roundi(dmg * OFF_BALANCE_DAMAGE)
+		stun_amount *= OFF_BALANCE_STUN
+		finisher = true
 	var hp_before := m.hp
 	m.hp -= dmg
 	if not m.raising.is_empty() and m.hp > 0.0:
@@ -1523,6 +1530,9 @@ func _judge_incoming() -> void:
 		var dwarf := me.node
 		var result := {result = "miss", damage = 0.0, stun = 0.0}
 		var near := touched if hit.has("sweep_from") else (m != null and _in_reach(m, dwarf, hit.reach))
+		if near and m and attack_named(m, String(hit.name)).get("duck", false) and dwarf.has_method("crouched") and dwarf.crouched():
+			near = false  # F1305: ducked under the Chain Warden's sweep
+			Sfx.play("swing_light", dwarf.global_position + Vector3.UP * 1.2, -2.0, 0.7)
 		if m and (hit.get("ranged", false) or (m.is_alive() and not m.stun.is_stunned() and near)):  # (a bolt already reached you)
 			if dwarf.has_method("is_invulnerable") and dwarf.is_invulnerable():
 				result = {result = "dodge", damage = 0.0, stun = 0.0}
@@ -1588,6 +1598,8 @@ func _judge_incoming() -> void:
 				if result.result == "parry" and dwarf.has_method("got_parry"):
 					dwarf.got_parry()
 		result.name = hit.name
+		if result.result == "hit" and m and String(attack_named(m, String(hit.name)).get("bolt_look", "")) == "hook":
+			ask_hook(hit.uid)  # F1305: the Chain Warden's hook caught us: the host lets him drag us in
 		match result.result:
 			"parry": _parry_feel(m, dwarf)
 			"block": Sfx.ui("block_thud", -4.0)  # a normal block: a dull thud (F870); a perfect parry rings
@@ -1640,16 +1652,141 @@ func throw_bolt(uid: int, target: int, speed: float, hit: Dictionary) -> RuneBol
 		b.homing = float(atk.get("homing", 0.0))
 		b.chase = tgt
 		b.setup(self, hit, from, v, m.bolt_color())
+		if look == "hook":
+			b._left = float(atk.get("hook_reach", HOOK_REACH)) / maxf(0.1, speed)  # (only as far as his chain goes)
 		m.get_parent().add_child(b)
 		b.global_position = from
 		if first == null:
 			first = b
 	if look == "slag":
 		m.tong_lump(false)  # (F1250: the lump left his tongs; it grows back at his next wind-up)
+	if look == "hook" and first != null:
+		var ch := warden_chain(m)
+		if ch:
+			ch.fly(first)  # (his chain pays out after it)
+		if auth.is_host():  # (no dwarf asks to be dragged in time: it missed, and he stumbles)
+			var n := int(m.get_meta("hook_throws", 0)) + 1
+			m.set_meta("hook_throws", n)
+			get_tree().create_timer(first._left + HOOK_GRACE, false, true).timeout.connect(_hook_missed.bind(uid, n))
 	return first
 
 
 const FAN_SPREAD := 15.0  ## degrees between the Gear Fan's gears
+
+
+# ================================================================== the Chain Warden's hook (F1305)
+# His Hook Throw (owner, Dec 8): a hook that catches you drags you to him for a moment; one that misses pulls him
+# off balance. Co-op: the hooked dwarf's own computer asks the host (ask_hook); the host says yes once per throw and
+# tells everyone (_ev_hook_drag: every computer shows the chain in your chest, yours pulls you in). No ask in time =
+# a miss: the host makes him stumble (_ev_stumble) and opens the punish window (_hurt_monster: off_balance_until).
+
+const HOOK_REACH := 9.0  ## m his chain reaches (a throw's hook_reach)
+const HOOK_GRACE := 0.5  ## s after the hook's flight the host still waits for a dwarf's "it hooked me"
+const HOOK_DRAG := 1.6  ## s at most you are dragged (owner: "about 2 s"; a roll breaks free sooner)
+const HOOK_PULL := 5.5  ## m/s it pulls you (a little faster than you walk: you can lean against it, not beat it)
+const HOOK_STOP := 1.7  ## m from him the pull stops (in front of him, not inside him)
+const HOOK_REST := 1.0  ## s he still waits after the drag before he may attack (no sure hit after a drag)
+const STUMBLE_TIME := 1.8  ## s he stumbles after a miss: the punish window
+const OFF_BALANCE_DAMAGE := 1.4  ## your hits on him while he stumbles
+const OFF_BALANCE_STUN := 2.0
+var _drag := {}  ## our own dwarf being dragged: {uid, until}
+
+
+## The Chain Warden's chain (his WardenChain), or null for any other creature.
+static func warden_chain(m: Monster) -> WardenChain:
+	if m == null or not is_instance_valid(m.model):
+		return null
+	for w in m.model.get_children():
+		if w is ChainWarden:
+			return (w as ChainWarden).chain
+	return null
+
+
+func ask_hook(uid: int) -> void:
+	if auth.is_host():
+		request_hook(uid, auth.local_peer_id())
+	else:
+		_rpc_hook.rpc_id(1, uid)
+
+
+@rpc("any_peer", "reliable")
+func _rpc_hook(uid: int) -> void:
+	if auth.is_host():
+		request_hook(uid, multiplayer.get_remote_sender_id())
+
+
+## Host: a dwarf says the hook caught him. Once per throw, only from a live Warden that is still standing.
+func request_hook(uid: int, peer: int) -> void:
+	var m: Monster = monsters.get(uid)
+	if m == null or not m.is_alive() or m.stun.is_stunned() or player_node(peer) == null:
+		return
+	var n := int(m.get_meta("hook_throws", 0))
+	if n <= int(m.get_meta("hook_caught", 0)):
+		return
+	m.set_meta("hook_caught", n)
+	m.state = Monster.State.RECOVER  # (he reels you in; no new attack until a moment after)
+	m._attack = {}
+	m._timer = HOOK_DRAG + HOOK_REST
+	_ev_hook_drag.rpc(uid, peer, HOOK_DRAG)
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_hook_drag(uid: int, peer: int, seconds: float) -> void:
+	var m: Monster = monsters.get(uid)
+	var who := player_node(peer)
+	if m == null or who == null:
+		return
+	var ch := warden_chain(m)
+	if ch:
+		ch.hooked(who, seconds)
+	Sfx.play("shell_clank", who.global_position + Vector3.UP, -2.0, 1.3)
+	if peer == auth.local_peer_id():
+		_drag = {uid = uid, until = _clock + seconds}
+
+
+## Our own dwarf, hooked: pulled toward the Warden until close, the time is up, or he rolls free.
+func _drag_step() -> void:
+	if _drag.is_empty():
+		return
+	var m: Monster = monsters.get(int(_drag.uid))
+	var me := auth.get_player(auth.local_peer_id())
+	var dwarf: Node3D = me.node if me != null and is_instance_valid(me.node) else null
+	var done := m == null or not m.is_alive() or dwarf == null or _clock > float(_drag.until)
+	if not done and dwarf.has_method("is_invulnerable") and dwarf.is_invulnerable():
+		done = true  # (a dodge roll tears the hook out)
+	var to := Vector3.ZERO
+	if not done:
+		to = (m.global_position - dwarf.global_position) * Vector3(1, 0, 1)
+		done = to.length() <= HOOK_STOP
+	if done:
+		_drag = {}
+		var ch := warden_chain(m)
+		if ch and ch.state == WardenChain.State.HOOKED:
+			ch.hang()
+		return
+	if dwarf.has_method("drag"):
+		dwarf.drag(to.normalized() * HOOK_PULL)
+
+
+## Host: a throw's time is up. Nobody was hooked: he stumbles forward off balance (everyone sees it).
+func _hook_missed(uid: int, n: int) -> void:
+	var m: Monster = monsters.get(uid)
+	if m == null or not m.is_alive() or m.stun.is_stunned() or int(m.get_meta("hook_caught", 0)) >= n:
+		return
+	if m.rig != null and m.rig.knocked_down:
+		return
+	m.state = Monster.State.RECOVER
+	m._attack = {}
+	m._timer = STUMBLE_TIME
+	m.set_meta("off_balance_until", _clock + STUMBLE_TIME)
+	_ev_stumble.rpc(uid, STUMBLE_TIME)
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_stumble(uid: int, seconds: float) -> void:
+	var m: Monster = monsters.get(uid)
+	if m and m.rig is ChainWardenRig:
+		(m.rig as ChainWardenRig).stumble(seconds)
 
 
 ## How many bolts this throw sends. `fan` is a number, or a list taken in turn (F1083: the Gearmaster throws 3, then 5,

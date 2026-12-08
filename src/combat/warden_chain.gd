@@ -1,0 +1,301 @@
+class_name WardenChain
+extends Node3D
+## The Chain Warden's chain and hook (F1305): a long chain of iron links held in his right hand
+## (tools/asset_forge/builds/chain_warden_hook.py: chain_warden_link.glb + chain_warden_hook.glb), in the style of the
+## crusher chains (owner loved them). Only looks: the blows themselves are judged by MonsterManager like any other.
+## Every computer drives its own copy from the same messages (ChainWardenRig.attack, MonsterManager.throw_bolt and
+## _ev_hook_drag), so everyone sees the same whirl, sweep, throw and drag.
+##
+## A small state machine of its own (an enum, not state nodes: five simple states, each only sets where the chain's end
+## goes; the Warden's brain stays the usual Monster):
+##   HANG    swings loose from his hand (a rope of points that falls and sways: verlet)
+##   WHIRL   the wind-up: the hook whirls round over his hand, faster and glowing hotter, with a whirring sound
+##   SWEEP   the blow: the hook sweeps a wide arc at waist height round him, right to left or left to right
+##   FLY     the throw: the hook flies after the thrown bolt (RuneBolt look "hook"), the chain paying out behind it
+##   HOOKED  it caught a dwarf: the hook sits in his chest while he is dragged in
+## When a state ends the chain reels back in to its hanging length.
+
+enum State { HANG, WHIRL, SWEEP, FLY, HOOKED }
+
+const LINK := "res://assets/models/monsters/chain_warden_link.glb"
+const HOOK := "res://assets/models/monsters/chain_warden_hook.glb"
+const POINTS := 18  ## the rope's points (the links are laid along it)
+const HANG_LEN := 1.0  ## m of chain hanging from his hand
+const SPACING := 0.052  ## m from one link's middle to the next (7 cm links, hooked through each other)
+const MAX_LINKS := 220  ## (11 m: more than his longest throw)
+const REEL := 14.0  ## m/s the chain reels back in after a sweep or a throw
+const WHIRL_R := 0.5  ## m, the whirl's circle round over his hand
+const WHIRL_UP := 0.4  ## m over his hand
+const WHIRL_SPIN := 13.0  ## rad/s the hook whirls round
+const SWEEP_R := 2.6  ## m from his middle: the sweep's reach
+const SWEEP_HIGH := 0.8  ## m over his feet: waist height (duck under it)
+const SWEEP_ARC := 80.0  ## degrees to each side of straight ahead
+const GLOW := Color(1.0, 0.42, 0.1)  ## the hook's heat in the wind-up
+const GRAVITY := 9.8
+
+var state := State.HANG
+var hand: Node3D  ## his right hand (DwarfRig.grip): the chain's start
+var warden: Node3D  ## his body (facing, height)
+var tip := Vector3.ZERO  ## where the hook is now (for tests)
+var turns := 0  ## whirrs so far (one each half turn: tests count them)
+var _pts := PackedVector3Array()
+var _old := PackedVector3Array()
+var _len := HANG_LEN  ## the chain's length now
+var _t := 0.0  ## s in this state
+var _for := 0.0  ## s this state lasts (0 = until told)
+var _side := 1.0  ## a sweep's way: 1 = his right to his left, -1 = left to right
+var _bolt: WeakRef
+var _target: WeakRef
+var _ang := 0.0
+var _glow := 0.0
+var _glow_color := GLOW
+var _mm: MultiMeshInstance3D
+var _hook: Node3D
+var _light: OmniLight3D
+var _overlay: StandardMaterial3D
+var _laid := false  ## laid out from where his hand really is (it moves into place after setup)
+
+
+func setup(grip: Node3D, body: Node3D) -> void:
+	hand = grip
+	warden = body
+	top_level = true  # (the rope's points are in the world)
+	_build()
+	_pts.resize(POINTS)
+	_old.resize(POINTS)
+	_lay_straight(_hand_at())
+	_laid = false  # (his hand isn't posed yet: laid again on the first frame)
+
+
+## The chain hanging still, straight down from `start` (at the start, and when he is moved far at once).
+func _lay_straight(start: Vector3) -> void:
+	_len = HANG_LEN
+	for i in POINTS:
+		_pts[i] = start + Vector3.DOWN * HANG_LEN * i / float(POINTS - 1)
+		_old[i] = _pts[i]
+	tip = _pts[POINTS - 1]
+	_laid = true
+
+
+func _build() -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _first_mesh(LINK)
+	mm.instance_count = MAX_LINKS
+	mm.visible_instance_count = 0
+	_mm = MultiMeshInstance3D.new()
+	_mm.name = "Links"
+	_mm.multimesh = mm
+	_mm.extra_cull_margin = 12.0  # (its links move every frame: never culled by an old box)
+	add_child(_mm)
+	var ps := load(HOOK) as PackedScene
+	_hook = ps.instantiate() as Node3D if ps != null else Node3D.new()
+	_hook.name = "Hook"
+	add_child(_hook)
+	_overlay = StandardMaterial3D.new()
+	_overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_overlay.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_overlay.albedo_color = Color(0, 0, 0, 0)
+	for mi: MeshInstance3D in _hook.find_children("*", "MeshInstance3D", true, false):
+		mi.material_overlay = _overlay
+	_light = OmniLight3D.new()
+	_light.light_color = GLOW
+	_light.light_energy = 0.0
+	_light.omni_range = 3.0
+	_light.shadow_enabled = false
+	_hook.add_child(_light)
+
+
+static func _first_mesh(path: String) -> Mesh:
+	var ps := load(path) as PackedScene
+	if ps == null:
+		return BoxMesh.new()
+	var n := ps.instantiate()
+	var found := n.find_children("*", "MeshInstance3D", true, false)
+	var mesh: Mesh = (found[0] as MeshInstance3D).mesh if not found.is_empty() else BoxMesh.new()
+	n.free()
+	return mesh
+
+
+# ------------------------------------------------------------------ orders (ChainWardenRig, MonsterManager)
+
+## The wind-up: the hook whirls over his hand for `seconds`, glowing hotter (`color`: ember for a blow).
+func whirl(seconds: float, color := GLOW) -> void:
+	_enter(State.WHIRL, seconds)
+	_glow_color = color
+
+
+## The blow: the hook sweeps round him at waist height over `seconds` (side 1: his right to his left).
+func sweep(side: float, seconds: float) -> void:
+	_enter(State.SWEEP, seconds)
+	_side = signf(side) if side != 0.0 else 1.0
+	_ang = 0.0
+
+
+## The throw: the hook follows the flying bolt until it is gone (hit, wall or out of reach).
+func fly(bolt: Node3D) -> void:
+	_enter(State.FLY, 0.0)
+	_bolt = weakref(bolt)
+
+
+## It caught `who`: the hook sits in his chest for `seconds` while he is dragged in.
+func hooked(who: Node3D, seconds: float) -> void:
+	_enter(State.HOOKED, seconds)
+	_target = weakref(who)
+
+
+## Back to hanging loose (the chain reels in).
+func hang() -> void:
+	_enter(State.HANG, 0.0)
+
+
+func _enter(s: State, seconds: float) -> void:
+	state = s
+	_t = 0.0
+	_for = seconds
+
+
+# ------------------------------------------------------------------ every frame
+
+func _process(delta: float) -> void:
+	if hand == null or not is_instance_valid(hand) or not hand.is_inside_tree():
+		return
+	delta = minf(delta, 0.05)
+	_t += delta
+	if _for > 0.0 and _t >= _for:
+		hang()
+	var start := _hand_at()
+	if not _laid or start.distance_to(_pts[0]) > 2.0:
+		_lay_straight(start)  # (his hand found its place, or he was put somewhere new)
+	var end_at: Variant = _driven_end(start, delta)
+	var want := HANG_LEN
+	if end_at != null:
+		want = maxf(HANG_LEN * 0.8, start.distance_to(end_at) * 1.02)
+		_len = want if want > _len else move_toward(_len, want, REEL * delta)
+	else:
+		_len = move_toward(_len, HANG_LEN, REEL * delta)
+	_rope(delta, start, end_at)
+	_glow = move_toward(_glow, 1.0 if state == State.WHIRL else 0.0, delta * (1.0 / maxf(0.2, _for) if state == State.WHIRL else 3.0))
+	var g := _glow * _glow
+	_overlay.albedo_color = Color(_glow_color.r, _glow_color.g, _glow_color.b, 0.9 * g)
+	_light.light_color = _glow_color
+	_light.light_energy = 2.2 * g
+	_lay_links()
+
+
+## Where the chain's end is held in this state, or null when it hangs free.
+func _driven_end(start: Vector3, delta: float) -> Variant:
+	match state:
+		State.WHIRL:
+			var spin := WHIRL_SPIN * clampf(0.45 + _t / maxf(0.2, _for), 0.45, 1.2)  # (it speeds up)
+			var before := floori(_ang / PI)
+			_ang += spin * delta
+			if floori(_ang / PI) != before:  # (a whirr each half turn)
+				turns += 1
+				Sfx.play("swing_light", start, -6.0, 0.75 + 0.5 * clampf(_t / maxf(0.2, _for), 0.0, 1.0))  # the whirr
+			return start + Vector3.UP * WHIRL_UP + Vector3(cos(_ang), 0.0, sin(_ang)) * WHIRL_R
+		State.SWEEP:
+			var k := clampf(_t / maxf(0.05, _for), 0.0, 1.0)
+			k = k * k * (3.0 - 2.0 * k)
+			var a := deg_to_rad(SWEEP_ARC) * lerpf(-_side, _side, k)  # (+ is his left)
+			var fwd := _forward()
+			var mid := warden.global_position if is_instance_valid(warden) else start
+			return mid + Vector3.UP * SWEEP_HIGH + fwd.rotated(Vector3.UP, a) * SWEEP_R
+		State.FLY:
+			var b: Node3D = _bolt.get_ref() as Node3D if _bolt != null else null
+			if b == null or not b.is_inside_tree() or b.get("_done") == true:
+				hang()
+				return null
+			return b.global_position
+		State.HOOKED:
+			var who: Node3D = _target.get_ref() as Node3D if _target != null else null
+			if who == null or not who.is_inside_tree():
+				hang()
+				return null
+			return who.global_position + Vector3.UP * 1.0
+	return null
+
+
+func _forward() -> Vector3:
+	var f := -warden.global_basis.z if is_instance_valid(warden) else Vector3.FORWARD
+	f.y = 0.0
+	return f.normalized() if f.length() > 0.01 else Vector3.FORWARD
+
+
+## The rope: every point falls and keeps its swing (verlet), then the points are pulled back to their spacing; the
+## first sits in his hand, the last on `end_at` when the chain is held there.
+func _rope(delta: float, start: Vector3, end_at: Variant) -> void:
+	var seg := _len / float(POINTS - 1)
+	var g := Vector3.DOWN * GRAVITY * delta * delta
+	for i in range(1, POINTS):
+		var p := _pts[i]
+		var v := (p - _old[i]) * 0.97
+		_old[i] = p
+		_pts[i] = p + v + g
+	for _k in 8:
+		_pts[0] = start
+		if end_at != null:
+			_pts[POINTS - 1] = end_at
+		for i in POINTS - 1:
+			var a := _pts[i]
+			var b := _pts[i + 1]
+			var d := b - a
+			var l := d.length()
+			if l < 0.0001:
+				continue
+			var fix := d * ((l - seg) / l)
+			var a_free := i > 0
+			var b_free := not (i + 1 == POINTS - 1 and end_at != null)
+			if a_free and b_free:
+				_pts[i] = a + fix * 0.5
+				_pts[i + 1] = b - fix * 0.5
+			elif b_free:
+				_pts[i + 1] = b - fix
+			elif a_free:
+				_pts[i] = a + fix
+	_pts[0] = start
+	if end_at != null:
+		_pts[POINTS - 1] = end_at
+	tip = _pts[POINTS - 1]
+
+
+## The links laid along the rope, SPACING apart, each turned a quarter round from the last (hooked through it), and
+## the hook on the end, hanging on along the last bit of chain.
+func _lay_links() -> void:
+	var mm := _mm.multimesh
+	var total := 0.0
+	for i in POINTS - 1:
+		total += _pts[i].distance_to(_pts[i + 1])
+	var n := mini(MAX_LINKS, int(total / SPACING))
+	var seg_i := 0
+	var seg_from := 0.0  # (the length along the rope where segment seg_i starts)
+	for k in n:
+		var s := (k + 0.5) * SPACING
+		while seg_i < POINTS - 2 and s > seg_from + _pts[seg_i].distance_to(_pts[seg_i + 1]):
+			seg_from += _pts[seg_i].distance_to(_pts[seg_i + 1])
+			seg_i += 1
+		var a := _pts[seg_i]
+		var b := _pts[seg_i + 1]
+		var l := a.distance_to(b)
+		var at := a.lerp(b, clampf((s - seg_from) / maxf(l, 0.0001), 0.0, 1.0))
+		mm.set_instance_transform(k, Transform3D(_link_basis(b - a, k % 2 == 1), at))
+	mm.visible_instance_count = n
+	var last := _pts[POINTS - 1] - _pts[POINTS - 2]
+	_hook.global_transform = Transform3D(_link_basis(-last, false), _pts[POINTS - 1])
+
+
+## A link's turn: its long way (y) along the chain, every other one a quarter round about it.
+static func _link_basis(along: Vector3, twist: bool) -> Basis:
+	var y := along.normalized() if along.length() > 0.0001 else Vector3.DOWN
+	var side := y.cross(Vector3.UP)
+	if side.length() < 0.01:
+		side = y.cross(Vector3.RIGHT)
+	var x := side.normalized()
+	var z := x.cross(y)
+	var b := Basis(x, y, z)
+	return b.rotated(y, PI / 2) if twist else b
+
+
+func _hand_at() -> Vector3:
+	return hand.global_position if is_instance_valid(hand) else global_position

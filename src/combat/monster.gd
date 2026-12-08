@@ -2004,6 +2004,8 @@ func _bolt_glow(seconds: float, look: String = "") -> void:
 			_ladle_glow(seconds, "glow_slag")
 			return
 	var hand: Node3D = null
+	if look == "hook":
+		return  # (the Chain Warden, F1305: his chain whirls and glows instead, ChainWardenRig.attack)
 	if rig != null and rig.get("dm") != null and rig.dm.dwarf_rig != null:
 		hand = rig.dm.dwarf_rig.grip
 	# A skeleton (the Rune Callers, F980) has no dwarf rig: the rune glows at its right hand's bone instead.

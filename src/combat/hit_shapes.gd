@@ -158,6 +158,12 @@ func _build_monster(model: Node3D, kind: String, data: Dictionary) -> void:
 				add_humanoid(g.dm.dwarf_rig.skeleton, STOUT.dwarf, 1)
 				weapon_box(g.dm.dwarf_rig.grip, Combat.weapon_of(KingsGuard.ARMS[g.guard][0]), "weapon")
 		return
+	if model.has_meta("chain_warden_model"):
+		# the Chain Warden (F1305): the dwarf's skeleton in his coat; his chain hurts by reach and his hook (no weapon box)
+		for w in model.get_children():
+			if w is ChainWarden and w.dm.dwarf_rig:
+				add_humanoid(w.dm.dwarf_rig.skeleton, STOUT.dwarf, 1)
+		return
 	if model.has_meta("iron_king_model"):
 		# the Iron King (F988): the dwarf's skeleton inside his 2.6 m armour; his own blows hurt by his weapon's
 		# real hit box (IronKing), so no weapon bubble here. His look builds a few frames late: wait for it.
