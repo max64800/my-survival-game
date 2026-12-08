@@ -87,6 +87,7 @@ func _dress() -> void:
 	chain = WardenChain.new()
 	chain.name = "Chain"
 	chain.setup(rig.grip, self)
+	chain.coil_on(rig.skeleton)
 	add_child.call_deferred(chain)  # (we are called while he is still adding his own children)
 
 

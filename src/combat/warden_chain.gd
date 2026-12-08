@@ -20,7 +20,7 @@ enum State { HANG, WHIRL, SWEEP, FLY, HOOKED }
 const LINK := "res://assets/models/monsters/chain_warden_link.glb"
 const HOOK := "res://assets/models/monsters/chain_warden_hook.glb"
 const POINTS := 18  ## the rope's points (the links are laid along it)
-const HANG_LEN := 1.0  ## m of chain hanging from his hand
+const HANG_LEN := 0.42  ## m of chain hanging from his hand (his fist is ~46 cm up: the hook dangles just over the floor)
 const SPACING := 0.052  ## m from one link's middle to the next (7 cm links, hooked through each other)
 const MAX_LINKS := 220  ## (11 m: more than his longest throw)
 const REEL := 14.0  ## m/s the chain reels back in after a sweep or a throw
@@ -32,6 +32,15 @@ const SWEEP_HIGH := 0.8  ## m over his feet: waist height (duck under it)
 const SWEEP_ARC := 80.0  ## degrees to each side of straight ahead
 const GLOW := Color(1.0, 0.42, 0.1)  ## the hook's heat in the wind-up
 const GRAVITY := 9.8
+const SETTLE := 3.5  ## 1/s: a heavy iron chain hanging still eases back to straight down (owner Dec 9: "his chain is
+                     ## swinging around everywhere, even when he's not attacking")
+const TAUT_SAG := 0.02  ## m the chain sags in its middle while it drags a dwarf (owner Dec 9: "not flimsy": it's tense)
+const FLY_SAG := 0.12  ## m it sags while the thrown hook flies (it trails straight behind it)
+const FLOOR_UP := 0.03  ## m over his feet: the lowest a hanging link goes (it lies on the floor, never in it)
+const COIL_TURNS := 4.0  ## loops of chain wrapped round his right forearm (owner Dec 9: "no chain around his arm")
+const COIL_R := 0.042  ## m from the forearm's middle (round his sleeve and skin)
+const COIL_FROM := 0.12  ## share of the forearm (elbow 0 -> wrist 1) where the loops start
+const COIL_TO := 0.8
 
 var state := State.HANG
 var hand: Node3D  ## his right hand (DwarfRig.grip): the chain's start
@@ -176,6 +185,13 @@ func _process(delta: float) -> void:
 	else:
 		_len = move_toward(_len, HANG_LEN, REEL * delta)
 	_rope(delta, start, end_at)
+	match state:
+		State.HOOKED:
+			_pull_straight(start, end_at, TAUT_SAG, 0.008)
+		State.FLY:
+			_pull_straight(start, end_at, FLY_SAG, 0.0)
+		State.HANG:
+			_settle(start, delta)
 	_glow = move_toward(_glow, 1.0 if state == State.WHIRL else 0.0, delta * (1.0 / maxf(0.2, _for) if state == State.WHIRL else 3.0))
 	var g := _glow * _glow
 	_overlay.albedo_color = Color(_glow_color.r, _glow_color.g, _glow_color.b, 0.9 * g)
@@ -258,6 +274,84 @@ func _rope(delta: float, start: Vector3, end_at: Variant) -> void:
 	if end_at != null:
 		_pts[POINTS - 1] = end_at
 	tip = _pts[POINTS - 1]
+
+
+## Held tight: every point on the straight line from his hand to the hook, a little sag in the middle and a
+## tremble (the pull), and no swing kept for when it lets go.
+func _pull_straight(start: Vector3, end_at: Variant, sag: float, tremble: float) -> void:
+	if end_at == null:
+		return
+	var end: Vector3 = end_at
+	var across := (end - start).cross(Vector3.UP)
+	across = across.normalized() if across.length() > 0.001 else Vector3.RIGHT
+	for i in POINTS:
+		var f := i / float(POINTS - 1)
+		var p := start.lerp(end, f) + Vector3.DOWN * sag * sin(PI * f)
+		if tremble > 0.0 and i > 0 and i < POINTS - 1:
+			p += across * tremble * sin(_t * 70.0 + i * 1.7) * sin(PI * f)
+		_pts[i] = p
+		_old[i] = p
+	tip = _pts[POINTS - 1]
+
+
+## Hanging: heavy iron swings a little, then eases back to straight down from his hand; never through the floor.
+func _settle(start: Vector3, delta: float) -> void:
+	var k := 1.0 - exp(-SETTLE * delta)
+	var low := (warden.global_position.y if is_instance_valid(warden) else start.y - HANG_LEN) + FLOOR_UP
+	for i in range(1, POINTS):
+		var rest := start + Vector3.DOWN * _len * i / float(POINTS - 1)
+		var p := _pts[i].lerp(rest, k)
+		_old[i] = _old[i].lerp(p, k)  # (its swing calms down too)
+		if p.y < low:
+			p.y = low
+			_old[i].y = low
+		_pts[i] = p
+	tip = _pts[POINTS - 1]
+
+
+## A few loops of chain wrapped round his right forearm, from near the elbow to near the wrist (they move with the bone).
+func coil_on(skeleton: Skeleton3D) -> void:
+	var elbow := skeleton.find_bone("lowerarm_r")
+	var wrist := skeleton.find_bone("hand_r")
+	if elbow < 0 or wrist < 0:
+		return
+	var along := skeleton.get_bone_rest(wrist).origin  # (the wrist, in the forearm bone's own space)
+	if along.length() < 0.0001:
+		return
+	var unit := 1.0 / maxf(0.0001, skeleton.global_basis.get_scale().x)  # (metres -> the bone's own units)
+	if is_instance_valid(warden):
+		unit *= warden.global_basis.get_scale().x
+	var att := BoneAttachment3D.new()
+	att.name = "ArmCoil"
+	att.bone_name = "lowerarm_r"
+	skeleton.add_child(att)
+	var y := along.normalized()
+	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
+	var z := x.cross(y)
+	var length := along.length()
+	var r := COIL_R * unit
+	var step := SPACING * unit
+	var pts: Array[Vector3] = []
+	var a := 0.0
+	var h := COIL_FROM * length
+	var climb := (COIL_TO - COIL_FROM) * length / (COIL_TURNS * TAU)  # (along the arm per radian)
+	while a < COIL_TURNS * TAU:
+		pts.append(y * h + (x * cos(a) + z * sin(a)) * r)
+		var da := step / sqrt(r * r + climb * climb)
+		a += da
+		h += climb * da
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _mm.multimesh.mesh
+	mm.instance_count = pts.size()
+	for i in pts.size():
+		var nxt: Vector3 = pts[i + 1] if i + 1 < pts.size() else pts[i] + (pts[i] - pts[i - 1])
+		var b := _link_basis(nxt - pts[i], i % 2 == 1).scaled(Vector3.ONE * unit)
+		mm.set_instance_transform(i, Transform3D(b, pts[i]))
+	var mi := MultiMeshInstance3D.new()
+	mi.name = "Loops"
+	mi.multimesh = mm
+	att.add_child(mi)
 
 
 ## The links laid along the rope, SPACING apart, each turned a quarter round from the last (hooked through it), and

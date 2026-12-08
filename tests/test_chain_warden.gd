@@ -121,12 +121,26 @@ func test_he_wears_his_coat_and_holds_his_chain() -> void:
 			w = c
 	check(w != null and w.chain != null, "he holds his chain")
 	if w and w.chain:
-		check(w.chain._mm.multimesh.visible_instance_count >= 12, "links hang from his hand (%d)" % w.chain._mm.multimesh.visible_instance_count)
-		check(w.chain.tip.distance_to(w.dm.dwarf_rig.grip.global_position) > 0.6, "and the hook hangs below it (%.2f m; tip %s, hand %s)" % [w.chain.tip.distance_to(w.dm.dwarf_rig.grip.global_position), w.chain.tip, w.dm.dwarf_rig.grip.global_position])
+		check(w.chain._mm.multimesh.visible_instance_count >= 6, "links hang from his hand (%d)" % w.chain._mm.multimesh.visible_instance_count)
+		check(w.chain.tip.distance_to(w.dm.dwarf_rig.grip.global_position) > 0.3, "and the hook hangs below it (%.2f m; tip %s, hand %s)" % [w.chain.tip.distance_to(w.dm.dwarf_rig.grip.global_position), w.chain.tip, w.dm.dwarf_rig.grip.global_position])
 		var hood := false
 		for mi: MeshInstance3D in w.dm.find_children("armor_head_hood*", "MeshInstance3D", true, false):
 			hood = hood or mi.visible
 		check(hood, "he wears his hood")
+		# Owner Dec 9: "there is no chain around his arm": loops of chain wrapped round his right forearm.
+		var loops := w.dm.find_children("Loops", "MultiMeshInstance3D", true, false)
+		check(not loops.is_empty() and (loops[0] as MultiMeshInstance3D).multimesh.instance_count >= 20, "chain wrapped round his arm")
+		if not loops.is_empty():
+			var att := loops[0].get_parent() as BoneAttachment3D
+			check(att != null and att.bone_name == "lowerarm_r", "on his right forearm (moves with it)")
+		# Owner Dec 9: "his chain is swinging around everywhere, even when he's not attacking": he steps aside, and
+		# the heavy chain soon hangs straight down again, lying on the floor at most, never in it.
+		model.position.x += 1.0
+		await tree.create_timer(1.5, false, true).timeout
+		var hand := w.dm.dwarf_rig.grip.global_position
+		var off := Vector2(w.chain.tip.x - hand.x, w.chain.tip.z - hand.z).length()
+		check(off < 0.2, "the hook settles below his hand (%.2f m off)" % off)
+		check(w.chain.tip.y >= model.global_position.y, "and never sinks into the floor (%.2f)" % (w.chain.tip.y - model.global_position.y))
 	model.free()
 
 
@@ -216,6 +230,14 @@ func test_hooked_he_drags_you_in_for_a_moment() -> void:
 		await tree.physics_frame
 	var d1 := (m.global_position - player.global_position).length()
 	check(d1 < d0 - 0.5, "pulled in (%.2f -> %.2f m)" % [d0, d1])
+	# Owner Dec 9: "when he's pulling the dwarf, the chain is still flimsy": it runs tight from his hand to the hook.
+	var a := ch._pts[0]
+	var z := ch._pts[ch._pts.size() - 1]
+	var sag := 0.0
+	for p in ch._pts:
+		var f := clampf((p - a).dot(z - a) / maxf(0.0001, (z - a).length_squared()), 0.0, 1.0)
+		sag = maxf(sag, p.distance_to(a.lerp(z, f)))
+	check(sag < 0.06, "the chain is pulled tight (%.3f m sag)" % sag)
 	await tree.create_timer(MonsterManager.HOOK_DRAG + 0.2, false, true).timeout
 	check(mm._drag.is_empty(), "only a moment")
 	check(mm._clock < 0.0 or m._timer > 0.0 or m.state != Monster.State.ATTACK, "and he waits a little after")
