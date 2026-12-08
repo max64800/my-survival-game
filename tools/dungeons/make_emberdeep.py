@@ -833,6 +833,9 @@ if missing:
 	sys.exit("missing models: %s" % missing)
 plan = {"name": "Emberdeep Forge", "map": "emberdeep", "pieces": pieces, "props": props, "creatures": creatures,
 	"chests": chests, "lights": lights, "recipe_stand": RECIPE_STAND, "lift": LIFT}
+# F1304 part 2 (Dec 8): round and shaped rooms (tools/dungeons/room_shapes.py, tests/test_dungeon_shapes.gd).
+import room_shapes  # noqa: E402
+room_shapes.shape_plan(plan, "emberdeep_forge")
 out = ROOT / "blueprints/dungeons/emberdeep_forge.json"
 out.write_bytes(json.dumps(plan, indent=0, separators=(",", ":")).encode("utf-8"))
 print("WROTE %s: %d pieces, %d props, %d creatures, %d chests, %d junctions, %d lights" % (out.name,

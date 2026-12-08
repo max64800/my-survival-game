@@ -75,6 +75,15 @@ SPECS = {
 		("rune_gallery", (16, 36, 28, 48), (), ("nw", "ne"), False, 8),
 		("antechamber", (24, 62, 32, 70), ALL, (), False, 16),
 	],
+	# Ember Deep (three levels, each names its floor; rooms with a barred window keep that wall square): round towers
+	# in the Furnace Gallery's north corners, the Smelters' Rest's south end half round, the Hidden Smithy's and the
+	# Anvil Shrine's east ends half round.
+	"emberdeep_forge": [
+		("furnace_gallery", (66, 34, 82, 46), (), ("nw", "ne"), False, -20),
+		("smelters_rest", (4, 60, 12, 68), ("sw", "se"), (), False, -10),
+		("hidden_smithy", (8, 74, 16, 82), ("ne", "se"), (), False, 0),
+		("anvil_shrine", (56, 50, 64, 58), ("ne", "se"), (), False, -20),
+	],
 }
 
 

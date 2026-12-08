@@ -479,8 +479,12 @@ def apply(plan, shapes, seed=1304, allow_wall_props=False):
 					continue   # (a doorway's own pieces stay on the old line)
 				if look in ("doorway", "wall_narrow"):
 					continue
-				if look == "wall_barred":
-					raise ValueError("%s: a barred wall on its %s side" % (sh.room, side))
+				if look == "wall_barred":   # (a side that keeps its line keeps its barred window, unless a tower stands there)
+					by_tower = any(side in c and abs(a - (lo if c[1 if side in "ns" else 0] in "wn" else hi)) < TOWER + 1.2
+						for c in sh.towers)
+					if sh.inset[side] or by_tower:
+						raise ValueError("%s: a barred wall on its %s side" % (sh.room, side))
+					continue
 				yr = round(y - sh.floor_y, 3)
 				rows[yr] = "half_wall" if look == "half_wall" else rows.get(yr, "wall")
 				if look != "half_wall":
@@ -552,12 +556,34 @@ def apply(plan, shapes, seed=1304, allow_wall_props=False):
 					and fy - 4.0 < p["pos"][1] < fy - 0.05 for p in pieces)
 			for x, z in sh.doorsteps({s: v for s, v in doors.items() if v}, stairs_below):   # (1 cm over the corridor's floor)
 				pieces.append({"id": "floor", "mat": floor_mat, "pos": [round(x, 3), round(sh.floor_y + 0.01, 3), round(z, 3)], "rot": 0})
+	# (a piece standing on another, like a forge's hood on its hearth, rides along with it: Dec 8, Ember Deep)
+	cats = [pr for pr in plan["props"] if pr.get("cat") and float(pr.get("hung", 0.0)) <= 0.3]
+	riders = []   # [(index, rider, base, its offset from the base, the base's yaw)]
+	for i, pr in enumerate(plan["props"]):
+		base = next((b for b in cats if b is not pr and math.hypot(b["pos"][0] - pr["pos"][0], b["pos"][2] - pr["pos"][2]) < 0.3
+			and 0.3 < pr["pos"][1] - b["pos"][1] < 3.0), None)
+		if base is not None:
+			riders.append((i, pr, base, [pr["pos"][k] - base["pos"][k] for k in range(3)], float(base.get("yaw", 0.0))))
+	ride = {id(r[1]) for r in riders}
+	plan["props"] = [pr for pr in plan["props"] if id(pr) not in ride]
 	was = {id(pr): list(pr["pos"]) for pr in plan["props"]}
 	chest_was = [list(c["pos"]) for c in plan["chests"]]
 	moved = fit(shapes, plan["props"], plan["creatures"], plan["chests"], plan["lights"], skip_models=WALL_PROPS + FLOOR_PROPS + DOOR_PROPS)   # (doors stay in their doorways)
 	chests_moved = [c["pos"] for c, w in zip(plan["chests"], chest_was) if c["pos"] != w]   # (things by a moved chest: check them too)
 	_clear_moved(plan, shapes, door_pts, [pr for pr in plan["props"] if (pr.get("role") == "junk" or pr.get("cat"))
 		and (pr["pos"] != was.get(id(pr)) or any(math.hypot(pr["pos"][0] - c[0], pr["pos"][2] - c[2]) < 3.5 for c in chests_moved))])
+	for i, pr, base, off, yaw0 in riders:
+		if not any(b is base for b in plan["props"]):
+			continue   # its base was cleared away, so it goes too
+		turned = float(base.get("yaw", 0.0)) - yaw0
+		ox, oz = turn(off[0], off[2], turned)
+		old = list(pr["pos"])
+		pr["pos"] = [round(base["pos"][0] + ox, 3), round(base["pos"][1] + off[1], 3), round(base["pos"][2] + oz, 3)]
+		if pr.get("mid") is not None:
+			pr["mid"] = [round(pr["mid"][0] + pr["pos"][0] - old[0], 3), round(pr["mid"][1] + pr["pos"][2] - old[2], 3)]
+		if "yaw" in pr and turned:
+			pr["yaw"] = round(float(pr["yaw"]) + turned, 3)
+		plan["props"].insert(i, pr)
 	have = [s for s in plan.get("shapes", []) if s["room"] not in {sh.room for sh in shapes}]
 	plan["shapes"] = have + [s.plan_entry() for s in shapes]
 	return moved

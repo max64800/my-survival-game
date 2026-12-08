@@ -15,7 +15,7 @@ static func _in_wall(p: Dictionary) -> bool:
 	return String(p.get("role", "")) in ["trap", "secret"] and String(p.model).begins_with("dungeon/") and String(p.model).contains("wall")
 
 
-const MIN_SHAPES := {"hald": 4, "cinderhold": 4, "mossgate": 4, "lampwick": 2, "pell": 2, "mossprop": 2, "barrows": 4, "brassgate": 4, "shieldbearers": 4, "orrin": 4}   # (the owner's pick: 2-4 shaped rooms in every dungeon)
+const MIN_SHAPES := {"hald": 4, "cinderhold": 4, "mossgate": 4, "lampwick": 2, "pell": 2, "mossprop": 2, "barrows": 4, "brassgate": 4, "shieldbearers": 4, "orrin": 4, "emberdeep": 4}   # (the owner's pick: 2-4 shaped rooms in every dungeon)
 
 
 func _plans() -> Array:
