@@ -171,8 +171,16 @@ func _process(delta: float) -> void:
 		var side := (k.z * 7.5 + k.x * 2.0) if _back else (k.x * 7.5 - k.z * 2.5)  # (he is twice a dwarf's size)
 		_cam.global_position = _king.global_position + side + Vector3.UP * 2.4
 		_cam.look_at(_king.global_position + Vector3.UP * 1.5)
+	_hands_probe()
 	var o := _brain.think(delta, _king.global_position, me)
 	if not o.is_empty():
+		if _hands_what != "":
+			print("IRON_HANDS %s fists in his body: worst %.1f cm (%s)" % [_hands_what, _hands_worst * 100.0, _hands_at])
+			print("IRON_CHEST %s fist inside his chest: worst %.1f cm dwarf size (%s)" % [_hands_what, _fist_worst * 100.0, _fist_at])
+			_fist_worst = 0.0
+		_hands_what = String(o.what) if _king.weapons == "axe" or String(IronKingBrain.MOVES.get(o.what, {}).get("arms", "")) == "axe" else ""
+		_hands_worst = 0.0
+		_hands_at = ""
 		_king.play(o)
 		_count += 1
 		var nm := "Phase %d: %s" % [int(o.phase) + 1, PHASE_NAMES[int(o.phase)]] if o.what == "phase" else String(IronKingBrain.MOVES[o.what].name)
@@ -203,6 +211,51 @@ func _process(delta: float) -> void:
 	_king.walk(absf(speed))
 	if to.length() > 0.1:
 		_king.global_position += to.normalized() * speed * delta
+
+
+var _hands_what := ""
+var _hands_worst := 0.0
+var _hands_at := ""
+var _hands_t := 0.0
+var _fist_worst := 0.0
+var _fist_at := ""
+
+
+## F1301 (robots): how deep either fist sits inside his body or head bubble (HitShapes "body"/"head"), worst per move.
+func _hands_probe() -> void:
+	if _hands_what == "" or _king.dm.hit_shapes == null:
+		return
+	var sk: Skeleton3D = _king.dm.dwarf_rig.skeleton if "skeleton" in _king.dm.dwarf_rig else null
+	if sk == null:
+		return
+	_hands_t += get_process_delta_time()
+	if _king.stage in [IronKing.Stage.WINDUP, IronKing.Stage.HOLD, IronKing.Stage.STRIKE] and _hands_t > 0.1:
+		_hands_t = 0.0
+		var line := "IRON_FISTS %s st%d %.2f" % [_hands_what, _king.stage, _king._left]
+		for f: Vector3 in _king.arms.fists:
+			line += "  side %.2f up %.2f fwd %.2f" % [f.x, f.y, f.z]
+		line += "  push %.2f" % _king.arms.haft_push
+		for f: Vector3 in _king.arms.fists:  # (in his chest: behind its front and inside its sides, at its height)
+			if f.y < IronKingArms.CHEST_UP and f.y > -IronKingArms.CHEST_DOWN:
+				var dep := minf(IronKingArms.HAFT_FRONT - f.z, IronKingArms.CHEST_HALF - absf(f.x))
+				if dep > _fist_worst:
+					_fist_worst = dep
+					_fist_at = "%s st%d" % [_hands_what, _king.stage]
+		print(line)
+	for n: String in ["body", "head"]:
+		var p := _king.dm.hit_shapes.get_part(n)
+		if p == null or not p.read:
+			continue
+		for s: String in ["hand_l", "hand_r"]:
+			var b := sk.find_bone(s)
+			if b < 0:
+				continue
+			var h := sk.global_transform * sk.get_bone_global_pose(b).origin
+			var q := Geometry3D.get_closest_point_to_segment(h, p.pa, p.pb)
+			var dep := float(p.r) + 0.06 * IronKing.SIZE - h.distance_to(q)  # (a fist is about 6 cm round)
+			if dep > _hands_worst:
+				_hands_worst = dep
+				_hands_at = "%s in %s, stage %d, %.2f s left" % [s, n, _king.stage, _king._left]
 
 
 ## His real weapon decides (owner Nov 29): `hit` when it touched you during the swing; a blow that lands without it

@@ -332,7 +332,7 @@ static var LIST := {
 	# harder to stun. size x height = his 2.6 m capsule; `attacks` stays empty (the brain picks them).
 	"iron_king": {name = "The Iron King", boss = true, iron_brain = true, statue_hits = 5, hp = 900, dungeon_only = true, rises = true, sleeps = true, rise_near = 12.0, statue = true, loose_loot = true, no_variant = true, ragdoll = false, no_push = true,
 		size = 1.7, height = 1.55, armor = 60, stun = 480, party_hp = 0.6, slash = 0.9, blunt = 1.1, pierce = 0.75,
-		fire = 0.0, frost = 0.5, poison = 0.0, walk = 2.2, run = 2.8, pack = [1, 1], xp = 200,
+		fire = 0.0, frost = 0.5, poison = 0.0, walk = 3.0, run = 3.6, pack = [1, 1], xp = 200,
 		color = Color(0.42, 0.43, 0.46), shape = "iron_king", recover = 1.6,
 		drops = [["keeper_heartstone", 1, 1.0], ["gold_coin", 12, 1.0]],
 		attacks = []},

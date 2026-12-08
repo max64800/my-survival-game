@@ -23,6 +23,7 @@ const HAFT_FRONT := 0.37  ## m (dwarf size) his fists stay in front of his chest
 const CHEST_HALF := 0.3  ## m (dwarf size) a fist this near his middle (sideways) is in front of his chest
 const CHEST_UP := 0.22  ## m (dwarf size) ... and this near his chest bone's height (up), or CHEST_DOWN below it
 const CHEST_DOWN := 0.3
+const SIDE_COST := 1.5  ## F1301: going out sideways must be this much shorter than forward to be picked (forward looks best)
 const FADE := 0.08  ## m (dwarf size) the reach fades out over this past those edges (no jump)
 
 var king: IronKing
@@ -32,6 +33,7 @@ var aim_at := Vector3.ZERO  ## world: where the lunge's point goes
 var lean := 0.0  ## rad: the spin's lean into the sweep
 var push := 0.0  ## rad his sword arm turned out this frame (the tests)
 var haft_push := 0.0  ## m (world) his fists reached forward this frame with the greataxe (the tests)
+var fists := [Vector3.ZERO, Vector3.ZERO]  ## his fists after _haft_out: side, up, ahead of his chest bone (dwarf sizes)
 var _bones := {}
 var _carry := Quaternion.IDENTITY  ## last frame's arm turn (skeleton space)
 var _last_bend := 0.0
@@ -294,17 +296,38 @@ func _haft_out(sk: Skeleton3D) -> void:
 	fwd = fwd.normalized() * (1.0 if toes.dot(fwd) >= 0.0 else -1.0)  # (his front: the way his toes point)
 	var side := fwd.cross(Vector3.UP)
 	var k := IronKing.SIZE
-	var need := 0.0
-	for s in ["l", "r"]:
-		var h := _world(sk, _bone(sk, "hand_" + s)).origin - sp
-		var w := clampf((CHEST_HALF * k - absf(h.dot(side))) / (FADE * k), 0.0, 1.0)
-		w *= clampf((CHEST_UP * k - h.y) / (FADE * k), 0.0, 1.0) * clampf((CHEST_DOWN * k + h.y) / (FADE * k), 0.0, 1.0)
-		need = maxf(need, (HAFT_FRONT * k - h.dot(fwd)) * w)
-	if need <= 0.005:
-		return
-	haft_push = need
-	for s in ["r", "l"]:
-		_reach(sk, s, fwd * need)
+	# F1301 (owner, Dec 8, 🔁: "his hands still go into his body when he winds up the axe"): robots measured his upper
+	# fist 8-9 cm (dwarf size) behind his chest front all through the Chop's hold: the push asked his arm for up to
+	# 0.8 m forward, past its length. Now each fist leaves his chest by the SHORTER way: forward, or out to its own side.
+	# (A fist whose arm is already stretched can't go forward: then it goes out to its side the next round.)
+	var stuck := {}
+	for _round in 6:
+		var by := Vector3.ZERO
+		var was := {}
+		for s in ["l", "r"]:
+			var h := _world(sk, _bone(sk, "hand_" + s)).origin - sp
+			var sd := h.dot(side)
+			var w := clampf((CHEST_UP * k - h.y) / (FADE * k), 0.0, 1.0) * clampf((CHEST_DOWN * k + h.y) / (FADE * k), 0.0, 1.0)
+			var ahead := HAFT_FRONT * k - h.dot(fwd)
+			var out := (CHEST_HALF + FADE) * k - absf(sd)
+			if w <= 0.0 or ahead <= 0.0 or out <= 0.0:
+				continue
+			var go_fwd := ahead <= out * SIDE_COST and not stuck.has(s)
+			var v := fwd * ahead * w if go_fwd else side * signf(sd if absf(sd) > 0.01 else 1.0) * out * w
+			if v.length() > by.length():
+				by = v
+				was = {"s": s, "at": h, "fwd": go_fwd}
+		if by.length() <= 0.005:
+			break
+		haft_push += by.length()
+		for s in ["r", "l"]:  # (both fists the same way: the haft slides, it never bends)
+			_reach(sk, s, by)
+		var moved := _world(sk, _bone(sk, "hand_" + str(was.s))).origin - sp - Vector3(was.at)
+		if bool(was.fwd) and moved.dot(fwd) < by.length() * 0.6:
+			stuck[was.s] = true
+	for i in 2:  # (the robots read where his fists ended up: side, up, ahead of his chest bone, dwarf sizes)
+		var h := _world(sk, _bone(sk, "hand_" + ["l", "r"][i])).origin - sp
+		fists[i] = Vector3(h.dot(side), h.y, h.dot(fwd)) / k
 
 
 ## Two-bone reach: arm `s` ("l"/"r") moves its fist by `by` (world), the elbow bending in its own plane, the fist

@@ -54,7 +54,7 @@ const MOVES := {
 		hit = 0.41, lands = Vector2(0.9, 2.3), shape = "lane", reach = 0.7, wide = 1.4, damage = 40, type = "slash",
 		parry = "any", want = [1.6, 3.0]},
 	"spin": {name = "Greataxe Spin", phase = [Phase.AXE], arms = "axe", anim = "great_spin", peak = 0.31,
-		windup = 0.7, hold = 0.6, strike = 0.45, recover = 1.0, hurts = ["weapon"],
+		windup = 0.7, hold = 0.6, strike = 0.9, recover = 1.3, hurts = ["weapon"],  # (F1299: strike was 0.45, "far too fast")
 		hit = 0.60, lands = Vector2.ZERO, shape = "ring", reach = 3.0, damage = 30, type = "slash", parry = "shield",
 		want = [1.0, 2.8]},
 	# Phase 3, the sword (owner Nov 29: one-handed but big; two quick side slashes, then a stepping lunge).
@@ -68,7 +68,7 @@ const MOVES := {
 		parry = "any", want = [2.0, 5.0]},
 	# He breaks into ghost dots, gathers RUSH_FROM m behind you, then lunges at once (a short tell).
 	"rush": {name = "Fade and Rush", phase = [Phase.RAGE], arms = "sword", anim = "sword_dash", peak = 0.16,
-		windup = 0.35, hold = 0.25, strike = 0.3, recover = 1.0, fade = 1.2, run = 2.2, run_max = 3.2, hurts = ["weapon"],
+		windup = 0.35, hold = 0.25, strike = 0.42, recover = 1.0, fade = 1.2, run = 2.2, run_max = 6.0, hurts = ["weapon"],
 		hit = 0.215, lands = Vector2(0.3, 1.8), shape = "lane", reach = 0.6, wide = 1.3, damage = 35, type = "pierce",
 		parry = "any",
 		want = [0.0, 30.0]},
@@ -78,10 +78,10 @@ const AXE_AT := 0.75  ## health share where he vanishes and comes back with the 
 const RAGE_AT := 0.25  ## ... and with the sword, in ghost rage
 const MIN_TELL := 0.5  ## no tell is ever shorter (design 8.2)
 const RUSH_EVERY := 0.08  ## phase 3: a Fade and Rush after every 8% of his health
-const RUSH_FROM := 3.2  ## m behind you he gathers again (his lunge reaches you from there)
-const WALK := 2.2  ## m/s (phase 3: RAGE_WALK)
-const RAGE_WALK := 2.8
-const REST := 0.9  ## s he stands between attacks (after the recovery)
+const RUSH_FROM := 7.0  ## m behind you he gathers again (his lunge reaches you from there; F1303: was 3.2, "he should dash a lot further")
+const WALK := 3.0  ## m/s (phase 3: RAGE_WALK; F1302: was 2.2 / 2.8, "quite slow")
+const RAGE_WALK := 3.6
+const REST := 0.6  ## s he stands between attacks (after the recovery)
 const CHANGE_TIME := 2.6  ## s the phase change takes (no harm meanwhile)
 const CHANGE_FROM := 6.0  ## m from you he comes back after a phase change (to one side)
 const RING_TIME := 4.0  ## phase 3: the ghost-fire ring left where a sword blow lands

@@ -193,3 +193,39 @@ func test_beaten_he_fades_and_the_heartstone_falls() -> void:
 	check(not is_instance_valid(m), "his ghost dots drift up and he is gone")
 	check(Time.get_ticks_msec() - t0 > (IronKingRig.DIE_STAGGER + IronKingRig.DIE_FADE - 0.5) * 1000.0, "...after he staggers and fades (%.1f s)" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	_teardown()
+
+
+## F1298 + F1301 (owner, Dec 8, Cinderhold): a blow you can parry flashes the star on his weapon before it lands (a
+## shield-only one doesn't), and winding up the greataxe his fists stay out of his chest (robots: the upper fist sat
+## 8-9 cm, dwarf size, behind his chest front all through the Chop's hold).
+func test_his_parry_star_and_his_fists_out_of_his_chest() -> void:
+	var root := Node3D.new()
+	tree.root.add_child(root)
+	var king := IronKing.new()
+	root.add_child(king)
+	for i in 30:
+		await tree.process_frame
+	var brain := IronKingBrain.new()
+	brain.phase = IronKingBrain.Phase.AXE
+	for what: String in ["chop", "spin"]:
+		var stars0 := king.stars
+		king.play(brain.order(what, king.global_position, king.global_position + Vector3(0, 0, -2.0)))
+		var worst := 0.0
+		var at := ""
+		var t := 0.0
+		while king.busy > 0.0 and t < 8.0:
+			await tree.process_frame
+			t += tree.root.get_process_delta_time()
+			if king.stage in [IronKing.Stage.WINDUP, IronKing.Stage.HOLD]:
+				for f: Vector3 in king.arms.fists:
+					if f.y < IronKingArms.CHEST_UP and f.y > -IronKingArms.CHEST_DOWN:
+						var dep := minf(IronKingArms.HAFT_FRONT - f.z, IronKingArms.CHEST_HALF - absf(f.x))
+						if dep > worst:
+							worst = dep
+							at = "fist %s, stage %d, %.2f s left" % [f, king.stage, king._left]
+		check(worst < 0.03, "%s: winding up, his fists stay out of his chest (worst %.1f cm in: %s)" % [what, worst * 100.0, at])
+		if what == "chop":
+			check(king.stars > stars0, "the Chop can be parried: its star flashes first")
+		else:
+			check_eq(king.stars, stars0, "the Spin only a shield stops: no star")
+	root.queue_free()

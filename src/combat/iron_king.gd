@@ -370,6 +370,7 @@ func _begin(s: Stage, seconds: float) -> void:
 			var tell := IronKingBrain.tell(_o)  # (no floor shapes: owner Nov 30, "we can do without it")
 			_glow_t = tell + float(_o.strike)
 			_glow_len = _glow_t
+			_star_later(tell + float(_o.strike) - STAR_BEFORE)
 			Sfx.play("warn_ghost", global_position + Vector3.UP * 2.0, 2.0, 0.7)  # (lower: he is big)
 		Stage.HOLD:
 			_rate(HOLD_CREEP, seconds)
@@ -392,6 +393,7 @@ func _begin(s: Stage, seconds: float) -> void:
 			_rate(float(m.peak) + HOLD_CREEP, seconds)
 			_glow_t = seconds + float(_o.strike)
 			_glow_len = _glow_t
+			_star_later(seconds + float(_o.strike) - STAR_BEFORE)
 			Sfx.play("warn_ghost_sting", global_position + Vector3.UP * 2.0, 0.0, 0.9)
 		Stage.RECOVER:
 			_rate(1.0 - IronKingBrain.hit_at(_o.what), seconds)
@@ -399,6 +401,37 @@ func _begin(s: Stage, seconds: float) -> void:
 			rig.set_swing_rate(1.0)
 			dm.swinging = false
 			dm.position = Vector3(0.0, dm.position.y, 0.0)
+
+
+const STAR_BEFORE := 0.4  ## s before the blow lands the parry star flashes (as on every other creature)
+var stars := 0  ## parry stars shown (the tests count them)
+
+
+## F1298 (owner, Dec 8: "the Iron King's attacks have no parry sign"): the star + "clink" on his weapon (or his
+## shield, for the Shield Bash) a moment before a blow you can parry lands, like every other creature's. Blows only a
+## shield stops (Slam, Spin) and the red one you must roll from (Charge) get none, as everywhere.
+func _star_later(wait: float) -> void:
+	var what := String(_o.get("what", ""))
+	if String(IronKingBrain.MOVES.get(what, {}).get("parry", "")) != "any":
+		return
+	var uid := int(_o.get("uid", 0))
+	var me: WeakRef = weakref(self)
+	var go := func() -> void:
+		var k: IronKing = me.get_ref() as IronKing
+		if k == null or not k.is_inside_tree() or int(k._o.get("uid", -1)) != uid or k.stage == Stage.NONE:
+			return
+		var rig := k.dm.dwarf_rig
+		var on: Node3D = rig.shield_grip if what in SHIELD_MOVES else rig.grip
+		if on == null or not on.is_inside_tree():
+			return
+		var tip := Vector3.ZERO if what in SHIELD_MOVES else Vector3.UP * WeaponTrail._tool_length(on, Vector3.UP) * 0.92
+		k.stars += 1
+		PickGlint.on(on, tip)
+		Sfx.play("clink", on.global_transform * tip, -2.0, 0.85)
+	if wait <= 0.01:
+		go.call()
+	else:
+		get_tree().create_timer(wait).timeout.connect(go)
 
 
 ## The move's own clip (no new clips: the dwarf's moves the owner already OK'd).

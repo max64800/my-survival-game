@@ -184,6 +184,37 @@ func _king(d: Dictionary) -> void:
 	await _shot("6_king_down_the_steps")
 	await _wait(IronKingRig.DOWN)
 	await _shot("6_king_fights")
+	for i in 6:  # (F1297: how high his boots stand over the floor under him, measured)
+		_king_feet()
+		await _wait(0.5)
+
+
+## F1297: the Iron King's lowest boot point (his skinned meshes, measured) vs the floor right under him.
+func _king_feet() -> void:
+	var mgr: MonsterManager = _main.authority.monsters
+	for m in mgr.monsters.values():
+		if not (is_instance_valid(m) and m.get("kind") == "iron_king"):
+			continue
+		var king: IronKing = null
+		for c in m.model.get_children():
+			if c is IronKing:
+				king = c
+		if king == null:
+			return
+		var low := INF
+		for mi: MeshInstance3D in king.find_children("*", "MeshInstance3D", true, false):
+			if mi.visible and mi.mesh and (String(mi.name).contains("legs") or String(mi.name).contains("boot") or String(mi.name).contains("feet")):
+				var bb := mi.global_transform * mi.get_aabb()
+				low = minf(low, bb.position.y)
+		var ray := PhysicsRayQueryParameters3D.create(king.global_position + Vector3.UP * 1.0, king.global_position + Vector3.DOWN * 3.0)
+		var hit := king.get_world_3d().direct_space_state.intersect_ray(ray)
+		var fy: float = hit.position.y if hit else NAN
+		var lows := []
+		for b: String in ["shin_l", "shin_r"]:
+			var p := king.dm.hit_shapes.get_part(b) if king.dm.hit_shapes else null
+			if p and p.read:
+				lows.append(snappedf(p.pb.y - fy, 0.01))
+		print("CINDERCHECK king feet: king y %.2f body y %.2f floor %.2f boots-bottom %.2f (bbox) dm.y %.3f shins-over-floor %s stage %d" % [king.global_position.y, m.global_position.y, fy, low - fy, king.dm.position.y, lows, king.stage])
 
 
 var _keep_king := false
