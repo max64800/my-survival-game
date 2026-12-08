@@ -1,0 +1,75 @@
+# Which rooms of each dungeon have a shape (F1304, owner Dec 8: "all the rooms are square boxes"; owner's picks: round
+# rooms, rounded-corner halls, half-round ends, round towers in corners; 2-4 rooms in every dungeon). The shapes are
+# put on a finished plan by tools/dungeons/shapes.py apply(): a maker calls shape_plan() just before it writes its
+# JSON, and for a JSON that its maker no longer rebuilds exactly (or must never rebuild: the Hammer Works),
+#   python tools/dungeons/room_shapes.py <json name>     -> shapes that JSON in place (once: it refuses a shaped room)
+# Each room: (name, its old box x0 z0 x1 z1 from DungeonMap, rounded corners, corner towers, round Conan floor).
+# (Hald's Tomb shapes its rooms in make_hald.py itself.)
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shapes  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+ALL = shapes.CORNERS
+SPECS = {
+	# Mossgate Hold: the Tombs a round hall, the Shrine's north end half round behind the rune shield, round towers
+	# in the Pack Hall's east corners (either side of the way to the Loot Room), the Loot Room's corners rounded.
+	"mossgate_hold": [
+		("tombs", (6, 34, 18, 46), ALL, (), False),
+		("shrine", (6, 16, 18, 26), ("nw", "ne"), (), False),
+		("pack_hall", (56, 0, 72, 18), (), ("ne", "se"), False),
+		("loot_room", (74, 4, 84, 16), ALL, (), False),
+	],
+	# Lampwick Drift: round towers in the Foreman's Office's east corners, the Old Shaft's north side rounded over the
+	# plank walk (the Bat Gallery's cracked wall and crossing doors leave it square).
+	"lampwick_drift": [
+		("office", (38, 18, 48, 28), (), ("ne", "se"), False),
+		("old_shaft", (26, 0, 36, 8), ("nw", "ne"), (), False),
+	],
+	# Old Pell's Diggings: the Last Dig a big round hall, the Sorting room's south end half round (its north wall holds
+	# the tripwire; Pell's hut is too full of his things for new walls).
+	"old_pells_diggings": [
+		("dig", (36, 40, 54, 58), ALL, (), False),
+		("sorting", (22, 22, 30, 30), ("sw", "se"), (), False),
+	],
+	# Mossprop Workings (small rooms on stacked decks, so each names its floor): the Roost's north-west and the Store
+	# Shed's south-east corners rounded (away from doors, traps and the cracked wall). The Prop Room keeps its square
+	# corners (its tripwire runs across the room: a tower would push the work table onto it), the Climbers' Rest too
+	# (a notch for the spear wall).
+	"mossprop_workings": [
+		("roost", (14, 12, 20, 18), ("nw",), (), False, 10),
+		("store_shed", (24, 18, 30, 24), ("se",), (), False, 5),
+	],
+}
+
+
+def shapes_of(plan, name):
+	"""Each spec: (room, its box, rounded corners, tower corners, Conan floor[, its floor height: two levels overlap])."""
+	return [shapes.from_plan(plan, sp[0], sp[1], sp[2], towers=sp[3], conan=sp[4], floor=sp[5] if len(sp) > 5 else None)
+		for sp in SPECS.get(name, [])]
+
+
+def shape_plan(plan, name):
+	"""Shapes the rooms SPECS lists for `name` (a JSON's name without .json) on `plan`. Returns what moved."""
+	got = shapes_of(plan, name)
+	return shapes.apply(plan, got) if got else []
+
+
+if __name__ == "__main__":
+	name = sys.argv[1].removesuffix(".json")
+	path = ROOT / "blueprints/dungeons" / (name + ".json")
+	text = path.read_text(encoding="utf-8")
+	plan = json.loads(text)
+	styles = [{"indent": 0, "separators": (",", ":")}, {"indent": 1}]   # (the makers' two ways of writing: Mossprop's is indent 1)
+	style = next((st for st in styles if json.dumps(plan, **st) == text), None)
+	if style is None:
+		sys.exit("%s does not write back the same: it was not written by json.dumps(indent=0 or 1)" % path.name)
+	done = {s["room"] for s in plan.get("shapes", [])} & {s[0] for s in SPECS.get(name, [])}
+	if done:
+		sys.exit("%s: already shaped: %s" % (path.name, sorted(done)))
+	moved = shape_plan(plan, name)
+	path.write_text(json.dumps(plan, **style), encoding="utf-8")
+	print("shaped %s: %s; moved to fit (%d): %s" % (path.name, [s[0] for s in SPECS[name]], len(moved), moved))

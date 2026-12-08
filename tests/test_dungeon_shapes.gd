@@ -6,7 +6,14 @@ extends TestCase
 
 const WALLS := ["wall", "wall_narrow", "ruin_wall_worn", "ruin_wall_collapsed", "doorway", "wall_mossy", "wall_barred"]   # (the brick dungeons' old walls: F1269)
 const HALF_LEN := {"wall": 1.0, "wall_narrow": 0.5, "ruin_wall_worn": 1.0, "ruin_wall_collapsed": 1.0, "doorway": 1.6, "wall_mossy": 1.0, "wall_barred": 1.0}
-const MIN_SHAPES := {"hald": 4, "cinderhold": 4}   # (the owner's pick: 2-4 shaped rooms in every dungeon)
+const WALL_PROPS := ["dungeon/wall_old.glb"]   # (the wood dungeons build most walls and floors as props: 2 m long, yaw 0 = along x)
+const FLOOR_PROPS := ["dungeon/floor_old.glb"]
+## A trap or secret built into a wall line (a push wall, a spear wall, a dart hole, the cracked wall): part of the wall.
+static func _in_wall(p: Dictionary) -> bool:
+	return String(p.get("role", "")) in ["trap", "secret"] and String(p.model).begins_with("dungeon/") and String(p.model).contains("wall")
+
+
+const MIN_SHAPES := {"hald": 4, "cinderhold": 4, "mossgate": 4, "lampwick": 2, "pell": 2, "mossprop": 2}   # (the owner's pick: 2-4 shaped rooms in every dungeon)
 
 
 func _plans() -> Array:
@@ -72,6 +79,11 @@ func test_shaped_rooms_walls_close_all_the_way_round() -> void:
 					var h: float = HALF_LEN[String(p.id)]
 					segs.append([c - dir * h, c + dir * h])
 			for p in plan.props:   # (a door prop stands in its doorway: the portcullis, a round door)
+				if (String(p.model) in WALL_PROPS or _in_wall(p)) and absf(float(p.pos[1]) - float(s.floor)) < 0.2:
+					var c := _xz(p.pos)
+					var dir := Vector2(cos(deg_to_rad(float(p.yaw))), -sin(deg_to_rad(float(p.yaw))))
+					var h := 2.0 if String(p.model).contains("_long") else 1.0
+					segs.append([c - dir * h, c + dir * h])
 				if p.get("role", "") == "door" and absf(float(p.pos[1]) - float(s.floor)) < 0.2:
 					var c := _xz(p.pos)
 					var dir := Vector2(cos(deg_to_rad(float(p.yaw))), -sin(deg_to_rad(float(p.yaw))))
@@ -95,7 +107,7 @@ func test_things_in_shaped_rooms_stand_inside_the_walls() -> void:
 			var poly := _poly(s)
 			var things := []
 			for p in plan.props:
-				if p.get("role", "") != "door" and _in_room(s, p.pos):
+				if p.get("role", "") != "door" and not String(p.model) in WALL_PROPS + FLOOR_PROPS and not _in_wall(p) and _in_room(s, p.pos):
 					things.append([String(p.model), _xz(p.pos), 0.05])
 			for c in plan.creatures:
 				if _in_room(s, c.pos):

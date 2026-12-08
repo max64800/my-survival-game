@@ -545,6 +545,9 @@ if missing:
 	sys.exit("missing models: %s" % missing)
 plan = {"name": "Old Pell's Diggings", "map": "pell", "pieces": pieces, "props": props, "creatures": creatures,
 	"chests": chests, "lights": lights, "recipe_stand": RECIPE_STAND}
+# F1304 part 2 (Dec 8): round and shaped rooms (tools/dungeons/room_shapes.py, tests/test_dungeon_shapes.gd).
+import room_shapes  # noqa: E402
+room_shapes.shape_plan(plan, "old_pells_diggings")
 out = ROOT / "blueprints/dungeons/old_pells_diggings.json"
 out.write_text(json.dumps(plan, indent=0, separators=(",", ":")), encoding="utf-8")
 print("WROTE %s: %d pieces, %d props, %d creatures, %d chests, %d junctions, %d lights" % (out.name, len(pieces), len(props),

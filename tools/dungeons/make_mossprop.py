@@ -633,6 +633,9 @@ plan = {"name": "Mossprop Workings", "map": "mossprop", "pieces": pieces, "props
 	"chests": chests, "lights": lights, "recipe_stand": RECIPE_STAND}
 
 if __name__ == "__main__":
+	# F1304 part 2 (Dec 8): round and shaped rooms (tools/dungeons/room_shapes.py, tests/test_dungeon_shapes.gd).
+	import room_shapes  # noqa: E402
+	room_shapes.shape_plan(plan, "mossprop_workings")
 	out = ROOT / "blueprints/dungeons/mossprop_workings.json"
 	out.write_text(json.dumps(plan, indent=1), encoding="utf-8")
 	files = {f"build/{p['id']}__{p['mat']}.glb" for p in pieces} | {p["model"] for p in props} \

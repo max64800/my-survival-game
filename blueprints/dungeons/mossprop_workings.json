@@ -1094,36 +1094,6 @@
    "id": "wall",
    "mat": "plank_root",
    "pos": [
-    14.0,
-    10.0,
-    15.0
-   ],
-   "rot": 1
-  },
-  {
-   "id": "wall",
-   "mat": "plank_root",
-   "pos": [
-    17.0,
-    10.0,
-    12.0
-   ],
-   "rot": 0
-  },
-  {
-   "id": "wall",
-   "mat": "plank_root",
-   "pos": [
-    17.0,
-    12.0,
-    12.0
-   ],
-   "rot": 0
-  },
-  {
-   "id": "wall",
-   "mat": "plank_root",
-   "pos": [
     17.0,
     10.0,
     18.0
@@ -2452,6 +2422,116 @@
     22.0
    ],
    "rot": 0
+  },
+  {
+   "id": "wall",
+   "mat": "plank_root",
+   "pos": [
+    14.768,
+    10.0,
+    14.134
+   ],
+   "rot": 6
+  },
+  {
+   "id": "wall",
+   "mat": "plank_root",
+   "pos": [
+    16.134,
+    10.0,
+    12.768
+   ],
+   "rot": 5
+  },
+  {
+   "id": "wall",
+   "mat": "plank_root",
+   "pos": [
+    18.0,
+    10.0,
+    12.268
+   ],
+   "rot": 0
+  },
+  {
+   "id": "wall_narrow",
+   "mat": "plank_root",
+   "pos": [
+    19.5,
+    10.0,
+    12.268
+   ],
+   "rot": 0
+  },
+  {
+   "id": "wall_narrow",
+   "mat": "plank_root",
+   "pos": [
+    19.5,
+    12.0,
+    12.268
+   ],
+   "rot": 0
+  },
+  {
+   "id": "wall_narrow",
+   "mat": "plank_root",
+   "pos": [
+    19.5,
+    14.0,
+    12.268
+   ],
+   "rot": 0
+  },
+  {
+   "id": "wall_narrow",
+   "mat": "plank_root",
+   "pos": [
+    14.268,
+    10.0,
+    17.5
+   ],
+   "rot": 1
+  },
+  {
+   "id": "wall_narrow",
+   "mat": "plank_root",
+   "pos": [
+    14.268,
+    12.0,
+    17.5
+   ],
+   "rot": 1
+  },
+  {
+   "id": "wall_narrow",
+   "mat": "plank_root",
+   "pos": [
+    14.268,
+    14.0,
+    17.5
+   ],
+   "rot": 1
+  },
+  {
+   "id": "wall_narrow",
+   "mat": "plank_root",
+   "pos": [
+    29.732,
+    5.0,
+    20.5
+   ],
+   "rot": 1
+  },
+  {
+   "id": "wall_narrow",
+   "mat": "plank_root",
+   "pos": [
+    29.732,
+    7.0,
+    20.5
+   ],
+   "rot": 1
   }
  ],
  "props": [
@@ -5578,87 +5658,15 @@
    "label": ""
   },
   {
-   "model": "dungeon/wall_old.glb",
-   "pos": [
-    30.0,
-    5.0,
-    19.0
-   ],
-   "yaw": 270.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/wall_old.glb",
-   "pos": [
-    30.0,
-    7.0,
-    19.0
-   ],
-   "yaw": 270.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/wall_old.glb",
-   "pos": [
-    30.0,
-    5.0,
-    21.0
-   ],
-   "yaw": 270.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/wall_old.glb",
-   "pos": [
-    30.0,
-    7.0,
-    21.0
-   ],
-   "yaw": 270.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
    "model": "decor/furn_wall_torch_iron.glb",
    "pos": [
-    29.8,
+    29.532,
     6.2,
-    21.0
+    20.6
    ],
    "yaw": 270.0,
    "scale": 1.0,
    "role": "light",
-   "label": ""
-  },
-  {
-   "model": "dungeon/wall_old.glb",
-   "pos": [
-    30.0,
-    5.0,
-    23.0
-   ],
-   "yaw": 270.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/wall_old.glb",
-   "pos": [
-    30.0,
-    7.0,
-    23.0
-   ],
-   "yaw": 270.0,
-   "scale": 1.0,
-   "role": "decor",
    "label": ""
   },
   {
@@ -5694,30 +5702,6 @@
     18.0
    ],
    "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/wall_old.glb",
-   "pos": [
-    29.0,
-    5.0,
-    24.0
-   ],
-   "yaw": 180.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/wall_old.glb",
-   "pos": [
-    29.0,
-    7.0,
-    24.0
-   ],
-   "yaw": 180.0,
    "scale": 1.0,
    "role": "decor",
    "label": ""
@@ -6326,131 +6310,23 @@
    "tilt": 180.0
   },
   {
-   "model": "dungeon/wall_old.glb",
-   "pos": [
-    14.0,
-    10.0,
-    13.0
-   ],
-   "yaw": 90.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/wall_old.glb",
-   "pos": [
-    14.0,
-    12.0,
-    13.0
-   ],
-   "yaw": 90.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/wall_old.glb",
-   "pos": [
-    14.0,
-    12.0,
-    15.0
-   ],
-   "yaw": 90.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
    "model": "decor/furn_wall_torch_iron.glb",
    "pos": [
-    14.2,
+    14.641,
     11.2,
-    15.0
+    14.754
    ],
-   "yaw": 90.0,
+   "yaw": 60.0,
    "scale": 1.0,
    "role": "light",
    "label": ""
   },
   {
-   "model": "dungeon/wall_old.glb",
-   "pos": [
-    14.0,
-    10.0,
-    17.0
-   ],
-   "yaw": 90.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/wall_old.glb",
-   "pos": [
-    14.0,
-    12.0,
-    17.0
-   ],
-   "yaw": 90.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/wall_old.glb",
-   "pos": [
-    15.0,
-    10.0,
-    12.0
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/wall_old.glb",
-   "pos": [
-    15.0,
-    12.0,
-    12.0
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/wall_old.glb",
-   "pos": [
-    19.0,
-    10.0,
-    12.0
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/wall_old.glb",
-   "pos": [
-    19.0,
-    12.0,
-    12.0
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
    "model": "decor/furn_wall_torch_iron.glb",
    "pos": [
     19.0,
     11.2,
-    12.2
+    12.468
    ],
    "yaw": 0.0,
    "scale": 1.0,
@@ -9725,11 +9601,11 @@
   {
    "model": "decor/shack_shelf.glb",
    "pos": [
-    29.6,
+    29.186,
     5.24,
-    21.0
+    21.146
    ],
-   "yaw": 270.0,
+   "yaw": 240.0,
    "scale": 1.0,
    "role": "decor",
    "label": ""
@@ -11162,6 +11038,186 @@
    "label": "",
    "tilt": 180.0,
    "grown": true
+  },
+  {
+   "model": "dungeon/wall_old.glb",
+   "pos": [
+    14.768,
+    12.0,
+    14.134
+   ],
+   "yaw": 60.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "dungeon/wall_old.glb",
+   "pos": [
+    14.768,
+    14.0,
+    14.134
+   ],
+   "yaw": 60.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "dungeon/wall_old.glb",
+   "pos": [
+    16.134,
+    12.0,
+    12.768
+   ],
+   "yaw": 30.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "dungeon/wall_old.glb",
+   "pos": [
+    16.134,
+    14.0,
+    12.768
+   ],
+   "yaw": 30.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "dungeon/wall_old.glb",
+   "pos": [
+    18.0,
+    12.0,
+    12.268
+   ],
+   "yaw": 0.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "dungeon/wall_old.glb",
+   "pos": [
+    18.0,
+    14.0,
+    12.268
+   ],
+   "yaw": 0.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "dungeon/wall_old.glb",
+   "pos": [
+    14.268,
+    10.0,
+    16.0
+   ],
+   "yaw": 90.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "dungeon/wall_old.glb",
+   "pos": [
+    14.268,
+    12.0,
+    16.0
+   ],
+   "yaw": 90.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "dungeon/wall_old.glb",
+   "pos": [
+    14.268,
+    14.0,
+    16.0
+   ],
+   "yaw": 90.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "dungeon/wall_old.glb",
+   "pos": [
+    29.732,
+    5.0,
+    19.0
+   ],
+   "yaw": 270.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "dungeon/wall_old.glb",
+   "pos": [
+    29.732,
+    7.0,
+    19.0
+   ],
+   "yaw": 270.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "dungeon/wall_old.glb",
+   "pos": [
+    29.232,
+    5.0,
+    21.866
+   ],
+   "yaw": 240.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "dungeon/wall_old.glb",
+   "pos": [
+    29.232,
+    7.0,
+    21.866
+   ],
+   "yaw": 240.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "dungeon/wall_old.glb",
+   "pos": [
+    27.866,
+    5.0,
+    23.232
+   ],
+   "yaw": 210.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "dungeon/wall_old.glb",
+   "pos": [
+    27.866,
+    7.0,
+    23.232
+   ],
+   "yaw": 210.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
   }
  ],
  "creatures": [
@@ -11241,11 +11297,11 @@
    "kind": "tunnel_rat",
    "model": "creatures/tunnel_rat_soot.glb",
    "pos": [
-    15.5,
+    15.747,
     10.25,
-    13.5
+    13.747
    ],
-   "yaw": 0,
+   "yaw": 0.0,
    "scale": 1.0,
    "floor": 10.0
   },
@@ -11477,9 +11533,9 @@
    18.6
   ],
   [
-   29.4,
+   29.06,
    7.0,
-   21.0
+   20.96
   ],
   [
    51.4,
@@ -11497,14 +11553,14 @@
    33.4
   ],
   [
-   14.6,
+   14.94,
    12.0,
-   15.0
+   15.04
   ],
   [
    19.0,
    12.0,
-   12.6
+   12.87
   ],
   [
    27.0,
@@ -11585,5 +11641,87 @@
   ],
   "yaw": 0.0,
   "page": "scroll_mossprop"
- }
+ },
+ "shapes": [
+  {
+   "room": "roost",
+   "level": 1,
+   "floor": 10.0,
+   "top": 16.0,
+   "box": [
+    14.0,
+    12.0,
+    20.0,
+    18.0
+   ],
+   "conan": false,
+   "towers": [],
+   "poly": [
+    [
+     14.2679,
+     15.0
+    ],
+    [
+     15.2679,
+     13.2679
+    ],
+    [
+     17.0,
+     12.2679
+    ],
+    [
+     20.0,
+     12.2679
+    ],
+    [
+     20.0,
+     18.0
+    ],
+    [
+     14.2679,
+     18.0
+    ]
+   ]
+  },
+  {
+   "room": "store_shed",
+   "level": 1,
+   "floor": 5.0,
+   "top": 9.0,
+   "box": [
+    24.0,
+    18.0,
+    30.0,
+    24.0
+   ],
+   "conan": false,
+   "towers": [],
+   "poly": [
+    [
+     24.0,
+     18.0
+    ],
+    [
+     29.7321,
+     18.0
+    ],
+    [
+     29.7321,
+     21.0
+    ],
+    [
+     28.7321,
+     22.7321
+    ],
+    [
+     27.0,
+     23.7321
+    ],
+    [
+     24.0,
+     23.7321
+    ]
+   ]
+  }
+ ]
 }
