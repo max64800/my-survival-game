@@ -388,9 +388,9 @@ func test_the_new_traps_are_placed() -> void:
 	var r := _rig()
 	var db: DungeonBuild = r.db
 	var d: Dictionary = r.d
-	for want in [["trap_swing_anvil", 3, "gatehouse_tunnel"], ["trap_pendulum_blade", 3, "bridge_of_chains"],
+	for want in [["trap_swing_anvil", 4, "gatehouse_tunnel"], ["trap_pendulum_blade", 5, "bridge_of_chains"],
 			["trap_spiked_flail", 3, "belt_walk"], ["trap_tipping_brazier", 3, "furnace_undercroft"],
-			["trap_plank_drop", 1, "molten_hall"], ["trap_push_wall_brick", 7, "gear_walk"]]:
+			["trap_plank_drop", 1, "molten_hall"], ["trap_push_wall_brick", 5, "gear_walk"]]:
 		var ids := _all(db, want[0])
 		check_eq(ids.size(), want[1], "%d %s" % [want[1], want[0]])
 		for id in ids:
@@ -750,8 +750,8 @@ func test_the_wrecked_look() -> void:
 				Vector2(p.pos[0], p.pos[2])), "none in the hoist shaft or the chasm: %s" % [p.pos])
 
 
-## You can climb the giant anvil (the dwarf jumps ~1.5 m): rubble block, fallen chunk, the heel half's face; the slumped
-## horn half is a jump across the crack. Its sides are solid.
+## F1259: you can NOT climb the giant anvil any more (the dwarf jumps ~1.5 m; every top is over 2.3 m but the rubble
+## block's). Its sides are solid.
 func test_climb_the_giant_anvil() -> void:
 	var r := _rig()
 	var db: DungeonBuild = r.db
@@ -765,15 +765,14 @@ func test_climb_the_giant_anvil() -> void:
 	var t: Transform3D = at[0]
 	var space := db.get_world_3d().direct_space_state
 	var floor_y := (t * Vector3.ZERO).y
-	var last := 0.0
-	for step in [[Vector3(-0.45, 0, 3.05), 0.44], [Vector3(-1.9, 0, 2.27), 1.35], [Vector3(-2.6, 0, 0.6), 2.5], [Vector3(2.1, 0, 0), 2.34]]:
+	# F1259 (owner, Dec 8): no way up any more: the only step (the rubble block, 0.44 m) is followed by a 2.6 m wall
+	for step in [[Vector3(-0.45, 0, 3.05), 0.44], [Vector3(-1.9, 0, 2.27), 2.6], [Vector3(-2.6, 0, 0.6), 2.5], [Vector3(2.1, 0, 0), 2.34]]:
 		var on: Vector3 = t * (step[0] as Vector3)
 		var ray := PhysicsRayQueryParameters3D.create(on + Vector3.UP * 4.0, on + Vector3.DOWN * 0.5, World.TERRAIN_LAYER)
 		var hit := space.intersect_ray(ray)
 		var top: float = (hit.position as Vector3).y - floor_y if not hit.is_empty() else -INF
 		check(absf(top - float(step[1])) < 0.15, "a top %.2f m up at %s (%.2f)" % [step[1], step[0], top])
-		check(top - last < 1.2, "a jump up from the last one (%.2f to %.2f)" % [last, top])
-		last = top
+	check(2.6 - 0.44 > 1.6, "from the rubble block the next top is out of a jump's reach")
 	check(_blocked(db, t * Vector3(-2.6, 1.2, 0)), "the heel half is solid")
 	check(not _blocked(db, t * Vector3(-2.6, 2.9, 0)), "room to stand on it")
 	r.root.free()

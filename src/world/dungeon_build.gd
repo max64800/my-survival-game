@@ -165,7 +165,10 @@ const BOXES := {
 	# its horn and the throat under it. The loose rubble has no boxes (you walk over it).
 	"decor/hw_giant_anvil.glb": [[Vector3(-2.55, 0.225, 0), Vector3(3.9, 0.45, 3.2)], [Vector3(-2.6, 1.475, 0), Vector3(4.0, 2.05, 2.7)],
 		[Vector3(-5.0, 2.0, 0), Vector3(0.9, 0.62, 1.6)],
-		[Vector3(-0.45, 0.22, 3.05), Vector3(0.9, 0.44, 0.85)], [Vector3(-1.9, 0.675, 2.27), Vector3(1.5, 1.35, 1.15)],
+		# F1259 (owner, Dec 8: "a dwarf climbs on top and shoots the whole room with a crossbow while enemies can't reach"):
+		# the fallen chunk's box goes up to 2.6 m (over the heel half's 2.5 m top), so the rubble block and the chunk are
+		# no longer steps up: nobody gets on the anvil.
+		[Vector3(-0.45, 0.22, 3.05), Vector3(0.9, 0.44, 0.85)], [Vector3(-1.9, 1.3, 2.27), Vector3(1.5, 2.6, 1.15)],
 		[Vector3(2.1, 1.17, 0), Vector3(3.0, 2.34, 2.7)], [Vector3(4.6, 2.0, 0), Vector3(2.4, 1.3, 1.3)], [Vector3(3.9, 0.8, 0), Vector3(1.0, 1.0, 1.2)]],
 	# Vigil of Orrin Stonejaw's spyhole wall (owner idea, Nov 22: peek at the boss through it): the wall block round its
 	# clear hole (20 cm wide, 30 cm high, 0.9-1.2 m up, measured on the model), so you can look and shoot through it,

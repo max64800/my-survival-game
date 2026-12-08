@@ -1016,6 +1016,11 @@ func _hurt_monster(m: Monster, peer: int, dmg: int, stun_amount: float, eff := 0
 	var shell: Dictionary = m.data.get("shell_hide", {})
 	if not shell.is_empty() and m.shell_left > 0.0:
 		dmg = maxi(1, roundi(dmg * (1.0 - shell.cut)))
+	# F1268 (owner, Dec 8: "he takes a lot of damage while he's stunned and lying down"): a boss with down_cut takes
+	# less while he lies stunned (the Master of the Works: half).
+	var down_cut: float = m.data.get("down_cut", 0.0)
+	if down_cut > 0.0 and m.stun.is_stunned():
+		dmg = maxi(1, roundi(dmg * (1.0 - down_cut)))
 	var hp_before := m.hp
 	m.hp -= dmg
 	if not m.raising.is_empty() and m.hp > 0.0:

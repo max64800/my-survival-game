@@ -1291,6 +1291,8 @@ func add_buildup(kind: String, amount: float) -> void:
 
 
 func chases_out() -> bool:
+	if bool(tough.get("keeps_room", data.get("keeps_room", false))):  # (F1270: a plan can say it for one creature)
+		return false  # (F1214: the Vault Guard is too big for the doorways: he waits for you in his own room)
 	return (not dungeon.is_empty() and bool(dungeon.map.get("chase_out", false))) or angry()
 
 

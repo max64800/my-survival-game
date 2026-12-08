@@ -99,9 +99,10 @@ func test_running_dry_makes_you_exhausted() -> void:
 	v.tick(1.0)
 	var slow := v.stamina
 	check(slow > 0.0 and slow < Vitals.STAMINA_REGEN * 0.5, "it fills slowly: %.1f" % slow)
-	for i in 60:
-		v.tick(0.25)
-	check(not v.exhausted, "no longer exhausted once half full")
+	while v.exhausted and v.stamina < v.max_stamina():
+		v.tick(0.05)
+	check(not v.exhausted, "no longer exhausted once it's back")
+	check(v.stamina < v.max_stamina() * 0.32, "F1267: it ends at about 30%%, not half (%.0f)" % v.stamina)
 
 
 ## F1103: a parry costs stamina now (a shield parry a bit less).

@@ -23,7 +23,7 @@ const STAMINA_REGEN_DELAY := 0.8  ## seconds after using stamina
 ## to EXHAUST_UNTIL of the bar.
 const EXHAUST_DELAY := 2.0
 const EXHAUST_REGEN := 0.35
-const EXHAUST_UNTIL := 0.5
+const EXHAUST_UNTIL := 0.3  ## F1267 (owner, Dec 8: "the wait is too long"): was 0.5
 const HUNGER_DRAIN := 2.5 / 60.0  ## per second
 const THIRST_DRAIN := 2.8 / 60.0
 const FOOD_SLOTS := 2  ## 2 foods + 1 drink work at the same time (owner, Nov 19)

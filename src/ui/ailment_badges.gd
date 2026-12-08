@@ -10,6 +10,8 @@ const WARN_AT := StunFeel.WARN_AT  ## F1133: the stun circle throbs from this fu
 const ICONS := {"burn": "burn", "chill": "chill", "poison": "poison", "frozen": "frozen"}
 const RING := {"burn": Color(1.0, 0.6, 0.2), "chill": Color(0.6, 0.8, 1.0), "poison": Color(0.55, 0.95, 0.35), "frozen": Color(0.85, 0.97, 1.0)}
 
+const TIRED_RING := Color(1.0, 0.55, 0.2)  ## F1266: the Exhausted badge's orange
+
 var _badges := {}  ## effect -> Badge
 
 
@@ -54,6 +56,9 @@ func show_extras(v: Vitals, stun: StunMeter, fight: DwarfFight = null) -> void:
 	if down:  # F1133 round 2 (owner, Dec 2): while stunned it's the get-up circle: it fills, taps fill it faster
 		f = 1.0 if fight.stun_phase == "rise" else maxf(fight.stun_wake, 0.02)
 	_extra("stun", f > 0.0, f, "")
+	# F1266 (owner, Dec 8 🔁 F1103: "it doesn't show as a debuff"): Exhausted gets its own badge like poison and cold:
+	# a broken orange bolt that throbs, its ring filling as stamina comes back to where it ends, "Exhausted" under it.
+	_extra("tired", v.exhausted, v.stamina / maxf(v.max_stamina() * Vitals.EXHAUST_UNTIL, 0.01), "")
 	if _badges.has("stun"):
 		_badges.stun.stun_state = 2 if down else (1 if f >= WARN_AT else 0)
 		_badges.stun.warn = StunFeel.warn(fight)
@@ -63,7 +68,7 @@ func _extra(k: String, on: bool, ring_left: float, text: String) -> void:
 	if on and not _badges.has(k):
 		var b := Badge.new()
 		b.glyph = k
-		b.ring = Color(0.45, 1.0, 0.45) if k == "heal" else Color(0.72, 0.5, 1.0)
+		b.ring = Color(0.45, 1.0, 0.45) if k == "heal" else TIRED_RING if k == "tired" else Color(0.72, 0.5, 1.0)
 		b.custom_minimum_size = Vector2(SIZE, SIZE)
 		add_child(b)
 		if k == "heal":
@@ -82,7 +87,7 @@ class Badge:
 	var ring := Color.WHITE
 	var _left := 1.0
 	var _stacks := 0
-	var glyph := ""  ## "heal" = a green cross, "stun" = little stars (no picture file)
+	var glyph := ""  ## "heal" = a green cross, "stun" = little stars, "tired" = a broken bolt (no picture file)
 	var _text := ""  ## seconds left, in the middle
 	var stun_state := 0  ## F1133: 0 = filling, 1 = nearly full (throbs), 2 = stunned (stars spin, bright)
 	var warn := 0.0  ## 0..1: how close the stun is (it throbs faster and bigger the closer)
@@ -91,7 +96,12 @@ class Badge:
 
 	func _process(d: float) -> void:
 		_pop = maxf(0.0, _pop - d * 5.0)
-		if glyph == "stun" and (stun_state > 0 or _pop > 0.0):
+		if glyph == "tired":  # F1266: a slow, heavy throb the whole time you're Exhausted
+			_throb += d * 5.0
+			pivot_offset = size * 0.5
+			scale = Vector2.ONE * (1.0 + 0.1 * (0.5 + 0.5 * sin(_throb)))
+			queue_redraw()
+		elif glyph == "stun" and (stun_state > 0 or _pop > 0.0):
 			_throb += d * (lerpf(3.0, 13.0, warn) if stun_state == 1 else 4.0)
 			var pulse := 0.5 + 0.5 * sin(_throb)
 			pivot_offset = size * 0.5
@@ -128,6 +138,22 @@ class Badge:
 			var g := Color(0.4, 0.9, 0.4, 0.9 if _text == "" else 0.45)
 			draw_rect(Rect2(c.x - t, c.y - a, t * 2.0, a * 2.0), g)
 			draw_rect(Rect2(c.x - a, c.y - t, a * 2.0, t * 2.0), g)
+		elif glyph == "tired":  # F1266: a lightning bolt (stamina) snapped in two, orange on dark red
+			draw_circle(c, r - 2.0, Color(0.3, 0.07, 0.04, 0.85))
+			var k := r / 20.0
+			var top := PackedVector2Array([Vector2(3, -15), Vector2(-7, 0), Vector2(-1, 0), Vector2(-3, 3), Vector2(6, -3), Vector2(0, -3), Vector2(7, -15)])
+			var bot := PackedVector2Array([Vector2(1, 6), Vector2(-4, 16), Vector2(8, 3), Vector2(3, 3), Vector2(4, 5)])
+			for poly in [top, bot]:
+				var pts := PackedVector2Array()
+				for q in poly:
+					pts.append(c + q * k + (Vector2(1.5, 1.5) * k if poly == bot else Vector2.ZERO))
+				draw_colored_polygon(pts, Color(1.0, 0.62, 0.22))
+			var f3 := get_theme_default_font()
+			var word := "Exhausted"
+			var ww := f3.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			var wp := Vector2(c.x - ww * 0.5, size.y + 13.0)
+			draw_string_outline(f3, wp, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color.BLACK)
+			draw_string(f3, wp, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.62, 0.22))
 		elif glyph == "stun":
 			var spin := tt * 3.0 if stun_state == 2 else 0.0  # (stunned: the stars go round)
 			for i in 3:  # three little stars going round, like a dizzy head

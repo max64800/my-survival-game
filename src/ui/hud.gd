@@ -62,6 +62,7 @@ var _health_text: Label
 var _stamina_text: Label  ## "80 / 100" in the middle of the stamina bar (owner F823)
 var _buff_label: Label
 var _ailment_badges: AilmentBadges  ## burning / chilled / poisoned / frozen, above the health bar
+var _stun_prompt: StunPrompt  ## F1271: the big "TAP [SPACE]" while you lie stunned
 var _weight_dial: Control  ## carry weight dial above hunger + thirst: green / yellow heavy / red overloaded (F793)
 var _bag_weight: Label  ## "Weight 142 / 200" under the Bag title (F793)
 var _food_slots: FoodSlots  ## the eaten foods + drink as dial-sized rings right of the hotbar, the dials' mirror (F426, F835)
@@ -315,6 +316,9 @@ func _build() -> void:
 	_ailment_badges = AilmentBadges.new()
 	_ailment_badges.name = "AilmentBadges"
 	root.add_child(_ailment_badges)
+	_stun_prompt = StunPrompt.new()
+	_stun_prompt.name = "StunPrompt"
+	root.add_child(_stun_prompt)
 	_food_slots = FoodSlots.new()
 	_food_slots.name = "FoodSlots"
 	root.add_child(_food_slots)
@@ -1469,7 +1473,7 @@ func _process(delta: float) -> void:
 		_update_ghost_bar(v)
 		_bars.stamina.max_value = v.max_stamina()
 		_bars.stamina.value = v.stamina
-		# F1103: Exhausted (ran dry): the bar goes a dull, slowly throbbing red-grey until it is half full again
+		# F1103: Exhausted (ran dry): the bar goes a dull, slowly throbbing red-grey until it is back to Vitals.EXHAUST_UNTIL (F1267: 30%; F1266 badge too)
 		var tired_pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006)
 		_bars.stamina.self_modulate = Color(0.75, 0.42, 0.38).lerp(Color(0.5, 0.4, 0.4), tired_pulse) if v.exhausted else Color.WHITE
 		_show_carry(_local_dwarf())
@@ -1503,6 +1507,7 @@ func _process(delta: float) -> void:
 		_buff_label.text = "\n".join(buffs + Array(v.ailments.describe(false)))
 		_ailment_badges.show_ailments(v.ailments)
 		_ailment_badges.show_extras(v, sm, fighter.fight if fighter != null else null)  # healing + stun circles (F1007, F1008)
+		_stun_prompt.show_for(fighter.fight if fighter != null else null)
 		_edge_flash.set_daze(StunFeel.daze_level(fighter.fight if fighter != null else null), StunFeel.beat_hz(fighter.fight if fighter != null else null))  # F1133: hazy edges
 		if _stun_feel.get_parent() == null:
 			add_child(_stun_feel)

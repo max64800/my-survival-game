@@ -468,7 +468,7 @@ static var LIST := {
 	# (jump it), 5 stones fall from the ceiling (each with a shadow first), then he is stuck 3 s: hit him.
 	# No key: the treasury portcullis lifts when he falls.
 	"master_of_works": {name = "The Master of the Works", dungeon_only = true, rage_at = 0.5, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 5, boss = true,
-		no_push = true, size = 1.4, height = 2.6, hp = 540, armor = 60, stun = 420, slash = 1.0, blunt = 1.25, pierce = 0.75,
+		no_push = true, size = 1.4, height = 2.6, hp = 540, armor = 60, stun = 420, down_cut = 0.5, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = -0.25, frost = 0.5, poison = 1.0, walk = 1.3, run = 3.4, pack = [1, 1], xp = 130,
 		color = Color(0.55, 0.5, 0.44), shape = "foreman", recover = 1.6,
 		attacks = [{name = "Hammer Sweep", anim = "2H_Melee_Attack_Spin", warn_sound = "beetle_rumble", tell = 0.97, damage = 13, type = "blunt", reach = 2.4, rest = 9.0, parry = "shield", knockdown = false, knock = 2.0,

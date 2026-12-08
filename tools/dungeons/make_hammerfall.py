@@ -126,10 +126,12 @@ for n in (1, 2, 3, 4):  # the King's Guards (F985): the game dresses them itself
 	CREATURE_MODEL["kings_guard_%d" % n] = "creatures/foreman.glb"
 
 
-def creature(kind, x, z, yaw=0.0, floor=0.0, wake=None, up=0.25, near=None):
-	"""`near`: wakes up when you come this close (m), instead of its kind's own rise_near (F1086)."""
+def creature(kind, x, z, yaw=0.0, floor=0.0, wake=None, up=0.25, near=None, keeps_room=False):
+	"""`near`: wakes up when you come this close (m), instead of its kind's own rise_near (F1086). `keeps_room`: never
+	follows you out of its room (F1270)."""
+	tough = {**({"rise_near": near} if near else {}), **({"keeps_room": True} if keeps_room else {})}
 	creatures.append({"kind": kind, "model": CREATURE_MODEL[kind], "pos": r3((x, floor + up, z)), "yaw": yaw, "scale": 1.0,
-		"floor": floor, **({"wake": wake} if wake else {}), **({"tough": {"rise_near": near}} if near else {})})
+		"floor": floor, **({"wake": wake} if wake else {}), **({"tough": tough} if tough else {})})
 
 
 def pack(kind, room, cx, cz, n, floor=0.0, avoid=(), gap=1.4, margin=1.2):
@@ -294,7 +296,10 @@ def wall_piece(x, y, z, rot, top_row=False, g=""):
 DART = {("slag_cellar", "n", 14, 81.0)}
 # The push walls: the Gear Walk's whole west wall (F1081, owner Dec 2: "pistons all along the walls") shoves you east
 # into the gear trough. The walk is one tile wide (x 24-26), so there's no dodging them.
-PUSH = {("gear_walk", "w", 24, z) for z in (27.0, 29.0, 31.0, 33.0, 35.0, 37.0, 39.0)}
+# F1260 (owner, Dec 8: "the first one can push you into the wall"): the two end ones (z 27, 39) stood past the trough's
+# ends (z 28-38) and slammed you into its end wall: plain wall there now (placed without the dice, so nothing reshuffles).
+PUSH = {("gear_walk", "w", 24, z) for z in (29.0, 31.0, 33.0, 35.0, 37.0)}
+PUSH_GONE = {("gear_walk", "w", 24, z) for z in (27.0, 39.0)}
 torch_every = {}
 for g, side, line, along, rot, key in rock_edges:
 	x, z = wall_pos(rot, line, along)
@@ -314,6 +319,8 @@ for g, side, line, along, rot, key in rock_edges:
 		elif r == 0 and (g, side, line, along) in PUSH:
 			prop("dungeon/trap_push_wall_brick.glb", x, y, z, yaw, role="trap",
 				label="Push wall (it shoves you into the trough)" if along == 31.0 else "")
+		elif r == 0 and (g, side, line, along) in PUSH_GONE:
+			piece("wall", x, y, z, rot)
 		else:
 			broke = wall_piece(x, y, z, rot, r == rows - 1 and r > 0, g)
 	if h % 2 and not broke:
@@ -450,9 +457,12 @@ COLUMNS = []   # (x, z, level): pillars, kept clear by the decor and the junk (n
 # the middle and swing ACROSS it (yaw 90; their girders run along the ceiling, end to end, inside the tunnel), only
 # 20 degrees each way so the anvil never goes into a wall: at the far side of its swing it still reaches the wall
 # you hug, so you must time each one (out of step).
-for z, ph in ((58.25, 0.0), (62.4, 1.2), (66.55, 2.3)):
-	prop("dungeon/trap_swing_anvil.glb", 60.0, F, z, 90.0, role="trap", phase=ph, max=20.0,
-		label="Swinging anvil (shoot its chain)" if ph == 0.0 else "")
+# F1258 (owner, Dec 8: "far too slowly and hang too far apart"): four, 2.9 m apart (were three, 4.15 m), a whole swing
+# in 1.7 s (was 3.4). Their girders now overlap end to end: every other one sits 3 cm east and 3 cm lower (no shimmer).
+for i, (z, ph) in enumerate(((58.15, 0.0), (61.05, 0.55), (63.95, 1.1), (66.85, 0.3))):
+	off = 0.03 if i % 2 else 0.0
+	prop("dungeon/trap_swing_anvil.glb", 60.0 + off, F - off, z, 90.0, role="trap", phase=ph, max=20.0, period=1.7,
+		label="Swinging anvil (shoot its chain)" if i == 0 else "")
 
 # 2 Yard: Bone Rots among the old carts; bear jaws in the dust.
 pack("tunnel_rat", "yard", 60.0, 77.0, 9, avoid=[(57.4, 76.2), (62.8, 73.6)])
@@ -461,7 +471,9 @@ prop("dungeon/trap_bear_jaws.glb", 62.8, F - 0.01, 73.6, 160.0, role="trap")
 
 # 3 Clerk's Office: a chest; the loose stone (44-46, 76-78) hides a buried chest.
 chest("chest_small", 43.0, 73.0, 90.0, "Clerk's chest")
-chest("chest_small", 45.0, 77.0, 270.0, "Buried chest (under the loose stone)", True, "buried")
+# F1257 (owner, Dec 8: "the chest stands on the stone floor patch and faces the wrong way"): off the loose stone,
+# its back on the south wall, facing into the room (it faced the west wall).
+chest("chest_small", 45.0, 79.1, 180.0, "Buried chest (under the loose stone)", True, "buried")
 
 # 4 Toolroom: Hollow Miners among the racks; a chest. 30 Smithy Nook: a tiny forge, a chest.
 for x, z, yaw in [(72.4, 73.6, 120.0), (76.4, 78.4, 250.0), (75.6, 74.0, 200.0)]:
@@ -485,8 +497,10 @@ for x, z, yaw in ((50.6, 53.6, 135.0), (65.2, 54.2, 225.0)):
 
 # The King's Guards (F985, owner Nov 30): old armour on display, standing still until you come close. Two flank the
 # round gate to the Press Hall (gate: x 58-62 on the north wall), facing into the hall, off the way through.
-creature("kings_guard_1", 55.4, 35.2, 0.0)
-creature("kings_guard_4", 64.6, 35.2, 0.0)
+# F1270 (owner, Dec 8: "the enemies all got stuck in the doorway because the big guy with the top hat blocked them"):
+# they keep to this hall, so they never squeeze into the round gate after you.
+creature("kings_guard_1", 55.4, 35.2, 0.0, keeps_room=True)
+creature("kings_guard_4", 64.6, 35.2, 0.0, keeps_room=True)
 
 # 20 Press Hall: the great press (F984 step 3, owner Nov 30: "only way across", "bait it"). A wrecked brick wall cuts
 # the hall in two along z 26 (x 52-58 and 62-68, two rows, the top row worn); the press stands in the only gap (x 58-62),
@@ -511,8 +525,9 @@ for x, z, yaw in [(44.0, 21.6, 210.0), (39.0, 26.6, 90.0)]:
 
 # 24 The Bridge of Chains: three pendulum blades sweep across it, out of step (a blade knocks you off: into the chasm).
 # A bolt in a blade's chain drops it onto the bridge. The Chain Chasm under it: 10 m down, spikes at the bottom.
-for x, ph in ((24.0, 0.0), (27.0, 1.4), (30.0, 2.8)):
-	prop("dungeon/trap_pendulum_blade.glb", x, F, 24.0, 0.0, role="trap", phase=ph,
+# F1272 (owner, Dec 8: "add 2 more and make them swing faster"): five, 2 m apart (were three), 2.8 s a swing (was 4.2).
+for x, ph in ((23.0, 0.0), (25.0, 1.1), (27.0, 2.2), (29.0, 0.55), (31.0, 1.65)):
+	prop("dungeon/trap_pendulum_blade.glb", x, F, 24.0, 0.0, role="trap", phase=ph, period=2.8,
 		label="Pendulum blades (they sweep you off the bridge)" if ph == 0.0 else "")
 for x in range(int(PIT[1]), int(PIT[3]), 2):
 	for z in range(int(PIT[2]), int(PIT[4]), 2):

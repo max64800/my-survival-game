@@ -361,6 +361,9 @@ func setup(id: int) -> void:
 			if (th.prop as Dictionary).has("max"):  # F1077: a prop can swing less far than its model's usual (a narrow tunnel)
 				th.sw = (th.sw as Dictionary).duplicate()
 				th.sw.max = float(th.prop.max)
+			if (th.prop as Dictionary).has("period"):  # F1258/F1272: a prop can swing faster than its model's usual
+				th.sw = (th.sw as Dictionary).duplicate()
+				th.sw.period = float(th.prop.period)
 			th.phase = float(th.prop.get("phase", 0.0))
 			if th.swing and (th.sw as Dictionary).has("shoot"):  # its chain, swinging with it, can be shot
 				_shoot_box(th.swing as Node3D, id, th.sw.shoot[0], th.sw.shoot[1])
@@ -1271,6 +1274,8 @@ func _drop_plank(th: Dictionary, now: float) -> void:
 	if now >= 1.0:
 		_plank_fall(th, 1.0)
 		return
+	# F1264 (owner, Dec 8: "hitting a bridge makes no sound, only its landing"): a wooden knock as it's hit/let go
+	Sfx.play("chop", (th.xform as Transform3D) * Vector3(0, 1.5, 0), 2.0, 0.85)
 	var tw := db.create_tween()
 	tw.tween_method(func(f: float) -> void: _plank_fall(th, f * f), 0.0, 1.0, PLANK_FALL)
 	tw.tween_callback(func() -> void:
