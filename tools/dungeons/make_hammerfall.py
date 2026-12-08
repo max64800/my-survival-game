@@ -645,10 +645,10 @@ creature("kings_guard_3", 13.0, 72.0, 0.0, floor=U)
 creature("kings_guard_4", 23.0, 72.0, 0.0, floor=U)
 
 # 31 Masterwork Treasury (behind the portcullis that lifts when the Master falls): the recipe stand on the north wall,
-# the big chest by the east wall.
-RECIPE_STAND = {"pos": [37.0, H, 68.6], "yaw": 180.0, "page": "scroll_hammerfall", "kind": "recipe_stand"}
-prop("dungeon/recipe_stand.glb", 37.0, H, 68.6, 180.0, role="loot", label="Recipe stand (same recipe every time)")
-prop("dungeon/recipe_scroll.glb", 37.0, H + 0.90, 68.6 - 0.007, 180.0, role="loot", tilt=20.0)
+# the big chest by the east wall. (Dec 8: stand faces into the room, yaw 0; it faced the wall like F1255.)
+RECIPE_STAND = {"pos": [37.0, H, 68.6], "yaw": 0.0, "page": "scroll_hammerfall", "kind": "recipe_stand"}
+prop("dungeon/recipe_stand.glb", 37.0, H, 68.6, 0.0, role="loot", label="Recipe stand (same recipe every time)")
+prop("dungeon/recipe_scroll.glb", 37.0, H + 0.90, 68.6 + 0.007, 0.0, role="loot", tilt=20.0)
 chest("chest_copper", 41.0, 74.0, 270.0, "The Master's chest (always)", True, "big", y=H)
 
 # 29 The chain hoist: a 4 x 4 platform in the shaft; it waits at the bottom and rises 10 m when a dwarf stands on it

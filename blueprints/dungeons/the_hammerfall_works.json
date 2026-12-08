@@ -49815,7 +49815,7 @@
 -9.75,
 68.6
 ],
-"yaw":180.0,
+"yaw":0.0,
 "scale":1.0,
 "role":"loot",
 "label":"Recipe stand (same recipe every time)"
@@ -49825,9 +49825,9 @@
 "pos":[
 37.0,
 -8.85,
-68.593
+68.607
 ],
-"yaw":180.0,
+"yaw":0.0,
 "scale":1.0,
 "role":"loot",
 "label":"",
@@ -53891,7 +53891,7 @@
 -9.75,
 68.6
 ],
-"yaw":180.0,
+"yaw":0.0,
 "page":"scroll_hammerfall",
 "kind":"recipe_stand"
 },
