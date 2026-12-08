@@ -426,6 +426,16 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1216. Brassgate Vault: ghosts get stuck at the crushers; they should fly through them.** *From: you (PC, Dec 8, screenshot). Said: 1×* 🛠 in progress (Brassgate play test chat, Dec 8)
 - [ ] **F1217. Brassgate Vault, the chest hallway with the poison trap: I get poisoned standing far from the spikes. Cover the whole hallway in spikes (enemies and players should still get poisoned).** *From: you (PC, Dec 8, screenshot). Said: 1×* 🛠 in progress (Brassgate play test chat, Dec 8)
 - [ ] **F1218. Brassgate Vault: a boss killed near a wall sometimes falls through the wall. Make sure that can't happen.** *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Brassgate play test chat, Dec 8)
+- [ ] **F1219. Small skeletons (Bone Rots) poison with EVERY hit, all across the game (was every 3rd hit, F1087): right now they're way too easy.** *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Shield Hall play test chat, Dec 8)
+- [ ] **F1220. Shield Hall: a lot more small skeletons.** *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Shield Hall play test chat, Dec 8)
+- [ ] **F1221. Shield Hall spike hallway: use the stone spike walls (not wooden), make the hallway 1 wide, a lot more spikes, and some spikes that come up from the floor too.** *From: you (PC, Dec 8, screenshot). Said: 1×* 🛠 in progress (Shield Hall play test chat, Dec 8)
+- [ ] **F1222. Shield Hall: falling into the spike trap left me at 1 HP; too much.** *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Shield Hall play test chat, Dec 8)
+- [ ] **F1223. Collapsing floors need to look MUCH more broken: "I barely noticed, there's like 1 stone missing." Very flimsy, lots of broken stone.** (F1035/F1036 were the Orrin floors.) *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Shield Hall play test chat, Dec 8)
+- [ ] **F1224. Shield Hall: a mini boss can't go through the round door (same as F1214 in Brassgate).** *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Shield Hall play test chat, Dec 8)
+- [ ] **F1225. Shield Hall downstairs: one of the round doors is up in the wall and I can't reach it.** *From: you (PC, Dec 8, screenshot). Said: 1×* 🛠 in progress (Shield Hall play test chat, Dec 8)
+- [ ] **F1226. Shield Hall: I reached the fountain healing room from the other side, without going through the boss.** *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Shield Hall play test chat, Dec 8)
+- [ ] **F1227. Shield Hall boss: his spin attack doesn't hurt me, I think I'm too short.** *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Shield Hall play test chat, Dec 8)
+- [ ] **F1228. Shield Hall boss: when stunned (stars round his head) he should fall down; he only fell at the very end. Double-check.** *From: you (PC, Dec 8). Said: 1×* 🛠 in progress (Shield Hall play test chat, Dec 8)
 
 
 ## Done
