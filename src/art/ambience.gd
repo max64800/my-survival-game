@@ -124,14 +124,14 @@ func _haunt(at: Vector3, delta: float) -> void:
 	_haunt_t -= delta
 	if _haunt_t > 0.0:
 		return
-	_haunt_t = randf_range(25.0, 55.0)
+	_haunt_t = randf_range(70.0, 130.0)  # (F1230 🔁, owner Dec 8: "still a lot of rock falling sounds, all the time": was 25-55 s)
 	var w = get_parent().get("world") if get_parent() else null
 	if w == null or w.maker == null:
 		return
 	for d in w.maker.dungeons:
 		if DungeonMap.space_at(d, at) != "":
 			var far := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(8.0, 14.0)
-			Sfx.play("ambient_wood" if d.map.get("id", "") in WOODEN_DUNGEONS else "ambient_stone", at + far, -8.0, randf_range(0.9, 1.05))
+			Sfx.play("ambient_wood" if d.map.get("id", "") in WOODEN_DUNGEONS else "ambient_stone", at + far, -14.0, randf_range(0.9, 1.05))  # (F1230: -8 dB was too loud)
 			return
 
 
