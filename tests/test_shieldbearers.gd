@@ -144,7 +144,8 @@ func test_the_reused_traps() -> void:
 	check_eq(count.call("dungeon/portcullis.glb"), 1, "one portcullis (Sergeant's Quarters)")
 	check_eq(count.call("dungeon/trap_chest_spikes_stone.glb"), 1, "the spike-hole chest behind the boulder")
 	check_eq(count.call("dungeon/wall_cracked_stone.glb"), 1, "the cracked wall to the Deserter's Stash")
-	check_eq(count.call("dungeon/floor_loose_flagstone.glb"), 7, "6 fake slabs + the Kitchens' loose stone")
+	check_eq(count.call("dungeon/floor_loose_flagstone.glb"), 1, "only the Kitchens' loose stone")
+	check_eq(count.call("dungeon/floor_broken_flagstone.glb"), 6, "6 fake floors, half their stones gone (F1223)")
 
 
 ## F1221: the stone spear walls stab like the wooden ones; the spike floors rattle, slam up, sink, again and again.

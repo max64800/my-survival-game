@@ -19110,7 +19110,7 @@
 "phase":1.5
 },
 {
-"model":"dungeon/floor_loose_flagstone.glb",
+"model":"dungeon/floor_broken_flagstone.glb",
 "pos":[
 7.0,
 0.0,
@@ -19119,10 +19119,10 @@
 "yaw":0,
 "scale":1.0,
 "role":"trap",
-"label":"Fake floor (it gives way: spikes below)"
+"label":"Fake floor (half its stones gone: spikes below)"
 },
 {
-"model":"dungeon/floor_loose_flagstone.glb",
+"model":"dungeon/floor_broken_flagstone.glb",
 "pos":[
 9.0,
 0.0,
@@ -19131,10 +19131,10 @@
 "yaw":270,
 "scale":1.0,
 "role":"trap",
-"label":"Fake floor (it gives way: spikes below)"
+"label":"Fake floor (half its stones gone: spikes below)"
 },
 {
-"model":"dungeon/floor_loose_flagstone.glb",
+"model":"dungeon/floor_broken_flagstone.glb",
 "pos":[
 45.0,
 -8.0,
@@ -19143,10 +19143,10 @@
 "yaw":180,
 "scale":1.0,
 "role":"trap",
-"label":"Fake floor (it gives way: spikes below)"
+"label":"Fake floor (half its stones gone: spikes below)"
 },
 {
-"model":"dungeon/floor_loose_flagstone.glb",
+"model":"dungeon/floor_broken_flagstone.glb",
 "pos":[
 45.0,
 -8.0,
@@ -19155,10 +19155,10 @@
 "yaw":180,
 "scale":1.0,
 "role":"trap",
-"label":"Fake floor (it gives way: spikes below)"
+"label":"Fake floor (half its stones gone: spikes below)"
 },
 {
-"model":"dungeon/floor_loose_flagstone.glb",
+"model":"dungeon/floor_broken_flagstone.glb",
 "pos":[
 47.0,
 -8.0,
@@ -19167,10 +19167,10 @@
 "yaw":180,
 "scale":1.0,
 "role":"trap",
-"label":"Fake floor (it gives way: spikes below)"
+"label":"Fake floor (half its stones gone: spikes below)"
 },
 {
-"model":"dungeon/floor_loose_flagstone.glb",
+"model":"dungeon/floor_broken_flagstone.glb",
 "pos":[
 47.0,
 -8.0,
@@ -19179,7 +19179,7 @@
 "yaw":90,
 "scale":1.0,
 "role":"trap",
-"label":"Fake floor (it gives way: spikes below)"
+"label":"Fake floor (half its stones gone: spikes below)"
 },
 {
 "model":"decor/furn_wall_torch_iron.glb",

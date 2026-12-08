@@ -382,7 +382,7 @@ def save_parts(out, tex=512):
 	print("PARTS_SAVED %s parts %s" % (out, [o.name for o in parts]))
 
 
-def floor_crumbling_flagstone(w=2.0, h=0.25, dd=2.0):
+def floor_crumbling_flagstone(w=2.0, h=0.25, dd=2.0, extra=3, spread=True, heaps=0, lip=0.06):
 	"""Orrin's stone fake floor (the Broken Bridge, F1036; was Hald's loose stone, which stays as it is): a Stonehold
 	floor (stone band round the edge, dark stone bed, chisel-cut flagstones) whose middle stone has broken in four:
 	one quarter fallen through (you see down into the pit), the other three sunk and tipped into the hole, cracks out
@@ -429,18 +429,18 @@ def floor_crumbling_flagstone(w=2.0, h=0.25, dd=2.0):
 			continue
 		if max(abs((x0_ + x1_) / 2), abs((z0_ + z1_) / 2)) < hx + 0.1:
 			continue
-		if any(_hits(o, (h[0] - 0.15, h[1] + 0.15, h[2] - 0.15, h[3] + 0.15)) for h in holes[2:]):
+		if spread and any(_hits(o, (h[0] - 0.15, h[1] + 0.15, h[2] - 0.15, h[3] + 0.15)) for h in holes[2:]):
 			continue
 		holes.append((x0_, x1_, z0_, z1_))
 		bpy.data.objects.remove(o)
-		if len(holes) == 5:
+		if len(holes) == 2 + extra:
 			break
 	for a, b_, c, e in holes:
-		_cut_slabs((a + 0.06, b_ - 0.06, c + 0.06, e - 0.06))
+		_cut_slabs((a + lip, b_ - lip, c + lip, e - lip))
 	tops = [o for o in meshes() if o.get("role") == "stone"]
 	bed = max(gbox(o)[3] for o in meshes() if o.get("role") == "mortar" and gbox(o)[3] < TOP - 0.01)
 	for a, b_, c, e in holes:
-		R = (a + 0.06, b_ - 0.06, c + 0.06, e - 0.06)
+		R = (a + lip, b_ - lip, c + lip, e - lip)
 		for path in _crack_paths((a + b_) / 2, (c + e) / 2, max(b_ - a, e - c) * 0.6, 4, 0.62, r):
 			_crack(tops, path, 0.01, bed + 0.001, R)
 	for o in tops:   # the pieces round the holes: sunk and tipped into the nearest (the middle stone's quarters most)
@@ -467,7 +467,25 @@ def floor_crumbling_flagstone(w=2.0, h=0.25, dd=2.0):
 				_soil(x, z, TOP - 0.004, r.uniform(0.05, 0.1), r)
 				if k % 2:
 					_crumbs(x, z, TOP, r, r.randint(1, 3), SV.stone_m())
+	for k in range(heaps):   # (F1223) heaps of broken stone and gravel on the stones that are left
+		for t in range(40):
+			x, z = r.uniform(-0.68, 0.68), r.uniform(-0.68, 0.68)
+			if not any(h[0] - 0.08 < x < h[1] + 0.08 and h[2] - 0.08 < z < h[3] + 0.08 for h in holes):
+				break
+		else:
+			continue
+		for n in range(r.randint(2, 4)):
+			o = kit.gem(K.G((x + r.uniform(-0.06, 0.06), TOP + 0.02, z + r.uniform(-0.06, 0.06))),
+				(r.uniform(0.06, 0.1), r.uniform(0.04, 0.06), r.uniform(0.05, 0.08)), SV.stone_m(), seed=r.randint(1, 9999))
+			o["role"] = "rubble"
+		_crumbs(x, z, TOP, r, r.randint(3, 5), SV.stone_m())
 	_settle()
+
+
+def floor_broken_flagstone():
+	"""Shield Hall's fake floor (F1223: 'I barely noticed, like 1 stone missing'): the crumbling flagstone floor, but
+	about half its stones gone, the rest tipped and cracked, heaps of rubble and gravel on top. It shouts 'don't step'."""
+	floor_crumbling_flagstone(extra=8, spread=False, heaps=5, lip=0.025)
 
 
 def _ledge_rubble(a, b_, c, e, low, r, n):
@@ -915,6 +933,7 @@ def orrin_rune_circle():
 
 
 MODELS = {"floor_crumbling_brick": floor_crumbling_brick, "floor_crumbling_flagstone": floor_crumbling_flagstone,
+	"floor_broken_flagstone": floor_broken_flagstone,
 	"trap_topple_wall": trap_topple_wall,
 	"trap_roll_bell": trap_roll_bell, "orrin_bell_scrapes": orrin_bell_scrapes,
 	"orrin_rune_band": orrin_rune_band, "orrin_wall_bell": orrin_wall_bell, "orrin_robe_pegs": orrin_robe_pegs,
@@ -922,7 +941,7 @@ MODELS = {"floor_crumbling_brick": floor_crumbling_brick, "floor_crumbling_flags
 	"trap_push_wall_brick": trap_push_wall_brick}
 HEARTHBRICK = {"floor_crumbling_brick", "trap_topple_wall", "trap_push_wall_brick"}
 TWO_PARTS = {"trap_push_wall_brick"}   # (saved as "frame" + "block")
-CHUNKED = {"floor_crumbling_brick", "floor_crumbling_flagstone"}   # (saved as "chunk_0".."chunk_8", F1044)
+CHUNKED = {"floor_crumbling_brick", "floor_crumbling_flagstone", "floor_broken_flagstone"}   # (saved as "chunk_0".."chunk_8", F1044)
 
 if __name__ == "__main__":
 	args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

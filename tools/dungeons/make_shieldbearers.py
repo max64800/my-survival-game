@@ -152,8 +152,8 @@ for key, g in cells.items():
 	elif key in OPEN:
 		pass   # (the chasm's open strips)
 	elif key in FAKE_FLOOR:
-		prop("dungeon/floor_loose_flagstone.glb", cx, fy, cz, TRAP_RNG.choice([0, 90, 180, 270]), role="trap",
-			label="Fake floor (it gives way: spikes below)")
+		prop("dungeon/floor_broken_flagstone.glb", cx, fy, cz, TRAP_RNG.choice([0, 90, 180, 270]), role="trap",
+			label="Fake floor (half its stones gone: spikes below)")   # (F1223: was the loose stone, 'like 1 stone missing')
 	elif key in POP_FLOOR:
 		prop("dungeon/trap_floor_spikes_stone.glb", cx, fy, cz, 0.0, role="trap",
 			label="Spike holes in the floor (they rattle first)", phase=POP_FLOOR[key])
@@ -435,7 +435,7 @@ def _d(n):
 
 DECOR = []
 _plvl = lambda p: 1 if p["pos"][1] > -3.0 else 2
-_flatj = {"dungeon/wall_cracked_stone.glb", "dungeon/floor_loose_flagstone.glb"}
+_flatj = {"dungeon/wall_cracked_stone.glb", "dungeon/floor_loose_flagstone.glb", "dungeon/floor_broken_flagstone.glb"}
 _dxz = lambda p: (p["pos"][0], p["pos"][2])
 _cells_l = {l: {(k[0], k[1]): v for k, v in cells.items() if k[2] == l and k not in NO_PIECES} for l in (1, 2)}
 _spaces_l = {l: [s for s in SPACES if s[0] not in NOT_ROOMS and level(s[0]) == l] for l in (1, 2)}
