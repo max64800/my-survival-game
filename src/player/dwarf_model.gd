@@ -357,6 +357,8 @@ func react(what: String, duration := -1.0) -> void:
 		return
 	match what:
 		"hit":
+			if _down_left > 0.0:
+				return  # F1204 (owner, Dec 8 🔁 F663): the flinch came right after the charge's fall and replaced it, so he stood frozen, then "fell" into the get-up
 			dwarf_rig.play_full("hit", 0.45)
 		"knock":  # (F1133: blends in over 0.25 s, so he tips back instead of popping into the clip's first pose)
 			dwarf_rig.play_full("knock", 0.9, KNOCK_FADE_IN)

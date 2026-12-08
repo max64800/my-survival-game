@@ -1,7 +1,7 @@
 extends TestCase
 ## F594 step 2 (feel every hit, docs/design/HIT-FEEL-PLAN.md): every hit rocks the enemy back a small step, the combo
 ## finisher shoves it harder with a longer freeze, a nearly full stun meter shows as sway + small stars, and a stunned
-## skeleton stands dazed (hunched, rocking) for the whole stun instead of falling apart. Real cave, like test_bell_strike.
+## skeleton falls down for the whole stun, then gets up (F1205; it stood dazed before). Real cave, like test_bell_strike.
 
 var world: World
 var auth: GameAuthority
@@ -101,25 +101,26 @@ func test_a_nearly_full_meter_sways_with_small_stars() -> void:
 	_teardown()
 
 
-func test_a_stunned_skeleton_stands_dazed_for_the_whole_stun() -> void:
+## F1205 (owner, Dec 8 🔁 F625): a stunned skeleton falls down like it's dying (but isn't) and gets up when the stun
+## ends; it no longer stands dazed (F594 step 2).
+func test_a_stunned_skeleton_falls_down_for_the_whole_stun() -> void:
 	await _setup()
 	var m := _spawn("lost_miner")
 	check(m.rig != null, "the skeleton moves by its bones")
 	if m.rig == null:
 		_teardown()
 		return
-	check(m.rig.stands_dazed(), "a plain skeleton stands dazed when stunned")
 	m.stun.add(m.stun.max_value)
 	for i in 20:
 		m.think(0.05, auth.monsters)
 		await tree.process_frame
-	check(m.rig.dazed, "dazed pose")
-	check(not m.rig.knocked_down, "it doesn't fall apart (that is the knockdown, step 3)")
-	check(m.collision_layer != 0, "you can't walk through a standing dazed skeleton")
-	check(m._stars != null and m._stars.visible, "stars over its head")
-	m.rig.hit()
-	check(m.rig.dazed, "a hit while dazed keeps it dazed (it jolts)")
+	check(m.rig.knocked_down, "stunned: it falls apart")
+	check(not m.rig.dazed, "no standing daze")
+	check(m.is_alive(), "it isn't dead")
+	check(m._stars == null or not m._stars.visible, "no stars floating over the empty spot (it lies on the floor)")
 	m.stun.stunned_left = 0.0
-	await _frames(8)
-	check(not m.rig.dazed, "the stun over: it straightens up")
+	for i in 4:
+		m.think(0.05, auth.monsters)
+		await tree.process_frame
+	check(not m.rig.knocked_down, "the stun over: it gets up")
 	_teardown()

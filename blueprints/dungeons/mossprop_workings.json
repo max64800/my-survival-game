@@ -1,5 +1,5 @@
 {
- "name": "Root Mine",
+ "name": "Mossprop Workings",
  "map": "mossprop",
  "pieces": [
   {
@@ -1842,26 +1842,6 @@
    "rot": 0
   },
   {
-   "id": "brace",
-   "mat": "plank_root",
-   "pos": [
-    31.0,
-    -2.0,
-    28.2
-   ],
-   "rot": 0
-  },
-  {
-   "id": "brace",
-   "mat": "plank_root",
-   "pos": [
-    31.0,
-    8.0,
-    28.2
-   ],
-   "rot": 0
-  },
-  {
    "id": "beam",
    "mat": "plank_root",
    "pos": [
@@ -1882,16 +1862,6 @@
    "rot": 0
   },
   {
-   "id": "brace",
-   "mat": "plank_root",
-   "pos": [
-    33.0,
-    3.0,
-    28.2
-   ],
-   "rot": 0
-  },
-  {
    "id": "beam",
    "mat": "plank_root",
    "pos": [
@@ -1908,26 +1878,6 @@
     33.0,
     10.24,
     27.85
-   ],
-   "rot": 0
-  },
-  {
-   "id": "brace",
-   "mat": "plank_root",
-   "pos": [
-    35.0,
-    3.0,
-    28.2
-   ],
-   "rot": 0
-  },
-  {
-   "id": "brace",
-   "mat": "plank_root",
-   "pos": [
-    35.0,
-    8.0,
-    28.2
    ],
    "rot": 0
   },
@@ -2175,7 +2125,7 @@
    "id": "pillar",
    "mat": "plank_root",
    "pos": [
-    16.2,
+    15.75,
     0.0,
     31.0
    ],
@@ -2185,7 +2135,7 @@
    "id": "pillar",
    "mat": "plank_root",
    "pos": [
-    16.2,
+    15.75,
     0.0,
     33.0
    ],
@@ -2195,7 +2145,7 @@
    "id": "pillar",
    "mat": "plank_root",
    "pos": [
-    16.2,
+    15.75,
     0.0,
     35.0
    ],
@@ -2215,7 +2165,7 @@
    "id": "pillar",
    "mat": "plank_root",
    "pos": [
-    16.2,
+    15.75,
     0.0,
     37.0
    ],
@@ -2225,7 +2175,7 @@
    "id": "pillar",
    "mat": "plank_root",
    "pos": [
-    16.2,
+    15.75,
     0.0,
     39.0
    ],
@@ -2245,7 +2195,7 @@
    "id": "pillar",
    "mat": "plank_root",
    "pos": [
-    16.2,
+    15.75,
     0.0,
     41.0
    ],
@@ -2255,7 +2205,7 @@
    "id": "pillar",
    "mat": "plank_root",
    "pos": [
-    16.2,
+    15.75,
     0.0,
     43.0
    ],
@@ -2265,7 +2215,7 @@
    "id": "pillar",
    "mat": "plank_root",
    "pos": [
-    16.2,
+    15.75,
     0.0,
     45.0
    ],
@@ -2285,9 +2235,9 @@
    "id": "pillar",
    "mat": "plank_root",
    "pos": [
-    16.2,
+    15.75,
     0.0,
-    30.2
+    29.75
    ],
    "rot": 0
   },
@@ -2295,9 +2245,9 @@
    "id": "pillar",
    "mat": "plank_root",
    "pos": [
-    20.2,
+    19.75,
     0.0,
-    30.2
+    29.75
    ],
    "rot": 0
   },
@@ -2305,7 +2255,7 @@
    "id": "pillar",
    "mat": "plank_root",
    "pos": [
-    20.2,
+    19.75,
     0.0,
     26.0
    ],
@@ -8620,54 +8570,6 @@
    "label": ""
   },
   {
-   "model": "dungeon/prop_old.glb",
-   "pos": [
-    31.0,
-    -5.0,
-    28.2
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/prop_old.glb",
-   "pos": [
-    31.0,
-    0.0,
-    28.2
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/brace_old.glb",
-   "pos": [
-    31.0,
-    3.0,
-    28.2
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/prop_old.glb",
-   "pos": [
-    31.0,
-    5.0,
-    28.2
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
    "model": "dungeon/beam_old.glb",
    "pos": [
     31.0,
@@ -8685,66 +8587,6 @@
     31.0,
     10.24,
     27.85
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/prop_old.glb",
-   "pos": [
-    33.0,
-    -5.0,
-    28.2
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/brace_old.glb",
-   "pos": [
-    33.0,
-    -2.0,
-    28.2
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/prop_old.glb",
-   "pos": [
-    33.0,
-    0.0,
-    28.2
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/prop_old.glb",
-   "pos": [
-    33.0,
-    5.0,
-    28.2
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/brace_old.glb",
-   "pos": [
-    33.0,
-    8.0,
-    28.2
    ],
    "yaw": 0.0,
    "scale": 1.0,
@@ -8776,42 +8618,6 @@
    "label": ""
   },
   {
-   "model": "dungeon/prop_old.glb",
-   "pos": [
-    35.0,
-    -5.0,
-    28.2
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/prop_old.glb",
-   "pos": [
-    35.0,
-    0.0,
-    28.2
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/prop_old.glb",
-   "pos": [
-    35.0,
-    5.0,
-    28.2
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
    "model": "dungeon/beam_old.glb",
    "pos": [
     35.0,
@@ -8829,54 +8635,6 @@
     35.0,
     9.69,
     27.95
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/prop_old.glb",
-   "pos": [
-    37.0,
-    -5.0,
-    28.2
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/prop_old.glb",
-   "pos": [
-    37.0,
-    0.0,
-    28.2
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/prop_old.glb",
-   "pos": [
-    37.0,
-    5.0,
-    28.2
-   ],
-   "yaw": 0.0,
-   "scale": 1.0,
-   "role": "decor",
-   "label": ""
-  },
-  {
-   "model": "dungeon/brace_old.glb",
-   "pos": [
-    37.0,
-    8.0,
-    28.2
    ],
    "yaw": 0.0,
    "scale": 1.0,
@@ -10784,9 +10542,9 @@
   {
    "model": "dungeon/trap_drip_cluster.glb",
    "pos": [
-    40.653,
-    17.274,
-    43.826
+    17.797,
+    15.9,
+    31.298
    ],
    "yaw": 0,
    "scale": 1.0,
@@ -10800,11 +10558,11 @@
   {
    "model": "dungeon/trap_drip_fat.glb",
    "pos": [
-    28.249,
-    15.313,
-    35.643
+    18.756,
+    17.54,
+    38.958
    ],
-   "yaw": 120,
+   "yaw": 240,
    "scale": 1.0,
    "role": "trap",
    "label": "",
@@ -10816,11 +10574,11 @@
   {
    "model": "dungeon/trap_drip_thin.glb",
    "pos": [
-    27.724,
-    17.17,
-    40.972
+    27.223,
+    14.781,
+    36.563
    ],
-   "yaw": 120,
+   "yaw": 240,
    "scale": 1.0,
    "role": "trap",
    "label": "",
@@ -10832,11 +10590,11 @@
   {
    "model": "dungeon/trap_drip_cluster.glb",
    "pos": [
-    22.933,
-    16.716,
-    47.052
+    40.41,
+    17.004,
+    41.857
    ],
-   "yaw": 240,
+   "yaw": 0,
    "scale": 1.0,
    "role": "trap",
    "label": "",
@@ -10848,11 +10606,11 @@
   {
    "model": "dungeon/trap_drip_fat.glb",
    "pos": [
-    42.403,
-    14.667,
-    48.033
+    18.139,
+    16.531,
+    45.163
    ],
-   "yaw": 240,
+   "yaw": 120,
    "scale": 1.0,
    "role": "trap",
    "label": "",
@@ -10912,11 +10670,43 @@
   {
    "model": "dungeon/trap_drip_thin.glb",
    "pos": [
-    38.155,
-    16.547,
-    47.965
+    27.221,
+    17.121,
+    41.25
    ],
-   "yaw": 120,
+   "yaw": 0,
+   "scale": 1.0,
+   "role": "trap",
+   "label": "",
+   "tilt": 180.0,
+   "floor": 0.0,
+   "warn": 0.5,
+   "fall": 0.6
+  },
+  {
+   "model": "dungeon/trap_drip_cluster.glb",
+   "pos": [
+    38.005,
+    16.401,
+    47.652
+   ],
+   "yaw": 240,
+   "scale": 1.0,
+   "role": "trap",
+   "label": "",
+   "tilt": 180.0,
+   "floor": 0.0,
+   "warn": 0.5,
+   "fall": 0.6
+  },
+  {
+   "model": "dungeon/trap_drip_fat.glb",
+   "pos": [
+    42.626,
+    14.669,
+    47.977
+   ],
+   "yaw": 0,
    "scale": 1.0,
    "role": "trap",
    "label": "",
@@ -10928,12 +10718,12 @@
   {
    "model": "cave/drip_b.glb",
    "pos": [
-    33.904,
-    17.488,
-    33.335
+    35.585,
+    16.057,
+    42.618
    ],
-   "yaw": 279.96,
-   "scale": 1.06,
+   "yaw": 208.01,
+   "scale": 1.66,
    "role": "decor",
    "label": "",
    "tilt": 180.0,
@@ -10942,12 +10732,12 @@
   {
    "model": "cave/drip_b.glb",
    "pos": [
-    34.922,
-    17.246,
-    34.783
+    35.693,
+    16.165,
+    43.752
    ],
-   "yaw": 255.89,
-   "scale": 1.5,
+   "yaw": 4.21,
+   "scale": 1.68,
    "role": "decor",
    "label": "",
    "tilt": 180.0,
@@ -10956,40 +10746,54 @@
   {
    "model": "cave/drip_a.glb",
    "pos": [
-    35.096,
-    17.318,
-    34.429
+    35.621,
+    16.049,
+    44.244
    ],
-   "yaw": 94.59,
-   "scale": 1.92,
+   "yaw": 154.18,
+   "scale": 1.22,
    "role": "decor",
    "label": "",
    "tilt": 180.0,
    "grown": true
   },
   {
-   "model": "cave/drip_a.glb",
+   "model": "cave/drip_d.glb",
    "pos": [
-    41.961,
-    16.744,
-    41.114
+    34.879,
+    15.994,
+    43.546
    ],
-   "yaw": 172.03,
-   "scale": 1.39,
+   "yaw": 75.14,
+   "scale": 1.33,
    "role": "decor",
    "label": "",
    "tilt": 180.0,
    "grown": true
   },
   {
-   "model": "cave/drip_a.glb",
+   "model": "cave/drip_d.glb",
    "pos": [
-    29.293,
-    17.59,
-    41.742
+    41.245,
+    16.883,
+    36.489
    ],
-   "yaw": 169.66,
-   "scale": 1.11,
+   "yaw": 13.67,
+   "scale": 1.79,
+   "role": "decor",
+   "label": "",
+   "tilt": 180.0,
+   "grown": true
+  },
+  {
+   "model": "cave/drip_d.glb",
+   "pos": [
+    16.889,
+    17.068,
+    37.012
+   ],
+   "yaw": 308.07,
+   "scale": 1.56,
    "role": "decor",
    "label": "",
    "tilt": 180.0,
@@ -10998,54 +10802,12 @@
   {
    "model": "cave/drip_b.glb",
    "pos": [
-    29.251,
-    17.515,
-    42.408
+    22.851,
+    16.265,
+    39.435
    ],
-   "yaw": 233.45,
-   "scale": 1.31,
-   "role": "decor",
-   "label": "",
-   "tilt": 180.0,
-   "grown": true
-  },
-  {
-   "model": "cave/drip_d.glb",
-   "pos": [
-    24.08,
-    16.861,
-    29.52
-   ],
-   "yaw": 181.58,
-   "scale": 1.45,
-   "role": "decor",
-   "label": "",
-   "tilt": 180.0,
-   "grown": true
-  },
-  {
-   "model": "cave/drip_d.glb",
-   "pos": [
-    24.978,
-    17.371,
-    31.302
-   ],
-   "yaw": 92.37,
-   "scale": 1.42,
-   "role": "decor",
-   "label": "",
-   "tilt": 180.0,
-   "grown": true
-  },
-  {
-   "model": "cave/drip_d.glb",
-   "pos": [
-    24.493,
-    17.548,
-    31.206
-   ],
-   "yaw": 280.59,
-   "scale": 1.63,
+   "yaw": 278.02,
+   "scale": 1.9,
    "role": "decor",
    "label": "",
    "tilt": 180.0,
@@ -11054,12 +10816,12 @@
   {
    "model": "cave/drip_b.glb",
    "pos": [
-    31.347,
-    16.581,
-    37.802
+    39.564,
+    14.762,
+    33.749
    ],
-   "yaw": 42.6,
-   "scale": 1.45,
+   "yaw": 253.02,
+   "scale": 1.24,
    "role": "decor",
    "label": "",
    "tilt": 180.0,
@@ -11068,11 +10830,109 @@
   {
    "model": "cave/drip_d.glb",
    "pos": [
-    30.183,
-    16.62,
-    37.832
+    40.249,
+    17.65,
+    43.534
    ],
-   "yaw": 22.77,
+   "yaw": 118.89,
+   "scale": 1.3,
+   "role": "decor",
+   "label": "",
+   "tilt": 180.0,
+   "grown": true
+  },
+  {
+   "model": "cave/drip_d.glb",
+   "pos": [
+    39.578,
+    17.682,
+    44.412
+   ],
+   "yaw": 26.19,
+   "scale": 1.47,
+   "role": "decor",
+   "label": "",
+   "tilt": 180.0,
+   "grown": true
+  },
+  {
+   "model": "cave/drip_a.glb",
+   "pos": [
+    39.126,
+    17.078,
+    46.17
+   ],
+   "yaw": 278.68,
+   "scale": 1.67,
+   "role": "decor",
+   "label": "",
+   "tilt": 180.0,
+   "grown": true
+  },
+  {
+   "model": "cave/drip_a.glb",
+   "pos": [
+    41.917,
+    15.845,
+    33.965
+   ],
+   "yaw": 347.55,
+   "scale": 1.41,
+   "role": "decor",
+   "label": "",
+   "tilt": 180.0,
+   "grown": true
+  },
+  {
+   "model": "cave/drip_a.glb",
+   "pos": [
+    16.037,
+    15.03,
+    34.309
+   ],
+   "yaw": 49.72,
+   "scale": 1.94,
+   "role": "decor",
+   "label": "",
+   "tilt": 180.0,
+   "grown": true
+  },
+  {
+   "model": "cave/drip_d.glb",
+   "pos": [
+    39.455,
+    16.485,
+    37.243
+   ],
+   "yaw": 93.72,
+   "scale": 1.86,
+   "role": "decor",
+   "label": "",
+   "tilt": 180.0,
+   "grown": true
+  },
+  {
+   "model": "cave/drip_b.glb",
+   "pos": [
+    40.3,
+    16.572,
+    37.367
+   ],
+   "yaw": 302.24,
+   "scale": 1.53,
+   "role": "decor",
+   "label": "",
+   "tilt": 180.0,
+   "grown": true
+  },
+  {
+   "model": "cave/drip_d.glb",
+   "pos": [
+    36.584,
+    15.649,
+    41.161
+   ],
+   "yaw": 145.27,
    "scale": 1.2,
    "role": "decor",
    "label": "",
@@ -11082,110 +10942,12 @@
   {
    "model": "cave/drip_d.glb",
    "pos": [
-    33.017,
-    17.869,
-    34.649
-   ],
-   "yaw": 108.35,
-   "scale": 1.51,
-   "role": "decor",
-   "label": "",
-   "tilt": 180.0,
-   "grown": true
-  },
-  {
-   "model": "cave/drip_d.glb",
-   "pos": [
-    41.866,
+    35.685,
     16.015,
-    34.156
+    42.407
    ],
-   "yaw": 266.47,
-   "scale": 1.61,
-   "role": "decor",
-   "label": "",
-   "tilt": 180.0,
-   "grown": true
-  },
-  {
-   "model": "cave/drip_d.glb",
-   "pos": [
-    24.108,
-    16.782,
-    28.709
-   ],
-   "yaw": 232.33,
-   "scale": 1.67,
-   "role": "decor",
-   "label": "",
-   "tilt": 180.0,
-   "grown": true
-  },
-  {
-   "model": "cave/drip_d.glb",
-   "pos": [
-    43.611,
-    16.488,
-    31.901
-   ],
-   "yaw": 184.09,
-   "scale": 1.19,
-   "role": "decor",
-   "label": "",
-   "tilt": 180.0,
-   "grown": true
-  },
-  {
-   "model": "cave/drip_b.glb",
-   "pos": [
-    35.045,
-    14.759,
-    39.401
-   ],
-   "yaw": 49.44,
-   "scale": 1.03,
-   "role": "decor",
-   "label": "",
-   "tilt": 180.0,
-   "grown": true
-  },
-  {
-   "model": "cave/drip_d.glb",
-   "pos": [
-    28.974,
-    16.021,
-    33.209
-   ],
-   "yaw": 95.74,
-   "scale": 1.1,
-   "role": "decor",
-   "label": "",
-   "tilt": 180.0,
-   "grown": true
-  },
-  {
-   "model": "cave/drip_d.glb",
-   "pos": [
-    29.673,
-    16.058,
-    32.597
-   ],
-   "yaw": 246.42,
-   "scale": 1.51,
-   "role": "decor",
-   "label": "",
-   "tilt": 180.0,
-   "grown": true
-  },
-  {
-   "model": "cave/drip_d.glb",
-   "pos": [
-    28.863,
-    16.133,
-    33.225
-   ],
-   "yaw": 167.48,
-   "scale": 1.91,
+   "yaw": 40.21,
+   "scale": 1.49,
    "role": "decor",
    "label": "",
    "tilt": 180.0,
@@ -11194,12 +10956,12 @@
   {
    "model": "cave/drip_a.glb",
    "pos": [
-    23.855,
-    17.663,
-    31.566
+    36.696,
+    15.985,
+    41.735
    ],
-   "yaw": 176.97,
-   "scale": 1.85,
+   "yaw": 12.0,
+   "scale": 1.72,
    "role": "decor",
    "label": "",
    "tilt": 180.0,
@@ -11208,12 +10970,12 @@
   {
    "model": "cave/drip_b.glb",
    "pos": [
-    23.387,
-    17.558,
-    32.697
+    22.657,
+    16.079,
+    37.99
    ],
-   "yaw": 176.71,
-   "scale": 1.46,
+   "yaw": 174.08,
+   "scale": 1.16,
    "role": "decor",
    "label": "",
    "tilt": 180.0,
@@ -11222,25 +10984,11 @@
   {
    "model": "cave/drip_b.glb",
    "pos": [
-    22.727,
-    17.521,
-    32.22
+    21.063,
+    17.415,
+    37.34
    ],
-   "yaw": 285.21,
-   "scale": 1.4,
-   "role": "decor",
-   "label": "",
-   "tilt": 180.0,
-   "grown": true
-  },
-  {
-   "model": "cave/drip_a.glb",
-   "pos": [
-    26.701,
-    17.732,
-    46.961
-   ],
-   "yaw": 271.59,
+   "yaw": 155.04,
    "scale": 1.15,
    "role": "decor",
    "label": "",
@@ -11248,41 +10996,27 @@
    "grown": true
   },
   {
-   "model": "cave/drip_d.glb",
+   "model": "cave/drip_b.glb",
    "pos": [
-    21.093,
-    17.039,
-    32.988
+    22.612,
+    16.741,
+    48.777
    ],
-   "yaw": 292.96,
-   "scale": 1.17,
+   "yaw": 257.7,
+   "scale": 1.65,
    "role": "decor",
    "label": "",
    "tilt": 180.0,
    "grown": true
   },
   {
-   "model": "cave/drip_d.glb",
+   "model": "cave/drip_b.glb",
    "pos": [
-    20.658,
-    16.996,
-    33.604
+    23.446,
+    17.276,
+    48.057
    ],
-   "yaw": 141.6,
-   "scale": 1.53,
-   "role": "decor",
-   "label": "",
-   "tilt": 180.0,
-   "grown": true
-  },
-  {
-   "model": "cave/drip_a.glb",
-   "pos": [
-    19.322,
-    16.426,
-    34.352
-   ],
-   "yaw": 86.82,
+   "yaw": 262.13,
    "scale": 1.63,
    "role": "decor",
    "label": "",
@@ -11292,40 +11026,12 @@
   {
    "model": "cave/drip_d.glb",
    "pos": [
-    24.119,
-    16.808,
-    26.339
+    25.186,
+    14.904,
+    36.073
    ],
-   "yaw": 103.81,
-   "scale": 1.31,
-   "role": "decor",
-   "label": "",
-   "tilt": 180.0,
-   "grown": true
-  },
-  {
-   "model": "cave/drip_b.glb",
-   "pos": [
-    28.039,
-    16.777,
-    26.824
-   ],
-   "yaw": 169.93,
-   "scale": 1.7,
-   "role": "decor",
-   "label": "",
-   "tilt": 180.0,
-   "grown": true
-  },
-  {
-   "model": "cave/drip_b.glb",
-   "pos": [
-    25.082,
-    16.951,
-    26.938
-   ],
-   "yaw": 101.9,
-   "scale": 1.16,
+   "yaw": 176.42,
+   "scale": 1.13,
    "role": "decor",
    "label": "",
    "tilt": 180.0,
@@ -11334,12 +11040,12 @@
   {
    "model": "cave/drip_d.glb",
    "pos": [
-    27.967,
-    16.679,
-    25.839
+    25.211,
+    15.237,
+    36.642
    ],
-   "yaw": 207.6,
-   "scale": 1.35,
+   "yaw": 221.08,
+   "scale": 1.88,
    "role": "decor",
    "label": "",
    "tilt": 180.0,
@@ -11348,12 +11054,54 @@
   {
    "model": "cave/drip_a.glb",
    "pos": [
-    39.171,
-    17.044,
-    27.458
+    22.997,
+    15.954,
+    37.573
    ],
-   "yaw": 217.23,
-   "scale": 1.11,
+   "yaw": 183.06,
+   "scale": 1.37,
+   "role": "decor",
+   "label": "",
+   "tilt": 180.0,
+   "grown": true
+  },
+  {
+   "model": "cave/drip_d.glb",
+   "pos": [
+    24.498,
+    16.943,
+    27.899
+   ],
+   "yaw": 346.69,
+   "scale": 1.47,
+   "role": "decor",
+   "label": "",
+   "tilt": 180.0,
+   "grown": true
+  },
+  {
+   "model": "cave/drip_d.glb",
+   "pos": [
+    28.567,
+    16.53,
+    25.259
+   ],
+   "yaw": 266.39,
+   "scale": 1.49,
+   "role": "decor",
+   "label": "",
+   "tilt": 180.0,
+   "grown": true
+  },
+  {
+   "model": "cave/drip_d.glb",
+   "pos": [
+    25.921,
+    16.733,
+    25.428
+   ],
+   "yaw": 103.13,
+   "scale": 1.16,
    "role": "decor",
    "label": "",
    "tilt": 180.0,
@@ -11362,12 +11110,54 @@
   {
    "model": "cave/drip_b.glb",
    "pos": [
-    23.158,
-    16.339,
-    26.876
+    21.374,
+    16.219,
+    26.133
    ],
-   "yaw": 82.44,
-   "scale": 1.02,
+   "yaw": 108.35,
+   "scale": 1.61,
+   "role": "decor",
+   "label": "",
+   "tilt": 180.0,
+   "grown": true
+  },
+  {
+   "model": "cave/drip_d.glb",
+   "pos": [
+    26.334,
+    16.953,
+    26.649
+   ],
+   "yaw": 122.62,
+   "scale": 1.47,
+   "role": "decor",
+   "label": "",
+   "tilt": 180.0,
+   "grown": true
+  },
+  {
+   "model": "cave/drip_a.glb",
+   "pos": [
+    22.553,
+    16.076,
+    26.268
+   ],
+   "yaw": 36.6,
+   "scale": 1.34,
+   "role": "decor",
+   "label": "",
+   "tilt": 180.0,
+   "grown": true
+  },
+  {
+   "model": "cave/drip_d.glb",
+   "pos": [
+    27.297,
+    16.603,
+    25.64
+   ],
+   "yaw": 203.64,
+   "scale": 1.07,
    "role": "decor",
    "label": "",
    "tilt": 180.0,

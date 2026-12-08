@@ -257,6 +257,13 @@ for x in range(18, 46, 2):
 		rail(x + 1, L2 + 0.24, 27.85, 0, 0.0)
 	if x >= 20 and x != 38:   # (bay 38: the slide's rope goes out over it)
 		rail(x + 1, L3 + 0.24, 27.85, 0, 0.0)
+# F1200 (owner, Dec 8: "below the pit there is scaffolding, and above the pit; there shouldn't be any"): no prop frames
+# or braces over the chasm, in it or above the bridge. (Built first and taken out after, so every other random pick,
+# old or new timber, broken or missing railing, stays as it was.)
+TIMBER = {"mine_prop", "brace", "dungeon/prop_old.glb", "dungeon/brace_old.glb"}
+OVER_PIT = lambda q: 30.0 < q["pos"][0] < 38.0 and abs(q["pos"][2] - FRONT) < 0.01
+pieces[:] = [q for q in pieces if not (q["id"] in TIMBER and OVER_PIT(q))]
+props[:] = [q for q in props if not (q["model"] in TIMBER and OVER_PIT(q))]
 # The east arm (Far Ledge and the top deck above it): its frames on the cave side, x = 43.8.
 for z in (28, 30, 32, 34):
 	frame(43.8, 0.0, z + 1, True)
@@ -298,14 +305,14 @@ for z in range(30, 46, 2):
 		break_floor(15.0, 2.0, z + 1.0, "Rotten boards" if z == 34 else "")
 	else:
 		old_or("dungeon/floor_old.glb", 15.0, 2.0, z + 1.0, rng.choice([0, 90, 180, 270]), "floor", 0)
-	piece("pillar", 16.2, 0.0, z + 1.0)
+	piece("pillar", 15.75, 0.0, z + 1.0)   # (F1201: under the boards' edge, not 0.2 m beside it holding up nothing)
 	rail(15.85, 2.24, z + 1.0, 1, 90.0, chance_broken=0.5, chance_gone=0.2)
 for x, z in ((14, 24), (16, 24), (18, 24), (14, 26), (16, 26), (18, 26), (14, 28), (16, 28), (18, 28)):
 	if (x, z) == (16, 24):
 		break_floor(x + 1.0, 2.0, z + 1.0)
 	else:
 		old_or("dungeon/floor_old.glb", x + 1.0, 2.0, z + 1.0, rng.choice([0, 90, 180, 270]), "floor", 0)
-for x, z in ((16.2, 30.2), (20.2, 30.2), (20.2, 26.0)):
+for x, z in ((15.75, 29.75), (19.75, 29.75), (19.75, 26.0)):   # (F1201: under the ledge's boards, was 0.2 m outside)
 	piece("pillar", x, 0.0, z)
 # Ladders (2 m pieces): up onto the Lower Walk (its top level with the boards: owner, Nov 21, F541 "way too long"), and
 # the Rockfall Ledge up through the deck's hole (1 m above the deck: you step off sideways).

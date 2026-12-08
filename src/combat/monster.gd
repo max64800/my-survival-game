@@ -584,8 +584,8 @@ func think(delta: float, mgr: Node) -> void:
 			_move(delta, Vector3.ZERO, 0.0)
 			return
 	if stun.is_stunned():
-		if rig != null and not rig.knocked_down and not rig.dead and not rig.stands_dazed():  # stun start: fall apart
-			rig.knock_down()  # (a plain skeleton stands dazed instead, F594 step 2: _process, on every computer)
+		if rig != null and not rig.knocked_down and not rig.dead:  # stun start: fall apart (F1205: skeletons too again)
+			rig.knock_down()
 			collision_layer = 0  # walk through while stunned (F651)
 		state = State.STUNNED
 		velocity = Vector3(0, velocity.y, 0)
@@ -2109,11 +2109,10 @@ func _process(delta: float) -> void:
 			rig.get_up()  # (another player's computer: the host's own copy gets up in think)
 	if rig:
 		if rig.stands_dazed():
-			# F594 step 2: stunned, a skeleton stands hunched and rocking for the whole stun (not falling apart: that is
-			# the knockdown). Every computer knows the stun (set_hp), so everyone sees the same.
-			if stun.is_stunned() and is_alive() and not rig.dazed and not rig.knocked_down and _kd_looks <= -0.5:
-				rig.daze()
-			elif not stun.is_stunned() and rig.dazed:
+			# F1205 (owner, Dec 8 🔁 F625: "they should be falling down like they're dying, but not dying"): stunned, a
+			# skeleton falls apart for the whole stun and gets up when it ends (F594 step 2 had it stand dazed). Every
+			# computer knows the stun (set_hp), so everyone sees the same; the host's think does the same for itself.
+			if rig.dazed:
 				rig.undaze()
 		rig.step(delta, _speed, float(data.run), _awake_looks(), _stop > 0.0)
 		_stop = maxf(0.0, _stop - delta)
@@ -2133,6 +2132,10 @@ func _process(delta: float) -> void:
 	_daze_stars()
 	if data.get("flies", false) and not model.get_meta("roosting", false):
 		# A flyer tips its nose down as it dives and up as it climbs (F460).
+			if stun.is_stunned() and is_alive() and not rig.knocked_down and _kd_looks <= -0.5:
+				rig.knock_down()
+			elif not stun.is_stunned() and rig.knocked_down and _kd_daze <= 0.0 and _kd_looks <= 0.0 and is_alive():
+				rig.get_up()
 		_vy = lerpf(_vy, _rise / maxf(delta, 0.001), minf(1.0, delta * 10.0))
 		model.rotation.x += clampf(atan2(_vy, maxf(_speed, 1.0)), -0.8, 0.6) * 0.8
 	if _trail_left > 0.0 or not _trail_pts.is_empty():

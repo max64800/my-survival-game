@@ -294,6 +294,16 @@ func test_beetle_charge_cant_be_parried() -> void:
 	_teardown()
 
 
+## F1202/F1203 (owner, Dec 8, Root Mine): the Prop Warden's spin can't be parried, and his charge only hits when
+## he really runs into you (it hit you after you had dodged it).
+func test_prop_warden_spin_cant_be_parried_and_his_charge_is_short() -> void:
+	for a: Dictionary in Monsters.LIST["prop_warden"].attacks:
+		if a.name == "Plank Sweep":
+			check_eq(String(a.parry), "none", "the spin says no parry")
+		if a.name == "Shield Charge":
+			check(float(a.lunge_reach) <= 1.0, "the charge hits only up close (%.1f)" % float(a.lunge_reach))
+
+
 func test_unblocked_hit_hurts() -> void:
 	await _setup()
 	var m := _spawn("cave_spider", Vector3(1.0, 0, 0))

@@ -600,6 +600,7 @@ static func ignores(node: Node) -> bool:
 
 
 const NEXT_ROOM_SEE := 6.0  ## m: an awake dungeon creature sees you this close in the next room (F1027)
+const SLEEP_FLOOR_GAP := 2.5  ## m: a sleeper in another room ignores you this far above or below it (F1206)
 
 
 ## Who does this monster notice? (sight inside your lantern light, hearing) — doc 5.1.
@@ -623,6 +624,10 @@ func nearest_noticer(m: Monster) -> int:
 			# F1027 (owner, Dec 1: "the spiders left and right of the boulder don't come out"): an awake one in a side
 			# alcove (a room of its own) sees you walk by in the next room, close by and in plain sight.
 			var near := m.rise_near() if m.state == Monster.State.SLEEP else NEXT_ROOM_SEE
+			# F1206 (owner, Dec 8, Root Mine 🔁 F668: "they shouldn't wake until I get to the second floor"): a sleeper
+			# in another room only wakes for you on its own floor, not seen through a deck from the cave below.
+			if room != m.dungeon_room and m.state == Monster.State.SLEEP and absf(p.y - m.global_position.y) > SLEEP_FLOOR_GAP:
+				continue
 			if room != m.dungeon_room and not (m.chases_out() and (room != "" or m.state == Monster.State.SLEEP)
 					and d <= near and _can_see(m.global_position + Vector3.UP * 0.5, p + Vector3.UP)):
 				continue
