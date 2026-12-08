@@ -22556,3 +22556,13 @@ owner, check `is_queued_for_deletion()` first. A picture 0.05 s after the event 
 **Left open**
 - F1269: brick variety. This is an art job (read MODEL-RULES first), so it should get its own chat.
 - F1230: waiting for the owner's answer.
+
+
+## Dec 8 — F1230 🔁: the rock sound "all the time, anywhere"
+
+**What we did**
+- The owner still heard falling-rock sounds a lot, now in the Hammer Works. Reading the code showed several rock-like sounds: push-wall thuds, statues crumbling, the Master's falling stones. So I asked when it happens. The owner said "all the time, anywhere".
+- That matches the background "stones shifting" sound in stone dungeons (src/art/ambience.gd `_haunt`). It used to play every 25-55 s at -8 dB. Now it plays every 70-130 s at -14 dB.
+
+**Mistakes and hurdles**
+- I first added this follow-up to the earlier inbox file, but merge_inbox.py had already moved that file into JOURNAL.md. My append made a new file holding only the follow-up. I deleted it and wrote this entry instead.
