@@ -686,6 +686,8 @@ for l in LEVELS:
 			lights.append([round(q["mid"][0], 2), round(q["pos"][1] + 0.6, 2), round(q["mid"][1], 2)])
 
 # --- Write it out. ---
+import brick_variety  # noqa: E402
+brick_variety.vary(pieces, props)  # F1269: about 1 plain brick wall in 4 mossy or with a barred window
 missing = sorted({p["model"] for p in props if not (ROOT / "assets/models" / p["model"]).exists()} |
 	{c["model"] for c in creatures if not (ROOT / "assets/models" / c["model"]).exists()} |
 	{"build/%s__%s.glb" % (p["id"], p["mat"]) for p in pieces if not (ROOT / ("assets/models/build/%s__%s.glb" % (p["id"], p["mat"]))).exists()})

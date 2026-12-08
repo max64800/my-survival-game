@@ -8473,7 +8473,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 40.0,
@@ -8573,7 +8573,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 40.0,
@@ -9033,7 +9033,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 52.0,
@@ -9813,7 +9813,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 40.0,
@@ -9953,7 +9953,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 47.0,
@@ -10233,7 +10233,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 53.0,
@@ -10383,7 +10383,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 59.0,
@@ -10703,7 +10703,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 33.0,
@@ -10843,7 +10843,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 29.0,
@@ -11033,7 +11033,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 16.0,
@@ -11043,7 +11043,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 16.0,
@@ -11413,7 +11413,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 27.0,
@@ -11453,7 +11453,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 20.0,
@@ -11493,7 +11493,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 20.0,
@@ -11523,7 +11523,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 20.0,
@@ -11643,7 +11643,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 25.0,
@@ -11673,7 +11673,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 26.0,
@@ -11893,7 +11893,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 36.0,
@@ -11953,7 +11953,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 36.0,
@@ -11983,7 +11983,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 37.0,
@@ -12123,7 +12123,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 24.0,
@@ -12243,7 +12243,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 14.0,
@@ -12263,7 +12263,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 14.0,
@@ -12473,7 +12473,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 23.0,
@@ -12483,7 +12483,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 23.0,
@@ -12723,7 +12723,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 25.0,
@@ -12733,7 +12733,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 25.0,
@@ -12933,7 +12933,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 11.0,
@@ -13273,7 +13273,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 12.0,
@@ -13433,7 +13433,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 4.0,
@@ -13443,7 +13443,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 9.0,
@@ -13463,7 +13463,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 12.0,
@@ -13603,7 +13603,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 4.0,
@@ -13703,7 +13703,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 8.0,
@@ -14193,7 +14193,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 4.0,
@@ -14253,7 +14253,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 4.0,
@@ -14393,7 +14393,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 4.0,
@@ -14403,7 +14403,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 4.0,
@@ -14453,7 +14453,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 7.0,
@@ -14623,7 +14623,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 12.0,
@@ -14703,7 +14703,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 12.0,
@@ -15283,7 +15283,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 34.0,
@@ -15293,7 +15293,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 34.0,
@@ -15413,7 +15413,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 34.0,
@@ -15433,7 +15433,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 34.0,
@@ -15463,7 +15463,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 34.0,
@@ -15513,7 +15513,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 35.0,
@@ -15713,7 +15713,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 41.0,
@@ -15733,7 +15733,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 41.0,
@@ -15883,7 +15883,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 46.0,
@@ -15933,7 +15933,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 45.0,
@@ -15943,7 +15943,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 45.0,
@@ -15953,7 +15953,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 46.0,
@@ -15983,7 +15983,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 46.0,
@@ -16013,7 +16013,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 46.0,
@@ -16033,7 +16033,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 46.0,
@@ -16063,7 +16063,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 46.0,
@@ -16143,7 +16143,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 45.0,
@@ -16173,7 +16173,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 47.0,
@@ -16283,7 +16283,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 51.0,
@@ -16303,7 +16303,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 51.0,
@@ -16383,7 +16383,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 55.0,
@@ -16413,7 +16413,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 55.0,
@@ -16423,7 +16423,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 55.0,
@@ -16493,7 +16493,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 59.0,
@@ -16583,7 +16583,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 61.0,
@@ -16824,7 +16824,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 47.0,
@@ -16834,7 +16834,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 45.0,
@@ -16854,7 +16854,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 45.0,
@@ -16874,7 +16874,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 45.0,
@@ -16955,7 +16955,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 45.0,
@@ -16985,7 +16985,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 47.0,
@@ -16995,7 +16995,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 45.0,
@@ -17126,7 +17126,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 52.0,
@@ -17379,7 +17379,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 40.0,
@@ -17450,7 +17450,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 52.0,
@@ -17592,7 +17592,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 28.0,
@@ -17602,7 +17602,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 28.0,
@@ -17612,7 +17612,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 28.0,
@@ -17693,7 +17693,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 21.0,
@@ -17703,7 +17703,7 @@
 "rot":0
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 23.0,
@@ -18748,7 +18748,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 12.0,
@@ -19032,7 +19032,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 34.0,
@@ -19042,7 +19042,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 34.0,
@@ -19113,7 +19113,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_barred",
 "mat":"clay_brick",
 "pos":[
 46.0,
@@ -19123,7 +19123,7 @@
 "rot":1
 },
 {
-"id":"wall",
+"id":"wall_mossy",
 "mat":"clay_brick",
 "pos":[
 46.0,

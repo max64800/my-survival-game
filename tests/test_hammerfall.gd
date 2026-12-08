@@ -72,7 +72,7 @@ func test_grand_but_wrecked_brick() -> void:
 	var brick := 0
 	for p in plan.pieces:
 		brick += 1 if String(p.mat) in ["clay_brick", "plank_root"] else 0
-		if String(p.id) in ["wall", "ruin_wall_worn", "ruin_wall_collapsed"]:
+		if String(p.id) in ["wall", "wall_mossy", "wall_barred", "ruin_wall_worn", "ruin_wall_collapsed"]:
 			walls += 1
 			worn += 1 if String(p.id) == "ruin_wall_worn" else 0
 	check(brick > plan.pieces.size() * 0.95, "brick: %d of %d" % [brick, plan.pieces.size()])

@@ -76,7 +76,7 @@ func test_very_old_brick_with_a_little_stone() -> void:
 	for p in plan.pieces:
 		brick += 1 if String(p.mat) in ["clay_brick", "ancient_brick"] else 0
 		stone += 1 if String(p.mat) == "cut_stone" else 0
-		var whole_wall: bool = String(p.id) in ["wall", "ruin_wall_worn", "ruin_wall_collapsed"]
+		var whole_wall: bool = String(p.id) in ["wall", "wall_mossy", "wall_barred", "ruin_wall_worn", "ruin_wall_collapsed"]
 		var is_old: bool = "ruin" in String(p.id)
 		if _tower_top(p):
 			top_old += 1 if is_old else 0
