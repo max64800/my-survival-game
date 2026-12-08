@@ -284,7 +284,7 @@ static func kind_of(p: Dictionary) -> String:
 			return "tripwire"
 		"dungeon/trap_tripwire_wall.glb", "dungeon/trap_tripwire_wall_stone.glb", "dungeon/trap_crossbow_wall_stone.glb":
 			return "dart_wall"
-		"dungeon/trap_chest_spikes.glb", "dungeon/trap_chest_spikes_stone.glb":
+		"dungeon/trap_chest_spikes.glb", "dungeon/trap_chest_spikes_stone.glb", "dungeon/trap_chest_spikes_brick.glb":
 			return "chest_spikes"
 		"dungeon/trap_spear_wall.glb", "dungeon/trap_spear_wall_long.glb", "dungeon/trap_spear_wall_stone.glb":
 			return "spears"

@@ -268,7 +268,9 @@ func test_the_reused_traps() -> void:
 	check_eq(count.call("dungeon/floor_loose_flagstone.glb"), 1, "the weighmaster's loose stone")
 	check_eq(count.call("dungeon/wall_cracked.glb"), 2, "the cracked walls (pattern vault, gantry alcove)")
 	check_eq(count.call("cave/boulder_round.glb"), 1, "the hidden boulder before the slag nook")
-	check_eq(count.call("dungeon/trap_chest_spikes.glb"), 2, "the spike-hole chests (slag nook, coal bunker)")
+	check_eq(count.call("dungeon/trap_chest_spikes_brick.glb"), 2, "the spike-hole chests (slag nook, coal bunker)")
+	check_eq(props.filter(func(p): return String(p.model) == "dungeon/trap_chest_spikes_brick.glb" and p.get("on_open", false)).size(), 2,
+		"F1291: they fire when the chest is opened")
 	check_eq(count.call("dungeon/portcullis.glb"), 2, "the Crucible Hall ambush and the treasury portcullis")
 	check_eq(count.call("dungeon/trap_spiked_flail.glb"), 1, "the spiked flail in the Bellows Hall")
 	check_eq(count.call("decor/healing_fountain.glb"), 2, "two healing shrines")
@@ -528,7 +530,7 @@ func test_the_chain_bridge_drops() -> void:
 	var tip := (chain.global_transform * (th.chain_rest[0] as Transform3D).affine_inverse()) * (MineTraps.DECK_EYES[0] as Vector3)
 	var eye: Vector3 = x * ((th.deck as Node3D).transform * (th.deck_rest as Transform3D).affine_inverse() * (MineTraps.DECK_EYES[0] as Vector3))
 	check(tip.distance_to(eye) < 0.05, "a chain still ends at the deck's corner (%.2f m off)" % tip.distance_to(eye))
-	check_eq(DungeonBuild.deadly_space(d, DungeonMap.to_world(d, Vector3(86.0, -9.5, 46.0))), "chasm", "the fall kills")
+	check_eq(DungeonBuild.deadly_space(d, DungeonMap.to_world(d, Vector3(86.0, 2.5, 46.0))), "chasm", "the fall kills")
 	db.mine._clock += MineTraps.DECK_HOLD + MineTraps.DECK_RISE
 	db.mine._move_deck(th)
 	await tree.physics_frame

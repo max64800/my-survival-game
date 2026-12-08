@@ -22,6 +22,12 @@
 #                        step 45 degrees round its hinge (front down): they lie flat on the bed, a slide. 1.68 m wide.
 #                        Parts: "ramp" (bed, beams, hinge pins), "tread_00".."tread_19" (step i: top at 0.5 (i + 1),
 #                        hinge at z = 4.5 - 0.5 i)
+#   trap_chest_spikes_brick  the brick dungeons' spike chest (F1282, F1291, owner Dec 8: the wooden platform was "far
+#                        too obvious"): no floor of its own, it lies on the room's own brick floor (origin = the floor
+#                        top). 2 x 4 m like dungeon_mine.trap_chest_spikes (the chest's square z = -1, the square you
+#                        stand on z = +1), the same 28 spike holes, but only small sooty iron rings with a dark hole,
+#                        1.5 cm over the bricks, half hidden under coal dust and ash. Parts "floor" (rings, dust) and
+#                        "spikes" (built up, tips 0.62 m over the floor; the game hides them 0.62 m down, slams them up)
 import math
 import sys
 from pathlib import Path
@@ -69,7 +75,9 @@ def cinder_girder():
 
 
 def _lid_plate(cx, cz, sx, sz, top, tilt=(0.0, 0.0), v=None):
-	o = K.blk((cx, top - 0.06, cz), (sx, 0.12, sz), T("iron", v), bevel=0.012, rx=tilt[0], rz=tilt[1])
+	# F1285 (owner, Dec 8: the black breaking floor "doesn't match"): warm rusty plates, not black iron, so the lids
+	# sit in the red brick floor like the rest of the foundry.
+	o = K.blk((cx, top - 0.06, cz), (sx, 0.12, sz), T("rust", v), bevel=0.012, rx=tilt[0], rz=tilt[1])
 	o["role"] = "iron"
 	return o
 
@@ -79,8 +87,8 @@ def mould_lid(cracked=False):
 	top = LID_TOP
 	# the rim frame underneath (a hand's depth of thick iron round the edge), cut in four bars
 	for s in (-1, 1):
-		iron((0, 0.06, s * (h - 0.07)), (LID - 0.02, 0.12, 0.14), "dark", bevel=0.01)
-		iron((s * (h - 0.07), 0.06, 0), (0.14, 0.12, LID - 0.3), "dark", bevel=0.01)
+		K.blk((0, 0.06, s * (h - 0.07)), (LID - 0.02, 0.12, 0.14), T("rust", "dark"), bevel=0.01)
+		K.blk((s * (h - 0.07), 0.06, 0), (0.14, 0.12, LID - 0.3), T("rust", "dark"), bevel=0.01)
 	gap = 0.07 if cracked else 0.02
 	q = (LID - 0.04 - gap) / 2
 	rng = K.rng
@@ -114,7 +122,7 @@ def mould_lid(cracked=False):
 	if not cracked:
 		return
 	# molten metal glowing up through the cracks: a hot bed just under the plates, and glowing slivers in the gaps
-	hot = kit.mat("fire_core", 0.0, rough=0.4, glow=3.0)
+	hot = kit.mat("fire", 0.0, rough=0.4, glow=1.3)   # (F1285: fire_core at 3.0 bloomed white: orange-red now)
 	bed = K.blk((0, top - 0.17, 0), (LID - 0.32, 0.04, LID - 0.32), hot, bevel=0.004)
 	bed["role"] = "glow"
 	for s in (-1, 1):
@@ -126,7 +134,7 @@ def mould_lid(cracked=False):
 		g = K.blk((x, top - 0.004, z), (0.32, 0.014, 0.018), hot, bevel=0.002, ry=a)
 		g["role"] = "glow"
 	for (x, z, s) in ((-0.55, 0.6, 0.1), (0.2, -0.7, 0.08)):   # cold splashes of metal (soot-dark) on top
-		S.boulder((x, top + 0.008, z), s, 0.01, s * 0.8, m=kit.mat("charcoal", 0.2, rough=0.9), floor=top + 0.002)
+		S.boulder((x, top + 0.008, z), s, 0.01, s * 0.8, m=T("rust", "dark"), floor=top + 0.002)
 
 
 def mould_lid_cracked():
@@ -250,8 +258,43 @@ def trap_ash_fold():
 	return parts
 
 
+SPIKE_HOLE = 0.042   # = dungeon_mine.SPIKE_HOLE
+
+
+def trap_chest_spikes_brick():
+	floor0 = meshes()
+	chest_sq = []
+	for k in range(12):  # round the chest (its 0.9 x 0.6 m spot stays clear)
+		a = k * math.tau / 12 + math.radians(15)
+		chest_sq.append((0.8 * math.cos(a), 0.8 * math.sin(a)))
+	stand_sq = [(x, z) for x in (-0.72, -0.24, 0.24, 0.72) for z in (-0.72, -0.24, 0.24, 0.72)]
+	holes = [(hx, -1.0 + hz) for hx, hz in chest_sq] + [(hx, 1.0 + hz) for hx, hz in stand_sq]
+	soot = kit.mat("charcoal", 0.05, rough=0.95)
+	for hx, hz in holes:
+		# the hole: a black disc, a thin sooty iron ring round it (both 1.5 cm over the bricks: no shimmer)
+		kit.cylinder(SPIKE_HOLE, 0.006, K.G((hx, 0.018, hz)), kit.mat("charcoal", -0.1, rough=1.0), verts=12, bevel=0.0)
+		kit.ring(SPIKE_HOLE + 0.01, 0.007, K.G((hx, 0.024, hz)), T("rust", "dark"), rot=(0, 0, 0), seg=12)
+	# coal dust and ash drifted over the floor (a foundry's dirt, nothing like a trap), some over the rings
+	ash = DJ.ASH
+	for k in range(9):
+		x, z = K.rng.uniform(-0.75, 0.75), K.rng.uniform(-1.85, 1.85)
+		if abs(z + 1.0) < 0.4 and abs(x) < 0.5:
+			continue   # (the chest's own spot stays clear)
+		o = K.blk((x, 0.034 + 0.004 * (k % 3), z), (K.rng.uniform(0.3, 0.6), 0.012, K.rng.uniform(0.2, 0.45)),
+			soot if k % 2 else ash(), bevel=0.005, ry=K.rng.uniform(0.0, 180.0))
+		o["role"] = "ash"
+	floor = meshes() - floor0
+	before = meshes()
+	for hx, hz in holes:  # rusty spikes, up (tip 0.62 m over the floor); hidden, their tips wait just under the rings
+		kit.cylinder(SPIKE_HOLE - 0.006, 0.3, K.G((hx, -0.15, hz)), T("rust", "dark"), verts=10, bevel=0.003)
+		kit.cone(SPIKE_HOLE - 0.006, 0.003, 0.62, K.G((hx, 0.31 - 0.002, hz)), T("iron", "a"), verts=10, bevel=0.0)
+	spikes = meshes() - before
+	return {"floor": floor, "spikes": spikes}
+
+
 BUILDS = {"cinder_girder": cinder_girder, "mould_lid": mould_lid, "mould_lid_cracked": mould_lid_cracked,
-	"trap_chain_drop": trap_chain_drop, "trap_ash_fold": trap_ash_fold}
+	"trap_chain_drop": trap_chain_drop, "trap_ash_fold": trap_ash_fold,
+	"trap_chest_spikes_brick": trap_chest_spikes_brick}
 
 if __name__ == "__main__":
 	for name, fn in BUILDS.items():

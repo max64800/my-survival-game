@@ -177,10 +177,11 @@ PUSH = {("upper_gantry", "n", 30, 89.0), ("upper_gantry", "n", 30, 95.0), ("uppe
 	("upper_gantry", "s", 40, 93.0)}
 NO_CEILING_CELLS = {k for k, g in cells.items() if g == "lift_shaft" or g in BRIDGES}
 for key, g in cells.items():
-	if key in NO_PIECES:
-		continue
 	x, z, lvl = key
 	cx, cz, fy = x + 1.0, z + 1.0, cell_floor[key]
+	if key in NO_PIECES:
+		piece("floor", cx, fy, cz, 0)   # (F1282: a brick floor under the hidden spike holes; rock walls, no ceiling)
+		continue
 	if key in ASH_FOLD:
 		pass   # (the folding iron steps: one prop for the whole half, below)
 	elif key in STAIRS:
@@ -417,7 +418,9 @@ for x, z, yaw in [(74.0, 77.2, 90.0), (80.0, 78.8, 270.0)]:
 
 # 6 Weighmaster's Room: a chest; the loose stone (78-80, 68-70) hides a buried chest.
 chest("chest_small", 75.0, 68.0, 90.0, "Weighmaster's chest")
-chest("chest_small", 79.0, 69.0, 270.0, "Buried chest (under the loose stone)", True, "buried")
+# F1281 (owner, Dec 8: "a chest stands on the stone foundation", the Hammer Works fix F1257): off the loose stone,
+# its back on the north wall, facing into the room.
+chest("chest_small", 79.0, 66.9, 0.0, "Buried chest (under the loose stone)", True, "buried")
 
 # 7 Smelter Row: Slag Throwers and Bone Rots among the cold smelters; tipping braziers over the way through (walk under
 # one and it creaks, then tips its burning coals in front of it: step back! A bolt tips it early).
@@ -436,14 +439,19 @@ for x, z, yaw in [(106.0, 80.0, 200.0), (104.0, 74.6, 30.0)]:
 prop("dungeon/trap_bear_jaws.glb", 105.4, F - 0.01, 77.4, 40.0, role="trap", label="Bear jaws (a rusty glint in the slag)")
 prop("dungeon/trap_bear_jaws.glb", 107.6, F - 0.01, 75.0, 160.0, role="trap")
 prop("cave/boulder_round.glb", 109.6, 0.0, 76.0, 30.0, scale=2.4, role="secret", label="Hidden boulder (hit it)")
-prop("dungeon/trap_chest_spikes.glb", 112.6, 0.0, 76.0, 270.0, role="trap", label="Spike holes round the chest")
-chest("chest_small", 113.0, 76.0, 270.0, "The slag-men's chest (always): shoot it first", True, "buried", y=0.24)
+# F1282/F1291: the spike holes hide in the brick floor under coal dust (no platform) and fire when the chest is opened.
+prop("dungeon/trap_chest_spikes_brick.glb", 112.6, F, 76.0, 270.0, role="trap", label="Spike holes round the chest",
+	on_open=True)
+chest("chest_small", 113.0, 76.0, 270.0, "The slag-men's chest (always): shoot it first", True, "buried", y=F)
+prop("dungeon/junk_slag.glb", 111.0, F, 74.7, 40.0, scale=0.9)
+prop("dungeon/junk_slag.glb", 111.2, F, 77.4, 200.0, scale=0.7)
 
 # The crucible floor (level 3). 10 Chasm Ledge: two spear Guards by the first bridge's foot.
 creature("kings_guard_4", 77.0, 55.6, 90.0, floor=CR)
 creature("kings_guard_4", 84.4, 55.6, 270.0, floor=CR)
-# The chasm: 20 m down from the crucible floor, spikes at the bottom under the bridges (falling in kills).
-for x in range(72, int(PIT[3]), 2):
+# The chasm: 8 m down from the crucible floor (F1286, owner Dec 8: "the void under them is too big and not all of it
+# has spikes": it was 20 m, spikes only under the bridges), spikes over its whole floor (falling in kills).
+for x in range(int(PIT[1]), int(PIT[3]), 2):
 	for z in range(int(PIT[2]), int(PIT[4]), 2):
 		prop("dungeon/trap_spikes.glb", x + 1.0, PIT[5], z + 1.0, rng.choice([0, 90, 180, 270]), role="trap",
 			label="The chasm (falling in kills)" if (x, z) == (80, 44) else "")
@@ -451,8 +459,9 @@ for x in range(72, int(PIT[3]), 2):
 # 11 First Bridge (star trap 1): three crucibles of glowing metal swing across it, out over the chasm, out of step, from
 # an iron girder over the bridge (it has no ceiling). Time your run, or shoot their chains.
 prop("dungeon/cinder_girder.glb", 80.0, C + 5.76, 46.0, 0.0, role="decor_flat")
-for z, ph in ((43.0, 0.0), (46.0, 1.5), (49.0, 3.0)):
-	prop("dungeon/trap_swing_crucible.glb", 80.0, C, z, 90.0, role="trap", phase=ph,
+# F1284 (owner, Dec 8: "a lot faster"): each swings in 2.2 s (the model's usual 3.6 s), still out of step.
+for z, ph in ((43.0, 0.0), (46.0, 0.73), (49.0, 1.47)):
+	prop("dungeon/trap_swing_crucible.glb", 80.0, C, z, 90.0, role="trap", phase=ph, period=2.2,
 		label="Swinging crucible (time it, or shoot its chain)" if ph == 0.0 else "")
 	lights.append([80.0, C + 1.6, z])
 
@@ -516,7 +525,8 @@ prop("dungeon/trap_chain_drop.glb", 86.0, CW + 0.01, 48.0, 180.0, role="trap",
 	label="Cracked plate (the bridge drops: bait it, wait, run)")
 
 # 23 Coal Bunker: the chest on spike holes (shoot it first).
-prop("dungeon/trap_chest_spikes.glb", 108.6, W, 20.0, 270.0, role="trap", label="Spike holes round the chest")
+prop("dungeon/trap_chest_spikes_brick.glb", 108.6, W, 20.0, 270.0, role="trap", label="Spike holes round the chest",
+	on_open=True)   # (F1291: was a wooden platform you could rob from the side)
 chest("chest_small", 109.0, 20.0, 270.0, "The coal bunker's chest: shoot it first", True, "buried", y=W)
 
 # 30 Captain's Watch: the Watch Captain (the Crown Key on him) and two Guards.

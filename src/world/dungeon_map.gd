@@ -778,7 +778,7 @@ const CINDERHOLD := {
 		["ash_d", 94, 60, 98, 62, 6, 6],
 		["ash_e", 94, 58, 98, 60, 8, 6],
 		["chasm_ledge", 76, 52, 100, 58, CRUCIBLE, 6],     # 10 open over the chasm (railing); 2 spear Guards
-		["chasm", 30, 40, 90, 52, -10, 40],                #   60 m long, 12 m wide (no jumping it); falling in kills
+		["chasm", 30, 40, 90, 52, 2, 28],                  #   60 m long, 12 m wide (no jumping it); falling in kills (F1286: 8 m deep, was 20)
 		["first_bridge", 78, 40, 82, 52, CRUCIBLE, 6],     # 11 the swinging crucible (step 2)
 		["far_landing", 72, 30, 88, 40, CRUCIBLE, 6],      # 12 the hub; Bone Rots + a Guard
 		["pattern_door", 78, 28, 82, 30, CRUCIBLE, 3.5],
