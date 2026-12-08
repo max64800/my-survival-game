@@ -311,6 +311,12 @@ func set_sitting(on: bool, delta: float) -> void:
 		dwarf_rig.set_sitting(on, delta)
 
 
+## F1300: exhausted: hunched and panting (DwarfRig's DwarfTired).
+func set_tired(on: bool) -> void:
+	if dwarf_rig:
+		dwarf_rig.set_tired(on)
+
+
 ## Crouched (F735, DwarfRig plays the crouch loops).
 func set_crouching(on: bool, delta: float) -> void:
 	if dwarf_rig:

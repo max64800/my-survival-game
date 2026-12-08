@@ -154,6 +154,11 @@ class Badge:
 			var wp := Vector2(c.x - ww * 0.5, size.y + 13.0)
 			draw_string_outline(f3, wp, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color.BLACK)
 			draw_string(f3, wp, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.62, 0.22))
+			var what := "slower, weaker"  # F1300 (owner, Dec 8: it just says "exhausted"): say what it does
+			var w2 := f3.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+			var wp2 := Vector2(c.x - w2 * 0.5, size.y + 26.0)
+			draw_string_outline(f3, wp2, what, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 4, Color.BLACK)
+			draw_string(f3, wp2, what, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.8, 0.6))
 		elif glyph == "stun":
 			var spin := tt * 3.0 if stun_state == 2 else 0.0  # (stunned: the stars go round)
 			for i in 3:  # three little stars going round, like a dizzy head

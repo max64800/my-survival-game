@@ -1269,3 +1269,32 @@ func test_stuck_sprint_heals_on_the_next_mouse_move() -> void:
 	var w := InputEventKey.new()
 	w.keycode = KEY_W
 	check(Dwarf.shift_is_really_up(w, true), "pressing W with Shift up heals it")
+
+
+## F1300: an exhausted dwarf hunches forward (his head goes down and forward) and stands up again once he's fresh.
+func test_an_exhausted_dwarf_hunches() -> void:
+	var holder := Node3D.new()
+	tree.root.add_child(holder)
+	var rig := DwarfRig.new()
+	holder.add_child(rig)
+	rig.build(Color(0.6, 0.45, 0.3))
+	check(rig.tired != null and rig.tired.active, "he has the tired layer")
+	var head := rig.skeleton.find_bone("Head")
+	await frames(5)
+	await rig.tired.modification_processed  # (read the bones right after the tired layer bent them)
+	var fresh := rig.skeleton.get_bone_global_pose(head).origin
+	rig.set_tired(true)
+	rig.tired.amount = 1.0
+	await rig.tired.modification_processed
+	var hunched := rig.skeleton.get_bone_global_pose(head).origin
+	var fwd: Vector3 = rig.tired._fwd
+	check(hunched.y < fresh.y - 0.02, "head lower (%.3f -> %.3f)" % [fresh.y, hunched.y])
+	check((hunched - fresh).dot(fwd) > 0.04, "and further forward")
+	rig.set_tired(false)
+	for i in 200:
+		await rig.tired.modification_processed
+		if rig.tired.amount == 0.0:
+			break
+	check_eq(rig.tired.amount, 0.0, "fresh again: standing straight")
+	await frames(1)
+	holder.free()

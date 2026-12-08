@@ -219,6 +219,7 @@ static var _head_mesh: Mesh
 var skeleton: Skeleton3D
 var proportions: DwarfProportions
 var weight: DwarfWeight  ## heavy steps, waddle, breathing, landing squash
+var tired: DwarfTired  ## F1300: hunched and panting while exhausted
 var tree: AnimationTree
 var right_hand: Node3D  ## tools go here
 var left_hand: Node3D   ## the lantern hangs here
@@ -331,6 +332,11 @@ func build(tint: Color) -> void:
 		weight = DwarfWeight.new()
 		skeleton.add_child(weight)
 		weight.setup(skeleton, prop)
+	# F1300: worn out = hunched and panting (DwarfTired; still while he's fresh). After the shaping, before the springs.
+	tired = DwarfTired.new()
+	tired.name = "Tired"
+	skeleton.add_child(tired)
+	tired.setup(skeleton, prop)
 	# Fists (Nov 19): fingers closed round the handle, the handle through the fist (DwarfFist). After the shaping.
 	fist = DwarfFist.new()
 	fist.name = "Fist"
@@ -1016,6 +1022,12 @@ func set_climbing(on: bool, delta: float) -> void:
 func set_sitting(on: bool, delta: float) -> void:
 	_sit = move_toward(_sit, 1.0 if on else 0.0, delta * 4.0)
 	tree.set("parameters/sit/blend_amount", _sit)
+
+
+## F1300: exhausted (out of stamina): he hunches and pants until it's over.
+func set_tired(on: bool) -> void:
+	if tired:
+		tired.tired = on
 
 
 ## Crouched (F735): the crouch loops (still / sneaking forward by speed) over the legs below.

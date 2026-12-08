@@ -868,7 +868,7 @@ func request_attack(peer: int, uids: PackedInt32Array, heavy: bool, combo_step: 
 		var exposed := m.is_down() or m.is_behind(ps.node.global_position)  # (F594 step 4: an earned crit)
 		var earned := exposed or m.stun.is_stunned()
 		var sit := Combat.situation(sneak, m.stun.is_stunned(), crush, riposte, exposed)
-		var mult := 0.6 if (w == "axe" and n >= 2) else 1.0
+		var mult := 0.6 if (w == "axe" and n >= 2) else 1.0 * (Vitals.EXHAUST_WEAK if ps.node and ps.node.has_method("is_exhausted") and ps.node.is_exhausted() else 1.0)  # F1300: worn out hits weaker (his game tells the host)
 		var dist: float = ps.node.global_position.distance_to(m.global_position)
 		var star: float = ps.progress.star_damage_bonus(w, {combo_step = combo_step, riposte = riposte, stunned = m.stun.is_stunned(),
 			shelled = float(m.stats().get("armor", 0.0)) >= 20.0, airborne = airborne,

@@ -79,6 +79,10 @@ func _run() -> void:
 	_main.hud.show_toast("Monster Arena: F10 = menu · F11 = reset everyone.", 6.0)
 	print("MONSTER_ARENA ready: %d creatures" % _uids.size())
 	for arg in OS.get_cmdline_user_args():  # robots: wait, check nobody walked off, kill one, reset, one picture, quit
+		if arg.begins_with("dwarfails="):  # F1279/F1294: close-ups of our own dwarf chilled, frozen and burning
+			await _dwarf_ailment_shots(arg.trim_prefix("dwarfails="))
+			get_tree().quit()
+			return
 		if arg.begins_with("ailshots="):  # F461: close-up pictures of a burning, a frozen and a poisoned creature
 			await _ailment_shots(arg.trim_prefix("ailshots="))
 			get_tree().quit()
@@ -173,6 +177,55 @@ func _ailment_shots(dir: String) -> void:
 		await get_tree().create_timer(0.8).timeout
 		await RenderingServer.frame_post_draw
 		print("MONSTER_ARENA ailment %s on %s: %s" % [how[i][2], kinds[i], _main.take_screenshot(dir.path_join("ail_%s.png" % how[i][2]))])
+
+
+## Robots (F1279, F1294): our own dwarf chilled (3 stacks), frozen and burning, a picture from the front and the back.
+func _dwarf_ailment_shots(dir: String) -> void:
+	await get_tree().create_timer(3.0).timeout
+	var me: Node3D = _mgr.player_node(_main.authority.local_peer_id())
+	var cam := Camera3D.new()
+	cam.fov = 40.0
+	add_child(cam)
+	for look: Array in [[{"chill": 3}, "chilled"], [{"frozen": 1}, "frozen"], [{"burn": 1}, "burning"]]:
+		AilmentLooks.apply(me, {})
+		await get_tree().process_frame
+		AilmentLooks.apply(me, look[0])
+		await get_tree().create_timer(1.0).timeout
+		var lk := me.get_node_or_null(AilmentLooks.NODE_NAME)
+		if lk and "verbose" in OS.get_cmdline_user_args():
+			for ice: Node in lk.find_children("*", "MeshInstance3D", true, false):
+				var p: Vector3 = (ice as Node3D).global_position - me.global_position
+				print("ICE %s %s on %s" % [look[1], str(p.snapped(Vector3.ONE * 0.01)), ice.get_parent().name])
+		var fwd: Vector3 = -me.global_basis.z
+		var model = me.get("model")
+		if model is Node3D:
+			fwd = (model as Node3D).global_basis.z
+		var at := me.global_position + Vector3.UP * 0.75
+		for side: Array in [[1.0, "front"], [-1.0, "back"]]:
+			var view: Vector3 = (fwd * float(side[0])).rotated(Vector3.UP, 0.5)
+			cam.global_position = at + view * 4.2 + Vector3.UP * 0.6
+			cam.look_at(at)
+			cam.make_current()
+			await get_tree().create_timer(0.4).timeout
+			await RenderingServer.frame_post_draw
+			print("MONSTER_ARENA dwarf %s %s: %s" % [look[1], side[1], _main.take_screenshot(dir.path_join("dwarf_%s_%s.png" % [look[1], side[1]]))])
+	AilmentLooks.apply(me, {})
+	# F1300: fresh, then exhausted (hunched, panting), seen from the side.
+	var v: Vitals = me.call("_vitals") if me.has_method("_vitals") else null
+	var side_fwd: Vector3 = (me.get("model") as Node3D).global_basis.z if me.get("model") is Node3D else -me.global_basis.z
+	for st: Array in [[false, "fresh"], [true, "tired"]]:
+		if v:
+			v.exhausted = st[0]
+			v.stamina = 0.0 if st[0] else v.max_stamina()
+		await get_tree().create_timer(1.5).timeout
+		var at2 := me.global_position + Vector3.UP * 0.75
+		cam.global_position = at2 + side_fwd.rotated(Vector3.UP, PI * 0.5) * 4.2 + Vector3.UP * 0.4
+		cam.look_at(at2)
+		cam.make_current()
+		await RenderingServer.frame_post_draw
+		print("MONSTER_ARENA dwarf %s: %s" % [st[1], _main.take_screenshot(dir.path_join("dwarf_%s_side.png" % st[1]))])
+	if v:
+		v.exhausted = false
 
 
 func _build_floor() -> void:

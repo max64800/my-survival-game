@@ -1489,7 +1489,7 @@ func _process(delta: float) -> void:
 		if v.in_dark:
 			buffs.append("In the dark: no healing, tiring")  # F293
 		if v.exhausted:
-			buffs.append("Exhausted: stamina comes back slowly")  # F1103
+			buffs.append("Exhausted: walk slower, hit weaker, stamina comes back slowly")  # F1103, F1300
 		if v.cozy_time > 0.0:
 			buffs.append("Cozy (comfort %d) %d:%02d" % [v.cozy_points, int(v.cozy_time) / 60, int(v.cozy_time) % 60])
 		var slots: Array = ps.progress.ability_slots()

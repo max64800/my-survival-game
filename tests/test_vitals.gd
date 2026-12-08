@@ -270,3 +270,12 @@ func test_dial_liquid_always_draws() -> void:
 			bad.append(snappedf(f, 0.001))
 		f += 0.005
 	check(bad.is_empty(), "dial liquid draws at every fill level (failed at %s)" % [bad])
+
+
+## F1300 (owner, Dec 8: "it just says exhausted"): worn out = a bit slower, and fresh again once it's over.
+func test_exhausted_walks_slower() -> void:
+	var v := Vitals.new()
+	check_eq(v.exhausted_speed_mult(), 1.0, "fresh: full speed")
+	v.use_stamina(100.0)
+	check(v.exhausted and v.exhausted_speed_mult() < 1.0 and v.exhausted_speed_mult() >= 0.8, "exhausted: a bit slower")
+	check(Vitals.EXHAUST_WEAK < 1.0 and Vitals.EXHAUST_WEAK >= 0.8, "and hits a bit weaker")

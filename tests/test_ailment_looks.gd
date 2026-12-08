@@ -113,3 +113,56 @@ func test_dwarves_show_no_poison_bubbles() -> void:
 	check_eq(MonsterManager.dwarf_looks({"poison": 3}), {}, "poison alone: nothing on the dwarf")
 	check_eq(MonsterManager.dwarf_looks({"poison": 2, "burn": 1}), {"burn": 1}, "burning still shows")
 	check_eq(AilmentLooks.clean({"poison": 2}), {"poison": 2}, "(creatures keep it)")
+
+
+## F1279 (owner, Dec 8: the icicles round you need a new look; you picked hanging icicles): on a dwarf's bones they hang
+## straight down from his shoulders, arms, helmet and back, stuck to those bones so they move along with him.
+func test_icicles_hang_off_a_dwarfs_bones() -> void:
+	var g := KingsGuard.new(3)
+	tree.root.add_child(g)
+	for i in 3:
+		await tree.process_frame
+	var l := AilmentLooks.apply(g, {"chill": 2})
+	await tree.process_frame
+	var crust: Node3D = l._parts.frost[1]
+	var ice: Array = crust.find_children("*", "MeshInstance3D", true, false)
+	check_eq(ice.size(), 6, "2 chill stacks: 6 icicles")
+	var on_bones := 0
+	var down := 0
+	for mi: MeshInstance3D in ice:
+		if mi.get_parent() is BoneAttachment3D:
+			on_bones += 1
+		var att := mi.get_parent() as BoneAttachment3D
+		var sk: Skeleton3D = g.find_children("*", "Skeleton3D", true, false)[0]
+		var standing := AilmentLooks._pose_built(sk, sk.find_bone(att.bone_name)) * mi.transform
+		if standing.basis.y.normalized().dot(Vector3.UP) > 0.9:
+			down += 1  # (its tip is its -Y: straight down when he stands, a little tilted)
+	check_eq(on_bones, 6, "each stuck to a bone")
+	check_eq(down, 6, "each hangs down when he stands")
+	AilmentLooks.apply(g, {"frozen": 1})
+	await tree.process_frame
+	check(l._parts.frost[1].find_children("*", "MeshInstance3D", true, false).size() >= 20, "frozen: a thick fringe")
+	g.free()
+
+
+func test_a_burning_dwarf_has_flames_on_his_body() -> void:
+	# F1294: flames sit on his back, shoulders and arms and stay upright, not one fire at his feet.
+	var g := KingsGuard.new(3)
+	tree.root.add_child(g)
+	for i in 3:
+		await tree.process_frame
+	var l := AilmentLooks.apply(g, {"burn": 1})
+	await tree.process_frame
+	await tree.process_frame
+	var fires: Array = l._parts.burn[1].find_children("*", "Fire", true, false)
+	check(fires.size() >= 6, "flames in several spots (got %d)" % fires.size())
+	var bones := {}
+	var upright := 0
+	for f: Node3D in fires:
+		if f.get_parent() is BoneAttachment3D:
+			bones[(f.get_parent() as BoneAttachment3D).bone_name] = true
+		if f.global_basis.y.normalized().dot(Vector3.UP) > 0.99:
+			upright += 1
+	check(bones.size() >= 4, "on at least 4 different bones (got %d)" % bones.size())
+	check_eq(upright, fires.size(), "every flame burns straight up")
+	g.free()

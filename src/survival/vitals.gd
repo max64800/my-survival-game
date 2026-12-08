@@ -24,6 +24,9 @@ const STAMINA_REGEN_DELAY := 0.8  ## seconds after using stamina
 const EXHAUST_DELAY := 2.0
 const EXHAUST_REGEN := 0.35
 const EXHAUST_UNTIL := 0.3  ## F1267 (owner, Dec 8: "the wait is too long"): was 0.5
+## F1300 (owner, Dec 8): while exhausted he also walks a bit slower and hits a bit weaker.
+const EXHAUST_SLOW := 0.85
+const EXHAUST_WEAK := 0.85
 const HUNGER_DRAIN := 2.5 / 60.0  ## per second
 const THIRST_DRAIN := 2.8 / 60.0
 const FOOD_SLOTS := 2  ## 2 foods + 1 drink work at the same time (owner, Nov 19)
@@ -331,3 +334,8 @@ func load_data(d: Dictionary) -> void:
 	thirst = d.th
 	buffs.assign(d.b)
 	upset_time = d.u
+
+
+## F1300: walking speed while worn out (1.0 when not).
+func exhausted_speed_mult() -> float:
+	return EXHAUST_SLOW if exhausted else 1.0

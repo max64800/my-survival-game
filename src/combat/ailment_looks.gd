@@ -2,8 +2,8 @@ class_name AilmentLooks
 extends Node3D
 ## F461 (owner OK'd Dec 4): you can SEE poison, fire and frost on a creature or another dwarf.
 ##  - Burning: small flames licking up its body, with sparks and a thin dark smoke (the campfire's Fire, smaller).
-##  - Chilled: a few ice shards grow on it and frost flakes drift off it; more with every stack, plus a cold
-##    blue-white tint. Frozen: thick ice crust all over and a stronger tint.
+##  - Chilled: icicles hang off it (F1279) and frost flakes drift off it; more with every stack, plus a cold
+##    blue-white tint. Frozen: a thick fringe of bigger icicles and a stronger tint.
 ##  - Poisoned: sickly green bubbles rise off it and green drops fall; more with every stack (1-3).
 ## Same feel as the screen edges (F799): embers and dark ash for fire, cracked ice for frost, green for poison.
 ## Only looks. The host decides who has what and tells everyone (MonsterManager._ev_ailments / _ev_dwarf_ailments),
@@ -98,6 +98,9 @@ func _process(delta: float) -> void:
 	var crust: Node3D = _parts.get("frost", ["0", null])[1]
 	if crust and is_instance_valid(crust) and model:
 		crust.rotation.y = model.rotation.y
+	for f: Node3D in _flames:  # (flames lick up, whichever way his arm points)
+		if is_instance_valid(f):
+			f.global_basis = Basis.IDENTITY
 	_tint_left -= delta
 	if _tint_left <= 0.0:
 		_tint_left = TINT_EVERY
@@ -106,7 +109,22 @@ func _process(delta: float) -> void:
 
 # ------------------------------------------------------------------ the three looks
 
+## F1294 (owner, Dec 8: "the fire on the playable dwarf needs to look better"; you picked flames on body parts): on a
+## dwarf's bones (you, King's Guards) little fires lick up from his back, shoulders and arms, stuck to those bones so
+## they move with him; flames always lick upward, and sparks and smoke stay behind in the air as he runs (a trail).
+## Bone, how far along it, how far out (x his height), the way out (turns round from his back, or "side"), smoke.
+const FIRE_SPOTS := [
+	["spine_03", 0.5, 0.17, 0.0, true], ["clavicle_l", 0.85, 0.1, "side", false], ["clavicle_r", 0.85, 0.1, "side", false],
+	["spine_01", 0.5, 0.17, 0.08, true], ["upperarm_l", 0.5, 0.07, "side", false], ["upperarm_r", 0.5, 0.07, "side", false],
+	["lowerarm_l", 0.5, 0.06, "side", false], ["lowerarm_r", 0.5, 0.06, "side", false], ["spine_03", 0.9, 0.14, 0.9, false],
+]
+var _flames: Array = []  ## (dwarves) the little fires on his bones: turned upright every frame
+
+
 func _make_burn() -> Node3D:
+	var sk := _skeleton()
+	if sk:
+		return _make_burn_on(sk)
 	var size := clampf(maxf(_box.size.x, _box.size.z) * 0.9, 0.35, 1.6)
 	var f := Fire.new(size, true)
 	f.position = _box.get_center() - Vector3.UP * _box.size.y * 0.15
@@ -114,7 +132,27 @@ func _make_burn() -> Node3D:
 	return f
 
 
-## Ice shards stuck all over it (chilled: a few, frozen: a thick crust) and frost flakes drifting down off it.
+## F1279 (owner, Dec 8: "the icicles that appear round you need a new look"; you picked hanging icicles): chunky
+## icicles hang DOWN off it like off a frozen roof edge, each from a lumpy frost blob (chilled: 3 a stack, frozen: a
+## thick fringe of bigger ones). On a dwarf's bones (you, King's Guards) they sit on the shoulders, arms, helmet brim,
+## back and thighs, stuck to those bones so they swing along with you; other creatures get a fringe round their
+## shoulders (and belly when frozen). Frost flakes drift off it either way.
+## Where on a dwarf: bone, how far along it to its first child (0-1), how far out from it (x its height), and either
+## "side" (straight out from the body's middle) or an angle round it (turns, from its right).
+const OUT_K := 1.5  ## (dwarves are bulky: the armour stands this far out from the bones)
+const ICE_SPOTS := [
+	["clavicle_l", 0.9, 0.1, "side"], ["clavicle_r", 0.9, 0.1, "side"], ["Head", 0.5, 0.12, 0.25],
+	["lowerarm_l", 0.55, 0.05, "side"], ["lowerarm_r", 0.55, 0.05, "side"], ["Head", 0.5, 0.12, 0.6],
+	["upperarm_l", 0.35, 0.06, "side"], ["upperarm_r", 0.35, 0.06, "side"], ["spine_03", 0.6, 0.17, 0.75],
+	["Head", 0.5, 0.12, 0.85], ["Head", 0.5, 0.12, 0.05], ["spine_03", 0.6, 0.17, 0.2],
+	["thigh_l", 0.3, 0.07, "side"], ["thigh_r", 0.3, 0.07, "side"], ["spine_03", 0.6, 0.17, 0.3],
+	["clavicle_l", 0.4, 0.08, 0.45], ["clavicle_r", 0.4, 0.08, 0.55], ["lowerarm_l", 0.2, 0.05, "side"],
+	["lowerarm_r", 0.2, 0.05, "side"], ["Head", 0.5, 0.12, 0.42], ["Head", 0.5, 0.12, 0.72],
+	["upperarm_l", 0.75, 0.055, "side"], ["upperarm_r", 0.75, 0.055, "side"], ["thigh_l", 0.6, 0.065, "side"],
+	["thigh_r", 0.6, 0.065, "side"], ["spine_03", 0.2, 0.17, 0.75],
+]
+
+
 func _make_frost(stacks: int) -> Node3D:
 	var crust := Node3D.new()
 	crust.name = "Frost"
@@ -123,23 +161,55 @@ func _make_frost(stacks: int) -> Node3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 461
 	var mat := _ice_mat(frozen)
-	var shards := 26 if frozen else 3 * stacks
+	var count := ICE_SPOTS.size() if frozen else 3 * stacks
 	var c := _box.get_center()
 	var r := _box.size * 0.5
-	for i in shards:
-		# Mostly on the top and the sides (frost settles where it can), never under its belly.
-		var d := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.2, 1.0), rng.randf_range(-1, 1)).normalized()
-		var at := c + d * r * 0.85
-		var s := MeshInstance3D.new()
-		s.mesh = _shard_mesh(rng.randi())
-		s.material_override = mat
-		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var big := rng.randf_range(0.6, 1.2) * clampf(_k() * 0.16, 0.1, 0.4) * (1.25 if frozen else 1.0)
-		s.position = at
-		# The shard points outward from the body, a bit tilted.
-		var out := (d + Vector3(rng.randf_range(-0.4, 0.4), 0.3, rng.randf_range(-0.4, 0.4))).normalized()
-		s.basis = Basis(_turn_to(out)).scaled(Vector3.ONE * big)
-		crust.add_child(s)
+	var h := maxf(_box.size.y, 0.3)
+	var big := clampf(h / 1.3, 0.4, 3.0) * (1.3 if frozen else 1.0)
+	var sk := _skeleton()
+	if sk:
+		# Laid out on the pose his armour was built round (DwarfRig._bind_poses), in the skeleton's own space: each hangs straight down when he stands,
+		# and swings along with its bone when he moves (stuck to it). Not on this frame's pose: that one moves.
+		var atts := {}
+		var sc := sk.global_basis.get_scale()
+		var unit := Vector3.ONE / sc  # (the skeleton is scaled: metres into its space)
+		for i in mini(count, ICE_SPOTS.size()):
+			var spot: Array = ICE_SPOTS[i]
+			var bone := sk.find_bone(spot[0])
+			if bone < 0:
+				continue
+			var kids := sk.get_bone_children(bone)
+			var rest := _pose_built(sk, bone)
+			var from := rest.origin
+			var to := _pose_built(sk, kids[0]).origin if kids.size() > 0 else from
+			if kids.is_empty() or spot[0] == "Head":  # (above the head bone: its hair bones, or nothing; up to the brim)
+				to = from + Vector3.UP * 0.3 * h * unit.y
+			var at := from.lerp(to, spot[1])
+			var out := Vector3(at.x, 0.0, at.z) if spot[3] is String else Vector3.RIGHT.rotated(Vector3.UP, TAU * float(spot[3]))
+			out = out.normalized() if out.length() > 0.001 else Vector3.RIGHT
+			var root := at + out * float(spot[2]) * h * OUT_K * unit  # (OUT_K: a little inside the armour, so it touches)
+			if not atts.has(spot[0]):
+				var att := BoneAttachment3D.new()
+				crust.add_child(att)
+				att.use_external_skeleton = true
+				att.external_skeleton = att.get_path_to(sk)
+				att.bone_name = spot[0]
+				atts[spot[0]] = att
+			var ice := _icicle(rng, mat, big)
+			(atts[spot[0]] as Node3D).add_child(ice)
+			var hang := Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(unit) * ice.basis, root)
+			ice.transform = rest.affine_inverse() * hang
+	else:
+		# Not a dwarf: a fringe hanging off its shoulders (and its belly too when frozen), turning with it.
+		for i in count:
+			var ring := 0 if not frozen or i % 3 != 2 else 1
+			var a := TAU * (float(i) + rng.randf_range(-0.3, 0.3)) / maxf(float(count) * (0.67 if frozen else 1.0), 1.0)
+			var y := c.y + r.y * (0.55 if ring == 0 else -0.05)
+			var at := Vector3(c.x + cos(a) * r.x * 0.82, y, c.z + sin(a) * r.z * 0.82)
+			var ice := _icicle(rng, mat, big * (1.0 if ring == 0 else 0.8))
+			ice.position = at
+			ice.rotation.y = rng.randf() * TAU
+			crust.add_child(ice)
 	var flakes := _particles(crust, 4 + 3 * stacks, 1.8)
 	var pm := flakes.process_material as ParticleProcessMaterial
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -155,6 +225,80 @@ func _make_frost(stacks: int) -> Node3D:
 	pm.color_ramp = Fire._ramp([Color(0.9, 0.96, 1.0, 0.0), Color(0.88, 0.95, 1.0, 0.85), Color(0.8, 0.9, 1.0, 0.0)])
 	flakes.draw_pass_1 = _blob(0.035 * _k(), Fire._soft_tex())
 	return crust
+
+
+## One hanging icicle, `big` x a dwarf's: its frost blob at the top, its tip pointing straight down (a bit tilted).
+func _icicle(rng: RandomNumberGenerator, mat: Material, big: float) -> MeshInstance3D:
+	var s := MeshInstance3D.new()
+	s.mesh = _icicle_mesh(rng.randi())
+	s.material_override = mat
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var long := rng.randf_range(0.13, 0.26) * big
+	var wide := rng.randf_range(0.05, 0.075) * big
+	s.basis = Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.0, 0.15)) \
+		* Basis.from_scale(Vector3(wide, long, wide))
+	return s
+
+
+func _make_burn_on(sk: Skeleton3D) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Burning"
+	add_child(root)
+	_flames.clear()
+	var h := maxf(_box.size.y, 0.3)
+	var unit := Vector3.ONE / sk.global_basis.get_scale()
+	var back := Vector3.BACK
+	var model := _model()
+	if model:  # (his back, in the skeleton's space: the dwarf faces his model's -Z)
+		var b := sk.global_basis.inverse() * model.global_basis.z
+		b.y = 0.0
+		if b.length() > 0.001:
+			back = b.normalized()
+	var atts := {}
+	for spot: Array in FIRE_SPOTS:
+		var bone := sk.find_bone(spot[0])
+		if bone < 0:
+			continue
+		var kids := sk.get_bone_children(bone)
+		var pose := _pose_built(sk, bone)
+		var at := pose.origin.lerp(_pose_built(sk, kids[0]).origin if kids.size() > 0 else pose.origin, spot[1])
+		var out := Vector3(at.x, 0.0, at.z) if spot[3] is String else back.rotated(Vector3.UP, TAU * float(spot[3]))
+		out = out.normalized() if out.length() > 0.001 else back
+		var spot_at := at + out * float(spot[2]) * h * OUT_K * unit
+		if not atts.has(spot[0]):
+			var att := BoneAttachment3D.new()
+			root.add_child(att)
+			att.use_external_skeleton = true
+			att.external_skeleton = att.get_path_to(sk)
+			att.bone_name = spot[0]
+			atts[spot[0]] = att
+		var f := Fire.new(clampf(h * 0.42, 0.34, 1.0), spot[4])
+		(atts[spot[0]] as Node3D).add_child(f)
+		f.position = pose.affine_inverse() * spot_at
+		_flames.append(f)
+	return root
+
+
+## Where `bone` stood when his armour was bound to it (DwarfRig._bind_poses), in the skeleton's space: the
+## icicles sit on the armour there and keep that place on the bone in any pose.
+static func _pose_built(sk: Skeleton3D, bone: int) -> Transform3D:
+	var n: Node = sk
+	while n != null and not n is DwarfRig:
+		n = n.get_parent()
+	if n is DwarfRig and bone < (n as DwarfRig)._bind_poses.size():
+		return (n as DwarfRig)._bind_poses[bone]
+	return sk.get_bone_global_rest(bone)
+
+
+## Where the dwarf's bones are, if it has them (you and the King's Guards); not on other creatures' rigs.
+func _skeleton() -> Skeleton3D:
+	var root: Node3D = _model() if _model() else _host_body
+	if root == null:
+		return null
+	for sk: Skeleton3D in root.find_children("*", "Skeleton3D", true, false):
+		if sk.find_bone("clavicle_l") >= 0 and sk.find_bone("Head") >= 0:
+			return sk
+	return null
 
 
 ## Green bubbles rising off it (they swell, then pop) and green drops falling.
@@ -330,35 +474,59 @@ static func _bubble_tex() -> Texture2D:
 	return _bubble
 
 
-## A chunky ice shard: a five-sided spike, every corner nudged a little (no perfect shapes), 1 tall.
-static func _shard_mesh(seed_: int) -> ArrayMesh:
+## A chunky hanging icicle, 1 wide and 1 long: a lumpy frost blob on top (sunk into the body, so it touches), then
+## six nudged sides narrowing to a drip at the bottom. Frosty white up top, clear blue at the tip (painted in its
+## vertex colours, no perfect shapes).
+static func _icicle_mesh(seed_: int) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ring: Array[Vector3] = []
-	for i in 5:
-		var a := TAU * i / 5.0 + rng.randf_range(-0.25, 0.25)
-		var w := rng.randf_range(0.14, 0.24)
-		ring.append(Vector3(cos(a) * w, rng.randf_range(-0.05, 0.08), sin(a) * w))
-	var tip := Vector3(rng.randf_range(-0.08, 0.08), rng.randf_range(0.8, 1.0), rng.randf_range(-0.08, 0.08))
-	var root := Vector3(0, -0.25, 0)  # sunk into the body, so it touches
-	for i in 5:
-		var a := ring[i]
-		var b := ring[(i + 1) % 5]
-		st.add_vertex(a)
-		st.add_vertex(tip)
-		st.add_vertex(b)
-		st.add_vertex(b)
-		st.add_vertex(root)
-		st.add_vertex(a)
+	const SIDES := 6
+	# (height, width, colour) from the top down
+	var rings := [[0.12, 0.75, Color(0.97, 0.99, 1.0)], [0.0, 1.0, Color(0.93, 0.97, 1.0)], [-0.22, 0.62, Color(0.82, 0.92, 1.0)],
+		[-0.5, 0.36, Color(0.72, 0.87, 1.0)], [-0.78, 0.16, Color(0.66, 0.84, 1.0)]]
+	var pts := []
+	var lean := Vector2(rng.randf_range(-0.12, 0.12), rng.randf_range(-0.12, 0.12))
+	for k in rings.size():
+		var ring := []
+		var down := -float(rings[k][0])
+		for i in SIDES:
+			var a := TAU * i / SIDES + rng.randf_range(-0.2, 0.2)
+			var w := float(rings[k][1]) * 0.5 * rng.randf_range(0.8, 1.15)
+			ring.append(Vector3(cos(a) * w + lean.x * down, float(rings[k][0]) + rng.randf_range(-0.03, 0.03), sin(a) * w + lean.y * down))
+		pts.append(ring)
+	var top := Vector3(0, 0.2, 0)
+	var tip := Vector3(lean.x + rng.randf_range(-0.04, 0.04), -1.0, lean.y + rng.randf_range(-0.04, 0.04))
+	var tip_col := Color(0.62, 0.82, 1.0)
+	for i in SIDES:
+		var j := (i + 1) % SIDES
+		_tri(st, top, pts[0][j], pts[0][i], rings[0][2], rings[0][2], rings[0][2])
+		for k in rings.size() - 1:
+			var ca: Color = rings[k][2]
+			var cb: Color = rings[k + 1][2]
+			_tri(st, pts[k][i], pts[k][j], pts[k + 1][i], ca, ca, cb)
+			_tri(st, pts[k][j], pts[k + 1][j], pts[k + 1][i], ca, cb, cb)
+		var cl: Color = rings[-1][2]
+		_tri(st, pts[-1][i], pts[-1][j], tip, cl, cl, tip_col)
 	st.generate_normals()
 	return st.commit()
 
 
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, ca: Color, cb: Color, cc: Color) -> void:
+	st.set_color(ca)
+	st.add_vertex(a)
+	st.set_color(cb)
+	st.add_vertex(b)
+	st.set_color(cc)
+	st.add_vertex(c)
+
+
 static func _ice_mat(frozen: bool) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.78, 0.9, 0.98, 0.85 if frozen else 0.8)
+	m.albedo_color = Color(0.95, 0.98, 1.0, 0.9 if frozen else 0.85)
+	m.vertex_color_use_as_albedo = true  # (F1279: frosty top, clear tip)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.roughness = 0.15
 	m.metallic_specular = 1.0
@@ -366,8 +534,3 @@ static func _ice_mat(frozen: bool) -> StandardMaterial3D:
 	m.rim = 1.0
 	m.rim_tint = 0.1
 	return m
-
-
-## A turn that points a shard's tip (its +Y) along `dir`.
-static func _turn_to(dir: Vector3) -> Quaternion:
-	return Quaternion(Vector3.UP, dir.normalized())

@@ -131,6 +131,8 @@ var _net_sitting := false
 var crouching := false  ## F735: crouched now (stays down while low rock is overhead)
 var _want_crouch := false
 var _net_crouching := false
+var _net_tired := false  ## F1300: a friend is exhausted (their game tells us)
+var _sent_tired := false
 var _body_shape: CollisionShape3D
 var _net_speed := 0.0  ## a friend's dwarf: how fast it moves on our screen (drives its legs)
 var _sent_look := []  ## what we last told friends we hold / how we stand
@@ -440,7 +442,7 @@ func _physics_process(delta: float) -> void:
 	# Heavy legs: walk → sprint ramps up over SPRINT_RAMP_TIME, and back down over SPRINT_SLOW_TIME (F775).
 	_sprint_t = minf(1.0, _sprint_t + delta / DwarfFeel.SPRINT_RAMP_TIME) if running else maxf(0.0, _sprint_t - delta / DwarfFeel.SPRINT_SLOW_TIME)
 	var sprint_k := smoothstep(0.0, 1.0, _sprint_t)
-	var top_speed := lerpf(CROUCH_SPEED if crouching else WALK_SPEED, RUN_SPEED * (prog.run_speed_mult() if prog else 1.0) * burst, sprint_k) * fight_mult * (body.ailments.speed_mult() * maxf(0.2, 1.0 + body.buff_total("move_speed")) if body else 1.0) * float(carry.get("speed", 1.0)) * equip_mult
+	var top_speed := lerpf(CROUCH_SPEED if crouching else WALK_SPEED, RUN_SPEED * (prog.run_speed_mult() if prog else 1.0) * burst, sprint_k) * fight_mult * (body.ailments.speed_mult() * maxf(0.2, 1.0 + body.buff_total("move_speed")) * body.exhausted_speed_mult() if body else 1.0) * float(carry.get("speed", 1.0)) * equip_mult
 	_speed_smooth = move_toward(_speed_smooth, top_speed, SPEED_BLEND * delta)
 	var speed := _speed_smooth
 	if held_left > 0.0:  # (Lampwick's bear jaws hold your leg: MineTraps)
@@ -561,6 +563,7 @@ func _physics_process(delta: float) -> void:
 
 	_footsteps(delta, Vector2(velocity.x, velocity.z).length())
 	model.set_crouching(crouching, delta)
+	_update_tired()
 	model.set_motion(Vector2(velocity.x, velocity.z).length(), _grounded(), fight != null and fight.dodging(), fight.dodge_expected_duration() if fight else Combat.DODGE_TIME, _jump_air_expected)
 	if playing and Input.is_action_pressed("dig") and not model.swinging and not _holding_hammer() and not fight.weapon_mode() and not fight.is_blocking() and _can_swing():  # (no digging behind a raised guard, F836)
 		var ps_here: GameAuthority.PlayerState = GameAuthority.instance.get_player(peer_id) if GameAuthority.instance else null
@@ -604,6 +607,8 @@ func _process(delta: float) -> void:
 		model.set_motion(_net_speed, absf(global_position.y - before.y) < delta * 3.0, false)
 		model.set_sitting(_net_sitting, delta)
 		model.set_crouching(_net_crouching, delta)
+		if model.has_method("set_tired"):
+			model.set_tired(_net_tired)
 		return
 	_pose_timer -= delta
 	if _pose_timer <= 0.0 and _online():
@@ -1532,6 +1537,31 @@ func crouched() -> bool:
 ## Is this dwarf sitting (for the HUD and tests)?
 func sitting() -> bool:
 	return _seat != null
+
+
+## F1300: is this dwarf exhausted (out of stamina)? A friend's: as their game last told us. The host reads it for
+## weaker hits, so everyone sees the same damage.
+func is_exhausted() -> bool:
+	if not is_local:
+		return _net_tired
+	var v := _vitals()
+	return v != null and v.exhausted
+
+
+## Our dwarf: show it (hunched, panting) and tell the others when it starts or stops.
+func _update_tired() -> void:
+	var on := is_exhausted()
+	if model.has_method("set_tired"):
+		model.set_tired(on)
+	if on != _sent_tired:
+		_sent_tired = on
+		if _online():
+			_net_tired_rpc.rpc(on)
+
+
+@rpc("authority", "reliable")
+func _net_tired_rpc(on: bool) -> void:
+	_net_tired = on
 
 
 @rpc("authority", "reliable")
