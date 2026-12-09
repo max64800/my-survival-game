@@ -254,6 +254,44 @@ def stone(name, seed, size, loc, cracks=1, chips=1.0, pal=None, build=None, dent
 				w = 1.0 - sstep(0.85 * r, r, dist)
 				v.co -= nc * s * w
 				chipm[idx] = max(chipm[idx], w)
+	if pal.get("glow_seams") and build is None:  # F1305: battle wear on every golem stone
+		area = (sx * sy + sy * sz + sx * sz) ** 0.5
+		for _ in range(int(3 + 4 * area)):  # gouges: chunks knocked out of a flat face (a tilted flat cut, not a crater)
+			v0 = rnd.choice(verts)
+			P, nP = v0.co.copy(), v0.normal.copy()
+			r = rnd.uniform(0.025, 0.055) * min(max(scale, 0.7), 1.2)
+			depth = rnd.uniform(0.10, 0.20) * r
+			nc = jit(nP, 0.7)
+			Q = P - nP * depth
+			for co, idx, dist in kd.find_range(P, r):
+				v = verts[idx]
+				sdist = (v.co - Q).dot(nc)
+				if sdist > 0 and v.normal.dot(nP) > 0.3:
+					w = 1.0 - sstep(0.75 * r, r, dist)
+					v.co -= nc * sdist * w
+					chipm[idx] = max(chipm[idx], 0.8 * w)
+		for _ in range(int(2 + 3 * area)):  # scratch marks: 2-4 straight parallel grooves, like claws or a pick
+			v0 = rnd.choice(verts)
+			P0, nP = v0.co.copy(), v0.normal.copy()
+			t = nP.cross(jit(Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))), 0.0)).normalized()
+			sd_ = nP.cross(t).normalized()
+			Ls, gap = rnd.uniform(0.06, 0.16), rnd.uniform(0.012, 0.022)
+			for k in range(rnd.randint(2, 4)):
+				Pk = P0 + sd_ * gap * k + t * rnd.uniform(-0.015, 0.015)
+				Lk = Ls * rnd.uniform(0.7, 1.0)
+				for co, idx, dist in kd.find_range(Pk, Lk):
+					v = verts[idx]
+					d = v.co - Pk
+					if d.dot(nP) < -0.03 or v.normal.dot(nP) < 0.5:
+						continue
+					along, side = d.dot(t), abs(d.dot(sd_))
+					if abs(along) > Lk:
+						continue
+					taper = 1.0 - sstep(0.55 * Lk, Lk, abs(along))
+					c = max(0.0, 1.0 - side / 0.0045) * taper
+					if c > 0:
+						v.co -= nP * 0.0035 * c
+						chipm[idx] = max(chipm[idx], c)
 	for _ in range(dents):  # hammer dents (metal only; on stone they read as moon craters)
 		v0 = rnd.choice(verts)
 		P, nP = v0.co.copy(), v0.normal.copy()

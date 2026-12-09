@@ -68,15 +68,17 @@ FW = (0.138, 0.138, 0.136, 0.126)
 def build_arm():
 	"""The left arm (-X): fist, forearm with iron band, upper arm, shoulder boulder with an iron pauldron strap."""
 	O, A = Vector((-1.17, -0.14, 0.50)), 1.3  # the test fist, made 1.3x bigger
+	AF = 1.12  # owner (Dec 9): the fists were too big; the fist stones shrink, the forearm keeps its size
 	BACK = 0.14  # owner (Dec 9): the fist sat too far forward of the forearm; the fist stones move back under it
 
 	def at(x, y, z, fist=True):  # fist-test coordinates, mirrored so the thumb is on the inner (+X) side
-		return (O.x - A * x, O.y + A * y + (BACK if fist else 0.0), O.z + A * z)
+		a = AF if fist else A
+		return (O.x - a * x, O.y + a * y + (BACK if fist else 0.0), O.z + a * z)
 
 	def mr(r):
 		return (r[0], -r[1], -r[2])
 
-	env_c, env_r = at(0.0, -0.01, -0.01), tuple(A * r for r in (0.315, 0.26, 0.245))
+	env_c, env_r = at(0.0, -0.01, -0.01), tuple(AF * r for r in (0.315, 0.26, 0.245))
 	parts = [  # name, seed, size, centre (test), cracks, rot, round, shell inset
 		("palm", 11, (0.56, 0.30, 0.46), (0.0, 0.065, 0.01), 2, (0, 0, 0), 0.6, (0.036, 0.95)),
 		("thumb_a", 25, (0.15, 0.20, 0.18), (-0.30, -0.09, -0.07), 1, (20, 0, 0), 0.7, None),
@@ -91,8 +93,8 @@ def build_arm():
 	lows = {}
 	for nm, sd, sz, c, ncr, rt, rd, ei in parts:
 		ei = None if ei is None else (ei if isinstance(ei, tuple) else (ei,))
-		env = None if ei is None else (env_c, env_r, A * ei[0]) + ei[1:]
-		lows[nm] = sk.stone("arm_" + nm, sd, tuple(A * x for x in sz), at(*c, fist=not nm.startswith("fore")),
+		env = None if ei is None else (env_c, env_r, AF * ei[0]) + ei[1:]
+		lows[nm] = sk.stone("arm_" + nm, sd, tuple((A if nm.startswith("fore") else AF) * x for x in sz), at(*c, fist=not nm.startswith("fore")),
 		                    cracks=ncr, rot=mr(rt), round_=rd,
 		                    env=env)
 	lows["band"] = sk.ring_band("arm_band", 61, [lows["palm"], lows["fore_a"], lows["fore_b"]],
