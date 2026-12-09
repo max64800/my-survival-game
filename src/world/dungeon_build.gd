@@ -52,6 +52,11 @@ const BOXES := {
 	"dungeon/trap_floor_spikes_stone.glb": [[Vector3(0, 0.125, 0), Vector3(2, 0.25, 2)]],  # (Barracks Row, F1221)
 	"dungeon/entrance_stone.glb": [[Vector3(-1.22, 1.25, 0.02), Vector3(0.68, 2.5, 0.6)], [Vector3(1.22, 1.25, 0.02), Vector3(0.68, 2.5, 0.6)],
 		[Vector3(0, 2.73, 0.02), Vector3(3.2, 0.5, 0.6)]],
+	# F1314 grand fronts: the two sides and the top, leaving the way in open (wood 3.2 x 2.95 m, stone 3.24 x 3.3 m).
+	"dungeon/entrance_wood_grand.glb": [[Vector3(-2.38, 2.3, 0), Vector3(1.55, 4.6, 0.6)], [Vector3(2.38, 2.3, 0), Vector3(1.55, 4.6, 0.6)],
+		[Vector3(0, 3.8, 0), Vector3(3.2, 1.7, 0.6)]],
+	"dungeon/entrance_stone_grand.glb": [[Vector3(-2.96, 2.85, 0.18), Vector3(2.68, 5.7, 0.86)], [Vector3(2.96, 2.85, 0.18), Vector3(2.68, 5.7, 0.86)],
+		[Vector3(0, 4.5, 0.18), Vector3(3.24, 2.4, 0.86)]],
 	"build/wall_narrow__plank_root.glb": [[Vector3(0, 1, 0), Vector3(1, 2, 0.26)]],
 	"build/half_wall__plank_root.glb": [[Vector3(0, 0.5, 0), Vector3(2, 1, 0.27)]],
 	# The round doorway: its two sides and the top (the hole is about 1.3 m wide and 1.75 m high; the dungeon uses it

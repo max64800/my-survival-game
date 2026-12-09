@@ -221,6 +221,10 @@ for (a, b, along_z, line), spots in junctions.items():
 
 # --- 3. The way in: the round stone door where the tunnel meets the cave. ---
 prop("dungeon/dungeon_entrance.glb", 34.0, 0.0, CAVE_Z, 0.0, role="door", label="The way in: round stone door")
+# F1314 (owner, Dec 10): the grand front round the door (tools/dungeons/grand_entrance.py, twist "moss").
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import grand_entrance  # noqa: E402
+grand_entrance.build(prop, lights, "moss", 34.0, CAVE_Z)
 # The corridor's end wall round the door (the frame's stone sides hide the inner ends of these).
 for x in (32.5, 35.5):
 	piece("wall_narrow", x, 0.0, CAVE_Z, 0)
@@ -535,7 +539,7 @@ missing = sorted({p["model"] for p in props if not (ROOT / "assets/models" / p["
 if missing:
 	sys.exit("missing models: %s" % missing)
 plan = {"name": "Moss Gate", "map": "mossgate", "pieces": pieces, "props": props, "creatures": creatures,
-	"chests": chests, "lights": lights, "recipe_stand": RECIPE_STAND}
+	"chests": chests, "lights": lights, "fires": grand_entrance.fires(props), "recipe_stand": RECIPE_STAND}
 # F1304 part 2 (Dec 8): round and shaped rooms (tools/dungeons/room_shapes.py, tests/test_dungeon_shapes.gd).
 import room_shapes  # noqa: E402
 room_shapes.shape_plan(plan, "mossgate_hold")

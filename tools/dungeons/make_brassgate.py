@@ -302,6 +302,10 @@ for (a, b, along_z, line, lvl), j in junctions.items():
 
 # --- 3. The way in: the round stone door where the tunnel meets the cave (stone pillars and lintel, F859). ---
 prop("dungeon/entrance_stone.glb", MOUTH_X, 0.0, CAVE_Z, 0.0, role="door", label="The way in: round stone door")
+# F1314 (owner, Dec 10): the grand front round the door (tools/dungeons/grand_entrance.py, twist "vault").
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import grand_entrance  # noqa: E402
+grand_entrance.build(prop, lights, "vault", MOUTH_X, CAVE_Z)
 for x in (MOUTH_X - 1.5, MOUTH_X + 1.5):
 	piece("wall_narrow", x, 0.0, CAVE_Z, 0)
 for x in (MOUTH_X - 1.0, MOUTH_X + 1.0):
@@ -620,7 +624,7 @@ missing = sorted({p["model"] for p in props if not (ROOT / "assets/models" / p["
 if missing:
 	sys.exit("missing models: %s" % missing)
 plan = {"name": "Brassgate Vault", "map": "brassgate", "pieces": pieces, "props": props, "creatures": creatures,
-	"chests": chests, "lights": lights, "recipe_stand": RECIPE_STAND}
+	"chests": chests, "lights": lights, "fires": grand_entrance.fires(props), "recipe_stand": RECIPE_STAND}
 # F1304 part 2 (Dec 8): round and shaped rooms (tools/dungeons/room_shapes.py, tests/test_dungeon_shapes.gd).
 import room_shapes  # noqa: E402
 room_shapes.shape_plan(plan, "brassgate_vault")

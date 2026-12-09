@@ -589,6 +589,75 @@ def trap_floor_spikes_stone():
 	return {"floor": floor, "spikes": meshes() - before}
 
 
+# ---------------------------------------------------------------- the grand stone front (F1314)
+def glyph(cx, cy, z, strokes, k=1.0):
+	"""Strokes cut into a stone's front (a dark groove) with a warm glowing inlay 1.2 cm in front (like entrance_stone)."""
+	for i, (dx, dy, ang, ln) in enumerate(strokes):
+		K.blk((cx + dx * k, cy + dy * k, z + 0.004 * i), (ln * k, 0.075 * k, 0.03), kit.mat("charcoal"), bevel=0.006, rz=ang)
+		K.blk((cx + dx * k, cy + dy * k, z + 0.012 + 0.004 * i), ((ln - 0.04) * k, 0.036 * k, 0.03), kit.glow("crystal_amber", 1.4),
+			bevel=0.004, rz=ang)
+
+
+def entrance_stone_grand():
+	"""F1314 (owner, Dec 10: "each dun needs a bigger and more grand entrance"): the medium dungeons' grand front, 9 m wide,
+	5.9 m tall, built round entrance_stone (which stays the door: |x| < 1.6, y < 3.0, z -0.29..0.39). A wall of big
+	cut stones, a round arch of wedge stones over the door on two jambs with a hammer-marked keystone, a tall square
+	pillar either side with glowing runes down its front, and a cornice on top (Stonehold: flat, no roof).
+	Origin = the door's foot; nothing reaches more than 0.27 m behind it (the rock hole starts at 0.3)."""
+	W, TOP, YA = 4.3, 5.49, 3.06          # half width, the wall's top, where the arch springs
+	RI, RO = 1.62, 2.38                    # the arch's inner and outer radius (= the jambs' inner and outer x)
+	b0 = meshes()
+	for x0, x1, y0, y1 in ((-W, -1.63, 0.0, YA), (1.63, W, 0.0, YA), (-W, W, YA, TOP)):   # dark backing: no gap is see-through
+		K.blk(((x0 + x1) / 2, (y0 + y1) / 2, -0.236), (x1 - x0, y1 - y0, 0.04), dark_stone(), bevel=0)
+	tag(meshes() - b0, "mortar")
+	rows = [(i * YA / 6, (i + 1) * YA / 6) for i in range(6)] + [(YA + i * (TOP - YA) / 5, YA + (i + 1) * (TOP - YA) / 5) for i in range(5)]
+	for r, (y0, y1) in enumerate(rows):
+		runs = [(-W, -1.63), (1.63, W)] if y1 <= YA + 0.001 else [(-W, W)]
+		for a, b in runs:
+			x = a - (0.35 if r % 2 else 0.0)
+			while x < b - 0.02:
+				e = min(b, x + K.rng.uniform(0.6, 1.0))
+				x0 = max(a, x)
+				if e - x0 > 0.12:
+					dd = 0.22 - K.rng.uniform(0, 0.02)   # (its back always 4 mm off the backing: only the front varies)
+					S.block(((x0 + e) / 2, (y0 + y1) / 2, -0.221 + dd / 2), (e - x0 - 0.022, y1 - y0 - 0.022, dd), cut=0.04, tilt=0.2, free="z")
+				x = e
+	# the jambs, then the arch: 11 wedge stones, the keystone bigger and standing out
+	for sx in (-1, 1):
+		ys = [0.0, 0.9, 1.75, 2.45, YA]
+		for i in range(4):
+			S.block((sx * (RI + RO) / 2, (ys[i] + ys[i + 1]) / 2, 0.206), (RO - RI - 0.01, ys[i + 1] - ys[i] - 0.006, 0.4), cut=0.045, tilt=0.15, free="xz")
+	fr = K.Frame()
+	n = 11
+	for i in range(n):
+		a0, a1 = math.pi * i / n + 0.003, math.pi * (i + 1) / n - 0.003
+		ro = RO + (0.3 if i == n // 2 else 0.0)
+		arc = lambda rr, aa, bb: [(rr * math.cos(aa + (bb - aa) * t / 3), YA + 0.004 + rr * math.sin(aa + (bb - aa) * t / 3)) for t in range(4)]
+		pts = arc(RI, a0, a1) + list(reversed(arc(ro, a0, a1)))
+		S.prism(fr, pts, 0.226 if i == n // 2 else 0.206, 0.44 if i == n // 2 else 0.4, cut=0.035)
+	glyph(0.0, YA + 2.1, 0.45, [(0, -0.05, 90, 0.42), (0, 0.13, 0, 0.36)])   # the keystone's hammer
+	# the pillars: a wide foot, four drums, a wide cap, runes glowing down the front
+	for sx in (-1, 1):
+		cx = sx * 3.55
+		S.block((cx, 0.2, 0.315), (1.0, 0.4, 0.62), cut=0.05, tilt=0.0, free="xyz")
+		ys = [0.404, 1.4, 2.4, 3.4, 4.4]
+		for i in range(4):
+			S.block((cx + J(0.01), (ys[i] + ys[i + 1]) / 2, 0.285), (0.8 - K.rng.uniform(0, 0.03), ys[i + 1] - ys[i] - 0.004, 0.56), cut=0.045, tilt=0.3, free="xyz")
+		S.block((cx, 4.554, 0.315), (1.0, 0.3, 0.62), cut=0.05, tilt=0.0, free="xyz")
+		for k, y in enumerate((1.4 - 0.5, 2.4 - 0.5, 3.4 - 0.5, 4.4 - 0.5)):
+			glyph(cx, y, 0.565, [[(0, 0, 90, 0.34), (0.06, 0.07, 35, 0.2), (0.06, -0.07, -35, 0.2)],
+				[(-0.07, 0, 90, 0.34), (0.07, 0, 90, 0.34), (0, 0, 0, 0.2)], [(0, 0, 90, 0.34), (0.06, 0.09, -40, 0.2), (0.06, -0.09, 40, 0.2)],
+				[(0, 0.1, 0, 0.3), (0, -0.1, 0, 0.3), (0, 0, 90, 0.3)]][k], 0.9)
+		for k in range(2):   # fallen chips at its foot
+			S.block((cx + sx * (0.3 - 0.25 * k) + J(0.03), 0.04, 0.7 + J(0.02)), (0.13 + J(0.03), 0.08, 0.1 + J(0.02)), cut=0.025, tilt=6.0, free="xyz")
+	# the cornice: a row of heavy stones along the top
+	x = -W - 0.2
+	while x < W + 0.2 - 0.05:
+		e = min(W + 0.2, x + K.rng.uniform(0.8, 1.2))
+		S.block(((x + e) / 2, TOP + 0.168, 0.07), (e - x - 0.01, 0.35, 0.6), cut=0.045, tilt=0.15, free="xyz")
+		x = e
+
+
 def save(name, groups=None):
 	"""Apply modifiers, join each group into one named part (or everything into "model"), export .glb."""
 	objs = [o for o in bpy.data.objects if o.type == "MESH"]
@@ -633,7 +702,7 @@ def save(name, groups=None):
 	return parts
 
 
-BUILDS = {"entrance_stone": entrance_stone, "gate_iron": gate_iron, "lever_iron": lever_iron,
+BUILDS = {"entrance_stone": entrance_stone, "entrance_stone_grand": entrance_stone_grand, "gate_iron": gate_iron, "lever_iron": lever_iron,
 	"wall_cracked_stone": wall_cracked_stone, "trap_chest_spikes_stone": trap_chest_spikes_stone,
 	"floor_loose_flagstone": floor_loose_flagstone, "recipe_stand_stone": recipe_stand_stone,
 	"trap_tripwire_wall_stone": trap_tripwire_wall_stone, "tripwire_iron": tripwire_iron,

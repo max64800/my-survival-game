@@ -7498,6 +7498,78 @@
    "label": "The way in: round stone door"
   },
   {
+   "model": "dungeon/entrance_wood_grand.glb",
+   "pos": [
+    30.0,
+    0.0,
+    64.0
+   ],
+   "yaw": 0.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "decor/hanging_lantern.glb",
+   "pos": [
+    27.15,
+    1.67,
+    64.72
+   ],
+   "yaw": 0.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "decor/hanging_lantern.glb",
+   "pos": [
+    32.85,
+    1.67,
+    64.72
+   ],
+   "yaw": 0.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "decor/column_rootwrapped.glb",
+   "pos": [
+    27.7,
+    0.0,
+    66.4
+   ],
+   "yaw": 0.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "decor/column_rootwrapped.glb",
+   "pos": [
+    32.3,
+    0.0,
+    66.4
+   ],
+   "yaw": 180.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
+   "model": "decor/mp_bell_frame.glb",
+   "pos": [
+    32.3,
+    0.0,
+    64.9
+   ],
+   "yaw": 0.0,
+   "scale": 1.0,
+   "role": "decor",
+   "label": ""
+  },
+  {
    "model": "dungeon/trap_floor_break.glb",
    "pos": [
     21.0,
@@ -11593,6 +11665,16 @@
    63.0
   ],
   [
+   27.15,
+   1.9,
+   64.9
+  ],
+  [
+   32.85,
+   1.9,
+   64.9
+  ],
+  [
    34.0,
    -3.5,
    29.0
@@ -11633,6 +11715,7 @@
    44.2
   ]
  ],
+ "fires": [],
  "recipe_stand": {
   "pos": [
    33.0,

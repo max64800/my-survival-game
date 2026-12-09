@@ -1137,10 +1137,40 @@ def pictures(name, parts):
 	cp.pictures(name, parts)
 
 
+def entrance_wood_grand():
+	"""F1314 (owner, Dec 10: "each dun needs a bigger and more grand entrance"): the small dungeons' grand front, 6 m wide,
+	4.5 m tall, built round dungeon_entrance (which stays the door: it fills |x| < 1.55, y < 2.9, |z| < 0.28). A mine
+	frame of two huge bark posts on stone footings, a heavy lintel log with a second log on it, knee braces, split
+	boards filling the face round the door, and an iron lantern hook on each post (the dungeon hangs its own lanterns).
+	Origin = the door's foot; it stands 0.3 m deep at most behind it (the rock hole starts there)."""
+	PX, TOP = 2.85, 3.72
+	for sx in (-1, 1):
+		S.boulder((sx * PX, 0.12, 0.06), 0.4, 0.16, 0.38)
+		S.real_log((sx * PX, 0.2, 0.06), (sx * PX + J(0.02), TOP, 0.06 + J(0.01)), 0.27, "round", stub=False)
+		K.lash((sx * PX, 3.45, 0.06), 0.27, "y", n=3)
+		S.real_log((sx * 2.72, 2.95, 0.16), (sx * 1.98, TOP - 0.02, 0.16), 0.11, "hewn", stub=False)   # knee brace
+		# the lantern hook: an iron arm out of the post's front, a ring at its end
+		K.blk((sx * PX, 3.25, 0.5), (0.05, 0.05, 0.5), kit.tex_mat("iron", "dark"), bevel=0.006)
+		kit.ring(0.045, 0.012, K.G((sx * PX, 3.2, 0.72)), kit.tex_mat("iron", "dark"), rot=(90, 0, 0), seg=10)
+	S.real_log((-3.3, TOP + 0.22, 0.06), (3.3, TOP + 0.22 + J(0.02), 0.06), 0.27, "round", stub=False)   # the lintel
+	S.real_log((-2.55, 4.33, 0.02), (2.55, 4.33, 0.02), 0.17, "round", stub=False)
+	# split boards round the door, a hand behind its frame (no face meets the door's)
+	def boards(x0, x1, y0, y1):
+		x = x0
+		while x < x1 - 0.05:
+			b = min(x1, x + K.rng.uniform(0.22, 0.32))
+			S.rough_vboard(x + 0.006, b - 0.006, y0, y1 + J(0.02), -0.13 + J(0.006), 0.07)
+			x = b
+	for sx in (-1, 1):
+		lo, hi = sorted((sx * 1.6, sx * 2.62))
+		boards(lo, hi, 0.03, TOP + 0.12)   # (their tops run up behind the lintel log)
+	boards(-1.6, 1.6, 2.95, TOP + 0.12)
+
+
 BUILDS = {"wall_broken": wall_broken, "recipe_stand": recipe_stand, "recipe_scroll": recipe_scroll, "bridge_posts": bridge_posts,
 	"wall_cracked": wall_cracked, "wall_old": wall_old, "floor_old": floor_old,
 	"floor_loose_stone": floor_loose_stone, "gate_round": gate_round, "lever": lever, "lift_post": lift_post, "railing_broken": railing_broken,
-	"bridge_plank": bridge, "bridge_plank_broken": lambda: bridge(True), "bridge_plank_gap": lambda: bridge(gap=True), "bridge_ropes": lambda: bridge(bare=True), "bridge_ropes_3m": lambda: bridge(bare=True, half=1.494), "dungeon_entrance": entrance,
+	"bridge_plank": bridge, "bridge_plank_broken": lambda: bridge(True), "bridge_plank_gap": lambda: bridge(gap=True), "bridge_ropes": lambda: bridge(bare=True), "bridge_ropes_3m": lambda: bridge(bare=True, half=1.494), "dungeon_entrance": entrance, "entrance_wood_grand": entrance_wood_grand,
 	"mine_frame": mine_frame, "mine_frame_cracked": mine_frame_cracked, "mine_frame_fallen": mine_frame_fallen, "shaft_collar": shaft_collar, "shaft_ring": shaft_ring,
 	"door_loot": loot_door, "prop_old": prop_old, "brace_old": brace_old, "beam_old": beam_old, "rope_slide": rope_slide, "chain_hanging": chain_hanging, "trap_dart_plate": dart_plate, "trap_dart_wall": dart_wall, "trap_floor_break": floor_break, "trap_crusher": crusher}
 
