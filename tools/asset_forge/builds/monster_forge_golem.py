@@ -296,6 +296,34 @@ def build_leg():
 	return L
 
 
+# owner (Dec 9, round 11, with a drawing): "slim him down by like 20%, don't change the shoulders too much, but the
+# waist, the arms, the legs, width-wise". Every stone is already carved and painted, so the finished stones are
+# squeezed sideways (x) round their own middle: the body tapers from 80% at the waist to full width at the chest
+# (the shoulders stay as they are), each forearm + fist and each leg goes to 80%, and the legs move in under the
+# narrower waist (their knee/ankle hinges with them).
+SLIM, LEG_IN = 0.80, 0.05
+
+
+def slim():
+	sm = lambda e0, e1, x: (lambda t: t * t * (3 - 2 * t))(min(1.0, max(0.0, (x - e0) / (e1 - e0))))
+	for o in bpy.context.scene.objects:
+		if o.type != "MESH":
+			continue
+		part = o.get("part", "")
+		sd = -1.0 if not o.name.endswith("_r") else 1.0
+		for v in o.data.vertices:
+			x, z = v.co.x, v.co.z
+			if part == "body":
+				v.co.x = x * (SLIM + (1.0 - SLIM) * sm(0.85, 1.40, z))
+			elif part.startswith("g_fore_"):
+				v.co.x = sd * 1.17 + (x - sd * 1.17) * SLIM
+			elif part.startswith(("g_leg_", "g_shin_", "g_foot_")):
+				v.co.x = sd * 0.45 + (x - sd * 0.45) * SLIM - sd * LEG_IN
+	for sd, sx in (("l", -1), ("r", 1)):
+		for nm in ("g_leg_", "g_shin_", "g_foot_"):
+			ck._parts[nm + sd] = ck._parts[nm + sd] - Vector((sx * LEG_IN * S, 0, 0))
+
+
 # ------------------------------------------------------------------ build
 def build(out, preview=None, sil=False):
 	ck.reset()
@@ -345,6 +373,7 @@ def build(out, preview=None, sil=False):
 		elif o.name.startswith(("leg_foot", "leg_toe")):
 			o["part"] = "g_foot_" + sd
 
+	slim()
 	meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
 	for o in meshes:  # test units -> metres
 		o.data.transform(Matrix.Scale(S, 4))
