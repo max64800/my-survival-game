@@ -79,6 +79,24 @@ func test_skeleton_soldiers_and_one_boss() -> void:
 	check(Monsters.info("halfhelm").get("front_shield", false), "he holds a big shield (owner)")
 
 
+
+## F977 step 2 / F1183: his own fight, not the Vault Captain's: he turns slowly (hit his back), his Shield Bash only
+## hits in front of him, and a charge into a wall leaves him dazed.
+func test_halfhelms_own_shield_fight() -> void:
+	var info := Monsters.info("halfhelm")
+	check(info.get("turns_in_place", false) and float(info.get("turn_speed", 9.0)) < 2.0, "he turns slowly")
+	var names: Array = info.attacks.map(func(a): return String(a.name))
+	check(names.has("Shield Bash") and not names.has("Shield Sweep"), "his own Shield Bash, no Vault Captain sweep (%s)" % [names])
+	for a: Dictionary in info.attacks:
+		if a.name == "Shield Bash":
+			check(float(a.get("arc", 0.0)) > 0.0 and float(a.arc) <= 120.0, "the bash only hits in front of him")
+		if a.name == "Shield Charge":
+			check(a.get("wall_crash", false), "a charge into a wall leaves him dazed")
+	var m := Monster.new()
+	m.data = info
+	check(MonsterManager.spin_reach_down(m) >= 0.9, "still tall enough to reach a dwarf")
+	m.free()
+
 func test_creatures_stand_in_their_rooms() -> void:
 	var d := _hall(_test_world())
 	for c in DungeonBuild.load_plan(ID).creatures:

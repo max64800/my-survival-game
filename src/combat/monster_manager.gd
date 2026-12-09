@@ -1349,7 +1349,9 @@ func _ev_tell(uid: int, target: int, tell: float, dmg: float, reach: float, crus
 	if target == auth.local_peer_id() and dmg > 0.0:
 		var h := {uid = uid, at = _clock + tell, damage = dmg, reach = reach, crushing = crushing, kd = kd, name = attack_name, buildup = buildup, charge = charge,
 			shield_stops = shield_stops, knock = knock, run_from = _clock + tell * (1.0 - Monster.CHARGE_RUN_PART)}
-		if not golem.is_empty():
+		if m and golem.is_empty():
+			h.arc = float(attack_named(m, attack_name).get("arc", 0.0))  # (Halfhelm's Shield Bash: only in front of him, F977)
+		else:
 			h.arc = float(golem.get("arc", 0.0))
 			h.fling = bool(golem.get("fling", false))
 			if golem.has("blow_reach"):

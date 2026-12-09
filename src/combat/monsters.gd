@@ -386,16 +386,19 @@ static var LIST := {
 			{name = "Two-Fist Slam", anim = "fg_slam", warn_sound = "beetle_rumble", tell = 2.2, damage = 45, type = "blunt", reach = 5.0, blow_reach = 2.6,
 				parry = "none", arc = 150.0, fling = true, knock = 0.0, rest = 8.0, slam_only = true,
 				quake = 9.0, quake_rings = 2, quake_gap = 0.5, quake_damage = 22}]},
-	# For now he fights like the Vault Captain (shield in front, charge); his own bash and soldier look are step 2.
+	# Step 2 (F977/F1183): his own fight. His tower shield blocks from the front; he turns slowly (turns_in_place), so
+	# step round him and hit his back. Shield Bash: shield up, a hard step into you, only in front of him (arc). Shield
+	# Charge: a straight run you sidestep (shield down after it); into a wall, he stands dazed (wall_crash).
 	# He holds the Armoury Key (DungeonKeys.KEYS.key_armoury) to the Captain's Armoury.
 	"halfhelm": {name = "Sergeant Halfhelm", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 5, boss = true, keeps_room = true,
-		front_shield = true, shield_drops = true, no_push = true, key = "key_armoury", size = 1.25, height = 2.35, hp = 420,
+		front_shield = true, shield_drops = true, no_push = true, key = "key_armoury", turns_in_place = true, turn_speed = 1.4, size = 1.25, height = 2.35, hp = 420,
 		armor = 60, stun = 300, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = 1.0, frost = 0.5, poison = 1.0, walk = 1.3, run = 3.3, pack = [1, 1], xp = 100,
 		color = Color(0.62, 0.6, 0.55), shape = "foreman", recover = 1.6,
 		attacks = [{name = "Axe Chop", anim = "1H_Melee_Attack_Chop", warn_sound = "beetle_rumble", tell = 0.9, damage = 24, type = "slash", reach = 2.6, rest = 5.0, parry = "any", knock = 2.5},
-			{name = "Shield Sweep", anim = "2H_Melee_Attack_Spin", warn_sound = "beetle_rumble", tell = 0.97, damage = 18, type = "blunt", reach = 2.6, rest = 8.0, parry = "shield", knockdown = true, knock = 3.5},
-			{name = "Shield Charge", anim = "Running_B", warn_sound = "beetle_rumble", tell = 1.2, damage = 22, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 9.0, parry = "shield", knockdown = true, lunge = true, straight = true, lunge_reach = 0.7}],  # (no Rally Slam: the Vault's map says no_raising)
+			{name = "Shield Bash", anim = "Block", warn_sound = "beetle_rumble", tell = 0.9, damage = 20, type = "blunt", reach = 3.2, arc = 100.0, rest = 6.0, parry = "shield", knockdown = true, knock = 4.0,
+				lunge = true, small_lunge = true, lunge_speed = 4.5, lunge_reach = 1.7},
+			{name = "Shield Charge", anim = "Running_B", warn_sound = "beetle_rumble", tell = 1.2, damage = 22, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 9.0, parry = "shield", knockdown = true, lunge = true, straight = true, lunge_reach = 0.7, wall_crash = true}],  # (no Rally Slam: the Vault's map says no_raising)
 		drops = []},
 	# His bodyguard leader in the Sergeant's Quarters (Claude, F977): like the Vault Guard. keeps_room (F1224): both
 	# are too big for the round doors, so they wait for you in their own room.
