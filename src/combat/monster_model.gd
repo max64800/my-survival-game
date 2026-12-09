@@ -360,6 +360,8 @@ static func _tag_forged(holder: Node3D, forged: Node3D, shape: String) -> void:
 	holder.set_meta("wings", wings)
 	holder.set_meta("webs", webs)
 	holder.set_meta("feelers", feelers)
+	if not feelers.is_empty():
+		holder.set_meta("flutter", true)  # F1305: the moth flies in jittery zig-zags (animate)
 	holder.set_meta("grabs", grabs)
 	holder.set_meta("stalks", stalks)
 	holder.set_meta("peek", peek)
@@ -530,6 +532,8 @@ static func animate(model: Node3D, speed: float, size: float, clock: float) -> v
 		if model.has_meta("hang_feet"):
 			model.position.x = 0.0  # (woke up: back from hanging by its feet)
 			model.position.z = 0.0
+		if model.get_meta("flutter", false):
+			_moth_flutter(model, size, clock)
 	else:
 		var bob := absf(sin(stride)) * 0.06 * size * go
 		var breath := sin(clock * 2.0) * 0.012 * size * (1.0 - go)
@@ -575,6 +579,20 @@ static func _moth_dive_parts(model: Node3D, clock: float) -> void:
 			gm.scale = Vector3.ONE * (1.0 + 0.3 * ease)
 		else:  # the leg: from tucked under to reaching forward
 			gm.rotation = g[1] + Vector3(-1.7 * ease + sin(clock * 9.0) * 0.06 * (1.0 - ease), 0, 0)
+
+
+## F1305 (owner, Dec 9: "add moth flutter"): the Soot Moth circles and dives like the bat, but its body jitters in
+## little zig-zags (side to side, dips and lifts, a wobbling roll), never quite still. Sines at odd speeds that never
+## line up, so it looks random but is the same on every player's screen. Only the picture moves (the monster's real
+## spot and hit box don't), so co-op and hits are unchanged. Calmer in the dive warning: it's taking aim.
+static func _moth_flutter(model: Node3D, size: float, clock: float) -> void:
+	var calm := 1.0 - 0.75 * float(model.get_meta("moth_dive", 0.0))
+	var side := sin(clock * 3.1) * 0.6 + sin(clock * 7.3 + 1.0) * 0.4
+	var lift := sin(clock * 5.7 + 0.5) * 0.6 + sin(clock * 11.3) * 0.4
+	model.position.x = side * 0.1 * size * calm
+	model.position.z = sin(clock * 4.1 + 2.0) * 0.05 * size * calm
+	model.position.y += lift * 0.07 * size * calm
+	model.rotation.z = (sin(clock * 4.3) * 0.16 + side * 0.08) * calm
 
 
 static func _snail(model: Node3D, speed: float, clock: float) -> void:

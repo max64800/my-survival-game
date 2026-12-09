@@ -77,6 +77,21 @@ func test_in_a_dive_its_eyes_go_red_antennae_bend_and_claws_reach_out() -> void:
 	m.free()
 
 
+func test_it_flutters_in_zig_zags_like_a_moth() -> void:
+	# (owner, Dec 9: "add moth flutter"): the bat's circling, plus a jittery zig-zag of the model (picture only)
+	var m := Monster.new()
+	m.setup(1, "soot_moth", false, Vector3.ZERO)
+	tree.root.add_child(m)
+	check(m.model.get_meta("flutter", false), "the moth flutters")
+	var xs := []
+	for i in 20:
+		MonsterModel.animate(m.model, 0.0, 1.0, i * 0.13)
+		xs.append(m.model.position.x)
+	check(xs.max() - xs.min() > 0.08, "it zig-zags side to side (%.2f m)" % (xs.max() - xs.min()))
+	check(m.position == Vector3.ZERO, "only the picture moves, not the monster itself")
+	m.free()
+
+
 func test_it_bursts_into_ash() -> void:
 	var d: Dictionary = Monsters.LIST["soot_moth"]
 	check(d.get("ash_burst", false), "an ash burst when it dies (Fx.ash_burst)")
