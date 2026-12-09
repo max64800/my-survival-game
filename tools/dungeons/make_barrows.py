@@ -313,6 +313,10 @@ for (a, b, along_z, line, lvl), j in junctions.items():
 
 # --- 3. The way in: the round stone door where the tunnel meets the cave. ---
 prop("dungeon/entrance_stone.glb", MOUTH_X, 0.0, CAVE_Z, 0.0, role="door", label="The way in: round stone door")
+# F1314 (owner, Dec 10): the grand front round the door (tools/dungeons/grand_entrance.py, twist "graves").
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import grand_entrance  # noqa: E402
+grand_entrance.build(prop, lights, "graves", MOUTH_X, CAVE_Z)
 for x in (MOUTH_X - 1.5, MOUTH_X + 1.5):
 	piece("wall_narrow", x, 0.0, CAVE_Z, 0)
 for x in (MOUTH_X - 1.0, MOUTH_X + 1.0):
@@ -473,7 +477,7 @@ DECOR = [
 	("qb_loculus_wall", "second_ring", W(_d("qb_loculus_wall"), "e", 68, 38.4)),
 	("qb_loculus_open", "second_ring", W(_d("qb_loculus_open"), "e", 68, 34.4)),
 	("qb_urn_cart", "second_ring", W(_d("qb_urn_cart"), "s", 40, 66.4)),
-	("qb_sealed_passage", "second_ring", W(_d("qb_sealed_passage"), "n", 28, 66.2)),
+	("qb_sealed_passage", "second_ring", W(_d("qb_sealed_passage"), "n", 28, 65.5)),  # F1314: was 66.2, touched the corner column
 	# 8 Twins (x 58-66, z 44-52): the two coffins side by side.
 	("sarcophagus_closed", "twins", W(_d("sarcophagus_closed"), "w", 58, 48.0)),
 	("sarcophagus_closed", "twins", W(_d("sarcophagus_closed"), "e", 66, 48.0)),
@@ -630,7 +634,7 @@ missing = sorted({p["model"] for p in props if not (ROOT / "assets/models" / p["
 if missing:
 	sys.exit("missing models: %s" % missing)
 plan = {"name": "The Quiet Barrows", "map": "barrows", "pieces": pieces, "props": props, "creatures": creatures,
-	"chests": chests, "lights": lights, "recipe_stand": RECIPE_STAND}
+	"chests": chests, "lights": lights, "fires": grand_entrance.fires(props), "recipe_stand": RECIPE_STAND}
 # F1304 part 2 (Dec 8): round and shaped rooms (tools/dungeons/room_shapes.py, tests/test_dungeon_shapes.gd).
 import room_shapes  # noqa: E402
 room_shapes.shape_plan(plan, "the_quiet_barrows")

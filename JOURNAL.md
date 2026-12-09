@@ -23656,3 +23656,28 @@ New item F1314: grander entrances that grow with dungeon size (wood, then stone,
 **Hurdles:** the first pull was blocked by a local, auto-rebuilt CODE-MAP.md; it was stashed (not deleted) and the pull went through.
 F1304's progress line had drifted under F1305 in FEEDBACK.md; it moved with F1304. F1177 is built but its Dec 7 claim
 looks abandoned: the full test run and the owner's new-world play test are still left.
+
+
+## Dec 10: F1314 grand dungeon entrances (9 of 12)
+
+**What we did**
+- The owner picked sizes 6 / 9 / 12 m, two new frame models plus reused props, and a themed twist for each dungeon.
+- New models, both built by script in Blender and passing the model checks:
+  - `entrance_wood_grand` (dungeon_rootwood.py): log posts on stone feet, a double lintel, split boards and lantern hooks.
+  - `entrance_stone_grand` (dungeon_stonehold.py): a block wall, a round arch with a glowing hammer rune, and two rune pillars.
+- `tools/dungeons/grand_entrance.py` places the frame plus each dungeon's twist. The 9 small and medium make scripts call it:
+  - mossy lanterns, lanterns everywhere, rails and a cart, roots;
+  - king statues and fire bowls, graves and dim light, guard posts and a coin cart, shields and banners, fire bowls on the pillars.
+- `dungeon_map.gd`: a `porch` (bigger hole through the rock) for all 9. The cave floor kept clear of grown things grows with it on its own (`CaveMaker.door_clear`).
+- `dungeon_build.gd`: bump boxes for both frames, so the doorway stays open.
+- New test `test_grand_entrances`: porch size, front at the door, every front prop inside the hole and on kept-clear floor.
+
+**Hurdles**
+- The model check said the first versions "float". My anti-shimmer gaps (2 cm) were too big; 0.5 cm gaps fixed it.
+- The model check only takes names inside `assets/models`, so the models are copied there before checking.
+- The disk filled up mid-work. The owner freed space; nothing was deleted by Claude.
+- `make_barrows.py` already failed before this work: the walled-up passage in the Second Ring touched a corner column.
+  - Moved it along the same wall from x 66.2 to 65.5 (64.6 was too close to the doorway).
+- The first test run hung on Godot's import while other chats ran tests at the same time.
+
+**Left:** brick fronts for Ember Deep and Hammer Works. Another chat (F1305) has unsaved changes in those make files, so they wait.

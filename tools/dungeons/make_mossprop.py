@@ -172,6 +172,10 @@ for name in sorted(WALLED, key=lambda n: -wall_h(n)):   # (the taller room puts 
 
 # The way in: the round stone door where the tunnel meets the cave.
 prop("dungeon/dungeon_entrance.glb", MOUTH_X, 0.0, CAVE_Z, 0.0, role="door", label="The way in: round stone door")
+# F1314 (owner, Dec 10): the grand front round the door (tools/dungeons/grand_entrance.py, twist "roots").
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import grand_entrance  # noqa: E402
+grand_entrance.build(prop, lights, "roots", MOUTH_X, CAVE_Z)
 for x in (MOUTH_X - 1.5, MOUTH_X + 1.5):
 	piece("wall_narrow", x, 0.0, CAVE_Z, 0)
 for x in (MOUTH_X - 1.0, MOUTH_X + 1.0):
@@ -630,7 +634,7 @@ for _ in range(300):
 		grown(m, x, y, z, rng.uniform(0, 360), sc, 180.0)
 		drips += 1
 plan = {"name": "Mossprop Workings", "map": "mossprop", "pieces": pieces, "props": props, "creatures": creatures,
-	"chests": chests, "lights": lights, "recipe_stand": RECIPE_STAND}
+	"chests": chests, "lights": lights, "fires": grand_entrance.fires(props), "recipe_stand": RECIPE_STAND}
 
 if __name__ == "__main__":
 	# F1304 part 2 (Dec 8): round and shaped rooms (tools/dungeons/room_shapes.py, tests/test_dungeon_shapes.gd).

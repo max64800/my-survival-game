@@ -340,6 +340,10 @@ for sh in SHAPES:
 
 # --- 3. The way in: the round stone door where the tunnel meets the cave (stone pillars and lintel, F859). ---
 prop("dungeon/entrance_stone.glb", MOUTH_X, 0.0, CAVE_Z, 0.0, role="door", label="The way in: round stone door")
+# F1314 (owner, Dec 10): the grand front round the door (tools/dungeons/grand_entrance.py, twist "tomb").
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import grand_entrance  # noqa: E402
+grand_entrance.build(prop, lights, "tomb", MOUTH_X, CAVE_Z)
 for x in (MOUTH_X - 1.5, MOUTH_X + 1.5):
 	piece("wall_narrow", x, 0.0, CAVE_Z, 0)
 for x in (MOUTH_X - 1.0, MOUTH_X + 1.0):
@@ -622,7 +626,7 @@ missing =sorted({p["model"] for p in props if not (ROOT / "assets/models" / p["m
 if missing:
 	sys.exit("missing models: %s" % missing)
 plan = {"name": "Tomb of Hald Ironbrow", "map": "hald", "pieces": pieces, "props": props, "creatures": creatures,
-	"chests": chests, "lights": lights, "recipe_stand": RECIPE_STAND,
+	"chests": chests, "lights": lights, "fires": grand_entrance.fires(props), "recipe_stand": RECIPE_STAND,
 	"shapes": [s.plan_entry() for s in SHAPES]}
 out = ROOT / "blueprints/dungeons/tomb_of_hald_ironbrow.json"
 out.write_text(json.dumps(plan, indent=0, separators=(",", ":")), encoding="utf-8")
