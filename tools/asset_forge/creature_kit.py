@@ -26,20 +26,25 @@ import kit  # noqa: E402
 
 _parts = {}    # part name -> hinge (Vector)
 _current = ["body"]
+_parents = {}  # part name -> the part it hangs on (moves with it), e.g. a wing tip on the wing
 
 
 def reset():
 	kit.reset()
 	_parts.clear()
+	_parents.clear()
 	_parts["body"] = Vector((0, 0, 0))
 	_current[0] = "body"
 
 
 @contextmanager
-def part(name, hinge=(0, 0, 0)):
-	"""Everything made inside this block becomes one movable piece turning around `hinge`."""
+def part(name, hinge=(0, 0, 0), parent=None):
+	"""Everything made inside this block becomes one movable piece turning around `hinge`.
+	parent: another part's name; this piece then hangs on it and moves with it (a wing tip on the wing)."""
 	before = set(bpy.context.scene.objects)
 	_parts[name] = Vector(hinge)
+	if parent:
+		_parents[name] = parent
 	yield
 	for o in set(bpy.context.scene.objects) - before:
 		o["part"] = name
@@ -290,6 +295,11 @@ def save(out, preview=None):
 		obj.location = piv
 		tris += sum(len(p.vertices) - 2 for p in obj.data.polygons)
 		joined.append(obj)
+	by_name = {o.name: o for o in joined}
+	for name, par in _parents.items():  # (after all are joined: hang each piece on its parent, keeping where it is)
+		if name in by_name and par in by_name:
+			by_name[name].parent = by_name[par]
+			by_name[name].matrix_parent_inverse = by_name[par].matrix_world.inverted()
 	bpy.ops.object.select_all(action="DESELECT")
 	for o in joined:
 		o.select_set(True)

@@ -49,6 +49,34 @@ func test_the_model_flies_and_folds_its_wings_to_dive() -> void:
 	m.free()
 
 
+func test_in_a_dive_its_eyes_go_red_antennae_bend_and_claws_reach_out() -> void:
+	# (owner, Dec 9): more wing bones like the bat; red eyes, bent antennae and claws pointing at you in a dive
+	var m := Monster.new()
+	m.setup(1, "soot_moth", false, Vector3.ZERO)
+	tree.root.add_child(m)
+	check_eq((m.model.get_meta("webs", []) as Array).size(), 4, "each wing has two more pieces that wave like the bat's")
+	var feelers: Array = m.model.get_meta("feelers", [])
+	var grabs: Array = m.model.get_meta("grabs", [])
+	check_eq(feelers.size(), 4, "two antennae in two pieces each")
+	check_eq(grabs.size(), 4, "two front legs, each with a claw hand")
+	var eyes: Array = m.model.get_meta("eye_mats", [])
+	check(not eyes.is_empty(), "it has eyes")
+	m.show_tell(1.0, "Ember Dive")
+	for i in 30:  # (the dive pose eases in over a quarter second)
+		MonsterModel.animate(m.model, 0.0, 1.0, 0.5 + i * 0.02)
+	if not eyes.is_empty():
+		var e: Color = (eyes[0] as StandardMaterial3D).emission
+		check(e.r > 0.8 and e.g < 0.3, "the eyes glow red (%s)" % e)
+	for g in grabs:
+		if not g[2]:
+			check(absf((g[0] as Node3D).rotation.x - (g[1] as Vector3).x) > 1.2, "the leg swung forward at you")
+		else:
+			check((g[0] as Node3D).scale.x > 1.2, "the claws opened up")
+	for f in feelers:
+		check((f[0] as Node3D).rotation.x - (f[1] as Vector3).x < -0.3, "the antenna bent back in the wind")
+	m.free()
+
+
 func test_it_bursts_into_ash() -> void:
 	var d: Dictionary = Monsters.LIST["soot_moth"]
 	check(d.get("ash_burst", false), "an ash burst when it dies (Fx.ash_burst)")

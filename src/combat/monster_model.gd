@@ -275,6 +275,8 @@ static func _tag_forged(holder: Node3D, forged: Node3D, shape: String) -> void:
 	var legs := []
 	var wings := []
 	var webs := []
+	var feelers := []  # F1305: the Soot Moth's feathery antennae (two pieces each: they bob, and bend back in a dive)
+	var grabs := []  # F1305: its two front legs + claw hands (they reach out at you in a dive)
 	var stalks := []
 	var blinks := []
 	var peek := []
@@ -291,6 +293,10 @@ static func _tag_forged(holder: Node3D, forged: Node3D, shape: String) -> void:
 			legs.append([mi, mi.rotation, float(group) * PI, side, 0.03 * idx])
 		elif n.begins_with("wing"):
 			wings.append([mi, mi.rotation, signf(mi.position.x)])
+		elif n.begins_with("antenna"):
+			feelers.append([mi, mi.rotation, 2.0 if n.begins_with("antenna_tip") else 1.0])
+		elif n.begins_with("grab") or n.begins_with("talon"):
+			grabs.append([mi, mi.rotation, n.begins_with("talon")])
 		elif n.begins_with("web"):
 			# The bat's wing webs (owner, Nov 18: "more bones"): the middle web hangs on the arm, the outer web on the
 			# middle one, both turning at the wrist; they follow the beat a little late, like a wave down the wing.
@@ -353,6 +359,8 @@ static func _tag_forged(holder: Node3D, forged: Node3D, shape: String) -> void:
 	holder.set_meta("legs", legs)
 	holder.set_meta("wings", wings)
 	holder.set_meta("webs", webs)
+	holder.set_meta("feelers", feelers)
+	holder.set_meta("grabs", grabs)
 	holder.set_meta("stalks", stalks)
 	holder.set_meta("peek", peek)
 	holder.set_meta("blinks", blinks)
@@ -491,10 +499,14 @@ static func animate(model: Node3D, speed: float, size: float, clock: float) -> v
 			wm.rotation = web[1]
 			continue
 		var depth: float = web[3]
+		if model.get_meta("dive_fold", false):  # the moth's dive: wing tips curled down, trembling
+			wm.rotation = web[1] + Vector3(0, 0, web[2] * (-0.18 * depth + sin(clock * 30.0 + depth) * 0.05))
+			continue
 		# a beat a little behind the arm's (a wave out along the wing), and the webs curl down on the upstroke
 		var lag := sin(clock * 9.0 - 0.8 * depth)
 		var curl := maxf(0.0, cos(clock * 9.0 - 0.4 * depth))
 		wm.rotation = web[1] + Vector3(0, 0, web[2] * (0.24 * lag - 0.22 * curl))
+	_moth_dive_parts(model, clock)
 	var rest_y: float = model.get_meta("rest_y")
 	if roosting:
 		model.position.y = rest_y
@@ -536,6 +548,33 @@ const HOP_LIFT := 0.07   ## how high the body rises (m)
 const FOOT_TALL := 0.115 ## the foot's height in the model (m): it stretches up this much plus the lift
 const BLINK_TIME := 0.18 ## seconds for one blink (shut and open again)
 const BLINK_SHUT := 2.6 ## how far the lid turns down about its own X from where it is tucked (the build's BLINK_OPEN, undone)
+
+
+## F1305 (owner, Dec 9): the Soot Moth's antennae bob with each wing beat and bend back when it dives (wind in its
+## face); its front legs swing forward and its claws open and grow, pointing at you. `dive` eases 0 -> 1 so it reads.
+static func _moth_dive_parts(model: Node3D, clock: float) -> void:
+	var feelers: Array = model.get_meta("feelers", [])
+	var grabs: Array = model.get_meta("grabs", [])
+	if feelers.is_empty() and grabs.is_empty():
+		return
+	var dt := clampf(clock - float(model.get_meta("moth_clock", clock)), 0.0, 0.1)
+	model.set_meta("moth_clock", clock)
+	var want := 1.0 if model.get_meta("dive_fold", false) else 0.0
+	var dive := move_toward(float(model.get_meta("moth_dive", 0.0)), want, dt * 4.0)
+	model.set_meta("moth_dive", dive)
+	var ease := smoothstep(0.0, 1.0, dive)
+	for f in feelers:
+		var depth: float = f[2]
+		var bob := sin(clock * 9.0 - 0.9 * depth) * 0.07 * (1.0 - ease)
+		var bend := (-0.5 if depth < 1.5 else -0.6) * ease + sin(clock * 26.0 + depth) * 0.04 * ease
+		(f[0] as MeshInstance3D).rotation = f[1] + Vector3(bob + bend, 0, 0)
+	for g in grabs:
+		var gm: MeshInstance3D = g[0]
+		if g[2]:  # the claw hand: opens and grows a bit
+			gm.rotation = g[1] + Vector3(-0.5 * ease, 0, 0)
+			gm.scale = Vector3.ONE * (1.0 + 0.3 * ease)
+		else:  # the leg: from tucked under to reaching forward
+			gm.rotation = g[1] + Vector3(-1.7 * ease + sin(clock * 9.0) * 0.06 * (1.0 - ease), 0, 0)
 
 
 static func _snail(model: Node3D, speed: float, clock: float) -> void:
