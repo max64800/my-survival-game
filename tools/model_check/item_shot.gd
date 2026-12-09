@@ -6,7 +6,7 @@ var out := ""
 
 
 func _init() -> void:
-	var a := OS.get_cmdline_user_args()
+	var a := Array(OS.get_cmdline_user_args()).filter(func(s): return not s.begins_with("claude="))
 	out = a[0]
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -25,7 +25,11 @@ func _init() -> void:
 	root.add_child(floor)
 	var n := a.size() - 1
 	for i in range(n):
-		var m: Node3D = load(a[i + 1]).instantiate()
+		var doc := GLTFDocument.new()
+		var st := GLTFState.new()
+		var err := doc.append_from_file(a[i + 1], st)  # straight from the file: no import wait
+		assert(err == OK, "cannot read %s" % a[i + 1])
+		var m: Node3D = doc.generate_scene(st)
 		m.position = Vector3((i - (n - 1) / 2.0) * 0.55, 0, 0)
 		root.add_child(m)
 	var l := OmniLight3D.new()
@@ -36,9 +40,8 @@ func _init() -> void:
 	l.shadow_enabled = true
 	root.add_child(l)
 	var cam := Camera3D.new()
-	cam.position = Vector3(0.0, 0.5 + n * 0.1, 0.6 + n * 0.3)
 	root.add_child(cam)
-	cam.look_at(Vector3(0, 0.08, 0))
+	cam.look_at_from_position(Vector3(0.0, 0.5 + n * 0.1, 0.6 + n * 0.3), Vector3(0, 0.08, 0))
 
 
 func _process(_d: float) -> bool:
