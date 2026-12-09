@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forge Golem viewer</title>
+<meta name="claude:search" content="A 3D model viewer for a hand-built stone golem from an underground dwarf survival game. Drag to turn the chunky, hand-painted stone giant with iron bands and a glowing ember core; scroll or pinch to zoom, and use buttons for front, side and back views. Dark forge-lit stage, like a museum turntable for a game monster.">
+<style>
+/* VOICE: a quiet workshop display, the monster is the star
+   IDEA: a forge turntable, the golem lit by its own embers on a dark anvil floor
+   PICTURE: the live 3D model fills the screen
+   COLOUR and TYPE: soot black, warm stone, one ember orange; Alegreya Sans
+   LAYOUT: title top-left, view buttons bottom, model everywhere else */
+:root{color-scheme:dark;--bg:#120d0a;--ink:#f1e6da;--dim:#b8a593;--ember:#ff7a22;--btn:#2a1f18}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+header{position:fixed;top:0;left:0;padding:18px max(4vw,16px);pointer-events:none}
+h1{margin:0;font-size:clamp(30px,5vw,44px);line-height:1.05;font-weight:800}
+header p{margin:4px 0 0;color:var(--dim);max-width:34ch}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:14px 16px 18px}
+button{font:inherit;font-size:16px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid #4a3a2e;background:var(--btn);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ember)}
+button:focus-visible{outline:3px solid var(--ember);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ember);color:#1a0f08;border-color:var(--ember);font-weight:700}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:var(--dim);font-size:18px;pointer-events:none}
+@media(max-width:600px){header p{display:none}button{padding:0 12px}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;800&display=swap">
+</head>
+<body>
+<div id="stage"></div>
+<header>
+  <h1>Forge Golem</h1>
+  <p>Drag to turn it. Scroll or pinch to zoom. Right-drag to slide.</p>
+</header>
+<div id="load">Loading the golem…</div>
+<nav>
+  <button data-v="front">Front</button>
+  <button data-v="three">¾ view</button>
+  <button data-v="side">Side</button>
+  <button data-v="back">Back</button>
+  <button id="spin" aria-pressed="false">Spin</button>
+  <button id="glow" aria-pressed="true">Ember glow</button>
+</nav>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+{
+const stage=document.getElementById('stage'), load=document.getElementById('load');
+const r=new THREE.WebGLRenderer({antialias:true});
+r.setPixelRatio(Math.min(devicePixelRatio,2));
+r.toneMapping=THREE.ACESFilmicToneMapping; r.toneMappingExposure=1.0;
+r.shadowMap.enabled=true; r.shadowMap.type=THREE.PCFSoftShadowMap;
+stage.appendChild(r.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x120d0a);
+scene.fog=new THREE.Fog(0x120d0a,14,30);
+const pm=new THREE.PMREMGenerator(r);
+scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+scene.environmentIntensity=0.35;
+const cam=new THREE.PerspectiveCamera(35,1,0.1,100);
+const ctl=new OrbitControls(cam,r.domElement);
+ctl.enableDamping=true; ctl.minDistance=2.5; ctl.maxDistance=16;
+ctl.maxPolarAngle=Math.PI*0.52; ctl.autoRotate=false; ctl.autoRotateSpeed=1.2;
+// light: warm key, cool rim, ember fill from below
+const key=new THREE.DirectionalLight(0xffe2c4,2.4); key.position.set(-4,7,6);
+key.castShadow=true; key.shadow.mapSize.set(2048,2048);
+Object.assign(key.shadow.camera,{left:-4,right:4,top:5,bottom:-1,near:1,far:20});
+scene.add(key);
+const rim=new THREE.DirectionalLight(0x9fb4ff,1.3); rim.position.set(5,4,-6); scene.add(rim);
+scene.add(new THREE.HemisphereLight(0x6b5546,0x1a0f08,0.6));
+const fire=new THREE.PointLight(0xff6a1a,6,8,1.6); fire.position.set(0,0.6,-2.2); scene.add(fire);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(4,64),
+  new THREE.MeshStandardMaterial({color:0x2b211b,roughness:0.95}));
+floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; scene.add(floor);
+let target=new THREE.Vector3(0,1.5,0), dist=8, glowMats=[];
+const views={front:[0,0],three:[-35,8],side:[-90,0],back:[180,0]};
+function look(v){
+  const [yaw,pitch]=views[v], a=THREE.MathUtils.degToRad(yaw), p=THREE.MathUtils.degToRad(pitch);
+  // golem faces -Y in Blender = +Z in glTF, so the front camera sits on +Z
+  cam.position.set(target.x+dist*Math.sin(a)*Math.cos(p), target.y+dist*Math.sin(p)+0.3, target.z+dist*Math.cos(a)*Math.cos(p));
+  ctl.target.copy(target); ctl.update();
+}
+function onModel(g){
+  const m=g.scene; m.traverse(o=>{ if(o.isMesh){ o.castShadow=o.receiveShadow=true;
+    const mats=Array.isArray(o.material)?o.material:[o.material];
+    for(const mt of mats){ if(mt.emissiveMap||mt.emissive&&mt.emissive.getHex()) glowMats.push([mt,mt.emissiveIntensity]); } } });
+  scene.add(m);
+  const box=new THREE.Box3().setFromObject(m), size=box.getSize(new THREE.Vector3());
+  m.position.y-=box.min.y; m.position.x-=(box.min.x+box.max.x)/2; m.position.z-=(box.min.z+box.max.z)/2;
+  target.set(0,size.y*0.5,0); dist=Math.max(size.x,size.y)*1.9;
+  floor.scale.setScalar(Math.max(size.x,size.z)/4+0.4);
+  look('three'); load.remove();
+}
+const sc=document.createElement('script'); sc.src='golem.js';
+sc.onload=()=>{ load.textContent='Building the golem…';
+  const bin=Uint8Array.from(atob(window.GOLEM_B64),c=>c.charCodeAt(0)).buffer;
+  new GLTFLoader().parse(bin,'',onModel,err=>{ load.textContent='The model could not load. Try reloading the page.'; console.error(err); }); };
+sc.onerror=()=>{ load.textContent='The model could not load. Try reloading the page.'; };
+document.head.appendChild(sc);
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>look(b.dataset.v)));
+const spin=document.getElementById('spin'), glow=document.getElementById('glow');
+spin.addEventListener('click',()=>{ ctl.autoRotate=!ctl.autoRotate; spin.setAttribute('aria-pressed',ctl.autoRotate); });
+glow.addEventListener('click',()=>{ const on=glow.getAttribute('aria-pressed')!=='true';
+  glow.setAttribute('aria-pressed',on); fire.visible=on;
+  for(const [mt,base] of glowMats) mt.emissiveIntensity=on?base:0; });
+function size(){ const w=stage.clientWidth,h=stage.clientHeight; r.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); }
+const ro=new ResizeObserver(size); ro.observe(stage); size();
+let t=0;
+r.setAnimationLoop(()=>{ t+=0.016; if(fire.visible) fire.intensity=6+Math.sin(t*2.3)*0.6+Math.sin(t*5.1)*0.3;
+  ctl.update(); r.render(scene,cam); });
+}
+</script>
+</body>
+</html>
