@@ -343,10 +343,16 @@ func _golem_shots(dir: String) -> void:
 	await get_tree().create_timer(1.0).timeout
 	rig._mv = ""
 	rig.attack("fg_slam", 2.2)
+	# F1311: and the slam's floor effects, landing when his fists do (`golemhigh` = look down from above at them)
+	get_tree().create_timer(2.2, false, true).timeout.connect(_mgr.golem_quake.bind(m.uid, MonsterManager.golem_attack(m, "Two-Fist Slam"), 0.0))
+	var high := "golemhigh" in OS.get_cmdline_user_args()
 	var t := 0.0
-	for when in [0.75, 1.5, 1.95, 2.2, 3.1]:
+	for when in ([2.25, 2.45, 2.9, 3.3, 3.9] if high else [0.75, 1.5, 1.95, 2.2, 2.45, 3.1]):
 		await get_tree().create_timer(when - t).timeout
 		t = when
+		if high:
+			cam.global_position = at + Vector3(0.0, 13.0, -1.0)
+			cam.look_at(at + Vector3(0.0, 0.0, -1.01), Vector3.FORWARD)
 		await RenderingServer.frame_post_draw
 		print("GOLEM_SHOT slam %.2f s: %s (dip %.2f, bx %.2f)" % [when, _main.take_screenshot(dir.path_join("slam_%04.2f.png" % when)), rig._last.dip, rig._last.bx])
 	await get_tree().create_timer(2.5).timeout

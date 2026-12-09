@@ -1777,6 +1777,27 @@ func golem_quake(uid: int, atk: Dictionary, dmg: float) -> void:
 		name = String(atk.name), buildup = {}, charge = false, shield_stops = false, knock = 2.0, ranged = true, wave = true}
 	for i in int(atk.get("quake_rings", 1)):
 		_shock_ring_later(m.get_parent(), at, float(atk.quake), ring, false, float(atk.get("quake_gap", 0.5)) * i)
+	# F1311 (owner Dec 9): the 3D page's floor effects (cracks, heaved slabs, hot rocks, sparks, a flash), then quake
+	# zones round him that glow as a warning and burst; a burst hurts only this computer's own dwarf, standing in it.
+	GolemSlamFx.impact(m.get_parent(), at, m.model)
+	for z: Array in GolemSlamFx.zone_spots(at, m.model.rotation.y, uid):  # (a burst from the floor: no shield helps)
+		GolemSlamFx.quake_zone(m.get_parent(), z[0], z[1], _zone_burst.bind(z[0], ring))
+
+
+## A quake zone at `spot` bursts (F1311): a small shake if you are near, and a hit if your dwarf stands in it.
+func _zone_burst(spot: Vector3, hit: Dictionary) -> void:
+	var me := player_node(auth.local_peer_id())
+	if me == null or not me.is_inside_tree():
+		return
+	if me.has_method("add_shake") and me.global_position.distance_to(spot) < 12.0:
+		me.add_shake(0.15)
+	if zone_catches(spot, me.global_position):
+		bolt_hit(hit)
+
+
+## Is a dwarf at `pos` caught by a quake zone bursting at `spot`? Inside its crack, on the same floor.
+static func zone_catches(spot: Vector3, pos: Vector3) -> bool:
+	return Vector2(pos.x - spot.x, pos.z - spot.z).length() <= GolemSlamFx.ZONE_R and absf(pos.y - spot.y) < 1.2
 
 
 func ask_fling(uid: int) -> void:

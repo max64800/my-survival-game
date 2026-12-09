@@ -298,3 +298,45 @@ func test_he_stands_in_the_furnace_gallery() -> void:
 			n += 1
 			check(String(c.model).ends_with("forge_golem_v0.glb"), "his own model")
 	check_eq(n, 1, "one Forge Golem in Ember Deep")
+
+
+## F1311 (owner Dec 9): the slam has the 3D page's floor effects: a glowing crack under his fists, floor slabs heaved
+## up, and quake zones round him that glow as a warning, then burst (and hurt only a dwarf standing in one).
+func test_the_slam_cracks_the_floor_and_quake_zones_burst() -> void:
+	await _setup()
+	var m := _golem(6.0)
+	check(m != null, "a golem on open floor")
+	if m == null:
+		_teardown()
+		return
+	var parent := m.get_parent()
+	var decals0 := parent.find_children("*", "Decal", false, false).size()
+	auth.monsters.golem_quake(m.uid, MonsterManager.golem_attack(m, "Two-Fist Slam"), 0.0)
+	await tree.create_timer(0.5).timeout
+	check(parent.find_children("*", "Decal", false, false).size() >= decals0 + 1 + GolemSlamFx.ZONES, "the big crack and every quake zone's crack lie on the floor")
+	var slabs := 0
+	for mi: MeshInstance3D in parent.find_children("*", "MeshInstance3D", false, false):
+		slabs += 1 if mi.visible and mi.mesh in GolemSlamFx._slab_mesh else 0
+	check(slabs >= GolemSlamFx.SLABS / 2, "floor slabs heaved up round his fists (%d)" % slabs)
+	for mi: GeometryInstance3D in m.model.find_children("*", "GeometryInstance3D", true, false):
+		check(mi.layers & GolemSlamFx.DECAL_MASK == 0, "no crack is painted on his body")
+		break
+	# the zones: the same spots on every computer, several, round him
+	var at := m.global_position
+	var a := GolemSlamFx.zone_spots(at, 0.3, m.uid)
+	check_eq(a, GolemSlamFx.zone_spots(at, 0.3, m.uid), "every computer puts the zones in the same spots")
+	check_eq(a.size(), GolemSlamFx.ZONES, "several quake zones, not just one")
+	for z: Array in a:
+		var d := Vector2(z[0].x - at.x, z[0].z - at.z).length()
+		check(d >= GolemSlamFx.ZONE_NEAR - 0.01 and d <= GolemSlamFx.ZONE_FAR + 0.01 and float(z[1]) >= GolemSlamFx.ZONE_WARN, "a zone %.1f m out, glowing %.2f s first" % [d, z[1]])
+	# a zone warns first, then bursts
+	var burst := [0]
+	GolemSlamFx.quake_zone(parent, at, 0.4, func() -> void: burst[0] += 1)
+	await tree.create_timer(0.25).timeout
+	check_eq(burst[0], 0, "a zone only glows at first (time to get off it)")
+	await tree.create_timer(0.4).timeout
+	check_eq(burst[0], 1, "then it bursts, once")
+	check(MonsterManager.zone_catches(at, at + Vector3(0.8, 0.2, 0.5)), "a dwarf standing in the glow is caught")
+	check(not MonsterManager.zone_catches(at, at + Vector3(1.6, 0.0, 0.0)), "one step off the glow is safe")
+	check(not MonsterManager.zone_catches(at, at + Vector3(0.3, 2.5, 0.0)), "a floor above is safe")
+	_teardown()
