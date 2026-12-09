@@ -220,23 +220,63 @@ def build_body(fur, rust, ember, eye, claw_m):
 			c = ck.bezier(foot, foot + Vector((0, 0.025, -0.03)), foot + Vector((-sx * 0.01, 0.0, -0.06)), n=5)
 			ck.limb(f"footclaw{sx}{j}", c, 0.009, 0.0015, claw_m, sides=5, subsurf=0)
 	# The front legs grab (owner, Dec 9): longer, tucked back under the chest in flight; in the dive they swing forward
-	# at you and the three hooked claws open out (grab_* turns at the hip, talon_* at the foot: monster_model.gd).
+	# at you and the hooked claws open out (grab_* turns at the hip, talon_* at the foot: monster_model.gd).
+	# Owner, Dec 9 round 2: "a lot deadlier": built like a mantis's grabbing arms: armoured joint caps, two rows of black
+	# hooked spikes along thigh and shin (they face you when the leg swings forward), a big spur at the knee, and long
+	# sickle claws with ember tips (glow_ember: they blaze with the wing spots in the dive).
+	def spikes(tag, a, b, r_a, r_b, sx, n, length, seed):
+		d = (b - a).normalized()
+		rows = []
+		for want in (Vector((0, 1, 0)), Vector((-sx, 0.4, 0))):  # the back edge and the inner edge
+			v = want - d * d.dot(want)
+			rows.append(v.normalized())
+		for i in range(n):
+			t = 0.15 + 0.75 * i / max(1, n - 1)
+			for k, side in enumerate(rows):
+				if (i + k) % 2:  # the two rows take turns, like teeth on a saw
+					continue
+				r = r_a + (r_b - r_a) * t
+				base = a.lerp(b, t) + side * r * 0.55
+				ln = length * (0.75 + 0.5 * ((i * 7 + seed) % 5) / 4)
+				tip = base + side * ln + d * ln * 0.45
+				ck.limb(f"{tag}{i}{k}", ck.bezier(base, base + side * ln * 0.7, tip, n=4), 0.0075, 0.0008, claw_m, sides=5, subsurf=0)
+	chitin = plain("moth_chitin", (0.22, 0.09, 0.06), rough=0.5)  # darker, shinier armour than the other legs
 	for sx, side in ((-1, "l"), (1, "r")):
 		hip = Vector((sx * 0.06, -0.22, BODY_Z - 0.08))
-		knee = Vector((sx * 0.14, -0.2, BODY_Z - 0.17))
-		foot = Vector((sx * 0.1, -0.08, BODY_Z - 0.24))
+		knee = Vector((sx * 0.15, -0.2, BODY_Z - 0.18))
+		foot = Vector((sx * 0.1, -0.07, BODY_Z - 0.26))
 		with ck.part(f"grab_{side}", tuple(hip)):
-			ck.limb(f"gthigh{sx}", [hip, hip.lerp(knee, 0.5) + Vector((0, 0, 0.01)), knee], 0.024, 0.019, rust, sides=6, knobs=(2,), subsurf=0)
-			ck.limb(f"gshin{sx}", [knee, knee.lerp(foot, 0.5), foot], 0.019, 0.013, rust, sides=6, subsurf=0)
-			ck.blob(tuple(foot), (0.017, 0.017, 0.015), rust, seed=95 + sx, subsurf=1, jitter=0.05, detail=1)  # the wrist
+			ck.blob(tuple(hip + Vector((sx * 0.012, 0, -0.01))), (0.03, 0.03, 0.028), claw_m, seed=91 + sx, subsurf=1, jitter=0.08, detail=1)  # hip armour
+			mid = hip.lerp(knee, 0.5) + Vector((sx * 0.008, 0, 0.012))
+			ck.limb(f"gthigh{sx}", [hip, mid, knee], 0.027, 0.02, chitin, sides=7, knobs=(1,), subsurf=0)
+			ck.limb(f"gshin{sx}", [knee, knee.lerp(foot, 0.5) + Vector((0, 0, -0.006)), foot], 0.02, 0.013, chitin, sides=7, subsurf=0)
+			ck.blob(tuple(knee), (0.027, 0.025, 0.025), claw_m, seed=93 + sx, subsurf=1, jitter=0.1, detail=1)  # knee cap
+			for t, rr in ((0.35, 0.027), (0.7, 0.024)):  # dark armour bands round the thigh, like plates
+				c = hip.lerp(knee, t)
+				ck.blob(tuple(c), (rr * 1.05, rr * 1.05, rr * 0.55), claw_m, seed=int(97 + t * 10 + sx), subsurf=1, jitter=0.05, detail=1)
+			spikes(f"tspike{sx}", hip, knee, 0.027, 0.02, sx, 6, 0.042, 3 + sx)
+			spikes(f"sspike{sx}", knee, foot, 0.02, 0.013, sx, 7, 0.036, 5 + sx)
+			# the knee spur: one big hook sticking out past the knee
+			dk = (knee - hip).normalized()
+			a = knee + dk * 0.012 + Vector((0, 0.01, 0))
+			ck.limb(f"spur{sx}", ck.bezier(a, a + dk * 0.05 + Vector((0, 0.015, 0)), a + dk * 0.065 + Vector((0, 0.065, 0.02)), n=7),
+				0.014, 0.0012, claw_m, sides=6, subsurf=0)
+			ck.blob(tuple(foot), (0.02, 0.02, 0.018), claw_m, seed=95 + sx, subsurf=1, jitter=0.06, detail=1)  # the wrist
 		d = (foot - knee).normalized()
 		with ck.part(f"talon_{side}", tuple(foot), parent=f"grab_{side}"):
-			for k, spread in enumerate((-0.6, 0.0, 0.6)):  # three hooked claws, curled in while it flies
-				across = d.cross(Vector((0, 0, 1))).normalized() * spread
-				a = foot + d * 0.008
-				b = a + (d + across * 0.5) * 0.045
-				c = b + Vector((0, 0, -0.035)) - d * 0.012
-				ck.limb(f"talon{sx}{k}", ck.bezier(a, b, c, n=6), 0.0085, 0.0012, claw_m, sides=6, subsurf=0)
+			across_v = d.cross(Vector((0, 0, 1))).normalized()
+			for k, (spread, size) in enumerate(((-0.7, 0.85), (0.0, 1.0), (0.7, 0.85), (0.0, 0.5))):
+				# three long sickle claws curled in while it flies, and a short thumb hook behind them
+				back = k == 3
+				dd = -d if back else d
+				a = foot + dd * 0.01
+				b = a + (dd + across_v * spread * 0.5) * 0.06 * size
+				c = b + Vector((0, 0, -0.06 * size)) - dd * 0.022 * size
+				curve = ck.bezier(a, b, c, n=8)
+				ck.limb(f"talon{sx}{k}", curve, 0.012 * (0.8 + 0.2 * size), 0.0012, claw_m, sides=6, subsurf=0)
+				if not back:  # the ember tip: a glowing sheath over the last third of the claw (a bit wider, so no shimmer)
+					tip = curve[-4:]
+					ck.limb(f"embertip{sx}{k}", tip, 0.0062 * size, 0.0016, ember, sides=6, subsurf=0)
 
 
 # ---------------------------------------------------------------- wings
