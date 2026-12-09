@@ -66,20 +66,21 @@ FW = (0.138, 0.138, 0.136, 0.126)
 def build_arm():
 	"""The left arm (-X): fist, forearm with iron band, upper arm, shoulder boulder with an iron pauldron strap."""
 	O, A = Vector((-1.17, -0.14, 0.50)), 1.3  # the test fist, made 1.3x bigger
+	BACK = 0.14  # owner (Dec 9): the fist sat too far forward of the forearm; the fist stones move back under it
 
-	def at(x, y, z):  # fist-test coordinates, mirrored so the thumb is on the inner (+X) side
-		return (O.x - A * x, O.y + A * y, O.z + A * z)
+	def at(x, y, z, fist=True):  # fist-test coordinates, mirrored so the thumb is on the inner (+X) side
+		return (O.x - A * x, O.y + A * y + (BACK if fist else 0.0), O.z + A * z)
 
 	def mr(r):
 		return (r[0], -r[1], -r[2])
 
-	env_c, env_r = at(0.0, -0.01, -0.035), tuple(A * r for r in (0.315, 0.26, 0.245))
+	env_c, env_r = at(0.0, -0.01, -0.01), tuple(A * r for r in (0.315, 0.26, 0.245))
 	parts = [  # name, seed, size, centre (test), cracks, rot, round, shell inset
 		("palm", 11, (0.56, 0.30, 0.46), (0.0, 0.065, 0.01), 2, (0, 0, 0), 0.6, (0.036, 0.95)),
 		("thumb_a", 25, (0.15, 0.20, 0.18), (-0.30, -0.09, -0.07), 1, (20, 0, 0), 0.7, None),
 		("thumb_b", 26, (0.27, 0.13, 0.12), (-0.10, -0.272, -0.125), 1, (15, 0, -8), 0.8, None),
-		("fore_a", 27, (0.20, 0.30, 0.50), (-0.094, 0.06, 0.50), 1, (0, 0, 0), 0.3, None),
-		("fore_b", 28, (0.19, 0.29, 0.48), (0.098, 0.07, 0.49), 1, (0, 0, 0), 0.3, None)]
+		("fore_a", 27, (0.20, 0.30, 0.56), (-0.094, 0.06, 0.47), 1, (0, 0, 0), 0.3, None),
+		("fore_b", 28, (0.19, 0.29, 0.54), (0.098, 0.07, 0.46), 1, (0, 0, 0), 0.3, None)]
 	for i, (x, w) in enumerate(zip(FX, FW)):
 		dz = 0.015 if i == 3 else 0.0
 		parts += [("knuck%d" % i, 31 + i, (w, 0.22, 0.21), (x, -0.16, 0.05 + dz), i % 2, (-6, 0, 0), 0.8, -0.022),
@@ -89,29 +90,36 @@ def build_arm():
 	for nm, sd, sz, c, ncr, rt, rd, ei in parts:
 		ei = None if ei is None else (ei if isinstance(ei, tuple) else (ei,))
 		env = None if ei is None else (env_c, env_r, A * ei[0]) + ei[1:]
-		lows[nm] = sk.stone("arm_" + nm, sd, tuple(A * x for x in sz), at(*c), cracks=ncr, rot=mr(rt), round_=rd,
+		lows[nm] = sk.stone("arm_" + nm, sd, tuple(A * x for x in sz), at(*c, fist=not nm.startswith("fore")),
+		                    cracks=ncr, rot=mr(rt), round_=rd,
 		                    env=env)
 	lows["band"] = sk.ring_band("arm_band", 61, [lows["palm"], lows["fore_a"], lows["fore_b"]],
-	                            O.z + A * 0.26, A * 0.17, (O.x, O.y + A * 0.065))
+	                            O.z + A * 0.235, A * 0.17, (O.x, O.y + A * 0.065))  # sits right on the fist
 	# upper arm and shoulder
 	lows["elbow"] = sk.stone("arm_elbow", 72, (0.46, 0.50, 0.34), (-1.12, 0.04, 1.18), cracks=1, round_=0.5,
 	                         rot=(0, -10, 0))
 	lows["shoulder"] = sk.stone("arm_shoulder", 73, (0.88, 0.84, 0.86), (-0.84, 0.02, 1.50), cracks=2, round_=0.9,
 	                             env=((-0.84, 0.02, 1.47), (0.46, 0.44, 0.47), 0.0, 1.0))
-	# pauldron strap: an arc over the shoulder boulder, front to back
+	# shoulder armour (owner, Dec 9: "a flat plate on the front" -> real armour like the concept): a THICK riveted
+	# iron band arching over the top of the shoulder boulder from low on the front to low on the back, hugging the
+	# stone, one row of big domed rivets down the middle, a ring on an iron lug at the very top.
 	bvh = bvh_of([lows["shoulder"]])
 	C = Vector((-0.84, 0.02, 1.42))
 	pts, nors = [], []
-	tilt = Matrix.Rotation(math.radians(-14), 3, 'Y')  # leans in over the top, like the concept
-	for k in range(15):
-		a = math.radians(-112 + 224 * k / 14)  # from the front (-Y) over the top to the back
+	tilt = Matrix.Rotation(math.radians(-14), 3, 'Y')  # leans out over the top, like the concept
+	N = 19
+	for k in range(N):
+		a = math.radians(-128 + 256 * k / (N - 1))  # from the front (-Y) over the top to the back
 		p, n = sk_dir_hit(bvh, C, tilt @ Vector((0.0, math.sin(a), math.cos(a))))
 		pts.append(p)
 		nors.append(n)
-	lows["pauldron"] = sk.surface_strap("arm_pauldron", 81, pts, nors, 0.26, bvh, thick=0.045, lift=0.01,
-	                                    rivet_every=3, rivet_r=0.03)
-	top, tn = sk_dir_hit(bvh, C, Vector((0.25, 0.0, 1.0)).normalized(), lift=0.03)
-	lows["sh_ring"] = sk.iron_ring("arm_sh_ring", 82, top + Vector((0, 0, 0.012)), (0.0, 1.0, 0.0), 0.09, 0.022)
+	lows["pauldron"] = sk.surface_strap("arm_pauldron", 81, pts, nors, 0.27, bvh, thick=0.085, lift=0.013,
+	                                    cols=7, rivet_every=3, rivet_r=0.042, mid_rivets=True)
+	top, tn = sk_dir_hit(bvh, C, tilt @ Vector((0.0, 0.0, 1.0)), lift=0.013 + 0.085)  # the band's top face
+	lows["sh_lug"] = sk.stone("arm_sh_lug", 83, (0.15, 0.21, 0.07), tuple(top + tn * 0.025), cracks=0, chips=0.3,
+	                          pal=sk.IRON, round_=0.4, rot=(0, -14, 0))
+	lows["sh_ring"] = sk.iron_ring("arm_sh_ring", 82, top + tn * 0.07, (0.0, 1.0, 0.0), 0.085, 0.026,
+	                               up=tn)
 	return list(lows.values())
 
 
@@ -199,11 +207,14 @@ def eyes(eye_m, head_lows):
 
 
 def build_leg():
-	L = [sk.stone("leg_thigh", 301, (0.52, 0.52, 0.34), (-0.44, 0.0, 0.44), cracks=1, round_=0.5),
-	     sk.stone("leg_shin", 302, (0.58, 0.60, 0.28), (-0.45, -0.02, 0.23), cracks=1, round_=0.5),
-	     sk.stone("leg_foot", 303, (0.64, 0.76, 0.17), (-0.47, -0.08, 0.085), cracks=1, round_=0.4)]
-	for i, dx in enumerate((-0.19, 0.0, 0.19)):
-		L.append(sk.stone("leg_toe%d" % i, 311 + i, (0.17, 0.17, 0.12), (-0.47 + dx, -0.47, 0.07),
+	# owner (Dec 9): feet looked loose and red glow showed between body and legs -> every stone overlaps the next:
+	# a hip stone tucked up into the body, thigh into hip, shin into thigh, shin sunk into the foot, toes into the foot.
+	L = [sk.stone("leg_hip", 300, (0.46, 0.50, 0.34), (-0.37, 0.0, 0.70), cracks=1, round_=0.6),
+	     sk.stone("leg_thigh", 301, (0.54, 0.54, 0.38), (-0.43, 0.0, 0.47), cracks=1, round_=0.5),
+	     sk.stone("leg_shin", 302, (0.58, 0.60, 0.32), (-0.45, -0.02, 0.24), cracks=1, round_=0.5),
+	     sk.stone("leg_foot", 303, (0.64, 0.74, 0.20), (-0.46, -0.08, 0.10), cracks=1, round_=0.4)]
+	for i, (dx, w, dy) in enumerate(((-0.195, 0.205, 0.0), (0.0, 0.175, -0.025), (0.19, 0.195, 0.012))):
+		L.append(sk.stone("leg_toe%d" % i, 311 + i, (w, 0.20, 0.13), (-0.46 + dx, -0.39 + dy, 0.075),
 		                  cracks=0, round_=0.8))
 	return L
 

@@ -422,7 +422,8 @@ def strap(name, seed, pts, nors, width, thick=0.035, rivet_every=2, rivet_r=0.02
 	return stone(name, seed, (0.3, 0.3, 0.13), tuple(c), cracks=0, chips=0.3, pal=IRON, build=build, dents=50)
 
 
-def surface_strap(name, seed, pts, nors, width, bvh, thick=0.04, lift=0.01, cols=6, rivet_every=2, rivet_r=0.03):
+def surface_strap(name, seed, pts, nors, width, bvh, thick=0.04, lift=0.01, cols=6, rivet_every=2, rivet_r=0.03,
+                  mid_rivets=False):
 	"""An iron strap that hugs a curved surface across its width too (bent over a round shoulder, not a flat plate).
 	pts/nors: the path's middle line on the surface; bvh: the surface it lies on."""
 	def build(rnd):
@@ -460,6 +461,9 @@ def surface_strap(name, seed, pts, nors, width, bvh, thick=0.04, lift=0.01, cols
 		bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
 		for i in range(1, n_ - 1, rivet_every):
 			P, nn = mids[i]
+			if mid_rivets:  # one row of big domed rivets down the middle (the golem's shoulder band)
+				_rivet(bm, P - nn * 0.004, nn, rivet_r)
+				continue
 			for k in (1, cols - 2):  # two rivet rows, near the edges like the concept
 				_rivet(bm, (grid_t[i][k].co + grid_t[i][k + (1 if k == 1 else -1)].co) * 0.5 - nn * 0.004, nn, rivet_r)
 		return bm
