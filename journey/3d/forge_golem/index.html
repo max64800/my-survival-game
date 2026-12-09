@@ -152,18 +152,20 @@ const mirror=p=>full({dip:p.dip,bx:p.bx,by:-p.by,bz:-p.bz,hx:p.hx,hy:-p.hy,Lx:p.
   Le:p.Re,Re:p.Le,Lt:-p.Rt,Rt:-p.Lt,llx:p.lrx,lrx:p.llx,lk:p.rk,rk:p.lk,eye:p.eye});
 
 // keys: [time, pose, ease into this key]; ev: [time, what happens]
-// Haymaker = a huge wide SLAP (owner, Dec 9): the elbow cocks, the forearm turns the fist over, then the arm whips
-// out straight across in a wide flat arc, the fist turning into the hit, and folds again on the follow-through.
+// Haymaker = a fast diagonal SLAP (owner, Dec 9, round 6): the fist cocks high up and out over the shoulder, then
+// chops down on a 45-degree line across the body to the OTHER leg, the fist turning into the hit. Quicker than before.
+const hayUp={by:0.42,bz:-0.08,dip:0.05,bx:-0.06,Rz:1.95,Ry:0.55,Rx:-0.35,Re:-1.1,Rt:1.0,Lz:-0.2,Lx:-0.25,Le:-0.3,llx:-0.12,lrx:0.12,lk:0.08,rk:0.05,hy:0.12,hx:-0.08,eye:1};
+const hayHit={by:-0.45,bz:0.08,dip:0.13,bx:0.22,Rz:-0.3,Ry:-0.25,Rx:-0.75,Re:-0.1,Rt:-0.8,Lz:-0.25,Lx:0.25,Le:-0.35,llx:-0.25,lrx:0.15,lk:0.2,rk:0.06,hy:-0.18,hx:0.18,eye:0.9};
 const hay={keys:[[0,{}],
-  [1.25,{by:0.45,bz:-0.05,dip:0.07,Rz:1.2,Ry:0.95,Rx:0.1,Re:-1.25,Rt:1.1,Lz:-0.25,Lx:-0.35,Le:-0.3,llx:-0.2,lrx:0.14,lk:0.1,rk:0.05,hy:0.14,eye:1},'io'],
-  [1.7,{by:0.5,bz:-0.06,dip:0.08,Rz:1.22,Ry:1.05,Rx:0.1,Re:-1.35,Rt:1.2,Lz:-0.25,Lx:-0.38,Le:-0.3,llx:-0.2,lrx:0.14,lk:0.1,rk:0.05,hy:0.16,eye:1},'io'],
-  [1.92,{by:0.05,bz:0.0,dip:0.09,Rz:1.32,Ry:0.05,Rx:-0.05,Re:-0.7,Rt:0.2,Lz:-0.22,Lx:0.05,Le:-0.3,llx:-0.2,lrx:0.14,lk:0.12,rk:0.05,hy:0,eye:1},'in'],
-  [2.08,{by:-0.5,bz:0.06,dip:0.1,Rz:1.28,Ry:-1.0,Rx:-0.05,Re:-0.08,Rt:-0.7,Lz:-0.2,Lx:0.35,Le:-0.3,llx:-0.2,lrx:0.14,lk:0.12,rk:0.05,hy:-0.15,eye:0.9},'lin'],
-  [2.4,{by:-0.66,bz:0.07,dip:0.1,Rz:1.0,Ry:-1.75,Re:-0.75,Rt:-1.0,Lz:-0.2,Lx:0.35,Le:-0.3,llx:-0.2,lrx:0.14,lk:0.12,rk:0.05,hy:-0.2,eye:0.5},'out'],
-  [3.0,{by:-0.6,bz:0.06,dip:0.1,Rz:0.92,Ry:-1.7,Re:-0.8,Rt:-0.9,Lz:-0.2,Lx:0.3,Le:-0.3,llx:-0.2,lrx:0.14,lk:0.1,rk:0.05,hy:-0.18,eye:0.3},'io'],
-  [4.2,{},'io']],
-  ev:[[0,'cap:Wind-up: eyes brighten, the elbow cocks back, the fist turns over'],[1.75,'cap!:SLAP!'],[2.08,'shake:0.05'],
-      [2.45,'cap:Follow-through: it is wide open now'],[3.4,'cap:Back to rest'],[4.2,'cap:']]};
+  [0.75,hayUp,'io'],
+  [0.95,{...hayUp,Rz:2.02,Ry:0.62,Re:-1.18,by:0.46},'io'],
+  [1.05,{...hayUp,by:0.05,bx:0.06,Rz:1.2,Ry:0.2,Rx:-0.6,Re:-0.6,Rt:0.2,dip:0.09},'in'],
+  [1.15,hayHit,'lin'],
+  [1.45,{...hayHit,by:-0.52,Rz:-0.36,Ry:-0.38,Re:-0.35,eye:0.5},'out'],
+  [1.9,{...hayHit,by:-0.45,Re:-0.4,eye:0.3},'io'],
+  [2.7,{},'io']],
+  ev:[[0,'cap:Wind-up: eyes brighten, the fist cocks high over the shoulder'],[0.9,'cap!:SLAP!'],[1.15,'shake:0.06'],
+      [1.4,'cap:Down across to the other leg'],[2.1,'cap:Back to rest'],[2.7,'cap:']]};
 // Two-fist slam (owner, Dec 9): both fists rise together over the head, then hammer the floor in front. It never sticks.
 const slamUp={Rx:-2.85,Lx:-2.85,Rz:0.5,Lz:-0.5,Re:-0.75,Le:-0.75,Rt:0.5,Lt:-0.5,bx:-0.2,dip:-0.03,hx:-0.22,llx:-0.12,lrx:0.1,lk:0.05,rk:0.05,eye:1};
 const slamHit={Rx:-0.55,Lx:-0.55,Rz:0.3,Lz:-0.3,Re:-0.2,Le:-0.2,Rt:0.35,Lt:-0.35,bx:0.42,dip:0.2,hx:0.25,llx:-0.3,lrx:-0.3,lk:0.45,rk:0.45,eye:1,solve:-0.04};
@@ -185,20 +187,23 @@ const MOVES={
   hayR:hay,
   hayL:{keys:hay.keys.map(([t,p,e])=>[t,mirror(full(p)),e]),ev:hay.ev},
   slam:{keys:[[0,{}],[1.5,slamUp,'io'],[1.95,{...slamUp,Rx:-3.0,Lx:-3.0,bx:-0.24,hx:-0.26},'io'],[2.2,slamHit,'in'],
-      [2.55,{...slamHit},'lin'],[3.2,{Rx:-0.7,Lx:-0.7,Rz:0.25,Lz:-0.25,Re:-0.5,Le:-0.5,bx:0.25,dip:0.12,llx:-0.15,lrx:-0.15,lk:0.2,rk:0.2,eye:0.5},'out'],[4.2,{},'io']],
-    ev:[[0,'cap:Wind-up: both fists rise high together, eyes blaze'],[2.0,'cap!:SLAM! Jump the ring!'],[2.2,'impact'],[2.6,'puff'],[3.2,'cap:It straightens up again'],[4.2,'cap:']]}
+      [3.1,{...slamHit},'lin'],[3.7,{Rx:-0.7,Lx:-0.7,Rz:0.25,Lz:-0.25,Re:-0.5,Le:-0.5,bx:0.25,dip:0.12,llx:-0.15,lrx:-0.15,lk:0.2,rk:0.2,eye:0.5},'out'],[4.7,{},'io']],
+    // earthquake (owner, Dec 9, round 6: "multiple zones of earthquakes ... not just one"): three rings in a row
+    // to jump, and quake zones that glow as a warning and then burst up out of the floor
+    ev:[[0,'cap:Wind-up: both fists rise high together, eyes blaze'],[2.0,'cap!:SLAM! Jump the rings!'],[2.2,'impact'],
+        [2.25,'zones'],[2.6,'wave'],[2.65,'cap!:Quake zones! Get off the glow!'],[3.0,'wave'],[3.7,'cap:It straightens up again'],[4.7,'cap:']]}
 };
 
 // ---------------------------------------------------------------- effects: ring, glow patch, stones, dust, shake
 const fx=[];
 const add=(o,life,upd)=>{scene.add(o); fx.push({o,life,age:0,upd});};
 const glowMat=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
-function ring(P){ // the jumpable shockwave: a glowing band 0.3 m high racing out across the floor
+function ring(P,h=0.3,spd=4.6,life=1.9,r0=0.6){ // the jumpable shockwave: a glowing band racing out across the floor
   const g=new THREE.Group(); g.position.set(P.x,0.01,P.z);
-  const wall=new THREE.Mesh(new THREE.CylinderGeometry(1,1,0.3,96,1,true),glowMat(0xff7a22,0.85)); wall.position.y=0.15;
+  const wall=new THREE.Mesh(new THREE.CylinderGeometry(1,1,h,96,1,true),glowMat(0xff7a22,0.85)); wall.position.y=h/2;
   const flat=new THREE.Mesh(new THREE.RingGeometry(0.93,1,96),glowMat(0xffb040,0.9)); flat.rotation.x=-Math.PI/2;
   g.add(wall,flat);
-  add(g,1.9,(f,k)=>{const rr=0.6+f.age*4.6; wall.scale.set(rr,1,rr); flat.scale.set(rr,rr,1);
+  add(g,life,(f,k)=>{const rr=r0+f.age*spd; wall.scale.set(rr,1,rr); flat.scale.set(rr,rr,1);
     wall.material.opacity=0.85*(1-k); flat.material.opacity=0.9*(1-k);});
 }
 function patch(P,life){ const m=new THREE.Mesh(new THREE.CircleGeometry(1.3,48),glowMat(0xff5a10,0.8));
@@ -211,6 +216,15 @@ function stones(P,n,pow){ for(let i=0;i<n;i++){ const m=new THREE.Mesh(new THREE
     m.rotation.x+=sp.x*dt; m.rotation.y+=sp.y*dt; m.scale.setScalar(k>0.8?(1-k)*5:1);}); } }
 function dust(P,size){ const m=new THREE.Mesh(new THREE.RingGeometry(0.55,1,40),new THREE.MeshBasicMaterial({color:0x9a8a7a,transparent:true,opacity:0.45,depthWrite:false}));
   m.rotation.x=-Math.PI/2; m.position.set(P.x,0.02,P.z); add(m,0.7,(f,k)=>{const s=0.3+k*size; m.scale.set(s,s,1); m.material.opacity=0.45*(1-k);}); }
+function quake(P,warn){ // a quake zone: the floor glows and cracks for "warn" seconds, then bursts up
+  const R=1.1, m=new THREE.Mesh(new THREE.CircleGeometry(R,40),glowMat(0xff5a10,0.0)); m.rotation.x=-Math.PI/2; m.position.set(P.x,0.018,P.z);
+  const edge=new THREE.Mesh(new THREE.RingGeometry(R*0.92,R,40),glowMat(0xffb040,0.0)); edge.rotation.x=-Math.PI/2; edge.position.set(P.x,0.02,P.z);
+  scene.add(edge); let boom=false;
+  add(m,warn+1.2,(f,k)=>{ if(f.age<warn){ const w=f.age/warn; m.material.opacity=0.12+0.3*w*(0.6+0.4*Math.sin(f.age*30)); edge.material.opacity=0.5+0.4*w; }
+    else { if(!boom){ boom=true; stones(P,10,0.8); dust(P,2.0); ring(P,0.5,3.2,0.45,0.3); shake(0.07); }
+      const q=(f.age-warn)/1.2; m.material.opacity=0.85*(1-q); edge.material.opacity=0.6*(1-q); }
+    if(k>=0.999) scene.remove(edge); });
+}
 let shakeT=0, shakeA=0;
 const shake=a=>{ if(!calm){shakeA=Math.max(shakeA,a); shakeT=0.45;} };
 function fistPoint(){ const w=G.foreR.localToWorld(G.fist.clone()); // the slam lands between both fists
@@ -240,6 +254,9 @@ function fire_(what){
   if(what.startsWith('shake:')) return shake(+what.slice(6));
   const P=fistPoint();
   if(what==='impact'){ ring(P); patch(P,1.6); stones(P,18,1); dust(P,3.5); shake(0.18); }
+  if(what==='wave'){ ring(P); dust(P,2.5); shake(0.08); }
+  if(what==='zones'){ const by=G.hips.rotation.y||0; for(let i=0;i<6;i++){ const a=by+(i/6)*6.28+0.4*Math.random(), r=2.6+Math.random()*2.6;
+    quake(new THREE.Vector3(P.x+Math.cos(a)*r,0,P.z+Math.sin(a)*r),0.7+i*0.18); } }
   if(what==='puff'){ stones(P,6,0.55); dust(P,1.6); shake(0.04); }
 }
 function step(dt){
@@ -297,6 +314,7 @@ document.head.appendChild(sc);
 
 btns.forEach(b=>b.addEventListener('click',()=>play(b.dataset.m)));
 window.golemPeek=(n,t)=>{ play(n); speed=0; mt=t; step(0); }; // testing helper: freeze a move at time t
+window.golemRun=(n,t)=>{ play(n); speed=1; const d=1/60; for(let s=0;s<t;s+=d){ step(d); fxTick(d); } speed=0; }; // ...with its effects
 document.getElementById('stop').addEventListener('click',()=>play(null));
 document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>look(b.dataset.v)));
 const tog=(id,fn)=>{const b=document.getElementById(id); b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed',on); fn(on);});};
@@ -306,12 +324,12 @@ tog('dwarf',on=>{dwarf.visible=on;});
 tog('glow',on=>{glowOn=on; fire.visible=on; for(const [mt,base] of glowMats) mt.emissiveIntensity=on?base:0;});
 function size(){ const w=stage.clientWidth,h=stage.clientHeight; r.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); }
 const ro=new ResizeObserver(size); ro.observe(stage); size();
+function fxTick(dt){ for(let i=fx.length-1;i>=0;i--){ const f=fx[i]; f.age+=dt*speed; const k=Math.min(1,f.age/f.life); f.upd(f,k,dt*speed);
+  if(k>=1){ scene.remove(f.o); f.o.traverse(o=>{o.geometry&&o.geometry.dispose();}); fx.splice(i,1);} } }
 const clock=new THREE.Clock(), off=new THREE.Vector3(); let t=0;
 r.setAnimationLoop(()=>{ const dt=Math.min(clock.getDelta(),0.05); t+=dt;
   if(fire.visible) fire.intensity=6+Math.sin(t*2.3)*0.6+Math.sin(t*5.1)*0.3;
-  step(dt);
-  for(let i=fx.length-1;i>=0;i--){ const f=fx[i]; f.age+=dt*speed; const k=Math.min(1,f.age/f.life); f.upd(f,k,dt*speed);
-    if(k>=1){ scene.remove(f.o); f.o.traverse(o=>{o.geometry&&o.geometry.dispose();}); fx.splice(i,1);} }
+  step(dt); fxTick(dt);
   ctl.update();
   if(shakeT>0){ shakeT-=dt; const a=shakeA*Math.max(0,shakeT/0.45); off.set((Math.random()-.5)*a,(Math.random()-.5)*a,(Math.random()-.5)*a); cam.position.add(off);
     r.render(scene,cam); cam.position.sub(off); if(shakeT<=0) shakeA=0; }
