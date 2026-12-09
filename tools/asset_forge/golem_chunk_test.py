@@ -1,0 +1,423 @@
+"""F1305 test: stone chunks built the 'pro' way (research report: Quality 3D monster pipeline),
+assembled into a golem FIST so the owner can judge a real piece of the monster.
+
+Per chunk (all by script, headless Blender):
+  1. Low-poly block chopped by flat plane cuts (big corner cuts, edge cuts, chips) + 1-step chamfer.
+  2. High-detail copy: bevelled, voxel remeshed, then sculpt-like passes:
+       - flat chip scoops on the edges (little planar facets, like chisel hits)
+       - shallow dents on the faces
+       - 0-3 hand-placed cracks (wobbly lines that taper out), deep V
+       - gentle broad bumps
+  3. Bake high -> low: tangent normal, object normal (painted light), masks via emission bakes.
+  4. 'Hand paint' with numpy: height gradient (whole fist), painted key light, AO, worn light edges,
+     fresh light chips, dark/light speckles, dark cracks with an ember core.
+  5. Renders: fist 3/4, side, top-ish, close-up + flat black silhouette.
+
+Run:  blender -b -P tools/asset_forge/golem_chunk_test.py -- <out_dir>
+"""
+import bpy, bmesh, math, random, sys, os
+import numpy as np
+from mathutils import Vector, noise, kdtree
+
+argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+OUT = argv[0] if argv else os.path.abspath("chunk_out")
+os.makedirs(OUT, exist_ok=True)
+
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o)
+scene = bpy.context.scene
+scene.render.engine = 'CYCLES'
+scene.cycles.device = 'CPU'
+scene.cycles.samples = 16
+
+# whole-assembly height range (for the top-light / bottom-dark gradient)
+GZ0, GZ1 = -0.30, 0.28
+
+
+def link(name, bm):
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    scene.collection.objects.link(ob)
+    return ob
+
+
+def cut(bm, co, no):
+    geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, clear_outer=True)
+    bnd = [e for e in bm.edges if e.is_boundary]
+    if bnd:
+        bmesh.ops.holes_fill(bm, edges=bnd, sides=0)
+
+
+def sstep(e0, e1, x):
+    t = min(1.0, max(0.0, (x - e0) / (e1 - e0 + 1e-9)))
+    return t * t * (3 - 2 * t)
+
+
+def support(bm, n, c):
+    return max((v.co - c).dot(n) for v in bm.verts)
+
+
+# ------------------------------------------------------------------ materials shared by every chunk
+hmat = bpy.data.materials.new("hmat")
+hn, hl = hmat.node_tree.nodes, hmat.node_tree.links
+hn.clear()
+h_out = hn.new("ShaderNodeOutputMaterial")
+h_em = hn.new("ShaderNodeEmission")
+h_attr = hn.new("ShaderNodeVertexColor")
+h_ao = hn.new("ShaderNodeAmbientOcclusion")
+h_ao.only_local = True
+h_ao.samples = 32
+h_ao.inputs["Distance"].default_value = 0.06
+h_sep = hn.new("ShaderNodeSeparateColor")
+h_comb = hn.new("ShaderNodeCombineColor")
+hl.new(h_em.outputs[0], h_out.inputs["Surface"])
+
+
+def emit_mask(name):
+    h_attr.layer_name = name
+    for l in list(h_em.inputs["Color"].links):
+        hl.remove(l)
+    if name == "mask_a":  # R convexity, G local AO, B crack
+        hl.new(h_attr.outputs["Color"], h_sep.inputs[0])
+        hl.new(h_sep.outputs[0], h_comb.inputs[0])
+        hl.new(h_ao.outputs["AO"], h_comb.inputs[1])
+        hl.new(h_sep.outputs[2], h_comb.inputs[2])
+        hl.new(h_comb.outputs[0], h_em.inputs["Color"])
+    else:
+        hl.new(h_attr.outputs["Color"], h_em.inputs["Color"])
+
+
+def c3(*rgb):
+    return np.array(rgb, dtype=np.float32) / 255.0
+
+
+L_DIR = np.array([-0.35, -0.55, 0.76], dtype=np.float32)
+L_DIR /= np.linalg.norm(L_DIR)
+
+
+def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0):
+    rnd = random.Random(seed)
+    C = Vector(loc)
+    sx, sy, sz = size
+    scale = min(size) / 0.36
+
+    def jit(v, a):
+        return (v + Vector((rnd.uniform(-a, a), rnd.uniform(-a, a), rnd.uniform(-a, a)))).normalized()
+
+    # ---- 1. carved low poly
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co = C + Vector((v.co.x * sx, v.co.y * sy, v.co.z * sz))
+    for ax in (-1, 1):
+        for ay in (-1, 1):
+            for az in (-1, 1):
+                n = jit(Vector((ax * 1.0, ay * 1.0, az * 0.9)), 0.45)
+                cut(bm, C + n * support(bm, n, C) * rnd.uniform(0.64, 0.80), n)
+    for a, b in ((0, 1), (0, 2), (1, 2)):
+        for s1 in (-1, 1):
+            for s2 in (-1, 1):
+                d = [0.0, 0.0, 0.0]
+                d[a], d[b] = s1, s2
+                n = jit(Vector(d), 0.35)
+                cut(bm, C + n * support(bm, n, C) * rnd.uniform(0.86, 0.94), n)
+    for _ in range(14):
+        n = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.6, 1))).normalized()
+        cut(bm, C + n * support(bm, n, C) * rnd.uniform(0.95, 0.975), n)
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.0), verts=bm.verts[:], edges=bm.edges[:])
+    carved = bm.copy()
+
+    sharp = [e for e in bm.edges if e.calc_face_angle(0) > math.radians(25)]
+    bmesh.ops.bevel(bm, geom=sharp, offset=0.010 * scale, segments=1, affect='EDGES', clamp_overlap=True)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    low = link(name + "_low", bm)
+    for p in low.data.polygons:
+        p.use_smooth = True
+
+    # ---- 2. high detail
+    sharp = [e for e in carved.edges if e.calc_face_angle(0) > math.radians(25)]
+    bmesh.ops.bevel(carved, geom=sharp, offset=0.020 * scale, segments=4, profile=0.6,
+                    affect='EDGES', clamp_overlap=True)
+    hi0 = link("hi0", carved)
+    rm = hi0.modifiers.new("rm", 'REMESH')
+    rm.mode = 'VOXEL'
+    rm.voxel_size = 0.0032
+    dg = bpy.context.evaluated_depsgraph_get()
+    hme = bpy.data.meshes.new_from_object(hi0.evaluated_get(dg))
+    bpy.data.objects.remove(hi0)
+    hb = bmesh.new()
+    hb.from_mesh(hme)
+    bpy.data.meshes.remove(hme)
+    hb.normal_update()
+    verts = hb.verts[:]
+    N = len(verts)
+
+    def convexity():
+        out = []
+        for v in verts:
+            nbs = [e.other_vert(v).co for e in v.link_edges]
+            Lm = sum((q - v.co).length for q in nbs) / max(1, len(nbs)) + 1e-9
+            out.append(-sum(v.normal.dot(q - v.co) for q in nbs) / max(1, len(nbs)) / Lm)
+        for _ in range(3):
+            out = [0.5 * out[v.index] + 0.5 * sum(out[e.other_vert(v).index] for e in v.link_edges)
+                   / max(1, len(v.link_edges)) for v in verts]
+        return out
+
+    kd = kdtree.KDTree(N)
+    for v in verts:
+        kd.insert(v.co, v.index)
+    kd.balance()
+
+    conv0 = convexity()
+    thr = sorted(conv0)[int(N * 0.88)]
+    edge_vs = [v for v in verts if conv0[v.index] > thr]
+    chipm = [0.0] * N
+    # chip scoops: flat facets bitten out of edges
+    for _ in range(int(30 * chips * scale + 2)):
+        v0 = rnd.choice(edge_vs)
+        P, nP = v0.co.copy(), v0.normal.copy()
+        r = rnd.uniform(0.02, 0.055) * scale
+        depth = rnd.uniform(0.12, 0.26) * r
+        nc = jit(nP, 0.55)
+        Q = P - nP * depth
+        for co, idx, dist in kd.find_range(P, r):
+            v = verts[idx]
+            s = (v.co - Q).dot(nc)
+            if s > 0:
+                w = 1.0 - sstep(0.65 * r, r, dist)
+                v.co -= nc * s * w
+                chipm[idx] = max(chipm[idx], w)
+    # shallow dents on faces
+    for _ in range(0):  # round dents read as moon craters (fist round 1): off
+        v0 = rnd.choice(verts)
+        P, nP = v0.co.copy(), v0.normal.copy()
+        r = rnd.uniform(0.025, 0.07) * scale
+        depth = rnd.uniform(0.003, 0.007)
+        for co, idx, dist in kd.find_range(P, r):
+            f = 1.0 - (dist / r) ** 2
+            verts[idx].co -= nP * depth * f * f
+    # hand-placed cracks: wobbly line across the surface, tapering out
+    crack = [0.0] * N
+    for _ in range(cracks):
+        v0 = rnd.choice(verts)
+        P0, nP = v0.co.copy(), v0.normal.copy()
+        t = jit(Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))), 0.0)
+        pn = nP.cross(t).normalized()
+        Lc = rnd.uniform(0.18, 0.32) * max(scale, 0.6)
+        o = Vector((rnd.uniform(0, 50), rnd.uniform(0, 50), rnd.uniform(0, 50)))
+        for co, idx, dist in kd.find_range(P0, Lc):
+            v = verts[idx]
+            if (v.co - P0).dot(nP) < -0.06 * scale:  # stay on this side of the stone
+                continue
+            q = v.co + o
+            dd = (v.co - P0).dot(pn) + noise.noise(q * 16.0) * 0.014 + noise.noise(q * 48.0) * 0.004
+            taper = 1.0 - sstep(0.45 * Lc, Lc, dist)
+            wdt = 0.0075 * taper + 1e-4
+            c = max(0.0, 1.0 - abs(dd) / wdt) * taper
+            crack[idx] = max(crack[idx], c)
+    off = Vector((seed * 3.1, seed * 1.7, seed * 2.3))
+    for v in verts:
+        p = v.co + off
+        disp = noise.noise(p * 3.0) * 0.004 + noise.noise(p * 13.0) * 0.0012
+        disp -= crack[v.index] * 0.014
+        v.co += v.normal * disp
+    hb.normal_update()
+    conv = convexity()
+
+    la = hb.verts.layers.float_color.new("mask_a")
+    lb = hb.verts.layers.float_color.new("mask_b")
+    lc = hb.verts.layers.float_color.new("mask_c")
+    for v in hb.verts:  # adding layers invalidates old BMVert refs
+        p = v.co + off
+        k = max(0.0, min(1.0, 0.5 + conv[v.index] * 6.0))
+        v[la] = (k, 0.0, crack[v.index], 1.0)
+        h = (v.co.z - GZ0) / (GZ1 - GZ0)
+        v[lb] = (h, 0.5 + 0.5 * noise.noise(p * 4.0), 0.5 + 0.5 * noise.noise(p * 14.0 + Vector((9, 1, 4))), 1.0)
+        sd = sstep(0.38, 0.62, noise.noise(p * 75.0))
+        sl = sstep(0.42, 0.66, noise.noise(p * 60.0 + Vector((3, 7, 1))))
+        v[lc] = (sd, sl, chipm[v.index], 1.0)
+    high = link(name + "_high", hb)
+    high.data.materials.append(hmat)
+    for p in high.data.polygons:
+        p.use_smooth = True
+
+    # ---- 3. bake
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active = low
+    low.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.015)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    lmat = bpy.data.materials.new(name + "_mat")
+    ln = lmat.node_tree.nodes
+    ln.clear()
+    img_node = ln.new("ShaderNodeTexImage")
+    low.data.materials.append(lmat)
+
+    def bake(tag, btype, **kw):
+        img = bpy.data.images.new(name + tag, res, res, alpha=False, float_buffer=False)
+        img.colorspace_settings.name = 'Non-Color'
+        img_node.image = img
+        ln.active = img_node
+        bpy.ops.object.select_all(action='DESELECT')
+        high.select_set(True)
+        low.select_set(True)
+        bpy.context.view_layer.objects.active = low
+        bpy.ops.object.bake(type=btype, use_selected_to_active=True, cage_extrusion=0.03,
+                            max_ray_distance=0.08, margin=12, **kw)
+        return img
+
+    nrm_t = bake("_normal", 'NORMAL', normal_space='TANGENT')
+    nrm_o = bake("_nobj", 'NORMAL', normal_space='OBJECT')
+    emit_mask("mask_a"); mk_a = bake("_ma", 'EMIT')
+    emit_mask("mask_b"); mk_b = bake("_mb", 'EMIT')
+    emit_mask("mask_c"); mk_c = bake("_mc", 'EMIT')
+
+    def arr(img):
+        a = np.empty(res * res * 4, dtype=np.float32)
+        img.pixels.foreach_get(a)
+        return a.reshape(res, res, 4)[..., :3]
+
+    # ---- 4. paint
+    A, B, M, NO = arr(mk_a), arr(mk_b), arr(mk_c), arr(nrm_o) * 2.0 - 1.0
+    convx, ao, crk = A[..., 0], A[..., 1], A[..., 2]
+    height, n1, n2 = B[..., 0], B[..., 1], B[..., 2]
+    spd, spl, chp = M[..., 0], M[..., 1], M[..., 2]
+
+    def ss(e0, e1, x):
+        t = np.clip((x - e0) / (e1 - e0 + 1e-9), 0, 1)
+        return t * t * (3 - 2 * t)
+
+    light = np.clip((NO * L_DIR).sum(-1), 0, 1)
+    top = np.clip(NO[..., 2], 0, 1)
+    lo_c, hi_c = c3(104, 58, 38), c3(190, 124, 82)
+    col = lo_c + (hi_c - lo_c) * (np.clip(height, 0, 1) ** 0.9)[..., None]
+    col = col * (0.82 + 0.36 * n1[..., None]) * (0.90 + 0.20 * n2[..., None])
+    col = col + c3(26, 4, -8) * (n1 - 0.5)[..., None]
+    col = col * (0.70 + 0.46 * light[..., None] + 0.12 * top[..., None])
+    col = col * (0.60 + 0.40 * np.clip(ao, 0, 1))[..., None]
+    # speckles
+    col = col * (1.0 - 0.28 * spd)[..., None]
+    col = col + (c3(222, 176, 132) - col) * (0.30 * spl)[..., None]
+    # fresh chips: lighter, warmer
+    col = col + (c3(214, 150, 104) - col) * (0.45 * chp)[..., None]
+    # worn edges + hollows
+    edge = ss(np.percentile(convx, 60), np.percentile(convx, 97), convx)
+    col = col + (c3(236, 190, 144) - col) * (edge * 0.72)[..., None]
+    cav = ss(np.percentile(convx, 30), np.percentile(convx, 3), convx)
+    col = col * (1.0 - 0.32 * cav)[..., None]
+    # cracks
+    cr = ss(0.05, 0.45, crk)
+    col = col + (c3(30, 13, 9) - col) * cr[..., None]
+    col = np.clip(col, 0, 1)
+    glow = ss(0.40, 0.85, crk)[..., None] * c3(255, 120, 30)
+
+    def to_img(tag, rgb, srgb=True):
+        img = bpy.data.images.new(name + tag, res, res, alpha=False, float_buffer=False)
+        if not srgb:
+            img.colorspace_settings.name = 'Non-Color'
+        rgba = np.concatenate([rgb, np.ones((res, res, 1), np.float32)], -1).astype(np.float32)
+        img.pixels.foreach_set(rgba.ravel())
+        img.filepath_raw = os.path.join(OUT, name + tag + ".png")
+        img.file_format = 'PNG'
+        img.save()
+        return img
+
+    alb = to_img("_albedo", col)
+    emi = to_img("_emit", glow)
+    nrm_t.filepath_raw = os.path.join(OUT, name + "_normal.png")
+    nrm_t.file_format = 'PNG'
+    nrm_t.save()
+
+    # final look material
+    ln.clear()
+    o = ln.new("ShaderNodeOutputMaterial")
+    bsdf = ln.new("ShaderNodeBsdfPrincipled")
+    t_a = ln.new("ShaderNodeTexImage"); t_a.image = alb
+    t_n = ln.new("ShaderNodeTexImage"); t_n.image = nrm_t
+    t_e = ln.new("ShaderNodeTexImage"); t_e.image = emi
+    nmap = ln.new("ShaderNodeNormalMap")
+    ll = lmat.node_tree.links
+    ll.new(t_a.outputs[0], bsdf.inputs["Base Color"])
+    ll.new(t_n.outputs[0], nmap.inputs["Color"])
+    ll.new(nmap.outputs[0], bsdf.inputs["Normal"])
+    ll.new(t_e.outputs[0], bsdf.inputs["Emission Color"])
+    bsdf.inputs["Emission Strength"].default_value = 4.0
+    bsdf.inputs["Roughness"].default_value = 0.85
+    ll.new(bsdf.outputs[0], o.inputs["Surface"])
+    high.hide_render = True
+    high.hide_set(True)
+    print("CHUNK %s low_tris=%d high_verts=%d" % (name, len(low.data.polygons), N))
+    return low
+
+
+# ------------------------------------------------------------------ the fist (faces -Y, golem's left is -X)
+parts = [
+    # name, seed, size (x,y,z), centre, res, cracks
+    ("palm", 11, (0.46, 0.40, 0.44), (0.0, 0.03, 0.0), 1024, 3),
+    ("fing1", 21, (0.115, 0.17, 0.21), (-0.165, -0.215, -0.03), 512, 1),
+    ("fing2", 22, (0.12, 0.18, 0.22), (-0.055, -0.225, -0.02), 512, 0),
+    ("fing3", 23, (0.12, 0.18, 0.22), (0.058, -0.225, -0.02), 512, 1),
+    ("fing4", 24, (0.11, 0.16, 0.20), (0.165, -0.21, -0.04), 512, 0),
+    ("thumb", 25, (0.13, 0.20, 0.15), (-0.255, -0.11, 0.07), 512, 1),
+    ("wrist", 26, (0.36, 0.30, 0.20), (0.0, 0.10, 0.25), 512, 1),
+]
+for nm, sd, sz, c, rs, ncr in parts:
+    make_chunk(nm, sd, sz, c, rs, ncr)
+
+# ------------------------------------------------------------------ renders
+world = bpy.data.worlds.new("w")
+scene.world = world
+world.node_tree.nodes["Background"].inputs[0].default_value = (0.05, 0.05, 0.06, 1)
+
+
+def sun(name, rot, e, col):
+    d = bpy.data.lights.new(name, 'SUN')
+    d.energy = e
+    d.color = col
+    d.angle = math.radians(3)
+    ob = bpy.data.objects.new(name, d)
+    ob.rotation_euler = [math.radians(a) for a in rot]
+    scene.collection.objects.link(ob)
+
+
+sun("key", (50, 0, -35), 3.5, (1.0, 0.92, 0.82))
+sun("rim", (60, 0, 160), 2.5, (1.0, 0.55, 0.3))
+sun("fill", (70, 0, 60), 0.6, (0.6, 0.7, 1.0))
+
+cam_d = bpy.data.cameras.new("cam")
+cam_d.lens = 55
+cam = bpy.data.objects.new("cam", cam_d)
+scene.collection.objects.link(cam)
+scene.camera = cam
+scene.render.resolution_x = scene.render.resolution_y = 1000
+scene.cycles.samples = 64
+scene.view_settings.view_transform = 'Standard'
+
+
+def shoot(name, pos, target=(0, -0.05, 0.02)):
+    cam.location = Vector(pos)
+    d = Vector(target) - cam.location
+    cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+    scene.render.filepath = os.path.join(OUT, name + ".png")
+    bpy.ops.render.render(write_still=True)
+
+
+shoot("fist_34", (1.15, -1.75, 0.85))
+shoot("fist_front", (0.0, -2.1, 0.35))
+shoot("fist_side", (-2.0, -0.4, 0.5))
+shoot("fist_close", (0.35, -0.85, 0.3), target=(-0.05, -0.25, 0.0))
+
+scene.render.engine = 'BLENDER_WORKBENCH'
+sh = scene.display.shading
+sh.light = 'FLAT'
+sh.color_type = 'SINGLE'
+sh.single_color = (0, 0, 0)
+sh.background_type = 'VIEWPORT'
+sh.background_color = (1, 1, 1)
+shoot("fist_silhouette", (1.15, -1.75, 0.85))
+print("FIST_DONE")
