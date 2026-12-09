@@ -1,4 +1,5 @@
-# F1305 (owner, Dec 9): the Forge Golem, built PART BY PART (third exception to model rule 1, see docs/art/MODEL-RULES.md).
+# RETIRED (Dec 9): the golem is now hand-built by builds/monster_forge_golem.py with stone_kit.py; kept for the record.
+# F1305 (owner, Dec 9): the Forge Golem, built PART BY PART (was a third exception to model rule 1).
 # Round 1 was one TRELLIS shape of the whole golem: "better shape, but worse details", and hard to animate.
 # Round 2 (this script), the owner's method: ChatGPT drew every part on its own sheet from 3 sides with as much detail
 # as it could (assets/concepts/creatures/new_enemies/forge_golem_parts/: gauntlet, pauldron, torso, head, leg),
@@ -26,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 GAME = Path(__file__).resolve().parents[3]
 PARTS = GAME / "journey" / "3d" / "trellis_golem" / "parts"
-MODELS = ["forge_golem_v0"]  ## (spelled out for the model-rules test)
+MODELS = []  # retired: forge_golem_v0 belongs to monster_forge_golem.py
 HEIGHT = 3.0
 
 # How each raw TRELLIS part is turned so its front looks to -Y (degrees round the up axis), and its size.
