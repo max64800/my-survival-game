@@ -250,7 +250,7 @@ func _king(d: Dictionary) -> void:
 	await _wait(IronKingRig.DOWN)
 	await _shot("6_king_fights")
 	for i in 6:  # (F1297: how high his boots stand over the floor under him, measured)
-		_king_feet()
+		await _king_feet()
 		await _wait(0.5)
 
 
@@ -280,6 +280,25 @@ func _king_feet() -> void:
 			if p and p.read:
 				lows.append(snappedf(p.pb.y - fy, 0.01))
 		print("CINDERCHECK king feet: king y %.2f body y %.2f floor %.2f boots-bottom %.2f (bbox) dm.y %.3f shins-over-floor %s stage %d" % [king.global_position.y, m.global_position.y, fy, low - fy, king.dm.position.y, lows, king.stage])
+		# (Dec 10: the visible floor's top under him: the floor pieces' boxes that cover his spot, near the collider's floor)
+		var tops := []
+		for mi: MeshInstance3D in get_tree().root.find_children("*", "MeshInstance3D", true, false):
+			if not mi.visible or mi.mesh == null or king.is_ancestor_of(mi):
+				continue
+			var bb := mi.global_transform * mi.get_aabb()
+			var p := king.global_position
+			if p.x > bb.position.x and p.x < bb.end.x and p.z > bb.position.z and p.z < bb.end.z and absf(bb.end.y - fy) < 0.6:
+				tops.append("%s %.2f" % [mi.name, bb.end.y - fy])
+		print("CINDERCHECK floor meshes under him (top - collider): ", tops)
+		var feet := Camera3D.new()
+		king.get_parent().add_child(feet)
+		feet.global_position = king.global_position + king.global_basis.x.normalized() * 3.0 + Vector3.UP * 0.4
+		feet.look_at(king.global_position + Vector3.UP * 0.3)
+		feet.current = true
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		print("CINDERCHECK shot ", _main.take_screenshot(_shots.path_join("cinder_king_feet_side.png")))
+		feet.queue_free()
 
 
 ## F1289 (owner, Dec 8: "FPS drops to 30-40 whenever I fight King's Guards or the boss"): measure, don't guess. The
