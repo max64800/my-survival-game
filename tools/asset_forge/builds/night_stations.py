@@ -479,7 +479,54 @@ def glow_marker():
 		B((0.06, 0.012, 0.22), (dx, -0.04, 0.78), kit.tex_mat("bannercloth"), bevel=0.003, rot=(8, ang, 0))
 
 
+def carve(target, size, loc, rot=(0, 0, 0), m=None):
+	"""Cut a groove into target (boolean); the groove walls get the cutter's dark stone. Returns nothing."""
+	c = B(size, loc, m or T("stone", "dark"), bevel=0, rot=rot)
+	mod = target.modifiers.new("carve", "BOOLEAN")
+	mod.operation, mod.object, mod.solver = "DIFFERENCE", c, "EXACT"
+	bpy.context.view_layer.objects.active = target
+	for x in list(target.modifiers):  # apply in order: earlier bevels first, then this cut
+		bpy.ops.object.modifier_apply(modifier=x.name)
+	bpy.data.objects.remove(c, do_unlink=True)
+
+
+def rune_slab():
+	"""F422: a tall chunky standing stone (as its concept picture): chisel-cut, leaning shoulder stones, a rune carved
+	INTO its face with glowing stone deep in the grooves, a stepped plinth and rubble at its feet (no blob moss: owner)."""
+	glow = kit.glow("crystal_blue", 1.2)
+	# plinth: three rough slabs side by side
+	for x, w in ((-0.5, 0.5), (0.02, 0.56), (0.53, 0.46)):
+		stone((w, 0.38, 0.16), (x, 0.0, 0.08), T("stone", "dark"), bevel=0.03)
+	# the monolith: narrows to a chipped peak, roughened so no face is flat
+	rock = T("greystone", "a")
+	mono = kit.taper(0.98, 0.3, 0.62, 0.24, 1.5, (0, 0.0, 0.16), rock, bevel=0.03)
+	kit._uv_box(mono, 1.8)  # big plates on the one big rock (the concept's few large faces), not wall cobbles
+	kit.roughen(mono, 0.012, 2, seed=4)
+	kit.gem((0.02, 0.0, 1.66), (0.31, 0.12, 0.14), rock, seed=6)
+	# the rune (like the concept): an upright stroke, a chevron on top, two legs out at the bottom
+	fy = -0.15  # front face
+	cuts = [((0.09, 0.12, 0.86), (0, fy, 0.95), (0, 0, 0)),
+		((0.09, 0.12, 0.32), (-0.1, fy, 1.33), (0, 40, 0)), ((0.09, 0.12, 0.32), (0.1, fy, 1.33), (0, -40, 0)),
+		((0.09, 0.12, 0.36), (-0.11, fy, 0.7), (0, 38, 0)), ((0.09, 0.12, 0.36), (0.11, fy, 0.7), (0, -38, 0))]
+	for i, (size, loc, rot) in enumerate(cuts):
+		carve(mono, size, loc, rot)
+		# glowing stone fills the groove's floor, 2.5 cm below the face (inside, nothing pokes out); each bar 3 mm
+		# deeper than the last so crossing bars never share a surface (no shimmer)
+		B((size[0] * 0.8, 0.04, size[2] * 0.94), (loc[0], fy + 0.055 + i * 0.003, loc[2]), glow, bevel=0.004, rot=rot)
+	# shoulder stones leaning on each side (the concept's cracked plates)
+	for s in (-1, 1):
+		o = B((0.26, 0.34, 0.72), (s * 0.55, 0.02, 0.5), T("greystone", "b"), bevel=0.035, rot=(J(3), s * -9, J(6)))
+		kit.roughen(o, 0.012, 1, seed=8 + s)
+		o = kit.gem((s * 0.56, 0.0, 0.97), (0.13, 0.15, 0.17), T("greystone", "c"), seed=12 + s)
+		kit.roughen(o, 0.01, 1, seed=12 + s)
+	# rubble at the foot of the plinth
+	for i, (x, y) in enumerate(((-0.72, -0.2), (-0.42, -0.22), (0.45, -0.22), (0.73, -0.18), (0.1, -0.23))):
+		o = kit.gem((x, y, 0.055), (0.09 + J(0.02), 0.07, 0.06), stone_tone(), seed=20 + i)
+		kit.roughen(o, 0.008, 1, seed=20 + i)
+
+
 MODELS = {
+	"rune_slab": rune_slab,
 	"twin_smelter": twin_smelter, "gem_bench": gem_bench, "drip_bucket": drip_bucket,
 	"copper_drip_basin": copper_drip_basin, "crystal_sconce": crystal_sconce, "glow_marker": glow_marker,
 }

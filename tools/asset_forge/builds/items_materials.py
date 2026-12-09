@@ -78,12 +78,29 @@ def planks(kind):
 
 
 def root_log():
+	"""F686: a bundle of three knobbly rootwood logs (two below, one resting in their groove), each its own bark
+	painting (grain along the log), chopped pale ends with a bark rim, a crooked root spur and a patch of moss."""
 	r = random.Random(3)
-	for k in range(4):
-		a = k * 1.6
-		o = kit.cone(0.05 - k * 0.008, 0.02, 0.42 - k * 0.06, (0, math.cos(a) * 0.03, 0.06), kit.tex_mat("wood", "dark"),
-			rot=(0, 90, r.uniform(-12, 12)), verts=8, bevel=0.01)
-		kit.roughen(o, 0.006, 1, seed=k)
+	logs = ((0.0, -0.056, 0.056, 0.057, 0.40, "a"), (0.03, 0.056, 0.054, 0.053, 0.37, "b"), (-0.02, 0.0, 0.146, 0.05, 0.35, "c"))
+	for k, (x, y, z, rad, ln, v) in enumerate(logs):
+		yaw = r.uniform(-5, 5)
+		o = kit.cone(rad * 1.06, rad * 0.9, ln, (x, y, z), kit.tex_mat("shackbark", v), rot=(0, 90, yaw), verts=8, bevel=0.008)
+		kit.roughen(o, 0.007, 2, seed=11 + k)  # knobbly, never a perfect tube
+		dx, dy = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+		for s in (-1, 1):  # chopped end: a pale disc 5 mm proud of the log end, tilted like an axe cut, bark rim left showing
+			d = ln / 2 + 0.005
+			er = rad * (0.84 if s < 0 else 0.72)
+			e = kit.cylinder(er, 0.012, (x + s * d * dx, y + s * d * dy, z), kit.tex_mat("shacklogend", "v%d" % ((k + s + 1) % 4)),
+				rot=(r.uniform(-8, 8), 90, yaw + r.uniform(-8, 8)), verts=8, bevel=0.003)
+			kit.roughen(e, 0.002, 1, seed=20 + k * 2 + s)
+	# a crooked root spur growing from the top log: a thick knuckle, then a thinner bent tip
+	a = kit.cone(0.024, 0.016, 0.08, (0.09, 0.025, 0.205), kit.tex_mat("shackbark", "v1"), rot=(-35, 25, 0), verts=7, bevel=0.003)
+	b = kit.cone(0.017, 0.005, 0.1, (0.13, 0.075, 0.25), kit.tex_mat("shackbark", "v2"), rot=(-75, 10, 0), verts=6, bevel=0.002)
+	for i, o in enumerate((a, b)):
+		kit.roughen(o, 0.003, 1, seed=5 + i)
+	m = kit.gem((-0.075, -0.012, 0.19), (0.07, 0.04, 0.014), kit.mat("moss", -0.05), seed=9)
+	kit.roughen(m, 0.004, 1, seed=3)
+	kit.soft(m, 1)
 
 
 def mush_log():
@@ -336,16 +353,40 @@ def brilliant(rgb, name, size=0.1, glow=0.25, setting=False):
 		kit.crystal((0, 0, R * 1.5), R * 0.25, R * 0.8, kit.glow("spot", 0.3))
 
 
+# F422: each rune colour has its own glyph: strokes (width, height, x, z, tilt in degrees) on a 0.2 x 0.26 stone
+GLYPHS = {
+	"r_ochre": ((0.024, 0.17, 0, 0.13, 0), (0.022, 0.08, -0.03, 0.18, 40), (0.022, 0.08, 0.03, 0.18, -40), (0.022, 0.08, -0.03, 0.085, -40), (0.022, 0.08, 0.03, 0.085, 40)),
+	"r_crimson": ((0.024, 0.17, -0.035, 0.13, 0), (0.024, 0.17, 0.035, 0.13, 0), (0.022, 0.1, 0, 0.13, 35)),
+	"r_cobalt": ((0.024, 0.17, 0, 0.13, 0), (0.022, 0.09, -0.032, 0.175, -45), (0.022, 0.09, 0.032, 0.175, 45)),
+	"r_verdant": ((0.024, 0.17, -0.03, 0.13, 0), (0.022, 0.07, 0.0, 0.185, -50), (0.022, 0.07, 0.0, 0.135, 50), (0.022, 0.07, 0.0, 0.085, -50)),
+}
+
+
 def rune(rgb, name):
-	o = kit.tbox("stone", (0.2, 0.06, 0.26), (0, 0, 0.13), variant="b", bevel=0.02, wobble=0.004)
-	kit.roughen(o, 0.004, 1, seed=3)
-	g = col(name, rgb, glow=0.4, rough=0.3)
-	y = -0.031
-	kit.box((0.02, 0.01, 0.17), (0, y, 0.13), g, bevel=0.002, wobble=0)
-	for s in (-1, 1):
-		kit.box((0.018, 0.01, 0.08), (s * 0.035, y, 0.17), g, bevel=0.002, wobble=0, rot=(0, s * 40, 0))
-		kit.box((0.018, 0.01, 0.07), (s * 0.035, y, 0.08), g, bevel=0.002, wobble=0, rot=(0, -s * 40, 0))
-	o.rotation_euler.x = math.radians(-12)
+	"""F422: a chunky chipped stone tablet with its glyph carved into the face; the glow sits in the grooves' floor."""
+	o = kit.taper(0.21, 0.07, 0.17, 0.06, 0.27, (0, 0, 0), kit.tex_mat("greystone", "b"), bevel=0.012)
+	kit._uv_box(o, 0.6)
+	kit.roughen(o, 0.005, 2, seed=3)
+	g = col(name, rgb, glow=0.6, rough=0.3)
+	cuts = [kit.box((w, 0.05, h), (x, -0.037, z), kit.tex_mat("stone", "dark"), bevel=0, wobble=0, rot=(0, t, 0)) for w, h, x, z, t in GLYPHS[name]]
+	bpy.ops.object.select_all(action="DESELECT")
+	for c in cuts:
+		c.select_set(True)
+	bpy.context.view_layer.objects.active = cuts[0]
+	bpy.ops.object.join()  # one cutter: crossing strokes cut in one go (one at a time broke the ochre stone)
+	m = o.modifiers.new("carve", "BOOLEAN")
+	m.operation, m.object, m.solver, m.use_self = "DIFFERENCE", cuts[0], "EXACT", True
+	bpy.context.view_layer.objects.active = o
+	bpy.ops.object.modifier_apply(modifier=m.name)
+	bpy.data.objects.remove(cuts[0], do_unlink=True)
+	for i, (w, h, x, z, t) in enumerate(GLYPHS[name]):
+		# glow 1.5 mm off the groove floor, each stroke 1.6 mm further out (crossing strokes never share a surface)
+		kit.box((w * 0.75, 0.006, h * 0.92), (x, -0.0165 - i * 0.0016, z), g, bevel=0.002, wobble=0, rot=(0, t, 0))
+	for k, (x, z, sz) in enumerate(((-0.08, 0.01, 0.035), (0.09, 0.015, 0.03))):  # chips broken off at its foot
+		lump((sz, sz * 0.8, sz * 0.7), (x, -0.045, z), kit.tex_mat("greystone", "c"), seed=40 + k, rough=0.004)
+	for ob in bpy.context.scene.objects:  # leans back a little, like a stone set into a shrine wall
+		if ob.type == "MESH":
+			ob.rotation_euler.x += math.radians(-10)
 
 
 def bottle(liquid_rgb, name):
