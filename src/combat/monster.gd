@@ -69,6 +69,8 @@ var _dust_t := 0.0
 var _flap_was := 0.0
 var _move_t := 0.0  ## s until the next walking sound
 var _flinch := 0.0       ## only looks: a quick jolt back when hit
+var _tell_at := -100.0  ## F1182: the looks clock when the wind-up started (CritterMoves)
+var _tell_len := 0.0
 var _was_wobbly := false  ## (host) wobbly last tick: when its meter drains below WOBBLY, everyone's sway stops
 var _charge_dir := Vector3.ZERO  ## straight_charge: the direction locked when the charge starts
 var _crashed := false  ## a wall_crash charge ran into a wall (the Crucible Captain): dazed when it ends
@@ -1990,13 +1992,17 @@ func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null, aga
 		rig.attack(String(atk.get("anim", "1H_Melee_Attack_Chop")), seconds, String(atk.get("parry", "")) in ["shield", "none"],
 			atk.has("whirl_speed") or again)  # its own swing; the blow lands with the hit (a whirl's next turns: no new wind-up)
 		return
-	# Squash relative to the monster's own size (leaders are bigger than 1).
-	var base: Vector3 = model.get_meta("base_scale", model.scale)
-	model.set_meta("base_scale", base)
-	var t := create_tween()
-	t.tween_property(model, "scale", base * Vector3(1.0, 0.85, 1.15), seconds * 0.8).set_trans(Tween.TRANS_SINE)
-	t.tween_property(model, "scale", base * Vector3(1.0, 1.1, 0.9), 0.08)
-	t.tween_property(model, "scale", base, 0.2)
+	if CritterMoves.has_moves(model):
+		_tell_at = _clock  # F1182: its own wind-up and strike with legs and jaws (CritterMoves.pose), not a squash
+		_tell_len = seconds
+	else:
+		# Squash relative to the monster's own size (leaders are bigger than 1).
+		var base: Vector3 = model.get_meta("base_scale", model.scale)
+		model.set_meta("base_scale", base)
+		var t := create_tween()
+		t.tween_property(model, "scale", base * Vector3(1.0, 0.85, 1.15), seconds * 0.8).set_trans(Tween.TRANS_SINE)
+		t.tween_property(model, "scale", base * Vector3(1.0, 1.1, 0.9), 0.08)
+		t.tween_property(model, "scale", base, 0.2)
 	if atk.get("pounce", false) and model.has_meta("forged_root"):
 		# A pounce (the Cave Spider): it crouches, then leaps up in an arc while it rushes in, landing as the bite lands.
 		var body: Node3D = model.get_meta("forged_root")
@@ -2502,6 +2508,10 @@ func _creature_fx(delta: float) -> void:
 			model.rotation.x += 0.3 * _flinch  # head tips back
 			model.position.y += 0.06 * _flinch * _size
 	model.set_meta("flinch_any", _flinch)  # (blink lids squeeze shut while it flinches: MonsterModel._blinks)
+	if rig == null:
+		var since := _clock - _tell_at
+		CritterMoves.pose(model, clampf(since / maxf(_tell_len, 0.01), 0.0, 1.0) if since < _tell_len else 0.0,
+			clampf(1.0 - (since - _tell_len) / CritterMoves.BITE_TIME, 0.0, 1.0) if since >= _tell_len else 0.0, _flinch)
 
 
 func set_hp(value: float, stun_frac: float, stunned: bool) -> void:
