@@ -6,7 +6,8 @@
 # thumb across the front, all trimmed by one shared rounded shell so they read as ONE round fist.
 #
 # Built in test units (golem 2.0 tall), scaled x1.5 at the end (3 m, two dwarfs tall). Front = -Y, up = +Z,
-# golem's left = -X. Moving parts (rigid, no skinning): body, g_head, g_arm_l/r, g_leg_l/r.
+# golem's left = -X. Moving parts (rigid, no skinning): body, g_head, g_arm_l/r (+ g_fore_l/r at the elbow),
+# g_leg_l/r (+ g_shin_l/r at the knee).
 # The right arm and leg are mirror copies of the left ones (same picture sheet).
 # Materials: one per part group (golem_body/head/arm/leg: albedo + normal + ember emission), "glow_ember" = the core
 # seen between the stones, "eye" = the eyes (the game makes them flash).
@@ -23,6 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import bpy  # noqa: E402
+import bmesh  # noqa: E402
 import creature_kit as ck  # noqa: E402
 import stone_kit as sk  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
@@ -100,27 +102,58 @@ def build_arm():
 	                         rot=(0, -10, 0))
 	lows["shoulder"] = sk.stone("arm_shoulder", 73, (0.88, 0.84, 0.86), (-0.84, 0.02, 1.50), cracks=2, round_=0.9,
 	                             env=((-0.84, 0.02, 1.47), (0.46, 0.44, 0.47), 0.0, 1.0))
-	# shoulder armour (owner, Dec 9: "a flat plate on the front" -> real armour like the concept): a THICK riveted
-	# iron band arching over the top of the shoulder boulder from low on the front to low on the back, hugging the
-	# stone, one row of big domed rivets down the middle, a ring on an iron lug at the very top.
-	bvh = bvh_of([lows["shoulder"]])
-	C = Vector((-0.84, 0.02, 1.42))
-	pts, nors = [], []
-	tilt = Matrix.Rotation(math.radians(-14), 3, 'Y')  # leans out over the top, like the concept
-	N = 19
-	for k in range(N):
-		a = math.radians(-128 + 256 * k / (N - 1))  # from the front (-Y) over the top to the back
-		p, n = sk_dir_hit(bvh, C, tilt @ Vector((0.0, math.sin(a), math.cos(a))))
-		pts.append(p)
-		nors.append(n)
-	lows["pauldron"] = sk.surface_strap("arm_pauldron", 81, pts, nors, 0.27, bvh, thick=0.085, lift=0.013,
-	                                    cols=7, rivet_every=3, rivet_r=0.042, mid_rivets=True)
-	top, tn = sk_dir_hit(bvh, C, tilt @ Vector((0.0, 0.0, 1.0)), lift=0.013 + 0.085)  # the band's top face
-	lows["sh_lug"] = sk.stone("arm_sh_lug", 83, (0.15, 0.21, 0.07), tuple(top + tn * 0.025), cracks=0, chips=0.3,
-	                          pal=sk.IRON, round_=0.4, rot=(0, -14, 0))
-	lows["sh_ring"] = sk.iron_ring("arm_sh_ring", 82, top + tn * 0.07, (0.0, 1.0, 0.0), 0.085, 0.026,
-	                               up=tn)
+	# shoulder armour (owner, Dec 9, round 5: "not shoulder armour ... not round blobs"): a BIG heavy iron pauldron,
+	# a deep boxy-round shell over the top, outside, front and back of the shoulder stone, open underneath and
+	# toward the body, with a thick raised rim and big rivets round the edge.
+	lows["pauldron"] = sk.stone("arm_pauldron", 81, (0.4, 0.4, 0.3), (-0.90, 0.02, 1.58), cracks=0, chips=0.35,
+	                            pal=sk.IRON, build=pauldron_shell, dents=60)
 	return list(lows.values())
+
+
+def pauldron_shell(rnd):
+	"""The left shoulder's iron shell (build units). A squared-off dome (superellipsoid, exponent 3 = boxy but
+	rounded) cut by a slanted plane so it reaches low on the outside and stops above the shoulder on the inside."""
+	C = Vector((-0.90, 0.02, 1.53))  # the stone's flat top (1.93) ends inside the shell's thickness
+	R = Vector((0.56, 0.54, 0.50))  # outer radii
+	THICK, RIM, RIM_W, NEXP = 0.12, 0.055, 12.0, 3.6
+	axis = Vector((-math.sin(math.radians(32)), 0.0, math.cos(math.radians(32))))  # leans out over the arm
+	e1 = Vector((0.0, 1.0, 0.0)).cross(axis).normalized()
+	e2 = axis.cross(e1).normalized()
+	TMAX, NT, NP = 80.0, 12, 32
+
+	def surf(d):
+		k = (abs(d.x / R.x) ** NEXP + abs(d.y / R.y) ** NEXP + abs(d.z / R.z) ** NEXP) ** (1.0 / NEXP)
+		return 1.0 / k
+
+	bm = bmesh.new()
+	outer, inner, rimpts = [], [], []
+	for i in range(NT + 1):
+		th = math.radians(TMAX * i / NT) if i else math.radians(4.0)
+		ro, ri = [], []
+		for j in range(NP):
+			ph = 2 * math.pi * j / NP
+			d = (axis * math.cos(th) + (e1 * math.cos(ph) + e2 * math.sin(ph)) * math.sin(th)).normalized()
+			r = surf(d) * (1.0 + rnd.uniform(-0.008, 0.008))
+			lip = RIM if TMAX * i / NT > TMAX - RIM_W else 0.0  # the thick raised rim
+			ro.append(bm.verts.new(C + d * (r + lip)))
+			ri.append(bm.verts.new(C + d * (r - THICK)))
+			if i == NT - 1 and j % 2 == 0:
+				rimpts.append((C + d * (r + lip), d))
+		outer.append(ro)
+		inner.append(ri)
+	po, pi = bm.verts.new(C + axis * surf(axis)), bm.verts.new(C + axis * (surf(axis) - THICK))
+	for j in range(NP):
+		k = (j + 1) % NP
+		bm.faces.new((po, outer[0][j], outer[0][k]))
+		bm.faces.new((pi, inner[0][k], inner[0][j]))
+		for i in range(NT):
+			bm.faces.new((outer[i][j], outer[i + 1][j], outer[i + 1][k], outer[i][k]))
+			bm.faces.new((inner[i][k], inner[i + 1][k], inner[i + 1][j], inner[i][j]))
+		bm.faces.new((outer[NT][j], inner[NT][j], inner[NT][k], outer[NT][k]))  # the open edge
+	bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+	for P, d in rimpts:  # big domed rivets round the rim
+		sk._rivet(bm, P - d * 0.006, d, 0.04)
+	return bm
 
 
 def sk_dir_hit(bvh, C, d, lift=0.01):
@@ -206,6 +239,9 @@ def eyes(eye_m, head_lows):
 	return out
 
 
+UPPER_ARM = ("arm_elbow", "arm_shoulder", "arm_pauldron", "arm_sh_")  # these stay on the upper arm
+
+
 def build_leg():
 	# owner (Dec 9): feet looked loose and red glow showed between body and legs -> every stone overlaps the next:
 	# a hip stone tucked up into the body, thigh into hip, shin into thigh, shin sunk into the foot, toes into the foot.
@@ -247,6 +283,20 @@ def build(out, preview=None, sil=False):
 		sk.mirror_copy(arm_all, "_r")
 	with ck.part("g_leg_r", H(0.44, 0.0, 0.56)):
 		sk.mirror_copy(leg, "_r")
+	# owner (Dec 9): the walk had "no knee at all" and the haymakers need a whipping elbow ->
+	# each arm gets a forearm piece (forearm, band, fist) hanging on the upper arm at the elbow, and each leg
+	# a shin piece (shin, foot, toes) hanging on the thigh at the knee.
+	for sd, sx in (("l", -1), ("r", 1)):
+		ck._parts["g_fore_" + sd] = Vector(H(sx * 1.12, 0.03, 1.16))
+		ck._parents["g_fore_" + sd] = "g_arm_" + sd
+		ck._parts["g_shin_" + sd] = Vector(H(sx * 0.45, -0.01, 0.36))
+		ck._parents["g_shin_" + sd] = "g_leg_" + sd
+	for o in bpy.context.scene.objects:
+		sd = "r" if o.name.endswith("_r") else "l"
+		if o.name.startswith("arm_") and not o.name.startswith(UPPER_ARM):
+			o["part"] = "g_fore_" + sd
+		elif o.name.startswith(("leg_shin", "leg_foot", "leg_toe")):
+			o["part"] = "g_shin_" + sd
 
 	meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
 	for o in meshes:  # test units -> metres

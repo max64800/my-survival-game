@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Forge Golem viewer</title>
-<meta name="claude:search" content="A 3D model viewer and move preview for a hand-built stone golem from an underground dwarf survival game. Turn and zoom the chunky stone giant with iron bands and a glowing ember core, then press buttons to watch each move: breathing, a heavy walk, wide haymakers, a fist slam that sends a glowing ring across the floor, and a fist stuck in the ground. Dark forge-lit stage with a dwarf figure for size.">
+<meta name="claude:search" content="A 3D model viewer and move preview for a hand-built stone golem from an underground dwarf survival game. Turn and zoom the chunky stone giant with iron bands and a glowing ember core, then press buttons to watch each move: breathing, a heavy walk, wide haymakers, wide slapping haymakers that whip at the elbow, and a two-fist slam that sends a glowing ring across the floor. Dark forge-lit stage with a dwarf figure for size.">
 <style>
 /* VOICE: a quiet workshop display, the monster is the star
    IDEA: a forge turntable, the golem lit by its own embers on a dark anvil floor, acting out its moves
@@ -50,8 +50,7 @@ button[aria-pressed=true]{background:var(--ember);color:#1a0f08;border-color:var
     <button data-m="walk">Heavy walk</button>
     <button data-m="hayR">Right haymaker</button>
     <button data-m="hayL">Left haymaker</button>
-    <button data-m="slam">Fist slam</button>
-    <button data-m="stuck">Fist stuck</button>
+    <button data-m="slam">Two-fist slam</button>
     <button id="stop">Stop</button>
   </nav>
   <nav>
@@ -121,9 +120,11 @@ function look(v){
 
 // ---------------------------------------------------------------- the golem's moving parts
 // glTF: up = +Y, the golem faces +Z, its left arm is on -X. Parts turn round their hinges (origins).
-const P0={dip:0,bx:0,by:0,bz:0,hx:0,hy:0,Lx:0,Ly:0,Lz:0,Rx:0,Ry:0,Rz:0,llx:0,lrx:0,eye:0};
+// L/R = whole arm at the shoulder, Le/Re = elbow bend (minus = forearm comes forward), Lt/Rt = forearm twist,
+// llx/lrx = leg at the hip, lk/rk = knee bend (plus = foot goes back)
+const P0={dip:0,bx:0,by:0,bz:0,hx:0,hy:0,Lx:0,Ly:0,Lz:0,Rx:0,Ry:0,Rz:0,Le:0,Re:0,Lt:0,Rt:0,llx:0,lrx:0,lk:0,rk:0,eye:0};
 const F=Object.keys(P0);
-let G=null; // {hips,hipY,head,armL,armR,legL,legR,rest,eyeLight}
+let G=null; // {hips,hipY,head,armL,armR,foreL,foreR,legL,legR,shinL,shinR,rest,eyeLight}
 const X=new THREE.Vector3(1,0,0),Y=new THREE.Vector3(0,1,0),Z=new THREE.Vector3(0,0,1);
 const qa=new THREE.Quaternion(),qb=new THREE.Quaternion(),E=new THREE.Euler();
 function armQ(n,x,y,z){ qa.setFromAxisAngle(Y,y); qb.setFromAxisAngle(Z,z); qa.multiply(qb); qb.setFromAxisAngle(X,x); qa.multiply(qb);
@@ -136,6 +137,10 @@ function pose(p){
   armQ(G.armL,p.Lx,p.Ly,p.Lz); armQ(G.armR,p.Rx,p.Ry,p.Rz);
   G.legL.quaternion.setFromAxisAngle(X,p.llx).multiply(G.rest.get(G.legL));
   G.legR.quaternion.setFromAxisAngle(X,p.lrx).multiply(G.rest.get(G.legR));
+  G.shinL.quaternion.setFromAxisAngle(X,Math.max(0,p.lk)).multiply(G.rest.get(G.shinL)); // knees only bend one way
+  G.shinR.quaternion.setFromAxisAngle(X,Math.max(0,p.rk)).multiply(G.rest.get(G.shinR));
+  for(const [n,e,tw] of [[G.foreL,p.Le,p.Lt],[G.foreR,p.Re,p.Rt]]){ qa.setFromAxisAngle(X,Math.min(0.05,e)); qb.setFromAxisAngle(Y,tw); qa.multiply(qb);
+    n.quaternion.copy(qa).multiply(G.rest.get(n)); }
   const e=glowOn?p.eye:0;
   for(const [mt,b] of eyeMats) mt.emissiveIntensity=glowOn?b*(1+5*p.eye):0;
   G.eyeLight.intensity=6*e*e;
@@ -143,41 +148,45 @@ function pose(p){
 const ease={io:t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2, in:t=>t*t*t, out:t=>1-(1-t)**3, lin:t=>t};
 const mix=(a,b,k)=>{const o={}; for(const f of F) o[f]=a[f]+(b[f]-a[f])*k; return o;};
 const full=p=>Object.assign({},P0,p);
-const mirror=p=>full({dip:p.dip,bx:p.bx,by:-p.by,bz:-p.bz,hx:p.hx,hy:-p.hy,Lx:p.Rx,Ly:-p.Ry,Lz:-p.Rz,Rx:p.Lx,Ry:-p.Ly,Rz:-p.Lz,llx:p.lrx,lrx:p.llx,eye:p.eye});
+const mirror=p=>full({dip:p.dip,bx:p.bx,by:-p.by,bz:-p.bz,hx:p.hx,hy:-p.hy,Lx:p.Rx,Ly:-p.Ry,Lz:-p.Rz,Rx:p.Lx,Ry:-p.Ly,Rz:-p.Lz,
+  Le:p.Re,Re:p.Le,Lt:-p.Rt,Rt:-p.Lt,llx:p.lrx,lrx:p.llx,lk:p.rk,rk:p.lk,eye:p.eye});
 
 // keys: [time, pose, ease into this key]; ev: [time, what happens]
+// Haymaker = a huge wide SLAP (owner, Dec 9): the elbow cocks, the forearm turns the fist over, then the arm whips
+// out straight across in a wide flat arc, the fist turning into the hit, and folds again on the follow-through.
 const hay={keys:[[0,{}],
-  [1.25,{by:0.42,bz:-0.05,dip:0.06,Rz:1.15,Ry:0.8,Rx:0.15,Lz:-0.25,Lx:-0.35,llx:-0.2,lrx:0.14,hy:0.12,eye:1},'io'],
-  [1.7,{by:0.47,bz:-0.06,dip:0.07,Rz:1.18,Ry:0.92,Rx:0.15,Lz:-0.25,Lx:-0.38,llx:-0.2,lrx:0.14,hy:0.14,eye:1},'io'],
-  [2.02,{by:-0.48,bz:0.06,dip:0.09,Rz:1.25,Ry:-1.05,Rx:0,Lz:-0.2,Lx:0.35,llx:-0.2,lrx:0.14,hy:-0.15,eye:0.9},'in'],
-  [2.35,{by:-0.62,bz:0.07,dip:0.1,Rz:1.05,Ry:-1.75,Lz:-0.2,Lx:0.35,llx:-0.2,lrx:0.14,hy:-0.2,eye:0.5},'out'],
-  [2.95,{by:-0.58,bz:0.06,dip:0.1,Rz:0.95,Ry:-1.7,Lz:-0.2,Lx:0.3,llx:-0.2,lrx:0.14,hy:-0.18,eye:0.3},'io'],
-  [4.1,{},'io']],
-  ev:[[0,'cap:Wind-up: the eyes brighten and the fist pulls back, wide'],[1.75,'cap!:SWING!'],[2.02,'shake:0.05'],
-      [2.4,'cap:Follow-through: it is wide open now'],[3.3,'cap:Back to rest'],[4.1,'cap:']]};
-const slamK=[[0,{}],
-  [1.45,{Rx:-3.15,Rz:0.12,bx:-0.16,dip:-0.03,by:0.12,Lz:-0.35,Lx:-0.2,hx:-0.15,llx:-0.12,lrx:0.1,eye:1},'io'],
-  [1.9,{Rx:-3.3,Rz:0.12,bx:-0.2,dip:-0.04,by:0.14,Lz:-0.38,Lx:-0.22,hx:-0.18,llx:-0.12,lrx:0.1,eye:1},'io'],
-  [2.16,{Rx:-0.95,Rz:0.05,bx:0.45,dip:0.26,Lz:-0.5,Lx:-0.4,hx:0.25,llx:-0.26,lrx:0.2,eye:1,solve:-0.06},'in']];
+  [1.25,{by:0.45,bz:-0.05,dip:0.07,Rz:1.2,Ry:0.95,Rx:0.1,Re:-1.25,Rt:1.1,Lz:-0.25,Lx:-0.35,Le:-0.3,llx:-0.2,lrx:0.14,lk:0.1,rk:0.05,hy:0.14,eye:1},'io'],
+  [1.7,{by:0.5,bz:-0.06,dip:0.08,Rz:1.22,Ry:1.05,Rx:0.1,Re:-1.35,Rt:1.2,Lz:-0.25,Lx:-0.38,Le:-0.3,llx:-0.2,lrx:0.14,lk:0.1,rk:0.05,hy:0.16,eye:1},'io'],
+  [1.92,{by:0.05,bz:0.0,dip:0.09,Rz:1.32,Ry:0.05,Rx:-0.05,Re:-0.7,Rt:0.2,Lz:-0.22,Lx:0.05,Le:-0.3,llx:-0.2,lrx:0.14,lk:0.12,rk:0.05,hy:0,eye:1},'in'],
+  [2.08,{by:-0.5,bz:0.06,dip:0.1,Rz:1.28,Ry:-1.0,Rx:-0.05,Re:-0.08,Rt:-0.7,Lz:-0.2,Lx:0.35,Le:-0.3,llx:-0.2,lrx:0.14,lk:0.12,rk:0.05,hy:-0.15,eye:0.9},'lin'],
+  [2.4,{by:-0.66,bz:0.07,dip:0.1,Rz:1.0,Ry:-1.75,Re:-0.75,Rt:-1.0,Lz:-0.2,Lx:0.35,Le:-0.3,llx:-0.2,lrx:0.14,lk:0.12,rk:0.05,hy:-0.2,eye:0.5},'out'],
+  [3.0,{by:-0.6,bz:0.06,dip:0.1,Rz:0.92,Ry:-1.7,Re:-0.8,Rt:-0.9,Lz:-0.2,Lx:0.3,Le:-0.3,llx:-0.2,lrx:0.14,lk:0.1,rk:0.05,hy:-0.18,eye:0.3},'io'],
+  [4.2,{},'io']],
+  ev:[[0,'cap:Wind-up: eyes brighten, the elbow cocks back, the fist turns over'],[1.75,'cap!:SLAP!'],[2.08,'shake:0.05'],
+      [2.45,'cap:Follow-through: it is wide open now'],[3.4,'cap:Back to rest'],[4.2,'cap:']]};
+// Two-fist slam (owner, Dec 9): both fists rise together over the head, then hammer the floor in front. It never sticks.
+const slamUp={Rx:-2.85,Lx:-2.85,Rz:0.5,Lz:-0.5,Re:-0.75,Le:-0.75,Rt:0.5,Lt:-0.5,bx:-0.2,dip:-0.03,hx:-0.22,llx:-0.12,lrx:0.1,lk:0.05,rk:0.05,eye:1};
+const slamHit={Rx:-0.55,Lx:-0.55,Rz:0.3,Lz:-0.3,Re:-0.2,Le:-0.2,Rt:0.35,Lt:-0.35,bx:0.42,dip:0.2,hx:0.25,llx:-0.3,lrx:-0.3,lk:0.45,rk:0.45,eye:1,solve:-0.04};
 const MOVES={
   idle:{loop:true,fn:t=>{const s=Math.sin(t*2*Math.PI/3.4),c=Math.sin(t*2*Math.PI/3.4+1.2);
-    return full({dip:0.018*s,bx:0.02*s,Lz:-0.04-0.03*s,Rz:0.04+0.03*s,Lx:0.03*c,Rx:-0.03*c,hx:0.03*c,hy:0.04*Math.sin(t*0.7),eye:0.15+0.12*(s+1)/2});},
+    return full({dip:0.018*s,bx:0.02*s,Lz:-0.04-0.03*s,Rz:0.04+0.03*s,Lx:0.03*c,Rx:-0.03*c,Le:-0.12-0.03*c,Re:-0.12+0.03*c,lk:0.03,rk:0.03,hx:0.03*c,hy:0.04*Math.sin(t*0.7),eye:0.15+0.12*(s+1)/2});},
     cap:'Idle: slow breathing, embers pulse'},
-  walk:{loop:true,fn:t=>{const T=1.9,s=Math.sin(t*2*Math.PI/T);
-    return full({llx:-0.3*s,lrx:0.3*s,dip:0.07*s*s,bz:0.07*s,by:0.06*s,Lx:0.24*s,Rx:-0.24*s,Lz:-0.08,Rz:0.08,hy:-0.04*s,eye:0.2});},
-    step:1.9/2, cap:'Heavy walk: every step shakes the floor'},
+  // heavy walk (owner, Dec 9: "no knee at all"): the knee bends as the foot lifts and swings forward, the leg
+  // straightens and plants with a thud, the body drops onto it and sways over the standing leg.
+  walk:{loop:true,fn:t=>{const T=2.0,ph=t*2*Math.PI/T;
+    const leg=f=>{const s=Math.sin(f),c=Math.cos(f);
+      return {hip:-0.34*s, knee:0.06+0.75*Math.max(0,c)**1.6*(s<0.6?1:Math.max(0,1-(s-0.6)*3))};};
+    const L=leg(ph),Rg=leg(ph+Math.PI), s=Math.sin(ph);
+    const land=Math.max(0,Math.cos(2*ph-Math.PI-0.3))**6; // a short sink right after each foot lands
+    return full({llx:L.hip,lrx:Rg.hip,lk:L.knee,rk:Rg.knee,
+      dip:0.84*(1-Math.cos(0.34*s))+0.035*land, bz:0.075*Math.sin(ph+Math.PI/2), by:0.07*s, bx:0.05,
+      Lx:0.26*s,Rx:-0.26*s,Le:-0.3-0.18*Math.max(0,-s),Re:-0.3-0.18*Math.max(0,s),Lz:-0.08,Rz:0.08,hy:-0.05*s,eye:0.2});},
+    step:1.0, stepOff:0.5, cap:'Heavy walk: knees bend, every step shakes the floor'},
   hayR:hay,
   hayL:{keys:hay.keys.map(([t,p,e])=>[t,mirror(full(p)),e]),ev:hay.ev},
-  slam:{keys:[...slamK,[2.7,{...slamK[3][1]},'lin'],[3.9,{},'io']],
-    ev:[[0,'cap:Wind-up: the fist rises high, eyes blaze'],[2.0,'cap!:SLAM! Jump the ring!'],[2.16,'impact'],[2.75,'puff'],[3.3,'cap:'],[3.9,'cap:']]},
-  stuck:{keys:[...slamK.slice(0,3),[2.16,{...slamK[3][1],solve:-0.24},'in'],[5.1,{...slamK[3][1],solve:-0.24,eye:0.35},'lin'],
-      [5.45,{Rx:-1.6,Rz:0.1,bx:0.08,dip:0.08,Lz:-0.4,Lx:-0.2,hx:-0.1,llx:-0.2,lrx:0.15,eye:0.6},'out'],[6.5,{},'io']],
-    ev:[[0,'cap:Wind-up: the fist rises high, eyes blaze'],[2.0,'cap!:SLAM! Jump the ring!'],[2.16,'impact'],
-      [2.6,'cap!:STUCK! Hit it now'],[5.05,'puff'],[5.1,'cap:It rips its fist free'],[6.5,'cap:']],
-    extra:(t,p)=>{ if(t<2.4||t>5.1) return; const k=Math.min(1,(t-2.4)/0.4)*Math.min(1,(5.1-t)/0.2);
-      p.by+=0.06*Math.sin(t*10)*k; p.bz+=0.035*Math.sin(t*7.3)*k; p.bx+=0.03*Math.sin(t*5.1)*k; p.dip+=0.02*Math.abs(Math.sin(t*5.1))*k;
-      p.Lz+=0.12*Math.sin(t*4.4)*k; p.Ry+=0.05*Math.sin(t*10)*k; p.eye=0.25+0.2*Math.abs(Math.sin(t*13))*k; },
-    tick:{from:2.7,to:5.0,every:0.75,what:'puff'}}
+  slam:{keys:[[0,{}],[1.5,slamUp,'io'],[1.95,{...slamUp,Rx:-3.0,Lx:-3.0,bx:-0.24,hx:-0.26},'io'],[2.2,slamHit,'in'],
+      [2.55,{...slamHit},'lin'],[3.2,{Rx:-0.7,Lx:-0.7,Rz:0.25,Lz:-0.25,Re:-0.5,Le:-0.5,bx:0.25,dip:0.12,llx:-0.15,lrx:-0.15,lk:0.2,rk:0.2,eye:0.5},'out'],[4.2,{},'io']],
+    ev:[[0,'cap:Wind-up: both fists rise high together, eyes blaze'],[2.0,'cap!:SLAM! Jump the ring!'],[2.2,'impact'],[2.6,'puff'],[3.2,'cap:It straightens up again'],[4.2,'cap:']]}
 };
 
 // ---------------------------------------------------------------- effects: ring, glow patch, stones, dust, shake
@@ -204,7 +213,8 @@ function dust(P,size){ const m=new THREE.Mesh(new THREE.RingGeometry(0.55,1,40),
   m.rotation.x=-Math.PI/2; m.position.set(P.x,0.02,P.z); add(m,0.7,(f,k)=>{const s=0.3+k*size; m.scale.set(s,s,1); m.material.opacity=0.45*(1-k);}); }
 let shakeT=0, shakeA=0;
 const shake=a=>{ if(!calm){shakeA=Math.max(shakeA,a); shakeT=0.45;} };
-function fistPoint(){ const w=G.armR.localToWorld(G.fist.clone()); w.y=0; return w; }
+function fistPoint(){ const w=G.foreR.localToWorld(G.fist.clone()); // the slam lands between both fists
+  if(mv===MOVES.slam) w.add(G.foreL.localToWorld(G.fistL.clone())).multiplyScalar(0.5); w.y=0; return w; }
 
 // ---------------------------------------------------------------- playing a move
 let mv=null, mt=0, last=full({}), from=null, fired=0, speed=1, stepN=0, tickN=0;
@@ -229,7 +239,7 @@ function fire_(what){
   if(what.startsWith('cap:')) return say(what.slice(4));
   if(what.startsWith('shake:')) return shake(+what.slice(6));
   const P=fistPoint();
-  if(what==='impact'){ ring(P); patch(P,mv===MOVES.stuck?3.6:1.6); stones(P,16,1); dust(P,3.5); shake(0.16); }
+  if(what==='impact'){ ring(P); patch(P,1.6); stones(P,18,1); dust(P,3.5); shake(0.18); }
   if(what==='puff'){ stones(P,6,0.55); dust(P,1.6); shake(0.04); }
 }
 function step(dt){
@@ -237,7 +247,7 @@ function step(dt){
   let p;
   if(mv){ mt+=dt*speed; const m=mv;
     if(m.ev) while(fired<m.ev.length&&mt>=m.ev[fired][0]) fire_(m.ev[fired++][1]);
-    if(m.step){ const n=Math.floor(mt/m.step+0.25); if(n>stepN){ stepN=n; const leg=(n%2)?G.legL:G.legR, w=leg.getWorldPosition(new THREE.Vector3());
+    if(m.step){ const n=Math.floor(mt/m.step+(m.stepOff||0)); if(n>stepN){ stepN=n; const leg=(n%2)?G.legL:G.legR, w=leg.getWorldPosition(new THREE.Vector3());
       dust(new THREE.Vector3(w.x,0,w.z+0.4),1.3); shake(0.035);} }
     if(m.tick&&mt>m.tick.from&&mt<m.tick.to){ const n=Math.floor((mt-m.tick.from)/m.tick.every); if(n>=tickN){tickN=n+1; fire_(m.tick.what);} }
     p=sample(m,mt);
@@ -247,7 +257,7 @@ function step(dt){
 }
 // the slam keys say "solve": push the whole golem down until the fist's lowest point is that far under the floor
 function solveKeys(){ for(const m of Object.values(MOVES)) if(m.keys) for(const k of m.keys){ k.full=full(k[1]); delete k.full.solve;
-  if(k[1].solve!==undefined){ pose(k.full); G.hips.updateWorldMatrix(true,true); const lo=new THREE.Box3().setFromObject(G.armR,true).min.y;
+  if(k[1].solve!==undefined){ pose(k.full); G.hips.updateWorldMatrix(true,true); const lo=Math.min(new THREE.Box3().setFromObject(G.foreR,true).min.y,new THREE.Box3().setFromObject(G.foreL,true).min.y);
     k.full.dip+=lo-k[1].solve; } }
   pose(full({})); }
 
@@ -261,17 +271,19 @@ function onModel(g){
   m.position.y-=box.min.y; m.position.x-=(box.min.x+box.max.x)/2; m.position.z-=(box.min.z+box.max.z)/2;
   m.updateMatrixWorld(true);
   const N=n=>m.getObjectByName(n);
-  const parts={body:N('body'),head:N('g_head'),armL:N('g_arm_l'),armR:N('g_arm_r'),legL:N('g_leg_l'),legR:N('g_leg_r')};
+  const parts={body:N('body'),head:N('g_head'),armL:N('g_arm_l'),armR:N('g_arm_r'),foreL:N('g_fore_l'),foreR:N('g_fore_r'),
+    legL:N('g_leg_l'),legR:N('g_leg_r'),shinL:N('g_shin_l'),shinR:N('g_shin_r')};
   if(Object.values(parts).every(Boolean)){
     const hw=parts.legL.getWorldPosition(new THREE.Vector3()), hips=new THREE.Group();
     hips.position.copy(m.worldToLocal(new THREE.Vector3(0,hw.y,0))); m.add(hips); hips.updateMatrixWorld(true);
     hips.attach(parts.body); for(const k of ['head','armL','armR']) parts.body.attach(parts[k]);
     const eyeLight=new THREE.PointLight(0xff8a2a,0,3,2); eyeLight.position.set(0,0.26,0.75); parts.head.add(eyeLight);
     G={...parts,hips,hipY:hips.position.y,eyeLight,rest:new Map()};
-    for(const k of ['head','armL','armR','legL','legR']) G.rest.set(parts[k],parts[k].quaternion.clone());
+    for(const k of ['head','armL','armR','foreL','foreR','legL','legR','shinL','shinR']) G.rest.set(parts[k],parts[k].quaternion.clone());
     solveKeys(); m.updateMatrixWorld(true);
-    const ab=new THREE.Box3().setFromObject(parts.armR,true), ac=ab.getCenter(new THREE.Vector3());
-    G.fist=parts.armR.worldToLocal(new THREE.Vector3(ac.x,ab.min.y+0.35,ac.z)); // where the fist sits on the arm
+    const fp=n=>{ const ab=new THREE.Box3().setFromObject(n,true), ac=ab.getCenter(new THREE.Vector3());
+      return n.worldToLocal(new THREE.Vector3(ac.x,ab.min.y+0.35,ac.z)); }; // where the fist sits on the forearm
+    G.fist=fp(parts.foreR); G.fistL=fp(parts.foreL);
   } else { document.getElementById('moves').hidden=true; console.error('golem parts missing'); }
   target.set(0,size.y*0.5,0); dist=Math.max(size.x,size.y)*2.1;
   look('three'); load.remove();
