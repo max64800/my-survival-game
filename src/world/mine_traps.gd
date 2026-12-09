@@ -1482,12 +1482,12 @@ func _fire_spikes(id: int, auth: GameAuthority, opener := 0) -> void:
 		db._break(k)
 	print("MINE: the vault's spikes slam up (%d floor%s)" % [ids.size(), "" if ids.size() == 1 else "s"])
 	await db.get_tree().create_timer(0.12).timeout
-	for pid in auth.players:
 	var on_any := func(p: Vector3) -> bool:
 		for k in ids:
 			if on_spike_floor(db.things[k], p):
 				return true
 		return false
+	for pid in auth.players:
 		var node: Node3D = auth.players[pid].node
 		# (A lone floor also stabs its opener, wherever they reach from; a hallway of them only stabs who stands on
 		# them: F1217, owner Dec 8: "I get poisoned even though I'm not standing on spikes".)

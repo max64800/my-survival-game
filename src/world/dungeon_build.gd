@@ -2178,6 +2178,12 @@ static func deadly_space(d: Dictionary, p: Vector3) -> String:
 	return ""
 
 
+## F1222 (owner, Dec 8: "I fell through the spike trap and was left with 1 HP"; owner's pick: falling in always kills):
+## how far above a deadly pit's bottom you still count as down among its spikes (was 1.2 m: landing on top of the spikes
+## missed it and only the fall hurt). The shallowest deadly pit is 3 m deep, so walking its edge never counts.
+const PIT_KILL_UP := 1.9
+
+
 # ================================================================== the recipe stand's scroll
 
 ## Everyone: the recipe stand shows its scroll while the page is in it. Owner, Nov 20 (3rd play): taking it, the
@@ -2187,12 +2193,6 @@ static func show_scroll(body: Node3D, inv: Inventory) -> void:
 	var scroll := body.find_child("Scroll", true, false) as Node3D
 	if scroll == null:
 		return
-## F1222 (owner, Dec 8: "I fell through the spike trap and was left with 1 HP"; owner's pick: falling in always kills):
-## how far above a deadly pit's bottom you still count as down among its spikes (was 1.2 m: landing on top of the spikes
-## missed it and only the fall hurt). The shallowest deadly pit is 3 m deep, so walking its edge never counts.
-const PIT_KILL_UP := 1.9
-
-
 	var has := false
 	for sl in inv.slots:
 		if not sl.is_empty() and Items.kind(String(sl.id)) == "page":
