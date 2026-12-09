@@ -100,33 +100,25 @@ def build_arm():
 	# upper arm and shoulder
 	lows["elbow"] = sk.stone("arm_elbow", 72, (0.46, 0.50, 0.34), (-1.12, 0.04, 1.18), cracks=1, round_=0.5,
 	                         rot=(0, -10, 0))
-	lows["shoulder"] = sk.stone("arm_shoulder", 73, (0.80, 0.76, 0.80), (-0.84, 0.02, 1.46), cracks=1, round_=0.9,
-	                             env=((-0.84, 0.02, 1.45), (0.38, 0.36, 0.40), 0.0, 1.0))
-	# shoulder armour (owner, Dec 9, round 6: "the shoulder should LOOK like an armour", not armour put on a blob):
-	# the shoulder itself is a big carved-stone pauldron, a squared-off dome with two overlapping plate bands
-	# hanging below it on the outside, front and back (each band a little wider than the one above, like
-	# roof tiles), a thick raised lip on the lowest band, and iron rivets round the edges. The round stone
-	# underneath is only a small hidden core now.
-	for nm, seed, t0, t1, grow, rim in (("arm_sh_cap", 81, 0.0, 44.0, 0.0, 0.0),
-	                                    ("arm_sh_band1", 82, 38.0, 66.0, 0.035, 0.0),
-	                                    ("arm_sh_band2", 83, 60.0, 90.0, 0.07, 0.05)):
-		lows[nm] = sk.stone(nm, seed, (0.4, 0.4, 0.3), (-0.90, 0.02, 1.58), cracks=1, chips=0.4,
-		                    build=pauldron_shell(t0, t1, grow, rim), dents=40)
+	# shoulder (owner, Dec 9, round 7, with a drawing: "replace the shoulder WITH the armour, don't attach it on top"):
+	# no round shoulder stone any more. The whole shoulder is ONE solid stone pauldron block: flat underneath, flat
+	# against the body, a big rounded corner over the top and outside, like a quarter of a squared-off ball. The
+	# upper arm hangs out from under its flat bottom. A thick iron rim with rivets runs round the lower edge.
+	lows["shoulder"] = sk.stone("arm_shoulder", 73, (0.4, 0.4, 0.3), (-0.60, 0.02, 1.30), cracks=2, chips=0.8,
+	                            build=pauldron_block(Vector((0.84, 0.52, 0.68)), 0.0, 0.0, 2.8, True), dents=30)
+	lows["sh_rim"] = sk.stone("arm_sh_rim", 74, (0.4, 0.4, 0.3), (-0.60, 0.02, 1.30), cracks=0, chips=0.3,
+	                          pal=sk.IRON, build=pauldron_block(Vector((0.89, 0.57, 0.68)), 0.03, 0.15, 2.8, False),
+	                          dents=40)
 	return list(lows.values())
 
 
-def pauldron_shell(T0, T1, GROW, RIM):
-	"""One plate of the left shoulder pauldron (build units): a band of a squared-off dome (superellipsoid,
-	boxy but rounded) between angles T0..T1 from its slanted axis, so it reaches low on the outside and stays
-	above the shoulder on the body side. GROW pushes lower bands outward so they overlap like tiles."""
-	C = Vector((-0.88, 0.02, 1.55))
-	R = Vector((0.47, 0.45, 0.43)) * (1.0 + GROW)
-	THICK, RIM_W, NEXP = 0.10, 10.0, 3.6
-	axis = Vector((-math.sin(math.radians(32)), 0.0, math.cos(math.radians(32))))  # leans out over the arm
-	e1 = Vector((0.0, 1.0, 0.0)).cross(axis).normalized()
-	e2 = axis.cross(e1).normalized()
-	NP = 32
-	NT = max(3, int((T1 - T0) / 6.0))
+def pauldron_block(R, IN, TOP, NEXP, BODY):
+	"""A closed quarter of a squared-off ball (build units), centred on the shoulder's inner-bottom corner C:
+	everything on the body side of C (x > C.x + IN) and below C (z < C.z - IN) is pressed flat. TOP > 0 also cuts
+	it off at C.z + TOP, which makes the thick rim band round the bottom edge (IN pushes the rim's flat faces 3 cm
+	past the block's, so no two faces lie in the same place). The rim gets rivets round its outside."""
+	C = Vector((-0.60, 0.02, 1.30))
+	NU, NV = 56, 28
 
 	def surf(d):
 		k = (abs(d.x / R.x) ** NEXP + abs(d.y / R.y) ** NEXP + abs(d.z / R.z) ** NEXP) ** (1.0 / NEXP)
@@ -134,38 +126,32 @@ def pauldron_shell(T0, T1, GROW, RIM):
 
 	def build(rnd):
 		bm = bmesh.new()
-		outer, inner, rimpts = [], [], []
-		for i in range(NT + 1):
-			deg = T0 + (T1 - T0) * i / NT
-			th = math.radians(max(deg, 4.0))
-			ro, ri = [], []
-			for j in range(NP):
-				ph = 2 * math.pi * j / NP
-				d = (axis * math.cos(th) + (e1 * math.cos(ph) + e2 * math.sin(ph)) * math.sin(th)).normalized()
-				r = surf(d) * (1.0 + rnd.uniform(-0.008, 0.008))
-				lip = RIM if deg > T1 - RIM_W else 0.0  # the thick raised lip
-				ro.append(bm.verts.new(C + d * (r + lip)))
-				ri.append(bm.verts.new(C + d * (r - THICK)))
-				if i == NT - 1 and j % 3 == 0 and RIM:
-					rimpts.append((C + d * (r + lip), d))
-			outer.append(ro)
-			inner.append(ri)
-		for j in range(NP):
-			k = (j + 1) % NP
-			if T0 <= 0.0:  # the cap closes over the top
-				po = bm.verts.new(C + axis * surf(axis)) if j == 0 else po
-				pi = bm.verts.new(C + axis * (surf(axis) - THICK)) if j == 0 else pi
-				bm.faces.new((po, outer[0][j], outer[0][k]))
-				bm.faces.new((pi, inner[0][k], inner[0][j]))
-			else:  # top edge of a band
-				bm.faces.new((outer[0][k], inner[0][k], inner[0][j], outer[0][j]))
-			for i in range(NT):
-				bm.faces.new((outer[i][j], outer[i + 1][j], outer[i + 1][k], outer[i][k]))
-				bm.faces.new((inner[i][k], inner[i + 1][k], inner[i + 1][j], inner[i][j]))
-			bm.faces.new((outer[NT][j], inner[NT][j], inner[NT][k], outer[NT][k]))  # the open lower edge
+		rows, rivets = [], []
+		for i in range(NV + 1):
+			t = math.pi * i / NV
+			row = []
+			for j in range(NU):
+				ph = 2 * math.pi * j / NU
+				d = Vector((math.sin(t) * math.cos(ph), math.sin(t) * math.sin(ph), math.cos(t)))
+				r = surf(d) * (1.0 + (rnd.uniform(-0.012, 0.012) if BODY else 0.0))
+				P = C + d * r
+				P.x = min(P.x, C.x + IN)
+				P.z = max(P.z, C.z - IN)
+				if TOP:
+					P.z = min(P.z, C.z + TOP)
+					if not BODY and i == NV // 2 + 1 and j % 3 == 0 and P.x < C.x - 0.12:
+						rivets.append((Vector((P.x, P.y, C.z + TOP * 0.45)), Vector((d.x, d.y, 0)).normalized()))
+				row.append(bm.verts.new(P))
+			rows.append(row)
+		for i in range(NV):
+			for j in range(NU):
+				k = (j + 1) % NU
+				bm.faces.new((rows[i][j], rows[i + 1][j], rows[i + 1][k], rows[i][k]))
+		bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.004)
+		bmesh.ops.dissolve_degenerate(bm, edges=bm.edges[:], dist=0.004)
 		bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-		for P, d in rimpts:  # iron rivets round the edge
-			sk._rivet(bm, P - d * 0.006, d, 0.035)
+		for P, n in rivets:
+			sk._rivet(bm, P + n * 0.005, n, 0.04)
 		return bm
 	return build
 
