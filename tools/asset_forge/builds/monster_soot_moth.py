@@ -252,29 +252,15 @@ def build_body(fur, rust, ember, eye, claw_m):
 			ck.limb(f"spur{sx}", ck.bezier(a, a + dk * 0.05 + Vector((0, 0.015, 0)), a + dk * 0.065 + Vector((0, 0.065, 0.02)), n=7),
 				0.014, 0.0012, claw_m, sides=6, subsurf=0)
 			ck.blob(tuple(foot), (0.02, 0.02, 0.018), claw_m, seed=95 + sx, subsurf=1, jitter=0.06, detail=1)  # the wrist
-			# Two fangs (owner, Dec 9 round 3), one each side of the hand, pointing forward past the claws: bone-pale so
-			# you see them coming. They start inside the wrist cap and splay out, then hook back in at the tips.
-			dw = (foot - knee).normalized()
-			sw = dw.cross(Vector((0, 0, 1))).normalized()
-			for f, fs in enumerate((-1, 1)):
-				base = foot - dw * 0.006 + sw * fs * 0.01
-				curve = ck.bezier(base, base + dw * 0.05 + sw * fs * 0.03, base + dw * 0.095 + sw * fs * 0.006 + Vector((0, 0, 0.012)), n=9)
-				ck.limb(f"fang{sx}{f}", curve, 0.0125, 0.0012, fang_m, sides=7, subsurf=0)
 		d = (foot - knee).normalized()
 		with ck.part(f"talon_{side}", tuple(foot), parent=f"grab_{side}"):
-			across_v = d.cross(Vector((0, 0, 1))).normalized()
-			for k, (spread, size) in enumerate(((-0.7, 0.85), (0.0, 1.0), (0.7, 0.85), (0.0, 0.5))):
-				# three long sickle claws curled in while it flies, and a short thumb hook behind them
-				back = k == 3
-				dd = -d if back else d
-				a = foot + dd * 0.01
-				b = a + (dd + across_v * spread * 0.5) * 0.06 * size
-				c = b + Vector((0, 0, -0.06 * size)) - dd * 0.022 * size
-				curve = ck.bezier(a, b, c, n=8)
-				ck.limb(f"talon{sx}{k}", curve, 0.012 * (0.8 + 0.2 * size), 0.0012, claw_m, sides=6, subsurf=0)
-				if not back:  # the ember tip: a glowing sheath over the last third of the claw (a bit wider, so no shimmer)
-					tip = curve[-4:]
-					ck.limb(f"embertip{sx}{k}", tip, 0.0062 * size, 0.0016, ember, sides=6, subsurf=0)
+			# Only the two pale fangs (owner, Dec 9 round 4: no fingers, "just leave those white ones"), one each side
+			# of the hand, splaying out past the wrist and hooking back in. They open and grow in the dive (talon_*).
+			sw = d.cross(Vector((0, 0, 1))).normalized()
+			for f, fs in enumerate((-1, 1)):
+				base = foot - d * 0.006 + sw * fs * 0.01
+				curve = ck.bezier(base, base + d * 0.05 + sw * fs * 0.03, base + d * 0.095 + sw * fs * 0.006 + Vector((0, 0, 0.012)), n=9)
+				ck.limb(f"fang{sx}{f}", curve, 0.0125, 0.0012, fang_m, sides=7, subsurf=0)
 
 
 	# The four back legs (owner, Dec 9 round 3: "the same on the back legs"): the same dark armour, spikes, knee spur and
@@ -298,11 +284,13 @@ def build_body(fur, rust, ember, eye, claw_m):
 			ck.limb(f"bspur{sx}{j}", ck.bezier(a, a + dk * 0.035 + Vector((0, 0.01, 0)), a + dk * 0.045 + Vector((0, 0.045, 0.014)), n=6),
 				0.01, 0.001, claw_m, sides=6, subsurf=0)
 			ck.blob(tuple(foot), (0.016, 0.016, 0.014), claw_m, seed=80 + j * 3 + sx, subsurf=1, jitter=0.06, detail=1)
-			for k, spread in enumerate((-0.04, 0.04)):  # two sickle claws, ember-tipped
-				a = foot + Vector((sx * spread * 0.2, 0.006, -0.004))
-				curve = ck.bezier(a, a + Vector((sx * spread, 0.035, -0.03)), a + Vector((sx * spread * 0.6, 0.012, -0.07)), n=7)
-				ck.limb(f"footclaw{sx}{j}{k}", curve, 0.0095, 0.0012, claw_m, sides=6, subsurf=0)
-				ck.limb(f"bember{sx}{j}{k}", curve[-3:], 0.0052, 0.0015, ember, sides=6, subsurf=0)
+			# two small pale fangs at each foot, like the front ones (owner, Dec 9 round 4)
+			dw = (foot - knee).normalized()
+			sw = dw.cross(Vector((0, 0, 1))).normalized()
+			for k, fs in enumerate((-1, 1)):
+				base = foot - dw * 0.004 + sw * fs * 0.008
+				curve = ck.bezier(base, base + dw * 0.035 + sw * fs * 0.02, base + dw * 0.065 + sw * fs * 0.004 + Vector((0, 0, -0.008)), n=8)
+				ck.limb(f"footfang{sx}{j}{k}", curve, 0.0095, 0.001, fang_m, sides=7, subsurf=0)
 
 
 # ---------------------------------------------------------------- wings
