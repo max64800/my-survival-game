@@ -5,10 +5,12 @@ extends Node
 ## menu: "Reset" brings every creature back at full health (and clears the stone bodies of dead ones),
 ## "Fight back" lets them fight you for real, "Heal me" refills you.
 ## Dev builds only (DevMenu.enabled()): the start-menu button never shows in the game players get.
+## F1306 (owner, Dec 9): the menu's right half summons ONE creature of any kind to fight you one-on-one (the grid is
+## cleared first; "Back to the grid" brings everyone back), and a gear picker puts any weapon, shield or armour on you.
 
 const ORIGIN := Vector3(0.0, 400.0, 0.0)  ## the middle of the floor
-const SIZE := Vector2(64.0, 44.0)         ## floor width (x) and depth (z)
-const COLUMNS := 5
+const SIZE := Vector2(72.0, 100.0)        ## floor width (x) and depth (z) (F1306: bigger, 48 creatures no longer fit on 64 x 44)
+const COLUMNS := 8
 const SPACING := 7.0
 const ARENA_PACK := 900000                ## the pack number all arena creatures share (no cave room has it)
 
@@ -23,6 +25,26 @@ var _hp_slider: HSlider
 var _hp_lock: CheckButton
 var _hp_label: Label
 var _god_button: Button
+var _solo := ""      ## F1306: the kind summoned to fight one-on-one ("" = the grid of standing creatures)
+var _enemy_list: ItemList
+var _summon_label: Label
+var _weapon_type: OptionButton
+var _weapon_tier: OptionButton
+var _shield_pick: OptionButton
+var _armour_pick: OptionButton
+
+## F1306 gear picker. Weapons in hotbar order (keys 2-7), every one made in each tier.
+const WEAPON_TYPES := [["Sword", "sword"], ["Mace", "mace"], ["Spear", "spear"], ["Crossbow", "crossbow"],
+	["Great axe", "axe_2h"], ["Great maul", "mace_2h"]]
+const TIERS := [["Stone", "stone"], ["Copper", "copper"], ["Bronze", "bronze"], ["Silver", "silver"]]
+const SHIELDS := [["No shield", ""], ["Wooden", "shield_stone"], ["Shell", "shield_shell"], ["Copper", "shield_copper"],
+	["Bronze", "shield_bronze"], ["Silver", "shield_silver"]]
+const ARMOURS := [["No armour", {}],
+	["Leather", {head = "cap_leather", chest = "tunic_leather", legs = "trousers_leather", feet = "boots_leather"}],
+	["Shell", {head = "helm_shell", chest = "plate_shell", legs = "greaves_shell", feet = "boots_shell"}],
+	["Copper", {head = "helm_copper", chest = "mail_copper", legs = "greaves_copper", feet = "boots_copper"}],
+	["Bronze", {head = "helm_bronze", chest = "mail_bronze", legs = "greaves_bronze", feet = "boots_bronze"}]]
+const SOLO_SPOT := Vector3(0.0, 0.0, -2.0)  ## where a summoned creature appears (the dwarf is put 10 m in front of it)
 
 
 ## Where each creature kind stands: a grid, nearest the player first, in the order of Monsters.LIST.
@@ -79,6 +101,18 @@ func _run() -> void:
 	_main.hud.show_toast("Monster Arena: F10 = menu · F11 = reset everyone.", 6.0)
 	print("MONSTER_ARENA ready: %d creatures" % _uids.size())
 	for arg in OS.get_cmdline_user_args():  # robots: wait, check nobody walked off, kill one, reset, one picture, quit
+		if arg.begins_with("summonall="):  # F1306: summon every kind in turn, check it shows up and comes for you
+			await _summon_all_check(arg.trim_prefix("summonall="))
+			get_tree().quit()
+			return
+		if arg == "monstericons":  # F1312: a picture of every creature for the menu's cards
+			await _make_icons()
+			get_tree().quit()
+			return
+		if arg.begins_with("golemshots="):  # F1308/F1311: side pictures of the Forge Golem's slam and his death
+			await _golem_shots(arg.trim_prefix("golemshots="))
+			get_tree().quit()
+			return
 		if arg.begins_with("dwarfails="):  # F1279/F1294: close-ups of our own dwarf chilled, frozen and burning
 			await _dwarf_ailment_shots(arg.trim_prefix("dwarfails="))
 			get_tree().quit()
@@ -122,6 +156,49 @@ func _run() -> void:
 			get_tree().quit()
 
 
+## Robots (F1306): every kind is summoned in turn (healed each time) and watched for 3 s: it must be there, on the floor,
+## and fighting (it came closer, or it hurt/swung at us). Then pictures of two bosses in gear picked from the menu.
+func _summon_all_check(dir: String) -> void:
+	var bad := 0
+	for kind in Monsters.LIST:
+		var m := summon(kind)
+		if m == null:
+			print("SUMMON_ALL ", kind, ": NOT MADE")
+			bad += 1
+			continue
+		var d0: float = m.global_position.distance_to(_main.dwarf.global_position)
+		await get_tree().create_timer(3.0).timeout
+		if not is_instance_valid(m) or not _mgr.monsters.has(_uids.get(kind, -1)):
+			print("SUMMON_ALL ", kind, ": GONE")
+			bad += 1
+			continue
+		var d1: float = m.global_position.distance_to(_main.dwarf.global_position)
+		var fell := m.global_position.y < ORIGIN.y - 1.0
+		var ok := not m.dummy and not fell and (d1 < d0 - 0.5 or m.state != Monster.State.IDLE)
+		bad += 0 if ok else 1
+		print("SUMMON_ALL %s: %s (%.1f m -> %.1f m, state %s%s)" % [kind, "ok" if ok else "STILL", d0, d1,
+			Monster.State.keys()[m.state], ", FELL" if fell else ""])
+	print("SUMMON_ALL done: %d of %d not fighting" % [bad, Monsters.LIST.size()])
+	_weapon_tier.select(3)
+	_weapon_type.select(4)
+	_gear_changed("weapon")
+	_shield_pick.select(0)
+	_gear_changed("shield")
+	_armour_pick.select(4)
+	_gear_changed("armour")
+	var inv: Inventory = _main.authority.get_player(_main.authority.local_peer_id()).inventory
+	print("SUMMON_ALL gear: weapon %s, shield '%s', chest %s" % [inv.equipped("weapon"), inv.equipped("shield"), inv.equipped("chest")])
+	for kind in ["iron_king", "forge_golem"]:
+		summon(kind)
+		await get_tree().create_timer(2.5).timeout
+		await RenderingServer.frame_post_draw
+		print("SUMMON_ALL shot ", _main.take_screenshot(dir.path_join("summon_%s.png" % kind)))
+	_panel.visible = true
+	await get_tree().create_timer(0.3).timeout
+	await RenderingServer.frame_post_draw
+	print("SUMMON_ALL shot ", _main.take_screenshot(dir.path_join("summon_menu.png")))
+
+
 ## Robots (F1235): kill King's Guard 2 and take a picture of his body now and then while he falls and turns to stone.
 func _guard_death_shots(dir: String) -> void:
 	await get_tree().create_timer(4.0).timeout
@@ -152,6 +229,135 @@ func _guard_death_shots(dir: String) -> void:
 		for c: Node3D in parent.find_children("Corpse", "StaticBody3D", false, false):
 			print("GUARD_DEATH %.1f s: body's hips at %s (he died at %s)" % [when, Statue._hips(c, c.global_position), at])
 		print("GUARD_DEATH %.1f s: %s" % [when, _main.take_screenshot(dir.path_join("guard_%04.1f.png" % when))])
+
+
+const ICON_DIR := "res://assets/ui/monster_icons"
+const ICON_PX := 160
+
+## F1312: the picture for a creature's card in the menu (null if the robot hasn't made one yet).
+static func icon_for(kind: String) -> Texture2D:
+	var path := ICON_DIR.path_join(kind + ".png")
+	if ResourceLoader.exists(path):
+		return load(path)
+	var img := Image.load_from_file(ProjectSettings.globalize_path(path)) if FileAccess.file_exists(path) else null
+	return ImageTexture.create_from_image(img) if img != null else null
+
+
+## Robots (F1312, owner Dec 9: "the monster arena should have pictures of every enemy instead of just text"): each
+## creature alone on the floor, standing still, photographed 3/4 from the front on a see-through background.
+const ICON_LAYER := 1 << 19  ## the picture layer: only the creature being photographed is on it
+
+
+func _make_icons() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(ICON_DIR))
+	var vp := SubViewport.new()
+	vp.size = Vector2i(ICON_PX * 2, ICON_PX * 2)
+	vp.transparent_bg = true
+	vp.world_3d = get_viewport().world_3d
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+	var cam := Camera3D.new()
+	cam.fov = 30.0
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.85, 0.8, 0.75)
+	env.ambient_light_energy = 1.5
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	cam.environment = env
+	cam.cull_mask = ICON_LAYER  # (only the creature being photographed: no cave walls, old creatures or name tags)
+	vp.add_child(cam)
+	var key := DirectionalLight3D.new()
+	key.light_cull_mask = ICON_LAYER
+	key.light_energy = 2.2
+	key.rotation = Vector3(deg_to_rad(-40.0), deg_to_rad(150.0), 0.0)
+	vp.add_child(key)
+	var made := 0
+	for kind in Monsters.LIST:
+		var m := summon(kind)
+		if m == null:
+			print("MONSTER_ICON %s: no creature" % kind)
+			continue
+		m.dummy = true
+		await get_tree().create_timer(1.2).timeout
+		m.global_position = ORIGIN + SOLO_SPOT + Vector3.UP * (2.0 if m.data.get("flies", false) else 0.0)
+		m.velocity = Vector3.ZERO
+		m.model.rotation.y = 0.0
+		await get_tree().create_timer(0.4).timeout
+		var box := AABB()
+		var first := true
+		for vi: VisualInstance3D in m.model.find_children("*", "VisualInstance3D", true, false):
+			if not vi.is_visible_in_tree() or vi is Light3D or vi is GPUParticles3D or vi is CPUParticles3D:
+				continue
+			if vi is Label3D:
+				continue
+			vi.layers = ICON_LAYER
+			if not vi is MeshInstance3D:  # (frame by the body only: shadows/decals/rings are bigger than he is)
+				continue
+			var b: AABB = vi.global_transform * vi.get_aabb()
+			box = b if first else box.merge(b)
+			first = false
+		if first:
+			box = AABB(m.global_position, Vector3.ONE)
+		var mid := box.get_center()
+		var r := maxf(0.3, maxf(box.size.y, maxf(box.size.x, box.size.z)) * 0.62)
+		var dir := Vector3(0.35, 0.25, -1.0).normalized()  # (a little from the side of the front: he faces -Z)
+		cam.global_position = mid + dir * r / tan(deg_to_rad(cam.fov * 0.5)) * 1.02
+		cam.look_at(mid)
+		cam.current = true
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		var img := vp.get_texture().get_image()
+		var used := img.get_used_rect()  # (trim the empty see-through edges, keep him square and centred)
+		if used.size.x > 4 and used.size.y > 4:
+			var side := int(maxf(used.size.x, used.size.y) * 1.08)
+			var sq := Image.create_empty(side, side, false, img.get_format())
+			sq.blit_rect(img, used, Vector2i((side - used.size.x) / 2, (side - used.size.y) / 2))
+			img = sq
+		img.resize(ICON_PX, ICON_PX, Image.INTERPOLATE_LANCZOS)
+		var err := img.save_png(ProjectSettings.globalize_path(ICON_DIR.path_join(kind + ".png")))
+		made += 1 if err == OK else 0
+		for vi: VisualInstance3D in m.model.find_children("*", "VisualInstance3D", true, false):
+			vi.layers = 1  # (off the picture layer: it mustn't show up behind the next creature)
+		print("MONSTER_ICON %s: %s" % [kind, "ok" if err == OK else "error %d" % err])
+	print("MONSTER_ICON done: %d of %d" % [made, Monsters.LIST.size()])
+
+
+## Robots (F1308/F1311): the Forge Golem from the side, like his 3D page: his slam at the page's key times, then his
+## death (he falls back, then turns to stone).
+func _golem_shots(dir: String) -> void:
+	var m := summon("forge_golem")
+	await get_tree().create_timer(2.0).timeout
+	m.dummy = true
+	m.global_position = ORIGIN + SOLO_SPOT
+	m.velocity = Vector3.ZERO
+	m.model.rotation.y = 0.0
+	var rig := m.rig as GolemRig
+	var cam := Camera3D.new()
+	cam.fov = 50.0
+	add_child(cam)
+	var at := m.global_position
+	cam.global_position = at + Vector3(-10.0, 2.2, 0.0)
+	cam.look_at(at + Vector3.UP * 1.4)
+	cam.make_current()
+	await get_tree().create_timer(1.0).timeout
+	rig._mv = ""
+	rig.attack("fg_slam", 2.2)
+	var t := 0.0
+	for when in [0.75, 1.5, 1.95, 2.2, 3.1]:
+		await get_tree().create_timer(when - t).timeout
+		t = when
+		await RenderingServer.frame_post_draw
+		print("GOLEM_SHOT slam %.2f s: %s (dip %.2f, bx %.2f)" % [when, _main.take_screenshot(dir.path_join("slam_%04.2f.png" % when)), rig._last.dip, rig._last.bx])
+	await get_tree().create_timer(2.5).timeout
+	_mgr._kill(m, _main.authority.local_peer_id())
+	t = 0.0
+	for when in [0.5, 1.0, 1.6, 4.0]:
+		await get_tree().create_timer(when - t).timeout
+		t = when
+		cam.make_current()
+		await RenderingServer.frame_post_draw
+		print("GOLEM_SHOT death %.1f s: %s" % [when, _main.take_screenshot(dir.path_join("death_%03.1f.png" % when))])
 
 
 ## Robots (F461): set three creatures on fire, freeze one, poison one (through the host, like a real fight), then a
@@ -268,13 +474,16 @@ func _build_menu() -> void:
 	bg.set_corner_radius_all(10)
 	bg.set_content_margin_all(14)
 	_panel.add_theme_stylebox_override("panel", bg)
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 24)
+	_panel.add_child(cols)
 	var v := VBoxContainer.new()
-	_panel.add_child(v)
+	cols.add_child(v)
 	var title := Label.new()
 	title.text = "Monster Arena  ·  F10 to close  ·  F11 = quick reset"
 	title.add_theme_font_size_override("font_size", 20)
 	v.add_child(title)
-	for e in [["Reset all creatures (full health, back in place)", reset_all],
+	for e in [["Back to the grid: every creature, full health, in place", reset_all],
 			["Heal me", heal_me], ["Teleport back to the start", to_start],
 			["Refill all food and drinks (5 of each in the bag)", give_all_food]]:
 		var b := Button.new()
@@ -328,7 +537,9 @@ func _build_menu() -> void:
 		hb.custom_minimum_size = Vector2(185, 36)
 		hb.pressed.connect(func(): _main.hud._on_hurt(e[1]))
 		row2.add_child(hb)
+	_build_summon_column(cols)
 	_panel.visible = false
+	_panel.add_to_group("cursor_menu")  # F1313: a click on the game behind the menu no longer grabs the mouse (main.menu_wants_cursor)
 	layer.add_child(_panel)
 	# A little how-to on the right side that is always there (owner, Nov 23).
 	var help := PanelContainer.new()
@@ -350,10 +561,16 @@ func _build_menu() -> void:
 
 All dead? Bring them back:
   1. Press F10 (the mouse appears)
-  2. Click \"Reset all creatures\"
+  2. Click \"Back to the grid\"
   3. Press F10 again to keep playing
 
-Quick way: press F11 = reset at once.
+Quick way: press F11 = reset at once
+(after a Summon: F11 = summon it again).
+
+Fight one creature (F10, right side):
+  pick it in the list, click Summon
+  (or double-click its name).
+  Pick your weapon, shield, armour there too.
 
 In the menu you can also:
   · Heal me (refill health)
@@ -367,8 +584,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _panel == null:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
-		reset_all()
-		_main.hud.show_toast("Arena reset: everyone is back.", 2.0)
+		if _solo != "":
+			summon(_solo)
+			_main.hud.show_toast("%s is back: fight!" % Monsters.LIST[_solo].name, 2.0)
+		else:
+			reset_all()
+			_main.hud.show_toast("Arena reset: everyone is back.", 2.0)
 		get_viewport().set_input_as_handled()
 		return
 	var open_key: bool = event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F10
@@ -385,6 +606,18 @@ func _update_fight_text() -> void:
 
 ## Every creature comes back at full health, standing in its place. Stone bodies of the dead go too.
 func reset_all() -> void:
+	clear_all()
+	_solo = ""
+	var kinds := Monsters.LIST.keys()
+	_spots = layout(kinds)
+	for kind in kinds:
+		_spawn(kind)
+	_heal_everyone()
+	_update_summon_text()
+
+
+## Everyone goes (sinking away, no stone body), and the stone bodies of the dead too: an empty floor.
+func clear_all() -> void:
 	for kind in _uids:
 		if _mgr.monsters.has(_uids[kind]):
 			_mgr._ev_remove.rpc(_uids[kind], -1)  # (sinks away: no stone body)
@@ -392,14 +625,46 @@ func reset_all() -> void:
 	for id in _mgr.statues.keys():
 		_mgr.statues.erase(id)
 		_mgr._ev_statue_gone.rpc(id, false)
-	var kinds := Monsters.LIST.keys()
-	_spots = layout(kinds)
-	for kind in kinds:
-		_spawn(kind)
-	_heal_everyone()
 
 
-func _spawn(kind: String) -> void:
+## F1306: the floor is cleared, the dwarf goes back to the start, and ONE creature of this kind appears 10 m in front of
+## him, fighting for real (whatever "Fight back" says). Returns the creature (null if it couldn't be made).
+func summon(kind: String) -> Monster:
+	if not Monsters.LIST.has(kind):
+		return null
+	clear_all()
+	_solo = kind
+	if _main.dwarf.dev_god:  # (in god mode every creature leaves you alone: MonsterManager, F9)
+		toggle_god()
+		_main.hud.show_toast("God mode is off: creatures ignore you in god mode.", 3.0)
+	heal_me()
+	to_start()
+	_spots = {kind: ORIGIN + SOLO_SPOT}
+	_spawn(kind, true)
+	_update_summon_text()
+	return _mgr.monsters.get(_uids.get(kind, -1))
+
+
+func summon_again() -> void:
+	if _solo != "":
+		summon(_solo)
+
+
+func _clear_pressed() -> void:
+	clear_all()
+	_update_summon_text()
+
+
+func _update_summon_text() -> void:
+	if _summon_label == null:
+		return
+	if _solo == "":
+		_summon_label.text = "Now: the grid (everyone stands still)" if not _uids.is_empty() else "Now: empty floor"
+	else:
+		_summon_label.text = "Now fighting: %s" % Monsters.LIST[_solo].name
+
+
+func _spawn(kind: String, fights := false) -> void:
 	var uid := _mgr._next_uid
 	_mgr._next_uid += 1
 	var pos: Vector3 = _spots[kind]
@@ -409,11 +674,13 @@ func _spawn(kind: String) -> void:
 	var m: Monster = _mgr.monsters.get(uid)
 	if m == null:
 		return
-	m.dummy = not _fight_back
+	m.dummy = not (_fight_back or fights)
 	m.state = Monster.State.IDLE  # (not asleep or lying: they stand and wait)
 	if m.rig != null and m.data.get("rises", false):
 		m.rig.rise()  # (the skeletons start as a pile of bones: they stand up, then wait)
 	_uids[kind] = uid
+	if fights:
+		m.alert(_main.authority.local_peer_id())
 	var tag := Label3D.new()
 	tag.text = String(Monsters.LIST[kind].name)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -429,7 +696,7 @@ func toggle_fight_back() -> void:
 	_fight_back = not _fight_back
 	for kind in _uids:
 		var m: Monster = _mgr.monsters.get(_uids[kind])
-		if m:
+		if m and kind != _solo:  # (a summoned one always fights)
 			m.dummy = not _fight_back
 			if _fight_back:
 				m.alert(_main.authority.local_peer_id())
@@ -516,5 +783,140 @@ func _hold_health() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _panel != null and _panel.visible and Controls.captured():
+		Controls.set_captured(false)  # F1313: while the menu is open, the mouse pointer always shows
 	if _hp_lock != null and _hp_lock.button_pressed:
 		_hold_health()
+
+
+## F1306: the right half of the F10 menu: the creature list with Summon, and the gear picker.
+func _build_summon_column(cols: HBoxContainer) -> void:
+	var v := VBoxContainer.new()
+	cols.add_child(v)
+	var t := Label.new()
+	t.text = "Fight one creature"
+	t.add_theme_font_size_override("font_size", 20)
+	v.add_child(t)
+	_summon_label = Label.new()
+	v.add_child(_summon_label)
+	# F1312 (owner, Dec 9: "pictures of every enemy instead of just text"; picked: a grid of picture cards): 4 cards a
+	# row, the creature's picture with its name under it; click one to summon it.
+	_enemy_list = ItemList.new()
+	_enemy_list.custom_minimum_size = Vector2(560, 430)
+	_enemy_list.max_columns = 4
+	_enemy_list.icon_mode = ItemList.ICON_MODE_TOP
+	_enemy_list.fixed_icon_size = Vector2i(104, 104)
+	_enemy_list.fixed_column_width = 124
+	_enemy_list.same_column_width = true
+	_enemy_list.max_text_lines = 2
+	_enemy_list.add_theme_font_size_override("font_size", 13)
+	for kind in Monsters.LIST:
+		var data: Dictionary = Monsters.LIST[kind]
+		var extra := " (boss)" if data.get("boss", false) or data.get("golem", false) else ""
+		var i := _enemy_list.add_item(String(data.name) + extra, icon_for(kind))
+		_enemy_list.set_item_metadata(i, kind)
+		_enemy_list.set_item_tooltip(i, "Click to fight %s alone" % data.name)
+	_enemy_list.item_clicked.connect(func(i, _at, button): if button == MOUSE_BUTTON_LEFT: summon(String(_enemy_list.get_item_metadata(i))))
+	v.add_child(_enemy_list)
+	var row := HBoxContainer.new()
+	v.add_child(row)
+	for e in [["Summon again", summon_again], ["Clear floor", _clear_pressed]]:
+		var b := Button.new()
+		b.text = e[0]
+		b.custom_minimum_size = Vector2(130, 40)
+		b.pressed.connect(e[1])
+		row.add_child(b)
+	v.add_child(HSeparator.new())
+	var g := Label.new()
+	g.text = "My gear (puts it on at once)"
+	g.add_theme_font_size_override("font_size", 18)
+	v.add_child(g)
+	_weapon_type = _picker(v, "Weapon", WEAPON_TYPES, 0)
+	_weapon_tier = _picker(_weapon_type.get_parent() as Control, "", TIERS, 1)
+	_shield_pick = _picker(v, "Shield", SHIELDS, 3)
+	_armour_pick = _picker(v, "Armour", ARMOURS, 3)
+	for ob in [_weapon_type, _weapon_tier]:
+		ob.item_selected.connect(func(_i): _gear_changed("weapon"))
+	_shield_pick.item_selected.connect(func(_i): _gear_changed("shield"))
+	_armour_pick.item_selected.connect(func(_i): _gear_changed("armour"))
+	var tip := Label.new()
+	tip.text = "The weapon goes in your hand (key 2-7 = the other\nweapons of the same metal). Bolts are in the bag."
+	v.add_child(tip)
+	_update_summon_text()
+
+
+## One row: a name and a drop-down list. Returns the drop-down (its parent is the row).
+func _picker(parent: Control, label: String, choices: Array, start: int) -> OptionButton:
+	var row: Control = parent
+	if label != "":
+		row = HBoxContainer.new()
+		parent.add_child(row)
+		var l := Label.new()
+		l.text = label
+		l.custom_minimum_size = Vector2(70, 0)
+		row.add_child(l)
+	var ob := OptionButton.new()
+	ob.custom_minimum_size = Vector2(160, 36)
+	for c in choices:
+		ob.add_item(c[0])
+	ob.select(start)
+	row.add_child(ob)
+	return ob
+
+
+func _gear_changed(what: String) -> void:
+	var ps = _main.authority.get_player(_main.authority.local_peer_id())
+	if ps == null:
+		return
+	var inv: Inventory = ps.inventory
+	var said := ""
+	match what:
+		"weapon":
+			var at := put_weapon(inv, WEAPON_TYPES[_weapon_type.selected][1], TIERS[_weapon_tier.selected][1])
+			ps.selected_slot = at  # (in your hand right away; the arena is always the host)
+			ps.hands_empty = false
+			ps.weapon_drawn = false
+			said = Items.display_name(inv.get_slot(at).get("id", ""))
+		"shield":
+			put_shield(inv, SHIELDS[_shield_pick.selected][1])
+			said = SHIELDS[_shield_pick.selected][0] + (" shield" if _shield_pick.selected > 0 else "")
+		"armour":
+			put_armour(inv, ARMOURS[_armour_pick.selected][1])
+			said = ARMOURS[_armour_pick.selected][0] + (" armour" if _armour_pick.selected > 0 else "")
+	_main.hud.show_toast("Now wearing: " + said, 2.0)
+
+
+## F1306: hotbar keys 2-7 get the six weapons of this metal, and the one of this type is worn. Returns its slot.
+static func put_weapon(inv: Inventory, type: String, tier: String) -> int:
+	var at := -1
+	for i in WEAPON_TYPES.size():
+		var slot := 1 + i
+		inv.slots[slot] = {id = "%s_%s" % [WEAPON_TYPES[i][1], tier], count = 1}
+		if WEAPON_TYPES[i][1] == type:
+			at = slot
+	for j in Inventory.EQUIP_START:  # (no other weapon keeps a worn mark)
+		if j != at and inv.slots[j].get("worn", false) and Inventory.equip_slot_for(inv.slots[j].get("id", "")) == "weapon":
+			inv.slots[j].erase("worn")
+	inv.slots[Inventory.equip_index("weapon")] = {}
+	if at >= 0:
+		inv.set_worn(at, true)
+	inv.changed.emit()
+	return at
+
+
+## F1306: every shield you carry goes, then this one is put on ("" = no shield).
+static func put_shield(inv: Inventory, id: String) -> void:
+	for j in Inventory.EQUIP_START:
+		if Inventory.equip_slot_for(inv.slots[j].get("id", "")) == "shield":
+			inv.slots[j] = {}
+	inv.slots[Inventory.equip_index("shield")] = {}
+	if id != "":
+		inv.add_worn(id)
+	inv.changed.emit()
+
+
+## F1306: head, chest, legs and feet get this set ({} = nothing on).
+static func put_armour(inv: Inventory, pieces: Dictionary) -> void:
+	for part in ["head", "chest", "legs", "feet"]:
+		inv.slots[Inventory.equip_index(part)] = {id = pieces[part], count = 1} if pieces.has(part) else {}
+	inv.changed.emit()

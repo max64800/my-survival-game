@@ -52,6 +52,10 @@ var _step_n := 0
 var _feet_pts: Array = []   ## [node, PackedVector3Array]: the lowest points of shins and feet (feet on the floor)
 var _fist_pts: Array = []   ## [node, PackedVector3Array]: points all over both forearms (the slam fit)
 var _clock := 0.0
+var _swing: PackedVector3Array = []  ## F1310: where the swinging fist went in its blow (world points), for fist_passed
+const SWING_FROM := 0.9   ## s into a haymaker: the fist's path is kept from here...
+const SWING_TO := 1.5     ## ...to here (the blow lands at 1.15)
+const FIST_TOUCH := 0.75  ## m: a fist point this close to the dwarf's middle line hits him
 
 
 ## The rig of a Forge Golem model (the holder MonsterModel.build made), or null when its parts aren't all there.
@@ -177,7 +181,11 @@ func _make_moves() -> void:
 		[2.2, SLAM_HIT, "in"], [3.1, SLAM_HIT, "lin"],
 		[3.7, {Rx = -0.7, Lx = -0.7, Rz = 0.25, Lz = -0.25, Re = -0.5, Le = -0.5, bx = 0.25, dip = 0.12, llx = -0.15, lrx = -0.15, lk = 0.2, rk = 0.2}, "out"],
 		[4.7, {}, "io"]]
-	var fall := [[0.0, {}, "io"], [0.5, with(SLUMP, {dip = 0.1, bx = 0.15, hx = 0.2}), "in"], [FALL_TIME, with(SLUMP, {dip = 0.34, bx = 0.55, hx = 0.6, Lx = 0.25, Rx = 0.2}), "out"]]
+	# F1308 (owner, Dec 9: "his death animation is horrible, he bends forward; he should fall back, then turn into his
+	# stone"): a stagger, his knees buckle, and he topples onto his back with his arms flung out.
+	var fall := [[0.0, {}, "io"], [0.35, {dip = 0.06, bx = 0.1, hx = 0.15, lk = 0.15, rk = 0.15, Lx = -0.2, Rx = -0.2}, "out"],
+		[0.9, {dip = 0.45, bx = -0.35, hx = -0.25, llx = -0.55, lrx = -0.5, lk = 0.85, rk = 0.8, Lx = 0.35, Rx = 0.3, Lz = -0.45, Rz = 0.45, Le = -0.3, Re = -0.3}, "in"],
+		[FALL_TIME, {dip = 0.9, bx = -1.15, hx = -0.35, llx = -1.05, lrx = -0.95, lk = 0.55, rk = 0.5, Lx = 0.7, Rx = 0.65, Lz = -1.0, Rz = 1.0, Le = -0.2, Re = -0.25}, "out"]]
 	var slump := [[0.0, {}, "io"], [0.7, SLUMP, "out"]]
 	var stand := [[0.0, {}, "io"], [1.1, {}, "io"]]
 	moves = {fg_hay_r = _keys(hay, false), fg_hay_l = _keys(hay, true), fg_slam = _keys(slam, false), fall = _keys(fall, false),
@@ -227,6 +235,7 @@ func attack(clip: String, tell: float, _red := false, _again := false) -> void:
 		return
 	var hit_at: float = GOLEM_IMPACT.get(clip, 1.0)
 	_play(clip, clampf(hit_at / maxf(0.05, tell), 0.6, 1.8))
+	_swing = PackedVector3Array()
 	_busy = hit_at / _rate + 0.4
 	_busy_kind = "attack"
 
@@ -328,6 +337,8 @@ func tick(delta: float) -> void:
 	_last = q
 	pose(q)
 	_feet_on_floor(_walk_k > 0.0 and _mv == "")
+	if _mv in ["fg_hay_r", "fg_hay_l"] and _mt >= SWING_FROM and _mt <= SWING_TO:
+		_keep_swing(p.fore_r if _mv == "fg_hay_r" else p.fore_l)
 	_footsteps()
 
 
@@ -397,6 +408,26 @@ static func _arm(x: float, y: float, z: float) -> Quaternion:
 
 static func _turn(n: Node3D, q: Quaternion) -> void:
 	n.quaternion = q * (n.get_meta("rest") as Quaternion)
+
+
+## F1310: a few points of the swinging forearm's far half (the fist), in the world, added to this blow's path.
+func _keep_swing(fore: Node3D) -> void:
+	var pts: PackedVector3Array = _fist_pts[1 if fore == p.fore_r else 0][1]
+	var xf := fore.global_transform
+	var every := maxi(1, pts.size() / 40)
+	for i in range(0, pts.size(), every):
+		if pts[i].length() > 0.35:  # (the far half: the fist, not the elbow)
+			_swing.append(xf * pts[i])
+
+
+## F1310 (owner, Dec 9: "even though I dodged, it doesn't register a hit, but then it sends me flying"): did this
+## haymaker's fist really pass through a dwarf standing at `feet`? (within FIST_TOUCH of his middle line, between his
+## feet and the top of his head)
+func fist_passed(feet: Vector3, tall := 1.5) -> bool:
+	for w in _swing:
+		if w.y > feet.y - 0.2 and w.y < feet.y + tall + 0.2 and Vector2(w.x - feet.x, w.z - feet.z).length() < FIST_TOUCH:
+			return true
+	return false
 
 
 ## The lowest of these points, in the model's own space (above or below its floor, y 0).

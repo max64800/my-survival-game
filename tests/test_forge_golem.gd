@@ -166,6 +166,7 @@ func test_hit_only_in_front() -> void:
 	var mm := auth.monsters
 	var h := {uid = m.uid, at = mm._clock, damage = 32.0, reach = 3.1, crushing = false, kd = false, name = "Right Haymaker",
 		buildup = {}, charge = false, shield_stops = false, knock = 0.0, arc = 110.0, fling = true}
+	_swing_to_impact(m)
 	m.model.rotation.y += PI  # (his back to you)
 	mm._incoming.append(h.duplicate())
 	mm._judge_incoming()
@@ -181,6 +182,71 @@ func test_hit_only_in_front() -> void:
 	check(ps.vitals.health <= 100.0 - 25.0, "in front: a heavy hit (%.0f)" % ps.vitals.health)
 	check(player.flung.length() > 5.0 and player.flung.y > 0.0, "and it throws you (the rag doll)")
 	_teardown()
+
+
+## Plays his right haymaker on the rig up to the moment it lands (the blow is judged then).
+func _swing_to_impact(m: Monster) -> void:
+	var rig := m.rig as GolemRig
+	rig._mv = ""
+	rig.attack("fg_hay_r", 1.15)
+	for i in 24:
+		rig.tick(0.05)
+
+
+## F1310 (owner, Dec 9): "even though I dodged, it doesn't register a hit, but then it sends me flying".
+func test_a_haymaker_you_step_away_from_does_not_throw_you() -> void:
+	await _setup()
+	var m := _golem(2.0)
+	check(m != null, "the golem stands 2 m away")
+	if m == null:
+		_teardown()
+		return
+	_swing_to_impact(m)
+	var rig := m.rig as GolemRig
+	check(rig.fist_passed(player.global_position), "his fist really goes through a dwarf 2 m in front of him")
+	var fwd := -Basis(Vector3.UP, m.model.rotation.y).z
+	var side := fwd.cross(Vector3.UP).normalized()
+	var stepped := m.global_position + fwd * 3.3 + side * 1.6  # (a step back and aside: still in front, still near)
+	check(MonsterManager.in_front(m, stepped, 110.0), "the side-step spot is still in front of him (the old check hit it)")
+	check(not rig.fist_passed(Vector3(stepped.x, player.global_position.y, stepped.z)), "his fist misses that spot")
+	var mm := auth.monsters
+	player.global_position = Vector3(stepped.x, player.global_position.y, stepped.z)
+	mm._incoming.append({uid = m.uid, at = mm._clock, damage = 32.0, reach = 3.1, crushing = false, kd = false, name = "Right Haymaker",
+		buildup = {}, charge = false, shield_stops = false, knock = 0.0, arc = 110.0, fling = true})
+	mm._judge_incoming()
+	check_eq(ps.vitals.health, 100.0, "stepped aside: no hit")
+	check(player.flung == Vector3.ZERO, "and no rag doll")
+	_teardown()
+
+
+## F1307 (owner, Dec 9): "I don't want him to be stunned".
+func test_he_is_never_stunned() -> void:
+	var m := Monster.new()
+	m.kind = "forge_golem"
+	m.data = Monsters.LIST.forge_golem
+	m.stun = StunMeter.new(float(m.data.stun), 3.0)
+	m.stun.never = m.data.get("no_stun", false)
+	check(m.data.get("no_stun", false), "the golem is marked never stunned")
+	for i in 20:
+		m.stun.add(500.0)
+	check(not m.stun.is_stunned() and m.stun.value == 0.0, "a pile of heavy hits never stuns him")
+	m.free()
+
+
+## F1309 (owner, Dec 9): "he should drop bronze, not ingots, just normal materials".
+func test_he_drops_bronze_scrap_that_melts_into_bronze() -> void:
+	var drops: Array = Monsters.LIST.forge_golem.drops
+	var most := 0
+	for d in drops:
+		check_eq(String(d[0]), "bronze_scrap", "he drops Bronze Scrap")
+		most += int(d[1])
+	check(most >= 4 and int(drops[0][1]) >= 3, "3 to 5 pieces (%d at most)" % most)
+	check(Items.DATA.has("bronze_scrap"), "Bronze Scrap is an item")
+	check(FileAccess.file_exists("res://assets/icons/bronze_scrap.png"), "with its own icon")
+	check(ResourceLoader.exists("res://assets/models/items/bronze_scrap.glb"), "and its own model")
+	var r: Dictionary = Recipes.LIST.get("bronze_from_golem_scrap", {})
+	check(not r.is_empty() and r.station == "smelter" and r.output == "bronze_ingot" and int(r.inputs.bronze_scrap) == 2,
+		"2 Bronze Scrap melt into a Bronze Ingot at the smelter")
 
 
 func test_circle_him_and_he_slams() -> void:

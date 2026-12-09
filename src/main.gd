@@ -1382,7 +1382,7 @@ func _notification(what: int) -> void:
 ## A menu is open that you use with the mouse (bag, station, chest, build menu B, blueprint book, map, skills, dev).
 ## While one is, a click that misses its buttons or coming back from Alt+Tab never hides the cursor (F708, F633).
 func menu_wants_cursor() -> bool:
-	return hud.is_bag_open() or hud.is_build_menu_open() or hud.is_blueprints_open() or hud.is_map_open() 		or hud.is_skills_open() or hud.is_dev_menu_open() or (hud.box_panel != null and hud.box_panel.visible)
+	return hud.is_bag_open() or hud.is_build_menu_open() or hud.is_blueprints_open() or hud.is_map_open() 		or hud.is_skills_open() or hud.is_dev_menu_open() or (hud.box_panel != null and hud.box_panel.visible) 		or get_tree().get_nodes_in_group("cursor_menu").any(func(n): return n is CanvasItem and n.is_visible_in_tree())  # (F1313: the Monster Arena's F10 menu)
 
 
 ## E turns what you're placing to the right (Q to the left), but only when you aren't aiming at something to open,

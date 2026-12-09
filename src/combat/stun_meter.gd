@@ -12,6 +12,7 @@ var immune_left := 0.0
 var decay_mult := 1.0  ## pack leaders' members drain ×2 faster
 var _since_fill := 999.0
 var _crush_used := false
+var never := false  ## F1307 (owner, Dec 9: "I don't want him to be stunned"): the Forge Golem's meter never fills
 var grow := 1.0  ## each stun makes the meter this much bigger (monsters: Monster.STUN_GROW)
 const GROW_CAP := 2.25  ## ...up to this many times its first size
 var _first_max := 100.0
@@ -34,7 +35,7 @@ func is_stunned() -> bool:
 
 ## Adds stun. Returns true if this knocked it out.
 func add(amount: float) -> bool:
-	if is_stunned() or immune_left > 0.0 or amount <= 0.0:
+	if never or is_stunned() or immune_left > 0.0 or amount <= 0.0:
 		return false
 	value += amount
 	_since_fill = 0.0

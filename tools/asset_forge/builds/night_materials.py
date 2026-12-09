@@ -212,6 +212,21 @@ def copper_scrap():
 		sphere((x, y, z - 0.004), 0.024, moss, scale=(1.0, 0.7, 0.22), seg=10, rings=5)
 
 
+def bronze_scrap():
+	"""F1309 (owner, Dec 9: "he should drop bronze, not ingots, just normal materials"): a chunk knocked off the Forge
+	Golem: a thick, cracked bit of his bronze plate with two rivets and a bent bar torn from it.
+	Two melt into one Bronze Ingot. Chunky, every part touching."""
+	plate = sphere((0, 0, 0.0), 0.12, kit.tex_mat("bronze", "b"), scale=(1.0, 0.7, 0.5), seg=10, rings=6, cut=0.0)
+	kit.roughen(plate, 0.006, 1, seed=21)
+	edge = kit.tex_mat("bronze", "a")
+	for k in range(6):  # (its broken edge: chunky lumps round one side, sunk into the plate)
+		a = math.pi * (1.1 + 0.8 * k / 5)
+		B((0.04, 0.026, 0.03), (math.cos(a) * 0.105, math.sin(a) * 0.072, 0.012), edge, bevel=0.006, rot=(6, 0, math.degrees(a) + 90))
+	for x, y in ((-0.035, 0.025), (0.04, 0.03)):  # big rivet heads, half sunk into the dome
+		sphere((x, y, 0.05), 0.016, kit.tex_mat("bronze", "dark"), seg=8, rings=4)
+	B((0.13, 0.034, 0.024), (0.05, -0.07, 0.02), kit.tex_mat("bronze", "c"), bevel=0.006, rot=(10, 0, -24))  # the bent bar
+
+
 # ---------------- creature parts (materials_3) ----------------
 def critter_hide():
 	"""A rolled-up furry hide: a fur roll with the spiral showing at both ends and a loose flap."""
@@ -377,7 +392,7 @@ MODELS = {
 	"clay_brick": clay_brick, "cut_stone": lambda: block("stone"), "cut_marble": lambda: block("marble"), "lantern_lens": lantern_lens,
 	"stone": lambda: rock("stone"), "clay": clay, "marble": lambda: rock("marble"), "basalt": lambda: rock("basalt", seed=4),
 	"copper_ore": lambda: rock("brownrock", veins=kit.tex_mat("copper", "a")), "silver_ore": lambda: rock("stone", seed=7, veins=kit.tex_mat("silver", "a")),
-	"rusty_scrap": rusty_scrap, "copper_scrap": copper_scrap, "coal": coal, "fiber": fiber, "moss": moss, "dirt": dirt, "amberrock": amberrock,
+	"rusty_scrap": rusty_scrap, "copper_scrap": copper_scrap, "bronze_scrap": bronze_scrap, "coal": coal, "fiber": fiber, "moss": moss, "dirt": dirt, "amberrock": amberrock,
 	"critter_hide": critter_hide, "chitin_plate": chitin_plate, "shell_piece": shell_piece, "wing_leather": lambda: wing((0.45, 0.25, 0.2)),
 	"wingskin": wing, "bat_fang": bat_fang, "needle": needle, "glow_gland": glow_gland, "spitter_gill": spitter_gill,
 	"ironshell_plate": ironshell_plate, "sivix_silk": sivix_silk, "spore_powder": spore_powder, "venom_sac": venom_sac,

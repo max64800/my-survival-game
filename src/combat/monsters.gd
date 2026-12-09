@@ -374,12 +374,12 @@ static var LIST := {
 	# running round him can hit his back. "If he cannot land one or two hits on you with haymaker, then he just does the
 	# slam" (Monster._golem_pick): after two missed haymakers, or you staying behind him, both fists hammer the floor and
 	# shock rings roll out (jump one, roll through the next; or run far away).
-	"forge_golem": {name = "Forge Golem", golem = true, dungeon_only = true, sleeps = true, statue = true, no_variant = true, ragdoll = false, no_push = true,
+	"forge_golem": {name = "Forge Golem", golem = true, no_stun = true, dungeon_only = true, sleeps = true, statue = true, no_variant = true, ragdoll = false, no_push = true,
 		keeps_room = true, statue_hits = 5, size = 1.0, height = 3.0, body_r = 0.95, hp = 420, armor = 40, stun = 320,
 		slash = 0.6, blunt = 1.25, pierce = 0.5, fire = 0.0, frost = 1.25, poison = 0.0, walk = 0.9, run = 1.5,
 		turns_in_place = true, turn_speed = 0.85, pack = [1, 1], xp = 90,
 		color = Color(0.5, 0.46, 0.42), shape = "forge_golem", recover = 1.4,
-		drops = [["copper_scrap", 3, 1.0], ["copper_scrap", 2, 0.6]],
+		drops = [["bronze_scrap", 3, 1.0], ["bronze_scrap", 2, 0.6]],  # (F1309: 3-5 Bronze Scrap, 2 melt into a Bronze Ingot)
 		attacks = [{name = "Right Haymaker", anim = "fg_hay_r", warn_sound = "beetle_rumble", tell = 1.15, damage = 32, type = "blunt", reach = 3.1,
 				parry = "shield", arc = 110.0, front_only = true, fling = true, knock = 0.0, rest = 4.5,
 				follow = {name = "Left Haymaker", anim = "fg_hay_l", tell = 0.85, warn_sound = null}},

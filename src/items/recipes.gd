@@ -69,6 +69,7 @@ const LIST := {
 	"copper_ingot": {station = "smelter", inputs = {copper_ore = 2}, output = "copper_ingot", count = 1, seconds = 20, fuel = 1, unlock = ["copper_ore"]},
 	"copper_from_scrap": {station = "smelter", inputs = {rusty_scrap = 3}, output = "copper_ingot", count = 1, seconds = 20, fuel = 1, unlock = ["rusty_scrap"]},
 	"copper_from_guard_scrap": {station = "smelter", inputs = {copper_scrap = 2}, output = "copper_ingot", count = 1, seconds = 15, fuel = 1, unlock = ["copper_scrap"]},
+	"bronze_from_golem_scrap": {station = "smelter", inputs = {bronze_scrap = 2}, output = "bronze_ingot", count = 1, seconds = 15, fuel = 1, unlock = ["bronze_scrap"]},  # (F1309)
 	"tin_ingot": {station = "smelter", inputs = {tin_ore = 2}, output = "tin_ingot", count = 1, seconds = 20, fuel = 1, unlock = ["tin_ore"]},  # F894: like copper
 	"silver_ingot": {station = "smelter", inputs = {silver_ore = 2}, output = "silver_ingot", count = 1, seconds = 30, fuel = 1, unlock = ["silver_ore"]},
 	"clay_brick": {station = "smelter", inputs = {clay = 2}, output = "clay_brick", count = 2, seconds = 10, fuel = 1, unlock = ["clay"]},
@@ -249,6 +250,7 @@ const GATHER := {
 	"tree_moss": "chop a big Root Tree: its moss peels off with the wood",
 	"rusty_scrap": "look in old ruin chests",
 	"copper_scrap": "beat the King's Guards in the deep forges",
+	"bronze_scrap": "beat the Forge Golem in Ember Deep",
 	"mushroom_wood": "chop giant mushrooms with a copper axe",
 	"mushroom_flesh": "chop giant mushrooms with a copper axe",
 	"bloomheart_core": "chop giant mushrooms with a copper axe: now and then one is inside",

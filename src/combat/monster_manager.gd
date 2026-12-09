@@ -1543,6 +1543,8 @@ func _judge_incoming() -> void:
 			Sfx.play("swing_light", dwarf.global_position + Vector3.UP * 1.2, -2.0, 0.7)
 		if near and m and float(hit.get("arc", 0.0)) > 0.0 and not in_front(m, dwarf.global_position, float(hit.arc)):
 			near = false  # F1305: the Forge Golem's fists only hit in front of him (run round him)
+		if near and m and m.rig is GolemRig and String(hit.name).ends_with("Haymaker") and not (m.rig as GolemRig).fist_passed(dwarf.global_position):
+			near = false  # F1310: his fist must really pass through you (stepped aside: a miss, no rag doll)
 		if m and (hit.get("ranged", false) or (m.is_alive() and not m.stun.is_stunned() and near)):  # (a bolt already reached you)
 			if dwarf.has_method("is_invulnerable") and dwarf.is_invulnerable():
 				result = {result = "dodge", damage = 0.0, stun = 0.0}

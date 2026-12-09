@@ -116,6 +116,7 @@ func setup(p_uid: int, p_kind: String, p_leader: bool, p_home: Vector3, p_varian
 	hp = max_hp()  # (more players: more health, F532)
 	stun = StunMeter.new(data.stun * (Monsters.LEADER.stun if leader else 1.0) * (Monsters.VARIANT_STATS.stun if variant != "" else 1.0) 		* float(tough.get("stun", 1.0)), 3.0)
 	stun.grow = STUN_GROW
+	stun.never = data.get("no_stun", false)  # (F1307: the Forge Golem)
 	if data.get("party_hp", -1.0) >= 0.0:  # (the Iron King: harder to stun with friends too, owner Dec 4)
 		stun.max_value *= 1.0 + float(data.party_hp) * (Monsters.party() - 1)
 	state = State.SLEEP if data.get("sleeps", false) else State.IDLE
@@ -484,7 +485,7 @@ func _king_room_ok(p: Vector3) -> bool:
 ## F594 step 3 (owner's pick): only normal creatures are knocked down; elites and bosses only stun. Ghosts never
 ## (owner Nov 25), flyers and anything up a wall or hiding in its shell neither.
 func can_knock_down() -> bool:
-	return is_alive() and Monsters.rank(kind, leader, variant) == "normal" and not data.get("ghost", false) 		and not data.get("flies", false) and not clinging() and shell_left <= 0.0 and _kd_daze <= 0.0
+	return is_alive() and Monsters.rank(kind, leader, variant) == "normal" and not data.get("ghost", false) and not data.get("no_stun", false) 		and not data.get("flies", false) and not clinging() and shell_left <= 0.0 and _kd_daze <= 0.0
 
 
 ## Host: non-lethal knockdown for `duration` seconds (a skeleton falls apart, a bug lands on its back; then up).

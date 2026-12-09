@@ -151,12 +151,12 @@ class Badge:
 			var f3 := get_theme_default_font()
 			var word := "Exhausted"
 			var ww := f3.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-			var wp := Vector2(c.x - ww * 0.5, size.y + 13.0)
+			var wp := Vector2(c.x - ww * 0.5, -19.0)  # F1300 (owner, Dec 9: "it still runs into my health"): over the badge, not under it
 			draw_string_outline(f3, wp, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color.BLACK)
 			draw_string(f3, wp, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.62, 0.22))
 			var what := "slower, weaker"  # F1300 (owner, Dec 8: it just says "exhausted"): say what it does
 			var w2 := f3.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-			var wp2 := Vector2(c.x - w2 * 0.5, size.y + 26.0)
+			var wp2 := Vector2(c.x - w2 * 0.5, -5.0)
 			draw_string_outline(f3, wp2, what, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 4, Color.BLACK)
 			draw_string(f3, wp2, what, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.8, 0.6))
 		elif glyph == "stun":
