@@ -84,7 +84,7 @@ def build_arm():
 		("thumb_a", 25, (0.15, 0.20, 0.18), (-0.30, -0.09, -0.07), 1, (20, 0, 0), 0.7, None),
 		("thumb_b", 26, (0.27, 0.13, 0.12), (-0.10, -0.272, -0.125), 1, (15, 0, -8), 0.8, None),
 		("fore_a", 27, (0.20, 0.30, 0.56), (-0.094, 0.06, 0.47), 1, (0, 0, 0), 0.3, None),
-		("fore_b", 28, (0.19, 0.29, 0.54), (0.098, 0.07, 0.46), 1, (0, 0, 0), 0.3, None),
+		("fore_b", 28, (0.19, 0.29, 0.54), (0.098, 0.07, 0.452), 1, (0, 0, 0), 0.3, None),
 		# owner (Dec 9, round 10): "lines are too straight, especially legs and arms" -> a swelling stone on the
 		# outside of the forearm and a smaller one up the inside break the two straight forearm stones
 		("fore_c", 29, (0.13, 0.27, 0.34), (0.185, 0.05, 0.56), 1, (0, 12, -6), 0.8, None),
@@ -121,8 +121,8 @@ def build_arm():
 	      ("arm_sh_top_f", 75, (0.66, 0.40, 0.70), (-1.14, -0.32, 1.64), (0, 4, -3), 0.02),
 	      ("arm_sh_top_m", 76, (0.66, 0.38, 0.72), (-1.16, 0.03, 1.65), (2, -3, 2), 0.0),
 	      ("arm_sh_top_b", 77, (0.66, 0.40, 0.70), (-1.14, 0.37, 1.64), (-3, 3, 3), 0.025)]
-	shs = [sk.stone(nm, sd, sz, c, cracks=1, chips=1.0, rot=rt, round_=0.35, env=senv(ins))
-	       for nm, sd, sz, c, rt, ins in sh]
+	shs = [sk.stone(nm, sd, sz, c, cracks=1, chips=1.0, rot=rt, round_=0.75 if nm == "arm_shoulder" else 0.35,
+	                env=senv(ins)) for nm, sd, sz, c, rt, ins in sh]  # round 13: the body-side stone is rounded
 	for o in shs:
 		lows[o.name] = o
 	# owner (Dec 9, round 10, circled): the flat underside of the rim was "ruining the aesthetic" -> three round
@@ -131,6 +131,15 @@ def build_arm():
 	                          ("arm_sh_under_f", 82, (0.46, 0.36, 0.28), (-1.15, -0.36, 1.18), (-22, 0, -5)),
 	                          ("arm_sh_under_o", 83, (0.24, 0.52, 0.28), (-1.38, -0.04, 1.17), (3, 20, 0))):
 		lows[nm] = sk.stone(nm, sd, sz, c, cracks=1, round_=0.7, rot=rt)
+	# round 13 (owner, again circled with the arms up): the middle and body side of that underside were still a
+	# flat shelf -> one more big round stone bulges down from the middle and inner half
+	lows["sh_under_m"] = sk.stone("arm_sh_under_m", 85, (0.58, 0.74, 0.28), (-0.86, 0.02, 1.21), cracks=1,
+	                              round_=0.85, rot=(0, -8, 0))
+	# owner (Dec 9, round 12, circled with the arms raised for the slam): the body side of the shoulder (the flat
+	# cut of the rim and stones that rests against the chest) showed as a flat slab -> a big round stone covers
+	# that whole side and turns with the arm; at rest it is tucked into the chest
+	lows["sh_inner"] = sk.stone("arm_sh_inner", 84, (0.38, 1.22, 0.60), (-0.64, 0.02, 1.41), cracks=1,
+	                            round_=0.85, rot=(3, 10, 0))
 	lows["sh_link"] = sk.stone("arm_sh_link", 78, (0.40, 0.74, 0.40), (-0.52, 0.04, 1.62), cracks=1,
 	                           round_=0.7, rot=(0, -18, 0))
 	lows["sh_rim"] = sk.stone("arm_sh_rim", 74, (0.4, 0.4, 0.3), (-0.60, 0.02, 1.30), cracks=0, chips=0.3,
@@ -177,6 +186,12 @@ def pauldron_block(R, IN, TOP, NEXP, BODY):
 					P.z = min(P.z, C.z + TOP)
 					if not BODY and i == NV // 2 + 1 and j % 3 == 0 and P.x < C.x - 0.12:
 						rivets.append((Vector((P.x, P.y, C.z + TOP * 0.45)), Vector((d.x, d.y, 0)).normalized()))
+					if not BODY:  # owner (Dec 9, round 12): the rim's flat end showed when the arm rose -> it narrows
+						t_ = min(1.0, max(0.0, (P.x - (C.x - 0.14)) / (0.14 + IN)))  # and thins into the inner stone
+						k_ = t_ * t_ * (3 - 2 * t_)
+						P.y = C.y + (P.y - C.y) * (1.0 - 0.32 * k_)
+						mz = C.z + (TOP - IN) * 0.5
+						P.z = mz + (P.z - mz) * (1.0 - 0.45 * k_)
 				row.append(bm.verts.new(P))
 			rows.append(row)
 		for i in range(NV):
