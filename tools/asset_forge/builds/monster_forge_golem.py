@@ -104,11 +104,35 @@ def build_arm():
 	# no round shoulder stone any more. The whole shoulder is ONE solid stone pauldron block: flat underneath, flat
 	# against the body, a big rounded corner over the top and outside, like a quarter of a squared-off ball. The
 	# upper arm hangs out from under its flat bottom. A thick iron rim with rivets runs round the lower edge.
-	lows["shoulder"] = sk.stone("arm_shoulder", 73, (0.4, 0.4, 0.3), (-0.60, 0.02, 1.30), cracks=2, chips=0.8,
-	                            build=pauldron_block(Vector((0.84, 0.52, 0.68)), 0.0, 0.0, 2.8, True), dents=30)
+	# (round 8, owner: "it's still stone, it shouldn't be perfect, but keep the shape"): the same quarter-round
+	# shoulder, now built from chunky carved stones that share one rounded outline (like the chest): a tall
+	# stone along the body side and three big stones over the top and outside, front to back. A rounded link
+	# stone sinks into the top of the chest so the shoulder joins the body, and a second iron band runs over
+	# the top along the body side, as well as the riveted rim round the bottom.
+	SC, SR = (-0.60, 0.02, 1.30), (0.94, 0.58, 0.76)  # the shared outline: a bit boxier than the old block
+	senv = lambda ins: (SC, SR, ins, 1.0)
+	sh = [("arm_shoulder", 73, (0.30, 1.04, 0.66), (-0.74, 0.02, 1.62), (0, 0, 0), 0.0),
+	      ("arm_sh_top_f", 75, (0.66, 0.40, 0.70), (-1.14, -0.32, 1.64), (0, 4, -3), 0.02),
+	      ("arm_sh_top_m", 76, (0.66, 0.38, 0.72), (-1.16, 0.03, 1.65), (2, -3, 2), 0.0),
+	      ("arm_sh_top_b", 77, (0.66, 0.40, 0.70), (-1.14, 0.37, 1.64), (-3, 3, 3), 0.025)]
+	shs = [sk.stone(nm, sd, sz, c, cracks=1, chips=1.0, rot=rt, round_=0.35, env=senv(ins))
+	       for nm, sd, sz, c, rt, ins in sh]
+	for o in shs:
+		lows[o.name] = o
+	lows["sh_link"] = sk.stone("arm_sh_link", 78, (0.40, 0.74, 0.40), (-0.52, 0.04, 1.62), cracks=1,
+	                           round_=0.7, rot=(0, -18, 0))
 	lows["sh_rim"] = sk.stone("arm_sh_rim", 74, (0.4, 0.4, 0.3), (-0.60, 0.02, 1.30), cracks=0, chips=0.3,
-	                          pal=sk.IRON, build=pauldron_block(Vector((0.89, 0.57, 0.68)), 0.03, 0.15, 2.8, False),
+	                          pal=sk.IRON, build=pauldron_block(Vector((0.93, 0.60, 0.66)), 0.03, 0.15, 2.8, False),
 	                          dents=40)
+	# the band over the top along the body side: front rim -> over the top -> back rim
+	bvh = bvh_of(shs)
+	pts, nors = [], []
+	for k in range(13):
+		a_ = math.radians(-80 + 160 * k / 12)
+		P, n = on_surface(bvh, (-0.80, 0.02 + 0.6 * math.sin(a_), 1.36 + 0.7 * math.cos(a_)), (-0.80, 0.02, 1.36))
+		pts.append(P)
+		nors.append(n)
+	lows["sh_band"] = sk.surface_strap("arm_sh_band", 79, pts, nors, 0.16, bvh, thick=0.045, rivet_every=3)
 	return list(lows.values())
 
 

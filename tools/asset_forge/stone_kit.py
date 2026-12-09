@@ -151,6 +151,8 @@ def stone(name, seed, size, loc, cracks=1, chips=1.0, pal=None, build=None, dent
 	C = Vector(loc)
 	sx, sy, sz = size
 	scale = min(size) / 0.36
+	if pal.get("glow_seams") and build is None:  # F1305: many amber cracks over the whole golem, more on big stones
+		cracks += 2 + int(round(2.5 * (sx * sy + sy * sz + sx * sz) ** 0.5))
 
 	def jit(v, a):
 		return (v + Vector((rnd.uniform(-a, a), rnd.uniform(-a, a), rnd.uniform(-a, a)))).normalized()
@@ -266,7 +268,7 @@ def stone(name, seed, size, loc, cracks=1, chips=1.0, pal=None, build=None, dent
 		P0, nP = v0.co.copy(), v0.normal.copy()
 		t = jit(Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))), 0.0)
 		pn = nP.cross(t).normalized()
-		Lc = rnd.uniform(0.18, 0.32) * max(scale, 0.6)
+		Lc = rnd.uniform(0.18, 0.32) * max(scale, 0.6) * (1.35 if pal.get("glow_seams") else 1.0)
 		o = Vector((rnd.uniform(0, 50), rnd.uniform(0, 50), rnd.uniform(0, 50)))
 		for co, idx, dist in kd.find_range(P0, Lc):
 			v = verts[idx]
@@ -582,8 +584,8 @@ def _paint(sel, pal, A, B, M, NO, seam):
 	cr = _ss(0.05, 0.45, crk)
 	col = col + (c3(30, 13, 9) - col) * cr[..., None]
 	g = _ss(0.40, 0.85, crk)
-	if pal.get("glow_seams"):  # embers glow out of the deepest joins, in patches
-		g = np.maximum(g, 0.8 * _ss(0.82, 1.0, seam) * _ss(0.60, 0.74, n1))
+	if pal.get("glow_seams"):  # embers glow out of the cracks and the deepest joins, in patches
+		g = np.maximum(_ss(0.22, 0.70, crk), 1.0 * _ss(0.78, 1.0, seam) * _ss(0.50, 0.68, n1))
 	glow = g[..., None] * c3(255, 120, 30)
 	return np.clip(col, 0, 1), glow
 
