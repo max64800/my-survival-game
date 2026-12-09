@@ -7,7 +7,7 @@
 #
 # Built in test units (golem 2.0 tall), scaled x1.5 at the end (3 m, two dwarfs tall). Front = -Y, up = +Z,
 # golem's left = -X. Moving parts (rigid, no skinning): body, g_head, g_arm_l/r (+ g_fore_l/r at the elbow),
-# g_leg_l/r (+ g_shin_l/r at the knee).
+# g_leg_l/r (+ g_shin_l/r at the knee, + g_foot_l/r at the ankle).
 # The right arm and leg are mirror copies of the left ones (same picture sheet).
 # Materials: one per part group (golem_body/head/arm/leg: albedo + normal + ember emission), "glow_ember" = the core
 # seen between the stones, "eye" = the eyes (the game makes them flash).
@@ -84,7 +84,11 @@ def build_arm():
 		("thumb_a", 25, (0.15, 0.20, 0.18), (-0.30, -0.09, -0.07), 1, (20, 0, 0), 0.7, None),
 		("thumb_b", 26, (0.27, 0.13, 0.12), (-0.10, -0.272, -0.125), 1, (15, 0, -8), 0.8, None),
 		("fore_a", 27, (0.20, 0.30, 0.56), (-0.094, 0.06, 0.47), 1, (0, 0, 0), 0.3, None),
-		("fore_b", 28, (0.19, 0.29, 0.54), (0.098, 0.07, 0.46), 1, (0, 0, 0), 0.3, None)]
+		("fore_b", 28, (0.19, 0.29, 0.54), (0.098, 0.07, 0.46), 1, (0, 0, 0), 0.3, None),
+		# owner (Dec 9, round 10): "lines are too straight, especially legs and arms" -> a swelling stone on the
+		# outside of the forearm and a smaller one up the inside break the two straight forearm stones
+		("fore_c", 29, (0.13, 0.27, 0.34), (0.185, 0.05, 0.56), 1, (0, 12, -6), 0.8, None),
+		("fore_d", 30, (0.11, 0.22, 0.24), (-0.175, 0.09, 0.64), 0, (0, -10, 8), 0.85, None)]
 	for i, (x, w) in enumerate(zip(FX, FW)):
 		dz = 0.015 if i == 3 else 0.0
 		parts += [("knuck%d" % i, 31 + i, (w, 0.22, 0.21), (x, -0.16, 0.05 + dz), i % 2, (-6, 0, 0), 0.8, -0.022),
@@ -121,6 +125,12 @@ def build_arm():
 	       for nm, sd, sz, c, rt, ins in sh]
 	for o in shs:
 		lows[o.name] = o
+	# owner (Dec 9, round 10, circled): the flat underside of the rim was "ruining the aesthetic" -> three round
+	# stones tuck up into it at the back, front and outside, sloping down into the arm, so the shelf curves away
+	for nm, sd, sz, c, rt in (("arm_sh_under_b", 81, (0.50, 0.50, 0.30), (-1.16, 0.26, 1.17), (24, 0, 4)),
+	                          ("arm_sh_under_f", 82, (0.46, 0.36, 0.28), (-1.15, -0.36, 1.18), (-22, 0, -5)),
+	                          ("arm_sh_under_o", 83, (0.24, 0.52, 0.28), (-1.38, -0.04, 1.17), (3, 20, 0))):
+		lows[nm] = sk.stone(nm, sd, sz, c, cracks=1, round_=0.7, rot=rt)
 	lows["sh_link"] = sk.stone("arm_sh_link", 78, (0.40, 0.74, 0.40), (-0.52, 0.04, 1.62), cracks=1,
 	                           round_=0.7, rot=(0, -18, 0))
 	lows["sh_rim"] = sk.stone("arm_sh_rim", 74, (0.4, 0.4, 0.3), (-0.60, 0.02, 1.30), cracks=0, chips=0.3,
@@ -271,10 +281,15 @@ UPPER_ARM = ("arm_elbow", "arm_shoulder", "arm_pauldron", "arm_sh_")  # these st
 def build_leg():
 	# owner (Dec 9): feet looked loose and red glow showed between body and legs -> every stone overlaps the next:
 	# a hip stone tucked up into the body, thigh into hip, shin into thigh, shin sunk into the foot, toes into the foot.
-	L = [sk.stone("leg_hip", 300, (0.46, 0.50, 0.34), (-0.37, 0.0, 0.70), cracks=1, round_=0.6),
-	     sk.stone("leg_thigh", 301, (0.54, 0.54, 0.38), (-0.43, 0.0, 0.47), cracks=1, round_=0.5),
-	     sk.stone("leg_shin", 302, (0.58, 0.60, 0.32), (-0.45, -0.02, 0.24), cracks=1, round_=0.5),
-	     sk.stone("leg_foot", 303, (0.64, 0.74, 0.20), (-0.46, -0.08, 0.10), cracks=1, round_=0.4)]
+	# owner (Dec 9, round 10): "lines are too straight" -> each stone leans a little its own way, and lumps bulge
+	# out of the outside of the thigh and knee and the inside of the calf, so no side is one straight line
+	L = [sk.stone("leg_hip", 300, (0.46, 0.50, 0.34), (-0.37, 0.0, 0.70), cracks=1, round_=0.6, rot=(0, -5, 2)),
+	     sk.stone("leg_thigh", 301, (0.54, 0.54, 0.38), (-0.43, 0.0, 0.47), cracks=1, round_=0.5, rot=(2, 7, -3)),
+	     sk.stone("leg_thigh_o", 304, (0.16, 0.40, 0.26), (-0.71, 0.02, 0.53), cracks=1, round_=0.8, rot=(0, 16, 4)),
+	     sk.stone("leg_shin", 302, (0.58, 0.60, 0.32), (-0.45, -0.02, 0.24), cracks=1, round_=0.5, rot=(-2, -6, 3)),
+	     sk.stone("leg_shin_knee", 305, (0.17, 0.34, 0.22), (-0.72, -0.05, 0.33), cracks=1, round_=0.85, rot=(0, -14, -5)),
+	     sk.stone("leg_shin_calf", 306, (0.14, 0.36, 0.20), (-0.18, 0.03, 0.25), cracks=0, round_=0.85, rot=(0, 12, 6)),
+	     sk.stone("leg_foot", 303, (0.64, 0.74, 0.20), (-0.46, -0.08, 0.10), cracks=1, round_=0.4, rot=(0, 0, 4))]
 	for i, (dx, w, dy) in enumerate(((-0.195, 0.205, 0.0), (0.0, 0.175, -0.025), (0.19, 0.195, 0.012))):
 		L.append(sk.stone("leg_toe%d" % i, 311 + i, (w, 0.20, 0.13), (-0.46 + dx, -0.39 + dy, 0.075),
 		                  cracks=0, round_=0.8))
@@ -317,12 +332,18 @@ def build(out, preview=None, sil=False):
 		ck._parents["g_fore_" + sd] = "g_arm_" + sd
 		ck._parts["g_shin_" + sd] = Vector(H(sx * 0.45, -0.01, 0.36))
 		ck._parents["g_shin_" + sd] = "g_leg_" + sd
+		# owner (Dec 9, round 10): "the feet still go under the ground" -> the stiff foot tipped its toes into the
+		# floor whenever the knee bent; now the foot (foot + toes) hangs on the shin at an ankle and stays flat
+		ck._parts["g_foot_" + sd] = Vector(H(sx * 0.46, -0.04, 0.15))
+		ck._parents["g_foot_" + sd] = "g_shin_" + sd
 	for o in bpy.context.scene.objects:
 		sd = "r" if o.name.endswith("_r") else "l"
 		if o.name.startswith("arm_") and not o.name.startswith(UPPER_ARM):
 			o["part"] = "g_fore_" + sd
-		elif o.name.startswith(("leg_shin", "leg_foot", "leg_toe")):
+		elif o.name.startswith("leg_shin"):
 			o["part"] = "g_shin_" + sd
+		elif o.name.startswith(("leg_foot", "leg_toe")):
+			o["part"] = "g_foot_" + sd
 
 	meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
 	for o in meshes:  # test units -> metres

@@ -131,7 +131,7 @@ function armQ(n,x,y,z){ qa.setFromAxisAngle(Y,y); qb.setFromAxisAngle(Z,z); qa.m
   n.quaternion.copy(qa).multiply(G.rest.get(n)); }
 function pose(p){
   if(!G) return;
-  G.hips.position.y=G.hipY-p.dip;
+  G.hips.position.y=G.hipY-p.dip; G.legL.position.y=G.legR.position.y=G.legBase;
   G.hips.quaternion.setFromEuler(E.set(p.bx,p.by,p.bz,'YXZ'));
   G.head.quaternion.setFromEuler(E.set(p.hx,p.hy,0,'YXZ')).multiply(G.rest.get(G.head));
   armQ(G.armL,p.Lx,p.Ly,p.Lz); armQ(G.armR,p.Rx,p.Ry,p.Rz);
@@ -139,6 +139,10 @@ function pose(p){
   G.legR.quaternion.setFromAxisAngle(X,p.lrx).multiply(G.rest.get(G.legR));
   G.shinL.quaternion.setFromAxisAngle(X,Math.max(0,p.lk)).multiply(G.rest.get(G.shinL)); // knees only bend one way
   G.shinR.quaternion.setFromAxisAngle(X,Math.max(0,p.rk)).multiply(G.rest.get(G.shinR));
+  // owner (Dec 9, round 10): "the feet still go under the ground" -> each foot hangs on an ankle and turns back by
+  // the hip + knee angle, so it stays flat to the floor instead of tipping its toes down into it
+  G.footL.quaternion.setFromAxisAngle(X,-(p.llx+Math.max(0,p.lk))).multiply(G.rest.get(G.footL));
+  G.footR.quaternion.setFromAxisAngle(X,-(p.lrx+Math.max(0,p.rk))).multiply(G.rest.get(G.footR));
   for(const [n,e,tw] of [[G.foreL,p.Le,p.Lt],[G.foreR,p.Re,p.Rt]]){ qa.setFromAxisAngle(X,Math.min(0.05,e)); qb.setFromAxisAngle(Y,tw); qa.multiply(qb);
     n.quaternion.copy(qa).multiply(G.rest.get(n)); }
   const e=glowOn?p.eye:0;
@@ -177,7 +181,7 @@ const MOVES={
   // straightens and plants with a thud, the body drops onto it and sways over the standing leg.
   walk:{loop:true,fn:t=>{const T=2.0,ph=t*2*Math.PI/T;
     const leg=f=>{const s=Math.sin(f),c=Math.cos(f);
-      return {hip:-0.34*s, knee:0.06+0.75*Math.max(0,c)**1.6*(s<0.6?1:Math.max(0,1-(s-0.6)*3))};};
+      return {hip:-0.36*s, knee:0.08+1.05*Math.max(0,c)**1.6*(s<0.6?1:Math.max(0,1-(s-0.6)*3))};};
     const L=leg(ph),Rg=leg(ph+Math.PI), s=Math.sin(ph);
     const land=Math.max(0,Math.cos(2*ph-Math.PI-0.3))**6; // a short sink right after each foot lands
     return full({llx:L.hip,lrx:Rg.hip,lk:L.knee,rk:Rg.knee,
@@ -340,9 +344,9 @@ function step(dt){
 }
 // owner (Dec 9): "when he's walking, his feet go underground". The long feet tip down at the toe or heel as the legs
 // swing, so every frame the golem is lifted until its lowest foot point is on the floor (walking: also never floats)
-function feetOnFloor(){ G.hips.updateWorldMatrix(true,true);
+function feetOnFloor(){ G.hips.parent.updateWorldMatrix(true,true);
   const lo=Math.min(new THREE.Box3().setFromObject(G.shinL,true).min.y,new THREE.Box3().setFromObject(G.shinR,true).min.y);
-  if(lo<0||mv===MOVES.walk) G.hips.position.y-=lo; }
+  if(lo<0||mv===MOVES.walk){ G.hips.position.y-=lo; G.legL.position.y-=lo; G.legR.position.y-=lo; } } // legs hang from the model, not the hips: lift both
 // the slam keys say "solve": push the whole golem down until the fist's lowest point is that far under the floor
 function solveKeys(){ for(const m of Object.values(MOVES)) if(m.keys) for(const k of m.keys){ k.full=full(k[1]); delete k.full.solve;
   if(k[1].solve!==undefined){ pose(k.full); G.hips.updateWorldMatrix(true,true); const lo=Math.min(new THREE.Box3().setFromObject(G.foreR,true).min.y,new THREE.Box3().setFromObject(G.foreL,true).min.y);
@@ -360,14 +364,14 @@ function onModel(g){
   m.updateMatrixWorld(true);
   const N=n=>m.getObjectByName(n);
   const parts={body:N('body'),head:N('g_head'),armL:N('g_arm_l'),armR:N('g_arm_r'),foreL:N('g_fore_l'),foreR:N('g_fore_r'),
-    legL:N('g_leg_l'),legR:N('g_leg_r'),shinL:N('g_shin_l'),shinR:N('g_shin_r')};
+    legL:N('g_leg_l'),legR:N('g_leg_r'),shinL:N('g_shin_l'),shinR:N('g_shin_r'),footL:N('g_foot_l'),footR:N('g_foot_r')};
   if(Object.values(parts).every(Boolean)){
     const hw=parts.legL.getWorldPosition(new THREE.Vector3()), hips=new THREE.Group();
     hips.position.copy(m.worldToLocal(new THREE.Vector3(0,hw.y,0))); m.add(hips); hips.updateMatrixWorld(true);
     hips.attach(parts.body); for(const k of ['head','armL','armR']) parts.body.attach(parts[k]);
     const eyeLight=new THREE.PointLight(0xff8a2a,0,3,2); eyeLight.position.set(0,0.26,0.75); parts.head.add(eyeLight);
-    G={...parts,hips,hipY:hips.position.y,eyeLight,rest:new Map()};
-    for(const k of ['head','armL','armR','foreL','foreR','legL','legR','shinL','shinR']) G.rest.set(parts[k],parts[k].quaternion.clone());
+    G={...parts,hips,hipY:hips.position.y,legBase:parts.legL.position.y,eyeLight,rest:new Map()};
+    for(const k of ['head','armL','armR','foreL','foreR','legL','legR','shinL','shinR','footL','footR']) G.rest.set(parts[k],parts[k].quaternion.clone());
     solveKeys(); m.updateMatrixWorld(true);
     const fp=n=>{ const ab=new THREE.Box3().setFromObject(n,true), ac=ab.getCenter(new THREE.Vector3());
       return n.worldToLocal(new THREE.Vector3(ac.x,ab.min.y+0.35,ac.z)); }; // where the fist sits on the forearm
