@@ -1343,9 +1343,17 @@ func _ev_tell(uid: int, target: int, tell: float, dmg: float, reach: float, crus
 	var splash := float(attack_named(m, attack_name).get("splash", 0.0)) if m else 0.0
 	if splash > 0.0:  # the Smeltwarden's Ladle Splash (F984): the blow below, then burning puddles where it lands
 		get_tree().create_timer(maxf(0.01, tell), false, true).timeout.connect(ladle_splash.bind(uid, attack_name, target))
+	var golem := golem_attack(m, attack_name)  # (the Forge Golem, F1305: front-only blows, a fling, the slam's rings)
+	if golem.has("quake"):
+		get_tree().create_timer(maxf(0.01, tell), false, true).timeout.connect(golem_quake.bind(uid, golem, dmg))
 	if target == auth.local_peer_id() and dmg > 0.0:
 		var h := {uid = uid, at = _clock + tell, damage = dmg, reach = reach, crushing = crushing, kd = kd, name = attack_name, buildup = buildup, charge = charge,
 			shield_stops = shield_stops, knock = knock, run_from = _clock + tell * (1.0 - Monster.CHARGE_RUN_PART)}
+		if not golem.is_empty():
+			h.arc = float(golem.get("arc", 0.0))
+			h.fling = bool(golem.get("fling", false))
+			if golem.has("blow_reach"):
+				h.reach = float(golem.blow_reach)
 		var from := sweep_start(m, attack_name, tell, again)
 		if from >= 0.0:
 			h.sweep_from = _clock + from
@@ -1533,6 +1541,8 @@ func _judge_incoming() -> void:
 		if near and m and attack_named(m, String(hit.name)).get("duck", false) and dwarf.has_method("crouched") and dwarf.crouched():
 			near = false  # F1305: ducked under the Chain Warden's sweep
 			Sfx.play("swing_light", dwarf.global_position + Vector3.UP * 1.2, -2.0, 0.7)
+		if near and m and float(hit.get("arc", 0.0)) > 0.0 and not in_front(m, dwarf.global_position, float(hit.arc)):
+			near = false  # F1305: the Forge Golem's fists only hit in front of him (run round him)
 		if m and (hit.get("ranged", false) or (m.is_alive() and not m.stun.is_stunned() and near)):  # (a bolt already reached you)
 			if dwarf.has_method("is_invulnerable") and dwarf.is_invulnerable():
 				result = {result = "dodge", damage = 0.0, stun = 0.0}
@@ -1589,7 +1599,9 @@ func _judge_incoming() -> void:
 					me.vitals.spend_stamina(result.stamina)  # (F1103: running dry leaves you Exhausted)
 					if me.vitals.stamina <= 0.0 and result.result != "parry" and dwarf.has_method("guard_break"):
 						dwarf.guard_break()
-				if result.result == "hit" and (hit.kd or hit.get("charge", false)) and dwarf.has_method("knock_down"):  # a charge knocks you down (F234)
+				if result.result == "hit" and hit.get("fling", false) and result.damage > 0.0:
+					ask_fling(hit.uid)  # F1305: the Forge Golem's fist throws you like a rag doll (the host does it)
+				elif result.result == "hit" and (hit.kd or hit.get("charge", false)) and dwarf.has_method("knock_down"):  # a charge knocks you down (F234)
 					dwarf.knock_down()
 				if result.result in ["hit", "block"] and hit.get("charge", false) and dwarf.has_method("shove"):
 					dwarf.shove(charge_shove(m, dwarf.global_position))
@@ -1700,6 +1712,93 @@ static func warden_chain(m: Monster) -> WardenChain:
 		if w is ChainWarden:
 			return (w as ChainWarden).chain
 	return null
+
+
+# ================================================================== the Forge Golem (F1305, owner Dec 9)
+
+const GOLEM_FIST_AHEAD := 1.7  ## m in front of his middle where both fists hit the floor in the Two-Fist Slam
+const GOLEM_FLING := Vector3(7.0, 4.0, 0.0)  ## a haymaker or slam that hits throws you this hard: away, up
+
+
+## Is `pos` in front of monster m, inside a cone `arc` degrees wide (its facing: model.rotation.y, forward = -Z)?
+static func in_front(m: Node3D, pos: Vector3, arc: float) -> bool:
+	var model: Node3D = m.get("model") if m != null else null
+	if model == null:
+		return true
+	var to := (pos - m.global_position) * Vector3(1, 0, 1)
+	if to.length() < 0.3:
+		return true  # (right against him: his fists still find you)
+	var fwd := -Basis(Vector3.UP, model.rotation.y).z
+	return rad_to_deg(fwd.angle_to(to.normalized())) <= arc * 0.5
+
+
+## The Forge Golem's attack called `attack_name`, with its combo's follow blows filled in as Monster plays them
+## ({} if m is no golem or has no such attack).
+static func golem_attack(m: Monster, attack_name: String) -> Dictionary:
+	if m == null or not m.data.get("golem", false):
+		return {}
+	for a: Dictionary in m.data.get("attacks", []):
+		var cur := a
+		while true:
+			if String(cur.get("name", "")) == attack_name:
+				return cur
+			if not cur.has("follow"):
+				break
+			var next := cur.duplicate()
+			next.erase("follow")
+			for k in cur.follow:
+				if cur.follow[k] == null:
+					next.erase(k)
+				else:
+					next[k] = cur.follow[k]
+			cur = next
+	return {}
+
+
+## Everyone: the Two-Fist Slam lands (unless he was stunned, knocked down or killed in the wind-up): a boom and dust
+## where his fists hit the floor, a shake, and `quake_rings` shock rings rolling out from there, `quake_gap` s apart.
+## Owner: "the way to avoid it, either run away or you jump and then you do a long roll" (jump the first ring, roll
+## through the next: a roll's dodge counts). Each computer checks only its own dwarf (_shock_ring).
+func golem_quake(uid: int, atk: Dictionary, dmg: float) -> void:
+	var m: Monster = monsters.get(uid)
+	if m == null or not m.is_alive() or not m.is_inside_tree() or m.stun.is_stunned() or (m.rig != null and m.rig.knocked_down):
+		return
+	var fwd := -Basis(Vector3.UP, m.model.rotation.y).z
+	var at := m.global_position + fwd * GOLEM_FIST_AHEAD * m._size
+	_land_fx(m, at)
+	Sfx.play("dig_break", at, 4.0, 0.6, 40.0)
+	Fx.burst(m.get_parent(), at + Vector3.UP * 0.3, Color(0.45, 0.4, 0.36), 24, 6.0, Vector3.UP, 50.0, true, 1.4)
+	var me := player_node(auth.local_peer_id())
+	if me != null and me.has_method("add_shake") and me.global_position.distance_to(at) < 22.0:
+		me.add_shake(0.45)
+	var ring := {uid = uid, damage = float(atk.get("quake_damage", dmg * 0.5)), reach = 0.0, crushing = false, kd = false,
+		name = String(atk.name), buildup = {}, charge = false, shield_stops = false, knock = 2.0, ranged = true, wave = true}
+	for i in int(atk.get("quake_rings", 1)):
+		_shock_ring_later(m.get_parent(), at, float(atk.quake), ring, false, float(atk.get("quake_gap", 0.5)) * i)
+
+
+func ask_fling(uid: int) -> void:
+	if auth.is_host():
+		request_fling(uid, auth.local_peer_id())
+	else:
+		_rpc_fling.rpc_id(1, uid)
+
+
+@rpc("any_peer", "reliable")
+func _rpc_fling(uid: int) -> void:
+	if auth.is_host():
+		request_fling(uid, multiplayer.get_remote_sender_id())
+
+
+## Host: a dwarf says a Forge Golem's blow hit him: throw him away from the golem (Dwarf.big_hit: the rag doll).
+func request_fling(uid: int, peer: int) -> void:
+	var m: Monster = monsters.get(uid)
+	var node := player_node(peer)
+	if m == null or not m.data.get("golem", false) or node == null or not node.has_method("big_hit"):
+		return
+	var away := (node.global_position - m.global_position) * Vector3(1, 0, 1)
+	away = away.normalized() if away.length() > 0.1 else -m.global_basis.z
+	node.big_hit(away * GOLEM_FLING.x + Vector3.UP * GOLEM_FLING.y)
 
 
 func ask_hook(uid: int) -> void:

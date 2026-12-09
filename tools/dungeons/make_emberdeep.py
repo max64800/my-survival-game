@@ -112,7 +112,8 @@ def prop(model, x, y, z, yaw=0.0, scale=1.0, role="decor", label="", tilt=0.0, *
 # (The Slag Throwers, the Forge Guards and the Foreman wear the miners' bodies for now: their looks are step 3.)
 CREATURE_MODEL = {"lost_miner": "creatures/lost_miner_frost.glb", "tunnel_rat": "creatures/tunnel_rat_soot.glb",
 	"slag_thrower": "creatures/slag_thrower.glb", "forge_guard": "creatures/forge_guard.glb",
-	"forge_foreman": "creatures/forge_foreman.glb", "soot_moth": "monsters/soot_moth_v0.glb"}
+	"forge_foreman": "creatures/forge_foreman.glb", "soot_moth": "monsters/soot_moth_v0.glb",
+	"forge_golem": "monsters/forge_golem_v0.glb"}
 for n in (1, 2, 3, 4):  # the King's Guards (F985): the game dresses them itself (KingsGuard); the plan's stand-in model
 	CREATURE_MODEL["kings_guard_%d" % n] = "creatures/foreman.glb"
 
@@ -553,8 +554,9 @@ for x, z, yaw in [(73.0, 37.5, 0.0), (75.0, 42.5, 180.0)]:
 for x, z, yaw in [(70.0, 38.0, 30.0), (78.0, 40.0, 210.0), (74.0, 44.0, 180.0)]:
 	creature("slag_thrower", x, z, yaw, floor=D)
 
-# King's Guards among the cold furnaces (the doors are in the middle of the north and south walls: x 72-76).
-creature("kings_guard_4", 67.2, 44.8, 135.0, floor=D)   # Furnace Gallery, south-west corner (only one here: F1062)
+# The Forge Golem (F1305, owner Dec 9) in the Furnace Gallery's west half, where the King's Guard stood: room all round
+# him to run circles (he turns slowly), away from the doors (the middle of the north and south walls: x 72-76).
+creature("forge_golem", 69.6, 42.4, 135.0, floor=D)
 
 # 26 Slag Pits: Bone Rots.
 for x, z, yaw in [(69.0, 51.0, 60.0), (79.0, 53.0, 240.0), (74.0, 58.0, 0.0)]:

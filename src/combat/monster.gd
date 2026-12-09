@@ -139,7 +139,7 @@ func _ready() -> void:
 	var s: float = data.size * (Monsters.LEADER.size if leader else 1.0)
 	var shape := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.35 * s + 0.1
+	cap.radius = float(data.get("body_r", 0.35)) * s + 0.1  # (body_r: the Forge Golem's wide body)
 	cap.height = maxf(cap.radius * 2.0, float(data.height) * s if data.has("height") else 0.9 * s + 0.3)
 	shape.shape = cap
 	shape.position = Vector3.UP * cap.height * 0.5
@@ -907,6 +907,8 @@ func think(delta: float, mgr: Node) -> void:
 				elif data.get("smashes_statues", false):
 					mgr.smash_statues_in_reach(self, _attack)  # (the Foreman's swings break fallen miners' stone, owner Nov 20)
 				mgr.attack_smash_things(self, _attack)  # F603: break furniture within attack reach
+				if _attack.get("front_only", false):
+					_golem_tally(mgr)  # (the Forge Golem counts his haymakers that missed)
 				if _attack.has("follow"):
 					var f: Dictionary = _attack.follow
 					var next := _attack.duplicate()
@@ -1192,6 +1194,8 @@ func _pick_attack(dist: float, mgr: Node = null) -> Dictionary:
 			continue  # (rock in the way: it walks over to you and climbs it instead, F967)
 		if dist <= FairReach.enemy_start(kind, a, leader) and dist >= a.get("min_reach", 0.0) and (not a.get("lunge", false) or dist > 2.0 or (a.get("small_lunge", false) and data.get("ghost", false))) 				and _clock >= float(_rest_until.get(a.name, 0.0)):
 			options.append(a)
+	if data.get("golem", false):
+		return _golem_pick(options, mgr)
 	if options.is_empty():
 		return {}
 	for a: Dictionary in options:
@@ -1205,6 +1209,43 @@ func _pick_attack(dist: float, mgr: Node = null) -> Dictionary:
 			if not spinners.is_empty():
 				return spinners[0]
 	return options.pick_random()
+
+
+## The Forge Golem (F1305, owner Dec 9): his haymakers only start when you are in front of him (he turns slowly, so a
+## dwarf running round him is safe from them). "If he cannot land one or two hits on you with haymaker, then he just
+## does the slam": after GOLEM_MISSES haymakers in a row that missed, or with you behind him for GOLEM_BEHIND s, the
+## Two-Fist Slam comes as soon as it is ready. (The host's guess: in reach and in front when the blow lands.)
+const GOLEM_MISSES := 2
+const GOLEM_BEHIND := 2.0
+var _hay_miss := 0
+var _behind_since := -1.0
+
+
+func _golem_pick(options: Array, mgr: Node) -> Dictionary:
+	var tgt: Node3D = mgr.player_node(target_peer) if mgr != null and target_peer != 0 else null
+	var slam: Array = options.filter(func(a: Dictionary) -> bool: return a.get("slam_only", false))
+	var hays: Array = options.filter(func(a: Dictionary) -> bool: return a.get("front_only", false))
+	var in_front := tgt != null and not hays.is_empty() and MonsterManager.in_front(self, tgt.global_position, float(hays[0].get("arc", 110.0)))
+	if tgt != null and not in_front:
+		_behind_since = _clock if _behind_since < 0.0 else _behind_since
+	else:
+		_behind_since = -1.0
+	var fed_up := _hay_miss >= GOLEM_MISSES or (_behind_since >= 0.0 and _clock - _behind_since >= GOLEM_BEHIND)
+	if not slam.is_empty() and fed_up:
+		_hay_miss = 0
+		_behind_since = -1.0
+		return slam[0]
+	if in_front:
+		return hays[0]
+	return {}
+
+
+## Host, as a haymaker lands: did it (probably) hit? Two misses in a row and the slam comes next (_golem_pick).
+func _golem_tally(mgr: Node) -> void:
+	var tgt: Node3D = mgr.player_node(target_peer) if target_peer != 0 else null
+	var landed := tgt != null and (tgt.global_position - global_position).length() <= float(_attack.get("reach", 3.0)) + 0.8 \
+			and MonsterManager.in_front(self, tgt.global_position, float(_attack.get("arc", 110.0)))
+	_hay_miss = 0 if landed else _hay_miss + 1
 
 
 ## Hammerfall (F984): he lands where the target stood when the wind-up began (no closer than his own reach allows).

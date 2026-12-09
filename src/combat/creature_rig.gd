@@ -64,6 +64,8 @@ static func find(model: Node3D) -> CreatureRig:
 	var forged: Node3D = model.get_meta("forged_root", null)
 	if forged == null:
 		return null
+	if forged.find_child("g_arm_l", true, false):
+		return GolemRig.make_golem(model)  # (the Forge Golem, F1305: stone parts on hinges, his own moves)
 	var player := forged.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	var skels := forged.find_children("*", "Skeleton3D", true, false)
 	if player == null or skels.is_empty() or not player.has_animation(DEATH):

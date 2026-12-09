@@ -41560,12 +41560,12 @@
 "floor":-20.0
 },
 {
-"kind":"kings_guard_4",
-"model":"creatures/foreman.glb",
+"kind":"forge_golem",
+"model":"monsters/forge_golem_v0.glb",
 "pos":[
-67.2,
+69.6,
 -19.75,
-44.8
+42.4
 ],
 "yaw":135.0,
 "scale":1.0,
