@@ -31,7 +31,7 @@ scene.cycles.device = 'CPU'
 scene.cycles.samples = 16
 
 # whole-assembly height range (for the top-light / bottom-dark gradient)
-GZ0, GZ1 = -0.30, 0.28
+GZ0, GZ1 = -0.30, 0.50
 
 
 def link(name, bm):
@@ -94,11 +94,17 @@ def c3(*rgb):
     return np.array(rgb, dtype=np.float32) / 255.0
 
 
+STONE = dict(lo=c3(100, 62, 42), hi=c3(180, 126, 88), speck=c3(214, 182, 150), chip=c3(200, 150, 112),
+             edge=c3(228, 196, 160))
+IRON = dict(lo=c3(52, 36, 30), hi=c3(104, 70, 52), rust=c3(150, 74, 36), speck=c3(170, 120, 90),
+            chip=c3(150, 110, 84), edge=c3(196, 160, 128), edge_amt=0.85, rough=0.55)
+
 L_DIR = np.array([-0.35, -0.55, 0.76], dtype=np.float32)
 L_DIR /= np.linalg.norm(L_DIR)
 
 
-def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0):
+def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0, pal=None, build=None, dents=0):
+    pal = pal or STONE
     rnd = random.Random(seed)
     C = Vector(loc)
     sx, sy, sz = size
@@ -108,25 +114,28 @@ def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0):
         return (v + Vector((rnd.uniform(-a, a), rnd.uniform(-a, a), rnd.uniform(-a, a)))).normalized()
 
     # ---- 1. carved low poly
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0)
-    for v in bm.verts:
-        v.co = C + Vector((v.co.x * sx, v.co.y * sy, v.co.z * sz))
-    for ax in (-1, 1):
-        for ay in (-1, 1):
-            for az in (-1, 1):
-                n = jit(Vector((ax * 1.0, ay * 1.0, az * 0.9)), 0.45)
-                cut(bm, C + n * support(bm, n, C) * rnd.uniform(0.64, 0.80), n)
-    for a, b in ((0, 1), (0, 2), (1, 2)):
-        for s1 in (-1, 1):
-            for s2 in (-1, 1):
-                d = [0.0, 0.0, 0.0]
-                d[a], d[b] = s1, s2
-                n = jit(Vector(d), 0.35)
-                cut(bm, C + n * support(bm, n, C) * rnd.uniform(0.86, 0.94), n)
-    for _ in range(14):
-        n = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.6, 1))).normalized()
-        cut(bm, C + n * support(bm, n, C) * rnd.uniform(0.95, 0.975), n)
+    if build is not None:
+        bm = build(rnd)
+    else:
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        for v in bm.verts:
+            v.co = C + Vector((v.co.x * sx, v.co.y * sy, v.co.z * sz))
+        for ax in (-1, 1):
+            for ay in (-1, 1):
+                for az in (-1, 1):
+                    n = jit(Vector((ax * 1.0, ay * 1.0, az * 0.9)), 0.45)
+                    cut(bm, C + n * support(bm, n, C) * rnd.uniform(0.64, 0.80), n)
+        for a, b in ((0, 1), (0, 2), (1, 2)):
+            for s1 in (-1, 1):
+                for s2 in (-1, 1):
+                    d = [0.0, 0.0, 0.0]
+                    d[a], d[b] = s1, s2
+                    n = jit(Vector(d), 0.35)
+                    cut(bm, C + n * support(bm, n, C) * rnd.uniform(0.86, 0.94), n)
+        for _ in range(5):
+            n = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.6, 1))).normalized()
+            cut(bm, C + n * support(bm, n, C) * rnd.uniform(0.95, 0.975), n)
     bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.0), verts=bm.verts[:], edges=bm.edges[:])
     carved = bm.copy()
 
@@ -139,7 +148,7 @@ def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0):
 
     # ---- 2. high detail
     sharp = [e for e in carved.edges if e.calc_face_angle(0) > math.radians(25)]
-    bmesh.ops.bevel(carved, geom=sharp, offset=0.020 * scale, segments=4, profile=0.6,
+    bmesh.ops.bevel(carved, geom=sharp, offset=0.032 * scale, segments=5, profile=0.55,
                     affect='EDGES', clamp_overlap=True)
     hi0 = link("hi0", carved)
     rm = hi0.modifiers.new("rm", 'REMESH')
@@ -172,11 +181,11 @@ def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0):
     kd.balance()
 
     conv0 = convexity()
-    thr = sorted(conv0)[int(N * 0.88)]
+    thr = sorted(conv0)[int(N * 0.95)]
     edge_vs = [v for v in verts if conv0[v.index] > thr]
     chipm = [0.0] * N
     # chip scoops: flat facets bitten out of edges
-    for _ in range(int(30 * chips * scale + 2)):
+    for _ in range(int(16 * chips * scale + 1)):
         v0 = rnd.choice(edge_vs)
         P, nP = v0.co.copy(), v0.normal.copy()
         r = rnd.uniform(0.02, 0.055) * scale
@@ -187,15 +196,15 @@ def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0):
             v = verts[idx]
             s = (v.co - Q).dot(nc)
             if s > 0:
-                w = 1.0 - sstep(0.65 * r, r, dist)
+                w = 1.0 - sstep(0.85 * r, r, dist)
                 v.co -= nc * s * w
                 chipm[idx] = max(chipm[idx], w)
     # shallow dents on faces
-    for _ in range(0):  # round dents read as moon craters (fist round 1): off
+    for _ in range(dents):  # hammer dents (metal only; on stone they read as moon craters)
         v0 = rnd.choice(verts)
         P, nP = v0.co.copy(), v0.normal.copy()
-        r = rnd.uniform(0.025, 0.07) * scale
-        depth = rnd.uniform(0.003, 0.007)
+        r = rnd.uniform(0.012, 0.03)
+        depth = rnd.uniform(0.0015, 0.0035)
         for co, idx, dist in kd.find_range(P, r):
             f = 1.0 - (dist / r) ** 2
             verts[idx].co -= nP * depth * f * f
@@ -294,20 +303,23 @@ def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0):
 
     light = np.clip((NO * L_DIR).sum(-1), 0, 1)
     top = np.clip(NO[..., 2], 0, 1)
-    lo_c, hi_c = c3(104, 58, 38), c3(190, 124, 82)
+    lo_c, hi_c = pal['lo'], pal['hi']
     col = lo_c + (hi_c - lo_c) * (np.clip(height, 0, 1) ** 0.9)[..., None]
     col = col * (0.82 + 0.36 * n1[..., None]) * (0.90 + 0.20 * n2[..., None])
     col = col + c3(26, 4, -8) * (n1 - 0.5)[..., None]
-    col = col * (0.70 + 0.46 * light[..., None] + 0.12 * top[..., None])
+    if 'rust' in pal:  # rust blotches
+        rb = ss(0.45, 0.75, n1 * 0.7 + n2 * 0.5)
+        col = col + (pal['rust'] - col) * (0.75 * rb)[..., None]
+    col = col * (0.80 + 0.40 * light[..., None] + 0.12 * top[..., None])
     col = col * (0.60 + 0.40 * np.clip(ao, 0, 1))[..., None]
     # speckles
     col = col * (1.0 - 0.28 * spd)[..., None]
-    col = col + (c3(222, 176, 132) - col) * (0.30 * spl)[..., None]
+    col = col + (pal['speck'] - col) * (0.30 * spl)[..., None]
     # fresh chips: lighter, warmer
-    col = col + (c3(214, 150, 104) - col) * (0.45 * chp)[..., None]
+    col = col + (pal['chip'] - col) * (0.45 * chp)[..., None]
     # worn edges + hollows
-    edge = ss(np.percentile(convx, 60), np.percentile(convx, 97), convx)
-    col = col + (c3(236, 190, 144) - col) * (edge * 0.72)[..., None]
+    edge = ss(np.percentile(convx, 55), np.percentile(convx, 96), convx)
+    col = col + (pal['edge'] - col) * (edge * pal.get('edge_amt', 0.72))[..., None]
     cav = ss(np.percentile(convx, 30), np.percentile(convx, 3), convx)
     col = col * (1.0 - 0.32 * cav)[..., None]
     # cracks
@@ -347,7 +359,7 @@ def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0):
     ll.new(nmap.outputs[0], bsdf.inputs["Normal"])
     ll.new(t_e.outputs[0], bsdf.inputs["Emission Color"])
     bsdf.inputs["Emission Strength"].default_value = 4.0
-    bsdf.inputs["Roughness"].default_value = 0.85
+    bsdf.inputs["Roughness"].default_value = pal.get('rough', 0.85)
     ll.new(bsdf.outputs[0], o.inputs["Surface"])
     high.hide_render = True
     high.hide_set(True)
@@ -359,15 +371,109 @@ def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0):
 parts = [
     # name, seed, size (x,y,z), centre, res, cracks
     ("palm", 11, (0.46, 0.40, 0.44), (0.0, 0.03, 0.0), 1024, 3),
-    ("fing1", 21, (0.115, 0.17, 0.21), (-0.165, -0.215, -0.03), 512, 1),
-    ("fing2", 22, (0.12, 0.18, 0.22), (-0.055, -0.225, -0.02), 512, 0),
-    ("fing3", 23, (0.12, 0.18, 0.22), (0.058, -0.225, -0.02), 512, 1),
-    ("fing4", 24, (0.11, 0.16, 0.20), (0.165, -0.21, -0.04), 512, 0),
+    ("fing1", 21, (0.115, 0.19, 0.24), (-0.165, -0.215, -0.03), 512, 1),
+    ("fing2", 22, (0.125, 0.20, 0.25), (-0.055, -0.225, -0.02), 512, 0),
+    ("fing3", 23, (0.125, 0.20, 0.25), (0.058, -0.225, -0.02), 512, 1),
+    ("fing4", 24, (0.11, 0.18, 0.23), (0.165, -0.21, -0.04), 512, 0),
     ("thumb", 25, (0.13, 0.20, 0.15), (-0.255, -0.11, 0.07), 512, 1),
-    ("wrist", 26, (0.36, 0.30, 0.20), (0.0, 0.10, 0.25), 512, 1),
+    ("arm_a", 26, (0.27, 0.40, 0.32), (-0.092, 0.05, 0.36), 1024, 1),
+    ("arm_b", 27, (0.26, 0.38, 0.30), (0.098, 0.06, 0.35), 1024, 1),
 ]
 for nm, sd, sz, c, rs, ncr in parts:
     make_chunk(nm, sd, sz, c, rs, ncr)
+
+
+def cross2(a, b):
+    return a.x * b.y - a.y * b.x
+
+
+def section_radii(obj, z, C2, angles):
+    """Distance from C2 to the stone's outline at height z, for each angle (0 where no section)."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+                               plane_co=(0, 0, z), plane_no=(0, 0, 1))
+    segs = [(e.verts[0].co.xy - C2, e.verts[1].co.xy - C2) for e in r['geom_cut']
+            if isinstance(e, bmesh.types.BMEdge)]
+    bm.free()
+    out = []
+    for th in angles:
+        d = Vector((math.cos(th), math.sin(th)))
+        best = 0.0
+        for a, b in segs:
+            e = b - a
+            den = cross2(d, e)
+            if abs(den) < 1e-9:
+                continue
+            sdist = cross2(a, e) / den
+            t = cross2(a, d) / den
+            if 0.0 <= t <= 1.0 and sdist > best:
+                best = sdist
+        out.append(best)
+    return out
+
+
+# ------------------------------------------------------------------ rusty iron wrist band with rivets
+BZ, BH, NSEG = 0.19, 0.13, 28
+BC = Vector((0.0, 0.06))
+angs = [2 * math.pi * i / NSEG for i in range(NSEG)]
+objs = [bpy.data.objects[n] for n in ("palm_low", "arm_a_low", "arm_b_low")]
+rad = [0.0] * NSEG
+for zz in (BZ - BH / 2, BZ - BH / 4, BZ, BZ + BH / 4, BZ + BH / 2):
+    for ob in objs:
+        rr = section_radii(ob, zz, BC, angs)
+        rad = [max(x, y) for x, y in zip(rad, rr)]
+# smooth the outline a little so the band reads as forged, not stone-shaped
+rad = [0.25 * rad[i - 1] + 0.5 * rad[i] + 0.25 * rad[(i + 1) % NSEG] for i in range(NSEG)]
+rad = [max(r, rad[i]) for i, r in enumerate([max(rad[i - 1], rad[i], rad[(i + 1) % NSEG]) for i in range(NSEG)])]
+
+
+def band_build(rnd):
+    from mathutils import Matrix
+    bm = bmesh.new()
+    rows = []
+    for i, th in enumerate(angs):
+        ro = rad[i] + 0.034 + rnd.uniform(-0.002, 0.002)
+        ri = max(0.05, rad[i] - 0.03)
+        dz = rnd.uniform(-0.003, 0.003)
+        c, s_ = math.cos(th), math.sin(th)
+        z0, z1 = BZ - BH / 2 + dz, BZ + BH / 2 + dz
+        rows.append([bm.verts.new((BC.x + r_ * c, BC.y + r_ * s_, z)) for r_, z in
+                     ((ro, z0), (ro, z1), (ri, z1), (ri, z0))])
+    for i in range(NSEG):
+        j = (i + 1) % NSEG
+        for k in range(4):
+            k2 = (k + 1) % 4
+            bm.faces.new((rows[i][k], rows[j][k], rows[j][k2], rows[i][k2]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    for i in range(0, NSEG, NSEG // 8):
+        th = angs[i] + math.pi / NSEG
+        rr = 0.5 * (rad[i] + rad[(i + 1) % NSEG]) + 0.030
+        n = Vector((math.cos(th), math.sin(th), 0.0))
+        P = Vector((BC.x, BC.y, BZ)) + n * rr
+        M = Matrix.Translation(P) @ n.to_track_quat('Z', 'Y').to_matrix().to_4x4() @ Matrix.Diagonal((1, 1, 0.65, 1))
+        bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=8, radius=0.026, matrix=M)
+    return bm
+
+
+make_chunk("band", 31, (0.5, 0.45, 0.13), (0, 0, BZ), 1024, cracks=0, chips=0.35, pal=IRON,
+           build=band_build, dents=70)
+
+# ember heart: glows through the seams between the stones
+core_bm = bmesh.new()
+bmesh.ops.create_icosphere(core_bm, subdivisions=3, radius=1.0)
+for v in core_bm.verts:
+    v.co = Vector((v.co.x * 0.022 + 0.003, v.co.y * 0.17, v.co.z * 0.15 + 0.33))
+core = link("ember_core", core_bm)
+cmat = bpy.data.materials.new("ember")
+cn = cmat.node_tree.nodes
+cn.clear()
+ce = cn.new("ShaderNodeEmission")
+ce.inputs[0].default_value = (1.0, 0.26, 0.03, 1)
+ce.inputs[1].default_value = 1.6
+co_ = cn.new("ShaderNodeOutputMaterial")
+cmat.node_tree.links.new(ce.outputs[0], co_.inputs["Surface"])
+core.data.materials.append(cmat)
 
 # ------------------------------------------------------------------ renders
 world = bpy.data.worlds.new("w")
