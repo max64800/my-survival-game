@@ -105,9 +105,12 @@ L_DIR /= np.linalg.norm(L_DIR)
 
 
 def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0, pal=None, build=None, dents=0,
-               rot=(0, 0, 0), round_=0.0):
+               rot=(0, 0, 0), round_=0.0, env=None):
     """rot: degrees (XYZ) the carved stone is turned about its centre. round_: 0 = blocky chisel cuts,
-    1 = pillow-like (many shallow facets + soft bevel), for finger and knuckle stones."""
+    1 = pillow-like (many shallow facets + soft bevel), for finger and knuckle stones.
+    env: (centre, radii, inset) shared rounded shell: the stone is trimmed by flat cuts tangent to one
+    ellipsoid, so all the stones of a fist together make one round lump. Different insets per row keep
+    overlapping stones' cut faces >= 1 cm apart (no shimmer)."""
     pal = pal or STONE
     rnd = random.Random(seed)
     C = Vector(loc)
@@ -147,6 +150,20 @@ def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0, pal=None, b
             from mathutils import Euler
             M = Euler([math.radians(a) for a in rot], 'XYZ').to_matrix()
             bmesh.ops.rotate(bm, cent=C, matrix=M, verts=bm.verts[:])
+        if env is not None:
+            EC, ER = Vector(env[0]), Vector(env[1]) - Vector((env[2],) * 3)
+            ztop = env[3] if len(env) > 3 else 0.35
+            nf = 40
+            for k in range(nf):  # fibonacci directions, skip the top (it meets the wrist band)
+                zz = 1 - 2 * (k + 0.5) / nf
+                if zz > ztop:
+                    continue
+                rr, ph = math.sqrt(1 - zz * zz), k * 2.39996
+                u = Vector((rr * math.cos(ph), rr * math.sin(ph), zz))
+                P = EC + Vector((ER.x * u.x, ER.y * u.y, ER.z * u.z))
+                n = Vector((u.x / ER.x, u.y / ER.y, u.z / ER.z)).normalized()
+                if support(bm, n, P) > 0:
+                    cut(bm, P, n)
     bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.0), verts=bm.verts[:], edges=bm.edges[:])
     carved = bm.copy()
 
@@ -386,25 +403,27 @@ def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0, pal=None, b
 # stones on the front, a second row folding down and under, a thumb lying across the front,
 # and a narrower forearm above the wrist band (concept forge_golem_v2.png).
 FX = (-0.213, -0.071, 0.071, 0.206)  # finger columns, index (thumb side, -X) to pinky
-FW = (0.148, 0.150, 0.146, 0.132)
+FW = (0.138, 0.138, 0.136, 0.126)    # ~4 mm seams between neighbours
+ENV_C, ENV_R = (0.0, -0.01, -0.035), (0.315, 0.26, 0.245)  # the fist's rounded shell
 parts = [
-    # name, seed, size (x,y,z), centre, res, cracks, rot (deg), round
-    ("palm", 11, (0.54, 0.28, 0.40), (0.0, 0.065, -0.01), 1024, 2, (0, 0, 0), 0.6),
-    ("thumb_a", 25, (0.14, 0.19, 0.17), (-0.295, -0.08, -0.07), 512, 1, (20, 0, 0), 0.7),
-    ("thumb_b", 26, (0.23, 0.12, 0.115), (-0.14, -0.262, -0.16), 512, 0, (25, 0, -10), 0.8),
-    ("arm_a", 27, (0.20, 0.30, 0.38), (-0.094, 0.06, 0.43), 1024, 1, (0, 0, 0), 0.3),
-    ("arm_b", 28, (0.19, 0.29, 0.36), (0.098, 0.07, 0.42), 1024, 1, (0, 0, 0), 0.3),
+    # name, seed, size (x,y,z), centre, res, cracks, rot (deg), round, shell inset
+    ("palm", 11, (0.56, 0.30, 0.46), (0.0, 0.065, 0.01), 1024, 2, (0, 0, 0), 0.6, (0.036, 0.95)),
+    ("thumb_a", 25, (0.15, 0.20, 0.18), (-0.30, -0.09, -0.07), 512, 1, (20, 0, 0), 0.7, None),
+    ("thumb_b", 26, (0.27, 0.13, 0.12), (-0.10, -0.272, -0.125), 512, 1, (15, 0, -8), 0.8, None),
+    ("arm_a", 27, (0.20, 0.30, 0.38), (-0.094, 0.06, 0.43), 1024, 1, (0, 0, 0), 0.3, None),
+    ("arm_b", 28, (0.19, 0.29, 0.36), (0.098, 0.07, 0.42), 1024, 1, (0, 0, 0), 0.3, None),
 ]
 for i, (x, w) in enumerate(zip(FX, FW)):
     dz = 0.015 if i == 3 else 0.0  # pinky sits a little higher
-    parts.append(("knuck%d" % i, 31 + i, (w, 0.20, 0.25), (x, -0.15, 0.035 + dz), 512, i % 2,
-                  (-6, 0, 0), 0.8))
-    parts.append(("fold%d" % i, 41 + i, (w * 0.95, 0.19, 0.17), (x, -0.105, -0.18 + dz), 512, 0,
-                  (40, 0, 0), 0.9))
-    parts.append(("tip%d" % i, 51 + i, (w * 0.85, 0.16, 0.10), (x, 0.0, -0.245 + dz), 256, 0,
-                  (10, 0, 0), 0.9))
-for nm, sd, sz, c, rs, ncr, rt, rd in parts:
-    make_chunk(nm, sd, sz, c, rs, ncr, rot=rt, round_=rd)
+    parts.append(("knuck%d" % i, 31 + i, (w, 0.22, 0.21), (x, -0.16, 0.05 + dz), 512, i % 2,
+                  (-6, 0, 0), 0.8, -0.022))
+    parts.append(("fold%d" % i, 41 + i, (w * 0.96, 0.21, 0.17), (x, -0.13, -0.135 + dz), 512, 0,
+                  (28, 0, 0), 0.9, 0.012))
+    parts.append(("tip%d" % i, 51 + i, (w * 0.88, 0.17, 0.12), (x, -0.01, -0.24 + dz), 256, 0,
+                  (10, 0, 0), 0.9, 0.024))
+for nm, sd, sz, c, rs, ncr, rt, rd, ei in parts:
+    make_chunk(nm, sd, sz, c, rs, ncr, rot=rt, round_=rd,
+               env=None if ei is None else (ENV_C, ENV_R) + (ei if isinstance(ei, tuple) else (ei,)))
 
 
 def cross2(a, b):
@@ -438,7 +457,7 @@ def section_radii(obj, z, C2, angles):
 
 
 # ------------------------------------------------------------------ rusty iron wrist band with rivets
-BZ, BH, NSEG = 0.23, 0.115, 28
+BZ, BH, NSEG = 0.26, 0.17, 24
 BC = Vector((0.0, 0.06))
 angs = [2 * math.pi * i / NSEG for i in range(NSEG)]
 objs = [bpy.data.objects[n] for n in ("palm_low", "arm_a_low", "arm_b_low")]
@@ -457,7 +476,7 @@ def band_build(rnd):
     bm = bmesh.new()
     rows = []
     for i, th in enumerate(angs):
-        ro = rad[i] + 0.034 + rnd.uniform(-0.002, 0.002)
+        ro = rad[i] + 0.04 + rnd.uniform(-0.002, 0.002)
         ri = max(0.05, rad[i] - 0.03)
         dz = rnd.uniform(-0.003, 0.003)
         c, s_ = math.cos(th), math.sin(th)
@@ -470,13 +489,13 @@ def band_build(rnd):
             k2 = (k + 1) % 4
             bm.faces.new((rows[i][k], rows[j][k], rows[j][k2], rows[i][k2]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    for i in range(0, NSEG, NSEG // 8):
+    for i in range(0, NSEG, 2):
         th = angs[i] + math.pi / NSEG
-        rr = 0.5 * (rad[i] + rad[(i + 1) % NSEG]) + 0.030
+        rr = 0.5 * (rad[i] + rad[(i + 1) % NSEG]) + 0.036
         n = Vector((math.cos(th), math.sin(th), 0.0))
         P = Vector((BC.x, BC.y, BZ)) + n * rr
         M = Matrix.Translation(P) @ n.to_track_quat('Z', 'Y').to_matrix().to_4x4() @ Matrix.Diagonal((1, 1, 0.65, 1))
-        bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=8, radius=0.026, matrix=M)
+        bmesh.ops.create_uvsphere(bm, u_segments=7, v_segments=4, radius=0.034, matrix=M)
     return bm
 
 
