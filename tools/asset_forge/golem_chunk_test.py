@@ -21,6 +21,7 @@ from mathutils import Vector, noise, kdtree
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = argv[0] if argv else os.path.abspath("chunk_out")
+SIL = "sil" in argv[1:]  # silhouette-only: low polys + flat black renders, no bake
 os.makedirs(OUT, exist_ok=True)
 
 for o in list(bpy.data.objects):
@@ -31,7 +32,7 @@ scene.cycles.device = 'CPU'
 scene.cycles.samples = 16
 
 # whole-assembly height range (for the top-light / bottom-dark gradient)
-GZ0, GZ1 = -0.30, 0.50
+GZ0, GZ1 = -0.30, 0.62
 
 
 def link(name, bm):
@@ -103,7 +104,10 @@ L_DIR = np.array([-0.35, -0.55, 0.76], dtype=np.float32)
 L_DIR /= np.linalg.norm(L_DIR)
 
 
-def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0, pal=None, build=None, dents=0):
+def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0, pal=None, build=None, dents=0,
+               rot=(0, 0, 0), round_=0.0):
+    """rot: degrees (XYZ) the carved stone is turned about its centre. round_: 0 = blocky chisel cuts,
+    1 = pillow-like (many shallow facets + soft bevel), for finger and knuckle stones."""
     pal = pal or STONE
     rnd = random.Random(seed)
     C = Vector(loc)
@@ -136,6 +140,13 @@ def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0, pal=None, b
         for _ in range(5):
             n = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.6, 1))).normalized()
             cut(bm, C + n * support(bm, n, C) * rnd.uniform(0.95, 0.975), n)
+        for _ in range(int(round_ * 16)):  # extra shallow facets: rounds the stone into a pillow
+            n = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))).normalized()
+            cut(bm, C + n * support(bm, n, C) * rnd.uniform(0.93, 0.965), n)
+        if any(rot):
+            from mathutils import Euler
+            M = Euler([math.radians(a) for a in rot], 'XYZ').to_matrix()
+            bmesh.ops.rotate(bm, cent=C, matrix=M, verts=bm.verts[:])
     bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.0), verts=bm.verts[:], edges=bm.edges[:])
     carved = bm.copy()
 
@@ -145,10 +156,13 @@ def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0, pal=None, b
     low = link(name + "_low", bm)
     for p in low.data.polygons:
         p.use_smooth = True
+    if SIL:
+        carved.free()
+        return low
 
     # ---- 2. high detail
     sharp = [e for e in carved.edges if e.calc_face_angle(0) > math.radians(25)]
-    bmesh.ops.bevel(carved, geom=sharp, offset=0.032 * scale, segments=5, profile=0.55,
+    bmesh.ops.bevel(carved, geom=sharp, offset=0.032 * scale * (1.0 + 0.8 * round_), segments=5, profile=0.55,
                     affect='EDGES', clamp_overlap=True)
     hi0 = link("hi0", carved)
     rm = hi0.modifiers.new("rm", 'REMESH')
@@ -368,19 +382,29 @@ def make_chunk(name, seed, size, loc, res=1024, cracks=2, chips=1.0, pal=None, b
 
 
 # ------------------------------------------------------------------ the fist (faces -Y, golem's left is -X)
+# A clenched fist hanging at the end of the arm: big rounded back-of-hand stone, a row of 4 knuckle
+# stones on the front, a second row folding down and under, a thumb lying across the front,
+# and a narrower forearm above the wrist band (concept forge_golem_v2.png).
+FX = (-0.213, -0.071, 0.071, 0.206)  # finger columns, index (thumb side, -X) to pinky
+FW = (0.148, 0.150, 0.146, 0.132)
 parts = [
-    # name, seed, size (x,y,z), centre, res, cracks
-    ("palm", 11, (0.46, 0.40, 0.44), (0.0, 0.03, 0.0), 1024, 3),
-    ("fing1", 21, (0.115, 0.19, 0.24), (-0.165, -0.215, -0.03), 512, 1),
-    ("fing2", 22, (0.125, 0.20, 0.25), (-0.055, -0.225, -0.02), 512, 0),
-    ("fing3", 23, (0.125, 0.20, 0.25), (0.058, -0.225, -0.02), 512, 1),
-    ("fing4", 24, (0.11, 0.18, 0.23), (0.165, -0.21, -0.04), 512, 0),
-    ("thumb", 25, (0.13, 0.20, 0.15), (-0.255, -0.11, 0.07), 512, 1),
-    ("arm_a", 26, (0.27, 0.40, 0.32), (-0.092, 0.05, 0.36), 1024, 1),
-    ("arm_b", 27, (0.26, 0.38, 0.30), (0.098, 0.06, 0.35), 1024, 1),
+    # name, seed, size (x,y,z), centre, res, cracks, rot (deg), round
+    ("palm", 11, (0.54, 0.28, 0.40), (0.0, 0.065, -0.01), 1024, 2, (0, 0, 0), 0.6),
+    ("thumb_a", 25, (0.14, 0.19, 0.17), (-0.295, -0.08, -0.07), 512, 1, (20, 0, 0), 0.7),
+    ("thumb_b", 26, (0.23, 0.12, 0.115), (-0.14, -0.262, -0.16), 512, 0, (25, 0, -10), 0.8),
+    ("arm_a", 27, (0.20, 0.30, 0.38), (-0.094, 0.06, 0.43), 1024, 1, (0, 0, 0), 0.3),
+    ("arm_b", 28, (0.19, 0.29, 0.36), (0.098, 0.07, 0.42), 1024, 1, (0, 0, 0), 0.3),
 ]
-for nm, sd, sz, c, rs, ncr in parts:
-    make_chunk(nm, sd, sz, c, rs, ncr)
+for i, (x, w) in enumerate(zip(FX, FW)):
+    dz = 0.015 if i == 3 else 0.0  # pinky sits a little higher
+    parts.append(("knuck%d" % i, 31 + i, (w, 0.20, 0.25), (x, -0.15, 0.035 + dz), 512, i % 2,
+                  (-6, 0, 0), 0.8))
+    parts.append(("fold%d" % i, 41 + i, (w * 0.95, 0.19, 0.17), (x, -0.105, -0.18 + dz), 512, 0,
+                  (40, 0, 0), 0.9))
+    parts.append(("tip%d" % i, 51 + i, (w * 0.85, 0.16, 0.10), (x, 0.0, -0.245 + dz), 256, 0,
+                  (10, 0, 0), 0.9))
+for nm, sd, sz, c, rs, ncr, rt, rd in parts:
+    make_chunk(nm, sd, sz, c, rs, ncr, rot=rt, round_=rd)
 
 
 def cross2(a, b):
@@ -414,7 +438,7 @@ def section_radii(obj, z, C2, angles):
 
 
 # ------------------------------------------------------------------ rusty iron wrist band with rivets
-BZ, BH, NSEG = 0.19, 0.13, 28
+BZ, BH, NSEG = 0.23, 0.115, 28
 BC = Vector((0.0, 0.06))
 angs = [2 * math.pi * i / NSEG for i in range(NSEG)]
 objs = [bpy.data.objects[n] for n in ("palm_low", "arm_a_low", "arm_b_low")]
@@ -463,7 +487,7 @@ make_chunk("band", 31, (0.5, 0.45, 0.13), (0, 0, BZ), 1024, cracks=0, chips=0.35
 core_bm = bmesh.new()
 bmesh.ops.create_icosphere(core_bm, subdivisions=3, radius=1.0)
 for v in core_bm.verts:
-    v.co = Vector((v.co.x * 0.022 + 0.003, v.co.y * 0.17, v.co.z * 0.15 + 0.33))
+    v.co = Vector((v.co.x * 0.022 + 0.003, v.co.y * 0.17, v.co.z * 0.15 + 0.43))
 core = link("ember_core", core_bm)
 cmat = bpy.data.materials.new("ember")
 cn = cmat.node_tree.nodes
@@ -513,6 +537,21 @@ def shoot(name, pos, target=(0, -0.05, 0.02)):
     bpy.ops.render.render(write_still=True)
 
 
+if SIL:
+    scene.render.engine = 'BLENDER_WORKBENCH'
+    sh = scene.display.shading
+    sh.light, sh.color_type, sh.single_color = 'FLAT', 'SINGLE', (0, 0, 0)
+    sh.background_type, sh.background_color = 'VIEWPORT', (1, 1, 1)
+    scene.render.resolution_x = scene.render.resolution_y = 500
+    shoot("sil_front", (0.0, -2.1, 0.15), target=(0, 0, 0.1))
+    shoot("sil_side", (-2.1, 0.0, 0.15), target=(0, 0, 0.1))
+    shoot("sil_34", (1.15, -1.75, 0.65), target=(0, 0, 0.1))
+    shoot("sil_under", (0.6, -1.6, -1.0), target=(0, 0, 0.0))
+    sh.light, sh.single_color = 'STUDIO', (0.6, 0.45, 0.35)
+    shoot("clay_34", (1.15, -1.75, 0.65), target=(0, 0, 0.1))
+    shoot("clay_side", (-2.1, -0.3, 0.15), target=(0, 0, 0.1))
+    print("FIST_DONE")
+    sys.exit(0)
 shoot("fist_34", (1.15, -1.75, 0.85))
 shoot("fist_front", (0.0, -2.1, 0.35))
 shoot("fist_side", (-2.0, -0.4, 0.5))
