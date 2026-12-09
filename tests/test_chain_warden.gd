@@ -128,11 +128,9 @@ func test_he_wears_his_coat_and_holds_his_chain() -> void:
 			hood = hood or mi.visible
 		check(hood, "he wears his hood")
 		# Owner Dec 9: "there is no chain around his arm": loops of chain wrapped round his right forearm.
-		var loops := w.dm.find_children("Loops", "MultiMeshInstance3D", true, false)
-		check(not loops.is_empty() and (loops[0] as MultiMeshInstance3D).multimesh.instance_count >= 20, "chain wrapped round his arm")
-		if not loops.is_empty():
-			var att := loops[0].get_parent() as BoneAttachment3D
-			check(att != null and att.bone_name == "lowerarm_r", "on his right forearm (moves with it)")
+		# (round 4: the loops are part of his model now, a real chain wound tight round the forearm)
+		var coil := w.dm.find_children("armor_chest_coil*", "MeshInstance3D", true, false)
+		check(not coil.is_empty() and (coil[0] as MeshInstance3D).visible, "chain wrapped round his arm")
 		# Owner Dec 9: "his chain is swinging around everywhere, even when he's not attacking": he steps aside, and
 		# the heavy chain soon hangs straight down again, lying on the floor at most, never in it.
 		model.position.x += 1.0

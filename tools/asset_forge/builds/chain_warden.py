@@ -19,6 +19,7 @@ from pathlib import Path
 import bmesh
 import bpy
 from mathutils import Matrix, Vector, kdtree, noise
+from mathutils.bvhtree import BVHTree
 
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parents[1]))
@@ -28,8 +29,8 @@ OPT = dict(a.split("=", 1) for a in ARGS if "=" in a)
 DW = ROOT / "assets" / "characters" / "dwarf"
 KIT = ROOT / "assets" / "textures" / "kit"
 OUT = str(DW / "armor_chainwarden_plate.glb")
-KEEP_KING = ("armor_chest_cloak", "armor_chest_leather", "armor_legs_underskirt", "armor_legs_apron",
-	"armor_chest_belt", "armor_chest_gauntlet_glove")
+KEEP_KING = ("armor_chest_cloak", "armor_chest_leather", "armor_legs_underskirt",
+	"armor_chest_belt", "armor_chest_gauntlet_glove")  # (round 4, owner: no apron at his front)
 KEEP_HIDE = ("armor_feet_leather",)
 GAP = 0.015  ## m: the hood keeps this far outside his coat and body (1 cm is the no-shimmer least)
 
@@ -96,12 +97,12 @@ def cut(n, test):
 	log("cut", n, len(dead))
 
 
-def tatter(n, seed, strips, hem_z, hem_amp, holes):
-	"""Rotten cloth: vertical rips up from the hem, a ragged hem, moth holes."""
+def tatter(n, seed, strips, hem_z, hem_amp, holes, rip_h=0.2):
+	"""Rotten cloth: vertical rips up from the hem (rip_h m high), a ragged hem, moth holes."""
 	off = Vector((seed * 3.1, seed * 7.7, 0))
 
 	def gone(p):
-		rip = noise.noise(Vector((p.x * strips + p.y * strips, 0, 0)) + off) > 0.45 and p.z < hem_z + 0.2
+		rip = noise.noise(Vector((p.x * strips + p.y * strips, 0, 0)) + off) > 0.45 and p.z < hem_z + rip_h
 		hem = p.z < hem_z + hem_amp * noise.noise(Vector((p.x * 22 + p.y * 9, 0, 0)) + off)
 		moth = noise.noise(p * 30 + off) > 1 - holes
 		return rip or hem or moth
@@ -157,12 +158,10 @@ def paint(n, mat):
 
 # ---------------------------------------------------------------- the coat: ragged, dark patched rug cloth
 M_COAT = tex_mat("warden_coat", KIT / "rugcloth_dark.png", 2.0)
-M_APRON = tex_mat("warden_apron", ROOT / "assets/textures/armor/hide2_worn.png", 1.5)
 M_LEATHER = tex_mat("warden_leather", KIT / "leather_dark.png", 2.0)
 M_RUST = tex_mat("warden_rust", KIT / "rust_a.png", 3.0)
 for n in ("armor_chest_cloak", "armor_chest_leather", "armor_legs_underskirt"):
 	paint(n, M_COAT)
-paint("armor_legs_apron", M_APRON)
 paint("armor_chest_gauntlet_glove", M_LEATHER)
 paint("armor_feet_leather", M_LEATHER)
 belt = A["armor_chest_belt"]
@@ -203,7 +202,6 @@ def snug(n, onto, gap=0.008):
 snug("armor_chest_belt", "armor_chest_leather")
 tatter("armor_chest_cloak", 3, 9, 0.12, 0.10, 0.05)
 tatter("armor_legs_underskirt", 5, 14, 0.17, 0.05, 0.04)
-tatter("armor_legs_apron", 7, 0, 0.21, 0.03, 0.02)
 
 
 # ---------------------------------------------------------------- the hood (a shell round his skull, cowl to the shoulders)
@@ -217,23 +215,24 @@ R = (hi - lo) / 2
 C.z = lo.z + 0.02  ## the skull's middle sits low (only its top half is above 0.98 m)
 R.z = hi.z - C.z
 log("skull", tuple(round(x, 3) for x in C), tuple(round(x, 3) for x in R))
-COWL_Z = 0.83  ## m: where the cowl ends on his shoulders
+COWL_Z = 0.84  ## m: where the cowl ends on his shoulders
+HOOD_ROOM = 0.004  ## m the dome stands off the skull before the hair push (was 2-3 cm: "too bulky")
 bm = bmesh.new()
 bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=18, radius=1.0, calc_uvs=True)
 for v in bm.verts:
 	d = v.co.copy()
 	h = Vector((d.x, d.y, 0))
-	if d.z >= 0:  # the dome: the skull + room for his hair
-		p = Vector((C.x + d.x * (R.x + 0.02), C.y + d.y * (R.y + 0.03), C.z + d.z * (R.z + 0.025)))
+	if d.z >= 0:  # the dome: close round the skull (round 4, owner: "too bulky": the hair push below keeps it out)
+		p = Vector((C.x + d.x * (R.x + HOOD_ROOM), C.y + d.y * (R.y + HOOD_ROOM), C.z + d.z * (R.z + HOOD_ROOM)))
 		k = max(0.0, d.normalized().dot(Vector((0, 0.55, 0.83))) - 0.75) / 0.25  # the point at the back
-		p += Vector((0, 0.45, 0.9)) * 0.045 * k * k
-	else:  # the cowl: falls and flares out
+		p += Vector((0, 0.45, 0.9)) * 0.03 * k * k
+	else:  # the cowl: falls to his shoulders, hardly flaring
 		t = -d.z
-		w = 1.0 + 0.45 * t ** 2
+		w = 1.0 + 0.18 * t ** 2
 		hd = h.normalized() if h.length > 1e-6 else Vector((0, 1, 0))
-		p = Vector((C.x + hd.x * (R.x + 0.02) * w, C.y + hd.y * (R.y + 0.03) * w, C.z - t * (C.z - COWL_Z)))
+		p = Vector((C.x + hd.x * (R.x + HOOD_ROOM) * w, C.y + hd.y * (R.y + HOOD_ROOM) * w, C.z - t * (C.z - COWL_Z)))
 	# a lumpy hand-made shape, no perfect ellipsoid
-	p += d * 0.008 * noise.noise(d * 3.0 + Vector((4.2, 1.1, 0.3)))
+	p += d * 0.005 * noise.noise(d * 3.0 + Vector((4.2, 1.1, 0.3)))
 	v.co = p
 # the face opening (face and beard show) and the open bottom
 dead = []
@@ -252,6 +251,7 @@ bm.free()
 HOOD = bpy.data.objects.new("armor_head_hood", hood_me)
 bpy.context.scene.collection.objects.link(HOOD)
 A["armor_head_hood"] = HOOD
+tatter("armor_head_hood", 11, 14, COWL_Z, 0.035, 0.025, rip_h=0.05)  # (a ragged hem, a few moth holes)
 
 # push the hood outside his coat and body (no two surfaces in the same place)
 pts, nrm = [], []
@@ -292,7 +292,7 @@ for v in HOOD.data.vertices:
 		grown += 1
 log("hood dome grown over hair", grown)
 sm = HOOD.modifiers.new("thick", "SOLIDIFY")
-sm.thickness = 0.01
+sm.thickness = 0.006  # (thin cloth)
 sm.offset = 1.0
 bpy.context.view_layer.objects.active = HOOD
 HOOD.select_set(True)
@@ -310,37 +310,543 @@ for p in HOOD.data.polygons:
 	p.use_smooth = True
 HOOD.data.materials.append(M_COAT)
 
-# hood bones: copy the nearest body points' bones (8 of them, by nearness, top 4 kept): the project's skin copy
-bpts, bws = [], []
-HOOD_BONES = ("Head", "neck_01", "spine_03", "spine_02", "clavicle_l", "clavicle_r")  # (round 1: hair and arm bones crept in)
-for n in ("body_head", "body_torso", "body_shirt"):
-	o = BODY[n]
-	gn = {vg.index: vg.name for vg in o.vertex_groups}
-	for v in o.data.vertices:
-		w_ = {gn[g.group]: g.weight for g in v.groups if g.weight > 0.0 and gn[g.group] in HOOD_BONES}
-		if w_:
-			bpts.append(o.matrix_world @ v.co)
-			bws.append(w_)
-KDB = kdtree.KDTree(len(bpts))
-for i, p in enumerate(bpts):
-	KDB.insert(p, i)
-KDB.balance()
-groups = {}
-for i, v in enumerate(HOOD.data.vertices):
-	acc = {}
-	for _, j, dist in KDB.find_n(v.co, 8):
-		for b, w in bws[j].items():
-			acc[b] = acc.get(b, 0.0) + w / (dist + 0.01)
-	top = sorted(acc.items(), key=lambda kv: -kv[1])[:4]
-	tot = sum(w for _, w in top) or 1.0
-	for b, w in top:
-		if b not in groups:
-			groups[b] = HOOD.vertex_groups.new(name=b)
-		groups[b].add([i], w / tot, "REPLACE")
-HOOD.parent = ARM
-am = HOOD.modifiers.new("arm", "ARMATURE")
-am.object = ARM
-log("hood bones", sorted(groups))
+
+def skin_like_body(o, bones, at=None, names=("body_head", "body_torso", "body_shirt")):
+	"""The project's skin copy: every point of o takes the bones of the nearest body points (8, by nearness, top 4
+	kept), only from `bones`. at: one point for the whole part (a hard iron part moves as one, never bends)."""
+	bpts, bws = [], []
+	for n in names:
+		b = BODY[n]
+		gn = {vg.index: vg.name for vg in b.vertex_groups}
+		for v in b.data.vertices:
+			w_ = {gn[g.group]: g.weight for g in v.groups if g.weight > 0.0 and gn[g.group] in bones}
+			if w_:
+				bpts.append(b.matrix_world @ v.co)
+				bws.append(w_)
+	kd = kdtree.KDTree(len(bpts))
+	for i, p in enumerate(bpts):
+		kd.insert(p, i)
+	kd.balance()
+
+	def mix(p):
+		acc = {}
+		for _, j, dist in kd.find_n(p, 8):
+			for b, w in bws[j].items():
+				acc[b] = acc.get(b, 0.0) + w / (dist + 0.01)
+		top = sorted(acc.items(), key=lambda kv: -kv[1])[:4]
+		tot = sum(w for _, w in top) or 1.0
+		return {b: w / tot for b, w in top}
+	fixed = mix(at) if at is not None else None
+	groups = {}
+	for i, v in enumerate(o.data.vertices):
+		for b, w in (fixed or mix(o.matrix_world @ v.co)).items():
+			if b not in groups:
+				groups[b] = o.vertex_groups.get(b) or o.vertex_groups.new(name=b)
+			groups[b].add([i], w, "REPLACE")
+	o.parent = ARM
+	am = o.modifiers.new("arm", "ARMATURE")
+	am.object = ARM
+	log("bones", o.name, sorted(groups))
+
+
+# (round 1: hair and arm bones crept into the hood)
+skin_like_body(HOOD, ("Head", "neck_01", "spine_03", "spine_02", "clavicle_l", "clavicle_r"))
+
+
+# ---------------------------------------------------------------- round 4 (owner, Dec 9): iron and wear
+# Forge iron mask with ember eye slits, a chain wound tight round his right forearm, a rusty riveted plate on that
+# shoulder, short chains + padlocks on his belt and shoulders, a big ring of iron keys, patches, stitches and burns.
+M_IRON = tex_mat("warden_iron", KIT / "iron_a.png", 6.0, rough=0.6)
+M_IRON_D = tex_mat("warden_iron_dark", KIT / "iron_dark.png", 8.0, rough=0.65)
+M_RUST_B = tex_mat("warden_rust_b", KIT / "rust_b.png", 6.0)
+M_GLOW = flat_mat("warden_slit_glow", lin(1.0, 0.45, 0.12), 0.5)
+M_GLOW.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (*lin(1.0, 0.45, 0.12), 1)
+M_GLOW.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 4.0
+LINK_R = 0.0135  ## m: a small link's ring (owner's recipe: ~1.6 cm with its bar)
+LINK_BAR = 0.003  ## m: the bar's half thickness (0.6 cm bar)
+LINK_LONG = 1.3  ## links are this much longer along the chain than across
+LINK_STEP = 2 * (LINK_R * LINK_LONG - LINK_BAR)  ## m from link to link: each one's ends sit in the next one's ends
+LINK_HALF = (LINK_R + LINK_BAR) * math.sin(math.radians(45))  ## how far a link tipped 45 degrees stands off its path
+
+
+def world_pts(objs):
+	pts = []
+	for o in objs:
+		mw = o.matrix_world
+		pts += [mw @ v.co for v in o.data.vertices]
+	return pts
+
+
+CLOTHES = world_pts([A[n] for n in A] + [BODY[n] for n in BODY if n.startswith("body_") and not n.startswith("body_foot")])
+# (only body_ meshes: the body file also holds a hidden 1 m helper sphere, which put the first belt chains 85 cm out)
+
+
+def new_obj(name, bm, mats, uv=8.0):
+	"""A part from a bmesh: box-mapped pictures (uv: repeats per metre), outward faces, smooth-ish shading."""
+	bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+	lay = bm.loops.layers.uv.verify()
+	for f in bm.faces:
+		ax = max(range(3), key=lambda i: abs(f.normal[i]))
+		a, b = [i for i in range(3) if i != ax]
+		for lp in f.loops:
+			lp[lay].uv = (lp.vert.co[a] * uv, lp.vert.co[b] * uv)
+	me = bpy.data.meshes.new(name)
+	bm.to_mesh(me)
+	bm.free()
+	o = bpy.data.objects.new(name, me)
+	bpy.context.scene.collection.objects.link(o)
+	for m in mats:
+		o.data.materials.append(m)
+	return o
+
+
+def join(name, objs):
+	"""Several parts -> one piece (their bones kept by name)."""
+	bpy.ops.object.select_all(action="DESELECT")
+	for o in objs:
+		o.select_set(True)
+	bpy.context.view_layer.objects.active = objs[0]
+	if len(objs) > 1:
+		bpy.ops.object.join()
+	o = bpy.context.view_layer.objects.active
+	o.name = o.data.name = name
+	A[name] = o
+	return o
+
+
+def lump(bm, verts, amt, seed):
+	"""Hand-made: nudge every point a little (no perfect circles or boxes)."""
+	off = Vector((seed * 1.7, seed * 0.3, seed * 2.9))
+	for v in verts:
+		v.co += noise.noise_vector(v.co * 60 + off) * amt
+
+
+def add_link(bm, c, t, n, r_ring=LINK_R, bar=LINK_BAR, long=LINK_LONG, U=12, V=6):
+	"""One oval chain link round c: its long side along t, its ring's flat side facing n."""
+	t = t.normalized()
+	n = (n - t * n.dot(t)).normalized()
+	s = n.cross(t)
+	ring = []
+	for i in range(U):
+		u = math.tau * i / U
+		d = (t * math.cos(u) * long + s * math.sin(u)).normalized()
+		mid = c + t * math.cos(u) * r_ring * long + s * math.sin(u) * r_ring
+		ring.append([bm.verts.new(mid + (d * math.cos(math.tau * j / V) + n * math.sin(math.tau * j / V)) * bar)
+			for j in range(V)])
+	for i in range(U):
+		for j in range(V):
+			bm.faces.new((ring[i][j], ring[(i + 1) % U][j], ring[(i + 1) % U][(j + 1) % V], ring[i][(j + 1) % V]))
+
+
+def resample(path, step):
+	"""Points every `step` m along a line of points."""
+	out, left = [path[0]], 0.0
+	for a, b in zip(path, path[1:]):
+		seg = (b - a).length
+		while left + step <= seg:
+			left += step
+			out.append(a.lerp(b, left / seg))
+		left -= seg
+	return out
+
+
+def chain_along(bm, path, up_of, step=LINK_STEP):
+	"""Links along a line of points, each one's long side along it, tipped +45 / -45 degrees in turn from lying flat
+	on up_of(point) (owner's recipe: so the turns lie side by side and read as a real chain). Returns the centres."""
+	pts = resample(path, step)
+	for k, c in enumerate(pts):
+		t = (pts[min(k + 1, len(pts) - 1)] - pts[max(k - 1, 0)]).normalized()
+		n0 = up_of(c)
+		n0 = (n0 - t * n0.dot(t)).normalized()
+		a = math.radians(45 if k % 2 == 0 else -45)
+		add_link(bm, c, t, n0 * math.cos(a) + t.cross(n0) * math.sin(a))
+	return pts
+
+
+def hang_up(c):
+	"""A hanging chain's links lie flat facing out from his middle."""
+	h = Vector((c.x, c.y - 0.02, 0))
+	return h.normalized() if h.length > 1e-4 else Vector((0, -1, 0))
+
+
+# ---- the iron mask: a dented plate over his face from brow to nose, 2 ember slits; the beard spills out under it
+head_bvh = BVHTree.FromPolygons([head.matrix_world @ v.co for v in head.data.vertices],
+	[tuple(p.vertices) for p in head.data.polygons])
+MASK_GAP = 0.02  ## m in front of his face (its 0.8 cm thickness goes back: 1.2 cm stays clear)
+MX, MZ0, MZ1, MS = 0.17, 0.975, 1.205, 0.005
+NX, NZ = int(2 * MX / MS) + 1, int((MZ1 - MZ0) / MS) + 1
+hit = [[None] * NZ for _ in range(NX)]
+for i in range(NX):
+	for j in range(NZ):
+		loc, _n, _i, _d = head_bvh.ray_cast(Vector((-MX + i * MS, -1.0, MZ0 + j * MS)), Vector((0, 1, 0)))
+		hit[i][j] = loc.y if loc else 0.0
+W = 6  # (the plate spans the face's bumps: the most forward point within 3 cm, then softened)
+env = [[min(hit[a][b] for a in range(max(0, i - W), min(NX, i + W + 1)) for b in range(max(0, j - W), min(NZ, j + W + 1)))
+	for j in range(NZ)] for i in range(NX)]
+for _ in range(3):
+	env = [[sum(env[a][b] for a in range(max(0, i - 2), min(NX, i + 3)) for b in range(max(0, j - 2), min(NZ, j + 3)))
+		/ ((min(NX, i + 3) - max(0, i - 2)) * (min(NZ, j + 3) - max(0, j - 2))) for j in range(NZ)] for i in range(NX)]
+DENTS = [(Vector((0.06, 0, 1.15)), 0.025, 0.005), (Vector((-0.09, 0, 1.03)), 0.02, 0.004),
+	(Vector((0.11, 0, 1.0)), 0.018, 0.004)]
+SLITS = [(s * 0.047, 1.087, s * math.radians(-12)) for s in (-1, 1)]  # (x, z, tilt: the inner ends lower, a scowl)
+SLIT_W, SLIT_H = 0.025, 0.0065
+
+
+def mask_y(x, z):
+	i = min(NX - 1, max(0, round((x + MX) / MS)))
+	j = min(NZ - 1, max(0, round((z - MZ0) / MS)))
+	y = min(env[i][j], hit[i][j]) - MASK_GAP
+	for c, r, d in DENTS:
+		y += d * math.exp(-((x - c.x) ** 2 + (z - c.z) ** 2) / (r * r))
+	return y + 0.002 * noise.noise(Vector((x * 30, z * 30, 0.5)))
+
+
+def in_mask(x, z):
+	zc, hx, hz = 1.09, 0.16, 0.108
+	return (abs(x) / hx) ** 2.4 + (abs(z - zc) / hz) ** 2.4 < 1 + 0.1 * noise.noise(Vector((x * 14, z * 14, 3.3)))
+
+
+def in_slit(x, z, grow=0.0):
+	for sx, sz, a in SLITS:
+		dx, dz = x - sx, z - sz
+		u, w = dx * math.cos(a) + dz * math.sin(a), -dx * math.sin(a) + dz * math.cos(a)
+		if (u / (SLIT_W + grow)) ** 2 + (w / (SLIT_H + grow)) ** 2 < 1:
+			return True
+	return False
+
+
+bm = bmesh.new()
+vg = [[bm.verts.new((-MX + i * MS, mask_y(-MX + i * MS, MZ0 + j * MS), MZ0 + j * MS)) for j in range(NZ)] for i in range(NX)]
+for i in range(NX - 1):
+	for j in range(NZ - 1):
+		x, z = -MX + (i + 0.5) * MS, MZ0 + (j + 0.5) * MS
+		if in_mask(x, z) and not in_slit(x, z):
+			bm.faces.new((vg[i][j], vg[i + 1][j], vg[i + 1][j + 1], vg[i][j + 1]))
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+MASK = new_obj("armor_head_mask", bm, [M_IRON])
+sm = MASK.modifiers.new("thick", "SOLIDIFY")
+sm.thickness = 0.008
+sm.offset = 1.0 if MASK.data.polygons[0].normal.y > 0 else -1.0  # (the thickness goes back, toward his face)
+bpy.context.view_layer.objects.active = MASK
+bpy.ops.object.modifier_apply(modifier="thick")
+for p in MASK.data.polygons:
+	p.use_smooth = True
+mask_parts = [MASK]
+bm = bmesh.new()  # rivets round its edge, and two by the slits
+riv = []
+for k in range(14):
+	a = math.tau * k / 14
+	c, s = math.cos(a), math.sin(a)
+	riv.append((0.16 * 0.86 * math.copysign(abs(c) ** (2 / 2.4), c), 1.09 + 0.108 * 0.8 * math.copysign(abs(s) ** (2 / 2.4), s)))
+riv += [(0.0, 1.16), (0.0, 1.02)]
+for k, (x, z) in enumerate(riv):
+	r = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.0055 + 0.0008 * noise.noise(Vector((k, 0, 0))))
+	for v in r["verts"]:
+		v.co += Vector((x, mask_y(x, z) + 0.0015, z))
+	lump(bm, r["verts"], 0.0008, k)
+mask_parts.append(new_obj("mask_rivets", bm, [M_RUST_B]))
+bm = bmesh.new()  # the ember glow sitting in each slit, a little back from the front (the game colours it: EYE)
+for sx, sz, a in SLITS:
+	r = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=6, radius=1.0)
+	for v in r["verts"]:
+		d = v.co.copy()
+		u, w = d.x * (SLIT_W + 0.003), d.z * (SLIT_H + 0.003)
+		v.co = Vector((sx + u * math.cos(a) - w * math.sin(a), mask_y(sx, sz) + 0.009 + d.y * 0.005, sz + u * math.sin(a) + w * math.cos(a)))
+GLOWS = new_obj("armor_head_maskglow", bm, [M_GLOW])
+MASK = join("armor_head_mask", mask_parts)
+for o in (MASK, GLOWS):
+	skin_like_body(o, ("Head",), at=Vector((0, 0, 1.08)))
+	A[o.name] = o
+log("mask", len(MASK.data.polygons), "slits", len(GLOWS.data.polygons))
+
+
+# ---- the chain wound tight round his right forearm (owner's recipe: small links, long side along the chain,
+# tipped +45 / -45 in turn, the turns lying side by side)
+sk = ARM.data.bones
+E = ARM.matrix_world @ sk["lowerarm_r"].head_local
+Wr = ARM.matrix_world @ sk["hand_r"].head_local
+ax = (Wr - E).normalized()
+L = (Wr - E).length
+b1 = ax.cross(Vector((0, 0, 1))).normalized()
+b2 = ax.cross(b1)
+near = [(p, (p - E).dot(ax)) for p in CLOTHES if -0.03 < (p - E).dot(ax) < L + 0.03]
+near = [(h, ((p - E) - ax * h).length) for p, h in near]
+near = [(h, r) for h, r in near if r < 0.1]
+
+
+def arm_r(h):
+	return max([r for hh, r in near if abs(hh - h) < 0.02] or [0.04])
+
+
+COIL_PITCH = 2 * (LINK_R + LINK_BAR) * math.cos(math.radians(45)) + 0.002  ## m along the arm per turn: side by side
+path, h, a = [], 0.12 * L, 0.0
+while h < 0.88 * L:
+	rc = arm_r(h) + LINK_HALF + 0.004
+	path.append(E + ax * h + (b1 * math.cos(a) + b2 * math.sin(a)) * rc)
+	a += 0.05
+	h += COIL_PITCH * 0.05 / math.tau
+bm = bmesh.new()
+pts = chain_along(bm, path, lambda c: ((c - E) - ax * (c - E).dot(ax)).normalized())
+COIL = new_obj("armor_chest_coil", bm, [M_IRON_D])
+skin_like_body(COIL, ("lowerarm_r",), at=E.lerp(Wr, 0.5))
+A[COIL.name] = COIL
+log("coil links", len(pts), "turns %.1f" % (0.76 * L / COIL_PITCH))
+
+
+# ---- the rusty riveted iron plate on his chain-arm (right) shoulder
+O = ARM.matrix_world @ sk["upperarm_r"].head_local + Vector((0.03, 0, 0.0))
+a0 = Vector((-0.45, 0, 0.89)).normalized()
+e1 = Vector((0, 1, 0))
+e2 = a0.cross(e1)
+src = [(q - O) for q in CLOTHES + world_pts([HOOD]) if (q - O).length < 0.3 and (q - O).normalized().dot(a0) > 0.45]
+srcd = [(q.normalized(), q.length) for q in src if q.length > 1e-4]
+G = 22
+dirs, rad = {}, {}
+for i in range(G):
+	for j in range(G):
+		u, v = -1 + 2 * i / (G - 1), -1 + 2 * j / (G - 1)
+		d = (a0 + e1 * u * 0.95 + e2 * v * 0.8).normalized()
+		dirs[i, j] = d
+		rad[i, j] = max([ln * dd.dot(d) for dd, ln in srcd if dd.dot(d) > 0.993] or [0.1]) + GAP + 0.004
+for _ in range(2):  # (one smooth dome over the lumps of his coat)
+	rad = {k: max(rad.get((k[0] + a, k[1] + b), 0) for a in (-1, 0, 1) for b in (-1, 0, 1)) for k in rad}
+bm = bmesh.new()
+vv = {k: bm.verts.new(O + dirs[k] * (rad[k] + 0.002 * noise.noise(dirs[k] * 9))) for k in dirs}
+for i in range(G - 1):
+	for j in range(G - 1):
+		u, v = -1 + 2 * (i + 0.5) / (G - 1), -1 + 2 * (j + 0.5) / (G - 1)
+		if abs(u) ** 3 + abs(v) ** 3 < 0.85 + 0.12 * noise.noise(Vector((u * 3, v * 3, 7.0))):
+			bm.faces.new((vv[i, j], vv[i + 1, j], vv[i + 1, j + 1], vv[i, j + 1]))
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+PLATE = new_obj("armor_chest_pauldron", bm, [M_RUST])
+sm = PLATE.modifiers.new("thick", "SOLIDIFY")
+sm.thickness = 0.009
+f0 = PLATE.data.polygons[len(PLATE.data.polygons) // 2]
+sm.offset = 1.0 if f0.normal.dot(PLATE.matrix_world @ f0.center - O) > 0 else -1.0  # (thickness outward, off his coat)
+bpy.context.view_layer.objects.active = PLATE
+bpy.ops.object.modifier_apply(modifier="thick")
+bm = bmesh.new()
+for k in range(11):
+	a = math.tau * k / 11
+	u, v = 0.72 * math.copysign(abs(math.cos(a)) ** (2 / 3), math.cos(a)), 0.72 * math.copysign(abs(math.sin(a)) ** (2 / 3), math.sin(a))
+	i, j = round((u + 1) * (G - 1) / 2), round((v + 1) * (G - 1) / 2)
+	r = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.0065)
+	for q in r["verts"]:
+		q.co += O + dirs[i, j] * (rad[i, j] + 0.009)
+	lump(bm, r["verts"], 0.001, 20 + k)
+plate_parts = [PLATE, new_obj("plate_rivets", bm, [M_IRON_D])]
+SHOULDER_FRONT = O + dirs[G // 2, 2] * (rad[G // 2, 2] + 0.004)  # (its front edge: a short chain hangs from here)
+PLATE = join("armor_chest_pauldron", plate_parts)
+skin_like_body(PLATE, ("clavicle_r", "upperarm_r", "spine_03"), at=O + a0 * 0.1)
+log("pauldron", len(PLATE.data.polygons))
+
+
+# ---- padlocks, keys, short chains (belt and shoulders): one "irons" piece per bone group
+def irons_padlock(bm, top, seed, s=1.0):
+	"""Padlock: shackle (an oval loop through the chain link above) and a chunky, lumpy body under it."""
+	out = hang_up(top)
+	side = Vector((0, 0, 1)).cross(out).normalized()
+	add_link(bm, top + Vector((0, 0, -0.011 * s)), Vector((0, 0, 1)), side, r_ring=0.0105 * s, bar=0.0034, long=1.2)
+	mid = top + Vector((0, 0, -0.011 * s - 0.0105 * s * 1.2 - 0.016 * s))
+	before = set(bm.verts)
+	r = bmesh.ops.create_cube(bm, size=1.0)
+	cube = r["verts"]
+	bmesh.ops.subdivide_edges(bm, edges=list({e for v in cube for e in v.link_edges}), cuts=2, use_grid_fill=True)
+	new = [v for v in bm.verts if v not in before]
+	for v in new:  # (rounded under, flat-ish top: the padlock shape, never a perfect box)
+		x, y, z = v.co
+		x *= 0.046 * s * (1 - 0.18 * max(0.0, -z) ** 2)
+		y *= 0.022 * s
+		z *= 0.04 * s
+		p = mid + side * x + out * y + Vector((0, 0, z))
+		v.co = p
+	lump(bm, new, 0.0012, seed)
+	# keyhole: a small dark iron stud on its face
+	r = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.005 * s)
+	for v in r["verts"]:
+		v.co = Vector((v.co.x, v.co.y * 0.5, v.co.z * 1.3)) if abs(out.y) > abs(out.x) else v.co
+		v.co += mid + out * 0.011 * s + Vector((0, 0, -0.004 * s))
+	return mid
+
+
+def key(bm, at, down, seed):
+	"""An iron key hanging from `at` (its bow round the ring there): bow, shaft, toothed bit."""
+	before = set(bm.verts)
+	down = down.normalized()
+	side = Vector((0, 0, 1)).cross(hang_up(at)).normalized()
+	bow_c = at + down * 0.008
+	add_link(bm, bow_c, side, down.cross(side), r_ring=0.008, bar=0.0028, long=1.0, U=10)
+	ln = 0.055 + 0.02 * (0.5 + 0.5 * noise.noise(Vector((seed, 1, 0))))
+	r = bmesh.ops.create_cone(bm, segments=6, radius1=0.0035, radius2=0.003, depth=ln, cap_ends=True)
+	rot = down.to_track_quat("Z", "Y").to_matrix().to_4x4()
+	bmesh.ops.transform(bm, matrix=Matrix.Translation(bow_c + down * (0.008 + ln / 2)) @ rot, verts=r["verts"])
+	tip = bow_c + down * (0.008 + ln - 0.008)
+	out = hang_up(at)
+	for k in range(2 + seed % 2):  # the bit: chunky teeth sticking out one side
+		c = bmesh.ops.create_cube(bm, size=1.0)
+		m = Matrix.Translation(tip - down * k * 0.009 + out * 0.008) @ rot @ Matrix.Diagonal((0.004, 0.013 - 0.003 * k, 0.007, 1))
+		bmesh.ops.transform(bm, matrix=m, verts=c["verts"])
+	lump(bm, [v for v in bm.verts if v not in before], 0.0007, seed)
+
+
+def surface_r(dirh, z0, z1):
+	"""How far his clothes reach out from his middle in horizontal direction dirh, between heights z0 and z1."""
+	best = 0.0
+	for p in CLOTHES:
+		if z0 < p.z < z1:
+			h = Vector((p.x, p.y - 0.02, 0))
+			if h.length > 1e-4 and h.normalized().dot(dirh) > 0.985:
+				best = max(best, h.length)
+	return best
+
+
+def out_at(ang, z, z0=None, z1=None, extra=0.0):
+	"""The point at angle ang (0 = front, + = his left) and height z, just outside his clothes."""
+	d = Vector((math.sin(ang), -math.cos(ang), 0))
+	r = surface_r(d, z - 0.02 if z0 is None else z0, z + 0.02 if z1 is None else z1)
+	return Vector((0, 0.02, z)) + d * (r + LINK_HALF + 0.006 + extra)
+
+
+BELT_Z = min(p.z for p in world_pts([A["armor_chest_belt"]])) + 0.012
+belt_parts, l_shoulder_parts, r_shoulder_parts = [], [], []
+# 1. a big ring of iron keys on his left hip
+bm = bmesh.new()
+ka = math.radians(62)
+top = out_at(ka, BELT_Z)
+ring_c = out_at(ka, BELT_Z - 0.07, BELT_Z - 0.2, BELT_Z - 0.02, extra=-0.016)
+d = Vector((math.sin(ka), -math.cos(ka), 0))
+tang = Vector((0, 0, 1)).cross(d)
+add_link(bm, top.lerp(ring_c + Vector((0, 0, 0.04)), 0.45), (ring_c + Vector((0, 0, 0.04)) - top), d)  # (the hanger link)
+add_link(bm, ring_c, Vector((0, 0, 1)), d, r_ring=0.038, bar=0.0042, long=1.0, U=24, V=6)  # the big key ring
+for k in range(6):
+	a = math.radians(-70 + 28 * k)
+	at = ring_c + (tang * math.sin(a) - Vector((0, 0, 1)) * math.cos(a)) * 0.038
+	key(bm, at, (at - ring_c).normalized() * 0.6 + Vector((0, 0, -1)) + d * 0.15, k)
+belt_parts.append(new_obj("keys", bm, [M_IRON_D]))
+# 2. a sagging chain with a padlock on his right hip
+bm = bmesh.new()
+a1, a2 = math.radians(-25), math.radians(-75)
+path = []
+for k in range(21):
+	s = k / 20
+	ang = a1 + (a2 - a1) * s
+	z = BELT_Z - 0.075 * 4 * s * (1 - s)
+	path.append(out_at(ang, z))
+cs = chain_along(bm, path, hang_up)
+low = min(cs, key=lambda c: c.z)
+irons_padlock(bm, low, 31)
+belt_parts.append(new_obj("belt_chain_r", bm, [M_IRON_D]))
+# 3. a short chain hanging at his right side, behind the hip one, a padlock on its end (at his back it hung on the cape)
+bm = bmesh.new()
+ang = math.radians(-108)
+p0 = out_at(ang, BELT_Z)
+path = [p0 + Vector((0, 0, -0.01 * k)) for k in range(8)]
+path = [out_at(ang, q.z, extra=0.004) for q in path]
+cs = chain_along(bm, path, hang_up)
+irons_padlock(bm, cs[-1], 47, 0.9)
+belt_parts.append(new_obj("belt_chain_s", bm, [M_IRON_D]))
+# 4. a chain over his left shoulder, front to back, a padlock hanging at the front
+bm = bmesh.new()
+Os = ARM.matrix_world @ sk["clavicle_l"].tail_local + Vector((-0.07, 0.0, -0.03))
+srcs = [(q - Os) for q in CLOTHES + world_pts([HOOD]) if (q - Os).length < 0.35]
+srcs = [(q.normalized(), q.length) for q in srcs if q.length > 1e-4]
+path = []
+for k in range(31):
+	th = math.radians(-108 + 188 * k / 30)
+	u = Vector((0, math.sin(th), math.cos(th)))
+	far = max([ln * dd.dot(u) for dd, ln in srcs if dd.dot(u) > 0.99] or [0.12])
+	path.append(Os + u * (far + LINK_HALF + 0.008))
+cs = chain_along(bm, path, lambda c: (c - Os).normalized())
+irons_padlock(bm, cs[0] + Vector((0, 0.012, 0)), 53, 0.85)
+l_shoulder_parts.append(new_obj("shoulder_chain_l", bm, [M_IRON_D]))
+# 5. a short chain hanging off the front edge of the right shoulder plate, with a padlock
+bm = bmesh.new()
+path = [SHOULDER_FRONT + Vector((0, -0.01, -0.012 * k)) for k in range(6)]
+cs = chain_along(bm, path, hang_up)
+irons_padlock(bm, cs[-1], 61, 0.8)
+r_shoulder_parts.append(new_obj("shoulder_chain_r", bm, [M_IRON_D]))
+for name, parts, bones, at in (("armor_chest_irons_belt", belt_parts, ("pelvis", "spine_01"), Vector((0, 0, BELT_Z))),
+		("armor_chest_irons_lsh", l_shoulder_parts, ("clavicle_l", "spine_03"), Os),
+		("armor_chest_irons_rsh", r_shoulder_parts, ("clavicle_r", "upperarm_r", "spine_03"), O + a0 * 0.1)):
+	o = join(name, parts)
+	for p in o.data.polygons:
+		p.use_smooth = True
+	skin_like_body(o, bones, at=at)
+	log("irons", name, len(o.data.polygons))
+
+
+# ---- patches, stitches and burn marks on his coat and hood
+M_CHAR = flat_mat("warden_char", lin(0.07, 0.055, 0.045), 1.0)
+M_THREAD = flat_mat("warden_thread", lin(0.62, 0.52, 0.36), 0.9)
+PATCH_MATS = [tex_mat("warden_patch_a", KIT / "rugcloth_a.png", 2.0), tex_mat("warden_patch_b", KIT / "sack_a.png", 2.0),
+	tex_mat("warden_patch_c", KIT / "leather_b.png", 2.0)]
+M_SCORCH = tex_mat("warden_scorch", KIT / "rust_dark.png", 3.0)
+
+
+def wear(n, seed, patches, burns):
+	"""Sewn-on patches (other cloth, thread stitches across their edge) and burn marks (charred, a scorched rim)."""
+	import random
+	rnd = random.Random(seed)
+	o = A[n]
+	mats = list(o.data.materials)
+	slot = {}
+	for m in PATCH_MATS + [M_CHAR, M_SCORCH, M_THREAD]:
+		if m.name not in [x.name for x in mats if x]:
+			o.data.materials.append(m)
+			mats.append(m)
+		slot[m.name] = [x.name if x else "" for x in mats].index(m.name)
+	bm = bm_of(o)
+	bm.faces.ensure_lookup_table()
+	dl = bm.verts.layers.deform.verify()
+	mw = o.matrix_world
+	mid = {f: mw @ f.calc_center_median() for f in bm.faces}
+	outer = [f for f in bm.faces if (mw.to_3x3() @ f.normal).dot(mid[f] - Vector((0, 0.02, mid[f].z))) > 0]
+	if not outer:
+		return
+	kind = {}
+	for k in range(patches + burns):
+		c = mid[rnd.choice(outer)]
+		patch = k < patches
+		r = rnd.uniform(0.035, 0.06) if patch else rnd.uniform(0.025, 0.045)
+		mat = slot[PATCH_MATS[k % 3].name] if patch else slot[M_CHAR.name]
+		for f in outer:
+			dd = (mid[f] - c).length * (1 + 0.35 * noise.noise(mid[f] * 25 + Vector((k, seed, 0))))
+			if dd < r:
+				f.material_index = mat
+				kind[f] = "p" if patch else "b"
+			elif not patch and dd < r * 1.45 and kind.get(f) is None:
+				f.material_index = slot[M_SCORCH.name]
+				kind[f] = "s"
+	stitches = []  # across every patch edge, every ~1.8 cm
+	for e in bm.edges:
+		if len(e.link_faces) == 2:
+			fa, fb = e.link_faces
+			if (kind.get(fa) == "p") != (kind.get(fb) == "p") and {kind.get(fa), kind.get(fb)} <= {"p", None}:
+				m = mw @ ((e.verts[0].co + e.verts[1].co) / 2)
+				if all((m - s).length > 0.018 for s, *_ in stitches):
+					nrm = (mw.to_3x3() @ (fa.normal + fb.normal)).normalized()
+					ed = (mw.to_3x3() @ (e.verts[1].co - e.verts[0].co)).normalized()
+					stitches.append((m, nrm, ed, e.verts[0]))
+	inv = mw.inverted()
+	for m, nrm, ed, v0 in stitches:
+		across = ed.cross(nrm).normalized()
+		r = bmesh.ops.create_cube(bm, size=1.0)
+		mtx = Matrix((across, ed, nrm)).transposed().to_4x4()
+		bmesh.ops.transform(bm, matrix=inv @ Matrix.Translation(m + nrm * 0.0008) @ mtx @ Matrix.Diagonal((0.012, 0.0025, 0.0025, 1)),
+			verts=r["verts"])
+		for v in r["verts"]:
+			for g, w in v0[dl].items():
+				v[dl][g] = w
+		for f in {f for v in r["verts"] for f in v.link_faces}:
+			f.material_index = slot[M_THREAD.name]
+	bm_put(o, bm)
+	log("wear", n, "patches", patches, "burns", burns, "stitches", len(stitches))
+
+
+wear("armor_chest_leather", 3, 4, 3)
+wear("armor_chest_cloak", 5, 3, 3)
+wear("armor_legs_underskirt", 7, 2, 2)
+wear("armor_head_hood", 9, 2, 1)
 
 # ---------------------------------------------------------------- photos (review=<pic.png>): arms down like the game
 REVIEW = OPT.get("review")
@@ -376,7 +882,8 @@ if REVIEW:
 	scene.collection.objects.link(cam)
 	scene.camera = cam
 	for tag, loc, aim, scale in (("front", (0, -4, 0.68), 0.68, 1.45), ("side", (-4, 0, 0.68), 0.68, 1.45),
-			("back", (0, 4, 0.68), 0.68, 1.45), ("head", (1.6, -3.0, 1.0), 1.0, 0.7)):
+			("back", (0, 4, 0.68), 0.68, 1.45), ("head", (1.6, -3.0, 1.0), 1.0, 0.55),
+			("right", (-2.6, -3.0, 0.8), 0.72, 0.95)):
 		aim = Vector((0, 0, aim))
 		cam.location = Vector(loc)
 		cam.data.ortho_scale = scale

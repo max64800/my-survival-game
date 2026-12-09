@@ -63,8 +63,12 @@ func _dress() -> void:
 		if not before.has(mi):
 			if not nm.begins_with("armor_head"):
 				mi.set_meta("keep_skip", true)
-			if nm.contains("apron"):
-				_ember(mi)  # (the forge's heat still in his apron: a faint glow)
+			if nm.contains("glow"):
+				var g := KingsGuard._flat(EYE)  # (the ember eye slits in his iron mask)
+				g.emission_enabled = true
+				g.emission = EYE
+				g.emission_energy_multiplier = 3.0
+				mi.material_override = g
 			continue
 		if nm.contains("foot"):
 			mi.visible = false  # (inside his boots)
@@ -87,7 +91,6 @@ func _dress() -> void:
 	chain = WardenChain.new()
 	chain.name = "Chain"
 	chain.setup(rig.grip, self)
-	chain.coil_on(rig.skeleton)
 	add_child.call_deferred(chain)  # (we are called while he is still adding his own children)
 
 
