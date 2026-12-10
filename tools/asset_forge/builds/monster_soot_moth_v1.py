@@ -34,6 +34,8 @@ MODELS = ["soot_moth_v1"]
 GAME = Path(__file__).resolve().parents[3]
 TAU = 2 * math.pi
 BODY_Z, WING_Z = v0.BODY_Z, v0.WING_Z
+WING_CUTS = (0.19, 0.3, 0.44, 0.58, 0.68)  # where each wing is cut into its 6 "bones" (out from the middle, m)
+WING_BONES = ("wing", "web_in", "web_mid", "web_out", "web_tip", "web_end")
 HIND_DROP = 0.045  # the hind wing sits this much under the fore wing (>1 cm clear where they overlap: rule 2)
 c3 = sk.c3
 
@@ -744,12 +746,14 @@ def build(out, preview=None):
 	sides = {"r": [fore, hind, root], "l": [left[o.name] for o in (fore, hind, root)]}  # (names gone once the right is joined)
 	for sd, sx in (("r", 1), ("l", -1)):
 		whole = v0._apply_and_join(sides[sd], "wholewing_" + sd)
-		names = ("wing_" + sd, "web_mid_" + sd, "web_tip_" + sd)
+		# owner (Dec 10): "the wings need more bones": 6 pieces, each hanging on the one before. web_mid and web_tip keep
+		# the game's joint spots (0.3 / 0.58), so the game still bends them there; the new ones (web_in/out/end) wait for the game swap.
+		names = [w + "_" + sd for w in WING_BONES]
 		ck._parts[names[0]] = Vector((sx * 0.09, -0.1, WING_Z))
-		ck._parts[names[1]] = Vector((sx * v0.CUTS[0], -0.1, v0.wing_z(v0.CUTS[0], WING_Z)))
-		ck._parents[names[1]] = names[0]
-		ck._parts[names[2]] = Vector((sx * v0.CUTS[1], -0.1, v0.wing_z(v0.CUTS[1], WING_Z)))
-		ck._parents[names[2]] = names[1]
+		for i, c in enumerate(WING_CUTS):
+			ck._parts[names[i + 1]] = Vector((sx * c, -0.1, v0.wing_z(c, WING_Z)))
+			ck._parents[names[i + 1]] = names[i]
+		v0.CUTS = WING_CUTS  # (the v0 cutter slices at v0.CUTS and works for any number of pieces)
 		v0._cut_in_three(whole, sx, names)
 	ck.save(out, preview)
 

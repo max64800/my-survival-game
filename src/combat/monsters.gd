@@ -60,7 +60,8 @@ static var LIST := {
 		color = Color(0.3, 0.27, 0.26), shape = "soot_moth", plain_crest = true, flap_sound = "moth_flap", flies = true, swoops = true,
 		hit_and_run = true, retreat = 7.0, recover = 1.8, dive_blaze = true,
 		attacks = [{name = "Ember Dive", warn_sound = "moth_warn", tell = 0.9, damage = 5, type = "fire", reach = 1.2, parry = "any", dive = true,
-			buildup = {burn = 100.0}}],
+			# F1317 (owner, Dec 10: "every one of those attacks should apply poison, fire"): a dive also poisons (2 dives = full).
+			buildup = {burn = 100.0, poison = 50.0}}],
 		drops = [["coal", 1, 0.6]]},
 	# statue_hits: pickaxe hits to break its stone statue (default 2; owner, Nov 21, F586: bats 1, every other creature 2,
 	# bosses 5).

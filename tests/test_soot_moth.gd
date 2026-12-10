@@ -24,6 +24,10 @@ func test_one_touch_sets_you_on_fire() -> void:
 	check(burn >= Ailments.FULL, "the burn meter fills in one hit (%.0f)" % burn)
 	var a := Ailments.new()
 	check_eq(a.add("burn", burn), "burn", "one hit: burning")
+	# F1317 (owner, Dec 10): the dive poisons too
+	var poison := float((dive.get("buildup", {}) as Dictionary).get("poison", 0.0))
+	check(poison > 0.0 and poison < Ailments.FULL, "a dive poisons you too, 2 dives fill the meter (%.0f)" % poison)
+	check_eq(a.add("poison", poison * 2.0), "poison", "two dives: poisoned")
 
 
 func test_the_model_flies_and_folds_its_wings_to_dive() -> void:
