@@ -4234,7 +4234,7 @@ func request_touch_kingdom_door(peer_id: int) -> bool:
 	if not Quest.started(world_state):
 		quest_start()
 		return true
-	if world_state.get("kings_key", false):  # F1131: the king's ghost gave the group his key
+	if world_state.get("kings_key", false):  # F1131: the Iron King dropped the group his key
 		open_kingdom_door()
 		return false
 	tell(peer_id, "The Kingdom Door is sealed. Only the King's Key opens it.")
@@ -4247,31 +4247,17 @@ func open_kingdom_door() -> void:
 	if not is_host() or kingdom_door_open():
 		return
 	world_state.kingdom_door = "open"
-	if world_state.has("king_ghost"):
-		world_state.king_ghost.state = "home"  # (he walks in first: KingGhost)
 	quest_reach("done")  # (the big card; sends the state)
 	_ev_state.rpc(world_state)
 
 
-## Host (F1131): the Iron King fell at `at`. RISE_AFTER s later (his dark ghost dots have drifted away) his calm
-## ghost forms there and follows `peer` home, and the group has the King's Key. Once per world.
-const KING_RISE_AFTER := 4.5
-
-
-func king_freed(at: Vector3, peer: int) -> void:
-	if not is_host() or world_state.get("kings_key", false):
-		return
-	await get_tree().create_timer(KING_RISE_AFTER).timeout
-	king_rises(at, peer)
-
-
-## Host: the calm ghost forms now (king_freed's second half; tests call it straight away).
-func king_rises(at: Vector3, peer: int) -> void:
+## Host (F1131): the Iron King fell, so the group has the King's Key. Once per world. (Owner, Dec 11: zone 1 ends
+## here, key then door; no calm ghost, no throne.)
+func king_freed() -> void:
 	if not is_host() or world_state.get("kings_key", false):
 		return
 	world_state.kings_key = true
-	world_state.king_ghost = {state = "following", at = [at.x, at.y, at.z], leader = peer}
-	quest_reach("walk_home")  # (the big card "Walk the king home"; sends the state)
+	quest_reach("walk_home")  # (the big card "Open the Kingdom Door"; sends the state)
 	_ev_state.rpc(world_state)  # (quest_reach sends only if the step was new)
 
 

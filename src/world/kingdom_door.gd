@@ -103,10 +103,6 @@ func _ready() -> void:
 			_add_box(props, m, Vector3(3.0, 3.3, 1.9), Vector3(s.x, -SINK, s.y), s.z)
 	if great_hall:
 		_dress_great_hall(props)
-	var ghost := KingGhost.new()  # F1131: the Iron King's calm ghost (shows up once world_state.king_ghost is set)
-	ghost.name = "KingGhost"
-	ghost.door = self
-	add_child(ghost)
 
 
 

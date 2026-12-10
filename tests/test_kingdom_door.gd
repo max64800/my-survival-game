@@ -72,44 +72,17 @@ func test_door_pose() -> void:
 	d.queue_free()
 
 
-## F1131: beating the Iron King gives the key and his calm ghost; the key opens the door and ends zone 1's quest.
-func test_the_key_opens_the_door_and_the_king_goes_home() -> void:
+## F1131: beating the Iron King drops the King's Key; the key opens the door and ends zone 1's quest (owner, Dec 11: no ghost).
+func test_the_key_opens_the_door() -> void:
 	_setup()
 	auth.request_touch_kingdom_door(1)
-	auth.king_rises(Vector3(10, 2, 30), 1)
-	check(bool(auth.world_state.get("kings_key", false)), "the ghost gave the key")
-	check_eq(String(auth.world_state.king_ghost.state), "following", "he follows you")
-	check_eq(int(auth.world_state.king_ghost.leader), 1, "...the dwarf who freed him")
-	check_eq(Quest.step_id(auth.world_state), "walk_home", "quest: walk him home")
+	check(not auth.kingdom_door_open(), "no key: the door stays shut")
+	auth.king_freed()
+	check(bool(auth.world_state.get("kings_key", false)), "the king dropped the key")
+	check_eq(Quest.step_id(auth.world_state), "walk_home", "quest: open the door")
 	check(not auth.request_touch_kingdom_door(1), "the touch opens it (no quest card)")
 	check(auth.kingdom_door_open(), "the key opened the door")
-	check_eq(String(auth.world_state.king_ghost.state), "home", "he goes home")
 	check_eq(Quest.step_id(auth.world_state), "done", "zone 1's quest is done")
-	_teardown()
-
-
-func test_the_ghost_follows_fades_and_walks_home() -> void:
-	_setup()
-	var d := KingdomDoor.new()
-	tree.root.add_child(d)
-	var g: KingGhost = d.get_node("KingGhost")
-	player.global_position = Vector3(0, 0, 40)
-	auth.world_state.king_ghost = {state = "following", at = [0.0, 0.0, 30.0], leader = 1}
-	for i in 40:
-		g._process(0.1)
-	check(g.shown() > 0.99, "he formed where he fell")
-	check(g.global_position.distance_to(player.global_position) < KingGhost.BEHIND + 0.6, "he walked up behind you")
-	player.global_position = Vector3(0, 0, 200)  # (a Homing Stone)
-	for i in 60:
-		g._process(0.1)
-	check(g.global_position.distance_to(player.global_position) < KingGhost.BEHIND + 0.6, "he faded out and back in beside you")
-	auth.world_state.king_ghost.state = "home"
-	d._open_t = KingdomDoor.OPEN_TIME
-	for i in 600:
-		g._process(0.1)
-	var rest := d.to_global(KingGhost.REST) + Vector3.UP * KingGhost.LIFT
-	check(g.global_position.distance_to(rest) < 0.4, "he walked through the door to his rest in the Great Hall")
-	d.queue_free()
 	_teardown()
 
 
