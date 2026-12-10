@@ -24214,3 +24214,18 @@ Another chat asked if we were running Godot (F1297); answered no.
 - An old check still expected the old wing (4 extra pieces), so it failed until I changed it to 10.
 - I wanted to look at it in the game engine, but the PC's memory was at 91%. The rule is no new game above 85%, so I
   skipped the picture. The owner sees it in their own play test.
+
+# UI v2 pictures made in ChatGPT (Mac, Dec 10)
+
+**What we did:** Owner picked all 4 UI ideas and asked Claude to make them in ChatGPT. Made in one ChatGPT chat with the
+workbench icon as the style picture, saved to `assets/concepts/ui/`: `ui_v2_bag_armour_stand.png` (leather bag with a
+buckled backpack flap, wooden armour stand with a chalk helmet outline, belt hotbar), `ui_v2_hud_belt_status.png`
+(slim belt hotbar + heart/rope/loaf/waterskin/lantern status), `ui_v2_chests.png` (crate, stone chest, copper chest,
+each its own inside), `ui_v2_crafting_bench.png` (pinned recipe cards, chalk ingredients, iron "Make" stamp).
+
+**Hurdles:** Chrome tools lost the tab once ("couldn't determine which page"), fixed by re-reading the tab list.
+Saving pictures: fetching the image right after it finished failed (the preview's address was already thrown away), and
+a canvas copy was blocked (security); fixed by waiting, then saving the newest `blob:` image only (an ad picture in the
+chat also matched the size filter). One 45 s wait timed out the page script; shorter waits after that.
+
+**Next:** owner reviews the 4 pictures; then turn the chosen look into real UI pieces.
