@@ -630,11 +630,18 @@ static func _prefetch(sd: int, layout: int) -> void:
 		models.merge(DungeonBuild.placements(d, DungeonBuild.load_plan(String(d.id))))
 	for run: Dictionary in MineshaftField.plan(maker).get("runs", []):
 		models.merge(run)
+	# F1320: all requested at once, so the files are read side by side (one after the other took 100 s on the Mac)
+	var asked: Array[String] = []
 	for m in models:
 		var path := "res://assets/models/" + String(m)
-		if ResourceLoader.exists(path):
-			held_models.append(load(path))
-			held_names.append(String(m))  # (their see-through copies are made by the main thread: _warm_held_models)
+		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path, "", true) == OK:
+			asked.append(String(m))
+	for m in asked:
+		var res := ResourceLoader.load_threaded_get("res://assets/models/" + m)
+		if res:
+			held_models.append(res)
+			held_names.append(m)  # (their see-through copies are made by the main thread: _warm_held_models)
+	print("PLAN %d models" % asked.size())
 	took.call("dungeon and mineshaft models")
 
 

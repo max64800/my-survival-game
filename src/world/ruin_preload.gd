@@ -197,7 +197,11 @@ func _process(delta: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	var step_delta := delta
 	while true:
+		var was: String = r._state
+		var ts := Time.get_ticks_usec()
 		r._process(step_delta)
+		if Time.get_ticks_usec() - ts > 500000:  # (F1320 speed check: which ruin step stops the game)
+			print("RUIN_PRELOAD slow step: %s %s took %.1f s" % [r.name, was, (Time.get_ticks_usec() - ts) / 1e6])
 		step_delta = 0.0
 		if not is_instance_valid(r) or r._state == "wait" or r._state == "done":
 			break
