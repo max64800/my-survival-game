@@ -108,7 +108,8 @@ def prop(model, x, y, z, yaw=0.0, scale=1.0, role="decor", label="", tilt=0.0, *
 # (Step 4, Nov 30: the Rune Callers, the Rune Elder and the Bell-Ringer have their own looks: kaykit_miners.py.)
 CREATURE_MODEL = {"lost_miner": "creatures/lost_miner_frost.glb", "tunnel_rat": "creatures/tunnel_rat_soot.glb",
 	"rune_caller": "creatures/rune_caller.glb", "rune_elder": "creatures/rune_elder.glb",
-	"bell_ringer": "creatures/bell_ringer.glb"}
+	"bell_ringer": "creatures/bell_ringer.glb", "soot_moth": "monsters/soot_moth_v0.glb",
+	"forge_golem": "monsters/forge_golem_v0.glb", "chain_warden": "creatures/foreman.glb"}  # (F1318: the game dresses these three itself)
 
 
 # F1037 (owner, Dec 1: "the skeletons, small and big, go down too easily; their stagger meter fills too fast"): Orrin's
@@ -479,6 +480,16 @@ chest("chest_small", 2.6, 65.0, 90.0, "The bellringer's hoard (always): shoot it
 
 # 18 Antechamber: a quiet room before the end (a chest).
 chest("chest_small", 25.0, 69.0, 90.0, "Antechamber chest", y=H)
+
+# F1318 (owner, Dec 10: "moth, golems and chain wardens have to be present in the brick dungeons"): like Cinder Foundry,
+# Ember Deep and Hammer Works. Chain Wardens hold a door and a hall, Soot Moths fly over the drops, a Forge Golem
+# blocks the way to the Bell-Ringer.
+creature("chain_warden", 41.4, 39.4, 45.0)              # Hall of Pillars, its north-west corner, facing the pillars
+creature("chain_warden", 5.4, 23.4, 45.0, floor=R)      # the Rune Door hall's north-west corner (the chest is east)
+for x, z in [(18.0, 15.0), (22.0, 18.0)]:               # over the Hall of Echoes' pit
+	creature("soot_moth", x, z, 200.0, floor=R, up=3.0)
+creature("soot_moth", 8.0, 59.0, 0.0, floor=B, up=3.0)  # over the Broken Bridge's chasm
+creature("forge_golem", 28.4, 65.6, 270.0, floor=B)     # the Antechamber, in front of the Vigil's door (east wall)
 
 # 19 Orrin's Vigil: four newer brick pillars (step 2: hide behind them from the bell's ring); the Bell-Ringer waits at
 # the back, about 9 m from the door (the Rune Key on him), two Hollow Miners.
