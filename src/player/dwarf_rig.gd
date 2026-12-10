@@ -845,7 +845,7 @@ func _watch_feet() -> void:
 ## and the handle lies back over the shoulder, the head behind it with its points up and down, clear of his head.
 ## Rolling, the arms fly about: then the tool just trails behind, out to his right (CARRY_DIR).
 const CARRY_DIR := Vector3(0.3, -0.3, 1.0)  ## out to his right, a little down, back (he faces -Z)
-const SHOULDER_DIR := Vector3(0.2, 0.5, 1.0)  ## the handle over the shoulder: back, up, a little out (clear of his head)
+const SHOULDER_DIR := Vector3(0.55, 0.32, 1.0)  ## back, up and out over the shoulder: the head clear of his big hair (F1209)
 const CARRY_ANIM := "x/Carry_Shoulder"
 func hold_turn(tool: Basis) -> Quaternion:
 	var q := Quaternion.IDENTITY

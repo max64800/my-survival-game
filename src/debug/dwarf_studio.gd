@@ -240,6 +240,10 @@ func _running_test() -> void:
 		var tip := (rig.right_hand.get_child(0) as Node3D).global_transform * Vector3(0, 0.55, 0)
 		print("tool tip ", tip, " head ", head, " apart %.2f m" % tip.distance_to(head))
 		await _shot("run_%s_%d" % [item, k])
+		if k == 2:  # from behind too: a side view hides whether the tool head touches his hair (F1209)
+			_view(Vector3(0.25, 0.25, 1), 2.6, 0.9)
+			await _shot("run_%s_back" % item)
+			_view(Vector3(1, 0.1, -0.15), 3.4, 0.7)
 
 
 ## Tuning aid: every tool's move photographed from his right side at its strike moment, through the game's own calls
