@@ -149,7 +149,7 @@ const MOVES={
   rest:{loop:true,cap:'Resting: it fans its wings slowly, feelers twitching',fn:t=>full({y:G.restY,px:0.05,...beat(t,0.35,0.22,0.12),sw:0.08,
         ax:0.12*S(t*1.7)+0.06*S(t*4.1),az:0.08*S(t*1.1),gx:0.08*S(t*0.6),dust:0.3})},
   hover:{loop:true,cap:'Hovering: wing beats lift it, the body bobs',fn:t=>full({y:0.07*S(t*2.2*2*PI-1.2),px:0.12,rz:0.05*S(t*0.9),...beat(t,2.2,0.62,0.1),
-        ax:-0.15+0.1*S(t*3),az:0.1*S(t*1.3),gx:0.15*S(t*1.1),tk:0.15*S(t*2.3),dust:1,tr:0.15})},
+        ax:-0.15+0.1*S(t*3),az:0.1*S(t*1.3),gx:0.15*S(t*1.1),tk:0.15*S(t*2.3),dust:1,tr:0.25})},
   fly:{loop:true,cap:'Flying round: it weaves and banks into the turn',fn:t=>{ const a=t*0.9, R=1.4;
         return full({x:R*S(a),z:R*C(a)-R,y:0.25+0.12*S(t*1.9),ry:a+PI/2,rz:-0.35+0.12*S(t*1.3),px:0.22,...beat(t,3,0.72,0.12),ax:-0.35,az:0.12,gx:-0.15,dust:1.6,tr:1}); }},
   swoop:{dur:3.8,cap:'!Swoop: it folds its wings back, dashes straight through you with its claws out front, and climbs away',fn:t=>{
@@ -192,11 +192,23 @@ function shed(p,dt){ // ember dust shaken off the wing edges (more when it beats
   while(dustAcc>1){ dustAcc-=1; const pts=G.edges, s=pts[(Math.random()*pts.length)|0];
     s[1].localToWorld(wp.copy(s[0])); ember(wp,rootVel.clone().multiplyScalar(0.25)); } }
 
-let trailAcc=0; const tailW=new THREE.Vector3();
-function trail(p,dt){ // owner (Dec 10): embers stream out behind it when it flies
-  if(!G||calm||!G.tail) return; trailAcc+=dt*26*p.tr; if(trailAcc<1) return; G.tail.getWorldPosition(tailW);
-  while(trailAcc>1){ trailAcc-=1; const P=tailW.clone().add(new THREE.Vector3((Math.random()-.5)*0.06,(Math.random()-.5)*0.05,(Math.random()-.5)*0.06));
-    ember(P,rootVel.clone().multiplyScalar(-0.12)); } }
+let trailAcc=0; const tailW=new THREE.Vector3(), tailLast=new THREE.Vector3(); let tailHave=false;
+function trailEmber(P,vel){ // owner (Dec 10, round 3): "a trail of embers a lot more": big, bright, long-lived
+  const smoke=Math.random()<0.18;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial(smoke?{map:puffTex,color:0x3e3430,transparent:true,opacity:0,depthWrite:false}
+    :{map:dotTex,color:Math.random()<0.3?0xffc060:0xff7a22,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+  sp.position.copy(P); const v=new THREE.Vector3((Math.random()-.5)*0.35,0.05+Math.random()*0.25,(Math.random()-.5)*0.35).add(vel),
+    sz=smoke?0.09+Math.random()*0.12:0.035+Math.random()*0.05, w=Math.random()*6;
+  add(sp,smoke?2.2:1.6+Math.random()*1.6,(f,k,dt)=>{ v.multiplyScalar(Math.max(0,1-1.2*dt)); v.y+=(smoke?0.12:-0.04)*dt; sp.position.addScaledVector(v,dt);
+    sp.position.x+=Math.sin(f.age*3+w)*0.004; const q=smoke?sz*(0.5+1.5*k):sz*(1-k*0.7); sp.scale.set(q,q,1);
+    sp.material.opacity=smoke?0.4*Math.min(1,k*5)*(1-k):(1-k*k)*(0.7+0.3*Math.sin(f.age*16+w)); }); }
+function trail(p,dt){ // owner (Dec 10): embers stream out behind it when it flies; round 3: much more of them
+  if(!G||calm||!G.tail) return; G.tail.getWorldPosition(tailW); if(!tailHave){ tailLast.copy(tailW); tailHave=true; }
+  trailAcc+=dt*125*p.tr; const n=Math.floor(trailAcc); trailAcc-=n;
+  for(let i=0;i<n;i++){ // spread along the path flown this frame, so a fast dash leaves one unbroken line
+    const P=tailLast.clone().lerp(tailW,(i+Math.random())/n).add(new THREE.Vector3((Math.random()-.5)*0.12,(Math.random()-.5)*0.1,(Math.random()-.5)*0.12));
+    trailEmber(P,rootVel.clone().multiplyScalar(-0.08)); }
+  tailLast.copy(tailW); }
 const poisonCol=new THREE.Color(0x6fbf2a), fireCol=new THREE.Color(0xff6a1a);
 function hitDwarf(){ // the dash goes through him: fire sparks, green poison puffs, he flashes orange then green
   const P=new THREE.Vector3(DW[0],0.8,DW[2]); sparks(P,34); shake(0.06); say('!Burned and poisoned!');
