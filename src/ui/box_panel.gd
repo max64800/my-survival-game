@@ -42,7 +42,7 @@ func _ready() -> void:
 	take.custom_minimum_size = Vector2(150, 0)
 	take.pressed.connect(func(): GameAuthority.instance.storage.ask_take_all(box_id))
 	buttons.add_child(take)
-	_same = UiKit.gold_button(Button.new())  # F889: put in only the kinds already in here
+	_same = UiKit.dark_button(Button.new())  # Dec 10: only "Take all" is orange. F889: put in only the kinds already in here
 	_same.text = "Store same"
 	_same.tooltip_text = "Puts in the things from your bag that this one already holds
 (not your hotbar, not what you wear)."

@@ -8,6 +8,12 @@ func test_every_piece_has_a_style() -> void:
 	check(UiKit.style("panel", 22) == UiKit.style("panel", 22), "styles are shared, not remade")
 	var picked := UiKit.style("slot_selected") as StyleBoxFlat
 	check(picked != null and picked.border_color == UiKit.EMBER, "only the picked slot is ember (Dec 10, clean and dark)")
+	var panel := UiKit.style("panel") as StyleBoxTexture
+	check(panel != null and panel.texture == (UiKit.style("panel", 16) as StyleBoxTexture).texture,
+		"panels share one forged picture (drawn once, Dec 10 handmade touches)")
+	var img := panel.texture.get_image()
+	check(img.get_pixel(0, 0).a == 0.0 and img.get_pixel(14, 14).v > img.get_pixel(30, 30).v,
+		"cut-off corner and a rivet brighter than the slate")
 
 
 func test_right_click_splits_a_stack_in_half() -> void:

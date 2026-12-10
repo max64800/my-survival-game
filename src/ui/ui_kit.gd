@@ -27,6 +27,7 @@ const MISSING := Color(1.0, 0.45, 0.4)  ## not enough of something
 
 static var _styles := {}
 static var _heading: Font
+static var _forge: ImageTexture  ## the panel picture, drawn once
 
 
 ## Titles and buttons: Alegreya Sans Bold, the same family as all other text (project setting gui/theme/custom_font).
@@ -65,17 +66,18 @@ static func _make(piece: String) -> StyleBox:
 		line.color = IRON
 		line.thickness = 1
 		return line
+	if piece == "panel" or piece == "panel_title":
+		var t := StyleBoxTexture.new()
+		if _forge == null:
+			_forge = _forged_panel()
+		t.texture = _forge
+		t.set_texture_margin_all(FORGE_EDGE)
+		return t
 	var s := StyleBoxFlat.new()
 	s.set_corner_radius_all(3)
 	s.border_color = IRON
 	s.set_border_width_all(1)
 	match piece:
-		"panel", "panel_title":
-			s.bg_color = SLATE
-			s.set_border_width_all(2)
-			s.set_corner_radius_all(4)
-			s.shadow_color = Color(0, 0, 0, 0.45)
-			s.shadow_size = 10
 		"slot":
 			s.bg_color = INSET
 			s.border_width_bottom = 2  # a slightly heavier lower lip: sits in the panel like a pocket
@@ -109,15 +111,68 @@ static func _make(piece: String) -> StyleBox:
 	return s
 
 
+const FORGE_SIZE := 384  ## the panel picture; big panels are about this size, so the grain barely stretches
+const FORGE_EDGE := 22  ## corners (rivets, cut corners) keep this many pixels unstretched
+
+
+## Dec 10 (owner: dark look "too simple", picked "handmade touches"): the panel picture, drawn once in code:
+## soft slate grain, an uneven hand-forged iron rim, cut-off corners, a rivet in each corner, a soft shadow inside the rim.
+static func _forged_panel() -> ImageTexture:
+	var n := FastNoiseLite.new()
+	n.seed = 7
+	n.frequency = 0.035
+	var fine := FastNoiseLite.new()
+	fine.seed = 11
+	fine.frequency = 0.4
+	var img := Image.create(FORGE_SIZE, FORGE_SIZE, false, Image.FORMAT_RGBA8)
+	var last := FORGE_SIZE - 1
+	for y in FORGE_SIZE:
+		for x in FORGE_SIZE:
+			var d := mini(mini(x, y), mini(last - x, last - y))  # pixels from the nearest edge
+			if mini(x, last - x) + mini(y, last - y) < 7:  # cut-off corners
+				continue
+			var rim := 5 + int(2.5 * (n.get_noise_1d((x + y) * 3.0) + 1.0) * 0.5)  # rim 5-7 px, uneven
+			var c: Color
+			if d == 0:
+				c = Color(0.02, 0.02, 0.022)
+			elif d < rim:
+				c = IRON.lerp(IRON_LIGHT, 0.5 + 0.5 * n.get_noise_2d(x * 4.0, y * 4.0)).darkened(0.15 if d == rim - 1 else 0.0)
+				c = c.darkened(0.2 * maxf(fine.get_noise_2d(x, y), 0.0))
+			elif d == rim:
+				c = Color(0.025, 0.025, 0.028)
+			else:
+				var g := 0.03 * n.get_noise_2d(x, y) + 0.012 * fine.get_noise_2d(x, y)
+				c = Color(SLATE.r + g, SLATE.g + g, SLATE.b + g * 1.1)
+				c = c.darkened(0.35 * clampf(1.0 - (d - rim) / 14.0, 0.0, 1.0))  # soft shadow inside the rim
+			c.a = SLATE.a if d > rim else 1.0
+			img.set_pixel(x, y, c)
+	for corner in [Vector2(14, 14), Vector2(last - 14, 14), Vector2(14, last - 14), Vector2(last - 14, last - 14)]:
+		for y in range(-6, 7):
+			for x in range(-6, 7):
+				var r := Vector2(x, y).length()
+				if r <= 4.5:  # rivet head: lit from the top-left
+					img.set_pixelv(corner + Vector2(x, y), IRON_LIGHT.lerp(Color(0.62, 0.59, 0.55), clampf(-(x + y) / 6.0, 0.0, 1.0)).darkened(0.35 * clampf((x + y) / 6.0, 0.0, 1.0)))
+				elif r <= 5.6:
+					img.set_pixelv(corner + Vector2(x, y), Color(0.02, 0.02, 0.022))
+	return ImageTexture.create_from_image(img)
+
+
 ## A big framed panel (bag, crafting, chests...).
 static func panel(p: PanelContainer, pad: float = 22.0) -> void:
 	p.add_theme_stylebox_override("panel", style("panel", pad))
 
 
-## A panel's title on a small plate, centred at the top.
+## A panel's title, centred at the top, standing on a thin iron line (no plate: Dec 10, "handmade touches").
 static func title(parent: Node, text: String) -> Label:
 	var plate := PanelContainer.new()
-	plate.add_theme_stylebox_override("panel", style("tab", 6, 26))
+	var under := StyleBoxFlat.new()
+	under.bg_color = Color(0, 0, 0, 0)
+	under.border_color = IRON_LIGHT
+	under.border_width_bottom = 1
+	under.content_margin_bottom = 4
+	under.content_margin_left = 26
+	under.content_margin_right = 26
+	plate.add_theme_stylebox_override("panel", under)
 	plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	plate.custom_minimum_size = Vector2(170, 0)
 	parent.add_child(plate)
