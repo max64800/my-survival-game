@@ -33,6 +33,10 @@ func _run() -> void:
 	await get_tree().create_timer(5.0).timeout
 	var cam := dwarf.get_viewport().get_camera_3d()
 	print("STUNCHECK cam=%s" % [cam != null])
+	if "arrows" in OS.get_cmdline_user_args():  # (-- arrows: the off-screen hit arrows instead, F765)
+		await _arrows(dwarf, cam)
+		get_tree().quit()
+		return
 	dwarf.fight.take_stun(DwarfFight.STUN_MAX * 0.85)
 	await get_tree().create_timer(0.9).timeout
 	await _photo("0_warning")
@@ -63,3 +67,27 @@ func _run() -> void:
 			marks.pop_front()
 	print("STUNCHECK done t=%.2f" % t)
 	get_tree().quit()
+
+
+## F765: a Tunnel Rat behind the camera and a Foreman off to the right wind up; photograph the edge arrows (gold, red).
+func _arrows(dwarf: Dwarf, cam: Camera3D) -> void:
+	var mgr: MonsterManager = _main.authority.monsters
+	var back := cam.global_transform.basis.z * Vector3(1, 0, 1)
+	var right := cam.global_transform.basis.x * Vector3(1, 0, 1)
+	var made := []
+	for r in [["tunnel_rat", back.normalized() * 5.0], ["foreman", right.normalized() * 7.0 + back.normalized() * 2.0]]:
+		var uid: int = mgr._next_uid
+		mgr._ev_spawn.rpc(uid, r[0], dwarf.global_position + r[1] + Vector3.UP * 0.3, false, 777, "")
+		made.append(mgr.get_monster(uid))
+	await get_tree().create_timer(1.0).timeout
+	for m: Monster in made:
+		if m:
+			m.set_physics_process(false)
+			m.show_tell(3.0, "")
+	made[1].tell_red = true  # (a shield-only blow, to show the red one)
+	_main.hud.set_loading(false)  # (the cave cover can still be up on a slow start)
+	await get_tree().create_timer(0.3).timeout
+	for m: Monster in made:
+		if m:
+			print("STUNCHECK %s behind=%s at=%s flash=%.2f" % [m.kind, cam.is_position_behind(m.global_position), cam.unproject_position(m.global_position), m._flash])
+	await _photo("arrows")

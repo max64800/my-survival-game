@@ -48,3 +48,15 @@ func test_weapons_show_their_damage() -> void:
 	var craft := FileAccess.get_file_as_string("res://src/ui/craft_panel.gd")
 	check(hud.contains("Combat.damage_text(s)"), "the slot's tooltip says it")
 	check(craft.contains("Combat.damage_text({id = item})"), "the crafting card says it")
+
+
+## F765: something winding up off-screen gets an arrow at the screen edge, pointing its way.
+func test_off_screen_hit_arrows_point_the_right_way() -> void:
+	var scr := Vector2(1920, 1080)
+	check(HitArrows.arrow_dir(Vector3(5, 0, -2)).x > 0.9, "a creature to the right: the arrow points right")
+	check(HitArrows.arrow_dir(Vector3(0, 0, 4)) == Vector2.DOWN, "straight behind you: the arrow points down")
+	var left := HitArrows.edge_pos(scr, Vector2.LEFT)
+	check_eq(left, Vector2(HitArrows.MARGIN, 540), "pointing left it sits at the left edge, half way down")
+	var corner := HitArrows.edge_pos(scr, Vector2(1, 1).normalized())
+	check(Rect2(Vector2.ZERO, scr).has_point(corner) and absf(corner.y - (1080 - HitArrows.BOTTOM)) < 0.5, "a slanted one stays on screen, above the hotbar: %s" % corner)
+	check(FileAccess.get_file_as_string("res://src/ui/hud.gd").contains("HitArrows.new()"), "the HUD shows them")

@@ -132,6 +132,7 @@ func _build() -> void:
 	root.add_child(_edge_flash)
 	boss_bar = BossBar.new()  # F1031: the iron-framed boss bar at the top (it finds a fighting boss itself)
 	root.add_child(boss_bar)
+	root.add_child(HitArrows.new())  # F765: an arrow at the screen edge when something off-screen winds up to hit you
 
 	var cross := Label.new()
 	cross.text = "+"

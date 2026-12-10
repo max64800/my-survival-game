@@ -59,6 +59,7 @@ var _stars: Node3D            ## only looks: the stars that circle a dazed creat
 var _sweat: Node3D            ## only looks: the dizzy swirl over a nearly stunned (wobbly) creature's head (F1277)
 var _bars: Node3D
 var _flash := 0.0
+var tell_red := false  ## this wind-up can't be parried with a weapon (shield or nothing): the off-screen arrow goes red (HitArrows, F765)
 ## Rock Snail (data.shell_hide): seconds left hidden in the shell, and how many of its hiding marks (health) it has used.
 var shell_left := 0.0
 var shell_hits := 0
@@ -1958,6 +1959,7 @@ func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null, aga
 	for a: Dictionary in data.get("attacks", []):
 		if a.name == attack_name:
 			atk = a
+	tell_red = String(atk.get("parry", "any")) in ["shield", "none"]
 	if String(atk.get("parry", "any")) in ["shield", "none"]:  # ("none" = nothing parries it, F1190)
 		_red_outline(seconds)  # (owner, Nov 20: the Foreman's spin can't be parried with a weapon: a red outline says so)
 	if atk.get("spit", false):
