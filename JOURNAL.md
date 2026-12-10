@@ -24284,3 +24284,18 @@ So the guess "the bricks sit lower than the invisible floor" was wrong. Handed b
 - First try at the touches: the rim was 3 px and the rivets 2.6 px, too faint to see at game size. Round 2 doubled them (rim 5–7 px, rivets 4.5 px), and you can now see them.
 
 **Left for later**: icons made from the 3D models; gold bits left on the pickup messages, the food/drink buttons and the vital gauges.
+
+
+## 2026-12-10: Glowing runes around the menu panels
+
+**What we did**
+- The owner liked the handmade dark panels and asked for runes or dwarven calligraphy in the empty spaces, glowing and humming in and out like crystals.
+- `UiKit.panel()` now draws a ring of runes in the strip between a panel's iron rim and its contents (`_draw_runes`).
+  - The letters are our own made-up alphabet (`_rune_alphabet`, seeded): a straight stem with 1-3 straight chisel branches.
+  - They are crystal blue (`RUNE_GLOW`). Each letter glows on its own beat, so a slow wave of light runs round the panel.
+  - There's a gap every 13 letters, like words.
+- Panels with padding under 14 get no runes.
+
+**Mistakes and hurdles**
+- First try: after drawing, the panel asked for its next redraw with `queue_redraw.call_deferred()`. That call re-queued itself inside the same frame's flush. Godot ran out of message-queue memory and crashed 4 s into play. Fix: redraw once per frame through `get_tree().process_frame` (one-shot connect). A hidden panel doesn't draw, so the humming stops by itself.
+- Lesson: never ask for a redraw from inside `draw` with `call_deferred`.
