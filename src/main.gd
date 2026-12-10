@@ -1176,7 +1176,9 @@ func _admit(id: int, face: String) -> void:
 	snap.layout = CaveMaker.layout  # the friend must make the same caves (F211)
 	if back.has("vitals"):  # F1147: welcome back with the health, food and spot you left with (not a free heal)
 		snap.you = {vitals = back.vitals, pos = back.get("pos", Vector3.INF)}
-	_welcome.rpc_id(id, seed, snap, others, player_slots)
+	var pieces := pack_welcome([seed, snap, others, player_slots])
+	for i in pieces.size():  # all sent now, reliable + in order: later messages (digs, _player_joined) land after the last piece
+		_welcome_piece.rpc_id(id, i, pieces.size(), pieces[i])
 	var pos: Vector3 = back.get("pos", Vector3.INF)
 	if pos == Vector3.INF:
 		pos = _spawn_spot(id)
@@ -1225,8 +1227,60 @@ func _on_connection_failed(reason: String) -> void:
 		hud.show_toast(reason, 6.0)
 
 
-## Host → a new friend: here's the cave and everything that changed so far.
+## F347: Steam drops one message over 512 KB, and a well-dug world is bigger, so the welcome goes in pieces.
+const WELCOME_PIECE := 400_000
+
+
+## The welcome as packed pieces. Piece 0 starts with the unpacked size (8 bytes) so the friend can unzip it.
+static func pack_welcome(args: Array) -> Array[PackedByteArray]:
+	var raw := var_to_bytes(args)
+	var head := PackedByteArray()
+	head.resize(8)
+	head.encode_s64(0, raw.size())
+	var data := head + raw.compress(FileAccess.COMPRESSION_ZSTD)
+	var pieces: Array[PackedByteArray] = []
+	for at in range(0, data.size(), WELCOME_PIECE):
+		pieces.append(data.slice(at, at + WELCOME_PIECE))
+	return pieces
+
+
+## Friend: all pieces joined → the welcome's [seed, snap, others, slots], or [] if they don't add up.
+static func unpack_welcome(data: PackedByteArray) -> Array:
+	if data.size() < 8:
+		return []
+	var raw := data.slice(8).decompress(data.decode_s64(0), FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != data.decode_s64(0):
+		return []  # cut short or broken
+	var got = bytes_to_var(raw)
+	return got if got is Array and got.size() == 4 else []
+
+
+var _welcome_buf := PackedByteArray()
+var _welcome_next := 0  ## the piece we wait for
+
+
 @rpc("authority", "reliable")
+func _welcome_piece(i: int, n: int, part: PackedByteArray) -> void:
+	if i == 0:
+		_welcome_buf = PackedByteArray()
+	elif i != _welcome_next:
+		return  # a piece out of step (can't happen on a reliable channel): wait for the next piece 0
+	_welcome_buf.append_array(part)
+	_welcome_next = i + 1
+	if _menu:
+		_menu.call("set_status", "Loading the world %d/%d…" % [i + 1, n])
+	if i < n - 1:
+		return
+	var w := unpack_welcome(_welcome_buf)
+	_welcome_buf = PackedByteArray()
+	_welcome_next = 0
+	if w.is_empty():
+		_on_connection_failed("The world didn't load. Try joining again.")
+		return
+	_welcome(w[0], w[1], w[2], w[3])
+
+
+## Host → a new friend (in pieces, above): here's the cave and everything that changed so far.
 func _welcome(p_seed: int, snap: Dictionary, others: Array, slots: Dictionary) -> void:
 	player_slots = slots
 	_close_menu()
