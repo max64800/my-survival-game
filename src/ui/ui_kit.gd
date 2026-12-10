@@ -1,35 +1,37 @@
 class_name UiKit
-## The "dwarf workshop" look for every menu (owner F187): dark oak frames with iron brackets,
-## dark stone-brown insides, warm amber text, gold buttons. The pieces are cut from the
-## approved kit sheet by tools/ui_kit/cut_ui_kit.py into assets/ui/kit/.
-## Each piece is a "9-slice": the corners keep their size and only the middle stretches, so
-## brackets and bevels never smear (MARGINS = how far in from each edge the corners reach).
+## The menu look for every panel, slot and button. Dec 10 (owner: the painted oak-and-gold kit "looks AI sloppy",
+## picked "clean and dark"): flat dark slate, thin old-iron edges, and ember orange ONLY for what's picked.
+## Drawn in code (StyleBoxFlat), no pictures. The old painted kit stays in assets/ui/kit/ (unused).
 
-const DIR := "res://assets/ui/kit/"
+## Each piece's default space between its edge and what's inside (left, top, right, bottom).
 const MARGINS := {
-	panel = Vector4(30, 30, 30, 30), panel_title = Vector4(32, 32, 32, 32),
-	slot = Vector4(14, 14, 14, 14), slot_selected = Vector4(14, 14, 14, 14),
-	button_gold = Vector4(16, 14, 16, 14), button_gold_hover = Vector4(16, 14, 16, 14),
-	button_gold_pressed = Vector4(16, 14, 16, 14), button_dark = Vector4(16, 14, 16, 14),
-	tab = Vector4(24, 14, 24, 14), tab_selected = Vector4(24, 14, 24, 14),
-	slider_track = Vector4(16, 0, 16, 0), slider_fill = Vector4(16, 0, 16, 0),
-	card = Vector4(14, 14, 14, 14), tooltip = Vector4(16, 16, 16, 16), divider = Vector4(20, 0, 20, 0),
+	panel = Vector4(22, 22, 22, 22), panel_title = Vector4(22, 22, 22, 22),
+	slot = Vector4(6, 6, 6, 6), slot_selected = Vector4(6, 6, 6, 6),
+	button_gold = Vector4(16, 8, 16, 8), button_gold_hover = Vector4(16, 8, 16, 8),
+	button_gold_pressed = Vector4(16, 8, 16, 8), button_dark = Vector4(16, 8, 16, 8),
+	tab = Vector4(16, 6, 16, 6), tab_selected = Vector4(16, 6, 16, 6),
+	slider_track = Vector4(8, 0, 8, 0), slider_fill = Vector4(8, 0, 8, 0),
+	card = Vector4(8, 8, 8, 8), tooltip = Vector4(12, 10, 12, 10), divider = Vector4(0, 5, 0, 5),
 }
-const AMBER := Color(1.0, 0.8, 0.45)  ## titles and headings
-const TEXT := Color(0.93, 0.87, 0.76)  ## normal text
-const DIM := Color(0.68, 0.6, 0.5)  ## hints
-const DARK_TEXT := Color(0.18, 0.1, 0.04)  ## on gold buttons
+const SLATE := Color(0.075, 0.078, 0.085, 0.94)  ## big panels
+const INSET := Color(0.05, 0.052, 0.058, 0.9)  ## slots: a step darker than the panel
+const RAISED := Color(0.11, 0.112, 0.12, 0.95)  ## tabs, dark buttons, cards
+const IRON := Color(0.3, 0.29, 0.28)  ## thin edges
+const IRON_LIGHT := Color(0.44, 0.42, 0.39)
+const EMBER := Color(0.95, 0.52, 0.18)  ## the one accent: picked slot, picked tab, the Make button
+const AMBER := Color(0.94, 0.86, 0.72)  ## titles and headings (warm white, not gold)
+const TEXT := Color(0.88, 0.85, 0.8)  ## normal text
+const DIM := Color(0.6, 0.58, 0.55)  ## hints
+const DARK_TEXT := Color(0.18, 0.1, 0.04)  ## on light/ember plates
 const MISSING := Color(1.0, 0.45, 0.4)  ## not enough of something
 
 static var _styles := {}
 static var _heading: Font
 
 
-## Titles and buttons: Cinzel Bold (SIL Open Font Licence, assets/fonts/). Everything else uses the game's
-## default font, Alegreya Sans (project setting gui/theme/custom_font).
-## F1136: a fixed Bold file with each letter's overlapping pieces joined (tools/fonts/make_cinzel_bold.py). The variable
-## Cinzel.ttf at weight 700 left little specks around K, U, R in sharp (MSDF) mode.
-const HEADING_FONT := "res://assets/fonts/Cinzel-Bold.ttf"
+## Titles and buttons: Alegreya Sans Bold, the same family as all other text (project setting gui/theme/custom_font).
+## Dec 10: the fancy Cinzel capitals were part of the "AI fantasy menu" look.
+const HEADING_FONT := "res://assets/fonts/AlegreyaSans-Bold.ttf"
 
 static func heading_font() -> Font:
 	if _heading == null:
@@ -37,18 +39,17 @@ static func heading_font() -> Font:
 	return _heading
 
 
-## A stretchable style from one kit piece. `pad` = extra space between the frame and what's inside;
-## `pad_x` (if set) = the space left and right instead, so text stays clear of riveted ends.
-static func style(piece: String, pad: float = -1.0, pad_x: float = -1.0) -> StyleBoxTexture:
+## The style for one piece. `pad` = space between the edge and what's inside;
+## `pad_x` (if set) = the space left and right instead.
+static func style(piece: String, pad: float = -1.0, pad_x: float = -1.0) -> StyleBox:
 	var key := "%s|%s|%s" % [piece, pad, pad_x]
 	if not _styles.has(key):
-		var s := StyleBoxTexture.new()
-		s.texture = load(DIR + piece + ".png")
+		var s := _make(piece)
 		var m: Vector4 = MARGINS[piece]
-		s.texture_margin_left = m.x
-		s.texture_margin_top = m.y
-		s.texture_margin_right = m.z
-		s.texture_margin_bottom = m.w
+		s.content_margin_left = m.x
+		s.content_margin_top = m.y
+		s.content_margin_right = m.z
+		s.content_margin_bottom = m.w
 		if pad >= 0.0:
 			s.set_content_margin_all(pad)
 		if pad_x >= 0.0:
@@ -58,12 +59,62 @@ static func style(piece: String, pad: float = -1.0, pad_x: float = -1.0) -> Styl
 	return _styles[key]
 
 
+static func _make(piece: String) -> StyleBox:
+	if piece == "divider":
+		var line := StyleBoxLine.new()
+		line.color = IRON
+		line.thickness = 1
+		return line
+	var s := StyleBoxFlat.new()
+	s.set_corner_radius_all(3)
+	s.border_color = IRON
+	s.set_border_width_all(1)
+	match piece:
+		"panel", "panel_title":
+			s.bg_color = SLATE
+			s.set_border_width_all(2)
+			s.set_corner_radius_all(4)
+			s.shadow_color = Color(0, 0, 0, 0.45)
+			s.shadow_size = 10
+		"slot":
+			s.bg_color = INSET
+			s.border_width_bottom = 2  # a slightly heavier lower lip: sits in the panel like a pocket
+		"slot_selected":
+			s.bg_color = Color(0.13, 0.085, 0.055, 0.95)
+			s.border_color = EMBER
+			s.set_border_width_all(2)
+		"card", "button_dark", "tab":
+			s.bg_color = RAISED
+		"tab_selected":
+			s.bg_color = RAISED
+			s.border_color = EMBER
+			s.border_width_bottom = 2
+		"tooltip":
+			s.bg_color = SLATE
+			s.border_color = IRON_LIGHT
+		"button_gold":
+			s.bg_color = EMBER.darkened(0.5)
+			s.border_color = EMBER.darkened(0.1)
+		"button_gold_hover":
+			s.bg_color = EMBER.darkened(0.35)
+			s.border_color = EMBER
+		"button_gold_pressed":
+			s.bg_color = EMBER.darkened(0.6)
+			s.border_color = EMBER.darkened(0.2)
+		"slider_track":
+			s.bg_color = INSET
+		"slider_fill":
+			s.bg_color = EMBER.darkened(0.25)
+			s.set_border_width_all(0)
+	return s
+
+
 ## A big framed panel (bag, crafting, chests...).
 static func panel(p: PanelContainer, pad: float = 22.0) -> void:
 	p.add_theme_stylebox_override("panel", style("panel", pad))
 
 
-## A panel's title on a riveted plaque, centred at the top.
+## A panel's title on a small plate, centred at the top.
 static func title(parent: Node, text: String) -> Label:
 	var plate := PanelContainer.new()
 	plate.add_theme_stylebox_override("panel", style("tab", 6, 26))
@@ -87,7 +138,7 @@ static func label(parent: Node, text: String = "", size: int = 15, color: Color 
 	return l
 
 
-## The big gold button (Craft, Upgrade...).
+## The main action button (Craft, Upgrade...): dark ember.
 static func gold_button(b: Button, font_size: int = 16) -> Button:
 	b.add_theme_stylebox_override("normal", style("button_gold", 8))
 	b.add_theme_stylebox_override("hover", style("button_gold_hover", 8))
@@ -95,7 +146,7 @@ static func gold_button(b: Button, font_size: int = 16) -> Button:
 	b.add_theme_stylebox_override("disabled", style("button_dark", 8))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(c, DARK_TEXT)
+		b.add_theme_color_override(c, AMBER)
 	b.add_theme_color_override("font_disabled_color", DIM)
 	b.add_theme_font_size_override("font_size", font_size)
 	b.add_theme_font_override("font", heading_font())
@@ -103,7 +154,7 @@ static func gold_button(b: Button, font_size: int = 16) -> Button:
 	return b
 
 
-## A dark button; toggle buttons (×1 ×5 All, tabs) glow gold while picked.
+## A dark button; toggle buttons (×1 ×5 All, tabs) get an ember underline while picked.
 static func dark_button(b: Button, font_size: int = 14) -> Button:
 	b.add_theme_stylebox_override("normal", style("tab", 6, 22))
 	b.add_theme_stylebox_override("hover", style("tab_selected", 6, 22))
@@ -121,7 +172,7 @@ static func dark_button(b: Button, font_size: int = 14) -> Button:
 	return b
 
 
-## A slider in the kit's look: gold fill, dark track, a gold gem knob.
+## A slider: ember fill, dark track, a plain ember knob.
 static func slider(s: HSlider) -> HSlider:
 	var track := style("slider_track")
 	track.content_margin_top = 7
@@ -130,7 +181,9 @@ static func slider(s: HSlider) -> HSlider:
 	s.add_theme_stylebox_override("slider", track)
 	s.add_theme_stylebox_override("grabber_area", fill)
 	s.add_theme_stylebox_override("grabber_area_highlight", fill)
-	var knob: Texture2D = load(DIR + "slider_knob.png")
+	var img := Image.create(12, 22, false, Image.FORMAT_RGBA8)  # a plain ember knob
+	img.fill(EMBER.darkened(0.1))
+	var knob := ImageTexture.create_from_image(img)
 	s.add_theme_icon_override("grabber", knob)
 	s.add_theme_icon_override("grabber_highlight", knob)
 	s.focus_mode = Control.FOCUS_NONE
@@ -148,7 +201,7 @@ static func line_edit(e: LineEdit) -> LineEdit:
 	return e
 
 
-## A thin gold line between parts of a panel.
+## A thin iron line between parts of a panel.
 static func divider(parent: Node) -> Control:
 	var d := Panel.new()
 	d.add_theme_stylebox_override("panel", style("divider", 0))

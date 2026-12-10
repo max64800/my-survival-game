@@ -655,10 +655,10 @@ func _add_key_plate(panel: Control, key: String) -> void:
 	badge.name = "KeyBadge"
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bs := StyleBoxFlat.new()
-	bs.bg_color = Color(0.11, 0.07, 0.05)
-	bs.border_color = Color(0.62, 0.45, 0.24)
-	bs.set_border_width_all(2)
-	bs.set_corner_radius_all(7)
+	bs.bg_color = UiKit.INSET  # (Dec 10: plain iron-edged plate, no brass)
+	bs.border_color = UiKit.IRON
+	bs.set_border_width_all(1)
+	bs.set_corner_radius_all(3)
 	badge.add_theme_stylebox_override("panel", bs)
 	panel.add_child(badge)
 	var k := _label(badge, 12)  # (F763: 12 px is the smallest text, Steam Deck)
@@ -1714,7 +1714,7 @@ static func steadiness_text(p: Dictionary) -> String:
 	return "%d%% steady" % pct
 
 
-## The gold "E" in a slot's top-right corner: you're wearing this pickaxe/weapon/shield (F825, like Valheim).
+## The small "E" in a slot's top-right corner: you're wearing this pickaxe/weapon/shield (F825, like Valheim).
 func _show_worn_badge(panel: Control, on: bool) -> void:
 	var b: Label = panel.get_node_or_null("Worn")
 	if not on:
@@ -1729,12 +1729,12 @@ func _show_worn_badge(panel: Control, on: bool) -> void:
 		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var st := StyleBoxFlat.new()
-		st.bg_color = Color(0.91, 0.69, 0.29)
-		st.border_color = Color(0.23, 0.13, 0.03)
-		st.set_border_width_all(2)
-		st.set_corner_radius_all(20)
+		st.bg_color = UiKit.INSET  # Dec 10 "clean and dark": same small iron-edged plate as the slot numbers
+		st.border_color = UiKit.IRON_LIGHT
+		st.set_border_width_all(1)
+		st.set_corner_radius_all(3)
 		b.add_theme_stylebox_override("normal", st)
-		b.add_theme_color_override("font_color", UiKit.DARK_TEXT)
+		b.add_theme_color_override("font_color", UiKit.TEXT)
 		b.add_theme_font_override("font", UiKit.heading_font())
 		panel.add_child(b)
 	var d := roundf(panel.size.x * 0.3)

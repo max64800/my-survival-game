@@ -2,16 +2,12 @@ extends TestCase
 ## The "dwarf workshop" menus (owner F187): the kit pieces, and the fewer-clicks bag actions.
 
 
-func test_kit_pieces_load_and_stretch_without_smearing() -> void:
+func test_every_piece_has_a_style() -> void:
 	for piece in UiKit.MARGINS:
-		var s := UiKit.style(piece)
-		check(s.texture != null, "%s picture loads" % piece)
-		if s.texture == null:
-			continue
-		var m: Vector4 = UiKit.MARGINS[piece]
-		check(m.x + m.z < s.texture.get_width() and m.y + m.w <= s.texture.get_height(),
-			"%s: corners fit inside the picture (9-slice)" % piece)
+		check(UiKit.style(piece) != null, "%s has a style" % piece)
 	check(UiKit.style("panel", 22) == UiKit.style("panel", 22), "styles are shared, not remade")
+	var picked := UiKit.style("slot_selected") as StyleBoxFlat
+	check(picked != null and picked.border_color == UiKit.EMBER, "only the picked slot is ember (Dec 10, clean and dark)")
 
 
 func test_right_click_splits_a_stack_in_half() -> void:
@@ -60,12 +56,10 @@ func test_blueprint_preview_builds_the_pieces() -> void:
 	pv.queue_free()
 
 
-## F1136: the title font is the fixed Bold file (overlaps joined), drawn sharp (MSDF), not the variable Cinzel at 700
-## (that one left little specks around K, U, R on the loading screen).
+## Dec 10: titles use the plain Alegreya Sans Bold (not the fancy Cinzel), drawn sharp (MSDF).
 func test_heading_font_is_the_clean_bold_file() -> void:
 	var f := UiKit.heading_font()
-	check(f is FontFile, "a plain font file, not a weight setting on the variable font")
+	check(f is FontFile, "a plain font file")
 	if f is FontFile:
-		check_eq(f.resource_path, UiKit.HEADING_FONT, "the clean Bold file")
+		check_eq(f.resource_path, UiKit.HEADING_FONT, "the Bold file")
 		check((f as FontFile).multichannel_signed_distance_field, "drawn sharp at any size (F832)")
-		check((f as FontFile).get_supported_variation_list().is_empty(), "no weight slider left in it (fixed Bold)")
