@@ -4,8 +4,8 @@
 # low-poly shape, a detailed copy (quilting, wool folds, leather wear, rivets) is baked onto it and 'hand painted'.
 #
 # Built in metres. Front = -Y, up = +Z. His RIGHT side = Blender -X (the game turns the model round).
-# Moving parts (rigid, no skinning): body (torso, belt, keys, padlock, quilted skirt, the wool cape AND hood, so the
-# hood never clips), g_head (the iron helm-mask, turning inside the hood), g_arm_r/l (+ g_fore_r/l at the elbow),
+# Moving parts (rigid, no skinning): body (torso, belt, keys, padlock, quilted skirt; the cape, hood and hood tail are
+# their own swaying parts g_cape, g_hood, g_hoodtail), g_head (the iron helm-mask, turning inside the hood), g_arm_r/l (+ g_fore_r/l at the elbow),
 # g_leg_r/l (+ g_shin_r/l at the knee, + g_foot_r/l at the ankle), g_apron (front leather flap) and g_flap
 # (back flap), both hanging at the belt so the rig can swing them with the legs.
 # The chain + hook are separate game models (chain_warden_link.glb / chain_warden_hook.glb).
@@ -531,12 +531,13 @@ def build_body():
 	                          detail=combo(leather(441, 0.002), holes([P + n * 0.03 for P, n in zip(tp[2:6], tn[2:6])]))))
 	# quilted skirt from under the belt to above the knee, flaring out, ragged hem, stitched hem band
 	sk_rings = [(0, TORSO_Y, 0.97, brx + 0.012, bry + 0.012), (0, TORSO_Y + 0.01, 0.84, 0.30, 0.235),
-	            (0, TORSO_Y + 0.02, 0.70, 0.355, 0.27), (0, TORSO_Y + 0.02, 0.62, 0.37, 0.285)]
+	            (0, TORSO_Y + 0.02, 0.70, 0.355, 0.28), (0, TORSO_Y + 0.02, 0.62, 0.37, 0.31)]
 	hem = torn(403, 9, 0.035, 0.16)
 	skirt = sk.stone("body_skirt", 403, (0.74, 0.58, 0.36), (0, 0.02, 0.80), cracks=0, chips=0.0, pal=sk.QUILT,
 	                 build=shell(sk_rings, n=48, thick=0.035,
 	                             rfun=lambda i, th: 1.0 + 0.03 * i / 3 * math.sin(6 * th + 1.0),
-	                             zfun=lambda i, th: (0.025 * math.sin(5 * th) + 0.012 * math.sin(11 * th + 2) + hem(th))
+	                             zfun=lambda i, th: (0.025 * math.sin(5 * th) + 0.012 * math.sin(11 * th + 2) + hem(th)
+	                                                 + 0.065 * max(0.0, -math.sin(th)) ** 3)  # front hem lifted: the knees clear it (owner Dec 10)
 	                             if i == 3 else 0.0),
 	                 detail=combo(quilt((0, 0, 0.6), (0, 0, 1), 0.33),
 	                              seam(lambda co: abs(co.z - 0.715), lambda co: _ang(co) * 0.33, w=0.007)), bevel=0.5)
@@ -600,9 +601,9 @@ def build_body():
 	# cape with a torn edge; deep folds; a thick rolled rim round the face opening
 	hood = [(0, 0.045, 1.35, 0.45, 0.355), (0, 0.035, 1.39, 0.32, 0.28), (0, 0.03, 1.46, 0.235, 0.24),
 	        (0, 0.02, 1.54, 0.205, 0.225), (0, 0.015, 1.61, 0.185, 0.21), (0, 0.02, 1.685, 0.155, 0.185),
-	        (0, 0.06, 1.72, 0.09, 0.12), (0, 0.10, 1.745, 0.03, 0.045)]
-	OPEN = [math.radians(d) for d in (64, 60, 55, 50, 42, 30, 30, 30)]  # face opening half-angle per ring
-	AMP = (0.06, 0.05, 0.045, 0.035, 0.028, 0.016, 0.01, 0.01)
+	        (0, 0.06, 1.72, 0.09, 0.12), (0, 0.10, 1.745, 0.03, 0.045), (0, 0.115, 1.755, 0.006, 0.008)]  # tip closed (owner Dec 10: hole on top)
+	OPEN = [math.radians(d) for d in (64, 60, 55, 50, 42, 30, 6, 1, 1)]  # face opening half-angle per ring (shut above the rim)
+	AMP = (0.06, 0.05, 0.045, 0.035, 0.028, 0.016, 0.01, 0.01, 0.0)
 	hood_hem = torn(405, 14, 0.035, 0.12)
 
 	def hood_r(i, th):
@@ -613,9 +614,10 @@ def build_body():
 		return (hood_hem(th) + 0.012 * math.sin(7 * th)) if i == 0 else 0.0
 	a0 = lambda i: -math.pi / 2 + OPEN[i]  # noqa: E731
 	a1 = lambda i: 1.5 * math.pi - OPEN[i]  # noqa: E731
-	L.append(sk.stone("body_hood", 405, (0.8, 0.66, 0.42), (0, 0.05, 1.55), cracks=0, chips=0.0, pal=sk.WOOL,
+	# owner Dec 10: "the hood needs more texture ... the red dress, with little diamonds": quilted like the skirt
+	L.append(sk.stone("body_hood", 405, (0.8, 0.66, 0.42), (0, 0.05, 1.55), cracks=0, chips=0.0, pal=sk.QUILT,
 	                  build=shell(hood, n=40, thick=0.04, a0=a0, a1=a1, rfun=hood_r, zfun=hood_z), bevel=0.6, grain=1.5,
-	                  detail=combo(wool(405),
+	                  detail=combo(quilt((0, 0.04, 1.35), (0, 0, 1), 0.24, period=0.062, depth=0.008),
 	                               seam(lambda co: abs(co.x), lambda co: co.z, face=lambda n: n.y > 0.3, w=0.008),
 	                               seam(lambda co: abs(co.z - 1.40), lambda co: _ang(co, 0.035) * 0.33, w=0.007),
 	                               patch((0.10, 1.57), 0.08, 0.09, face=lambda n: n.y > 0.4),
@@ -637,9 +639,9 @@ def build_body():
 	tail = [((0, 0.12, 1.76), 0.045, 0.04), ((0, 0.235, 1.725), 0.043, 0.038), ((0, 0.29, 1.645), 0.04, 0.035),
 	        ((0, 0.315, 1.555), 0.036, 0.031), ((0, 0.34, 1.475), 0.032, 0.028), ((0, 0.385, 1.405), 0.028, 0.024),
 	        ((0, 0.43, 1.365), 0.02, 0.017), ((0, 0.452, 1.352), 0.009, 0.008)]
-	L.append(sk.stone("body_hoodtail", 408, (0.1, 0.45, 0.5), (0, 0.34, 1.5), cracks=0, chips=0.0, pal=sk.WOOL,
+	L.append(sk.stone("body_hoodtail", 408, (0.1, 0.45, 0.5), (0, 0.34, 1.5), cracks=0, chips=0.0, pal=sk.QUILT,
 	                  build=loft(tail, n=12, rfun=lambda i, th: 1.0 + 0.1 * math.sin(3 * th + i)), bevel=0.5, grain=1.4,
-	                  detail=combo(wool(408, 0.003), seam(lambda co: abs(co.x), lambda co: co.z,
+	                  detail=combo(quilt((0, 0.2, 1.74), (0, 0.5, -0.87), 0.045, period=0.045, depth=0.005), seam(lambda co: abs(co.x), lambda co: co.z,
 	                                                      face=lambda n: n.y > 0.5, w=0.006))))
 	# a dark neck under the helm (nothing hollow shows inside the hood)
 	L.append(sk.stone("body_neck", 407, (0.16, 0.16, 0.14), (0, 0.02, 1.40), cracks=0, chips=0.0, pal=sk.WOOL,
@@ -816,7 +818,7 @@ def build_belt_things(bb, kb):
 
 def skirt_ry(z):
 	"""How far the quilted skirt reaches out front/back at height z (the apron hangs just outside it)."""
-	T = ((0.97, 0.187), (0.84, 0.235), (0.70, 0.27), (0.62, 0.285))
+	T = ((0.97, 0.187), (0.84, 0.235), (0.70, 0.28), (0.62, 0.31))
 	if z >= T[0][0]:
 		return T[0][1]
 	for a, b in zip(T, T[1:]):
@@ -875,14 +877,15 @@ HELM_C = Vector((0, -0.035, 1.55))
 
 def build_head():
 	C = HELM_C
-	rings = [((C.x, C.y, 1.43), 0.098, 0.108), ((C.x, C.y, 1.46), 0.106, 0.116), ((C.x, C.y, 1.55), 0.108, 0.118),
-	         ((C.x, C.y + 0.004, 1.62), 0.102, 0.112), ((C.x, C.y + 0.006, 1.65), 0.085, 0.095),
-	         ((C.x, C.y + 0.008, 1.665), 0.045, 0.05)]
-	fy = C.y - 0.118
+	# egg-shaped (owner Dec 10: "too squared"): narrower at the jaw, widest at the eyes, dome on top
+	rings = [((C.x, C.y, 1.43), 0.084, 0.094), ((C.x, C.y, 1.46), 0.099, 0.109), ((C.x, C.y, 1.53), 0.108, 0.118),
+	         ((C.x, C.y + 0.002, 1.57), 0.108, 0.118), ((C.x, C.y + 0.004, 1.615), 0.097, 0.107),
+	         ((C.x, C.y + 0.006, 1.645), 0.074, 0.083), ((C.x, C.y + 0.008, 1.665), 0.036, 0.04)]
+	fy = C.y - 0.118 + 0.008  # nose bar sunk 8 mm into the round mask (no shimmer)
 	eyes = [(-0.043, 1.570, 0.028, 0.0085), (0.043, 1.570, 0.028, 0.0085)]
 	holes_ = [(x * 0.022, 1.475 + r * 0.021) for r in range(3) for x in range(-2, 3) if not (r == 2 and abs(x) == 2)]
 	helm = sk.stone("head_helm", 500, (0.22, 0.24, 0.27), tuple(C), cracks=0, chips=0.6, pal=sk.IRON,
-	                build=loft(rings, n=32, pw=3.2), dents=60, bevel=2.0,
+	                build=loft(rings, n=32, pw=2.2), dents=60, bevel=2.0,  # owner Dec 10: rounder mask
 	                detail=combo(helm_face(eyes, holes_),
 	                             seam(lambda co: abs(abs(co.x) - 0.074), lambda co: co.z, face=lambda n: n.y < -0.3,
 	                                  stitch=0.0, w=0.004, depth=0.003),
@@ -894,12 +897,12 @@ def build_head():
 	for k in range(9):
 		a = math.radians(-90 - 62 + 124 * k / 8)
 		ca, sa = math.cos(a), math.sin(a)
-		x, y = 0.109 * _se(ca, 3.2), 0.119 * _se(sa, 3.2)
+		x, y = 0.105 * _se(ca, 2.2), 0.115 * _se(sa, 2.2)  # brow sits on the narrowing dome
 		pts.append(Vector((C.x + x, C.y + y, 1.594)))
-		nors.append(Vector((x / 0.109 ** 2, y / 0.119 ** 2, 0)).normalized())
+		nors.append(Vector((x / 0.105 ** 2, y / 0.115 ** 2, 0)).normalized())
 	L.append(sk.strap("head_brow", 501, pts, nors, 0.034, thick=0.018, rivet_every=2, rivet_r=0.009))
 	L.append(sk.strap("head_nose", 502, [Vector((0, fy, z)) for z in (1.584, 1.555, 1.53, 1.505)],
-	                  [Vector((0, -1, 0))] * 4, 0.022, thick=0.012, rivet_every=2, rivet_r=0.007))
+	                  [Vector((0, -1, 0))] * 4, 0.022, thick=0.016, rivet_every=2, rivet_r=0.007))
 	# a riveted chin band round the jaw, a crest band from the brow over the top to the back
 	cp, cn = surf_path(hb, ring_rays(1.452, 0.3, 0.3, -160, -20, 11, cy=C.y))
 	L.append(sk.surface_strap("head_chin", 503, cp, cn, 0.03, hb, thick=0.014, lift=-0.005, cols=5, rivet_every=2,
@@ -1129,11 +1132,14 @@ def build(out, preview=None, sil=False):
 	# the cape (+ its clasp) swings on its own hinge at the neck; the hood tail on its own at the peak
 	ck._parts["g_cape"] = Vector((0, 0.02, 1.47))
 	ck._parts["g_hoodtail"] = Vector((0, 0.13, 1.75))
+	ck._parts["g_hood"] = Vector((0, 0.03, 1.42))  # owner Dec 10: the hood sways like the shoulders
 	for o in bpy.context.scene.objects:
 		if o.name.startswith(("body_cape", "body_clasp", "body_mantle")):
 			o["part"] = "g_cape"
 		elif o.name.startswith("body_hoodtail"):
 			o["part"] = "g_hoodtail"
+		elif o.name.startswith(("body_hood", "body_hoodrim")):
+			o["part"] = "g_hood"
 	with ck.part("g_head", (0, -0.01, 1.44)):
 		head = build_head()
 		eyes(eye_m)
