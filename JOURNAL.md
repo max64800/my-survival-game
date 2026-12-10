@@ -23790,3 +23790,17 @@ looks abandoned: the full test run and the owner's new-world play test are still
 - Arrow photo 2: the arrow for a creature right behind you was drawn under the hotbar. Fix: `z_index = 20`, and arrows
   pointing down stop 220 px above the bottom (`HitArrows.BOTTOM`), clear of the hotbar and bars. Also made them bigger (34 px).
 - Removed overnight B's stray 🛠 left on F1182.
+
+
+# Overnight worker E (Dec 10, Mac)
+
+**What we did**
+- F1182: the Cave Bat got its own attack. Its wings rise high while it gets ready, then slam down as it dives nose-first at the bite (`CritterMoves.flaps`, used by `monster.gd` for the wind-up). New test `test_critter_moves.test_bat_raises_wings_then_dives`. Commit 11b61a3b.
+- Took over worker B's leftover F1182 claim and replaced it with the "built, try it" note.
+- Looked for 2 more visual items. None fit: the rest are on the skip list, claimed by other chats (F1231), can't be reproduced (F1158), or need the owner to choose.
+
+**Mistakes and hurdles**
+- In the worktree, tests failed with "Resource file not found cave_bat_*.jpg". Creature textures pulled out of the .glb files are git-ignored, so a new worktree doesn't have them. Fix: copy the jpgs, their .import files and the matching `.godot/imported` files from the main folder (read only).
+- After that, tests still printed FAIL, but only because of "invalid UID" warnings from the copied cache. Every real check passed.
+- The first bat photo was too small. Moved the camera closer.
+- One file listing printed a huge output. Keep diffs and listings short.
