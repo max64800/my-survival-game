@@ -192,7 +192,7 @@ function shed(p,dt){ // ember dust shaken off the wing edges (more when it beats
   while(dustAcc>1){ dustAcc-=1; const pts=G.edges, s=pts[(Math.random()*pts.length)|0];
     s[1].localToWorld(wp.copy(s[0])); ember(wp,rootVel.clone().multiplyScalar(0.25)); } }
 
-let trailAcc=0; const tailW=new THREE.Vector3(), tailLast=new THREE.Vector3(); let tailHave=false;
+let trailAcc=0; const tailW=new THREE.Vector3();
 function trailEmber(P,vel){ // owner (Dec 10, round 3): "a trail of embers a lot more": big, bright, long-lived
   const smoke=Math.random()<0.18;
   const sp=new THREE.Sprite(new THREE.SpriteMaterial(smoke?{map:puffTex,color:0x3e3430,transparent:true,opacity:0,depthWrite:false}
@@ -203,12 +203,13 @@ function trailEmber(P,vel){ // owner (Dec 10, round 3): "a trail of embers a lot
     sp.position.x+=Math.sin(f.age*3+w)*0.004; const q=smoke?sz*(0.5+1.5*k):sz*(1-k*0.7); sp.scale.set(q,q,1);
     sp.material.opacity=smoke?0.4*Math.min(1,k*5)*(1-k):(1-k*k)*(0.7+0.3*Math.sin(f.age*16+w)); }); }
 function trail(p,dt){ // owner (Dec 10): embers stream out behind it when it flies; round 3: much more of them
-  if(!G||calm||!G.tail) return; G.tail.getWorldPosition(tailW); if(!tailHave){ tailLast.copy(tailW); tailHave=true; }
-  trailAcc+=dt*125*p.tr; const n=Math.floor(trailAcc); trailAcc-=n;
-  for(let i=0;i<n;i++){ // spread along the path flown this frame, so a fast dash leaves one unbroken line
-    const P=tailLast.clone().lerp(tailW,(i+Math.random())/n).add(new THREE.Vector3((Math.random()-.5)*0.12,(Math.random()-.5)*0.1,(Math.random()-.5)*0.12));
-    trailEmber(P,rootVel.clone().multiplyScalar(-0.08)); }
-  tailLast.copy(tailW); }
+  if(!G||calm||!G.tails) return; trailAcc+=dt*125*p.tr; const n=Math.floor(trailAcc); trailAcc-=n;
+  for(const e of G.tails){ // owner (Dec 10): from both wings, not the tail; each wing drags its own stream
+    e.o.getWorldPosition(tailW); if(!e.have){ e.last.copy(tailW); e.have=true; } const m=Math.ceil(n/2);
+    for(let i=0;i<m;i++){ // spread along the path flown this frame, so a fast dash leaves one unbroken line
+      const P=e.last.clone().lerp(tailW,(i+Math.random())/m).add(new THREE.Vector3((Math.random()-.5)*0.12,(Math.random()-.5)*0.1,(Math.random()-.5)*0.12));
+      trailEmber(P,rootVel.clone().multiplyScalar(-0.08)); }
+    e.last.copy(tailW); } }
 const poisonCol=new THREE.Color(0x6fbf2a), fireCol=new THREE.Color(0xff6a1a);
 function hitDwarf(){ // the dash goes through him: fire sparks, green poison puffs, he flashes orange then green
   const P=new THREE.Vector3(DW[0],0.8,DW[2]); sparks(P,34); shake(0.06); say('!Burned and poisoned!');
@@ -259,9 +260,12 @@ function onModel(g){
       const a=q.geometry.attributes.position, v=new THREE.Vector3(); for(let i=0;i<a.count;i+=37){ v.fromBufferAttribute(a,i); q.localToWorld(v);
         if(Math.abs(v.x)>0.45) G.edges.push([o.worldToLocal(v.clone()),o]); } }); }
   const light=new THREE.PointLight(0xff7a26,1.2,2.2,2); root.add(light); G.light=light;
-  // the ember trail starts at the tip of its tail (the back end of the body, glTF -Z)
-  const bb=new THREE.Box3().setFromObject(m.getObjectByName('body')||m), tail=new THREE.Object3D(); root.updateMatrixWorld(true);
-  tail.position.copy(root.worldToLocal(new THREE.Vector3((bb.min.x+bb.max.x)/2,(bb.min.y+bb.max.y)/2,bb.min.z+0.03))); root.add(tail); G.tail=tail;
+  // the ember trails start at the back edge of each wing (owner, Dec 10: "from two sides of the wings"),
+  // pinned to the middle wing bone (web_mid: the tips swing too far, the trail became a cloud) so they flap with the wing
+  root.updateMatrixWorld(true); G.tails=[];
+  for(const sd of ['r','l']){ const o=G['web_mid_'+sd], bb=new THREE.Box3().setFromObject(o), out=Math.abs(bb.max.x)>Math.abs(bb.min.x)?bb.max.x:bb.min.x;
+    const e=new THREE.Object3D(); e.position.copy(o.worldToLocal(new THREE.Vector3(out*0.85+(bb.min.x+bb.max.x)*0.075,(bb.min.y+bb.max.y)/2,bb.min.z+0.25*(bb.max.z-bb.min.z))));
+    o.add(e); G.tails.push({o:e,last:new THREE.Vector3(),have:false}); }
   pose(full({})); const size=new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
   target.set(0,G.y0*0.8,0.5); dist=Math.max(size.x,size.y)*2.6; look('three'); load.remove(); play('hover');
 }
