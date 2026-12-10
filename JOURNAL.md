@@ -23832,3 +23832,53 @@ looks abandoned: the full test run and the owner's new-world play test are still
 - Testing in a separate worktree didn't help either: a copied `.godot` was half-broken, and a fresh import took over 2 h with the Mac this busy.
 
 **Lesson:** only one chat at a time may run Godot on the Mac. Big test runs go to the PC.
+
+
+## Dec 10: F1305 guard swap tested and merged (Mac)
+
+**What we did:** tested the `f1305-guard-swap` branch (every King's Guard in Cinder Foundry, Ember Deep and Hammer Works
+swapped for Chain Wardens, Soot Moths and Forge Golems), then merged it into main, pushed it and deleted the branch.
+- `only=cinderhold`: 21 checks, all pass. `only=emberdeep`: 30 checks, all pass. `only=hammerfall`: 39 checks, 1 fails.
+- The one failure (`test_hammerfall_bosses.test_jump_the_rolling_gear`, a dwarf standing still isn't hit by the rolling gear)
+  fails the same way on main without the swap, so it isn't from F1305. Logged as F1316 under "Claude noticed".
+- No creature spots needed moving.
+
+**Hurdles and how they were fixed:**
+- The handoff prompt said "on the PC", but this chat ran on the Mac. That was fine: no other Godot was running.
+- Another chat (Halfhelm look, F977/F1183) had left unsaved edits in the folder, and the 8 F1305 files sat there as
+  uncommitted copies of the branch. Pulling was blocked. The owner chose "set it aside safely": the 8 copies were dropped
+  (identical to the branch), the rest went into a labelled git stash and was put back after the merge.
+- `tools/run_tests.sh` couldn't find `godot` on the Mac (not on the PATH). Fix: `GODOT=~/Applications/Godot.app/Contents/MacOS/Godot`.
+- The first push was rejected: another chat had pushed F1315 meanwhile. `git pull --rebase`, then pushed again.
+
+
+## 2026-12-10: Sergeant Halfhelm gets his own fight and his own look (F977 step 2, F1183)
+
+**What we did**
+- **His fight** (b062fde7): Halfhelm no longer copies the Vault Captain. He turns slowly (walk round him and hit his back),
+  uses a **Shield Bash** (shield up, steps in, knocks you down, only hits what's in front of him) instead of the
+  Captain's sweep, and if his Shield Charge hits a wall he's dazed. Any monster blow can now have an "arc"
+  (how wide in front of it the blow hits), not just the golems'. Test: `test_halfhelms_own_shield_fight`.
+- **His look** (`kaykit_miners.py`, `only=halfhelm` -> `creatures/halfhelm.glb`): a skeleton soldier in faded blue wool
+  with an iron helm that has a chunk knocked out of it (his name), a nose guard and one cheek guard, a short war axe
+  with a bearded blade, and a tall tower shield: four dark oak planks bent in a shallow curve, a blue band, iron bands,
+  an iron rim and a round boss. `monster_model.gd` RIG_LOOKS now gives him this body (it was the Prop Warden's).
+
+**Mistakes and hurdles**
+- Every dungeon failed to load before I touched anything: two Dec 8 paste slips (a `const` dropped into the middle of
+  `show_scroll` in `dungeon_build.gd`, a lambda between a `for` line and its body in `mine_traps.gd`). Proved they were
+  already on main (stashed my files), fixed them in their own commit (52553571).
+- My first fix of `dungeon_build.gd` rewrote the file and lost the Windows line endings on some lines. Reverted and redid it
+  keeping the bytes as they were.
+- The Vault Captain has the very same attack lines as Halfhelm, so a plain find-and-replace hit both. Limited the change
+  to Halfhelm's block.
+- The Blender build crashed (no "cracks" entry for halfhelm). Added one.
+- Model check round 1: the shield's boss was built lying sideways along the arm, so its dark cap floated; the iron bands
+  were 1 mm from the planks' sides and ends, the rim sat 2 mm behind the turned outer planks, and the overlapping bands of
+  neighbouring planks shared their top faces (all "shimmer"). Fixed: boss faces out, bands wider and clear of the ends,
+  rim centred on the turned plank, every other band a bit taller and thicker.
+- Render round 1: too much of the helm was broken off (it looked like a small cap) and the cheek guard hung below the band.
+  Round 2: only a chunk at the right back is gone and the guard touches the band.
+- `make_shieldbearers.py` and the dungeon 8 blueprint also have another chat's unsaved entrance work (F1314), so I only
+  committed my one line there (Halfhelm's model name) and did not rebuild the blueprint. The game takes his body from
+  RIG_LOOKS, so this doesn't change what you see.

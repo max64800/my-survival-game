@@ -104,6 +104,9 @@ PAINT = {
 	"leather_vault": ("leather_dark", (0.22, 0.15, 0.10), 0.7, 0.0),
 	"beard_ash": ("ropev_a", (0.31, 0.30, 0.28), 1.0, 0.0),
 	"oak_dark": ("wood_b", (0.20, 0.14, 0.09), 1.0, 0.0),
+	# Sergeant Halfhelm (Hall of the Shieldbearers, F977 step 2): a soldier's faded blue-grey coat, grey bone
+	"wool_blue": ("sack_b", (0.13, 0.15, 0.20), 0.9, 0.0),
+	"bone_soldier": ("limestone_b", (0.47, 0.45, 0.41), 0.55, 0.0),
 	# the Vigil of Orrin Stonejaw (F980 step 4): the temple's acolytes in old red robes, their elder in dark ash-red, the
 	# Bell-Ringer in dull bell bronze with a faded red coat
 	"robe_red": ("sack_b", (0.31, 0.07, 0.05), 0.9, 0.0),
@@ -166,6 +169,14 @@ CREATURES = {
 		eyes=(1.0, 0.78, 0.3), eye_glow=3.0, beard="beard_ash", beard_len=0.66, beard_w=0.62,
 		pose={"spine": (0, 0, 0), "chest": (-6, 0, 0), "head": (4, 0, 0)}, chest_scale=(1.4, 1.15, 1.3),
 		helmet="captain", tool="felling_axe", shield="brass", tache_in=0.02, head_k=0.86, looks={"": {}}),
+	# The Hall of the Shieldbearers' boss (F977 step 2, F1183): Sergeant Halfhelm, a big skeleton soldier. A dented iron
+	# soldier's helm with its right half broken away (his name), a nose guard and one cheek guard, a faded blue coat,
+	# a short bearded war axe, and a tall curved tower shield: dark oak, iron rim, iron boss, a faded blue painted band.
+	"halfhelm": dict(src="Skeleton_Warrior", height=1.9, drop=["Skeleton_Warrior_Helmet"],
+		paint={"bone": "bone_soldier", "cloth": "wool_blue", "metal": "iron_dent", "leather": "leather_vault", "shirt": "wool_blue"},
+		eyes=(0.55, 0.85, 1.0), eye_glow=3.0, beard="beard_ash", beard_len=0.6, beard_w=0.62,
+		pose={"spine": (0, 0, 0), "chest": (-6, 0, 0), "head": (4, 0, 0)}, chest_scale=(1.4, 1.15, 1.3),
+		helmet="halfhelm", tool="war_axe", shield="tower", tache_in=0.02, head_k=0.86, looks={"": {}}),
 	# The Vigil of Orrin Stonejaw (F980 step 4). The Rune Caller: a lean acolyte in a red robe, the pack's own hood kept
 	# up (no helmet), a tall rune staff with an amber stone that glows like its bolts.
 	"rune_caller": dict(src="Skeleton_Rogue", height=1.45, drop=[], head_k=0.82,
@@ -631,7 +642,7 @@ def helmet(head_lo, head_hi, kind):
 	ry = (head_hi.y - head_lo.y) / 2 * 1.3  # (F527: the smaller skull's back poked through the dome)
 	z0 = head_hi.z - (0.42 if kind not in SHALLOW else 0.36) * HK
 	tall = head_hi.z + {"foreman": 0.12, "ember": 0.12, "grille": 0.2, "smith": 0.09, "smeltmask": 0.1, "master": 0.13}.get(kind, 0.07) * HK - z0  # the dome's top clears the skull
-	shell = paint_mat({"warden": "plank_rot", "captain": "brass", "acolyte": "robe_deep", "ringer": "bronze_bell", "smith": "leather_scorch", "grille": "iron_soot", "gearcrown": "brass", "smeltmask": "leather_scorch", "master": "iron_dent"}.get(kind, "iron_black"))  # (round 3: black helmets, the Rat's cap too)
+	shell = paint_mat({"warden": "plank_rot", "captain": "brass", "acolyte": "robe_deep", "ringer": "bronze_bell", "smith": "leather_scorch", "grille": "iron_soot", "gearcrown": "brass", "smeltmask": "leather_scorch", "master": "iron_dent", "halfhelm": "iron_dent"}.get(kind, "iron_black"))  # (round 3: black helmets, the Rat's cap too)
 	band = paint_mat({"captain": "brass_dark", "acolyte": "bronze_dark", "ringer": "bronze_dark", "smith": "leather_apron", "ember": "iron_soot", "gearcrown": "brass_dark", "smeltmask": "iron_soot", "master": "iron_soot"}.get(kind, "iron_black"))
 	# dome: a squashed low-poly half ball, a bit dented
 	bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=1.0, location=(cx, cy, z0))
@@ -639,6 +650,8 @@ def helmet(head_lo, head_hi, kind):
 	bm = bmesh.new()
 	bm.from_mesh(d.data)
 	bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -0.01], context="VERTS")
+	if kind == "halfhelm":  # his name: a chunk broke out of the dome's right back (a jagged edge)
+		bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.x > 0.32 + rng.uniform(-0.1, 0.1) and v.co.y > -0.15 + rng.uniform(-0.12, 0.12)], context="VERTS")
 	for v in bm.verts:
 		v.co.x *= rx
 		v.co.y *= ry
@@ -652,13 +665,16 @@ def helmet(head_lo, head_hi, kind):
 	d.data.materials.append(shell)
 	for p in d.data.polygons:
 		p.use_smooth = False
-	# brim: a flat ring all round (wider at the back on the foreman's)
+	# brim: a flat ring all round (wider at the back on the foreman's); the soldier's helm has none (the band is its edge)
 	bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=1.0, depth=0.04 * HK, location=(cx, cy, z0 + 0.0))
 	b = bpy.context.object
 	b.scale = (rx * 1.2, ry * 1.2, 1)
 	bpy.ops.object.transform_apply(scale=True)
 	kit.roughen(b, amount=0.01 * HK, cuts=1, seed=5)
 	b.data.materials.append(shell)
+	if kind == "halfhelm":
+		bpy.data.objects.remove(b)
+		b = None
 	# band with rivets
 	bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=1.0, depth=0.075 * HK, location=(cx, cy, z0 + 0.065 * HK))
 	r = bpy.context.object
@@ -668,7 +684,7 @@ def helmet(head_lo, head_hi, kind):
 	for k in range(8):
 		a = 2 * math.pi * k / 8 + 0.2
 		kit.rivet((cx + math.cos(a) * rx * 1.04, cy + math.sin(a) * ry * 1.04, z0 + 0.065 * HK), band, r=0.02 * HK)
-	if kind not in ("cap", "acolyte", "smith", "grille", "gearcrown", "smeltmask", "master"):  # the ridge over the top (the sheet's strap)
+	if kind not in ("cap", "acolyte", "smith", "grille", "gearcrown", "smeltmask", "master", "halfhelm"):  # the ridge over the top (the sheet's strap)
 		bpy.ops.mesh.primitive_torus_add(major_radius=1.0, minor_radius=0.035 * HK, major_segments=16, minor_segments=4,
 			location=(cx, cy, z0), rotation=(0, math.radians(90), 0))
 		st = bpy.context.object  # the strap over the top, following the dome
@@ -682,7 +698,8 @@ def helmet(head_lo, head_hi, kind):
 		st.data.materials.append(band)
 		uv_box(st, None)
 	for o in (d, b, r):
-		uv_box(o, None)
+		if o:
+			uv_box(o, None)
 	parts = new_objs(before)
 	front = (cx, cy - ry * 1.04, z0 + 0.12 * HK)
 	glow = None
@@ -716,6 +733,15 @@ def helmet(head_lo, head_hi, kind):
 				rot=(-math.degrees(a), 0, rng.uniform(-2, 2)))
 		kit.box((0.06 * k, 0.05 * k, 0.2 * k), (cx, cy - ry * 1.08, z0 - 0.04 * k), dk, bevel=0.012 * k, wobble=0.005 * k)  # nose guard
 		kit.rivet((cx, cy - ry * 1.13, z0 + 0.03 * k), dk, r=0.018 * k)
+		parts += new_objs(before2)
+	if kind == "halfhelm":  # nose guard, one cheek guard on the whole (left) side, a dent knocked into the brow
+		before2 = set(bpy.data.objects)
+		k = HK
+		kit.box((0.065 * k, 0.05 * k, 0.22 * k), (cx, cy - ry * 1.06, z0 - 0.05 * k), band, bevel=0.012 * k, wobble=0.005 * k)
+		kit.rivet((cx, cy - ry * 1.11, z0 + 0.04 * k), band, r=0.018 * k)
+		kit.box((0.05 * k, 0.16 * k, 0.2 * k), (cx - rx * 1.04, cy - ry * 0.35, z0 - 0.06 * k), shell, bevel=0.014 * k, wobble=0.006 * k,
+			rot=(0, -8, rng.uniform(-3, 3)))
+		kit.rivet((cx - rx * 1.03, cy - ry * 0.35, z0 + 0.0), band, r=0.016 * k)
 		parts += new_objs(before2)
 	if kind == "acolyte":  # the Rune Elder's cap: a tall soft cone rising out of the dome, tip bent back; a glowing rune in front
 		before2 = set(bpy.data.objects)
@@ -860,6 +886,8 @@ CRACKS = {
 	"foreman": [("c", 16, 1.1, 36, -0.8, 1.1), ("c", 26, 0.3, 60, -0.1, 0.7), ("c", -30, 0.1, -44, -1.1, 0.9),
 		("s", -46, 1.0, -64, -0.4, 0.65), ("s", -56, 1.0, -74, -0.35, 0.65), ("s", -66, 1.0, -84, -0.3, 0.65),
 		("c", 165, 1.1, 190, -0.9, 1.0), ("c", 100, 1.1, 115, -0.6, 0.8)],
+	"halfhelm": [("c", -62, 1.4, -92, -0.8, 1.3), ("c", -100, 1.3, -78, -0.6, 1.0), ("s", 24, 1.0, 40, -0.4, 0.6),
+		("s", -20, 0.9, -36, -0.5, 0.6), ("c", -150, 1.2, -175, -0.9, 1.0)],  # (the big ones on his bare right side)
 	"vault_captain": [("c", 20, 1.1, 42, -0.8, 1.1), ("c", -32, 0.9, -54, -0.9, 0.9), ("s", -60, 1.0, -76, -0.4, 0.65),
 		("s", -70, 1.0, -86, -0.35, 0.65), ("c", -165, 1.1, -190, -0.9, 1.0)],
 	"slag_thrower": [("c", 16, 1.1, 38, -0.8, 1.0), ("c", -26, 0.4, -48, -0.6, 0.7), ("s", -54, 1.0, -70, -0.4, 0.6),
@@ -1074,6 +1102,24 @@ def tool(kind):
 				v.co.x *= 1.0 - 0.75 * t
 		for k in range(2):
 			kit.ring(r * 1.15, 0.012, (0, hy - 0.13 - k * 0.06, 0), ir, rot=(90, 0, 0), seg=10)
+	elif kind == "war_axe":  # Halfhelm's: a short soldier's handle, leather grip, one bearded blade, a back spike
+		L, r = 0.85, 0.045
+		kit.cylinder(r, L, (0, L / 2 - 0.15, 0), wood, rot=(90, 0, 0), verts=7, bevel=0.006)
+		kit.cylinder(r * 1.12, 0.22, (0, -0.02, 0), paint_mat("leather_vault"), rot=(90, 0, 0), verts=7, bevel=0.005)
+		hy = L - 0.26
+		kit.box((r * 2.9, r * 3.6, r * 2.9), (0, hy, 0), ir, bevel=0.012, wobble=0.006)  # the eye of the head
+		zc = r * 1.45 + 0.1
+		b = kit.box((0.06, 0.13, 0.22), (0, hy, zc), ir, bevel=0.01, wobble=0.0)
+		for v in b.data.vertices:  # the blade flares out, its lower corner dropping into a beard
+			t = (v.co.z - zc) / 0.22 + 0.5
+			v.co.y = hy + (v.co.y - hy) * (1.0 + 0.9 * t) - (0.07 * t if v.co.y < hy else 0.0)
+			v.co.x *= 1.0 - 0.75 * t
+		sp = kit.box((0.05, 0.05, 0.13), (0, hy, -(r * 1.45 + 0.06)), ir, bevel=0.008, wobble=0.0)
+		for v in sp.data.vertices:  # the back spike tapers to a point
+			if v.co.z < -(r * 1.45 + 0.06):
+				v.co.x *= 0.3
+				v.co.y = hy + (v.co.y - hy) * 0.3
+		kit.ring(r * 1.15, 0.012, (0, hy - 0.12, 0), ir, rot=(90, 0, 0), seg=10)
 	elif kind == "rune_staff":  # the acolytes': a tall dark staff, bronze bands, an iron claw cage holding an amber rune stone
 		L, r = 1.55, 0.032
 		kit.cylinder(r, L, (0, L / 2 - 0.45, 0), wood, rot=(90, 0, 0), verts=7, bevel=0.005)
@@ -1195,7 +1241,7 @@ def tool(kind):
 		kit.box((0.05, 0.07, 0.05), (-0.01, end + 0.01, 0), ir, bevel=0.008, wobble=0.003)  # the socket joining rod and bowl
 		kit.cylinder(R * 0.93, 0.022, (-R * 0.25, by, 0), glow_mat("glow_ladle", (1.0, 0.42, 0.08), 3.0), rot=(0, 90, 0), verts=12, bevel=0.004)  # molten metal
 	o = group(new_objs(before), "tool")
-	if kind in ("pickaxe", "big_pick", "felling_axe"):  # owner, Nov 20 (F465): the point leads the swing (it hit with the flat side)
+	if kind in ("pickaxe", "big_pick", "felling_axe", "war_axe"):  # owner, Nov 20 (F465): the point leads the swing (it hit with the flat side)
 		o.data.transform(Matrix.Rotation(math.radians(90), 4, "Y"))
 	return o
 
@@ -1249,12 +1295,56 @@ def brass_shield():
 	return o
 
 
+def tower_shield():
+	"""Sergeant Halfhelm's tower shield (F977 step 2), in the left forearm's own space (as shield()): taller than the
+	Vault Captain's, four dark oak planks bent round in a shallow curve (the outer ones turned back), a faded blue
+	painted band across, an iron rim, a round iron boss, rows of rivets, notches knocked out of the top edge."""
+	before = set(bpy.data.objects)
+	oak, ir, dk, blue, strap = paint_mat("oak_dark"), paint_mat("iron_dent"), paint_mat("iron_black"), paint_mat("wool_blue"), paint_mat("leather_vault")
+	W, T, ZC, BOT, H = 0.21, 0.06, 0.16, -0.56, 1.22
+	BEND = 9.0  # degrees each outer plank turns back
+	planks = []
+	for i in range(4):
+		x = (i - 1.5) * (W - 0.006)
+		turn = (i - 1.5) / 1.5 * BEND
+		z = ZC - abs(i - 1.5) * 0.018
+		p = kit.box((W + 0.006, H + rng.uniform(-0.01, 0.01), T), (x, BOT + H / 2, z), oak, bevel=0.012, wobble=0.007,
+			rot=(0, -turn, rng.uniform(-0.6, 0.6)))
+		for v in p.data.vertices:  # notches knocked out of the top
+			if v.co.y > BOT + H - 0.03 and rng.random() < 0.4:
+				v.co.y -= rng.uniform(0.02, 0.06)
+		planks.append((x, z, turn))
+	FZ = ZC + T / 2
+	for j, (x, z, turn) in enumerate(planks):  # the painted band and the rim's side pieces follow each plank's turn
+		kit.box((W - 0.01, 0.2, 0.012), (x, BOT + H * 0.62, z + T / 2 + 0.006 - 0.004), blue, bevel=0.004, wobble=0.003, rot=(0, -turn, 0))
+		for y in (BOT + 0.02, BOT + H - 0.055):  # (wider than the plank and clear of its ends: no shimmer)
+			kit.box((W + 0.024, 0.065 + 0.02 * (j % 2), T + 0.03 + 0.02 * (j % 2)), (x, y, z), ir, bevel=0.01, wobble=0.005, rot=(0, -turn, 0))
+			kit.rivet((x, y, z + T / 2 + 0.015 + 0.01 * (j % 2) + 0.004), dk, r=0.015)
+	for s in (-1, 1):  # the rim up both outer edges, centred on the outer plank's own (turned) middle: no shimmer
+		xp, zp, _t = planks[0 if s < 0 else 3]
+		a = math.radians(-s * BEND)
+		kit.box((0.06, H + 0.02, T + 0.04), (xp + s * 0.112 * math.cos(a), BOT + H / 2, zp - s * 0.112 * math.sin(a)), ir, bevel=0.012, wobble=0.006, rot=(0, -s * BEND, 0))
+	kit.cylinder(0.13, 0.07, (0, BOT + H * 0.45, FZ + 0.035 - 0.012), ir, verts=10, bevel=0.02)  # the boss
+	kit.cylinder(0.06, 0.04, (0, BOT + H * 0.45, FZ + 0.07 + 0.006), dk, verts=8, bevel=0.012)
+	for k in range(6):
+		a = 2 * math.pi * (k + 0.5) / 6
+		kit.rivet((math.cos(a) * 0.105, BOT + H * 0.45 + math.sin(a) * 0.105, FZ + 0.06), dk, r=0.014)
+	for y in (-0.08, 0.13):  # two leather straps behind, round the forearm (sunk 0.5 cm into the oak)
+		kit.box((0.18, 0.05, 0.09), (0.0, y, ZC - T / 2 + 0.005 - 0.045), strap, bevel=0.008, wobble=0.004)
+	o = group(new_objs(before), "shield")
+	o.data.transform(o.matrix_world)
+	o.matrix_world = Matrix.Identity(4)
+	return o
+
+
 def shield(kind):
 	"""The Prop Warden's plank shield, in the left forearm's own space: x = across, y = along the arm (to the hand),
 	z = out from the arm (the strap at 0). Four rotten planks with broken tops,
 	two battens and a brace nailed across the front, an iron band on the bottom, moss in the joints."""
 	if kind == "brass":
 		return brass_shield()
+	if kind == "tower":
+		return tower_shield()
 	before = set(bpy.data.objects)
 	rot, dark, ir, strap = paint_mat("plank_rot"), paint_mat("plank_dark"), paint_mat("iron_black"), paint_mat("leather_rot")
 	W, GAP, T, ZC = 0.15, 0.014, 0.05, 0.15  # plank width, gap between, thickness, middle (z)

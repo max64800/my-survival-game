@@ -113,7 +113,7 @@ def prop(model, x, y, z, yaw=0.0, scale=1.0, role="decor", label="", tilt=0.0, *
 CREATURE_MODEL = {"lost_miner": "creatures/lost_miner_frost.glb", "tunnel_rat": "creatures/tunnel_rat_soot.glb",
 	"slag_thrower": "creatures/slag_thrower.glb", "forge_guard": "creatures/forge_guard.glb",
 	"forge_foreman": "creatures/forge_foreman.glb", "soot_moth": "monsters/soot_moth_v0.glb",
-	"forge_golem": "monsters/forge_golem_v0.glb"}
+	"forge_golem": "monsters/forge_golem_v0.glb", "chain_warden": "creatures/foreman.glb"}
 for n in (1, 2, 3, 4):  # the King's Guards (F985): the game dresses them itself (KingsGuard); the plan's stand-in model
 	CREATURE_MODEL["kings_guard_%d" % n] = "creatures/foreman.glb"
 
@@ -441,9 +441,10 @@ for x, z, yaw in [(8.0, 26.0, 90.0), (6.0, 33.0, 300.0), (13.0, 27.0, 180.0)]:
 
 # The King's Guards (F985, owner Nov 30): old armour on display along the big halls' walls, facing into the room, off
 # the doorways and the ways through. They stand still until you come close (Monsters.LIST kings_guard_*).
-creature("kings_guard_1", 1.2, 26.6, 90.0)      # Hall of Anvils, west wall (the east wall's gap at z 26-30 is the ramp)
-creature("kings_guard_3", 14.8, 33.6, 270.0)    #   and the east wall's far end
-creature("kings_guard_2", 45.0, 61.2, 315.0)    # Ash Hall, its north-east corner (the chest is in the north-west one)
+creature("chain_warden", 1.2, 26.6, 90.0)      # Hall of Anvils, west wall (the east wall's gap at z 26-30 is the ramp)
+for x, z in [(11.0, 31.5), (9.0, 29.0)]:   # F1305: Soot Moths take the King's Guards' place
+	creature("soot_moth", x, z, 270.0, up=3.0)    #   and the east wall's far end
+creature("chain_warden", 45.0, 61.2, 315.0)    # Ash Hall, its north-east corner (the chest is in the north-west one)
 
 # 22 Deep Alcove: a chest at the back.
 chest("chest_small", 26.0, 19.0, 0.0, "Alcove chest")
@@ -561,7 +562,7 @@ creature("forge_golem", 69.6, 42.4, 135.0, floor=D)
 # 26 Slag Pits: Bone Rots.
 for x, z, yaw in [(69.0, 51.0, 60.0), (79.0, 53.0, 240.0), (74.0, 58.0, 0.0)]:
 	creature("tunnel_rat", x, z, yaw, floor=D)
-creature("kings_guard_2", 80.8, 58.8, 225.0, floor=D)   # King's Guard: the Slag Pits' south-east corner (the study door: z 52-56)
+creature("chain_warden", 80.8, 58.8, 225.0, floor=D)   # King's Guard: the Slag Pits' south-east corner (the study door: z 52-56)
 
 # (The Study's secret lever and its door are gone: F1254, owner Dec 8, "just no door at all".)
 

@@ -799,11 +799,11 @@ func test_the_molten_hall_wakes_and_its_shades_cross_the_channel() -> void:
 	var shades := []
 	for u in uids:
 		var m: Monster = mgr.get_monster(u)
-		if m.kind == "kings_guard_2":
+		if m.kind == "chain_warden":  # (F1305: was a King's Guard)
 			guard = m
 		elif m.kind.begins_with("ghost_"):
 			shades.append(m)
-	check(guard != null and shades.size() >= 2, "a King's Guard and the Wrathful Shades (%d)" % shades.size())
+	check(guard != null and shades.size() >= 2, "a Chain Warden and the Wrathful Shades (%d)" % shades.size())
 	if guard == null or shades.is_empty():
 		r.root.free()
 		return

@@ -103,8 +103,8 @@ func test_the_guards_and_the_bosses() -> void:
 	var guards := 0
 	for k in kinds:
 		guards += int(kinds[k]) if String(k).begins_with("kings_guard_") else 0
-	check(guards >= 16, "King's Guards everywhere (%d)" % guards)
-	for k in ["tunnel_rat", "lost_miner", "rune_caller", "slag_thrower"]:
+	check_eq(guards, 0, "no King's Guards left (F1305: the new enemies took their places)")
+	for k in ["tunnel_rat", "lost_miner", "rune_caller", "slag_thrower", "soot_moth", "chain_warden", "forge_golem"]:
 		check(int(kinds.get(k, 0)) >= 1, "%s are there (%d)" % [k, int(kinds.get(k, 0))])
 
 

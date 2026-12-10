@@ -44,3 +44,4 @@ One rule per file. Open the ones that fit the task. "HARD" = never break.
 - [Scheduling shorts on TikTok + IG](schedule-posts-nov9-15.md) — Claude schedules TikTok (Studio) + Instagram (instagram.com, NOT Business Suite) itself via chrome-devtools --autoConnect; copy files into out/ first; 035-041 done Nov 9-15 18:00
 - [Skin tone grade](skin-tone-grade.md) — 2026-11-10: Max looked too pale; cut.py GRADE now warm (5200K, sat 1.12, gamma 0.93), never desaturate skin reds
 - [Dwarf game video rules](dwarf-game-video-rules.md) — 2026-11-17: game/journey/mistakes are the hook, AI only one line; survival-game passion (Valheim, Grounded, 7 Days to Die, Conan Exiles); Deep Rise sometimes
+- [Shorts from long-form](shorts-from-longform.md) — Dec 7: 17 Ep 1 Shorts cut from the finished video; recipe + script in scripts/ep01/shorts_from_longform/
