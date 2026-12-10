@@ -124,7 +124,9 @@ CREATURE_MODEL = {"lost_miner": "creatures/lost_miner_frost.glb", "tunnel_rat": 
 	"master_of_works": "creatures/master_of_works.glb"}
 for n in (1, 2, 3, 4):  # the King's Guards (F985): the game dresses them itself (KingsGuard); the plan's stand-in model
 	CREATURE_MODEL["kings_guard_%d" % n] = "creatures/foreman.glb"
-CREATURE_MODEL["chain_warden"] = "creatures/foreman.glb"  # (F1305: the game dresses him itself, ChainWarden)
+CREATURE_MODEL["chain_warden"] = "creatures/foreman.glb"
+CREATURE_MODEL["soot_moth"] = "monsters/soot_moth_v0.glb"
+CREATURE_MODEL["forge_golem"] = "monsters/forge_golem_v0.glb"  # (F1305: the game dresses him itself, ChainWarden)
 
 
 def creature(kind, x, z, yaw=0.0, floor=0.0, wake=None, up=0.25, near=None, keeps_room=False):
@@ -503,7 +505,7 @@ for x, z, yaw in ((50.6, 53.6, 135.0), (65.2, 54.2, 225.0)):
 # F1305 (owner, Dec 8): the Chain Warden takes the west one's place, the first of his kind (he whips his chain round
 # and throws his hook; he replaces the King's Guards over time).
 creature("chain_warden", 55.4, 35.2, 0.0, keeps_room=True)
-creature("kings_guard_4", 64.6, 35.2, 0.0, keeps_room=True)
+creature("chain_warden", 64.6, 35.2, 0.0, keeps_room=True)   # (F1305, Dec 10: both Wardens now)
 
 # 20 Press Hall: the great press (F984 step 3, owner Nov 30: "only way across", "bait it"). A wrecked brick wall cuts
 # the hall in two along z 26 (x 52-58 and 62-68, two rows, the top row worn); the press stands in the only gap (x 58-62),
@@ -571,13 +573,14 @@ chest("chest_small", 7.0, 46.0, 90.0, "The oil vault's chest (always)", True, "v
 creature("gearmaster", 39.0, 16.0, 270.0, floor=UP)
 # F1083 (owner, Dec 2): a King's Guard with him. F1104 (owner, Dec 2 2nd round: "the hardest boss ever"): only one
 # (was one each side).
-creature("kings_guard_1", 36.0, 12.6, 270.0, floor=UP)
+creature("forge_golem", 36.0, 12.6, 270.0, floor=UP)
 
 # The undercroft (level 2). 14 Furnace Undercroft: Drifting Shades among the cold furnaces.
 # F1085 (owner, Dec 2: "ghosts are hard to beat"): 2 Drifting Shades + the King's Guard (was 3 + 1).
 for x, z, yaw in [(92.0, 40.0, 30.0), (93.0, 49.0, 150.0)]:
 	creature("ghost_a", x, z, yaw, floor=U)
-creature("kings_guard_3", 98.8, 37.2, 315.0, floor=U)  # a King's Guard in the north-east corner (the channel door: x 92-96)
+for x, z in [(98.8, 37.2), (96.0, 40.0)]:   # Soot Moths in the north-east corner (the channel door: x 92-96)
+	creature("soot_moth", x, z, 315.0, floor=U, up=3.0)  # a King's Guard in the north-east corner (the channel door: x 92-96)
 # Tipping braziers hang over the way through: walk under one and it creaks, then tips its burning coals in front of
 # it (step back!). A bolt tips it early.
 for x, z, yaw in [(90.5, 46.0, 90.0), (94.0, 40.0, 0.0), (97.5, 48.5, 270.0)]:
@@ -591,7 +594,7 @@ lights.append([94.0, U + 1.6, 60.4])
 # 15 Molten Hall: the channel across the middle (falling in kills); Wrathful Shades on the far (north) side.
 for x, z, yaw in [(90.0, 20.0, 180.0), (99.0, 21.0, 180.0)]:
 	creature("ghost_b", x, z, yaw, floor=U, near=10.5)  # F1086: they wake as you come up to the channel and float over it
-creature("kings_guard_2", 100.8, 32.8, 315.0, floor=U, near=8.0)  # a King's Guard on the near (south) bank's east end (F1086: wakes as you come in)
+creature("chain_warden", 100.8, 32.8, 315.0, floor=U, near=8.0)  # a King's Guard on the near (south) bank's east end (F1086: wakes as you come in)
 # The drop plank stands on the far bank, held up by a chain: shoot the chain and it falls across as the bridge.
 prop("dungeon/trap_plank_drop.glb", 95.0, H, 23.9, 0.0, role="trap", label="Plank on a chain (shoot the chain)")
 # (F1086, owner Dec 2: "the pit should have spikes"): iron stakes stand up out of the molten channel all along it.
@@ -644,8 +647,8 @@ lights.append([1.6, U + 1.6, 48.0])
 # 28 Masterwork Hall: the Master of the Works (the middle kept clear).
 creature("master_of_works", 18.0, 68.0, 0.0, floor=U)
 # F1094 (owner, Dec 2): a couple of King's Guards with him.
-creature("kings_guard_3", 13.0, 72.0, 0.0, floor=U)
-creature("kings_guard_4", 23.0, 72.0, 0.0, floor=U)
+for x in (13.0, 18.0, 23.0):   # F1305 (Dec 10): Soot Moths instead of the King's Guards
+	creature("soot_moth", x, 72.0, 0.0, floor=U, up=3.0)
 
 # 31 Masterwork Treasury (behind the portcullis that lifts when the Master falls): the recipe stand on the north wall,
 # the big chest by the east wall. (Dec 8: stand faces into the room, yaw 0; it faced the wall like F1255.)

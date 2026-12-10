@@ -122,7 +122,9 @@ def prop(model, x, y, z, yaw=0.0, scale=1.0, role="decor", label="", tilt=0.0, *
 CREATURE_MODEL = {"lost_miner": "creatures/lost_miner_frost.glb", "tunnel_rat": "creatures/tunnel_rat_soot.glb",
 	"slag_thrower": "creatures/lost_miner_rime.glb", "rune_caller": "creatures/lost_miner_ghost.glb",
 	"kings_captain_1": "creatures/foreman.glb", "kings_captain_2": "creatures/foreman.glb",
-	"iron_king": "creatures/foreman.glb"}
+	"iron_king": "creatures/foreman.glb",
+	# F1305 (owner, Dec 10): the new enemies take every King's Guard's place (the Chain Warden is dressed by the game).
+	"soot_moth": "monsters/soot_moth_v0.glb", "forge_golem": "monsters/forge_golem_v0.glb", "chain_warden": "creatures/foreman.glb"}
 for n in (1, 2, 3, 4):
 	CREATURE_MODEL["kings_guard_%d" % n] = "creatures/foreman.glb"
 
@@ -468,8 +470,7 @@ prop("decor/banner_anvil.glb", 60.0, 5.2, 92.2, 0.0, 2.0)
 # 2 Ore Dock: Bone Rots among the dead carts; two King's Guards stand like statues by the dock door (south wall, x 58-62).
 for x, z, yaw in [(54.0, 80.0, 30.0), (66.0, 82.0, 200.0), (56.0, 86.0, 150.0)]:
 	creature("tunnel_rat", x, z, yaw)
-creature("kings_guard_1", 55.4, 88.6, 180.0)
-creature("kings_guard_2", 64.6, 88.6, 180.0)
+creature("chain_warden", 60.0, 87.6, 180.0)
 
 # 3 Ore Sorters: Hollow Miners. 4 Tool Crib: a chest. 5 Cart Tunnel: Bone Rots.
 for x, z, yaw in [(41.0, 80.6, 60.0), (45.4, 86.0, 240.0), (40.0, 85.0, 120.0)]:
@@ -509,8 +510,8 @@ prop("dungeon/junk_slag.glb", 111.0, F, 74.7, 40.0, scale=0.9)
 prop("dungeon/junk_slag.glb", 111.2, F, 77.4, 200.0, scale=0.7)
 
 # The crucible floor (level 3). 10 Chasm Ledge: two spear Guards by the first bridge's foot.
-creature("kings_guard_4", 77.0, 55.6, 90.0, floor=CR)
-creature("kings_guard_4", 84.4, 55.6, 270.0, floor=CR)
+for x, z, yaw in [(77.0, 55.6, 90.0), (84.4, 55.6, 270.0), (80.7, 54.0, 180.0)]:   # Soot Moths over the bridge foot
+	creature("soot_moth", x, z, yaw, floor=CR, up=3.0)
 # The chasm: 8 m down from the crucible floor (F1286, owner Dec 8: "the void under them is too big and not all of it
 # has spikes": it was 20 m, spikes only under the bridges), spikes over its whole floor (falling in kills).
 for x in range(int(PIT[1]), int(PIT[3]), 2):
@@ -530,7 +531,7 @@ for z, ph in ((43.0, 0.0), (46.0, 0.73), (49.0, 1.47)):
 # 12 Far Landing: Bone Rots and a Guard.
 for x, z, yaw in [(75.0, 33.0, 60.0), (85.0, 37.0, 220.0), (76.0, 37.6, 150.0)]:
 	creature("tunnel_rat", x, z, yaw, floor=CR)
-creature("kings_guard_2", 86.6, 31.4, 315.0, floor=CR)
+creature("chain_warden", 86.6, 31.4, 315.0, floor=CR)
 
 # 14 Pattern Store: Rune Callers among the casting patterns; a chest. 15 the Pattern Vault behind its cracked east wall.
 for x, z, yaw in [(77.0, 21.0, 60.0), (83.0, 25.0, 240.0)]:
@@ -558,14 +559,13 @@ lights.append([60.0, CR + 1.6, 12.6])
 
 # 16 Crucible Hall: the Crucible Captain (the Foundry Key on him) and two Guards; the portcullis drops behind you.
 creature("kings_captain_1", 38.0, 30.0, 90.0, floor=CR)
-creature("kings_guard_1", 42.0, 25.0, 90.0, floor=CR)
-creature("kings_guard_3", 42.0, 35.0, 90.0, floor=CR)
+creature("soot_moth", 42.0, 25.0, 90.0, floor=CR, up=3.0)
+creature("soot_moth", 42.0, 35.0, 90.0, floor=CR, up=3.0)
 for z in (25.6, 34.4):   # F1295: a round arena (SHAPES); burning braziers behind the Captain
 	fire_brazier(34.8, C, z, 1.4)
 
 # 18 Lift Gate: two Guards by the shaft (east wall, z 32-36).
-creature("kings_guard_1", 94.0, 31.4, 90.0, floor=CR)
-creature("kings_guard_3", 94.0, 38.6, 90.0, floor=CR)
+creature("forge_golem", 93.0, 35.0, 90.0, floor=CR)   # (between the shaft's two sides: you get past him to the lift)
 
 # 19 The lift: a 4 x 4 platform in the shaft; it waits at the bottom and rises 10 m to the crown floor when a dwarf
 # stands on it (DungeonBuild: the lift).
@@ -582,7 +582,7 @@ chest("chest_small", 79.0, 34.0, 90.0, "The alcove's chest (always)", True, "vau
 # posts never meet), right inside the door: no safe spot. Shoot a chain to stop one.
 for x, z, yaw in [(86.5, 24.5, 60.0), (98.0, 25.5, 240.0)]:
 	creature("rune_caller", x, z, yaw, floor=CW)
-creature("kings_guard_3", 98.4, 15.4, 315.0, floor=CW)
+creature("chain_warden", 98.4, 15.4, 315.0, floor=CW)
 for i, (x, z) in enumerate([(91.0, 19.0), (94.8, 21.0), (91.0, 23.8)]):
 	prop("dungeon/trap_spiked_flail.glb", x, W, z, 0.0, role="trap", phase=round(0.2 * i, 2),
 		label="Spiked flails (shoot a chain to stop one)" if i == 0 else "")
@@ -599,16 +599,17 @@ chest("chest_small", 109.0, 20.0, 270.0, "The coal bunker's chest: shoot it firs
 
 # 30 Captain's Watch: the Watch Captain (the Crown Key on him) and two Guards.
 creature("kings_captain_2", 72.0, 20.0, 90.0, floor=CW)
-creature("kings_guard_2", 78.0, 15.0, 90.0, floor=CW)
-creature("kings_guard_4", 78.0, 25.0, 90.0, floor=CW)
+for x, z in [(78.0, 15.0), (78.0, 25.0), (76.0, 20.0)]:
+	creature("soot_moth", x, z, 90.0, floor=CW, up=3.0)
 for z in (15.6, 24.4):   # F1295: a round arena (SHAPES); burning braziers behind the Captain
 	fire_brazier(68.8, W, z, 1.4)
 
 # 25 Tapping Hall: six Guard statues in two rows along the way to the throne door (z 68, x 82-86), two Slag Throwers;
 # tipping braziers over the way through.
-for i, (x, z, yaw) in enumerate([(80.4, 56.0, 90.0), (80.4, 60.0, 90.0), (80.4, 64.0, 90.0),
-		(89.6, 56.0, 270.0), (89.6, 60.0, 270.0), (89.6, 64.0, 270.0)]):
-	creature("kings_guard_%d" % (i % 4 + 1), x, z, yaw, floor=CW)
+# F1305: two Chain Wardens and two Forge Golems stand as the statues now.
+for kind, x, z, yaw in [("chain_warden", 80.4, 56.0, 90.0), ("chain_warden", 89.6, 56.0, 270.0),
+		("forge_golem", 80.4, 62.0, 90.0), ("forge_golem", 89.6, 62.0, 270.0)]:
+	creature(kind, x, z, yaw, floor=CW)
 for x, z, yaw in [(78.0, 66.4, 30.0), (94.0, 66.0, 300.0)]:
 	creature("slag_thrower", x, z, yaw, floor=CW)
 for x, z, yaw in [(85.0, 57.5, 90.0), (85.0, 62.5, 270.0)]:
