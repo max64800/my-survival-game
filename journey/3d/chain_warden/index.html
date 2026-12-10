@@ -52,7 +52,7 @@ button[aria-pressed=true]{background:var(--ember);color:#1a0f08;border-color:var
     <button data-m="swL">Swing left to right</button>
     <button data-m="combo">Both swings</button>
     <button data-m="punch">Left punch (dwarf close)</button>
-    <button data-m="punch12">Punch, then 1-2 (dwarf jumps)</button>
+    <button data-m="punch12">Punch, 1-2, hook (full fight)</button>
     <button data-m="hook">Hook throw</button>
     <button data-m="miss">Missed throw</button>
     <button id="stop">Stop</button>
@@ -107,7 +107,7 @@ dpart(new THREE.ConeGeometry(0.17,0.36,10),0,0.98,0.2).rotation.x=Math.PI;
 dpart(new THREE.SphereGeometry(0.26,14,8,0,Math.PI*2,0,Math.PI/2),0,1.27,0);
 dwarf.scale.setScalar(0.9); scene.add(dwarf);
 const DWARF_HOME=()=>{ dwarf.position.set(1.6,0,1.4); dwarf.rotation.set(0,-2.2,0); dwarf.visible=dwarfOn; };
-const DZ=4.2, DX=-0.35; // where the dwarf stands for the hook throw
+const DZ=4.2, DX=-0.35; let dragZ0=DZ; // where the dwarf stands for the hook throw
 const PX=0.12, PZ=0.92; let knock=null, hop=null; // where the dwarf stands for the punch
 let dwarfOn=true; DWARF_HOME();
 
@@ -186,8 +186,12 @@ const miss={len:0.8,keys:[...throwKeys,[1.62,{...thRel,Rx:-0.9,bx:0.42,by:0.3,di
   [2.05,{...reach,bx:0.15},'io'],[2.4,pull,'io'],[2.75,reach,'io'],[3.1,pull,'io'],[4.1,{},'io']],
   ev:[[0,'dwarf'],[0,'cap:He gathers the chain and lifts the hook high'],[0.95,'throw:miss'],[0.95,'cap!:THROW!'],[1.35,'cap!:Missed! The hook bounces'],
       [1.6,'cap:He stumbles forward after it'],[2.3,'reel'],[2.3,'cap:He yanks the chain back in'],[4.1,'cap:']]};
+// the full fight: punch, straight into the 1-2 (no rest in between), then the hook while the dwarf is still catching his breath
+const punchQ={...punch,keys:[...punch.keys.slice(0,4),[1.05,{...pHit,Lx:-0.5,Le:-0.6,by:-0.1,eye:0.9},'io']],ev:punch.ev.filter(e=>e[0]<1)};
+const dodgeQ={...dodge,keys:combo.keys.slice(0,-1)}; // ends in the follow-through, which flows into the hook wind-up
+const hookOn={...hook,keepDwarf:true,ev:[[0,'cap:No rest: he gathers the chain for the hook'],...hook.ev.filter(e=>e[0]>0)]};
 const MOVES={
-  dodge, punch12:{chain:['punch','dodge']},
+  punchQ, dodgeQ, hookOn, punch12:{chain:['punchQ','dodgeQ','hookOn']},
   idle:{loop:true,len:2.6,fn:t=>{const s=Math.sin(t*2*Math.PI/3.6),c=Math.sin(t*2*Math.PI/3.6+1.2);
     return full({dip:0.012*s,bx:0.02+0.015*s,Lz:0.05+0.02*s,Rz:-0.05-0.02*s,Rx:-0.12+0.03*c,Lx:0.03*c,Le:-0.15,Re:-0.3-0.04*c,lk:0.03,rk:0.03,hx:0.03*c,hy:0.12*Math.sin(t*0.6),eye:0.15+0.12*(s+1)/2});},
     cap:'Idle: slow breaths, the chain lies on the floor behind him'},
@@ -307,7 +311,7 @@ function fire_(what){
     const b=hit?dwarfMid():new THREE.Vector3(DX-1.3,FY,DZ-0.6); fly={a:hand.clone().add(new THREE.Vector3(0,0.25,0.15)),b,t:0,dur:0.4,hit}; chainMode='fly'; }
   if(what==='close'){ dwarf.visible=true; dwarf.position.set(PX,0,PZ); dwarf.rotation.set(0,Math.PI,0); knock=null; }
   if(what==='punch'){ knock={t:0,z0:dwarf.position.z,x0:dwarf.position.x}; shake(0.05); G.foreL.localToWorld(tmp.copy(G.gripL)); sparks(tmp,6); puffs(tmp,3,0.4,0.4,0.6,0.3); }
-  if(what==='drag'){ dragT=0; chainMode='drag'; }
+  if(what==='drag'){ dragT=0; dragZ0=dwarf.position.z; chainMode='drag'; }
   if(what==='release'){ pin.fill(0); chainMode='free'; Lgoal=2.6; dwarf.rotation.x=0; }
   if(what==='reel'){ bounce=false; Lgoal=2.6; }
 }
@@ -326,7 +330,7 @@ function step(dt){
     L=chainMode==='fly'?Math.max(L,need+0.35):need*1.01; }
   else L+=Math.sign(Lgoal-L)*Math.min(Math.abs(Lgoal-L),3.5*d);
   if(chainMode==='drag'){ dragT+=d; const u=Math.min(1,dragT/2.0), k=u-Math.sin(6*Math.PI*u)/(6*Math.PI); // three pulls, three surges
-    dwarf.position.z=DZ-(DZ-1.45)*k; dwarf.rotation.x=-0.25*Math.sin(Math.PI*u); vset(N-1,dwarfMid(),true);
+    dwarf.position.z=dragZ0-(dragZ0-1.45)*k; dwarf.rotation.x=-0.25*Math.sin(Math.PI*u); vset(N-1,dwarfMid(),true);
     if(Math.random()<d*14) puffs(tmp.set(dwarf.position.x,0,dwarf.position.z+0.1),1,0.5,0.5); }
   if(knock){ knock.t+=d; const u=Math.min(1,knock.t/0.55), w=Math.min(1,knock.t/0.9); // knocked back ~2.2 m: a short flight, a skid, then he catches himself
     dwarf.position.z=knock.z0+1.7*ease.out(u)+0.5*ease.out(w); dwarf.position.x=knock.x0+0.25*ease.out(w); dwarf.position.y=0.28*Math.sin(Math.PI*u);
