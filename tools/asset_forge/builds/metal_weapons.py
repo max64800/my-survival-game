@@ -51,7 +51,7 @@ def _hammered(metal):
 	px = np.empty(len(img.pixels), np.float32)
 	img.pixels.foreach_get(px)
 	px = px.reshape(-1, 4)
-	px[:, :3] *= 0.42 if metal == "copper" else 0.46  # (owner Dec 10 "too bright", Dec 11 "darker, childish")
+	px[:, :3] *= 0.3 if metal == "copper" else 0.32  # (owner Dec 10 "too bright", Dec 11 "darker, childish", "30% darker")
 	lum = px[:, :3].mean(1)
 	pat = (lum < np.percentile(lum, 5)) & (np.random.default_rng(14).random(len(lum)) < (0.55 if metal == "copper" else 0.3))
 	px[pat, :3] = px[pat, :3] * 0.45 + np.array([0.09, 0.2, 0.14]) * 0.55
@@ -85,23 +85,24 @@ def _grime(px, size, seed, patina):
 	px[pits, :3] *= 0.35
 
 
-def _blade_png(metal):
-	"""A ground blade picture: dark metal with long grind lines, light scratches, stains and pits."""
+def _blade_png(metal, bright=0.7, patina=0.15, tag="blade"):
+	"""A ground blade picture: dark metal with long grind lines, light scratches, stains and pits. bright > 1 makes the
+	freshly honed edge band."""
 	size, rng = 1024, np.random.default_rng(41 if metal == "copper" else 42)
 	base = np.array((0.42, 0.25, 0.16) if metal == "copper" else (0.44, 0.34, 0.19))
 	streak = np.repeat(rng.random(size)[None, :], size, 0) * 0.12 + np.repeat(_lowfreq(rng, 40, size)[:1], size, 0) * 0.1
 	img = np.ones((size, size, 4), np.float32)
-	img[..., :3] = base * (0.85 + streak - 0.11)[..., None]
+	img[..., :3] = base * bright * (0.85 + streak - 0.11)[..., None]
 	for _ in range(260):  # scratches: short thin bright lines
 		x0, y0, ang, ln = rng.random() * size, rng.random() * size, rng.normal(0, 0.5), rng.integers(15, 120)
 		t = np.arange(ln)
 		xs, ys = ((x0 + t * np.cos(ang)) % size).astype(int), ((y0 + t * np.sin(ang)) % size).astype(int)
 		img[ys, xs, :3] = np.minimum(img[ys, xs, :3] * 1.35, 1)
 	px = img.reshape(-1, 4)
-	_grime(px, size, 7, 0.0 if metal == "copper" else 0.8)
-	im = bpy.data.images.new(f"f941_{metal}_blade_col", size, size)
+	_grime(px, size, 7, 0.0 if metal == "copper" else patina)  # (a big green camo read as "paper", owner Dec 11)
+	im = bpy.data.images.new(f"f941_{metal}_{tag}_col", size, size)
 	im.pixels.foreach_set(img.ravel())
-	out = Path(tempfile.gettempdir()) / f"f941_{metal}_blade_col.png"
+	out = Path(tempfile.gettempdir()) / f"f941_{metal}_{tag}_col.png"
 	im.filepath_raw, im.file_format = str(out), "PNG"
 	im.save()
 	return out
@@ -109,6 +110,7 @@ def _blade_png(metal):
 
 HAM = {m: _hammered(m) for m in ("copper", "bronze")}
 BLADE = {m: _blade_png(m) for m in ("copper", "bronze")}
+HONE = {m: _blade_png(m, 1.5, 0.0, "hone") for m in ("copper", "bronze")}
 
 
 def _dark_png(path, f):
@@ -173,14 +175,14 @@ class Metal:
 		self.ham = _mat(f"{m}_hammered", rgb, 0.7, 0.58, HAM[m], TEXD / f"{m}_hammered_nrm.png", 0.45, TILE)
 		# blades: a worn ground-metal picture (owner Dec 11: plain colour "looks like plastic"), honed brighter at the edge
 		self.blade = _mat(f"{m}_blade", rgb, 0.8, 0.5, BLADE[m], TEXD / f"{m}_hammered_nrm.png", 0.1, 0.5)
-		self.hone = _mat(f"{m}_hone", (0.22, 0.13, 0.08) if not self.bronze else (0.23, 0.17, 0.09), 1.0, 0.3)  # (linear colour: reads much lighter)
+		self.hone = _mat(f"{m}_hone", rgb, 1.0, 0.32, HONE[m], TEXD / f"{m}_hammered_nrm.png", 0.05, 0.5)
 		self.edge = (_mat("bronze_edge_patina", (0.012, 0.034, 0.022), 0.2, 0.85, tile=TILE) if self.bronze else
 			_mat("copper_edge_dark", (0.035, 0.022, 0.015), 0.35, 0.8, tile=TILE))
 		self.riv = (_mat("bronze_rivet", (0.02, 0.055, 0.036), 0.3, 0.7) if self.bronze else
 			_mat("copper_rivet", (0.7, 0.3, 0.13), 0.72, 0.2))
 		if self.bronze:
-			self.knot = _mat("bronze_knot", (0.86, 0.62, 0.32), 0.7, 0.3, _dark_png(TEXD / "bronze_knot_col.png", 0.6), TEXD / "bronze_knot_nrm.png")
-			self.medal = _mat("bronze_medal", (0.86, 0.62, 0.32), 0.7, 0.3, _dark_png(TEXD / "bronze_medal_col.png", 0.6), TEXD / "bronze_medal_nrm.png")
+			self.knot = _mat("bronze_knot", (0.86, 0.62, 0.32), 0.7, 0.3, _dark_png(TEXD / "bronze_knot_col.png", 0.42), TEXD / "bronze_knot_nrm.png")
+			self.medal = _mat("bronze_medal", (0.86, 0.62, 0.32), 0.7, 0.3, _dark_png(TEXD / "bronze_medal_col.png", 0.42), TEXD / "bronze_medal_nrm.png")
 
 
 # ---------------------------------------------------------------- shape helpers
@@ -447,11 +449,11 @@ def _darker(kind, f):
 
 
 def wood():
-	return _darker("wood", 0.5)
+	return _darker("wood", 0.35)
 
 
 def leather():
-	return _darker("leather", 0.7)
+	return _darker("leather", 0.45)
 
 
 def flat_disc(M, c, A, r, half, sy=1.0, sides=28):
@@ -582,16 +584,16 @@ def mace_2h_bronze(M):
 	lathe([(0.065, 0), (0.065, 0.03), (0.085, 0.03), (0.1, 0.02), (0.2, 0)], [M.ham], (0, 0, z), sides=4, name="spike")
 
 
-def axe_blade(M, s, dzs, root_f, R_f, z, t=0.011, x_eye=0.045, nicks=()):
+def axe_blade(M, s, dzs, root_f, R_f, z, t=0.011, x_eye=0.045, nicks=(), bev=0.01):
 	"""An axe blade out along s*X, one cross-section per height dz from the root (in the eye or the neck) to the edge
 	R. It is thickest at the eye and thins all the way out to a 2-3 mm honed edge, like a real wedge."""
 	def half(x, R):
-		return max(0.0032, t * (1 - (x - x_eye) / (R - x_eye)) ** 1.4)
+		return max(0.0032 if bev < 0.015 else 0.0045, t * (1 - (x - x_eye) / (R - x_eye)) ** 1.4)
 	rings = []
 	for dz in dzs:
 		R = R_f(dz) - sum(dep * math.exp(-((dz - c) / 0.008) ** 2) for c, dep in nicks)  # worn nicks
 		root = min(root_f(dz), R - 0.025)
-		xs = [root + (R - 0.01 - root) * f for f in (0, 0.33, 0.66, 1)]
+		xs = [root + (R - bev - root) * f for f in (0, 0.33, 0.66, 1)]
 		top = [(x, -half(x, R)) for x in xs] + [(R, -0.0011)]
 		rings.append([(s * x, y, z + dz) for x, y in top + [(x, -y) for x, y in reversed(top)]])
 	loft(rings, [M.blade, M.hone], (3, 4, 5), "axe_blade", tile=0.5)
@@ -629,13 +631,13 @@ def axe_2h_bronze(M):
 	axe_handle(M)
 	knot_ring(M, 0.05, 1.125)
 	knot_ring(M, 0.05, 1.275)
-	R_f = lambda d: 0.235 + 0.045 * (1 - (d / 0.2) ** 2) + 0.02 * (abs(d) / 0.2) ** 6
-	root_f = lambda d: 0.045 + (max(0.0, abs(d) - 0.04) / 0.16) ** 0.6 * 0.18
+	R_f = lambda d: 0.2 + 0.04 * (1 - (d / 0.18) ** 2) + 0.018 * (abs(d) / 0.18) ** 6
+	root_f = lambda d: 0.045 + (max(0.0, abs(d) - 0.04) / 0.14) ** 0.6 * 0.15
 	for s in (-1, 1):
-		axe_blade(M, s, np.linspace(-0.2, 0.2, 48), root_f, R_f, z, t=0.01, nicks=((s * 0.09, 0.006), (-s * 0.03, 0.004)))
+		axe_blade(M, s, np.linspace(-0.18, 0.18, 44), root_f, R_f, z, t=0.014, nicks=((s * 0.08, 0.006), (-s * 0.03, 0.004)), bev=0.026)
 		for dz in (-0.015, 0.015):
-			kit.rivet((s * 0.062, -axe_blade_half(0.062, R_f(dz), 0.01), z + dz), M.riv, r=0.006)
-			kit.rivet((s * 0.062, axe_blade_half(0.062, R_f(dz), 0.01), z + dz), M.riv, r=0.006)
+			kit.rivet((s * 0.062, -axe_blade_half(0.062, R_f(dz), 0.014), z + dz), M.riv, r=0.006)
+			kit.rivet((s * 0.062, axe_blade_half(0.062, R_f(dz), 0.014), z + dz), M.riv, r=0.006)
 	lathe([(1.3, 0), (1.3, 0.03), (1.32, 0.032), (1.34, 0.02), (1.44, 0)], [M.ham], sides=8, name="spike")
 
 
