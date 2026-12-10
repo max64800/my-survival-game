@@ -24530,3 +24530,25 @@ thick under the blade, and better than a wooden pole.
 - My round-1 langet fix leaves the copper spear langets touching only the socket, not the shaft (passes the check).
 
 **Next:** owner checks round 3; then `game=1`. Silver sword (F83) still to do.
+
+
+# F941 copper + bronze weapons, round 4 (Dec 11)
+
+**What the owner said about round 3:** still childish, especially bronze. Axe blades look like plastic. The
+"square with more spikes" note was for the great maul, not the mace. Darker, more gruesome, more worn.
+
+**What we did** (`tools/asset_forge/builds/metal_weapons.py`):
+- Worn pictures made by script: `_grime` (dirt blotches, green stains, pits) on the hammered metal; `_blade_png` makes
+  a ground-blade picture (grind lines, scratches, stains) so blades are no longer one plain colour.
+- Axe edges get a few nicks. Great mauls are square; the bronze maul has spikes on every side, pyramid studs on
+  both striking ends, square patina bands and a medallion. One-hand bronze mace is back to its round-2 flanged look.
+
+**Mistakes and hurdles:**
+- I misread "the great maul" as "the mace" in round 2's notes, so the wrong weapon got the spikes. Next time: when
+  the owner names a weapon, match it to the page's tab names before changing anything.
+- Round 3's "darker wood" never reached the handles: `handle()` used the shared wood picture directly, only `wood()`
+  was darkened. Found it by measuring the picture inside the exported file. Now every wood/leather goes through `_darker`.
+- Plain colours in Blender are "linear": a value that looks dark in code shows up light (the cream "plastic" blades).
+  Pictures don't have that problem, so blades now use a picture.
+
+**Next:** owner checks round 4; then `game=1`. Silver sword (F83) still to do.
