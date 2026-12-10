@@ -783,7 +783,7 @@ func _run_cart(id: int, th: Dictionary, delta: float, auth: GameAuthority) -> vo
 		Fx.burst(db.get_parent(), th.pos + Vector3.UP * 0.4, DungeonBuild.STONE, 24, 3.5)
 		_rumble[id] = Sfx.play("beetle_rumble", th.pos, -2.0, 0.35)
 	_place_cart(th, s)
-	if drop <= 0.0 and s >= float(th.length):
+	if drop <= 0.0 and s >= float(th.length) - 0.001:  # (cart_motion's Vector2 is 32-bit: s can stop a hair short of length)
 		th.run_t = -1.0
 		Sfx.fade_out(_rumble.get(id))  # (the roll stops when it lands: owner, Dec 1, F999)
 		_rumble.erase(id)
