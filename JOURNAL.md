@@ -24482,3 +24482,28 @@ with a "Thin side" button and a notes box. Not in the game yet: the owner OKs it
 
 **Mistakes and hurdles**
 - None. The Dec 7 note said "left: boss/drum layers, a music-off setting", but the boss music and the slider were already in.
+
+
+# F941 copper + bronze weapons, round 2 (Dec 10)
+
+**What the owner said about round 1:** not sharp (especially the edges), swords too short, too blocky and toy-like,
+too nice and too bright; bronze must be a finer design with more details, not a recolour. Same for every weapon.
+
+**What we did** (`tools/asset_forge/builds/metal_weapons.py`):
+- New shape tools: `loft` with smooth shading, `lathe` (turned round parts), `sweep` (bent tubes for guards, bows),
+  `ball`, and lens-shaped blade sections that thin to a 2-3 mm honed, bright edge.
+- Swords now ~1.0 m (old 0.78), spear blades longer; maces, mauls, axes and shields rebuilt from round shapes.
+- Darker metal; blades ground smooth (no painted dents) and darkened to match.
+- Bronze got its own design for every weapon: leaf blades with a spine, crescent guard and pommel, double crescent
+  axe, 8 wavy flanges, bell-ended maul, ribbed studded shield, spear socket with loops, recurved crossbow bow.
+- Page "Copper and bronze weapons: new vs old" republished with all 14 new models. Not in the game yet (needs the owner's OK).
+
+**Mistakes and hurdles:**
+- Copper spear: the langets sat 0.5 mm under the socket wall: the model check caught it as shimmer. Pushed them out so they cross it.
+- I put a comment inside a line of code, which cut the line in half: the build silently made nothing (0 models).
+  I only noticed because the count of finished models was 0. Fix: comment on its own line.
+- Blades without the hammered picture first looked pale and plastic; darkened them like the hammered parts.
+- Blender's quick preview renders have flat light, so they can't show sharpness well; the 3D page is the real test.
+
+**Next:** owner checks the page; then `game=1` to put them in the game. Silver sword (F83) still to do.
+Swords are longer now: check they don't clip the ground or the dwarf when held.
