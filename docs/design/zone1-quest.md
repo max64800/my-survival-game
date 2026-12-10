@@ -81,3 +81,13 @@ Built by `tools/asset_forge/builds/kingdom_door.py` (run one with `-- <name>`), 
 
 ## Still to decide (ask the owner when the step comes)
 - Death must cost something, or players will die on purpose instead of using a Homing Stone.
+
+## F1131 owner's picks (Dec 10, multiple choice, all the recommended ones)
+- **Key hand-over: automatic.** His dark ghost breaks up; a few seconds later his calm ghost forms, floats to you and
+  gives the group the King's Key (quest card "Bring the king home"). Nothing to press.
+- **Following: ghost-style.** He floats behind you through rock; if you get far ahead or use a Homing Stone he fades
+  out and back in beside you. Never stuck.
+- **Look: the Iron King himself, calm:** his own body and crown, pale blue see-through glow, no weapons, slow.
+- **Split in 2 chats:** this one: key, ghost, the door opening with him walking in first, the hall room dug behind the
+  door (using the door's statues/pillars) and the sealed stairs. Next chat: the hall's own showpiece models (throne,
+  new statues) with picture pages for the owner.

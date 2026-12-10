@@ -277,6 +277,10 @@ def kd_kingdom_door():
 	slot = [(ROLL + math.cos(math.pi * (k / 24 - 0.5)) * (R + 0.08), ZC + math.sin(math.pi * (k / 24 - 0.5)) * (R + 0.08)) for k in range(25)]
 	slot += [(math.cos(math.pi * (k / 24 + 0.5)) * (R + 0.08), ZC + math.sin(math.pi * (k / 24 + 0.5)) * (R + 0.08)) for k in range(25)]
 	cuts = [prism(hole, -0.05, 0.75, GROOVE())]  # deep: the wheel's thick edge shows in the opening
+	# F1131: the way through to the Great Hall behind (the same circle, cut flat at the landing: no groove to trip on)
+	a0 = math.asin((Z0 - ZC) / (R + 0.03))
+	way = [(math.cos(a0 + (math.pi - 2 * a0) * k / 48) * (R + 0.03), ZC + math.sin(a0 + (math.pi - 2 * a0) * k / 48) * (R + 0.03)) for k in range(49)]
+	cuts.append(prism(way, 0.7, WALL_D + 0.06, GROOVE()))
 	# the slot is deep enough for the whole wheel with its carvings (they stand 0.16 m proud: it pushes back PUSH first).
 	# Past the gate's right edge the slot goes on inside the cave rock (the game keeps rock there), no block of its own.
 	# it stops 15 cm short of the wall's end, so the end stays solid stone (owner Dec 2: the cut showed from the side)
@@ -749,6 +753,78 @@ def kd_pillar_broken():
 	rough_chips([(0.9, -0.3, 0.04), (-0.8, 0.5, 0.035), (0.4, 0.85, 0.03), (-0.6, -0.8, 0.03), (2.3, -1.0, 0.04), (2.0, 0.1, 0.03)])
 
 
+def kd_kings_key():
+	"""F1131: the King's Key, which the Iron King's calm ghost gives you. KingdomDoor slides it into the keyhole and
+	turns it. Its origin is where it stops, 0.39 m in front of the wheel's face (KEY_AT, z 0.25): everything past
+	y +0.39 (the bit) is then inside the door. Shaft along +Y (into the door), bow toward -Y, bit hanging down."""
+	g, cu = GOLD(), CUB()
+	kit.cylinder(0.05, 1.08, (0, 0.06, 0), g, rot=(90, 0, 0), verts=10, bevel=0.008)  # shaft, y -0.48..0.6
+	kit.cylinder(0.075, 0.08, (0, -0.4, 0), cu, rot=(90, 0, 0), verts=12, bevel=0.01)  # copper collar
+	kit.cylinder(0.068, 0.05, (0, 0.2, 0), cu, rot=(90, 0, 0), verts=12, bevel=0.01)  # the stop ring
+	kit.ring(0.22, 0.05, (0, -0.72, 0), g, rot=(0, 90, 0), seg=20)  # the bow, upright (touches the shaft at -0.48)
+	kit.gem((0, -0.72, 0), (0.07, 0.13, 0.13), KEYGLOW(), seed=7)  # a warm gem in the bow, like the keyhole's glow
+	for a in (0.0, math.pi / 2, math.pi, -math.pi / 2):  # 4 little copper studs where the gem meets the bow
+		kit.rivet((0, -0.72 + math.cos(a) * 0.155, math.sin(a) * 0.155), CUO(), r=0.03)
+	B((0.06, 0.2, 0.18), (0, 0.5, -0.11), g, bevel=0.01)  # the bit
+	for y in (0.44, 0.56):  # its teeth (narrower than the bit: no shared side faces)
+		B((0.045, 0.05, 0.06), (0, y, -0.22), g, bevel=0.006)
+
+
+def kd_stairs_sealed():
+	"""F1131: the stairs down to zone 2 at the Great Hall's far wall, sealed for now. A round stone arch stands in
+	front of the wall (origin: the hall floor at the middle of the arch's foot), 8 steps go down behind it (+Y, deeper
+	into the rock; the world carves a pit for them) and a copper grate with a glowing rune lock closes the mouth."""
+	AR, AW, AC = 2.0, 1.0, 2.8  # the arch's inner radius, stone width, centre height
+	y0, y1 = -0.55, 0.45
+	# the posts: three stacked stones each side (1 cm seams)
+	for sx in (-1, 1):
+		z = 0.0
+		for k, h in enumerate((1.0, 0.95, AC - 1.95)):
+			B((AW - 0.04, y1 - y0 - 0.04 * (k % 2), h - 0.01), (sx * (AR + AW / 2), (y0 + y1) / 2, z + h / 2), MS("abc"[k]), bevel=0.04)
+			z += h + 0.01
+	# the arch: 9 wedge stones over the top, the middle one copper-crowned
+	n = 9
+	for k in range(n):
+		a0 = math.pi * k / n + 0.004
+		a1 = math.pi * (k + 1) / n - 0.004
+		pts = [(math.cos(a0 + (a1 - a0) * i / 3) * (AR + AW), AC + math.sin(a0 + (a1 - a0) * i / 3) * (AR + AW)) for i in range(4)]
+		pts += [(math.cos(a1 - (a1 - a0) * i / 3) * AR, AC + math.sin(a1 - (a1 - a0) * i / 3) * AR) for i in range(4)]
+		st = prism(pts, y0 - (0.12 if k == n // 2 else 0.0), y1, MS("moss" if k == 2 else "abc"[k % 3]))
+		bv = st.modifiers.new("bevel", "BEVEL")
+		bv.width, bv.segments = 0.03, 2
+	kit.gem((0, y0 - 0.16, AC + AR + AW * 0.5), (0.16, 0.12, 0.22), RUNE(), seed=11)  # a cyan stone in the keystone
+	# the threshold, then 8 steps down into the dark (1 cm seams between them)
+	B((2 * AR + 0.3, 0.6, 0.3), (0, 0.15, -0.14), MS("b"), bevel=0.03)
+	for k in range(8):
+		top = -0.45 * (k + 1)
+		yy = 0.46 + 0.5 * k
+		B((2 * AR - 0.5 + 0.02 * (k % 2), 0.52, 0.45), (0, yy + 0.245, top - 0.225), MS("abc"[k % 3]), bevel=0.03)
+		if top + 3.64 > 0.05:
+			B((2 * AR - 0.6, 0.47, top + 3.64), (0, yy + 0.245, (top - 0.46 - 4.1) / 2), GROOVE(), bevel=0)  # its dark core, down to the pit floor
+	for sx in (-1, 1):  # the pit's side walls, inside the arch
+		B((0.2, 4.5, 4.2), (sx * (AR - 0.15), 2.65, -1.75), MS("c"), bevel=0.03)
+	# the grate: copper bars from the threshold up into the arch, two cross bands, a rail at the foot
+	g = 0.12
+	for i in range(-4, 5):
+		x = i * 0.42
+		h = AC + math.sqrt(AR * AR - x * x) + 0.08
+		kit.cylinder(0.055, h - 0.05, (x, g, 0.04 + (h - 0.05) / 2), CUO(), verts=8, bevel=0.01)
+	for z, w in ((1.0, 2 * AR + 0.1), (2.3, 2 * AR + 0.1)):
+		kit.cylinder(0.07, w, (0, g - 0.1, z), CUB(), rot=(0, 90, 0), verts=8, bevel=0.01)
+	B((2 * AR + 0.1, 0.18, 0.14), (0, g, 0.08), CUO(), bevel=0.02)
+	# the lock: a round copper plate with a glowing rune eye; it opens in zone 2's update
+	kit.cylinder(0.46, 0.12, (0, g - 0.1, 1.65), CUB(), rot=(90, 0, 0), verts=24, bevel=0.02)
+	kit.ring(0.46, 0.05, (0, g - 0.17, 1.65), GOLD(), rot=(90, 0, 0), seg=24)
+	kit.gem((0, g - 0.2, 1.65), (0.14, 0.08, 0.2), RUNE(), seed=3)
+	for a in range(6):
+		ang = 2 * math.pi * a / 6
+		kit.rivet((math.cos(ang) * 0.34, g - 0.17, 1.65 + math.sin(ang) * 0.34), CUO(), r=0.035)
+	# two crystal braziers either side of the arch, cyan like the sealed lock
+	for sx in (-1, 1):
+		B((1.4, 1.1, 0.2), (sx * (AR + AW + 0.65), -0.95, 0.05), MS("b"), bevel=0.03)  # a low plinth against the post
+		brazier(sx * (AR + AW + 0.75), -0.95, 0.15, True)
+
+
 MODELS = {k: v for k, v in globals().items() if k.startswith("kd_") and callable(v)}
 
 if __name__ == "__main__":
@@ -764,7 +840,7 @@ if __name__ == "__main__":
 		try:
 			MODELS[name]()
 			kit.save(str(outdir / f"{name}.glb"), str(jdir / f"{name}.png"), tex_size=1024 if name in ("kd_kingdom_door", "kd_door_wheel") else 256,
-				recenter=(name not in ("kd_kingdom_door", "kd_door_wheel")))
+				recenter=(name not in ("kd_kingdom_door", "kd_door_wheel", "kd_kings_key", "kd_stairs_sealed")))
 			print(f"MODEL_OK {name}")
 		except Exception as e:
 			import traceback

@@ -20,7 +20,7 @@ extends RefCounted
 ##   1 = the first caves: 400 m areas (Mossy x -200…200, Jungle x 220…620), squashed balls and tubes.
 ##   2 = real-shaped caves: 800 m areas (Mossy x -400…400, Jungle x 420…1220), about 4x the rooms,
 ##       passages and halls shaped the way water shapes real caves (see "layout 2" below).
-const LAYOUT_LATEST := 28
+const LAYOUT_LATEST := 29
 ## What brand-new worlds get. Layout 2: the real-shaped caves (F211 step 1, OK'd by the owner Nov 17). Layout 3: the
 ## same plus tall/wide/joined caverns and cliff exits with ledge paths (F230, F231). Old saves keep the layout they were
 ## made with; robots can try older caves with "-- layout=1" or "-- layout=2". Layout 4: the same plus a huge first
@@ -72,7 +72,10 @@ const LAYOUT_LATEST := 28
 ## owner's pick: 12 dungeons and their rock didn't fit in 500 m beside the caves and 12 ruins). Each new one gets its
 ## rock kept right after the others', with a small room at its door. A world that still misses one is laid out again
 ## with other dice (_try_variants; same world number = same world on every computer).
-const LAYOUT_DEFAULT := 28
+## Layout 29: the Great Hall behind the Kingdom Door (owner, Dec 10, F1131): an entry through the door's wall, a big
+## domed hall level with the door's landing, the sealed stairs down at its far end, wherever the rock behind the door
+## is free (an older world with the door gets it too).
+const LAYOUT_DEFAULT := 29
 const ALL_DUNGEONS := 28  ## from this layout on, every dungeon must find its spot
 const ZONE1_ONLY := 27  ## from this layout on, only zone 1 is built (has_zone2)
 ## The dungeon test world (owner, Nov 20: "do not build any caves at all, the way in should be a small cave like where
@@ -1730,6 +1733,7 @@ func _plan_hall(rng: RandomNumberGenerator) -> bool:
 			plan.room_c = (plan.gate as Vector3) + u * (HALL_D * 0.5) + Vector3.UP * 4.0
 			if not _hall_fits(plan):
 				continue
+			plan.great_hall = _great_hall_fits(plan)  # (never a reason to skip a spot: the door matters more than the hall)
 			start = plan
 			var lo := Vector3.INF
 			var hi := -Vector3.INF
@@ -1746,6 +1750,14 @@ func _plan_hall(rng: RandomNumberGenerator) -> bool:
 				continue  # (F1177: never in the rock kept for a dungeon; Moss Gate or Lamp Tunnel was left out)
 			start.min = lo
 			start.max = hi
+			if plan.great_hall:  # (its own box: an older world's start box, and so its other places, stay as they were)
+				var glo := Vector3.INF
+				var ghi := -Vector3.INF
+				for q in [Vector3(-GH_W, 0, GH_END - GH_STAIR_D), Vector3(GH_W, 0, GH_END - GH_STAIR_D), Vector3(-GH_W, 0, -1.0), Vector3(GH_W, 0, -1.0)]:
+					glo = glo.min(hall_to_world(q))
+					ghi = ghi.max(hall_to_world(q))
+				start.gh_min = Vector3(glo.x, floor_y + GH_Y + GH_PIT.y, glo.z) - Vector3.ONE * 3.0
+				start.gh_max = Vector3(ghi.x, floor_y + GH_Y + GH_H, ghi.z) + Vector3.ONE * 3.0
 			_place_hall_things(rng)
 			return true
 	return false
@@ -1791,6 +1803,58 @@ func _hall_fits(plan: Dictionary) -> bool:
 		for o in [side * 3.0, -side * 3.0, Vector3.UP * 3.0]:
 			if _smooth_at(p + o) > -1.0 or _region_dist(p + o) < 4.0:
 				return false
+	return true
+
+
+# ---------------------------------------------------------------- the Great Hall (layout 29, F1131)
+# Behind the Kingdom Door, in the hall's frame (-z = behind the door). The entry goes from the door's wall (its model
+# has the round way through) back to the hall; the hall's floor is level with the door's landing (less the 0.2 m the
+# door's models sink); the sealed stairs down stand in a pocket cut into its far wall (KingdomDoor puts the models in).
+const GH_Y := 1.0  ## the floor above the start hall's (half a block above a block line, like the start hall's)
+const GH_ENTRY := Vector3(6.0, -7.0, -1.9)  ## half width, from z, to z (the end hides inside the door's 2.3 m wall)
+const GH_ENTRY_H := 8.5
+const GH_W := 13.0  ## half its width
+const GH_START := -6.0
+const GH_END := -34.0  ## its far wall
+const GH_H := 15.0  ## the dome's top above its floor
+const GH_STAIR := Vector3(2.6, 5.0, 5.0)  ## the stairs' pocket: half width, height, depth into the far wall
+const GH_STAIR_D := 5.0
+const GH_PIT := Vector3(2.4, -4.2, 4.8)  ## the sealed stairs' pit (kd_stairs_sealed): half width, floor, depth
+const GH_STATUES := [Vector3(-9.5, -12.0, PI / 2), Vector3(9.5, -12.0, -PI / 2), Vector3(-9.5, -24.0, PI / 2), Vector3(9.5, -24.0, -PI / 2)]  ## x, z, turn: the kings face the middle
+
+
+## Distance to the Great Hall's air (negative = inside), or far away when this world has none.
+func _great_hall_dist(p: Vector3) -> float:
+	if not start.get("great_hall", false):
+		return 1e9
+	var g: Vector3 = start.gate
+	var u: Vector3 = start.dir
+	var o := p - g
+	var x := o.dot(Vector3.UP.cross(u))
+	var y := p.y - g.y - GH_Y
+	var z := o.dot(u)
+	var entry := maxf(_round_rect(x, z, GH_ENTRY.x, GH_ENTRY.y, GH_ENTRY.z, 1.0), y - GH_ENTRY_H)
+	var top := GH_H - 4.0 * pow(x / GH_W, 2) - 3.0 * pow((z - (GH_START + GH_END) * 0.5) / ((GH_START - GH_END) * 0.5), 2)
+	var main := maxf(_round_rect(x, z, GH_W, GH_END, GH_START, 5.0), (y - top) * 0.8)
+	var stair := maxf(_round_rect(x, z, GH_STAIR.x, GH_END - GH_STAIR.z, GH_END + 1.0, 0.3), y - GH_STAIR.y)
+	var pit := maxf(maxf(_round_rect(x, z, GH_PIT.x, GH_END - GH_PIT.z, GH_END + 0.1, 0.3), GH_PIT.y - y), y - GH_STAIR.y)
+	return minf(maxf(minf(minf(entry, main), stair), -y), pit)
+
+
+## Is the rock behind the door free for the Great Hall (3 m round it, away from every other cave and place)?
+func _great_hall_fits(plan: Dictionary) -> bool:
+	var g: Vector3 = plan.gate
+	var u: Vector3 = plan.dir
+	var ax := Vector3.UP.cross(u)
+	var fy: float = plan.floor_y + GH_Y
+	for ix in 9:
+		for iy in 6:
+			for iz in 9:
+				var q := Vector3(lerpf(-GH_W - 3.0, GH_W + 3.0, ix / 8.0), lerpf(-3.0, GH_H + 3.0, iy / 5.0), lerpf(GH_END - GH_STAIR_D - 3.0, -3.0, iz / 8.0))
+				var p := g + ax * q.x + u * q.z
+				p.y = fy + q.y
+				if _smooth_at(p) > -1.0 or _region_dist(p) < 4.0:
+					return false
 	return true
 
 
@@ -1858,6 +1922,11 @@ func _place_hall_things(rng: RandomNumberGenerator) -> void:
 		reserve(hall_to_world(Vector3(s.x, 0.0, s.y)), 2.3, 6.0)
 	for s in HALL_PILLARS:
 		reserve(hall_to_world(Vector3(s.x, 0.0, s.y)), 2.4, 4.0)
+	if start.get("great_hall", false):  # F1131: the whole Great Hall and its stairs' pit
+		for z in [-7.5, -15.0, -22.5, -30.0]:  # (small circles 7.5 m apart: they cover the hall but not the start hall)
+			for x in [-7.0, 0.0, 7.0]:
+				reserve(hall_to_world(Vector3(x, GH_PIT.y, z)), 7.5, GH_H)
+		reserve(hall_to_world(Vector3(0.0, GH_PIT.y, GH_END - 2.5)), 4.0, GH_H)
 
 
 ## Is this floor spot in the hall clear of the door's steps, the statues and the pillars (by `margin` m)?
@@ -1945,7 +2014,7 @@ func _start_dist(p: Vector3) -> float:
 	var rc: Vector3 = start.room_c
 	var d: float
 	if start.has("gate"):
-		d = _hall_dist(p)  # (layout 23, F1129: the start hall)
+		d = minf(_hall_dist(p), _great_hall_dist(p))  # (layout 23, F1129: the start hall; 29, F1131: the Great Hall)
 	else:
 		var q := (p - rc) / START_ROOM_R
 		d = (q.length() - 1.0) * minf(START_ROOM_R.x, minf(START_ROOM_R.y, START_ROOM_R.z))
@@ -1971,6 +2040,12 @@ func _near_start(p: Vector3) -> bool:
 		return false
 	var mn: Vector3 = start.min
 	var mx: Vector3 = start.max
+	if p.x >= mn.x and p.y >= mn.y and p.z >= mn.z and p.x <= mx.x and p.y <= mx.y and p.z <= mx.z:
+		return true
+	if not start.has("gh_min"):
+		return false
+	mn = start.gh_min
+	mx = start.gh_max
 	return p.x >= mn.x and p.y >= mn.y and p.z >= mn.z and p.x <= mx.x and p.y <= mx.y and p.z <= mx.z
 
 
@@ -4469,7 +4544,7 @@ func generate_block(buf: VoxelBuffer, origin: Vector3i) -> void:
 	var one_biome := biome_at(bmax) == mid
 	var pal: Dictionary = Mat.PALETTES[mid]
 
-	var near_start := _start_overlaps(lo, hi)
+	var near_start := _start_overlaps(lo, hi) or (start.has("gh_min") and _overlaps(lo, hi, start.gh_min, start.gh_max))  # (+ the Great Hall)
 	var near_secret := false
 	for sc in secrets:
 		near_secret = near_secret or _overlaps(lo, hi, sc.lo, sc.hi)

@@ -70,3 +70,68 @@ func test_door_pose() -> void:
 	check(absf(d._wheel.position.z + KingdomDoor.PUSH) < 0.001, "open: pushed 0.56 back")
 	check(absf(d._wheel.rotation.z + KingdomDoor.ROLL / KingdomDoor.WHEEL_R) < 0.001, "it turned as it rolled")
 	d.queue_free()
+
+
+## F1131: beating the Iron King gives the key and his calm ghost; the key opens the door and ends zone 1's quest.
+func test_the_key_opens_the_door_and_the_king_goes_home() -> void:
+	_setup()
+	auth.request_touch_kingdom_door(1)
+	auth.king_rises(Vector3(10, 2, 30), 1)
+	check(bool(auth.world_state.get("kings_key", false)), "the ghost gave the key")
+	check_eq(String(auth.world_state.king_ghost.state), "following", "he follows you")
+	check_eq(int(auth.world_state.king_ghost.leader), 1, "...the dwarf who freed him")
+	check_eq(Quest.step_id(auth.world_state), "walk_home", "quest: walk him home")
+	check(not auth.request_touch_kingdom_door(1), "the touch opens it (no quest card)")
+	check(auth.kingdom_door_open(), "the key opened the door")
+	check_eq(String(auth.world_state.king_ghost.state), "home", "he goes home")
+	check_eq(Quest.step_id(auth.world_state), "done", "zone 1's quest is done")
+	_teardown()
+
+
+func test_the_ghost_follows_fades_and_walks_home() -> void:
+	_setup()
+	var d := KingdomDoor.new()
+	tree.root.add_child(d)
+	var g: KingGhost = d.get_node("KingGhost")
+	player.global_position = Vector3(0, 0, 40)
+	auth.world_state.king_ghost = {state = "following", at = [0.0, 0.0, 30.0], leader = 1}
+	for i in 40:
+		g._process(0.1)
+	check(g.shown() > 0.99, "he formed where he fell")
+	check(g.global_position.distance_to(player.global_position) < KingGhost.BEHIND + 0.6, "he walked up behind you")
+	player.global_position = Vector3(0, 0, 200)  # (a Homing Stone)
+	for i in 60:
+		g._process(0.1)
+	check(g.global_position.distance_to(player.global_position) < KingGhost.BEHIND + 0.6, "he faded out and back in beside you")
+	auth.world_state.king_ghost.state = "home"
+	d._open_t = KingdomDoor.OPEN_TIME
+	for i in 600:
+		g._process(0.1)
+	var rest := d.to_global(KingGhost.REST) + Vector3.UP * KingGhost.LIFT
+	check(g.global_position.distance_to(rest) < 0.4, "he walked through the door to his rest in the Great Hall")
+	d.queue_free()
+	_teardown()
+
+
+func test_the_great_hall_behind_the_door() -> void:
+	var was := CaveMaker.layout
+	CaveMaker.use_layout(CaveMaker.LAYOUT_LATEST)
+	for sd in [42, 7]:
+		var m := CaveMaker.new(sd)
+		if not m.start.has("gate"):
+			continue
+		check(m.start.get("great_hall", false), "seed %d: the new layout always has the Great Hall" % sd)
+		var y := CaveMaker.GH_Y
+		check(m.sdf_at(m.hall_to_world(Vector3(0, y + 3, -1.5))) > 0.3, "seed %d: air through the doorway" % sd)
+		check(m.sdf_at(m.hall_to_world(Vector3(0, y + 3, -14))) > 0.5, "seed %d: the hall is open" % sd)
+		check(m.sdf_at(m.hall_to_world(Vector3(0, y - 0.6, -14))) < 0.0, "seed %d: ...with a floor" % sd)
+		check(m.sdf_at(m.hall_to_world(Vector3(0, y - 2.0, CaveMaker.GH_END - 3.0))) > 0.0, "seed %d: the stairs' pit" % sd)
+		check(m.sdf_at(m.hall_to_world(Vector3(0, y + 3, CaveMaker.GH_END - 9.0))) < 0.0, "seed %d: rock past the stairs" % sd)
+		for s in CaveMaker.GH_STATUES:
+			var p := m.hall_to_world(Vector3(s.x, y + 1.0, s.y))
+			check(m.sdf_at(p) > 0.3 and m.sdf_at(p + Vector3.UP * 4.5) > 0.0, "seed %d: statue at %s stands in air" % [sd, s])
+		# Placement rule: nothing grown in the hall (its corners, middle, statues and the stairs).
+		for q in [Vector3(0, y, -14), Vector3(12, y, -8), Vector3(-12, y, -31), Vector3(0, y, CaveMaker.GH_END), Vector3(0, y - 3.5, CaveMaker.GH_END - 4.5)]:
+			check(m.is_reserved(m.hall_to_world(q)), "seed %d: %s kept clear" % [sd, q])
+		check(not m.is_reserved(m.start.spawn), "seed %d: still nothing reserved where you wake" % sd)
+	CaveMaker.use_layout(was)

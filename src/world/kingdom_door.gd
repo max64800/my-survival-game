@@ -12,7 +12,8 @@ const GATE_MODEL := "res://assets/models/decor/kd_kingdom_door.glb"
 const WHEEL_MODEL := "res://assets/models/decor/kd_door_wheel.glb"
 const STATUE_MODEL := "res://assets/models/decor/kd_king_statue.glb"
 const PILLAR_MODEL := "res://assets/models/decor/kd_pillar_broken.glb"
-const KEY_MODEL := "res://assets/models/decor/kd_kings_key.glb"  ## (F1131: not made yet)
+const STAIRS_MODEL := "res://assets/models/decor/kd_stairs_sealed.glb"  ## (F1131: the Great Hall's sealed way down to zone 2)
+const KEY_MODEL := "res://assets/models/decor/kd_kings_key.glb"  ## (F1131, builds/kingdom_door.py kd_kings_key)
 
 const SINK := 0.2  ## everything stands this far into the floor (the 1 m blocks make it +-0.17 m uneven)
 const PUSH := 0.56  ## the wheel pushes back into the wall this far...
@@ -42,6 +43,7 @@ var _fire_lights: Array[OmniLight3D] = []
 var _crystal_lights: Array[OmniLight3D] = []
 var _t := 0.0
 var _open_t := -1.0  ## -1 = shut; 0..OPEN_TIME = opening; past it = open
+var great_hall := false  ## (F1131) this world has the Great Hall behind the door: dress it
 var _seen_state := false  ## the first look at world_state: an already open door snaps open (a loaded world)
 
 
@@ -52,6 +54,7 @@ static func make(maker: CaveMaker) -> KingdomDoor:
 	var d := KingdomDoor.new()
 	d.name = "KingdomDoor"
 	d.transform = maker.gate_xform()
+	d.great_hall = maker.start.get("great_hall", false)
 	return d
 
 
@@ -98,6 +101,29 @@ func _ready() -> void:
 		var m := _model(PILLAR_MODEL, Vector3(s.x, -SINK + 0.05, s.y), s.z)
 		if m:
 			_add_box(props, m, Vector3(3.0, 3.3, 1.9), Vector3(s.x, -SINK, s.y), s.z)
+	if great_hall:
+		_dress_great_hall(props)
+	var ghost := KingGhost.new()  # F1131: the Iron King's calm ghost (shows up once world_state.king_ghost is set)
+	ghost.name = "KingGhost"
+	ghost.door = self
+	add_child(ghost)
+
+
+
+## F1131: the Great Hall behind the door: four king statues facing the middle, the sealed stairs in the far wall
+## (with its two crystal bowls) and fires at the statues' feet. CaveMaker carves the room and keeps it clear.
+func _dress_great_hall(props: StaticBody3D) -> void:
+	var fy := CaveMaker.GH_Y - SINK
+	for s in CaveMaker.GH_STATUES:
+		var m := _model(STATUE_MODEL, Vector3(s.x, fy + 0.05, s.y), s.z)
+		if m:
+			_add_box(props, m, Vector3(2.4, 5.4, 2.2), Vector3(s.x, fy, s.y), s.z)
+		_add_fire(Vector3(s.x - signf(s.x) * 2.2, fy, s.y))
+	var stairs := _model(STAIRS_MODEL, Vector3(0.0, fy, CaveMaker.GH_END), 0.0)
+	if stairs:
+		_add_trimesh(_body(self, false), stairs)
+	for sx in [-1.0, 1.0]:
+		_add_crystal_glow(Vector3(sx * 3.75, fy + 0.15, CaveMaker.GH_END + 0.95))
 
 
 func _model(path: String, at: Vector3, turn: float, parent: Node3D = self) -> Node3D:
@@ -214,6 +240,11 @@ func open_door() -> void:
 		_key = _make_key()
 
 
+## Has the wheel rolled all the way away (the way in is clear)?
+func is_open() -> bool:
+	return _open_t >= OPEN_TIME
+
+
 ## The door at `t` seconds into the opening.
 func _pose(t: float) -> void:
 	var push := PUSH * _ease(t, WHEEL_PUSH)
@@ -222,7 +253,7 @@ func _pose(t: float) -> void:
 	_wheel.rotation.z = -roll / WHEEL_R
 	if _key:
 		_key.visible = t < KEY_GONE
-		_key.position = KEY_AT + Vector3(0.0, -SINK, lerpf(1.2, 0.25, _ease(t, KEY_IN)))
+		_key.position = KEY_AT + Vector3(0.0, -SINK, lerpf(1.2, 0.25, _ease(t, KEY_IN)) - push)  # (in the wheel: it goes back with it)
 		_key.rotation.z = -PI * 0.5 * _ease(t, KEY_TURN)
 	if t >= OPEN_TIME and _wheel_body:
 		_wheel_body.process_mode = Node.PROCESS_MODE_DISABLED  # (rolled into the wall: the way is open)
@@ -232,7 +263,7 @@ static func _ease(t: float, span: Vector2) -> float:
 	return smoothstep(span.x, span.y, t)
 
 
-## The King's Key in the keyhole (F1131 makes its model; until then the door opens without one showing).
+## The King's Key in the keyhole (F1131).
 func _make_key() -> Node3D:
 	if not ResourceLoader.exists(KEY_MODEL):
 		return null
@@ -248,4 +279,5 @@ func use_info() -> Dictionary:
 	var auth := GameAuthority.instance
 	if auth and String(auth.world_state.get("kingdom_door", "")) == "open":
 		return {}
-	return {kind = "kingdom_door", name = "The Kingdom Door · E to touch", kingdom_door = true}
+	var verb := "E to open with the King's Key" if auth and auth.world_state.get("kings_key", false) else "E to touch"
+	return {kind = "kingdom_door", name = "The Kingdom Door · " + verb, kingdom_door = true}
