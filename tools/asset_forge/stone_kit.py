@@ -354,7 +354,8 @@ def stone(name, seed, size, loc, cracks=1, chips=1.0, pal=None, build=None, dent
 		p = v.co + off
 		k = max(0.0, min(1.0, 0.5 + conv[v.index] * 6.0))
 		v[la] = (k, 0.0, crack[v.index], 1.0)
-		h = (v.co.z - gz0) / (gz1 - gz0)
+		# F1317: a palette may bring its own dark->light map (the moth's wings fade charcoal->rust out along the span)
+		h = pal["hfun"](v.co) if "hfun" in pal else (v.co.z - gz0) / (gz1 - gz0)
 		v[lb] = (h, 0.05 + 0.45 * (1.0 + noise.noise(p * 4.0)),
 		         0.5 + 0.5 * noise.noise(p * 14.0 + Vector((9, 1, 4))), 1.0)
 		sd = sstep(0.38, 0.62, noise.noise(p * 75.0))

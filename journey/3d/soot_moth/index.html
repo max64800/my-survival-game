@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Soot Moth</title>
+<meta name="claude:search" content="A 3D model viewer and move preview for a giant ember moth from an underground dwarf survival game. Turn and zoom the shaggy soot-grey moth with torn, veined, rust-coloured wings, glowing ringed eye-spots, burnt holes, feathery antennae and spiked grabbing arms, then press buttons to watch it rest, hover, fly round, swoop at a dwarf and snatch. Ember dust drifts off its wings.">
+<style>
+/* VOICE: a quiet workshop display, the monster is the star
+   IDEA: a dark cave, the moth lit by its own smouldering wings, ember dust falling off it
+   PICTURE: the live 3D model fills the screen
+   COLOUR and TYPE: soot black, ash grey, one ember orange; Alegreya Sans
+   LAYOUT: title top-left, move caption above two rows of buttons at the bottom, model everywhere else */
+:root{color-scheme:dark;--bg:#100c0a;--ink:#f1e6da;--dim:#b8a593;--ember:#ff7a22;--btn:#2a1f18}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+header{position:fixed;top:0;left:0;padding:18px max(4vw,16px);pointer-events:none}
+h1{margin:0;font-size:clamp(30px,5vw,44px);line-height:1.05;font-weight:800}
+header p{margin:4px 0 0;color:var(--dim);max-width:38ch}
+#ui{position:fixed;left:0;right:0;bottom:0;padding:0 16px 16px;display:grid;gap:8px;justify-items:center;pointer-events:none}
+#cap{min-height:34px;font-size:clamp(18px,2.6vw,24px);font-weight:800;text-align:center;text-shadow:0 2px 10px #000}
+#cap.hot{color:var(--ember)}
+nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;pointer-events:auto}
+nav .lbl{align-self:center;color:var(--dim);font-size:14px;margin-right:2px}
+button{font:inherit;font-size:16px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #4a3a2e;background:var(--btn);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ember)}
+button:focus-visible{outline:3px solid var(--ember);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ember);color:#1a0f08;border-color:var(--ember);font-weight:700}
+#moves button{background:#3a2516}
+#moves button[aria-pressed=true]{background:var(--ember)}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:var(--dim);font-size:18px;pointer-events:none}
+@media(max-width:700px){header p{display:none}button{padding:0 10px;font-size:15px}nav .lbl{display:none}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;800&display=swap">
+</head>
+<body>
+<div id="stage"></div>
+<header>
+  <h1>The Soot Moth</h1>
+  <p>Drag to turn it. Scroll or pinch to zoom. Press a move to watch it; nothing plays by itself.</p>
+</header>
+<div id="load">Loading the Soot Moth…</div>
+<div id="ui">
+  <div id="cap" aria-live="polite"></div>
+  <nav id="moves">
+    <span class="lbl">Moves</span>
+    <button data-m="rest">Resting, wings fanning</button>
+    <button data-m="hover">Hover</button>
+    <button data-m="fly">Fly round</button>
+    <button data-m="swoop">Swoop attack</button>
+    <button data-m="grab">Grab strike</button>
+    <button id="stop">Stop</button>
+  </nav>
+  <nav>
+    <span class="lbl">View</span>
+    <button data-v="front">Front</button>
+    <button data-v="three">¾ view</button>
+    <button data-v="side">Side</button>
+    <button data-v="top">Top</button>
+    <button data-v="back">Back</button>
+    <button id="spin" aria-pressed="false">Spin</button>
+    <button id="slow" aria-pressed="false">Slow motion</button>
+    <button id="dwarf" aria-pressed="true">Dwarf for size</button>
+    <button id="glow" aria-pressed="true">Ember glow</button>
+  </nav>
+</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+{
+const stage=document.getElementById('stage'), load=document.getElementById('load'), cap=document.getElementById('cap');
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const r=new THREE.WebGLRenderer({antialias:true});
+r.setPixelRatio(Math.min(devicePixelRatio,2));
+r.toneMapping=THREE.ACESFilmicToneMapping; r.shadowMap.enabled=true; r.shadowMap.type=THREE.PCFSoftShadowMap;
+stage.appendChild(r.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x100c0a); scene.fog=new THREE.Fog(0x100c0a,9,22);
+const pm=new THREE.PMREMGenerator(r); scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture; scene.environmentIntensity=0.35;
+const cam=new THREE.PerspectiveCamera(35,1,0.03,100);
+const ctl=new OrbitControls(cam,r.domElement);
+ctl.enableDamping=true; ctl.minDistance=0.6; ctl.maxDistance=10; ctl.maxPolarAngle=Math.PI*0.53; ctl.autoRotateSpeed=1.2;
+const key=new THREE.DirectionalLight(0xffe2c4,2.2); key.position.set(-4,7,6); key.castShadow=true; key.shadow.mapSize.set(2048,2048);
+Object.assign(key.shadow.camera,{left:-4,right:4,top:4,bottom:-3,near:1,far:22}); scene.add(key);
+const rim=new THREE.DirectionalLight(0x9fb4ff,1.3); rim.position.set(5,4,-6); scene.add(rim);
+scene.add(new THREE.HemisphereLight(0x6b5546,0x1a0f08,0.6));
+const fire=new THREE.PointLight(0xff6a1a,3,6,1.6); fire.position.set(0,0.4,-1.6); scene.add(fire);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(10,96),new THREE.MeshStandardMaterial({color:0x2b211b,roughness:0.95}));
+floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; scene.add(floor);
+
+// a plain grey dwarf, 1.35 m, for size, and the one the moth swoops at
+const dwarf=new THREE.Group(), dm=new THREE.MeshStandardMaterial({color:0x7a7f86,roughness:0.9});
+const dpart=(g,x,y,z)=>{const o=new THREE.Mesh(g,dm); o.position.set(x,y,z); o.castShadow=true; dwarf.add(o); return o;};
+dpart(new THREE.CylinderGeometry(0.13,0.15,0.42,10),-0.15,0.21,0); dpart(new THREE.CylinderGeometry(0.13,0.15,0.42,10),0.15,0.21,0);
+dpart(new THREE.CylinderGeometry(0.34,0.4,0.62,12),0,0.72,0); dpart(new THREE.SphereGeometry(0.24,14,10),0,1.2,0);
+dpart(new THREE.ConeGeometry(0.17,0.36,10),0,0.98,0.2).rotation.x=Math.PI;
+dpart(new THREE.SphereGeometry(0.26,14,8,0,Math.PI*2,0,Math.PI/2),0,1.27,0);
+dwarf.scale.setScalar(0.9); dwarf.position.set(0.35,0,2.15); dwarf.rotation.y=Math.PI-0.15; scene.add(dwarf);
+let dwarfOn=true;
+
+let target=new THREE.Vector3(0,0.75,0), dist=3, glowMats=[], eyeMats=[], glowOn=true;
+const views={front:[0,4],three:[-35,12],side:[-90,2],top:[0,70],back:[180,10]};
+function look(v){ const [yaw,pitch]=views[v], a=THREE.MathUtils.degToRad(yaw), p=THREE.MathUtils.degToRad(pitch);
+  cam.position.set(target.x+dist*Math.sin(a)*Math.cos(p), target.y+dist*Math.sin(p), target.z+dist*Math.cos(a)*Math.cos(p));
+  ctl.target.copy(target); ctl.update(); }
+
+// ---------------------------------------------------------------- its moving parts (glTF: up = +Y, it faces +Z, its RIGHT side is +X)
+// fl = wing flap at the shoulder (plus = up), fm/ft = the middle/tip pieces bending on (plus = up), sw = wings swept back
+// gx = grab arms reach forward (minus = out), tk = talons snap, ax/az = antennae, y/px/rz = body height, nose-down, roll
+const P0={y:0,x:0,z:0,px:0,rz:0,ry:0,fl:0,fm:0,ft:0,sw:0,gx:0,tk:0,ax:0,az:0,blaze:0};
+let G=null;
+const X=new THREE.Vector3(1,0,0),Y=new THREE.Vector3(0,1,0),Z=new THREE.Vector3(0,0,1);
+const qa=new THREE.Quaternion(),qb=new THREE.Quaternion();
+function turn(n,ax,a,ax2,a2){ if(!n) return; qa.setFromAxisAngle(ax,a); if(ax2){ qb.setFromAxisAngle(ax2,a2); qa.premultiply(qb); } n.quaternion.copy(G.rest.get(n)).multiply(qa); }
+function pose(p){
+  const root=G.root; root.position.set(p.x,G.y0+p.y,p.z); root.rotation.set(p.px,p.ry,p.rz,'YXZ');
+  for(const [s,sg] of [['r',1],['l',-1]]){
+    turn(G['wing_'+s],Z,sg*p.fl,Y,-sg*p.sw); turn(G['web_mid_'+s],Z,sg*p.fm); turn(G['web_tip_'+s],Z,sg*p.ft);
+    turn(G['grab_'+s],X,p.gx,Z,sg*p.gx*0.15); turn(G['talon_'+s],X,p.tk);
+    turn(G['antenna_'+s],X,p.ax,Z,-sg*p.az); turn(G['antenna_tip_'+s],X,p.ax*1.4,Z,-sg*p.az*1.3); }
+  const b=glowOn?1+2.2*p.blaze:0; for(const [mt,base] of glowMats) mt.emissiveIntensity=base*b;
+  if(G.light) G.light.intensity=glowOn?1.2+5*p.blaze:0;
+}
+const mix=(a,b,k)=>{ const o={}; for(const f in P0) o[f]=a[f]+(b[f]-a[f])*k; return o; };
+const full=p=>({...P0,...p});
+const ease={io:k=>k<.5?2*k*k:1-(-2*k+2)**2/2, out:k=>1-(1-k)**3, in:k=>k*k*k};
+const S=Math.sin, C=Math.cos, PI=Math.PI;
+// a wing beat: down-stroke fast, up-stroke slower; the middle and tip follow a little late, like cloth on bones
+const beat=(t,hz,amp,mid)=>{ const ph=t*hz*2*PI; return {fl:mid+amp*S(ph), fm:0.28*amp*S(ph-0.9), ft:0.35*amp*S(ph-1.6)}; };
+const MOVES={
+  rest:{loop:true,cap:'Resting: it fans its wings slowly, feelers twitching',fn:t=>full({y:G.restY,px:0.05,...beat(t,0.35,0.22,0.12),sw:0.08,
+        ax:0.12*S(t*1.7)+0.06*S(t*4.1),az:0.08*S(t*1.1),gx:0.08*S(t*0.6),dust:0.3})},
+  hover:{loop:true,cap:'Hovering: wing beats lift it, the body bobs',fn:t=>full({y:0.07*S(t*2.2*2*PI-1.2),px:0.12,rz:0.05*S(t*0.9),...beat(t,2.2,0.62,0.1),
+        ax:-0.15+0.1*S(t*3),az:0.1*S(t*1.3),gx:0.15*S(t*1.1),tk:0.15*S(t*2.3),dust:1})},
+  fly:{loop:true,cap:'Flying round: it weaves and banks into the turn',fn:t=>{ const a=t*0.9, R=1.4;
+        return full({x:R*S(a),z:R*C(a)-R,y:0.25+0.12*S(t*1.9),ry:a+PI/2,rz:-0.35+0.12*S(t*1.3),px:0.22,...beat(t,3,0.72,0.12),ax:-0.35,az:0.12,gx:-0.15,dust:1.6}); }},
+  swoop:{dur:3.2,cap:'!Swoop: it climbs, folds its wings back and dives at you',fn:t=>{
+        const tx=0.28, tz=1.25, ry=Math.atan2(tx,tz);
+        if(t<0.9){ const k=ease.io(t/0.9); return full({y:0.55*k,px:0.1-0.45*k,ry:ry*k,...beat(t,2.6,0.7,0.2*k),ax:-0.2,gx:0.3*k,dust:1}); }
+        if(t<1.55){ const k=ease.in((t-0.9)/0.65); return full({x:tx*k,z:tz*k,y:0.55-0.75*k,px:-0.35+1.0*k,ry,fl:0.55-0.35*k,fm:0.15,ft:0.25,sw:0.65*(1-k*0.5),ax:-0.55,gx:-0.9*k,tk:0.5*k,blaze:k,dust:3}); }
+        if(t<2.0){ const k=ease.out((t-1.55)/0.45); return full({x:tx,z:tz,y:-0.2+0.35*k,px:0.65-0.5*k,ry,...beat(t,3.2,0.8,0.1),sw:0.2*(1-k),ax:-0.3,gx:-0.9+0.6*k,tk:0.5-0.9*k,blaze:1-0.6*k,dust:2}); }
+        const k=ease.io((t-2.0)/1.2); return full({x:tx*(1-k),z:tz*(1-k),y:0.15*(1-k),px:0.15-0.03*k,ry:ry*(1-k),...beat(t,2.4,0.62,0.1),ax:-0.15,gx:-0.3*(1-k),blaze:0.4*(1-k),dust:1}); },
+        ev:[[1.5,'sparks'],[1.55,'shake:0.05'],[1.6,'cap!:Snatch!']]},
+  grab:{dur:1.9,cap:'Grab strike: the spiked arms shoot out and snap shut',fn:t=>{
+        const b=beat(t,2.2,0.55,0.1);
+        if(t<0.55){ const k=ease.io(t/0.55); return full({...b,px:0.12-0.18*k,gx:0.55*k,tk:-0.4*k,ax:-0.1,y:0.04*k,dust:1}); }
+        if(t<0.78){ const k=ease.out((t-0.55)/0.23); return full({...b,px:-0.06+0.3*k,z:0.18*k,gx:0.55-1.55*k,tk:-0.4+1.1*k,ax:-0.4,blaze:0.5*k,dust:1.5}); }
+        const k=ease.io((t-0.78)/1.12); return full({...b,px:0.24-0.12*k,z:0.18*(1-k),gx:-1.0+1.0*k,tk:0.7*(1-k),ax:-0.4+0.3*k,blaze:0.5*(1-k),dust:1}); },
+        ev:[[0.7,'cap!:Snap!'],[0.72,'shake:0.025']]},
+};
+P0.dust=0;
+
+// ---------------------------------------------------------------- ember dust, sparks, camera shake
+const fx=[]; const add=(o,life,upd)=>{scene.add(o); fx.push({o,life,age:0,upd});};
+function canvasTex(draw,s){ const c=document.createElement('canvas'); c.width=c.height=s; draw(c.getContext('2d'),s); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; }
+const dotTex=canvasTex((x,s)=>{ const g=x.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2); g.addColorStop(0,'#fff'); g.addColorStop(0.3,'rgba(255,255,255,0.6)'); g.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle=g; x.fillRect(0,0,s,s); },64);
+const puffTex=canvasTex((x,s)=>{ for(let i=0;i<6;i++){ const cx=s*(0.3+Math.random()*0.4), cy=s*(0.3+Math.random()*0.4), rr=s*(0.18+Math.random()*0.16);
+  const g=x.createRadialGradient(cx,cy,0,cx,cy,rr); g.addColorStop(0,'rgba(255,255,255,0.5)'); g.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle=g; x.fillRect(0,0,s,s); } },128);
+const wp=new THREE.Vector3();
+function ember(P,vel){ const hot=Math.random()<0.55;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial(hot?{map:dotTex,color:0xff8a30,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}
+                                                         :{map:puffTex,color:0x5a4c44,transparent:true,opacity:0,depthWrite:false}));
+  sp.position.copy(P); const v=new THREE.Vector3((Math.random()-.5)*0.2,-0.05-Math.random()*0.2,(Math.random()-.5)*0.2).add(vel), sz=hot?0.012+Math.random()*0.02:0.05+Math.random()*0.06, w=Math.random()*6;
+  add(sp,hot?1.2+Math.random()*1.4:1.6,(f,k,dt)=>{ v.multiplyScalar(Math.max(0,1-1.5*dt)); v.y-=0.06*dt; sp.position.addScaledVector(v,dt); sp.position.x+=Math.sin(f.age*3+w)*0.003;
+    const q=hot?sz*(1-k*0.6):sz*(0.6+k); sp.scale.set(q,q,1); sp.material.opacity=hot?(1-k)*(0.6+0.4*Math.sin(f.age*14+w)):0.35*Math.min(1,k*6)*(1-k); }); }
+function sparks(P,n){ for(let i=0;i<n;i++){ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex,color:0xffa040,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+  const a=Math.random()*6.28, s=0.8+Math.random()*2; sp.position.copy(P); const v=new THREE.Vector3(Math.cos(a)*s,0.6+Math.random()*2,Math.sin(a)*s), sz=0.03+Math.random()*0.04;
+  add(sp,0.4+Math.random()*0.5,(f,k,dt)=>{ v.y-=6*dt; sp.position.addScaledVector(v,dt); const q=sz*(1-k); sp.scale.set(q,q,1); sp.material.opacity=1-k*k; }); } }
+let shakeT=0, shakeA=0; const shake=a=>{ if(!calm){shakeA=Math.max(shakeA,a); shakeT=0.35;} };
+function fxTick(dt){ for(let i=fx.length-1;i>=0;i--){ const f=fx[i]; f.age+=dt; const k=Math.min(1,f.age/f.life); f.upd(f,k,dt);
+  if(k>=1){ scene.remove(f.o); f.o.material&&f.o.material.dispose(); fx.splice(i,1);} } }
+let dustAcc=0; const lastRoot=new THREE.Vector3(), rootVel=new THREE.Vector3();
+function shed(p,dt){ // ember dust shaken off the wing edges (more when it beats hard or dives)
+  if(!G||calm) return; dustAcc+=dt*14*p.dust; G.root.updateMatrixWorld(true);
+  while(dustAcc>1){ dustAcc-=1; const pts=G.edges, s=pts[(Math.random()*pts.length)|0];
+    s[1].localToWorld(wp.copy(s[0])); ember(wp,rootVel.clone().multiplyScalar(0.25)); } }
+
+// ---------------------------------------------------------------- playing moves
+let mv=null, mt=0, last=full({}), from=null, fired=0, speed=1, mvName=null;
+const btns=[...document.querySelectorAll('[data-m]')];
+function say(s){ const hot=s.startsWith('!'); cap.textContent=hot?s.slice(1):s; cap.classList.toggle('hot',hot); }
+function play(name){ if(!G) return; mv=name?MOVES[name]:null; mvName=name; mt=0; fired=0; from={...last};
+  btns.forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===name)); say(mv?mv.cap:''); }
+function fire_(what){
+  if(what.startsWith('cap!:')) return say('!'+what.slice(5));
+  if(what.startsWith('shake:')) return shake(+what.slice(6));
+  if(what==='sparks'){ G['talon_r'].getWorldPosition(wp); sparks(wp,26); }
+}
+const BLEND=0.45;
+function step(dt){
+  if(!G) return; let p;
+  if(mv){ mt+=dt*speed; const m=mv;
+    if(m.ev) while(fired<m.ev.length&&mt>=m.ev[fired][0]) fire_(m.ev[fired++][1]);
+    p=m.fn(mt); if(mt<BLEND) p=mix(from,p,ease.io(mt/BLEND));
+    if(!m.loop&&mt>=m.dur){ play('hover'); btns.forEach(b=>b.setAttribute('aria-pressed',false)); say(''); }
+  } else p=mix(last,full({}),Math.min(1,dt*4));
+  last=p; pose(p); G.root.getWorldPosition(wp); if(dt>0) rootVel.subVectors(wp,lastRoot).divideScalar(dt); lastRoot.copy(wp); shed(p,dt*speed);
+}
+
+// ---------------------------------------------------------------- loading
+const NAMES=['wing','web_mid','web_tip','grab','talon','antenna','antenna_tip'];
+function onModel(g){
+  const m=g.scene; m.traverse(o=>{ if(o.isMesh){ o.castShadow=o.receiveShadow=true; const mats=Array.isArray(o.material)?o.material:[o.material];
+    for(const mt of mats){ if(/eye/i.test(mt.name)){ if(!eyeMats.some(e=>e[0]===mt)) eyeMats.push([mt,mt.emissiveIntensity||1]); }
+      else if((mt.emissiveMap||mt.emissive&&mt.emissive.getHex())&&!glowMats.some(e=>e[0]===mt)) glowMats.push([mt,mt.emissiveIntensity]); } } });
+  const root=new THREE.Group(); root.add(m); scene.add(root); root.updateMatrixWorld(true);
+  G={root,rest:new Map(),y0:0};
+  for(const n of NAMES) for(const s of ['r','l']){ const o=m.getObjectByName(n+'_'+s); if(!o){ load.textContent='Some of its parts are missing ('+n+'_'+s+').'; return; } G[n+'_'+s]=o; G.rest.set(o,o.quaternion.clone()); }
+  // hang the whole model on a pivot at its middle, so it tilts and banks round its own body
+  const box=new THREE.Box3().setFromObject(m), c=box.getCenter(new THREE.Vector3());
+  m.position.sub(new THREE.Vector3(c.x,c.y,c.z)); G.y0=c.y+0.35; G.restY=(c.y-box.min.y)-G.y0+0.01; root.position.y=G.y0;
+  // ember dust starts on the outer wing edges: points of the tip/middle pieces far from the body
+  G.edges=[]; for(const n of ['web_tip','web_mid']) for(const s of ['r','l']){ const o=G[n+'_'+s]; o.traverse(q=>{ if(!q.isMesh) return;
+      const a=q.geometry.attributes.position, v=new THREE.Vector3(); for(let i=0;i<a.count;i+=37){ v.fromBufferAttribute(a,i); q.localToWorld(v);
+        if(Math.abs(v.x)>0.45) G.edges.push([o.worldToLocal(v.clone()),o]); } }); }
+  const light=new THREE.PointLight(0xff7a26,1.2,2.2,2); root.add(light); G.light=light;
+  pose(full({})); const size=new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
+  target.set(0,G.y0*0.8,0.5); dist=Math.max(size.x,size.y)*2.6; look('three'); load.remove(); play('hover');
+}
+const sc=document.createElement('script'); sc.src='moth.js';
+sc.onload=()=>{ load.textContent='Building the Soot Moth…';
+  const bin=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
+  new GLTFLoader().parseAsync(bin(window.SM_B64),'').then(onModel)
+    .catch(err=>{ load.textContent='The model could not load. Try reloading the page.'; console.error(err); }); };
+sc.onerror=()=>{ load.textContent='The model could not load. Try reloading the page.'; };
+document.head.appendChild(sc);
+
+btns.forEach(b=>b.addEventListener('click',()=>play(b.dataset.m)));
+document.getElementById('stop').addEventListener('click',()=>{ play(null); say(''); });
+window.cwRun=(n,t)=>{ speed=1; play(n); const d=1/60; for(let s=0;s<t;s+=d){ step(d); fxTick(d); } speed=0; }; // testing helper: run a move to time t, then freeze
+window.cwGo=()=>{ speed=1; };
+window.cwCam=(v,d,y,z=0.6)=>{ dist=d; target.set(0,y,z); look(v); };
+window.cwG=()=>G;
+window.cwState=()=>({move:mvName,t:+mt.toFixed(2),root:G&&G.root.position.toArray().map(v=>+v.toFixed(2)),fx:fx.length,edges:G&&G.edges.length,glow:glowMats.length,eyes:eyeMats.length});
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>look(b.dataset.v)));
+const tog=(id,fn)=>{const b=document.getElementById(id); b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed',on); fn(on);});};
+tog('spin',on=>{ctl.autoRotate=on;});
+tog('slow',on=>{speed=on?0.3:1;});
+tog('dwarf',on=>{dwarfOn=on; dwarf.visible=on;});
+tog('glow',on=>{glowOn=on; fire.visible=on;});
+function size(){ const w=stage.clientWidth,h=stage.clientHeight; r.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); }
+new ResizeObserver(size).observe(stage); size();
+const clock=new THREE.Clock(), off=new THREE.Vector3(); let t=0;
+r.setAnimationLoop(()=>{ const dt=Math.min(clock.getDelta(),0.05); t+=dt;
+  if(fire.visible) fire.intensity=3+Math.sin(t*2.3)*0.4+Math.sin(t*5.1)*0.25;
+  step(dt); fxTick(dt*speed); ctl.update();
+  if(shakeT>0){ shakeT-=dt; const a=shakeA*Math.max(0,shakeT/0.35); off.set((Math.random()-.5)*a,(Math.random()-.5)*a,(Math.random()-.5)*a); cam.position.add(off);
+    r.render(scene,cam); cam.position.sub(off); if(shakeT<=0) shakeA=0; } else r.render(scene,cam); });
+}
+</script>
+</body>
+</html>
