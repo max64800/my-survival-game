@@ -23814,3 +23814,21 @@ looks abandoned: the full test run and the owner's new-world play test are still
 - Claude started 3 workers at once, each in its own git worktree. Each needed a full Godot import, and together with another chat's import the Mac's load average reached ~129. Imports and test runs hung for 1.5-3 hours. Fix: killed the stuck runs (a killed Godot under `run_tests.sh` just starts the next test, so stop the runner itself), then ran one worker at a time in the one worktree that was already imported.
 - Workers that inherit a long chat run out of room after 1-2 items. Short briefs and a cap of 3 items per worker worked better.
 - The open list ran out: nearly every open item is built and waiting for a play test, or needs an owner choice. The owner chose: play test first, then fixes.
+
+
+# Dec 10 (Mac): F1305 King's Guard swap, and a Mac jammed by too many Godots
+
+**What we did**
+- Replaced every King's Guard in Cinder Foundry, Ember Deep and Hammer Works with the three new enemies, mixed by room: Chain Wardens hold doors and halls, Soot Moths fly over ledges and big halls, Forge Golems block lifts and the Tapping Hall. Tests now expect 0 King's Guards.
+- Saved on the branch `f1305-guard-swap`, not in main yet: it is untested (see below).
+- F1177 (full test run) handed back: it has to run on the PC.
+
+**Mistakes and hurdles**
+- Rebuilding Hammer Works from `make_hammerfall.py` dropped 21 shaped-room pieces (4774 → 4753). Fix: restored the saved file and changed only its `creatures` list. Never rebuild that JSON from its maker.
+- Ember Deep's maker refused to write: a new Soot Moth stood on an anvil decoration (`ef_blade_on_anvil`). Moved the moths a few metres.
+- ChatGPT (entrance picture): a newline in the typed prompt sent it half-written. Stopped it and sent the rest.
+- **The big one:** three chats ran Godot `--import` in the same folder at once. Each import hung for 30 min to 3 h, the Mac's load average reached 129, models then "failed loading", and dozens of unrelated trap and boss tests failed.
+- Claude's own slip: killing the stuck test step didn't stop the `for` loop around it, which started the next import. Next time, kill the whole loop's shell, not just its child.
+- Testing in a separate worktree didn't help either: a copied `.godot` was half-broken, and a fresh import took over 2 h with the Mac this busy.
+
+**Lesson:** only one chat at a time may run Godot on the Mac. Big test runs go to the PC.
