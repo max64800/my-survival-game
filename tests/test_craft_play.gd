@@ -31,16 +31,17 @@ func _setup() -> void:
 ## F561 (owner: "I crafted a wooden shield without having the resources on me").
 func test_no_free_shield() -> void:
 	await _setup()
-	check(not auth.request_craft(1, "shield_stone", 8), "an empty bag makes no shield")
+	# station 7 = Workbench: the Wooden Shield is made there again (F958, owner Nov 28)
+	check(not auth.request_craft(1, "shield_stone", 7), "an empty bag makes no shield")
 	check_eq(ps.inventory.count_of("shield_stone"), 0, "no shield appeared")
 	ps.inventory.add("plank_root", 5)
 	ps.inventory.add("rope", 2)
-	check(not auth.request_craft(1, "shield_stone", 8), "one plank short: no shield")
+	check(not auth.request_craft(1, "shield_stone", 7), "one plank short: no shield")
 	check_eq(ps.inventory.count_of("plank_root"), 5, "and nothing was taken")
 	ps.inventory.add("plank_root", 1)
 	var said := []
 	auth.hud_message.connect(func(t): said.append(t))
-	check(auth.request_craft(1, "shield_stone", 8), "6 planks + 2 rope make a shield")
+	check(auth.request_craft(1, "shield_stone", 7), "6 planks + 2 rope make a shield")
 	check_eq(ps.inventory.count_of("plank_root") + ps.inventory.count_of("rope"), 0, "and they were used up")
 	check(said.any(func(t): return "Made a Wooden Shield from 6" in t), "it says what it used: %s (F561)" % [said])
 	auth.get_parent().queue_free()
