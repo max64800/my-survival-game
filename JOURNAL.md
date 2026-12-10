@@ -24384,3 +24384,26 @@ since the F1305 guard swap (it reached main as c17e2b49). The fourth, the Vigil 
 - Other failing tests in this run (Halfhelm's Shield Sweep, Lampwick's lamp rack, the pack spawn, a graphics
   "material is null" warning) belong to other chats' unfinished work, not to these enemies.
 - The owner said "columns"; read as "golems" (the three new forge enemies are moth, golem, Chain Warden).
+
+
+## Dec 10 (Mac): four failing tests fixed
+
+**What we did:** went through four tests that had been failing for days, one at a time.
+
+1. **Free shield (F978 / F561), `test_craft_play.test_no_free_shield`.** Crafting said no to the shield. The game was right:
+   the owner moved the Wooden Shield back to the Workbench (F958, Nov 28), but the test still asked the Armoury Bench.
+   Fix: the test uses the Workbench.
+2. **Rolling gear (F1316), `test_hammerfall_bosses.test_jump_the_rolling_gear`.** The test's stand-in dwarf is placed at
+   the spawn point and never falls; there the spawn point is 0.7 m above the floor, so the gear counted it as jumping.
+   Found with temporary prints (gear height vs feet). Fix: the test stands the dwarf on the real floor first.
+3. **Forge Garnet sword (F1187), `test_gems.test_ember_sword_burns`.** The sword was never in hand: since F826 a weapon
+   works only once it's put on, and the test only picked its hotbar slot, so every hit was a bare-fist punch with no gem.
+   Fix: the test puts the sword on and draws it.
+4. **Quiet Graves boulder, `test_barrows.test_the_boulder_is_quiet_soon_after_it_lands`.** A **real game bug**: the
+   cart/boulder roll distance comes back in a `Vector2` (32-bit numbers), so it topped out at 14.4174261 while the track
+   is 14.4174263 m. "Reached the end?" was never true: the boulder never landed and its rumble played forever.
+   Fix: `mine_traps.gd` `_run_cart` allows 1 mm, like the falling bell already did. Cart, anvil and boulder tests still pass.
+
+**Mistakes and hurdles:** three of the four "bugs" were old tests that didn't follow later game changes, not game bugs.
+Lesson: when a test fails on main, first check whether a later feedback item changed the rule the test checks
+(F958 and F826 here). Not run: the full suite (too slow on the Mac).
