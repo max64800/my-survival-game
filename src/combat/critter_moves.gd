@@ -14,12 +14,24 @@ static func has_moves(model: Node3D) -> bool:
 	return model.has_meta("forged_root") and not model.has_meta("foot") and not (model.get_meta("legs", []) as Array).is_empty()
 
 
+## A winged one (the bat): its wings rise high through the wind-up, then slam down as it dives in at the bite.
+static func flaps(model: Node3D) -> bool:
+	return model.has_meta("forged_root") and not (model.get_meta("wings", []) as Array).is_empty()
+
+
 ## tell: 0..1 through the wind-up (0 when not attacking); bite: 1 at the blow, easing to 0; hurt: the flinch 1 -> 0.
 static func pose(model: Node3D, tell: float, bite: float, hurt: float) -> void:
 	if not model.has_meta("forged_root"):
 		return
-	for wing in model.get_meta("wings", []):  # (a bat: its wings clap in toward the folded pose when hit)
-		(wing[0] as MeshInstance3D).rotation.z -= 0.9 * float(wing[2]) * hurt
+	var raise := smoothstep(0.0, 1.0, tell)
+	for wing in model.get_meta("wings", []):  # (a bat: wings up through the wind-up, slammed down at the bite, clap in when hit)
+		(wing[0] as MeshInstance3D).rotation.z += float(wing[2]) * (0.8 * raise - 1.1 * bite - 0.9 * hurt)
+	if flaps(model) and not has_moves(model):
+		model.rotation.x += 0.25 * raise - 0.45 * bite  # rears back, then dives nose-first
+		var holder: Node3D = model.get_meta("forged_root")
+		if not holder.has_meta("cm_z"):
+			holder.set_meta("cm_z", holder.position.z)
+		holder.position.z = float(holder.get_meta("cm_z")) + 0.08 * raise - 0.2 * bite
 	if not has_moves(model):
 		return
 	var rise := smoothstep(0.0, 1.0, tell)

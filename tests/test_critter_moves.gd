@@ -39,3 +39,21 @@ func test_spider_rears_with_front_legs_up() -> void:
 	CritterMoves.pose(m, 1.0, 0.0, 0.0)
 	check(m.rotation.x > flat + 0.3, "it rears up, nose high (%.2f)" % (m.rotation.x - flat))
 	m.queue_free()
+
+
+func test_bat_raises_wings_then_dives() -> void:
+	var m := _model("cave_bat")
+	check(CritterMoves.flaps(m) and not CritterMoves.has_moves(m), "the bat flaps its own wings (no legs)")
+	MonsterModel.animate(m, 0.0, 1.0, 1.0)
+	CritterMoves.pose(m, 0.0, 0.0, 0.0)
+	var w: Array = (m.get_meta("wings") as Array)[0]
+	var rest: float = (w[0] as MeshInstance3D).rotation.z
+	var pitch := m.rotation.x
+	MonsterModel.animate(m, 0.0, 1.0, 1.0)
+	CritterMoves.pose(m, 1.0, 0.0, 0.0)
+	check(((w[0] as MeshInstance3D).rotation.z - rest) * float(w[2]) > 0.5, "the wind-up raises the wings high")
+	MonsterModel.animate(m, 0.0, 1.0, 1.0)
+	CritterMoves.pose(m, 0.0, 1.0, 0.0)
+	check(((w[0] as MeshInstance3D).rotation.z - rest) * float(w[2]) < -0.8, "the bite slams them down")
+	check(m.rotation.x < pitch - 0.3, "and it dives nose-first")
+	m.queue_free()

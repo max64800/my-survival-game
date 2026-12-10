@@ -1994,7 +1994,7 @@ func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null, aga
 		rig.attack(String(atk.get("anim", "1H_Melee_Attack_Chop")), seconds, String(atk.get("parry", "")) in ["shield", "none"],
 			atk.has("whirl_speed") or again)  # its own swing; the blow lands with the hit (a whirl's next turns: no new wind-up)
 		return
-	if CritterMoves.has_moves(model):
+	if CritterMoves.has_moves(model) or CritterMoves.flaps(model):
 		_tell_at = _clock  # F1182: its own wind-up and strike with legs and jaws (CritterMoves.pose), not a squash
 		_tell_len = seconds
 	else:
