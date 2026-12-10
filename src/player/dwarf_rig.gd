@@ -1472,8 +1472,8 @@ const ARMOR := {
 ## The game's leather items use the look "leather": that is the Hide set (docs/design/armor.md).
 const ARMOR_FILES := {
 	"hide": "res://assets/characters/dwarf/armor_hide.glb", "leather": "res://assets/characters/dwarf/armor_hide.glb",
-	# shortcut: F736 studded wears the Hide set until its own plate-method model (copper_plate_armor.py) is built
-	"studded": "res://assets/characters/dwarf/armor_hide.glb",
+	# (F736, Dec 11: medium armour, copper_plate_armor.py metal=studded; its own file brings its legs + boots too)
+	"studded": "res://assets/characters/dwarf/armor_studded_plate.glb",
 	"copper": "res://assets/characters/dwarf/armor_copper.glb",  # (F914: the Hide set's shapes with copper plates)
 	"bronze": "res://assets/characters/dwarf/armor_bronze.glb",  # (F914 bronze, Nov 27: same recipe, bronze colours)
 	"ironking": "res://assets/characters/dwarf/armor_bronze.glb",  # (F981: only a fallback; his plate file has his legs + boots)
@@ -1487,6 +1487,7 @@ const ARMOR_PLATE := "res://assets/characters/dwarf/armor_copper_plate.glb"
 ## Every metal's hand-built plate helmet + chest (+ gauntlets): copper_plate_armor.py metal=<metal> (bronze Nov 27:
 ## same shapes, smooth bronze, green patina edges, engraved bands). Legs and boots come from ARMOR_FILES.
 const ARMOR_PLATES := {"copper": ARMOR_PLATE, "bronze": "res://assets/characters/dwarf/armor_bronze_plate.glb",
+	"studded": "res://assets/characters/dwarf/armor_studded_plate.glb",  # (F736: leather plates, copper trim + shoulders)
 	# (F981, Nov 28: the Iron King's own set, metal=iron: closed helmet, crown, mist beard, shoulders, cloak; no item)
 	"ironking": "res://assets/characters/dwarf/armor_ironking_plate.glb"}
 var _bind_poses := []  ## every bone as the body was built (set by _wear_body)

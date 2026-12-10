@@ -35,3 +35,10 @@ func test_studded_recipes_need_copper() -> void:
 
 func test_studded_has_a_worn_model() -> void:
 	check(ResourceLoader.exists(DwarfRig.ARMOR_FILES["studded"]), "the worn studded set exists")
+	# (Dec 11: its own plate-method set, not the Hide set; the same file brings the legs and boots)
+	check(DwarfRig.ARMOR_FILES["studded"] != DwarfRig.ARMOR_FILES["hide"], "studded has its own look")
+	check(DwarfRig.ARMOR_PLATES.get("studded", "") == DwarfRig.ARMOR_FILES["studded"], "studded wears its plate set")
+	var scene: Node = load(DwarfRig.ARMOR_FILES["studded"]).instantiate()
+	for slot in ["head", "chest", "legs", "feet"]:
+		check(scene.find_children("armor_%s_*" % slot, "MeshInstance3D").size() > 0, "the studded file has " + slot)
+	scene.free()

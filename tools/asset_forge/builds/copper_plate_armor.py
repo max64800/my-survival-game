@@ -51,6 +51,10 @@ OPT = dict(a.split("=", 1) for a in ARGS[1:] if "=" in a)
 ANGLE = float(OPT.get("angle", 55))
 METAL = OPT.get("metal", "copper")
 BRONZE = METAL == "bronze"
+STUDDED = METAL == "studded"  # (F736, Dec 11: medium armour, picture A of outfit_medium_abc.png: the SAME plate shapes in
+# thick leather with copper trim + rivets, and copper layered shoulders, knee cops and toe caps (plate_limbs.py).
+# Out: armor_studded_plate.glb. Every STUDDED line is gated, so the other metals build exactly as before.)
+TEXMETAL = "copper" if STUDDED else METAL  # (the hammered picture for the metal parts)
 IRON = METAL == "iron"  # (F981, Nov 28: the Iron King's own set: battle-worn iron (tools/art/make_iron_plate.py),
 # tarnished bronze trim + engraving, a CLOSED helmet with glowing eye slits, and his king's parts from
 # iron_king_parts.py: spiky crown, mist beard with iron rings, layered shoulders, tattered cloak. Out:
@@ -173,7 +177,7 @@ def image(name, path, colour=True):
 	return img
 
 
-HAM_COL = image(f"{METAL}_hammered_col", TEXD / f"{METAL}_hammered_col.png")  # (bronze round 3, owner: "way too
+HAM_COL = image(f"{TEXMETAL}_hammered_col", TEXD / f"{TEXMETAL}_hammered_col.png")  # (bronze round 3, owner: "way too
 # smooth": copper's deep dents in bronze colours, tools/art/make_bronze_plate.py)
 DARK = 0.8 if not (BRONZE or IRON) else 1.0  # (round 12, owner: "make the entire texture a little bit darker")
 _px = np.empty(len(HAM_COL.pixels), np.float32)
@@ -185,10 +189,10 @@ _lum = _px[:, :3].mean(1)
 _pat = (_lum < np.percentile(_lum, 5)) & (np.random.default_rng(14).random(len(_lum)) < (0.3 if BRONZE else 0.0 if IRON else 0.55))
 _px[_pat, :3] = _px[_pat, :3] * 0.45 + np.array([0.09, 0.2, 0.14]) * 0.55
 HAM_COL.pixels.foreach_set(_px.ravel())
-HAM_COL.filepath_raw = str(Path(tempfile.gettempdir()) / f"{METAL}_hammered_col.png")
+HAM_COL.filepath_raw = str(Path(tempfile.gettempdir()) / f"{TEXMETAL}_hammered_col.png")
 HAM_COL.file_format = "PNG"
 HAM_COL.save()
-HAM_NRM = image(f"{METAL}_hammered_nrm", TEXD / f"{METAL}_hammered_nrm.png", False)
+HAM_NRM = image(f"{TEXMETAL}_hammered_nrm", TEXD / f"{TEXMETAL}_hammered_nrm.png", False)
 
 
 def material(name, rgb, metal, rough, col_img=None, nrm_img=None, nrm=1.0):
@@ -221,10 +225,25 @@ M_HAM = (material("iron_hammered", (0.3, 0.3, 0.3), 0.6, 0.42, HAM_COL, HAM_NRM,
 	material("copper_hammered", (0.75, 0.38, 0.2), 0.72, 0.24, HAM_COL, HAM_NRM, 0.55))  # (round 14, owner: the picture
 # "definitely has a shine": smoother (rough 0.36 -> 0.24), shallower dents (normal 0.9 -> 0.55); metal 0.72 keeps the
 # copper colour: at 0.85 + rough 0.2 it mirrored the dark room and turned grey)
+if STUDDED:  # (F736: the plate middles are thick worn leather; the copper picture moves to the copper parts)
+	M_CU = M_HAM
+	_lea = image("studded_leather_col", TEXD / "hide2_worn.png")  # (darker + browner than the Hide set: round 1 in
+	# the game read as one orange with the copper)
+	_px = np.empty(len(_lea.pixels), np.float32)
+	_lea.pixels.foreach_get(_px)
+	_px = _px.reshape(-1, 4)
+	_g = _px[:, :3].mean(1, keepdims=True)
+	_px[:, :3] = (_px[:, :3] * 0.7 + _g * 0.3) * 0.5
+	_lea.pixels.foreach_set(_px.ravel())
+	_lea.filepath_raw = str(Path(tempfile.gettempdir()) / "studded_leather_col.png")
+	_lea.file_format = "PNG"
+	_lea.save()
+	M_HAM = material("studded_leather", (0.3, 0.15, 0.07), 0.0, 0.85, _lea)
 TRIM, TRIM_MET, TRIM_ROUGH = {"black": ((0.035, 0.022, 0.015), 0.35, 0.8),
+	"copper": ((0.5, 0.22, 0.09), 0.6, 0.4),  # (F736: picture A's rubbed copper edges; metal 0.6 so it never mirrors grey)
 	"gold": ((0.5, 0.33, 0.06), 0.6, 0.5),
 	"patina": ((0.012, 0.034, 0.022), 0.2, 0.85),
-	"tarnished": ((0.075, 0.048, 0.02), 0.55, 0.62)}[OPT.get("trim", "patina" if BRONZE else "tarnished" if IRON else "black")]  # (bronze, Nov 27,
+	"tarnished": ((0.075, 0.048, 0.02), 0.55, 0.62)}[OPT.get("trim", "patina" if BRONZE else "tarnished" if IRON else "copper" if STUDDED else "black")]  # (bronze, Nov 27,
 # owner picked "dark green patina" for the edges, bands and rivets)  # (round 17: trim=black|gold for the page;
 # owner picked black. Gold round 2: (0.17, 0.085, 0.016) fully matte was "too brown", so yellower with a soft sheen)
 M_POL = material(f"{METAL}_trim_dark", TRIM, TRIM_MET, TRIM_ROUGH)  # (the raised borders, edges and bands; round 16,
@@ -588,11 +607,12 @@ def stiffen(D, ring=True, passes=(3, 8), lift=0.0015):
 
 def plate(group, ray, hw, hh, *, off=0.016, border=0.011, step=0.0035, dome=0.002, pexp=5.0, point=0.0,
 		target=None, flat=None, rivets=(45, 135, 225, 315), riv_size=0.0055, hole=0.0, keep_min=None, stiff=(3, 8), rigid=False, top_wide=0.0,
-		nsp=64, engrave=True, medals=(), nopress=False, panels=()):
+		nsp=64, engrave=True, medals=(), nopress=False, panels=(), mid=0):
 	"""One plate: a rounded rectangle hw x hh (half sizes, metres) laid on target along ray(U, V) -> (origin, dir).
 	point: how far its bottom edge dips in the middle (a pointed lower edge, like the picture's breastplate and skirt).
 	flat: (z_top, flare) for skirt plates: one straight cone (doesn't follow his legs), flaring out going down.
 	top_wide: how much wider the top edge is than the middle (0.3 = 30%: the chest plates' corners up to the shoulders).
+	mid: the material slot of its middle (studded: 2 = copper on the shoulder caps + arm lames).
 	Returns the plate's top-surface points function for extra parts."""
 	ts = 1.0 - border / min(hw, hh)
 	T = sorted(set([0.0, 0.18, 0.34, 0.48, 0.6, 0.7, 0.78, ts - 0.05, ts - 0.004, ts + 0.004, (ts + 1) / 2, 1.0]))
@@ -649,11 +669,11 @@ def plate(group, ray, hw, hh, *, off=0.016, border=0.011, step=0.0035, dome=0.00
 	start = 0
 	if T[0] == 0.0:
 		F += [(0, NSP + (j + 1) % NSP, NSP + j) for j in range(NSP)]
-		MI += [0] * NSP
+		MI += [mid] * NSP
 		start = 1
 	FUV = {}
 	for i in range(start, len(T) - 1):
-		pol = 1 if T[i] >= ts - 0.005 else 0
+		pol = 1 if T[i] >= ts - 0.005 else mid
 		if i == eng_row:
 			pol = 0  # (round 3: a raised knot strip stands on this row instead of a flat picture)
 			knot_strip(group, P[i:i + 2], Dr[i:i + 2], [0.0, 1.0], True)
@@ -805,6 +825,7 @@ def neck_ray(S, V):
 band("chest_plate", neck_ray, 2 * math.pi, NECK[1], off=0.012, border=0.008, rivet_every=0.9, engrave=True)
 log("collar")
 # shoulders: a big cap over each shoulder, three lames down the upper arm (the upper always outside)
+SH_MID = 2 if STUDDED else 0  # (F736: picture A's shoulders are copper)
 SPIKE_V, SPIKE_CL, SPIKE_AT = 0.0, [], []  # (bronze: where on the cap the spike stands; its centre lines; its bases)
 for side in (1, -1):
 	S0 = np.array(ARM.matrix_world @ ARM.data.bones[f"upperarm_{'l' if side > 0 else 'r'}"].head_local)
@@ -824,7 +845,7 @@ for side in (1, -1):
 	for k in range(3):
 		along = 0.055 + 0.045 * k  # (round 8b: up under the roof's edge)
 		plate("chest_plate", arm_ray(along), 0.12 - 0.008 * k, 0.036, target=ARMS, off=0.017 - 0.004 * k, pexp=6,
-			point=0.0, dome=0.006, rivets=(160, 20), rigid=True, nopress=True)  # (round 15, owner: the bigger ones "stick out so much",
+			point=0.0, dome=0.006, rivets=(160, 20), rigid=True, nopress=True, mid=SH_MID)  # (round 15, owner: the bigger ones "stick out so much",
 		# 3.4 cm off; now 1.7 cm down to 0.9 cm)  # (round 14, owner picked "puffy layered shoulders":
 		# bigger, rounder, each one standing further out than the one below, like roof tiles)  # (round 8: stiff rings round the arm, stepping down)
 
@@ -838,7 +859,7 @@ for side in (1, -1):
 
 	CAP = plate("chest_plate", cap_ray, 0.125, 0.1, target=ARMS, off=0.016, pexp=4, dome=0.018, rigid=True,  # (round 14: rounder;
 		# a bigger cap (0.14 x 0.115) stood 9 cm off like a wing)
-		rivets=(25, 155, 205, 335, 90), nopress=True)
+		rivets=(25, 155, 205, 335, 90), nopress=True, mid=SH_MID)
 	if ENGRAVE and not IRON:  # (F981: no shoulder spikes on the king, his layered shoulders instead) (bronze round 5, owner: "add similar spikes on the shoulders, a little bit thicker": a horn from the
 		# cap's crown, out and curving up, ~7 cm wide at the foot (the helmet's are 1.9))
 		o_, d_ = cap_ray(np.zeros((1, 1)), np.full((1, 1), SPIKE_V))
@@ -1053,7 +1074,7 @@ def torso_centre(c):
 
 orient_sheets("chest_plate", torso_centre)
 orient_sheets("chest_belt", torso_centre)
-CP = make("armor_chest_plate", "chest_plate", mats(M_HAM, M_POL), beard=True)
+CP = make("armor_chest_plate", "chest_plate", mats(M_HAM, M_POL) + ([M_CU] if STUDDED else []), beard=True)
 CS = None
 if SPIKE_CL:
 	_scl = np.vstack(SPIKE_CL)
@@ -1831,6 +1852,12 @@ ALL = [o_ for o_ in (CP, CS, CB, CR, LE, HM, HBD, HR, HN, HNS, HAIR, GP, GR, GG)
 if IRON:  # (F981: the king's crown, mist beard, shoulders and cloak, built on what is made above)
 	KING = []
 	exec(compile((HERE.parent / "iron_king_parts.py").read_text(encoding="utf-8"), "iron_king_parts.py", "exec"))
+	ALL += KING
+if STUDDED:  # (F736: copper layered shoulders, leather thigh lames + greaves, copper knee cops, leather boots + copper toes)
+	KING = []
+	LIMB_MATS = {"knee": M_CU, "toe": M_CU}
+	LIMB_SKIP = ("shoulder",)  # (round 2: the king's shoulders over the chest's own caps were puffy + too wide)
+	exec(compile((HERE.parent / "plate_limbs.py").read_text(encoding="utf-8"), "plate_limbs.py", "exec"))
 	ALL += KING
 for o in ALL:
 	o.parent = ARM
