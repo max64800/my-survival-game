@@ -357,7 +357,9 @@ function onModels([w,lk,hk]){
   lg.computeBoundingBox(); { const d=lg.boundingBox.getSize(new THREE.Vector3()), ax=['x','y','z'].sort((a,b)=>d[b]-d[a]);
     const M=new THREE.Matrix4(), e={x:new THREE.Vector3(1,0,0),y:new THREE.Vector3(0,1,0),z:new THREE.Vector3(0,0,1)};
     M.makeBasis(e[ax[0]],e[ax[1]],e[ax[2]]).invert(); lg.applyMatrix4(M); lg.center();
-    const thin=d[ax[2]]; PITCH=Math.max(0.03,d[ax[0]]-2*thin*0.95); }
+    // spacing = the length of the hole inside a link (measured on the model), so the next link's end sits right in it
+    const pa=lg.attributes.position, hw=0.15*d[ax[1]]; let hole=1; for(let i=0;i<pa.count;i++) if(Math.abs(pa.getY(i))<hw) hole=Math.min(hole,Math.abs(pa.getX(i)));
+    PITCH=Math.max(0.03,2*hole*0.97); }
   links=new THREE.InstancedMesh(lg,lmesh.material,MAXL); links.castShadow=true; links.frustumCulled=false; scene.add(links);
   hookObj=new THREE.Group(); const hs=hk.scene; hs.scale.setScalar(LINK_S); hs.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); hookObj.add(hs); scene.add(hookObj);
   G.foreR.localToWorld(hand.copy(G.grip)); handPrev.copy(hand); layChain();
