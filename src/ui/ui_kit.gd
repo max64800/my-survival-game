@@ -157,9 +157,74 @@ static func _forged_panel() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-## A big framed panel (bag, crafting, chests...).
+## A big framed panel (bag, crafting, chests...), with glowing runes along the inside of its rim.
 static func panel(p: PanelContainer, pad: float = 22.0) -> void:
 	p.add_theme_stylebox_override("panel", style("panel", pad))
+	if pad >= 14.0 and not p.has_meta("runes"):  # panel() can be called again on the same panel
+		p.set_meta("runes", true)
+		p.draw.connect(_draw_runes.bind(p, pad))
+
+
+const RUNE_GLOW := Color(0.45, 0.85, 0.92)  ## crystal blue (owner Dec 10: runes that "hum in and out, like crystals")
+static var _glyphs: Array = []  ## our own made-up dwarf letters: each is a list of straight chisel strokes
+
+
+## Builds the rune alphabet once: every letter has a straight stem and 1-3 straight branches, like
+## marks chiselled into stone. Made up here, not copied from any real or game alphabet.
+static func _rune_alphabet() -> Array:
+	if _glyphs.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 1207
+		var spots := [Vector2(0, 0), Vector2(1, 0), Vector2(0, 0.5), Vector2(1, 0.5), Vector2(0, 1), Vector2(1, 1)]
+		for i in 24:
+			var stem_x := 0.0 if i % 3 == 0 else 0.5
+			var strokes: Array = [[Vector2(stem_x, 0), Vector2(stem_x, 1)]]
+			for b in rng.randi_range(1, 3):
+				var on_stem := Vector2(stem_x, [0.0, 0.33, 0.5, 0.66, 1.0][rng.randi() % 5])
+				var to: Vector2 = spots[rng.randi() % spots.size()]
+				if absf(to.x - stem_x) > 0.1:
+					strokes.append([on_stem, to])
+			_glyphs.append(strokes)
+	return _glyphs
+
+
+## Draws a ring of runes in the space between the iron rim and the panel's contents. Each letter glows on
+## its own beat, so a slow wave of light runs round the panel. Redraws itself only while the panel is shown.
+static func _draw_runes(p: Control, pad: float) -> void:
+	var letters := _rune_alphabet()
+	var h := clampf(pad * 0.42, 6.0, 10.0)
+	var w := h * 0.55
+	var step := w + h * 0.55
+	var inset := (7.0 + pad) * 0.5  # middle of the empty strip
+	var t := Time.get_ticks_msec() / 1000.0
+	var corner := 32.0  # keep clear of the corner rivets
+	var spots: Array = []  # [top-left of the letter, rotation]
+	var x := corner
+	while x + w < p.size.x - corner:
+		spots.append(Vector2(x, inset - h * 0.5))
+		spots.append(Vector2(p.size.x - x - w, p.size.y - inset - h * 0.5))
+		x += step
+	var y := corner
+	while y + h < p.size.y - corner:
+		spots.append(Vector2(inset - w * 0.5, y))
+		spots.append(Vector2(p.size.x - inset - w * 0.5, p.size.y - y - h))
+		y += h + h * 0.6
+	for i in spots.size():
+		if i % 13 == 12:
+			continue  # a gap between "words"
+		var glow := 0.5 + 0.5 * sin(t * 1.1 - i * 0.23)
+		var a := 0.1 + 0.3 * glow * glow
+		var at: Vector2 = spots[i]
+		for stroke in letters[(i * 7 + i / 5) % letters.size()]:
+			var p0: Vector2 = at + stroke[0] * Vector2(w, h)
+			var p1: Vector2 = at + stroke[1] * Vector2(w, h)
+			p.draw_line(p0, p1, Color(RUNE_GLOW, a * 0.3), 3.0, true)  # soft glow around the stroke
+			p.draw_line(p0, p1, Color(RUNE_GLOW, a), 1.2, true)
+	# Keep humming: redraw once next frame. (Not call_deferred: that re-queued itself inside the same
+	# flush and crashed the game, Dec 10.) A hidden panel doesn't draw, so it stops by itself.
+	var tree := p.get_tree()
+	if tree and not tree.process_frame.is_connected(p.queue_redraw):
+		tree.process_frame.connect(p.queue_redraw, CONNECT_ONE_SHOT)
 
 
 ## A panel's title, centred at the top, standing on a thin iron line (no plate: Dec 10, "handmade touches").
