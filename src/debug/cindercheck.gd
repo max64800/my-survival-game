@@ -282,14 +282,25 @@ func _king_feet() -> void:
 		print("CINDERCHECK king feet: king y %.2f body y %.2f floor %.2f boots-bottom %.2f (bbox) dm.y %.3f shins-over-floor %s stage %d" % [king.global_position.y, m.global_position.y, fy, low - fy, king.dm.position.y, lows, king.stage])
 		# (Dec 10: the visible floor's top under him: the floor pieces' boxes that cover his spot, near the collider's floor)
 		var tops := []
-		for mi: MeshInstance3D in get_tree().root.find_children("*", "MeshInstance3D", true, false):
-			if not mi.visible or mi.mesh == null or king.is_ancestor_of(mi):
+		for mi: GeometryInstance3D in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+			if not mi.is_visible_in_tree() or king.is_ancestor_of(mi):
 				continue
 			var bb := mi.global_transform * mi.get_aabb()
 			var p := king.global_position
-			if p.x > bb.position.x and p.x < bb.end.x and p.z > bb.position.z and p.z < bb.end.z and absf(bb.end.y - fy) < 0.6:
-				tops.append("%s %.2f" % [mi.name, bb.end.y - fy])
+			if p.x > bb.position.x and p.x < bb.end.x and p.z > bb.position.z and p.z < bb.end.z and bb.position.y - fy < 0.5 and bb.end.y - fy > -1.5:
+				tops.append("%s(%s) %.2f..%.2f" % [mi.name, mi.get_class(), bb.position.y - fy, bb.end.y - fy])
+		var maker: CaveMaker = _main.world.maker  # (the carved rock's surface right under him: where the voxel floor is drawn)
+		for dy in [0.4, 0.2, 0.1, 0.0, -0.1, -0.2, -0.4, -0.8]:
+			tops.append("rock sdf@%+.1f=%.2f" % [dy, maker.sdf_at(Vector3(king.global_position.x, fy + dy, king.global_position.z))])
 		print("CINDERCHECK floor meshes under him (top - collider): ", tops)
+		var bones := []  # (his posed foot/toe bones over the floor; and the player's, to compare)
+		for who: Node3D in [king, _main.dwarf]:
+			for sk: Skeleton3D in who.find_children("*", "Skeleton3D", true, false):
+				for i in sk.get_bone_count():
+					var bn := sk.get_bone_name(i).to_lower()
+					if bn.contains("foot") or bn.contains("toe") or bn.contains("ball"):
+						bones.append("%s/%s %s %.2f" % [who.name, sk.name, bn, (sk.global_transform * sk.get_bone_global_pose(i)).origin.y - fy])
+		print("CINDERCHECK foot bones over floor: ", bones)
 		var feet := Camera3D.new()
 		king.get_parent().add_child(feet)
 		feet.global_position = king.global_position + king.global_basis.x.normalized() * 3.0 + Vector3.UP * 0.4
