@@ -385,7 +385,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 
 
 
-- [ ] **F347. Friends must be able to join a big, well-dug world over Steam.** *From: you (Mac, Nov 19, from the co-op research). Said: 1×* — `_welcome` in `main.gd` sends every dig ever as one message; Steam caps one message at 512 KB (roughly 20–25k digs, estimate, measure first). Send it in pieces (later: only changed chunks). Direct-IP tests won't show it.
+- [ ] **F347. Friends must be able to join a big, well-dug world over Steam.** *From: you (Mac, Nov 19, from the co-op research). Said: 1×* — `_welcome` in `main.gd` sends every dig ever as one message; Steam caps one message at 512 KB (roughly 20–25k digs, estimate, measure first). Send it in pieces (later: only changed chunks). Direct-IP tests won't show it. 🛠 in progress (F347 welcome in pieces, Dec 10)
 - [ ] **F348. Rejoining friends get their own dwarf and bag back.** *From: you (Mac, Nov 19, from the co-op research). Said: 1×* — `_free_slot()` matches saved dwarves by join order, not Steam ID, so a friend can get someone else's bag. Match by Steam ID. — Dec 4 (night shift chat): built. The host reads each friend's Steam ID from the Steam connection and saves it with their dwarf. A friend who comes back gets the dwarf with their ID, whatever order friends join in. A new friend gets a slot where no one else's dwarf is waiting. Direct IP games have no Steam ID, so friends there still go by join order. Test: `test_rejoin`. **Not yet tried with real Steam accounts** (needs 2 PCs): waiting for the first Steam co-op test. **Dec 7 check:** partly done: matched by Steam ID (f23838b5); left: test with 2 real Steam accounts.
 
 
