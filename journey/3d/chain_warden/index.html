@@ -152,10 +152,10 @@ const full=p=>Object.assign({},P0,p);
 // keys: [time, pose, ease into this key]; ev: [time, what happens]; len: how much chain he lets out (m)
 const swWind={Rx:-1.05,Ry:-1.55,Rz:-0.2,Re:-0.35,by:-0.6,bx:-0.04,bz:0.05,llx:-0.22,lrx:0.16,lk:0.12,rk:0.1,hy:-0.25,Lx:-0.35,Lz:0.3,Le:-0.6,eye:1};
 const swThru={Rx:-1.2,Ry:1.2,Rz:0.1,Re:-0.2,by:0.62,bx:0.12,dip:0.08,llx:-0.28,lrx:0.22,lk:0.22,rk:0.05,hy:0.22,Lx:0.35,Lz:0.18,Le:-0.3,eye:0.9};
-const swR={len:3.8,sweep:[0.78,1.55],keys:[[0,{}],[0.55,swWind,'io'],[0.75,{...swWind,Ry:-1.7,by:-0.68},'io'],
+const swR={len:3.8,sweep:[0.5,1.65],keys:[[0,{}],[0.55,swWind,'io'],[0.75,{...swWind,Ry:-1.7,by:-0.68},'io'],
   [0.92,{...swThru,Ry:-0.15,by:0,Re:-0.1,Rx:-1.35},'in'],[1.08,swThru,'lin'],[1.5,{...swThru,Ry:1.35,Rx:-0.85,Re:-0.6,eye:0.4},'out'],[2.4,{},'io']],
   ev:[[0,'cap:Wind-up: the chain hand goes out to his right'],[0.85,'cap!:SWING! Right to left'],[1.0,'shake:0.03'],[1.8,'cap:']]};
-const swL={len:3.8,sweep:[0.78,1.55],keys:[[0,{}],[0.55,{...swThru,Ry:1.35,Rx:-1.0,Re:-0.9,by:0.6,dip:0.04,eye:1},'io'],[0.75,{...swThru,Ry:1.5,Rx:-1.0,Re:-1.0,by:0.66,eye:1},'io'],
+const swL={len:3.8,sweep:[0.5,1.65],keys:[[0,{}],[0.55,{...swThru,Ry:1.35,Rx:-1.0,Re:-0.9,by:0.6,dip:0.04,eye:1},'io'],[0.75,{...swThru,Ry:1.5,Rx:-1.0,Re:-1.0,by:0.66,eye:1},'io'],
   [0.92,{...swWind,Ry:0.1,by:0,Rx:-1.35,Re:-0.15,dip:0.08},'in'],[1.08,{...swWind,Ry:-1.45,Rx:-1.2,Re:-0.1,by:-0.62,dip:0.08,eye:0.9},'lin'],
   [1.5,{...swWind,Ry:-1.6,Rx:-0.8,Re:-0.5,by:-0.5,eye:0.4},'out'],[2.4,{},'io']],
   ev:[[0,'cap:Wind-up: the chain hand crosses to his left'],[0.85,'cap!:SWING! Left to right'],[1.0,'shake:0.03'],[1.8,'cap:']]};
@@ -179,7 +179,7 @@ const MOVES={
     const leg=f=>{const s=Math.sin(f),c=Math.cos(f); return {hip:-0.4*s, knee:0.06+0.9*Math.max(0,c)**1.6*(s<0.6?1:Math.max(0,1-(s-0.6)*3))};};
     const L=leg(ph),Rg=leg(ph+Math.PI), s=Math.sin(ph);
     return full({llx:L.hip,lrx:Rg.hip,lk:L.knee,rk:Rg.knee,dip:0.69*(1-Math.cos(0.4*s))+0.01, bz:0.05*Math.sin(ph+Math.PI/2), by:0.08*s, bx:0.08,
-      Lx:0.3*s,Rx:-0.25*s-0.15,Re:-0.35,Le:-0.25,Lz:0.08,Rz:-0.08,hy:-0.05*s,eye:0.2});},
+      Lx:0.3*s,Rx:-0.25*s-0.15,Re:-0.85-0.45*Math.max(0,s),Le:-0.7-0.5*Math.max(0,-s),Lt:0.15,Rt:-0.15,Lz:0.08,Rz:-0.08,hy:-0.05*s,eye:0.2});},
     cap:'Walk: the chain drags along the floor behind him'},
   swR, swL, combo:{chain:['swR','swL']}, hook, miss
 };
@@ -225,15 +225,17 @@ function collide(i){ vget(i,cP);
   for(const [a,b,rad] of caps){ tmp2.subVectors(b,a); const l2=tmp2.lengthSq(); let t=l2>0?cA.subVectors(cP,a).dot(tmp2)/l2:0; t=Math.max(0,Math.min(1,t));
     cA.copy(a).addScaledVector(tmp2,t); const d=cP.distanceTo(cA); if(d<rad&&d>1e-5){ cP.sub(cA).multiplyScalar(rad/d).add(cA); } }
   pos[i*3]=cP.x; pos[i*3+1]=cP.y; pos[i*3+2]=cP.z; }
-let fling=0;
+let fling=0, swSide=1; const swDir=new THREE.Vector3(), hipW=new THREE.Vector3();
 function ropeStep(dt,conv){ if(!(dt>0)) return;
   const S=4, h=dt/S, seg=L/(N-2);
   for(let s=1;s<=S;s++){
     tmp.lerpVectors(handPrev,hand,s/S); vset(0,tmp,true);
     for(let i=1;i<N;i++){ if(pin[i]) continue; const k=i*3;
-      let fx_=0,fz_=0,fy_=-9.8; if(fling){ const rx=pos[k],rz=pos[k+2], r=Math.hypot(rx,rz)||1; fx_=fling*34*rx/r; fz_=fling*34*rz/r; fy_=-9.8+fling*(9.8+30*(0.95-pos[k+1])-(h>0?4*(pos[k+1]-prv[k+1])/h:0)); }
-      const acc=[fx_,fy_,fz_]; for(let c=0;c<3;c++){ const v=(pos[k+c]-prv[k+c])*0.996; prv[k+c]=pos[k+c]; pos[k+c]+=v+acc[c]*h*h; }
-      if(conv&&pos[k+1]<FY+0.01){ pos[k+2]-=conv*h; prv[k+2]-=conv*h; } }
+      const acc=[0,-9.8*(1-fling),0]; for(let c=0;c<3;c++){ const v=(pos[k+c]-prv[k+c])*0.996; prv[k+c]=pos[k+c]; pos[k+c]+=v+acc[c]*h*h; }
+      if(conv&&pos[k+1]<FY+0.01){ pos[k+2]-=conv*h; prv[k+2]-=conv*h; }
+      if(fling>0){ const u=i/(N-1), lag=0.35*u*swSide, ca=Math.cos(lag), sa=Math.sin(lag); // the far end trails a little behind the hand
+        const dx=swDir.x*ca-swDir.z*sa, dz=swDir.x*sa+swDir.z*ca, r=i*seg, ty=Math.max(FY+0.05,tmp.y-0.35*u-0.1*u*u);
+        const kk=Math.min(1,fling*28*h); pos[k]+=(tmp.x+dx*r-pos[k])*kk; pos[k+1]+=(ty-pos[k+1])*kk; pos[k+2]+=(tmp.z+dz*r-pos[k+2])*kk; } }
     if(fly){ fly.t+=h; const k=Math.min(1,fly.t/fly.dur); tmp.lerpVectors(fly.a,fly.b,k); tmp.y+=4*0.55*k*(1-k); vset(N-1,tmp,true);
       if(k>=1) landHook(h); }
     for(let it=0;it<24;it++) for(let i=0;i<N-1;i++){ const a=i*3,b=a+3, want=i===N-2?HOOK_LEN:seg;
@@ -296,7 +298,7 @@ function step(dt){
     p=sample(m,mt);
     if(!m.loop&&mt>=m.keys[m.keys.length-1][0]){ if(queue.length) { last=p; play(queue.shift(),true); } else { mv=null; Lgoal=2.6; btns.forEach(b=>b.setAttribute('aria-pressed',false)); endThrow(); } }
   } else p=mix(last,full({}),Math.min(1,dt*4));
-  last=p; pose(p); feetOnFloor(); G.root.updateMatrixWorld(true);
+  last=p; pose(p); clothStep(p,dt*speed); feetOnFloor(); G.root.updateMatrixWorld(true);
   const d=dt*speed;
   handPrev.copy(hand); G.foreR.localToWorld(hand.copy(G.grip));
   // how much chain is out: reeled in or let out at 3.5 m/s; while the hook flies or drags, as long as it needs to be
@@ -306,9 +308,20 @@ function step(dt){
   if(chainMode==='drag'){ dragT+=d; const u=Math.min(1,dragT/2.0), k=u-Math.sin(6*Math.PI*u)/(6*Math.PI); // three pulls, three surges
     dwarf.position.z=DZ-(DZ-1.45)*k; dwarf.rotation.x=-0.25*Math.sin(Math.PI*u); vset(N-1,dwarfMid(),true);
     if(Math.random()<d*14) puffs(tmp.set(dwarf.position.x,0,dwarf.position.z+0.1),1,0.5,0.5); }
-  fling=0; if(mv&&mv.sweep){ const [a,b]=mv.sweep; if(mt>a&&mt<b) fling=Math.sin(Math.PI*(mt-a)/(b-a)); }
+  fling=0; if(mv&&mv.sweep){ const [a,b]=mv.sweep; if(mt>a&&mt<b) fling=Math.min(1,(mt-a)/0.2,(b-mt)/0.3);
+    swSide=mv===swR?1:-1; G.hips.getWorldPosition(hipW); swDir.set(hand.x-hipW.x,0,hand.z-hipW.z); const ang=Math.max(-1.3,Math.min(1.3,Math.atan2(swDir.x,swDir.z))); swDir.set(Math.sin(ang),0,Math.cos(ang)); } // always out in front of him
   capsules(); ropeStep(d,mv&&mv.conveyor?mv.conveyor:0); drawChain();
 }
+const cloth={cape:{x:0,z:0,vx:0,vz:0,k:55,c:7,lo:-0.04,hi:0.16,side:0.09},tail:{x:0,z:0,vx:0,vz:0,k:22,c:3.2,lo:-0.08,hi:0.55,side:0.45}};
+let clothPrev=null;
+function clothStep(p,d){ if(!G.cape&&!G.htail) return; if(!(d>0)) return; const q=clothPrev||p; clothPrev=p;
+  const yaw=(p.by-q.by)/d, lean=(p.bx-q.bx)/d, bob=(p.dip-q.dip)/d, walking=mv&&mv.conveyor;
+  for(const [key,node,gain] of [['cape',G.cape,1],['tail',G.htail,2.6]]){ if(!node) continue; const c=cloth[key];
+    // wind from walking flares it back; leaning keeps it hanging down; a turn throws it the other way; each step bounces it
+    const tx=(walking?0.07*gain:0)-p.bx*0.8+0.05*gain*lean+0.25*gain*bob, tz=-0.05*gain*yaw-p.bz*0.8;
+    c.vx+=(c.k*(tx-c.x)-c.c*c.vx)*d; c.vz+=(c.k*(tz-c.z)-c.c*c.vz)*d; c.x+=c.vx*d; c.z+=c.vz*d;
+    c.x=Math.max(c.lo,Math.min(c.hi,c.x)); c.z=Math.max(-c.side,Math.min(c.side,c.z));
+    node.quaternion.setFromEuler(E.set(c.x,0,c.z,'XYZ')).multiply(G.rest.get(node)); } }
 function feetOnFloor(){ G.hips.parent.updateWorldMatrix(true,true);
   const lo=Math.min(new THREE.Box3().setFromObject(G.shinL,true).min.y,new THREE.Box3().setFromObject(G.shinR,true).min.y);
   if(lo<0||(mv&&mv.conveyor)){ G.hips.position.y-=lo; G.legL.position.y-=lo; G.legR.position.y-=lo; } }
@@ -321,13 +334,15 @@ function onModels([w,lk,hk]){
   scene.add(m); m.updateMatrixWorld(true);
   const N_=n=>m.getObjectByName(n);
   const parts={body:N_('body'),head:N_('g_head'),apron:N_('g_apron'),flap:N_('g_flap'),armL:N_('g_arm_l'),armR:N_('g_arm_r'),foreL:N_('g_fore_l'),foreR:N_('g_fore_r'),
-    legL:N_('g_leg_l'),legR:N_('g_leg_r'),shinL:N_('g_shin_l'),shinR:N_('g_shin_r'),footL:N_('g_foot_l'),footR:N_('g_foot_r')};
+    legL:N_('g_leg_l'),legR:N_('g_leg_r'),shinL:N_('g_shin_l'),shinR:N_('g_shin_r'),footL:N_('g_foot_l'),footR:N_('g_foot_r')}; const cape=N_('g_cape'), htail=N_('g_hoodtail');
   if(!Object.values(parts).every(Boolean)){ load.textContent='Some of his parts are missing.'; return; }
   const hw=parts.legL.getWorldPosition(new THREE.Vector3()), hips=new THREE.Group(); hips.position.set(0,hw.y,0); m.add(hips); hips.updateMatrixWorld(true);
   hips.attach(parts.body); for(const k of ['head','armL','armR','apron','flap']) parts.body.attach(parts[k]);
+  for(const c of [cape,htail]) if(c) parts.body.attach(c);
   const eyeLight=new THREE.PointLight(0xff8a2a,0,2.5,2); eyeLight.position.set(0,0.12,0.25); parts.head.add(eyeLight);
-  G={...parts,root:m,hips,hipY:hips.position.y,legBase:parts.legL.position.y,eyeLight,rest:new Map()};
+  G={...parts,cape,htail,root:m,hips,hipY:hips.position.y,legBase:parts.legL.position.y,eyeLight,rest:new Map()};
   for(const k of ['head','apron','flap','armL','armR','foreL','foreR','legL','legR','shinL','shinR','footL','footR']) G.rest.set(parts[k],parts[k].quaternion.clone());
+  for(const c of [cape,htail]) if(c) G.rest.set(c,c.quaternion.clone());
   for(const mv_ of Object.values(MOVES)) if(mv_.keys) for(const k of mv_.keys) k.full=full(k[1]);
   pose(full({})); m.updateMatrixWorld(true);
   const fp=n=>{ const ab=new THREE.Box3().setFromObject(n,true), ac=ab.getCenter(new THREE.Vector3()); return n.worldToLocal(new THREE.Vector3(ac.x,ab.min.y+0.07,ac.z)); };
@@ -359,7 +374,7 @@ document.getElementById('stop').addEventListener('click',()=>play(null));
 window.cwRun=(n,t)=>{ speed=1; play(n); const d=1/60; for(let s=0;s<t;s+=d){ step(d); fxTick(d); } speed=0; }; // testing helper: run a move to time t, then freeze
 window.cwGo=()=>{ speed=1; };
 window.cwCam=(v,d,y)=>{ dist=d; target.set(0,y,1.6); look(v); };
-window.cwState=()=>({hand:hand.toArray().map(v=>+v.toFixed(2)),hook:vget(N-1,new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)),mid:vget(N>>1,new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)),L:+L.toFixed(2),n:links&&links.count,pitch:+PITCH.toFixed(3),nan:[...pos].some(isNaN)});
+window.cwState=()=>({cloth:[cloth.cape.x,cloth.cape.z,cloth.tail.x,cloth.tail.z].map(v=>+v.toFixed(3)),hand:hand.toArray().map(v=>+v.toFixed(2)),hook:vget(N-1,new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)),mid:vget(N>>1,new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)),L:+L.toFixed(2),n:links&&links.count,pitch:+PITCH.toFixed(3),nan:[...pos].some(isNaN)});
 document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>look(b.dataset.v)));
 const tog=(id,fn)=>{const b=document.getElementById(id); b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true'; b.setAttribute('aria-pressed',on); fn(on);});};
 tog('spin',on=>{ctl.autoRotate=on;});

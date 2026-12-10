@@ -2,7 +2,7 @@
 #
 #   blender --background --factory-startup --python tools/asset_forge/builds/chain_warden_hook.py -- [<preview dir>]
 #
-# Writes assets/models/monsters/chain_warden_link.glb (one chunky rusted round link, its middle at the origin; the game strings ~20 of them
+# Writes assets/models/monsters/chain_warden_link.glb (one chunky rusted long oval link, its middle at the origin; the game strings ~20 of them
 # from his right hand to the hook, every second one turned a quarter round, like chain() in dungeon_rootwood.py)
 # and assets/models/monsters/chain_warden_hook.glb (a rusted iron meat hook: an eye on top for the last link,
 # a thick shank, a curl and a sharp barbed point). The hook's origin is its eye's top (where the chain pulls).
@@ -56,9 +56,20 @@ def finish(name):
 	return out
 
 
-# ---------------------------------------------------------------- the link: a round ring, 7 cm across, 1.8 cm thick bar (middle at the origin)
+# ---------------------------------------------------------------- the link: a long oval (owner, Dec 10: "prolonged", not round),
+# 11 cm long, 7 cm across, 1.8 cm thick bar (middle at the origin). A round ring whose two halves are pulled apart along x,
+# so the sides run straight and the bar stays the same thickness all round.
+LINK_STRETCH = 0.02  # m each half moves out (warden_chain.gd SPACING = 0.11 - 2 * 0.018 = 0.074)
 kit.reset()
-link = kit.ring(0.026, 0.009, (0, 0, 0), kit.tex_mat("rust", "dark"), rot=(90, 0, 0), seg=14)
+link = kit.ring(0.026, 0.009, (0, 0, 0), kit.tex_mat("rust", "dark"), rot=(90, 0, 0), seg=16)
+for s_ in bpy.context.scene.objects:
+	s_.select_set(s_ == link)
+bpy.context.view_layer.objects.active = link
+bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+for v in link.data.vertices:
+	if abs(v.co.x) > 1e-5:
+		v.co.x += math.copysign(LINK_STRETCH, v.co.x)
+link.data.update()
 finish("chain_warden_link")
 
 # ---------------------------------------------------------------- the hook: eye, shank, curl, barbed point

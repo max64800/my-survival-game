@@ -571,17 +571,43 @@ def build_body():
 	                              patch((0.13, 1.29), 0.13, 0.11, face=lambda n: n.y > 0.4)))
 	L.append(capeo)
 	cb = bvh_of(capeo)
+	# a leather mantle over the shoulders, hanging on the cape and following its folds (same fold pattern, 4.5 cm out)
+	mz = (1.325, 1.28, 1.20)
+	mant = []
+	for z in mz:
+		j = max(k for k in range(len(cape) - 1) if cape[k][2] >= z)
+		t = (cape[j][2] - z) / (cape[j][2] - cape[j + 1][2])
+		mant.append((j, t, tuple(cape[j][q] + (cape[j + 1][q] - cape[j][q]) * t for q in range(5))))
+
+	def mant_r(i, th):
+		j, t, (cx, cy, z, rx, ry) = mant[i]
+		f = ((1 - t) * cape[j][3] * cape_r(j, th) + t * cape[j + 1][3] * cape_r(j + 1, th)) / rx
+		return f + 0.045 / ry
+
+	mhem = torn(409, 18, 0.03, 0.08)
+
+	def mant_z(i, th):  # dagged (scalloped) bottom edge, only ever upward (the cape widens below)
+		return (0.035 * abs(math.sin(9 * th + 0.5)) ** 0.6 + abs(mhem(th))) if i == len(mz) - 1 else 0.0
+	G.append(sk.stone("body_mantle", 409, (1.1, 0.75, 0.15), (0, 0.03, 1.27), cracks=0, chips=0.6, pal=sk.LEATHER,
+	                  build=shell([m[2] for m in mant], n=72, thick=0.02, rfun=mant_r, zfun=mant_z,
+	                              a0=lambda i: -math.pi / 2 + math.radians(45 + 3.5 * i),
+	                              a1=lambda i: 1.5 * math.pi - math.radians(45 + 3.5 * i)), bevel=0.5,
+	                  detail=combo(leather(409, 0.003),
+	                               seam(lambda co: abs(co.z - 1.245), lambda co: _ang(co, 0.03) * 0.5, w=0.007),
+	                               scratches(409, 10, (-0.5, 1.2), (0.5, 1.32), axes=(0, 2)),
+	                               patch((0.36, 1.26), 0.09, 0.06, face=lambda n: n.y > 0.3))))
 	# hood: an open sheet round the back and sides of the helm, peaked at the back; its bottom flares out over the
 	# cape with a torn edge; deep folds; a thick rolled rim round the face opening
 	hood = [(0, 0.045, 1.35, 0.45, 0.355), (0, 0.035, 1.39, 0.32, 0.28), (0, 0.03, 1.46, 0.235, 0.24),
 	        (0, 0.02, 1.54, 0.205, 0.225), (0, 0.015, 1.61, 0.185, 0.21), (0, 0.02, 1.685, 0.155, 0.185),
 	        (0, 0.06, 1.72, 0.09, 0.12), (0, 0.10, 1.745, 0.03, 0.045)]
 	OPEN = [math.radians(d) for d in (64, 60, 55, 50, 42, 30, 30, 30)]  # face opening half-angle per ring
-	AMP = (0.06, 0.045, 0.035, 0.03, 0.025, 0.015, 0.01, 0.01)
-	hood_hem = torn(405, 10, 0.03, 0.16)
+	AMP = (0.06, 0.05, 0.045, 0.035, 0.028, 0.016, 0.01, 0.01)
+	hood_hem = torn(405, 14, 0.035, 0.12)
 
 	def hood_r(i, th):
-		return 1.0 + AMP[i] * (0.7 * math.sin(5 * th + 0.3 * i) + 0.4 * math.sin(9 * th + 1.3))
+		return 1.0 + AMP[i] * (0.7 * math.sin(5 * th + 0.3 * i) + 0.4 * math.sin(9 * th + 1.3)
+		                       + 0.25 * math.sin(13 * th + 0.7 * i))
 
 	def hood_z(i, th):
 		return (hood_hem(th) + 0.012 * math.sin(7 * th)) if i == 0 else 0.0
@@ -591,7 +617,9 @@ def build_body():
 	                  build=shell(hood, n=40, thick=0.04, a0=a0, a1=a1, rfun=hood_r, zfun=hood_z), bevel=0.6, grain=1.5,
 	                  detail=combo(wool(405),
 	                               seam(lambda co: abs(co.x), lambda co: co.z, face=lambda n: n.y > 0.3, w=0.008),
-	                               seam(lambda co: abs(co.z - 1.40), lambda co: _ang(co, 0.035) * 0.33, w=0.007))))
+	                               seam(lambda co: abs(co.z - 1.40), lambda co: _ang(co, 0.035) * 0.33, w=0.007),
+	                               patch((0.10, 1.57), 0.08, 0.09, face=lambda n: n.y > 0.4),
+	                               patch((-0.14, 1.44), 0.07, 0.06, face=lambda n: n.y > 0.3))))
 
 	def hood_pt(i, a):
 		cx, cy, z, rx, ry = hood[i]
@@ -605,6 +633,14 @@ def build_body():
 	                  pal=sk.WOOL, build=loft([(P, r, r * 0.85) for P, r in zip(rim, rr)], n=10,
 	                                          rfun=lambda i, th: 1.0 + 0.12 * math.sin(3 * th + 1.7 * i)),
 	                  detail=wool(406, 0.003), bevel=0.5, grain=1.3))
+	# a long hood tail hanging down his back from the peak (its own swinging part, g_hoodtail)
+	tail = [((0, 0.12, 1.76), 0.045, 0.04), ((0, 0.235, 1.725), 0.043, 0.038), ((0, 0.29, 1.645), 0.04, 0.035),
+	        ((0, 0.315, 1.555), 0.036, 0.031), ((0, 0.34, 1.475), 0.032, 0.028), ((0, 0.385, 1.405), 0.028, 0.024),
+	        ((0, 0.43, 1.365), 0.02, 0.017), ((0, 0.452, 1.352), 0.009, 0.008)]
+	L.append(sk.stone("body_hoodtail", 408, (0.1, 0.45, 0.5), (0, 0.34, 1.5), cracks=0, chips=0.0, pal=sk.WOOL,
+	                  build=loft(tail, n=12, rfun=lambda i, th: 1.0 + 0.1 * math.sin(3 * th + i)), bevel=0.5, grain=1.4,
+	                  detail=combo(wool(408, 0.003), seam(lambda co: abs(co.x), lambda co: co.z,
+	                                                      face=lambda n: n.y > 0.5, w=0.006))))
 	# a dark neck under the helm (nothing hollow shows inside the hood)
 	L.append(sk.stone("body_neck", 407, (0.16, 0.16, 0.14), (0, 0.02, 1.40), cracks=0, chips=0.0, pal=sk.WOOL,
 	                  build=loft([((0, 0.02, 1.30), 0.10, 0.095), ((0, 0.02, 1.44), 0.085, 0.08),
@@ -1090,6 +1126,14 @@ def build(out, preview=None, sil=False):
 
 	with ck.part("body", (0, 0, 0)):
 		cloth, gear = build_body()
+	# the cape (+ its clasp) swings on its own hinge at the neck; the hood tail on its own at the peak
+	ck._parts["g_cape"] = Vector((0, 0.02, 1.47))
+	ck._parts["g_hoodtail"] = Vector((0, 0.13, 1.75))
+	for o in bpy.context.scene.objects:
+		if o.name.startswith(("body_cape", "body_clasp", "body_mantle")):
+			o["part"] = "g_cape"
+		elif o.name.startswith("body_hoodtail"):
+			o["part"] = "g_hoodtail"
 	with ck.part("g_head", (0, -0.01, 1.44)):
 		head = build_head()
 		eyes(eye_m)
