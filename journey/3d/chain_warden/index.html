@@ -235,7 +235,9 @@ function ropeStep(dt,conv){ if(!(dt>0)) return;
       if(conv&&pos[k+1]<FY+0.01){ pos[k+2]-=conv*h; prv[k+2]-=conv*h; }
       if(fling>0){ const ramp=Math.max(0,Math.min(1,(mt-0.7)/0.3)), u=i/(N-1), lag=0.35*u*swSide, ca=Math.cos(lag), sa=Math.sin(lag); // the far end trails a little behind the hand
         const dx=swDir.x*ca-swDir.z*sa, dz=swDir.x*sa+swDir.z*ca, r=i*seg, ty=FY+0.02+(Math.max(FY+0.05,tmp.y-0.35*u-0.1*u*u)-FY-0.02)*ramp; /* wind-up: dragged along the floor round to his side */
-        const kk=Math.min(1,fling*(1.6+5.4*ramp)*h); /* the wind-up only gathers it round to his side; the swing pulls it out */ pos[k]+=(tmp.x+dx*r-pos[k])*kk; pos[k+1]+=(ty-pos[k+1])*kk; pos[k+2]+=(tmp.z+dz*r-pos[k+2])*kk; } }
+        const kk=Math.min(1,fling*(1.6+5.4*ramp)*h); /* the wind-up only gathers it round to his side; the swing pulls it out */ const ex=(tmp.x+dx*r-pos[k])*kk, ey=(ty-pos[k+1])*kk, ez=(tmp.z+dz*r-pos[k+2])*kk, dmp=0.95; /* the pull moves its old spot too, so the pull adds no bounce: no back-and-forth wobble */
+        pos[k]+=ex; pos[k+1]+=ey; pos[k+2]+=ez; prv[k]+=ex*dmp; prv[k+1]+=ey*dmp; prv[k+2]+=ez*dmp;
+        const vd=1-0.1*fling; prv[k]=pos[k]-(pos[k]-prv[k])*vd; prv[k+1]=pos[k+1]-(pos[k+1]-prv[k+1])*vd; prv[k+2]=pos[k+2]-(pos[k+2]-prv[k+2])*vd; } }
     if(fly){ fly.t+=h; const k=Math.min(1,fly.t/fly.dur); tmp.lerpVectors(fly.a,fly.b,k); tmp.y+=4*0.55*k*(1-k); vset(N-1,tmp,true);
       if(k>=1) landHook(h); }
     for(let it=0;it<24;it++) for(let i=0;i<N-1;i++){ const a=i*3,b=a+3, want=i===N-2?HOOK_LEN:seg;
@@ -375,6 +377,9 @@ btns.forEach(b=>b.addEventListener('click',()=>play(b.dataset.m)));
 document.getElementById('stop').addEventListener('click',()=>play(null));
 window.cwRun=(n,t)=>{ speed=1; play(n); const d=1/60; for(let s=0;s<t;s+=d){ step(d); fxTick(d); } speed=0; }; // testing helper: run a move to time t, then freeze
 window.cwGo=()=>{ speed=1; };
+window.cwStep=(n,dt)=>{ speed=1; for(let i=0;i<(n||1);i++){ step(dt||1/60); fxTick(dt||1/60); } speed=0; }; // test helper: step frames one by one
+window.cwPts=()=>[...pos];
+window.cwSw=()=>[+mt.toFixed(2),+fling.toFixed(2),+Math.atan2(swDir.x,swDir.z).toFixed(2),+Math.atan2(hand.x-hipW.x,hand.z-hipW.z).toFixed(2)];
 window.cwCam=(v,d,y)=>{ dist=d; target.set(0,y,1.6); look(v); };
 window.cwG=()=>G; // (test helper: the model parts)
 window.cwState=()=>({cloth:[cloth.cape.x,cloth.cape.z,cloth.tail.x,cloth.tail.z,cloth.hood.x,cloth.hood.z].map(v=>+v.toFixed(3)),hand:hand.toArray().map(v=>+v.toFixed(2)),hook:vget(N-1,new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)),mid:vget(N>>1,new THREE.Vector3()).toArray().map(v=>+v.toFixed(2)),L:+L.toFixed(2),n:links&&links.count,pitch:+PITCH.toFixed(3),nan:[...pos].some(isNaN)});
