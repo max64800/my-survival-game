@@ -1298,3 +1298,24 @@ func test_an_exhausted_dwarf_hunches() -> void:
 	check_eq(rig.tired.amount, 0.0, "fresh again: standing straight")
 	await frames(1)
 	holder.free()
+
+
+## F1181 (polish check, Dec 7): dying plays its own fall (Death01, not the knock-back) and lies lifted off the floor
+## until he wakes; a parry with a weapon (no shield) plays a quick deflect on the upper body.
+func test_death_and_parry_have_their_own_moves() -> void:
+	Controls.setup()
+	var root := _room([])
+	var dwarf := _dwarf_in(root)
+	for i in 5:
+		await tree.physics_frame
+	var rig := dwarf.model.dwarf_rig
+	dwarf.model.react("die")
+	check_eq(rig._full_clip, DwarfRig.ANIMS.die, "dying plays the death fall")
+	check(rig.tree.has_animation(DwarfRig.ANIMS.die), "the death clip is loaded")
+	check(dwarf.model._down_left > 0.0, "kept off the floor while lying dead")
+	dwarf.model.react("wake")
+	check(dwarf.model._down_left <= 0.0, "waking ends the lift")
+	dwarf.fight.got_parry()
+	check_eq(rig._upper_clip, DwarfRig.ANIMS.parry, "a parry plays the deflect")
+	check(rig.tree.has_animation(DwarfRig.ANIMS.parry), "the deflect clip is loaded")
+	root.queue_free()

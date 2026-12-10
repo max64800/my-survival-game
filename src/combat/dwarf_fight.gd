@@ -40,7 +40,7 @@ const STUN_PER_BLOCK := 1.0  ## per point of damage your block stopped
 ## What a crossbow bolt can hit: rock, creatures, built pieces, dwarves, and chests/stations (owner, Nov 21, F585:
 ## "shooting the trapped chest does nothing": the bolt flew straight through chests, they weren't in this list).
 const BOLT_MASK := World.TERRAIN_LAYER | Monster.MONSTER_LAYER | PieceNode.PIECE_LAYER | Dwarf.BODY_LAYER | Storage.BOX_LAYER
-const DEATH_FALL := 0.9  ## s of the knock-back move before you wake at your bed (owner, chat 15)
+const DIE_TIME := 1.6  ## s of the death fall (F1181: Death01) before you wake at your bed
 var stun_meter := StunMeter.new(STUN_MAX, STUN_TIME)
 var reload_left := -1.0  ## crossbow: seconds of reloading left (-1 = not reloading)
 var reload_total := 1.0  ## crossbow: how long this reload takes in all (for the bar in the middle of the screen)
@@ -306,6 +306,8 @@ func knock_down() -> void:
 
 func got_parry() -> void:
 	_riposte_until = clock + Combat.RIPOSTE_TIME
+	if not has_shield():
+		dwarf.model.react("parry")  # F1181: the blade knocks the blow aside (was only a camera shake)
 	if has_shield() and _ps() and _ps().progress.has_star("shield", 100):
 		_ps().vitals.stamina = minf(_ps().vitals.max_stamina(), _ps().vitals.stamina + 20.0)  # Shield ★100: stamina back
 	# (F870: no parry words on screen: the spark star and the ringing blade show it, MonsterManager._parry_feel)

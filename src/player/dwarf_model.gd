@@ -351,7 +351,7 @@ func set_pose(blocking: bool, aiming: bool, shield: bool) -> void:
 		dwarf_rig.set_hold("aim" if aiming else (("shield" if shield else "block") if blocking else ""))
 
 
-## A short reaction: "hit", "knock", "stunned", "die", "block", "eat", "throw", "whirlwind".
+## A short reaction: "hit", "knock", "stunned", "die", "parry", "block", "eat", "throw", "whirlwind".
 ## duration: how long it plays (-1 = its usual time). The crossbow reload passes the real reload time.
 const WHIRL_TIME := 0.55
 const KNOCK_FADE_IN := 0.25  ## s the knock-back blends in (F1133)
@@ -377,15 +377,18 @@ func react(what: String, duration := -1.0) -> void:
 			_down_left = INF
 		"stunned":  # (owner, chat 15: UAL 2's Shield broken when you're stunned or your guard breaks)
 			dwarf_rig.play_full("stunned", duration if duration > 0.0 else 1.1)
-		"die":  # (owner, chat 15: the knock-back for dying, for now)
-			dwarf_rig.play_full("knock", DwarfFight.DEATH_FALL)
-			_down_left = 0.0  # (F1133: never left lifted from a stun, or he'd float after coming back)
+		"die":  # F1181: his own death fall (knees give, he crumples back), lying still after it; "wake" ends it
+			dwarf_rig.play_full("die", duration if duration > 0.0 else DwarfFight.DIE_TIME, KNOCK_FADE_IN, stun_hold)
+			_down_left = INF
+		"parry":  # F1181: a quick deflect with the weapon (the shield arm already shows its block)
+			dwarf_rig.play_upper("parry", 0.45)
 		"eat":
 			dwarf_rig.play_upper("eat", 1.2)
 		"throw":
 			dwarf_rig.play_upper("throw", 0.6)
 		"wake":
 			dwarf_rig.play_full("wake", 1.6)
+			_down_left = 0.0  # (F1133: never left lifted after a death or stun, or he'd float after coming back)
 		"get_up":  # after a knock-down (F234): the waking-up move, a bit quicker
 			dwarf_rig.play_full("wake", duration if duration > 0.0 else 1.1, 0.2)
 			_down_left = duration if duration > 0.0 else 1.1  # (kept off the floor until he's up)

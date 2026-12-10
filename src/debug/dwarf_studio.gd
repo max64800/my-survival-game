@@ -126,6 +126,24 @@ func _run() -> void:
 		await _sword_test()
 		quit()
 		return
+	if "deathparry" in OS.get_cmdline_user_args():  # F1181: the death fall and the parry deflect
+		_model.set_held("sword_stone")
+		await _wait(0.4)
+		_model.react("parry")
+		await _wait(0.2)
+		await _both("parry")
+		await _wait(0.6)
+		_model.react("die")
+		for c in root.get_children():  # (no floor here: lying, the studio floor hides him; the old knock-back fall too)
+			if c is MeshInstance3D: c.visible = false
+		var last := 0.0
+		for t in [0.5, 1.2, 2.2]:
+			await _wait(t - last)
+			last = t
+			_view(Vector3(1, 0.3, -0.6), 3.4, 0.4)
+			await _shot("die_%.1f" % t)
+		quit()
+		return
 	if "running" in OS.get_cmdline_user_args():
 		await _running_test()
 		quit()
@@ -206,7 +224,11 @@ func _run() -> void:
 
 ## Tuning aid: the dwarf sprinting with a pickaxe, photographed from the side 5 times (the tool must not go through his head).
 func _running_test() -> void:
-	_model.set_held("pickaxe_stone")
+	var item := "pickaxe_stone"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("item="):
+			item = arg.trim_prefix("item=")
+	_model.set_held(item)
 	_view(Vector3(1, 0.1, -0.15), 3.4, 0.7)
 	for k in 5:
 		for i in 9:
@@ -217,7 +239,7 @@ func _running_test() -> void:
 		var head := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head")).origin
 		var tip := (rig.right_hand.get_child(0) as Node3D).global_transform * Vector3(0, 0.55, 0)
 		print("tool tip ", tip, " head ", head, " apart %.2f m" % tip.distance_to(head))
-		await _shot("run_%d" % k)
+		await _shot("run_%s_%d" % [item, k])
 
 
 ## Tuning aid: every tool's move photographed from his right side at its strike moment, through the game's own calls

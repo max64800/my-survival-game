@@ -193,7 +193,7 @@ func get_up() -> void:
 
 
 ## Beaten. F1278 (owner, Dec 8: "a dying King's Guard should fall the same way the playable dwarf falls when he
-## dies"): the player's own death fall (the knock-back, DwarfFight.DEATH_FALL), and he stays lying there. (F1106's
+## dies"): the player's own death fall (F1181: Death01, DwarfFight.DIE_TIME), and he stays lying there. (F1106's
 ## loose DwarfRagdoll body is gone.) F1288 (owner, Dec 8: "dead King's Guards keep moving after they turn to stone"):
 ## once he lies still (STILL_AT) his whole body stops: no breathing, no cape or beard swing, no bones settling.
 ## Statue.from_guard then lets the stone creep over him slowly. fall_push is no longer used (kept for old callers).
@@ -210,7 +210,7 @@ func die() -> float:
 			return FALL_TIME
 		fell = true
 		dm.stun_hold = STUN_LIE
-		dm.react("stun_fall", DwarfFight.DEATH_FALL)
+		dm.react("die")  # F1181: the player's own death fall (Death01)
 		var body: Node = dm.get_parent() if dm.get_parent() is KingsGuard else dm
 		var held: WeakRef = weakref(body)
 		dm.get_tree().create_timer(STILL_AT).timeout.connect(func() -> void:
@@ -221,7 +221,7 @@ func die() -> float:
 
 
 const FALL_TIME := 3.0  ## s from his death until the stone starts creeping
-const STILL_AT := 1.6  ## s from his death until he lies still for good (the fall, then the floor lift settles)
+const STILL_AT := 2.0  ## s from his death until he lies still for good (the fall, then the floor lift settles)
 var fell := false  ## he fell with the player's death fall (not tipped over stiff)
 var ragdoll: DwarfRagdoll
 var fall_push := Vector3.ZERO

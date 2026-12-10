@@ -4468,9 +4468,9 @@ func _tick_vitals(ps: PlayerState, delta: float) -> void:
 	if v.is_dead():
 		if not ps.dying:
 			ps.dying = true
-			if ps.node is Dwarf:  # the knock-back first, then you wake at your bed (owner, chat 15)
+			if ps.node is Dwarf:  # the death fall first (F1181), then you wake at your bed (owner, chat 15)
 				(ps.node as Dwarf).model.react("die")
-				get_tree().create_timer(DwarfFight.DEATH_FALL).timeout.connect(ask_died)
+				get_tree().create_timer(DwarfFight.DIE_TIME).timeout.connect(ask_died)
 			else:
 				ask_died()
 		return

@@ -80,6 +80,8 @@ const ANIMS := {
 	great_chop = "g/Chop", great_spin = "g/Spin",
 	great_slice = "g/Slice", great_shove = "g/Stab", great_whirl = "g/Spinning",  # (the great maul, owner chat 17)
 	stunned = "b/Idle_Shield_Break",  # stunned / guard broken (owner, chat 15)
+	die = "Death01",  # F1181: his own death fall (was the knock-back)
+	parry = "b/Sword_Block",  # F1181: a quick deflect with the weapon when a parry lands
 	mace_1 = "o/UalMace1", mace_2 = "o/UalMace2", mace_3 = "o/UalMace3", mace_4 = "o/UalMace4",
 	ual_1 = "o/UalHit1", ual_2 = "o/UalHit2", ual_3 = "o/UalHit3", ual_heavy = "o/UalHeavyHit",
 }
