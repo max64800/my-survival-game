@@ -24470,3 +24470,15 @@ with a "Thin side" button and a notes box. Not in the game yet: the owner OKs it
 - Another chat changed `kd_kingdom_door.glb` meanwhile; left it alone (not this chat's).
 - Two Hald tests fail (`test_the_tomb_is_dark`: brick dungeons keep their light; `test_hald_comes_round_his_tomb_to_you`: a prop
   without `foot`). They fail the same way without this change and are already in earlier journal entries (other chats' brick-dungeon work).
+
+
+## 2026-12-10 — F738 background music closed
+
+**What we did**
+- Checked F738 against `src/music.gd`: calm/cave/fight/boss music already switches and blends, ruin horns and recipe chimes play,
+  and the Music slider at 0 silences the music bus (that is the music-off setting).
+- True drum layers would need music made in matching parts (stems); our free tracks are separate songs in different keys,
+  so stacking them would clash. Owner picked: close F738, next F736 medium armour (in a new chat).
+
+**Mistakes and hurdles**
+- None. The Dec 7 note said "left: boss/drum layers, a music-off setting", but the boss music and the slider were already in.
