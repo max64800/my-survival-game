@@ -27,7 +27,7 @@ func _shot(name: String) -> void:
 
 func _run() -> void:
 	var waited := 0.0
-	while not _main.is_ready_to_play() and waited < 90.0:
+	while not _main.is_ready_to_play() and waited < 300.0:
 		await _wait(0.25)
 		waited += 0.25
 	var auth: GameAuthority = _main.authority

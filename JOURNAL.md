@@ -24215,6 +24215,110 @@ Another chat asked if we were running Godot (F1297); answered no.
 - I wanted to look at it in the game engine, but the PC's memory was at 91%. The rule is no new game above 85%, so I
   skipped the picture. The owner sees it in their own play test.
 
+# UI v2 pictures made in ChatGPT (Mac, Dec 10)
+
+**What we did:** Owner picked all 4 UI ideas and asked Claude to make them in ChatGPT. Made in one ChatGPT chat with the
+workbench icon as the style picture, saved to `assets/concepts/ui/`: `ui_v2_bag_armour_stand.png` (leather bag with a
+buckled backpack flap, wooden armour stand with a chalk helmet outline, belt hotbar), `ui_v2_hud_belt_status.png`
+(slim belt hotbar + heart/rope/loaf/waterskin/lantern status), `ui_v2_chests.png` (crate, stone chest, copper chest,
+each its own inside), `ui_v2_crafting_bench.png` (pinned recipe cards, chalk ingredients, iron "Make" stamp).
+
+**Hurdles:** Chrome tools lost the tab once ("couldn't determine which page"), fixed by re-reading the tab list.
+Saving pictures: fetching the image right after it finished failed (the preview's address was already thrown away), and
+a canvas copy was blocked (security); fixed by waiting, then saving the newest `blob:` image only (an ad picture in the
+chat also matched the size filter). One 45 s wait timed out the page script; shorter waits after that.
+
+**Next:** owner reviews the 4 pictures; then turn the chosen look into real UI pieces.
+
+
+## Dec 10 (Mac): F1297 Iron King floats: probe run, then the full test run (F1177)
+
+**What we did:** ran the cindercheck robot's `kingonly` probe that the overnight chat had added. Made it look wider and ran it 3 more times.
+
+**What it found (F1297):** in the robot's fight in the throne hall, the Iron King stands on the floor.
+- The visible floor tiles (drawn as one big batch of copies, a "MultiMesh") have their top exactly at the invisible floor (0.00 m).
+- The carved rock under them sits 0.24 m lower, hidden under the tiles. That's fine.
+- His boots are 4 cm over the floor, and his foot bones are exactly 2× as high as the player's (he is 2× the player's size).
+- A side picture of his feet shows the boots resting on the tiles.
+So the guess "the bricks sit lower than the invisible floor" was wrong. Handed back: we need the owner's close-up screenshot of the moment he floats, and what he was doing.
+
+**Mistakes and hurdles:**
+- The first probe only looked for single floor meshes, but the hall floor is one MultiMesh, so it found nothing. Fixed: it now looks at every kind of visible object, plus the carved rock.
+- The "boots 0.04 m" number comes from the model's resting box (the box around it standing still), not its moving pose. Added the real foot bones to check it.
+- I used `_main.player`, which doesn't exist (the player is `_main.dwarf`). One wasted run.
+- Only odd thing seen: a pale grey patch under his skirt, between his legs, which could look like light under him. There was also one `material is null` error. Not fixed, since the owner hasn't confirmed it's the problem.
+
+**F1177 full test run:** ran `tools/run_tests.sh full=1` on the Mac. After 61 minutes it was still busy (working, not stuck), so I stopped it, as the owner chose, and handed it to the PC. No failures were printed before it stopped. Hurdle: the runner prints only failures and a summary at the end, so you can't see how far along it is. My "no new output in 5 min" watcher was useless and noisy, because silence is normal for this runner.
+
+
+## 2026-12-10: Menus restyled "clean and dark" (owner: old UI looked AI-sloppy)
+
+**What we did**
+- The owner saw the round-2 ChatGPT UI pictures and the first in-game try and said it looked even more like AI slop: "too much like a toy" and "the icons". They picked "Clean and dark".
+- `src/ui/ui_kit.gd` no longer uses the painted oak-and-gold kit pictures. Every piece (panels, slots, tabs, buttons, sliders, tooltips) is now drawn in code: flat dark slate, thin old-iron edges, and ember orange only for what's picked (slot, tab, Craft button). Because every menu gets its look from UiKit, the bag, gear, crafting, chests, build menus and HUD bars all changed at once.
+- Headings now use Alegreya Sans Bold instead of the fancy Cinzel capitals.
+- Hotbar number plates and the "E" (worn) badge are now small dark iron-edged squares instead of brass coins (`hud.gd`).
+- `tests/test_ui_kit.gd` now checks that every piece has a style and that the heading font is sharp (MSDF).
+
+**Mistakes and hurdles**
+- The first bagcheck screenshot still showed the old wooden look. I spent a while hunting a second copy of the style code. There wasn't one: that run had started before the file finished changing. A fresh run showed the new look. Lesson: check the screenshot's run started after the last edit before hunting.
+- One bagcheck run gave up because cave planning took 101 s on a busy Mac (`set_paused` on Nil at `bagcheck.gd:33`, an old robot timing limit). It worked on retry.
+
+**Left for later**
+- Icons: make them from the game's own 3D models, not ChatGPT drawings.
+- Some panels still hard-code small gold touches (pickup messages, the round food/drink buttons, vital dials).
+- `assets/ui/kit/` pictures and `tools/ui_kit/cut_ui_kit.py` are now unused.
+
+
+## 2026-12-10: Handmade touches on the dark menus, plus the first chest screenshot
+
+**What we did**
+- The owner said the clean dark menus were "too simple" and asked why I hadn't shown a chest. Both were fair. They had picked "clean and dark" *with* small handmade touches, and I had shipped it without any.
+- The owner picked "Dark + handmade touches". Now `UiKit._forged_panel()` draws one panel picture in code (once, then reused): soft slate grain, an uneven hand-forged iron rim, cut-off corners, a rivet in each corner, and a soft shadow just inside the rim.
+- Panel titles now stand on a thin iron line instead of a box.
+- In the chest window only "Take all" is orange; "Store same" is now a dark button.
+- `menucheck` (the robot that photographs the bag, workbench, chest and build menu) now waits up to 5 minutes for the world instead of 90 s. On a busy Mac the cave took over 100 s to plan and the robot gave up.
+
+**Mistakes and hurdles**
+- I skipped the handmade touches the owner had chosen, and showed no chest.
+- First try at the touches: the rim was 3 px and the rivets 2.6 px, too faint to see at game size. Round 2 doubled them (rim 5–7 px, rivets 4.5 px), and you can now see them.
+
+**Left for later**: icons made from the 3D models; gold bits left on the pickup messages, the food/drink buttons and the vital gauges.
+
+
+## 2026-12-10: Glowing runes around the menu panels
+
+**What we did**
+- The owner liked the handmade dark panels and asked for runes or dwarven calligraphy in the empty spaces, glowing and humming in and out like crystals.
+- `UiKit.panel()` now draws a ring of runes in the strip between a panel's iron rim and its contents (`_draw_runes`).
+  - The letters are our own made-up alphabet (`_rune_alphabet`, seeded): a straight stem with 1-3 straight chisel branches.
+  - They are crystal blue (`RUNE_GLOW`). Each letter glows on its own beat, so a slow wave of light runs round the panel.
+  - There's a gap every 13 letters, like words.
+- Panels with padding under 14 get no runes.
+
+**Mistakes and hurdles**
+- First try: after drawing, the panel asked for its next redraw with `queue_redraw.call_deferred()`. That call re-queued itself inside the same frame's flush. Godot ran out of message-queue memory and crashed 4 s into play. Fix: redraw once per frame through `get_tree().process_frame` (one-shot connect). A hidden panel doesn't draw, so the humming stops by itself.
+- Lesson: never ask for a redraw from inside `draw` with `call_deferred`.
+
+
+## Dec 10: Menus get worn forged iron and burning runes
+
+**What we did**
+- Built the look the owner OK'd in the online mockup (artifact) into the game:
+  - `src/ui/iron_style.gd` (new): a worn, rusty, hammered iron band drawn in code round every panel, slot, bar, tab and button. Panels also get rough corner plates with a square bolt, straps in the middle of each side, an engraved line and chips. Big slots get corner rivets. The health and stamina bars get an iron clamp at each end. The picked slot has a glowing ember line.
+  - `src/ui/rune_burner.gd` (new): now and then a big rune (a word, a bind of two letters, or a round seal) burns itself into an empty spot of a panel. It burns stroke by stroke, white-hot, cools to crystal blue, hums, then fades in smoke and leaves a scorch mark. The letters are our own made-up alphabet.
+  - The old ring of small runes round the panel edge is gone. The panel picture is now just slate grain, with the iron on top.
+  - The HUD bars use a new `bar` piece, and their gap grew from 4 to 10 px so the end clamps don't touch.
+- Tests: the style test was updated, and a new test checks that runes only burn into empty space.
+
+**Mistakes and hurdles**
+- In the mockup, the "broken-off" gaps in the frame looked like glitchy thin lines and covered text. The owner disliked them, so they were removed and only the wear and rust stayed.
+- The test's `add_child` failed because TestCase isn't a Node. Fixed with `tree.root.add_child`.
+- Godot couldn't guess a type for a value read from an untyped child (`var off :=`). Fixed by writing the type out.
+- Without the cut corners, the panel picture's corners would have peeked out past the iron, so they were kept.
+- The first in-game photo showed the health and stamina bar frames touching. Fixed with a bigger gap.
+- A first draft treated any long, thin slot as a bar. That would have put clamps on list rows too, so it became its own `bar` piece.
+
 
 # Chain Warden page: the full fight ends with a punch after the hook (F1315)
 

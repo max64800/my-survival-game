@@ -2,16 +2,47 @@ extends TestCase
 ## The "dwarf workshop" menus (owner F187): the kit pieces, and the fewer-clicks bag actions.
 
 
-func test_kit_pieces_load_and_stretch_without_smearing() -> void:
+func test_every_piece_has_a_style() -> void:
 	for piece in UiKit.MARGINS:
-		var s := UiKit.style(piece)
-		check(s.texture != null, "%s picture loads" % piece)
-		if s.texture == null:
-			continue
-		var m: Vector4 = UiKit.MARGINS[piece]
-		check(m.x + m.z < s.texture.get_width() and m.y + m.w <= s.texture.get_height(),
-			"%s: corners fit inside the picture (9-slice)" % piece)
+		check(UiKit.style(piece) != null, "%s has a style" % piece)
 	check(UiKit.style("panel", 22) == UiKit.style("panel", 22), "styles are shared, not remade")
+	var picked := UiKit.style("slot_selected") as IronStyle
+	check(picked != null and picked.ember and not (UiKit.style("slot") as IronStyle).ember,
+		"only the picked slot glows ember (Dec 10, clean and dark)")
+	check(UiKit.style("bar") is IronStyle and UiKit.style("button_gold") is IronStyle, "bars and buttons sit in iron rims (Dec 10)")
+	var panel := UiKit.style("panel") as IronStyle
+	var grain := panel.fill as StyleBoxTexture
+	check(grain != null and grain.texture == ((UiKit.style("panel", 16) as IronStyle).fill as StyleBoxTexture).texture,
+		"panels share one slate picture (drawn once)")
+	check(grain.texture.get_image().get_pixel(0, 0).a == 0.0, "the picture's corners are cut away under the iron corners")
+
+
+func test_runes_burn_only_into_empty_space() -> void:
+	var p := PanelContainer.new()
+	p.size = Vector2(500, 400)
+	tree.root.add_child(p)
+	var box := Control.new()  # a plain holder: doesn't count, only what's in it
+	p.add_child(box)
+	var b := Button.new()
+	b.position = Vector2(20, 20)
+	b.size = Vector2(460, 150)
+	box.add_child(b)
+	box.position = Vector2.ZERO
+	var burner := RuneBurner.new()
+	p.add_child(burner, false, Node.INTERNAL_MODE_FRONT)
+	check(p.get_child_count() == 1, "the burner hides from get_children(), so UiKit.clear() and child lookups don't see it")
+	var taken := Rect2(20, 20, 460, 150).grow(RuneBurner.CLEAR)
+	var found := 0
+	for _i in 30:
+		var r := burner.try_spawn(p)
+		if r.is_empty():
+			continue
+		found += 1
+		var bx: Rect2 = r.box
+		check(not bx.intersects(taken) and Rect2(Vector2.ZERO, p.size).grow(-RuneBurner.EDGE).encloses(bx), "rune at %s keeps off the button and the frame" % bx)
+		check((r.strokes as Array).size() > 3 and r.total > 0.0, "a rune has strokes to burn")
+	check(found > 10, "the empty lower part fits runes (%d of 30)" % found)
+	p.queue_free()
 
 
 func test_right_click_splits_a_stack_in_half() -> void:
@@ -60,12 +91,10 @@ func test_blueprint_preview_builds_the_pieces() -> void:
 	pv.queue_free()
 
 
-## F1136: the title font is the fixed Bold file (overlaps joined), drawn sharp (MSDF), not the variable Cinzel at 700
-## (that one left little specks around K, U, R on the loading screen).
+## Dec 10: titles use the plain Alegreya Sans Bold (not the fancy Cinzel), drawn sharp (MSDF).
 func test_heading_font_is_the_clean_bold_file() -> void:
 	var f := UiKit.heading_font()
-	check(f is FontFile, "a plain font file, not a weight setting on the variable font")
+	check(f is FontFile, "a plain font file")
 	if f is FontFile:
-		check_eq(f.resource_path, UiKit.HEADING_FONT, "the clean Bold file")
+		check_eq(f.resource_path, UiKit.HEADING_FONT, "the Bold file")
 		check((f as FontFile).multichannel_signed_distance_field, "drawn sharp at any size (F832)")
-		check((f as FontFile).get_supported_variation_list().is_empty(), "no weight slider left in it (fixed Bold)")
