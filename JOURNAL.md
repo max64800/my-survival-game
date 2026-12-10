@@ -24179,3 +24179,15 @@ Another chat asked if we were running Godot (F1297); answered no.
 - First try: the dwarf timed his jump from the warden's arm direction. At the turnaround between the two swings the arm moves very fast, so he jumped too early, landed, and got hit (chain 18 cm too high). Fix: he watches the actual bit of chain that is as far out as he is, and works out when it will reach him.
 - Second try: both jumps were a bit late (the chain caught his feet by up to 30 cm). Starting the jump 0.32 s ahead instead of 0.2 s fixed it: the chain now passes 33 cm and 10 cm under his feet.
 - Sending several browser checks at once again got "no verdict" from the auto-mode check. Sending them one at a time worked.
+
+
+# Chain Warden page: the full fight, punch → 1-2 → hook, with no rests (F1315)
+
+**What we did**
+- The owner felt a long wait after the punch before he attacked. In the fight move, the punch now ends with his fist half back, and that pose flows straight into the swing wind-up. The first swing hits 1.2 s sooner than before.
+- After the 1-2 he goes straight on (no return to standing) into the hook throw. He hooks the dwarf where it is, about 3 m away, and drags it in to his feet.
+- The button is now called "Punch, 1-2, hook (full fight)".
+
+**Mistakes and hurdles**
+- The hook-drag code always pulled the dwarf from one fixed spot (4.2 m out), so it would have snapped the dwarf there first. Now it pulls from wherever the dwarf actually stands.
+- The "no verdict" from the auto-mode check happened again when a file edit and a browser check went in one step. Sending them one at a time fixed it.
