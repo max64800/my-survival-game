@@ -275,5 +275,5 @@ func use_info() -> Dictionary:
 	var auth := GameAuthority.instance
 	if auth and String(auth.world_state.get("kingdom_door", "")) == "open":
 		return {}
-	var verb := "E to open with the King's Key" if auth and auth.world_state.get("kings_key", false) else "E to touch"
+	var verb := "E to open with the King's Key" if auth and (auth.world_state.get("kings_key", false) or auth.world_state.get("king_key_dropped", false)) else "E to touch"
 	return {kind = "kingdom_door", name = "The Kingdom Door · " + verb, kingdom_door = true}

@@ -12,6 +12,8 @@ func _setup() -> void:
 	player = Node3D.new()
 	tree.root.add_child(player)
 	auth.add_player(1, player)
+	auth.drops_root = Node3D.new()  # (F1319: the King's Key falls as a drop)
+	auth.add_child(auth.drops_root)
 
 
 func _teardown() -> void:
@@ -77,11 +79,20 @@ func test_the_key_opens_the_door() -> void:
 	_setup()
 	auth.request_touch_kingdom_door(1)
 	check(not auth.kingdom_door_open(), "no key: the door stays shut")
-	auth.king_freed()
-	check(bool(auth.world_state.get("kings_key", false)), "the king dropped the key")
+	auth.king_freed(Vector3(3, 1, 3))
+	check(bool(auth.world_state.get("king_key_dropped", false)), "the king dropped the key")
+	var keys := auth._drops.values().filter(func(d): return d.item_id == Quest.KEY_ITEM)
+	check_eq(keys.size(), 1, "one King's Key lies on the floor (F1319)")
 	check_eq(Quest.step_id(auth.world_state), "walk_home", "quest: open the door")
+	auth.king_freed(Vector3(3, 1, 3))
+	check_eq(auth._drops.values().filter(func(d): return d.item_id == Quest.KEY_ITEM).size(), 1, "only one key, ever")
+	auth.request_touch_kingdom_door(1)
+	check(not auth.kingdom_door_open(), "the key on the floor doesn't open it: someone must carry it")
+	var ps = auth.get_player(1)
+	ps.inventory.add(Quest.KEY_ITEM, 1)
 	check(not auth.request_touch_kingdom_door(1), "the touch opens it (no quest card)")
 	check(auth.kingdom_door_open(), "the key opened the door")
+	check_eq(ps.inventory.count_of(Quest.KEY_ITEM), 0, "the key stays in the door")
 	check_eq(Quest.step_id(auth.world_state), "done", "zone 1's quest is done")
 	_teardown()
 

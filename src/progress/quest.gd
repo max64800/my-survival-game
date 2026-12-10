@@ -63,6 +63,7 @@ const PAGE_ITEM := "kings_page_"  ## + page id: the page waiting in the recipe s
 const LAST_PAGE := "last"
 const SEAL_PIECES := 3
 const SEAL_ITEM := "kings_seal"
+const KEY_ITEM := "kings_key"  ## F1319: the Iron King drops it; it opens the Kingdom Door
 const KING_HOME := "cinderhold_foundry"
 
 

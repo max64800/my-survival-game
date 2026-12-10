@@ -4234,10 +4234,16 @@ func request_touch_kingdom_door(peer_id: int) -> bool:
 	if not Quest.started(world_state):
 		quest_start()
 		return true
-	if world_state.get("kings_key", false):  # F1131: the Iron King dropped the group his key
+	var ps := get_player(peer_id)
+	if ps.inventory.count_of(Quest.KEY_ITEM) > 0:  # F1319: whoever carries the King's Key opens it for everyone
+		ps.inventory.remove(Quest.KEY_ITEM, 1)
 		open_kingdom_door()
 		return false
-	tell(peer_id, "The Kingdom Door is sealed. Only the King's Key opens it.")
+	if world_state.get("kings_key", false):  # an older world: the key was given without an item
+		open_kingdom_door()
+		return false
+	tell(peer_id, "The Kingdom Door is sealed. Only the King's Key opens it." if not world_state.get("king_key_dropped", false)
+		else "The Kingdom Door is sealed. Bring the King's Key: the Iron King dropped it.")
 	return false
 
 
@@ -4251,12 +4257,13 @@ func open_kingdom_door() -> void:
 	_ev_state.rpc(world_state)
 
 
-## Host (F1131): the Iron King fell, so the group has the King's Key. Once per world. (Owner, Dec 11: zone 1 ends
-## here, key then door; no calm ghost, no throne.)
-func king_freed() -> void:
-	if not is_host() or world_state.get("kings_key", false):
+## Host (F1131, F1319): the Iron King fell; the King's Key falls where he died, glowing, for anyone to pick up.
+## Once per world. (Owner, Dec 11: zone 1 ends here, key then door; no calm ghost, no throne.)
+func king_freed(pos: Vector3) -> void:
+	if not is_host() or world_state.get("kings_key", false) or world_state.get("king_key_dropped", false):
 		return
-	world_state.kings_key = true
+	world_state.king_key_dropped = true
+	spawn_drop(Quest.KEY_ITEM, 1, pos)  # (drops never vanish, so the key can't be lost by leaving it)
 	quest_reach("walk_home")  # (the big card "Open the Kingdom Door"; sends the state)
 	_ev_state.rpc(world_state)  # (quest_reach sends only if the step was new)
 
