@@ -1811,7 +1811,7 @@ func _hall_fits(plan: Dictionary) -> bool:
 # has the round way through) back to the hall; the hall's floor is level with the door's landing (less the 0.2 m the
 # door's models sink); the sealed stairs down stand in a pocket cut into its far wall (KingdomDoor puts the models in).
 const GH_Y := 1.0  ## the floor above the start hall's (half a block above a block line, like the start hall's)
-const GH_ENTRY := Vector3(6.0, -7.0, -1.9)  ## half width, from z, to z (the end hides inside the door's 2.3 m wall)
+const GH_ENTRY := Vector3(6.0, -7.0, -0.3)  ## half width, from z, to z (the end hides inside the door's 15.6 m wide, 2.3 m thick wall)
 const GH_ENTRY_H := 8.5
 const GH_W := 13.0  ## half its width
 const GH_START := -6.0
@@ -2440,6 +2440,7 @@ func _place_rooms_v20(rng: RandomNumberGenerator, cx: float) -> void:
 		bigs.append("ruin")
 	bigs.insert(3, "great_hall")  # (not the last one placed, so it never gets the squeezed leftovers)
 	dungeon_keep.clear()
+	start_keep.clear()
 	# The dungeons that are built (DungeonMap.MAPS[1..]): their caves come first, each with its block of rock kept.
 	var live: Array[int] = []
 	for k in range(1, V20_DUNGEON_CAVES + 1):
@@ -2471,6 +2472,9 @@ func _place_rooms_v20(rng: RandomNumberGenerator, cx: float) -> void:
 					if not _keep_rock_for(rm, 0, cx):
 						continue  # (Mossgate Hold's rock behind it must fit)
 					_start_away = (dungeon_keep[0].lo + dungeon_keep[0].hi) * 0.5  # (the start room is dug the other way)
+					if made_layout >= START_STRIP and not _keep_start_strip(rm, cx):
+						dungeon_keep.pop_back()
+						continue  # (the start hall and the Great Hall must fit on the far side)
 					rooms.append(rm)
 					_place_live_halls(rng, live, cx, span)
 					# Layout 28 (F1177): then the 5 dungeons switched on there, biggest first, each with only a small
@@ -2585,7 +2589,7 @@ func _keep_rock_for(rm: Dictionary, k: int, cx: float) -> bool:
 			if o != rm and _box_hits_room(lo, hi, o.center, o.radii + Vector3.ONE * 10.0):
 				ok = false
 				break
-		for o in dungeon_keep:
+		for o in dungeon_keep + start_keep:
 			if ok and lo.x < o.hi.x and hi.x > o.lo.x and lo.z < o.hi.z and hi.z > o.lo.z:
 				ok = false
 		if not ok:
@@ -2601,6 +2605,36 @@ var r0_v20 := 0  ## the first room _place_rooms_v20 made (the start cavern)
 
 ## Layout 20: blocks of rock kept whole for the built dungeons ({lo, hi}); no cave, and as few tunnels as can be, in them.
 var dungeon_keep: Array[Dictionary] = []
+var start_keep: Array[Dictionary] = []  ## (layout 29) {lo, hi}: rock kept for the start hall and the Great Hall
+const START_STRIP := 29  ## from this layout on, the first cavern keeps that rock (F1131: since layout 28 the
+## dungeons placed after it crowded round it and no start hall fitted, so new worlds had no Kingdom Door)
+
+
+## Keep a strip of rock on the far side of the first cavern (away from Mossgate's rock) for the start hall, its
+## tunnel and the Great Hall behind it (_plan_hall tries that side first). False if it hits a room, a kept rock or
+## the world's edge.
+func _keep_start_strip(rm: Dictionary, cx: float) -> bool:
+	var c: Vector3 = rm.center
+	var r: Vector3 = rm.radii
+	var d := (c - _start_away) * Vector3(1, 0, 1)
+	d = d.normalized() if d.length() > 0.01 else Vector3.FORWARD
+	var reach := 1.0 / sqrt(pow(d.x / r.x, 2) + pow(d.z / r.z, 2))  # (as _plan_hall measures it)
+	var half := _half_at_cx(cx)
+	var boxes: Array[Dictionary] = []
+	for t in [10.0, 28.0, 46.0, 64.0, 82.0]:  # (the hall's tunnel 12-25 m, the hall 24 m, the Great Hall 39 m, margins)
+		var p: Vector3 = c + d * (reach + t)
+		var lo := Vector3(p.x - 19.0, c.y - r.y - 10.0, p.z - 19.0)
+		var hi := Vector3(p.x + 19.0, c.y + r.y + 25.0, p.z + 19.0)
+		if lo.x < cx - half + 4.0 or hi.x > cx + half - 4.0 or lo.z < -half + 4.0 or hi.z > half - 4.0 or lo.y < Y_MIN + 2.0:
+			return false
+		for o in rooms:
+			if _box_hits_room(lo, hi, o.center, o.radii + Vector3.ONE * 6.0):
+				return false
+		if _box_hits_keep(lo, hi):
+			return false
+		boxes.append({lo = lo, hi = hi})
+	start_keep = boxes
+	return true
 
 
 static func _box_hits_room(lo: Vector3, hi: Vector3, c: Vector3, r: Vector3) -> bool:
@@ -2617,7 +2651,7 @@ func _box_hits_keep(lo: Vector3, hi: Vector3) -> bool:
 
 ## Is a new room at c (radii r) clear of every block of rock kept for a dungeon?
 func _clear_of_keep(c: Vector3, r: Vector3) -> bool:
-	for o in dungeon_keep:
+	for o in dungeon_keep + start_keep:
 		if _box_hits_room(o.lo, o.hi, c, r + Vector3.ONE * 10.0):
 			return false
 	return true
@@ -2674,6 +2708,11 @@ func _crosses_keep(a: Vector3, b: Vector3, ia := -1, ib := -1) -> bool:
 		for k in 21:
 			var p := a.lerp(b, k / 20.0)
 			if p.x > o.lo.x - 12.0 and p.x < o.hi.x + 12.0 and p.z > o.lo.z - 12.0 and p.z < o.hi.z + 12.0:
+				return true
+	for o in start_keep:  # (layout 29: no tunnel through the start hall's rock; 6 m to spare, it starts near the cavern)
+		for k in 21:
+			var p: Vector3 = a.lerp(b, k / 20.0)
+			if p.x > o.lo.x - 6.0 and p.x < o.hi.x + 6.0 and p.z > o.lo.z - 6.0 and p.z < o.hi.z + 6.0:
 				return true
 	return false
 
