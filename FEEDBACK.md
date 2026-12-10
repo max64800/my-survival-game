@@ -373,7 +373,6 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 
 
 **Claude noticed, waiting for your OK** (not fixed until you say so):
-- [ ] **Tomb of Hald: 4 spiders start right at (or on) a stone ceiling** (Claude, Dec 8, with F1212): at 25/57, 16.6/54.6, 27.4/19.4 and 11.4/17.4 they start within 10 cm of the ceiling slab, one on top of it, so they may end up above the tomb like the Quiet Graves spider. Lower them? 🛠 in progress (tomb spiders chat, Dec 10; owner said yes)
 - [ ] **The game can crash hard during a dungeon fight** (found Nov 22, PC, running the full test list in the background): one test (`test_killing_the_pack_opens_the_loot_door`) made the game itself crash (not just fail), inside the dungeon-building code (`dungeon_build.gd`). Not touched by my F701/F702 work. Look into it?
 - [ ] **Armor: the legs slot.** The game still has Leather Trousers (and copper/shell greaves), but the armor plan says 3 pieces (helmet, chest, boots). On the new body the trousers still show the old simple shapes. Remove the legs items, or make hand-built trousers for every set?
 - [ ] **Hide helmet: a few dark smudges** on the side of the cap in Claude's photos. Clean them up?

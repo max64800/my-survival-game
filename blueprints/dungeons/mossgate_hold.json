@@ -23908,7 +23908,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 51.0,
-3.6,
+3.2,
 45.0
 ],
 "yaw":0.0,
@@ -23919,7 +23919,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 59.0,
-3.6,
+3.2,
 45.0
 ],
 "yaw":90.0,
@@ -23930,7 +23930,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 59.0,
-3.6,
+3.2,
 36.0
 ],
 "yaw":180.0,
@@ -23985,7 +23985,7 @@
 "model":"creatures/cave_bat_mossy.glb",
 "pos":[
 8.6,
-3.6,
+3.2,
 41.0
 ],
 "yaw":200.0,

@@ -430,14 +430,15 @@ creature("hald_shade", 50.4, 46.6, 0.0, floor=D)
 # Cave Spiders (owner, Nov 25: "add lots of tiny spiders like in the 1st dungeon, but more"): 16 (Mossgate has 7),
 # most up in the corners near the ceiling (they drop on you, like Mossgate's Guard Room), a few on the floor.
 # Not in Hald's fight, the Shield-Brother's chapel, the pit, the chasm or the tripwire tunnel.
+# Dec 10 (F1212 for Hald): the 4 that sat in or 0.1 m under a ceiling start 0.8 m under it now (they drop down).
 SPIDERS = [  # (x, z, floor, height over the floor)
-	(25.0, 57.0, 0.0, 2.9), (34.8, 59.0, 0.0, 0.25),          # 2 Candle Hall
-	(16.6, 54.6, 0.0, 3.9), (23.4, 61.4, 0.0, 3.9),           # 3 Offering Room
+	(25.0, 57.0, 0.0, 2.2), (34.8, 59.0, 0.0, 0.25),          # 2 Candle Hall
+	(16.6, 54.6, 0.0, 3.2), (23.4, 61.4, 0.0, 3.9),           # 3 Offering Room
 	(18.6, 43.0, 0.0, 3.4),                                   # 5 Statue Corridor
 	(14.6, 41.4, 0.0, 5.0), (27.4, 30.6, 0.0, 5.0), (20.0, 40.0, 0.0, 0.25),  # 6 Wardens' Hall
 	(30.6, 39.4, 0.0, 3.9),                                   # 7 Ossuary
-	(14.6, 8.6, D, 6.0), (27.4, 19.4, D, 6.0),                # 11 Hall of Names
-	(11.4, 17.4, D, 3.9),                                     # 12 Embalmers' Room
+	(14.6, 8.6, D, 6.0), (27.4, 19.4, D, 5.2),                # 11 Hall of Names
+	(11.4, 17.4, D, 3.2),                                     # 12 Embalmers' Room
 	(45.4, 23.0, D, 3.4), (42.6, 13.0, D, 0.25),              # 15 Shield Hall
 	(55.4, 12.6, D, 3.9), (49.0, 19.4, D, 0.25),              # 19 Grave Goods
 ]

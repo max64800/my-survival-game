@@ -250,7 +250,7 @@ for x, z in [(44.0, 39.4), (45.6, 40.6), (47.2, 39.6), (48.4, 40.8)]:
 # (Nov 22, decor catalogue: the weapon stand, spear rack, table and stools made way for the guards' own pieces, section 5)
 prop("decor/furn_whetstone.glb", 58.6, 0.25, 44.4, 200.0)
 for i, (x, z) in enumerate([(51.0, 45.0), (59.0, 45.0), (59.0, 36.0), (52.5, 38.0)]):
-	creature("cave_spider", x, 3.6 if i < 3 else 0.25, z, i * 90.0)
+	creature("cave_spider", x, 3.2 if i < 3 else 0.25, z, i * 90.0)
 chest("chest_small", 58.0, 37.4, 270.0, "Random chest")
 
 # 4 Store Room: shelves, barrels, sacks, crates; a snail.
@@ -277,7 +277,7 @@ for x, z in [(13.0, 36.6), (13.0, 40.0), (13.0, 43.4), (7.6, 36.6)]:
 prop("decor/furn_vase_tall.glb", 16.8, 0.25, 35.2, 0.0)
 prop("decor/furn_vase_wide.glb", 7.2, 0.25, 39.0, 0.0)
 creature("cave_bat", 10.0, 3.4, 39.0, 30.0)
-creature("cave_bat", 8.6, 3.6, 41.0, 200.0)
+creature("cave_bat", 8.6, 3.2, 41.0, 200.0)
 chest("chest_small", 8.5, 36.4, 0.0, "Random chest")
 chest("chest_small", 9.0, 43.0, 90.0, "Buried chest (under the loose stone)", True, "buried")
 
