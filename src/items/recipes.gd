@@ -62,6 +62,11 @@ const LIST := {
 	"tunic_leather": {station = "armoury_bench", inputs = {leather = 20, rope = 1}, output = "tunic_leather", count = 1, unlock = ["leather"]},
 	"trousers_leather": {station = "armoury_bench", inputs = {leather = 20, rope = 1}, output = "trousers_leather", count = 1, unlock = ["leather"]},
 	"boots_leather": {station = "armoury_bench", inputs = {leather = 20, fiber = 2}, output = "boots_leather", count = 1, unlock = ["leather"]},
+	# Studded set (F736, owner Dec 10): medium armour, known once you have a copper ingot.
+	"cap_studded": {station = "armoury_bench", inputs = {leather = 15, copper_ingot = 6}, output = "cap_studded", count = 1, unlock = ["copper_ingot"]},
+	"jerkin_studded": {station = "armoury_bench", inputs = {leather = 15, copper_ingot = 10}, output = "jerkin_studded", count = 1, unlock = ["copper_ingot"]},
+	"leggings_studded": {station = "armoury_bench", inputs = {leather = 15, copper_ingot = 8}, output = "leggings_studded", count = 1, unlock = ["copper_ingot"]},
+	"boots_studded": {station = "armoury_bench", inputs = {leather = 15, copper_ingot = 6}, output = "boots_studded", count = 1, unlock = ["copper_ingot"]},
 	"satchel": {station = "workbench", inputs = {leather = 4, rope = 2}, output = "satchel", count = 1, unlock = ["leather"]},
 	# --- kiln (F32): wood → coal. Also runs by itself from a chest within 5 m (AutoSmelt).
 	"coal": {station = "kiln", inputs = {rootwood = 2}, output = "coal", count = 1, seconds = 20, unlock = []},

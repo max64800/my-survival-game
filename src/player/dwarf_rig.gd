@@ -1457,6 +1457,7 @@ const ARMOR := {
 	"hide": [Color(0.42, 0.28, 0.17), "leather"],
 	"leather": [Color(0.48, 0.32, 0.2), "leather"],
 	"shell": [Color(0.55, 0.5, 0.44), "stone"],
+	"studded": [Color(0.55, 0.36, 0.22), "leather"],
 	"copper": [Color(0.78, 0.47, 0.25), "metal"],
 	"bronze": [Color(0.66, 0.5, 0.24), "metal"],
 	"husk": [Color(0.44, 0.4, 0.27), "fungus"],
@@ -1471,6 +1472,8 @@ const ARMOR := {
 ## The game's leather items use the look "leather": that is the Hide set (docs/design/armor.md).
 const ARMOR_FILES := {
 	"hide": "res://assets/characters/dwarf/armor_hide.glb", "leather": "res://assets/characters/dwarf/armor_hide.glb",
+	# shortcut: F736 studded wears the Hide set until its own plate-method model (copper_plate_armor.py) is built
+	"studded": "res://assets/characters/dwarf/armor_hide.glb",
 	"copper": "res://assets/characters/dwarf/armor_copper.glb",  # (F914: the Hide set's shapes with copper plates)
 	"bronze": "res://assets/characters/dwarf/armor_bronze.glb",  # (F914 bronze, Nov 27: same recipe, bronze colours)
 	"ironking": "res://assets/characters/dwarf/armor_bronze.glb",  # (F981: only a fallback; his plate file has his legs + boots)

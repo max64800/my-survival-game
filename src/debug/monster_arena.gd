@@ -41,6 +41,7 @@ const SHIELDS := [["No shield", ""], ["Wooden", "shield_stone"], ["Shell", "shie
 	["Bronze", "shield_bronze"], ["Silver", "shield_silver"]]
 const ARMOURS := [["No armour", {}],
 	["Leather", {head = "cap_leather", chest = "tunic_leather", legs = "trousers_leather", feet = "boots_leather"}],
+	["Studded", {head = "cap_studded", chest = "jerkin_studded", legs = "leggings_studded", feet = "boots_studded"}],
 	["Shell", {head = "helm_shell", chest = "plate_shell", legs = "greaves_shell", feet = "boots_shell"}],
 	["Copper", {head = "helm_copper", chest = "mail_copper", legs = "greaves_copper", feet = "boots_copper"}],
 	["Bronze", {head = "helm_bronze", chest = "mail_bronze", legs = "greaves_bronze", feet = "boots_bronze"}]]
