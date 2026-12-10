@@ -152,6 +152,9 @@ func test_the_gear_fan_throws_three() -> void:
 
 func test_jump_the_rolling_gear() -> void:
 	await _setup()
+	# The stand-in dwarf never falls, and the spawn point floats ~0.7 m up here: a floating dwarf counts as jumping (F1316).
+	var g := player.global_position
+	player.global_position = world.maker.find_floor(g.x, g.z, g.y + 1.0)
 	var m := _boss("gearmaster", 6.0, true)
 	check(m != null, "the Gearmaster stands 6 m away")
 	if m == null:
