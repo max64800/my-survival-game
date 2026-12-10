@@ -1,0 +1,61 @@
+## 2026-12-10 — Chain Warden rebuild, rounds 2 and 3 (F1315)
+
+**What we did**
+- **Round 2 (the chain on the 3D page):** three chain bugs fixed.
+  - *Link-count shrink bug:* the chain lost links every time it was rebuilt, so it got shorter and shorter.
+  - *Divide-by-zero break:* when two chain points landed in exactly the same spot, the maths divided by zero and the chain went to pieces.
+  - *Flat fling:* the swing threw the chain out flat like a board instead of letting it whip and sag.
+- **Owner's verdict on round 2:** "a lot better, but needs a ton more detail, ~10x." The middle of the body looked like plain slabs.
+- **Round 3 ("10x detail pass"):** rewrote most of `tools/asset_forge/builds/monster_chain_warden.py`, from about 40 to 124 pieces.
+  - **New helper tools:**
+    - stitched seams (a sunk groove with little raised stitches)
+    - sewn-on patches
+    - punched holes
+    - knife scratches
+    - torn hems (V-shaped bites along the edge)
+    - real buckles (a frame, a centre bar and a prong)
+    - bendy leather panels
+  - **Rays to place things:** gear is now placed by shooting a ray at the part it sits on, so it always lands on the surface and never inside it.
+  - **Hood:** folds, a back seam, a torn bottom flaring over the cape, and a thick rolled rim round the face.
+  - **Cape:** deep folds, a torn and stitched hem, a patch, and an iron chain clasp.
+  - **Chest:**
+    - a stitched centre strip with studs
+    - two buckled straps with punched tails
+    - riveted iron belly plates
+    - an iron ring with an open shackle hanging from it
+  - **Belt and hips:**
+    - a riveted belt with a real buckle and a tail
+    - riveted leather flaps over the hips
+    - a pouch
+    - a key ring with 5 toothed keys on a leather loop
+    - a padlock with a keyhole on a ring
+  - **Apron and back flap:** stitched borders, torn bottoms, scratches, a patch, studs and a riveted cross strap.
+  - **Arms:** 3 riveted iron plates layered like roof tiles on each upper arm, flared gauntlet cuffs, and studs on the knuckles.
+  - **Legs:**
+    - linen wraps under the knee
+    - iron knee guards with side wings
+    - boots with two buckled straps
+    - a torn fold-down cuff
+    - a thick sole with hobnails
+    - a riveted toe cap and an instep strap
+  - **Helm:** a riveted chin band, a crest band over the top, rivet rows and hammered joins.
+- `stone_kit.py`: `strap()` and `surface_strap()` can now be leather (a `pal` choice) and carry carved detail.
+
+**Mistakes and hurdles**
+- **Blender path:** `blender` isn't on the PATH on the PC, so the first build failed right away. Fixed by using the full path to `blender.exe`.
+- **Claude's ordering slip:** a helper used the torso position `TORSO_Y` as a default value before the script had set it. The build crashed at the start.
+- **Apron buried in the skirt:** the apron was hidden inside the skirt in render 1. Its distance from the body was a fixed number, but the skirt flares out. Fixed with a new `skirt_ry(z)`: the apron now always hangs 4.5 cm outside the skirt.
+  - The apron's thickness also pointed into the body. Flipped it.
+- **Cape hid the chest:** the new chest gear was covered. Opened the cape's front wider.
+- **Arm plates like fins:** the iron arm plates stuck out like fins. Made them smaller.
+- **Shimmers:** 40+ spots where two surfaces sat in the same place. Most were rivets, buckles and keys touching what they sit on.
+  - Lesson: squashed rivets have flat little top faces. On a *curved* surface those line up with a slanted face next door and flicker. On a flat test plate they passed, which is how I found it.
+  - Fix: rounder, taller rivets, sunk by 20% of their size.
+  - Other fixes:
+    - keys hung at 5 different depths
+    - buckles made wider than their straps
+    - strap tails pushed into their straps
+    - hood flared out over the cape
+    - hip flaps moved in so the gloves don't touch them
+    - cape made a little wider over the shoulders
+- **Claude's edit slip:** an edit script stopped at its first check because that line had already been changed. The build still ran on the old file and wasted 9 minutes. Fixed by making the build start only if the edit worked.

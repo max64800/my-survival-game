@@ -81,7 +81,18 @@ STONE = dict(id=0, lo=c3(66, 40, 30), hi=c3(140, 92, 66), speck=c3(172, 138, 112
              edge=c3(186, 146, 112), edge_amt=0.5, glow_seams=True)
 IRON = dict(id=1, lo=c3(52, 36, 30), hi=c3(104, 70, 52), rust=c3(150, 74, 36), speck=c3(170, 120, 90),
             chip=c3(150, 110, 84), edge=c3(196, 160, 128), edge_amt=0.85, rough=0.55)
-PALS = (STONE, IRON)
+# F1315 (Chain Warden jailer): cloth and leather, painted the same way (no glow, soft edges)
+QUILT = dict(id=2, lo=c3(78, 26, 20), hi=c3(150, 58, 40), speck=c3(170, 92, 66), chip=c3(120, 60, 44),
+             edge=c3(186, 104, 78), edge_amt=0.35, rough=0.95, no_glow=True, specks=0.25)
+WOOL = dict(id=3, lo=c3(26, 20, 18), hi=c3(66, 52, 44), speck=c3(84, 68, 56), chip=c3(64, 50, 42),
+            edge=c3(98, 80, 66), edge_amt=0.3, rough=0.97, no_glow=True, specks=0.25)
+LEATHER = dict(id=4, lo=c3(52, 30, 18), hi=c3(126, 78, 44), speck=c3(150, 104, 66), chip=c3(160, 116, 80),
+               edge=c3(176, 128, 86), edge_amt=0.55, rough=0.7, rust=c3(84, 46, 24), no_glow=True, specks=0.25)
+LINEN = dict(id=5, lo=c3(98, 78, 56), hi=c3(190, 162, 122), speck=c3(150, 120, 90), chip=c3(170, 140, 104),
+             edge=c3(214, 190, 150), edge_amt=0.3, rough=0.95, no_glow=True, specks=0.25)
+TROUSER = dict(id=6, lo=c3(36, 26, 22), hi=c3(96, 70, 54), speck=c3(116, 90, 70), chip=c3(90, 70, 54),
+               edge=c3(124, 98, 78), edge_amt=0.3, rough=0.95, no_glow=True, specks=0.25)
+PALS = (STONE, IRON, QUILT, WOOL, LEATHER, LINEN, TROUSER)
 L_DIR = np.array([-0.35, -0.55, 0.76], dtype=np.float32)
 L_DIR /= np.linalg.norm(L_DIR)
 
@@ -142,10 +153,13 @@ def shell_cut(bm, env):
 
 
 def stone(name, seed, size, loc, cracks=1, chips=1.0, pal=None, build=None, dents=0, rot=(0, 0, 0),
-          round_=0.0, env=None):
+          round_=0.0, env=None, detail=None, bevel=1.0, grain=1.0):
 	"""A carved stone. size/loc in metres (x, y, z); rot in degrees (XYZ) about its centre.
 	round_: 0 = blocky chisel cuts, 1 = pillow-like. env: shared rounded shell (see shell_cut).
-	build(rnd) -> bmesh: a ready shape instead of the carved box (iron pieces). Returns the low-poly object."""
+	build(rnd) -> bmesh: a ready shape instead of the carved box (iron pieces). Returns the low-poly object.
+	detail(co, normal) -> (push_m, line 0..1): F1315 cloth patterns carved into the high copy (quilting, weave,
+	wrinkles); line darkens like a crack (seams, stitches). bevel scales the high copy's edge round-off,
+	grain the all-over surface noise."""
 	pal = pal or STONE
 	rnd = random.Random(seed)
 	C = Vector(loc)
@@ -204,7 +218,7 @@ def stone(name, seed, size, loc, cracks=1, chips=1.0, pal=None, build=None, dent
 
 	# ---- 2. high detail
 	sharp = [e for e in carved.edges if e.calc_face_angle(0) > math.radians(25)]
-	bmesh.ops.bevel(carved, geom=sharp, offset=0.032 * scale * (1.0 + 0.8 * round_) * (0.4 if build else 1.0),
+	bmesh.ops.bevel(carved, geom=sharp, offset=0.032 * scale * (1.0 + 0.8 * round_) * (0.4 if build else 1.0) * bevel,
 	                segments=5, profile=0.55, affect='EDGES', clamp_overlap=True)
 	hi0 = link("hi0", carved)
 	rm = hi0.modifiers.new("rm", 'REMESH')
@@ -240,7 +254,7 @@ def stone(name, seed, size, loc, cracks=1, chips=1.0, pal=None, build=None, dent
 	thr = sorted(conv0)[int(N * 0.95)]
 	edge_vs = [v for v in verts if conv0[v.index] > thr]
 	chipm = [0.0] * N
-	for _ in range(int(16 * chips * min(scale, 1.0) * (1.0 - 0.6 * round_) + 1)):  # chip scoops: flat facets bitten out of edges
+	for _ in range(int(16 * chips * min(scale, 1.0) * (1.0 - 0.6 * round_) + (1 if chips > 0 else 0))):  # chip scoops: flat facets bitten out of edges
 		v0 = rnd.choice(edge_vs)
 		P, nP = v0.co.copy(), v0.normal.copy()
 		r = rnd.uniform(0.02, 0.05) * min(scale, 1.0)
@@ -321,8 +335,12 @@ def stone(name, seed, size, loc, cracks=1, chips=1.0, pal=None, build=None, dent
 	off = Vector((seed * 3.1, seed * 1.7, seed * 2.3))
 	for v in verts:
 		p = v.co + off
-		disp = noise.noise(p * 3.0) * 0.004 + noise.noise(p * 13.0) * 0.0012
+		disp = (noise.noise(p * 3.0) * 0.004 + noise.noise(p * 13.0) * 0.0012) * grain
 		disp -= crack[v.index] * 0.014
+		if detail is not None:
+			push, line = detail(v.co, v.normal)
+			disp += push
+			crack[v.index] = max(crack[v.index], line)
 		v.co += v.normal * disp
 	hb.normal_update()
 	conv = convexity()
@@ -342,7 +360,7 @@ def stone(name, seed, size, loc, cracks=1, chips=1.0, pal=None, build=None, dent
 		sd = sstep(0.38, 0.62, noise.noise(p * 75.0))
 		sl = sstep(0.42, 0.66, noise.noise(p * 60.0 + Vector((3, 7, 1))))
 		v[lc] = (sd, sl, chipm[v.index], 1.0)
-		v[ld] = (pal["id"] / 4.0 + 0.1, 1.0, 0.0, 1.0)  # R = palette, G = 'baked here' (coverage)
+		v[ld] = (pal["id"] / 10.0 + 0.05, 1.0, 0.0, 1.0)  # R = palette, G = 'baked here' (coverage)
 	high = link(name + "_high", hb)
 	high.data.materials.append(_h["mat"])
 	for p in high.data.polygons:
@@ -428,7 +446,8 @@ def ring_band(name, seed, objs, z, h, c2, nseg=24, thick=0.04, rivet_r=0.034):
 	return stone(name, seed, (0.5, 0.45, h), (c2.x, c2.y, z), cracks=0, chips=0.35, pal=IRON, build=build, dents=70)
 
 
-def strap(name, seed, pts, nors, width, thick=0.035, rivet_every=2, rivet_r=0.026, closed=False):
+def strap(name, seed, pts, nors, width, thick=0.035, rivet_every=2, rivet_r=0.026, closed=False, pal=None,
+          detail=None):
 	"""A flat iron strap along a path lying on a surface (pts + outward normals), rivets down the middle."""
 	def build(rnd):
 		bm = bmesh.new()
@@ -459,11 +478,12 @@ def strap(name, seed, pts, nors, width, thick=0.035, rivet_every=2, rivet_r=0.02
 		return bm
 
 	c = sum(pts, Vector()) / len(pts)
-	return stone(name, seed, (0.3, 0.3, 0.13), tuple(c), cracks=0, chips=0.3, pal=IRON, build=build, dents=50)
+	return stone(name, seed, (0.3, 0.3, 0.13), tuple(c), cracks=0, chips=0.3, pal=pal or IRON, build=build,
+	             dents=50 if pal in (None, IRON) else 0, detail=detail)
 
 
 def surface_strap(name, seed, pts, nors, width, bvh, thick=0.04, lift=0.01, cols=6, rivet_every=2, rivet_r=0.03,
-                  mid_rivets=False):
+                  mid_rivets=False, pal=None, detail=None):
 	"""An iron strap that hugs a curved surface across its width too (bent over a round shoulder, not a flat plate).
 	pts/nors: the path's middle line on the surface; bvh: the surface it lies on."""
 	def build(rnd):
@@ -509,7 +529,8 @@ def surface_strap(name, seed, pts, nors, width, bvh, thick=0.04, lift=0.01, cols
 		return bm
 
 	c = sum(pts, Vector()) / len(pts)
-	return stone(name, seed, (0.3, 0.3, 0.13), tuple(c), cracks=0, chips=0.3, pal=IRON, build=build, dents=50)
+	return stone(name, seed, (0.3, 0.3, 0.13), tuple(c), cracks=0, chips=0.3, pal=pal or IRON, build=build,
+	             dents=50 if pal in (None, IRON) else 0, detail=detail)
 
 
 def _torus(bm, C, axis, up, major, minor, seg=8, mseg=4):
@@ -610,8 +631,9 @@ def _paint(sel, pal, A, B, M, NO, seam):
 		col = col + (pal['rust'] - col) * (0.75 * rb)[..., None]
 	col = col * (0.80 + 0.40 * light[..., None] + 0.12 * top[..., None])
 	col = col * (0.60 + 0.40 * np.clip(ao, 0, 1))[..., None]
-	col = col * (1.0 - 0.28 * spd)[..., None]
-	col = col + (pal['speck'] - col) * (0.30 * spl)[..., None]
+	sa = pal.get('specks', 1.0)  # F1315: cloth has far fewer stone specks
+	col = col * (1.0 - 0.28 * sa * spd)[..., None]
+	col = col + (pal['speck'] - col) * (0.30 * sa * spl)[..., None]
 	col = col + (pal['chip'] - col) * (0.45 * chp)[..., None]
 	cv = convx[sel]
 	edge = _ss(np.percentile(cv, 72), np.percentile(cv, 97), convx)
@@ -624,6 +646,8 @@ def _paint(sel, pal, A, B, M, NO, seam):
 	g = _ss(0.40, 0.85, crk)
 	if pal.get("glow_seams"):  # embers glow out of the cracks and the deepest joins, in patches
 		g = np.maximum(_ss(0.22, 0.70, crk), 1.0 * _ss(0.78, 1.0, seam) * _ss(0.50, 0.68, n1))
+	if pal.get("no_glow"):
+		g = g * 0.0
 	glow = g[..., None] * c3(255, 120, 30)
 	return np.clip(col, 0, 1), glow
 
@@ -732,7 +756,7 @@ def bake_group(tag, lows, res=2048):
 
 	A, B, M, D, NO = arr(imgs["_ma"]), arr(imgs["_mb"]), arr(imgs["_mc"]), arr(imgs["_md"]), arr(imgs["_nobj"]) * 2 - 1
 	cov = D[..., 1] > 0.5
-	pid = np.round((D[..., 0] - 0.1) * 4.0).astype(int)
+	pid = np.round((D[..., 0] - 0.05) * 10.0).astype(int)
 	col = np.zeros((res, res, 3), np.float32)
 	glow = np.zeros((res, res, 3), np.float32)
 	rough = np.full((res, res), 0.85, np.float32)
