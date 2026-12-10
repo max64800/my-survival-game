@@ -23767,3 +23767,26 @@ looks abandoned: the full test run and the owner's new-world play test are still
   so it's a studio-only problem. The `deathparry` pictures now hide the floor (with the floor hidden, the pose looks right).
 - I started an automatic head-skew test for F280. My first version measured the wrong numbers, and I couldn't confirm it
   before wrapping up, so I dropped it.
+
+
+## Dec 10 (overnight, Mac, worker D batch 2): F1209 running carry, F765 off-screen hit arrows
+
+**What we did**
+- **F1209** (running with a hammer or pickaxe, the head sat in his hair): `DwarfRig.SHOULDER_DIR` moved from
+  (0.2, 0.5, 1.0) to (0.55, 0.32, 1.0): the handle now rests further back and out over his shoulder. The studio's
+  `running` robot also photographs him from behind, since a side view hid the problem. `test_dwarf_fist` passes.
+- **F765** (off-screen hit arrows): new `src/ui/hit_arrows.gd` (HitArrows, on the HUD). When a creature within 18 m
+  is winding up (`Monster._flash`) and you can't see it, a throbbing arrow at the screen edge points at it: gold if
+  you can parry it, red if only a shield works (`Monster.tell_red`, set in `show_tell`, the same rule as the red outline).
+  The "mark above an enemy" half already existed (F518's parry star). Test: `test_off_screen_hit_arrows_point_the_right_way`
+  in `tests/test_hud_combat.gd`. Photo robot: `-- stuncheck arrows`.
+
+**Mistakes and hurdles**
+- The first F1209 "built Dec 8" note in FEEDBACK was really about F1210, so F1209 had never been built. Checked before taking it.
+- "warhammer" is not a studio item id (no tool showed); used `build_hammer`.
+- The first test run in a fresh worktree spent ~10 min on a full import while the Mac was loaded (load 86 → 15). Waited it out rather than start a second Godot.
+- `sleep` waits are blocked in this setup; used background until-loops instead.
+- Arrow photo 1: the "Digging out the cave" cover was still up (slow start). Fix: the robot lifts it (`hud.set_loading(false)`).
+- Arrow photo 2: the arrow for a creature right behind you was drawn under the hotbar. Fix: `z_index = 20`, and arrows
+  pointing down stop 220 px above the bottom (`HitArrows.BOTTOM`), clear of the hotbar and bars. Also made them bigger (34 px).
+- Removed overnight B's stray 🛠 left on F1182.
