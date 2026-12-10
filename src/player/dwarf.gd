@@ -1230,9 +1230,12 @@ var _shove := Vector3.ZERO
 const SHOVE_FADE := 18.0
 
 
-func shove(push: Vector3) -> void:
+## hop (m/s up, F1315: the Chain Warden's punch): a small hop off the floor as you fly back.
+func shove(push: Vector3, hop := 0.0) -> void:
 	_shove = Vector3(push.x, 0.0, push.z)
 	_shake = maxf(_shake, 0.6)
+	if hop > 0.0 and is_on_floor():
+		velocity.y = maxf(velocity.y, hop)
 
 
 ## Pulled along every step (the Chain Warden's hook, F1305): like a shove, without the camera shake.

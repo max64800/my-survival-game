@@ -1340,6 +1340,12 @@ func _ev_tell(uid: int, target: int, tell: float, dmg: float, reach: float, crus
 		else:
 			get_tree().create_timer(tell, false, true).timeout.connect(throw_bolt.bind(uid, target, bolt, hit))
 		return
+	if m and dmg > 0.0 and attack_named(m, attack_name).get("chain_combo", false):
+		# The Chain Warden's 1-2 (F1315): no hit at the wind-up's end. His chain sweeps low round him; it hits our
+		# dwarf (anyone near, not only his target) when it really passes him with his feet low (_chain_check).
+		_incoming.append({uid = uid, at = _clock + tell, chain_from = _clock, damage = dmg, reach = 0.0, crushing = crushing,
+			kd = kd, name = attack_name, buildup = buildup, charge = false, shield_stops = shield_stops, knock = knock})
+		return
 	var splash := float(attack_named(m, attack_name).get("splash", 0.0)) if m else 0.0
 	if splash > 0.0:  # the Smeltwarden's Ladle Splash (F984): the blow below, then burning puddles where it lands
 		get_tree().create_timer(maxf(0.01, tell), false, true).timeout.connect(ladle_splash.bind(uid, attack_name, target))
@@ -1523,7 +1529,20 @@ func _judge_incoming() -> void:
 	var still: Array[Dictionary] = []
 	for hit in _incoming:
 		var touched := false
-		if hit.has("sweep_from"):  # a spin: it lands when the weapon really passes through you (F683/F685)
+		if hit.has("chain_from"):  # the Chain Warden's 1-2 (F1315): it lands when his chain passes your feet
+			var c := _chain_check(hit, me.node)
+			if c == "gone":
+				continue
+			if _clock < float(hit.at):
+				still.append(hit)  # (the other swing may still come round)
+			if c == "wait":
+				continue
+			if c == "jumped":
+				Sfx.play("swing_light", me.node.global_position + Vector3.UP * 0.3, -2.0, 0.6)
+				defended.emit({result = "dodge", damage = 0.0, stun = 0.0, name = hit.name})
+				continue
+			touched = true
+		elif hit.has("sweep_from"):  # a spin: it lands when the weapon really passes through you (F683/F685)
 			if _clock < float(hit.sweep_from):
 				still.append(hit)
 				continue
@@ -1539,7 +1558,7 @@ func _judge_incoming() -> void:
 		var m: Monster = monsters.get(hit.uid)
 		var dwarf := me.node
 		var result := {result = "miss", damage = 0.0, stun = 0.0}
-		var near := touched if hit.has("sweep_from") else (m != null and _in_reach(m, dwarf, hit.reach))
+		var near := touched if (hit.has("sweep_from") or hit.has("chain_from")) else (m != null and _in_reach(m, dwarf, hit.reach))
 		if near and m and attack_named(m, String(hit.name)).get("duck", false) and dwarf.has_method("crouched") and dwarf.crouched():
 			near = false  # F1305: ducked under the Chain Warden's sweep
 			Sfx.play("swing_light", dwarf.global_position + Vector3.UP * 1.2, -2.0, 0.7)
@@ -1585,7 +1604,11 @@ func _judge_incoming() -> void:
 				if result.result == "hit" and not hit.get("charge", false) and m and result.damage > 0.0 and dwarf.has_method("shove"):
 					var away := (dwarf.global_position - m.global_position) * Vector3(1, 0, 1)
 					if away.length() > 0.01:
-						dwarf.shove(away.normalized() * hit.get("knock", 1.5))  # push away from attacker; charges use charge_shove below
+						var hop := float(attack_named(m, String(hit.name)).get("hop", 0.0))  # (F1315: the Warden's punch lifts you a little)
+						if hop > 0.0:
+							dwarf.shove(away.normalized() * hit.get("knock", 1.5), hop)
+						else:
+							dwarf.shove(away.normalized() * hit.get("knock", 1.5))  # push away from attacker; charges use charge_shove below
 				if dwarf.get("fight") != null and result.result in ["hit", "block"]:  # your stun meter (owner, chat 15)
 					dwarf.fight.take_stun(result.damage * DwarfFight.STUN_PER_HIT if result.result == "hit" else float(hit.damage) * DwarfFight.STUN_PER_BLOCK)
 				if result.result == "hit" and result.damage > 0.0:
@@ -1700,7 +1723,9 @@ const HOOK_REACH := 9.0  ## m his chain reaches (a throw's hook_reach)
 const HOOK_GRACE := 0.5  ## s after the hook's flight the host still waits for a dwarf's "it hooked me"
 const HOOK_DRAG := 1.6  ## s at most you are dragged (owner: "about 2 s"; a roll breaks free sooner)
 const HOOK_PULL := 5.5  ## m/s it pulls you (a little faster than you walk: you can lean against it, not beat it)
-const HOOK_STOP := 1.7  ## m from him the pull stops (in front of him, not inside him)
+const HOOK_STOP := 1.1  ## m from him the pull stops: right up to his fist (F1315; was 1.7)
+const DRAG_PUNCH := "Shove Punch"  ## F1315: what he does as the drag ends (he lets go and punches you away)
+const DRAG_PUNCH_NEAR := 3.0  ## m: the punch only if you are still this close (a roll that broke free gets away)
 const HOOK_REST := 1.0  ## s he still waits after the drag before he may attack (no sure hit after a drag)
 const STUMBLE_TIME := 1.8  ## s he stumbles after a miss: the punish window
 const OFF_BALANCE_DAMAGE := 1.4  ## your hits on him while he stumbles
@@ -1852,6 +1877,27 @@ func request_hook(uid: int, peer: int) -> void:
 	m._attack = {}
 	m._timer = HOOK_DRAG + HOOK_REST
 	_ev_hook_drag.rpc(uid, peer, HOOK_DRAG)
+	# F1315: as you reach his fist he lets go and punches you away (the host's guess of when you get there).
+	var who := player_node(peer)
+	var far := ((who.global_position - m.global_position) * Vector3(1, 0, 1)).length()
+	var arrive := clampf((far - HOOK_STOP) / HOOK_PULL, 0.2, HOOK_DRAG)
+	get_tree().create_timer(arrive + 0.1, false, true).timeout.connect(after_drag.bind(uid, peer, n))
+
+
+## Host, as a hooked dwarf reaches the Warden (F1315): he lets go and punches him straight back out (the Shove Punch,
+## on its own: no 1-2 after it). Not if he fell or was stunned meanwhile, or the dwarf rolled free and got away.
+func after_drag(uid: int, peer: int, n: int) -> void:
+	var m: Monster = monsters.get(uid)
+	var who := player_node(peer)
+	if m == null or who == null or not m.is_alive() or m.stun.is_stunned() or int(m.get_meta("hook_caught", 0)) != n:
+		return
+	if m.state != Monster.State.RECOVER or (m.rig != null and m.rig.knocked_down):
+		return
+	if ((who.global_position - m.global_position) * Vector3(1, 0, 1)).length() > DRAG_PUNCH_NEAR:
+		return
+	m.target_peer = peer
+	m._then = []
+	m.start_named(DRAG_PUNCH, self, true)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1890,6 +1936,50 @@ func _drag_step() -> void:
 		return
 	if dwarf.has_method("drag"):
 		dwarf.drag(to.normalized() * HOOK_PULL)
+
+
+## The Chain Warden's 1-2 (F1315, owner Dec 10: "dodgeable by jumping"): his chain sweeps low (knee height at its
+## end), so a dwarf in the air when it passes takes no hit. Each computer checks its own dwarf against the chain's own
+## path (WardenChain.combo_angle, the same path its copy of the chain is drawn along), once per swing:
+## "wait" (not yet), "hit", "jumped" (it passed under his feet) or "gone" (over, or he was stopped).
+const CHAIN_JUMP := 0.5  ## m: feet higher than this over the floor when the chain passes = jumped it
+const CHAIN_PAD := 0.5  ## m past the chain's end that still counts (the hook and the dwarf's own width)
+const CHAIN_NEAR := 0.3  ## m: closer than this to his middle, the chain passes round you
+
+
+func _chain_check(hit: Dictionary, dwarf: Node3D) -> String:
+	var m: Monster = monsters.get(hit.uid)
+	var t := _clock - float(hit.chain_from)
+	if m == null or not m.is_alive() or m.stun.is_stunned() or (m.rig != null and m.rig.knocked_down) or t > WardenChain.COMBO_END + 0.05:
+		return "gone"
+	var a := WardenChain.combo_angle(t)
+	var before := float(hit.get("chain_ang", a))
+	hit.chain_ang = a
+	var flat := (dwarf.global_position - m.global_position) * Vector3(1, 0, 1)
+	if is_equal_approx(a, before) or flat.length() < CHAIN_NEAR or flat.length() > WardenChain.combo_reach(t) + CHAIN_PAD:
+		return "wait"
+	var fwd := -m.model.global_basis.z * Vector3(1, 0, 1) if m.model else Vector3.FORWARD
+	var b := fwd.normalized().signed_angle_to(flat, Vector3.UP)  # (+ = his left, like the chain's angle)
+	var passed := false
+	for k: float in [b, b + TAU, b - TAU]:
+		passed = passed or (k - before) * (k - a) <= 0.0
+	var swing := "swung_1" if t < WardenChain.COMBO_TURN else "swung_2"
+	if not passed or hit.has(swing):
+		return "wait"
+	hit[swing] = true
+	return "jumped" if feet_up(dwarf) > CHAIN_JUMP else "hit"
+
+
+## How high our dwarf's feet are over the floor under him (m; 0 standing).
+func feet_up(dwarf: Node3D) -> float:
+	if not dwarf.is_inside_tree():
+		return 0.0
+	var from := dwarf.global_position + Vector3.UP * 0.6  # (from his knees: a ray starting inside the floor finds nothing)
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 3.6, World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
+	var got := dwarf.get_world_3d().direct_space_state.intersect_ray(q)
+	if got.is_empty():  # (no floor in reach: over a drop, or the floor isn't built here yet)
+		return 0.0 if not (dwarf is CharacterBody3D) or (dwarf as CharacterBody3D).is_on_floor() else 3.0
+	return maxf(0.0, dwarf.global_position.y - (got.position as Vector3).y)
 
 
 ## Host: a throw's time is up. Nobody was hooked: he stumbles forward off balance (everyone sees it).

@@ -1,6 +1,7 @@
 extends TestCase
-## The Chain Warden (F1305, owner Dec 8): an undead forge overseer with a hook on a chain. Two wide whip sweeps you can
-## duck under, and a Hook Throw: hooked, he drags you in (host-approved, a moment only); missed, he stumbles off
+## The Chain Warden (F1305, owner Dec 8): an undead forge overseer with a hook on a chain. F1315 (owner Dec 10): his
+## fight from his 3D page: a left-hand Shove Punch, straight into his low Chain 1-2 (jump it), straight into the Hook
+## Throw: hooked, he drags you right up to his fist (host-approved) and punches you away again; missed, he stumbles off
 ## balance and your hits there count more. Real cave and referee, like test_rune_bolt.
 
 var world: World
@@ -91,21 +92,36 @@ func _attack(n: String) -> Dictionary:
 	return {}
 
 
-func test_his_three_attacks_each_have_a_way_out() -> void:
-	var sw := _attack("Chain Sweep")
-	var back := _attack("Chain Backsweep")
+func test_his_fight_is_one_string_with_a_way_out_of_each_move() -> void:
+	var punch := _attack("Shove Punch")
+	var combo := _attack("Chain 1-2")
 	var hook := _attack("Hook Throw")
-	check(not sw.is_empty() and not back.is_empty() and not hook.is_empty(), "two sweeps and a hook throw")
-	if sw.is_empty() or back.is_empty() or hook.is_empty():
+	check(not punch.is_empty() and not combo.is_empty() and not hook.is_empty(), "a punch, a 1-2 and a hook throw")
+	if punch.is_empty() or combo.is_empty() or hook.is_empty():
 		return
-	check(sw.anim == "cw_sweep_r" and back.anim == "cw_sweep_l", "one sweeps right to left, the other left to right")
-	check(sw.get("duck", false) and back.get("duck", false), "both sweeps can be ducked")
-	check(not String(sw.anim).contains("Spin"), "judged by reach (his chain has no weapon box)")
-	for a: Dictionary in [sw, back, hook]:
-		check(float(a.tell) >= 1.0, "%s: a clear wind-up (%.2f s)" % [a.name, a.tell])
+	check(punch.get("then", []) == ["Chain 1-2", "Hook Throw"], "the punch goes straight into the 1-2, then the hook")
+	check(float(punch.reach) <= 2.2 and float(punch.damage) <= 8.0, "a close punch, little damage")
+	var shove := float(punch.knock) * float(punch.knock) / (2.0 * 18.0)  # (Dwarf.SHOVE_FADE)
+	check(shove > 1.8 and shove < 2.7, "a big shove, ~2.2 m (%.2f m)" % shove)
+	check(float(punch.get("hop", 0.0)) > 0.0, "with a small hop")
+	check(combo.get("chain_combo", false), "the 1-2 is judged by the chain's path (jump it)")
+	check(absf(float(combo.tell) - WardenChain.COMBO_END) < 0.01, "the 1-2 lasts until its follow-through is done")
+	check(WardenChain.COMBO_STRIKES == [1.0, 2.0], "strikes at 1.0 s and 2.0 s")
 	check(hook.get("bolt_look", "") == "hook" and float(hook.get("bolt", 0.0)) > 0.0, "the hook flies (a bolt)")
-	check(float(hook.min_reach) >= 3.0, "he throws only from afar (%.1f m)" % hook.min_reach)
+	check(float(hook.min_reach) >= 3.0, "on its own he throws only from afar (%.1f m)" % hook.min_reach)
 	check(float(hook.get("hook_reach", 0.0)) <= 10.0, "only as far as his chain goes")
+
+
+func test_the_chain_path_sweeps_low_round_behind_him() -> void:
+	check(absf(WardenChain.combo_angle(1.0)) < 0.01, "strike 1: straight in front of him")
+	check(absf(WardenChain.combo_angle(2.0)) < 0.01, "strike 2: straight in front of him")
+	check(WardenChain.combo_angle(0.75) < -1.5, "wound up out to his right")
+	check(rad_to_deg(WardenChain.combo_angle(1.55)) > 180.0, "swing 1 flies on round behind him (%.0f°)" % rad_to_deg(WardenChain.combo_angle(1.55)))
+	check(rad_to_deg(WardenChain.combo_angle(2.55)) < -180.0, "swing 2 round behind him the other way")
+	var way1 := WardenChain.combo_angle(1.01) - WardenChain.combo_angle(0.99)
+	var way2 := WardenChain.combo_angle(2.01) - WardenChain.combo_angle(1.99)
+	check(way1 > 0.0 and way2 < 0.0, "right to left, then left to right")
+	check(WardenChain.COMBO_HIGH <= 0.5, "low: knee height (%.2f m)" % WardenChain.COMBO_HIGH)
 
 
 func test_he_wears_his_coat_and_holds_his_chain() -> void:
@@ -142,7 +158,7 @@ func test_he_wears_his_coat_and_holds_his_chain() -> void:
 	model.free()
 
 
-func test_the_chain_whirls_then_sweeps_wide() -> void:
+func test_the_chain_whirls_then_the_1_2_sweeps_wide() -> void:
 	var model := MonsterModel.build("chain_warden", Color.WHITE, 1.0, false, "chain_warden", 1)
 	tree.root.add_child(model)
 	for i in 4:
@@ -153,38 +169,111 @@ func test_the_chain_whirls_then_sweeps_wide() -> void:
 		model.free()
 		return
 	var ch := rig.warden.chain
-	rig.attack("cw_sweep_r", 1.2)
+	rig.attack("cw_throw", 1.0)
 	await tree.create_timer(0.6).timeout
-	check(ch.state == WardenChain.State.WHIRL, "the wind-up: it whirls")
+	check(ch.state == WardenChain.State.WHIRL, "the throw's wind-up: it whirls")
 	check(ch.turns >= 1, "and whirrs round (%d turns)" % ch.turns)
-	await tree.create_timer(0.45).timeout
-	check(ch.state == WardenChain.State.SWEEP, "then it sweeps")
-	await tree.create_timer(0.12).timeout
+	ch.hang()
+	rig._busy = 0.0
+	rig.attack("cw_combo", WardenChain.COMBO_END)
+	check(ch.state == WardenChain.State.SWEEP, "the 1-2 sweeps")
+	await tree.create_timer(1.0).timeout
 	var flat := (ch.tip - rig.warden.global_position) * Vector3(1, 0, 1)
-	check(flat.length() > 2.0, "wide, round him (%.2f m out)" % flat.length())
-	await tree.create_timer(0.8).timeout
+	check(flat.length() > 2.5, "wide, round him (%.2f m out)" % flat.length())
+	check(ch.tip.y - rig.warden.global_position.y < 0.6, "low (%.2f m up)" % (ch.tip.y - rig.warden.global_position.y))
+	await tree.create_timer(2.0).timeout
 	check(ch.state == WardenChain.State.HANG, "then it hangs again")
 	model.free()
 
 
-func test_duck_under_the_sweep() -> void:
+## The 1-2 with our dwarf straight in front of him, 0.05 s before the chain passes him (swing `swing`).
+func _chain_hit(m: Monster, swing: int) -> Dictionary:
+	var mm := auth.monsters
+	var to := (player.global_position - m.global_position) * Vector3(1, 0, 1)
+	m.model.rotation.y = atan2(-to.x, -to.z)  # (he faces him)
+	var t: float = WardenChain.COMBO_STRIKES[swing - 1] - 0.05
+	return {uid = m.uid, at = mm._clock + WardenChain.COMBO_END - t, chain_from = mm._clock - t, damage = 16.0, reach = 0.0,
+		crushing = false, kd = false, name = "Chain 1-2", buildup = {}, charge = false, shield_stops = false, knock = 0.0,
+		chain_ang = WardenChain.combo_angle(t)}
+
+
+func test_jump_the_chain() -> void:
 	await _setup()
-	var m := _warden(2.0)
-	check(m != null, "the Warden stands 2 m away")
+	var at := player.global_position
+	player.global_position = world.maker.find_floor(at.x, at.z, at.y + 1.0)  # (feet on the floor: the spawn spot floats)
+	var m := _warden(2.5)
+	check(m != null, "the Warden stands 2.5 m away")
 	if m == null:
 		_teardown()
 		return
 	var mm := auth.monsters
-	var h := {uid = m.uid, at = mm._clock, damage = 14.0, reach = 3.0, crushing = false, kd = false, name = "Chain Sweep",
-		buildup = {}, charge = false, shield_stops = false, knock = 0.0}
-	player.ducking = true
-	mm._incoming.append(h.duplicate())
+	var dodged := [0]
+	mm.defended.connect(func(r: Dictionary) -> void:
+		if r.result == "dodge":
+			dodged[0] += 1)
+	var ground := player.global_position
+	check(mm.feet_up(player) < 0.2, "standing on the floor (%.2f m up)" % mm.feet_up(player))
+	mm._incoming.append(_chain_hit(m, 1))
 	mm._judge_incoming()
-	check_eq(ps.vitals.health, 100.0, "ducked: it went over his head")
-	player.ducking = false
-	mm._incoming.append(h.duplicate())
+	check_eq(ps.vitals.health, 100.0, "not yet: the chain hasn't reached him")
+	mm._clock += 0.1
 	mm._judge_incoming()
-	check(ps.vitals.health < 100.0, "standing: it hits")
+	check(ps.vitals.health < 100.0, "standing: swing 1 hits as it passes")
+	check(mm._incoming.size() == 1, "swing 2 is still to come")
+	var hp := ps.vitals.health
+	mm._clock += 0.1
+	mm._judge_incoming()
+	check_eq(ps.vitals.health, hp, "swing 1 hits only once")
+	mm._incoming.clear()
+	mm._incoming.append(_chain_hit(m, 2))
+	mm._judge_incoming()
+	player.global_position = ground + Vector3.UP * 0.8  # (in the air)
+	mm._clock += 0.1
+	mm._judge_incoming()
+	check_eq(ps.vitals.health, hp, "jumped: swing 2 passes under his feet")
+	check_eq(dodged[0], 1, "a dodge")
+	player.global_position = ground + Vector3.UP * 0.3  # (only a small hop)
+	mm._incoming.clear()
+	mm._incoming.append(_chain_hit(m, 2))
+	mm._judge_incoming()
+	mm._clock += 0.1
+	mm._judge_incoming()
+	check(ps.vitals.health < hp, "a little hop isn't enough")
+	player.global_position = ground
+	mm._incoming.clear()
+	var far := _chain_hit(m, 1)
+	player.global_position = ground + ((ground - m.global_position) * Vector3(1, 0, 1)).normalized() * 3.0
+	hp = ps.vitals.health
+	mm._incoming.append(far)
+	mm._judge_incoming()
+	mm._clock += 0.1
+	mm._judge_incoming()
+	check_eq(ps.vitals.health, hp, "out of the chain's reach: safe")
+	player.global_position = ground
+	_teardown()
+
+
+func test_the_punch_starts_the_string() -> void:
+	await _setup()
+	var m := _warden(1.6)
+	if m == null:
+		check(false, "no spot")
+		_teardown()
+		return
+	var mm := auth.monsters
+	m.target_peer = 1
+	m.start_named("Shove Punch", mm)
+	check(m.state == Monster.State.ATTACK and m._attack.name == "Shove Punch", "he punches")
+	check(m._then == ["Chain 1-2", "Hook Throw"], "then the 1-2 and the hook, no rest")
+	m._timer = 0.0
+	await tree.physics_frame
+	await tree.physics_frame
+	check(m.state == Monster.State.ATTACK and m._attack.get("name", "") == "Chain 1-2", "straight into the 1-2 (%s)" % m._attack.get("name", "-"))
+	m._timer = 0.0
+	await tree.physics_frame
+	await tree.physics_frame
+	check(m.state == Monster.State.ATTACK and m._attack.get("name", "") == "Hook Throw", "straight into the hook (%s)" % m._attack.get("name", "-"))
+	check(m._then.is_empty(), "the end of the string")
 	_teardown()
 
 
@@ -236,9 +325,15 @@ func test_hooked_he_drags_you_in_for_a_moment() -> void:
 		var f := clampf((p - a).dot(z - a) / maxf(0.0001, (z - a).length_squared()), 0.0, 1.0)
 		sag = maxf(sag, p.distance_to(a.lerp(z, f)))
 	check(sag < 0.06, "the chain is pulled tight (%.3f m sag)" % sag)
-	await tree.create_timer(MonsterManager.HOOK_DRAG + 0.2, false, true).timeout
+	var punched := false
+	for i in int((MonsterManager.HOOK_DRAG + 0.4) * Engine.physics_ticks_per_second):
+		await tree.physics_frame
+		punched = punched or String(m._attack.get("name", "")) == "Shove Punch"
 	check(mm._drag.is_empty(), "only a moment")
-	check(mm._clock < 0.0 or m._timer > 0.0 or m.state != Monster.State.ATTACK, "and he waits a little after")
+	var close := ((m.global_position - player.global_position) * Vector3(1, 0, 1)).length()
+	check(close < MonsterManager.HOOK_STOP + 0.4, "right up to his fist (%.2f m)" % close)
+	check(punched, "then he lets go and punches him away")
+	check(m._then.is_empty(), "the punch alone (no new 1-2 after it)")
 	_teardown()
 
 

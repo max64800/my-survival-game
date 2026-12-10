@@ -353,21 +353,24 @@ static var LIST := {
 	# Sergeant Halfhelm (owner, Nov 28, F977): the Hall of the Shieldbearers' boss, a shield-bash skeleton sergeant.
 	# The Chain Warden (F1305, owner Dec 8): an undead dwarf forge overseer with a hook on a long chain (ChainWarden,
 	# looks ChainWardenRig, chain WardenChain), for the last dungeons, slowly taking the King's Guards' place. Slim:
-	# fewer hit points and less armour than a guard, but he hits from far. Every attack has a clear wind-up (the chain
-	# whirls and whirrs over his head, the hook glows, his body turns away):
-	#   Chain Sweep / Backsweep: a wide whip round him at waist height, right to left / left to right (anim cw_sweep_r /
-	#     cw_sweep_l). Duck under it (crouch: duck = true) or roll through it.
-	#   Hook Throw: from afar he throws the hook at you (a bolt, look "hook", only as far as his chain: hook_reach).
-	#     Hooked: he drags you to him (MonsterManager.ask_hook: about 1.6 s, a roll breaks free) and waits a moment
-	#     after (no sure hit). Missed: he stumbles forward off balance, a blue glow: hit him now for more damage.
+	# fewer hit points and less armour than a guard, but he hits from far. F1315 (owner Dec 10): his fight from his 3D page
+	# (journey/3d/chain_warden "Full fight"), one string with no rests in between:
+	#   Shove Punch: you come within 2 m, his LEFT fist: little damage, a big shove (~2.2 m back, a small hop: knock, hop).
+	#   then (then: [...]) his Chain 1-2: the chain sweeps LOW round him, right to left, on round behind him, straight back
+	#     left to right (strikes 1.0 s and 2.0 s in). Jump it: it only hits feet lower than MonsterManager.CHAIN_JUMP.
+	#     Judged by the chain's own path (WardenChain.combo_angle) as it passes you, on each player's own computer.
+	#   then his Hook Throw: hooked, he drags you right up to his fist (MonsterManager.ask_hook; a roll breaks free) and
+	#     punches you away again (MonsterManager.after_drag). Missed: he stumbles forward off balance, a blue glow: hit him now.
+	# On his own (when the punch is resting): the 1-2 in chain reach, the Hook Throw from afar (it too ends in the punch).
 	"chain_warden": {name = "Chain Warden", hp = 200, dungeon_only = true, sleeps = true, statue = true, no_variant = true, ragdoll = false,
 		size = 1.0, height = 1.45, armor = 12, stun = 150, slash = 1.1, blunt = 1.0, pierce = 0.9,
 		fire = 0.6, frost = 1.0, poison = 0.0, walk = 1.3, run = 3.0, pack = [1, 1], xp = 40,
 		color = Color(1.0, 0.45, 0.12), shape = "chain_warden", recover = 1.2,
 		drops = [["copper_scrap", 2, 1.0], ["copper_scrap", 1, 0.5]],
-		attacks = [{name = "Chain Sweep", anim = "cw_sweep_r", tell = 1.15, damage = 14, type = "blunt", reach = 2.8, parry = "any", duck = true, knock = 2.5, rest = 3.5},
-			{name = "Chain Backsweep", anim = "cw_sweep_l", tell = 1.15, damage = 14, type = "blunt", reach = 2.8, parry = "any", duck = true, knock = 2.5, rest = 3.5},
-			{name = "Hook Throw", anim = "cw_throw", tell = 1.2, damage = 10, type = "pierce", reach = 9.0, min_reach = 3.5, parry = "any", rest = 6.0,
+		attacks = [{name = "Shove Punch", anim = "cw_punch", tell = 0.6, damage = 6, type = "blunt", reach = 2.0, parry = "any", knock = 8.9, hop = 2.4, rest = 7.0,
+				then = ["Chain 1-2", "Hook Throw"]},
+			{name = "Chain 1-2", anim = "cw_combo", tell = 2.55, damage = 16, type = "blunt", reach = 3.4, parry = "any", knock = 2.5, rest = 5.0, chain_combo = true},
+			{name = "Hook Throw", anim = "cw_throw", tell = 1.0, damage = 10, type = "pierce", reach = 9.0, min_reach = 3.5, parry = "any", rest = 6.0,
 				bolt = 12.0, bolt_look = "hook", hook_reach = 9.5, homing = 20.0, knock = 0.0}]},
 	# The Forge Golem (F1305, owner Dec 9): a 3 m stone-and-iron golem with glowing cracks (GolemRig plays his moves).
 	# Owner: "the right haymaker and left haymaker go one after another, like a little combo; if they hit, a lot of damage

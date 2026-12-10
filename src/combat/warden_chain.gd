@@ -10,7 +10,8 @@ extends Node3D
 ## goes; the Warden's brain stays the usual Monster):
 ##   HANG    swings loose from his hand (a rope of points that falls and sways: verlet)
 ##   WHIRL   the wind-up: the hook whirls round over his hand, faster and glowing hotter, with a whirring sound
-##   SWEEP   the blow: the hook sweeps a wide arc at waist height round him, right to left or left to right
+##   SWEEP   his 1-2 (F1315): the chain sweeps low round him, right to left, flies on round behind him (~185°),
+##           then straight back left to right (combo_angle: the same path the hit check uses)
 ##   FLY     the throw: the hook flies after the thrown bolt (RuneBolt look "hook"), the chain paying out behind it
 ##   HOOKED  it caught a dwarf: the hook sits in his chest while he is dragged in
 ## When a state ends the chain reels back in to its hanging length.
@@ -27,9 +28,16 @@ const REEL := 14.0  ## m/s the chain reels back in after a sweep or a throw
 const WHIRL_R := 0.5  ## m, the whirl's circle round over his hand
 const WHIRL_UP := 0.4  ## m over his hand
 const WHIRL_SPIN := 13.0  ## rad/s the hook whirls round
-const SWEEP_R := 2.6  ## m from his middle: the sweep's reach
-const SWEEP_HIGH := 0.8  ## m over his feet: waist height (duck under it)
-const SWEEP_ARC := 80.0  ## degrees to each side of straight ahead
+const COMBO_R := 3.2  ## m from his middle: the 1-2's reach (the page's 3.8 m of chain from his hand)
+const COMBO_HIGH := 0.35  ## m over his feet at its end: knee height (jump it; owner Dec 10)
+const COMBO_END := 2.55  ## s after the 1-2 starts: swing 2's follow-through is done
+const COMBO_TURN := 1.55  ## s: the chain is round behind him, swing 1 turns into swing 2
+const COMBO_STRIKES := [1.0, 2.0]  ## s: the chain passes straight in front of him (the page's strikes)
+## The 1-2's path (journey/3d/chain_warden: swR + swL in one go): [s, degrees from straight ahead (+ = his left),
+## ease into it]. Wind-up out to his right, speeding up through the front (strike 1), slowing as it flies round behind
+## him on his left (185°), then the same back the other way (strike 2) round behind him on his right.
+const COMBO_KEYS := [[0.0, -70.0, ""], [0.75, -115.0, "io"], [1.0, 0.0, "in"], [1.55, 185.0, "out"],
+	[2.0, 0.0, "in"], [2.55, -185.0, "out"]]
 const GLOW := Color(1.0, 0.42, 0.1)  ## the hook's heat in the wind-up
 const GRAVITY := 9.8
 const SETTLE := 3.5  ## 1/s: a heavy iron chain hanging still eases back to straight down (owner Dec 9: "his chain is
@@ -52,7 +60,6 @@ var _old := PackedVector3Array()
 var _len := HANG_LEN  ## the chain's length now
 var _t := 0.0  ## s in this state
 var _for := 0.0  ## s this state lasts (0 = until told)
-var _side := 1.0  ## a sweep's way: 1 = his right to his left, -1 = left to right
 var _bolt: WeakRef
 var _target: WeakRef
 var _ang := 0.0
@@ -135,11 +142,34 @@ func whirl(seconds: float, color := GLOW) -> void:
 	_glow_color = color
 
 
-## The blow: the hook sweeps round him at waist height over `seconds` (side 1: his right to his left).
-func sweep(side: float, seconds: float) -> void:
-	_enter(State.SWEEP, seconds)
-	_side = signf(side) if side != 0.0 else 1.0
-	_ang = 0.0
+## His 1-2 (F1315): the chain sweeps low round him along combo_angle, then reels back in.
+func combo() -> void:
+	_enter(State.SWEEP, COMBO_END + 0.15)
+
+
+## Where the 1-2's chain end is `t` s after it started: radians from straight ahead (+ = his left). Every computer
+## shows it from this, and MonsterManager's hit check uses the same path (it hits when it passes your feet).
+static func combo_angle(t: float) -> float:
+	var k0: Array = COMBO_KEYS[0]
+	if t <= float(k0[0]):
+		return deg_to_rad(float(k0[1]))
+	for i in range(1, COMBO_KEYS.size()):
+		var a: Array = COMBO_KEYS[i - 1]
+		var b: Array = COMBO_KEYS[i]
+		if t <= float(b[0]):
+			var k := (t - float(a[0])) / maxf(0.001, float(b[0]) - float(a[0]))
+			match String(b[2]):
+				"in": k = k * k  # (speeding up into the strike)
+				"out": k = 1.0 - (1.0 - k) * (1.0 - k)  # (slowing after it)
+				"io": k = k * k * (3.0 - 2.0 * k)
+			return deg_to_rad(lerpf(float(a[1]), float(b[1]), k))
+	return deg_to_rad(float(COMBO_KEYS[-1][1]))
+
+
+## How far out the 1-2's chain reaches `t` s after it started (it pays out in the wind-up).
+static func combo_reach(t: float) -> float:
+	var k := clampf(t / 0.6, 0.0, 1.0)
+	return lerpf(0.9, COMBO_R, k * k * (3.0 - 2.0 * k))
 
 
 ## The throw: the hook follows the flying bolt until it is gone (hit, wall or out of reach).
@@ -212,12 +242,9 @@ func _driven_end(start: Vector3, delta: float) -> Variant:
 				Sfx.play("swing_light", start, -6.0, 0.75 + 0.5 * clampf(_t / maxf(0.2, _for), 0.0, 1.0))  # the whirr
 			return start + Vector3.UP * WHIRL_UP + Vector3(cos(_ang), 0.0, sin(_ang)) * WHIRL_R
 		State.SWEEP:
-			var k := clampf(_t / maxf(0.05, _for), 0.0, 1.0)
-			k = k * k * (3.0 - 2.0 * k)
-			var a := deg_to_rad(SWEEP_ARC) * lerpf(-_side, _side, k)  # (+ is his left)
 			var fwd := _forward()
 			var mid := warden.global_position if is_instance_valid(warden) else start
-			return mid + Vector3.UP * SWEEP_HIGH + fwd.rotated(Vector3.UP, a) * SWEEP_R
+			return mid + Vector3.UP * COMBO_HIGH + fwd.rotated(Vector3.UP, combo_angle(_t)) * combo_reach(_t)
 		State.FLY:
 			var b: Node3D = _bolt.get_ref() as Node3D if _bolt != null else null
 			if b == null or not b.is_inside_tree() or b.get("_done") == true:

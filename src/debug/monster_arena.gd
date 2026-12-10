@@ -105,6 +105,10 @@ func _run() -> void:
 			await _summon_all_check(arg.trim_prefix("summonall="))
 			get_tree().quit()
 			return
+		if arg == "wardenfight":  # F1315: summon the Chain Warden, log his moves and every hit/dodge for 25 s
+			await _warden_fight_check()
+			get_tree().quit()
+			return
 		if arg == "monstericons":  # F1312: a picture of every creature for the menu's cards
 			await _make_icons()
 			get_tree().quit()
@@ -158,6 +162,25 @@ func _run() -> void:
 
 ## Robots (F1306): every kind is summoned in turn (healed each time) and watched for 3 s: it must be there, on the floor,
 ## and fighting (it came closer, or it hurt/swung at us). Then pictures of two bosses in gear picked from the menu.
+func _warden_fight_check() -> void:
+	var m := summon("chain_warden")
+	if m == null:
+		print("WARDEN_FIGHT not made")
+		return
+	_mgr.defended.connect(func(r: Dictionary) -> void:
+		print("WARDEN_FIGHT %.1fs %s %s dmg %.0f" % [Time.get_ticks_msec() / 1000.0, r.get("result", "?"), r.get("name", ""), float(r.get("damage", 0.0))]))
+	var last := ""
+	for i in 250:  # 25 s
+		await get_tree().create_timer(0.1).timeout
+		if not is_instance_valid(m):
+			break
+		var now := "%s %s" % [Monster.State.keys()[m.state], String(m._attack.get("name", ""))]
+		if now != last:
+			print("WARDEN_FIGHT %.1fs %s (%.1f m)" % [Time.get_ticks_msec() / 1000.0, now, m.global_position.distance_to(_main.dwarf.global_position)])
+			last = now
+	print("WARDEN_FIGHT done, dwarf hp %s" % str(_main.authority.get_player(_main.authority.local_peer_id()).get("hp")))
+
+
 func _summon_all_check(dir: String) -> void:
 	var bad := 0
 	for kind in Monsters.LIST:

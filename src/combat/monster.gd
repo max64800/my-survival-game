@@ -913,7 +913,9 @@ func think(delta: float, mgr: Node) -> void:
 				mgr.attack_smash_things(self, _attack)  # F603: break furniture within attack reach
 				if _attack.get("front_only", false):
 					_golem_tally(mgr)  # (the Forge Golem counts his haymakers that missed)
-				if _attack.has("follow"):
+				if not _then.is_empty():
+					start_named(String(_then.pop_front()), mgr, true)  # (F1315: the Chain Warden's string, no rest between)
+				elif _attack.has("follow"):
 					var f: Dictionary = _attack.follow
 					var next := _attack.duplicate()
 					for k in f:  # (tell, damage, and anything else the next blow changes; null = drop it, e.g. a warning sound)
@@ -1278,7 +1280,23 @@ func _leap_step(delta: float) -> void:
 	move_and_slide()
 
 
-func _start_attack(atk: Dictionary, mgr: Node) -> void:
+## F1315 (the Chain Warden, owner Dec 10): a move's `then` names the moves that come straight after it, with no rest
+## in between (his Shove Punch -> Chain 1-2 -> Hook Throw). The ones still to come; a move picked fresh starts its own.
+var _then: Array = []
+
+
+## Host: start the move called `attack_name` now (the next in a `then` string, or the punch after his hook drag).
+## in_string: it is part of a string already running (its own `then` isn't started again).
+func start_named(attack_name: String, mgr: Node, in_string := false) -> void:
+	var atk := MonsterManager.attack_named(self, attack_name)
+	if atk.is_empty():
+		return
+	_start_attack(atk, mgr, in_string)
+
+
+func _start_attack(atk: Dictionary, mgr: Node, in_string := false) -> void:
+	if not in_string:
+		_then = Array(atk.get("then", [])).duplicate()
 	if rig != null and (rig.knocked_down or (rig._busy_kind == "rise" and rig._busy > 0.0)):
 		if String(atk.get("parry", "")) in ["shield", "none"]:
 			clear_red()  # F680: abort clears red so the outline doesn't hang with no attack
