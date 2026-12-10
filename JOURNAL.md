@@ -23706,3 +23706,40 @@ looks abandoned: the full test run and the owner's new-world play test are still
 - **Wrong direction for the jab.** The first version pushed the body backward. The monster's front is -Z inside its holder, so the sign had to flip.
 - **The worktree guard** refused git commands that were chained or used `cd`. Run plain git commands one at a time instead.
 - **No look in the game yet** for F1182. The main chat said to skip in-game checks that need a fresh import. FEEDBACK says so.
+
+## 2026-12-10 — Overnight chat C: new wood log and carved rune stones
+
+**What we did**
+- **F686 (wood looked too simple):** the rootwood item is now a bundle of three knobbly bark logs: two at the bottom, one resting
+  in their groove. Each log has bark running along its length, pale chopped ends with a bark ring, a crooked little root
+  sticking out and a patch of moss. Built by script in `tools/asset_forge/builds/items_materials.py` (`root_log`).
+- **F422 (better Rune Slab and shrine rune stones):** the Rune Slab is now a tall rough standing stone on a stepped stone base,
+  with a tree-shaped rune *carved into* it (blue glow sits deep inside the grooves), two leaning side stones and rubble at its feet
+  (`rune_slab` in `night_stations.py`). The four shrine rune stones (ochre, crimson, cobalt, verdant) are chunky leaning stone
+  tablets, each with its **own** glyph carved in and glowing in its colour (`rune` + `GLYPHS` in `items_materials.py`).
+  A ChatGPT concept picture guided the slab: `journey/3d/v2_hand_built/stations/rune_slab_concept.png`.
+- New helper: `tools/model_check/item_shot.gd` takes a photo of any models side by side in Godot. It reads the model files
+  directly, so it works even before Godot has imported them.
+- **F1153 (smoke under the altar):** skipped. Two earlier chats searched and found nothing; we need the owner's world name.
+- **F1312 (Monster Arena picture cards):** already built Dec 9, nothing to do.
+
+**Mistakes and hurdles (and fixes)**
+- The worktree's safety check refused long shell commands that mixed `cd` and git. Fix: plain one-step git commands.
+- Copying the `.godot` folder from the main folder hit a file another chat was re-importing. Fix: ignored it and ran a fresh import.
+- Wood round 1: the bark stripes ran *around* the log (like rings) and the logs were perfect tubes. Fix: a bark texture with grain
+  along the log, slightly tapered logs, and roughening so they're knobbly.
+- Rune Slab round 1: rubble floated 1.7 cm off the ground, and the crossing glow bars sat in the same spot (shimmer). Fix: rubble
+  lowered, each glow bar 3 mm deeper than the last. The rune also read as a down arrow: I meant to flip the legs but forgot the
+  first time; fixed on the next build. The stone texture looked like little cobbles, so it now uses big rock plates.
+  Removed a moss blob (owner dislikes blob moss).
+- Rune stones round 1: the glow strips poked through the groove floor (shimmer), and carving the ochre glyph one stroke at a time
+  broke the stone (most of it vanished, leaving floating chips). Fix: deeper grooves with the glow 1.5 mm above the floor, and all
+  strokes joined into one cutter so the stone is carved in one go.
+- My Godot photo script read the `claude=` test tag as a model name and used `look_at` before the camera was in the scene.
+  Fix: it skips the tag and uses `look_at_from_position`.
+
+**Owner: try in game**
+- Pick up or drop rootwood (the wood item) and look at it on the ground.
+- Find a wall shrine (each has a rune stone in its colour) and a Rune Slab station.
+
+**Tests:** the quick suite was started twice and stopped from outside both times (exit 144, no output; probably another chat closing Godot processes). Not run. Model checks for all six models pass.
