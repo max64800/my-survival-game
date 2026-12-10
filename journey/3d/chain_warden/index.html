@@ -52,6 +52,7 @@ button[aria-pressed=true]{background:var(--ember);color:#1a0f08;border-color:var
     <button data-m="swL">Swing left to right</button>
     <button data-m="combo">Both swings</button>
     <button data-m="punch">Left punch (dwarf close)</button>
+    <button data-m="punch12">Punch, then 1-2 (dwarf jumps)</button>
     <button data-m="hook">Hook throw</button>
     <button data-m="miss">Missed throw</button>
     <button id="stop">Stop</button>
@@ -107,7 +108,7 @@ dpart(new THREE.SphereGeometry(0.26,14,8,0,Math.PI*2,0,Math.PI/2),0,1.27,0);
 dwarf.scale.setScalar(0.9); scene.add(dwarf);
 const DWARF_HOME=()=>{ dwarf.position.set(1.6,0,1.4); dwarf.rotation.set(0,-2.2,0); dwarf.visible=dwarfOn; };
 const DZ=4.2, DX=-0.35; // where the dwarf stands for the hook throw
-const PX=0.12, PZ=0.92; let knock=null; // where the dwarf stands for the punch
+const PX=0.12, PZ=0.92; let knock=null, hop=null; // where the dwarf stands for the punch
 let dwarfOn=true; DWARF_HOME();
 
 let target=new THREE.Vector3(0,0.9,0), dist=4.2, glowMats=[], eyeMats=[], glowOn=true;
@@ -165,6 +166,9 @@ const swL={len:3.8,sweep:[0.3,2.05],keys:[[0,{}],[0.55,{...swThru,Ry:1.35,Rx:-1.
 const combo={len:3.8,sweep:[0.3,3.05],keys:[...swR.keys.slice(0,-1),...swL.keys.slice(2).map(([t,p,e])=>[t+1.0,p,e])],
   ev:[[0,'cap:Wind-up: the chain hand goes out to his right'],[0.85,'cap!:SWING! Right to left'],[1.0,'shake:0.03'],[1.55,'cap:The chain flies round behind him and comes straight back'],
       [1.85,'cap!:SWING! Left to right'],[2.0,'shake:0.03'],[2.8,'cap:']],strikes:[[1.0,1],[2.0,-1]]};
+// after the punch: the 1-2, and the dwarf jumps over the chain each time it comes round
+const dodge={...combo,dodge:true,keepDwarf:true,ev:[[0,'cap:He follows up with his 1-2'],[0.85,'cap!:SWING 1! The dwarf jumps it'],[1.0,'shake:0.03'],
+  [1.55,'cap:The chain flies round behind him and comes straight back'],[1.85,'cap!:SWING 2! Jump again!'],[2.0,'shake:0.03'],[2.8,'cap:']]};
 // left-hand punch when a dwarf gets close: little damage, big shove
 const pWind={Lx:0.25,Ly:0.1,Lz:0.15,Le:-1.7,by:0.45,bx:-0.04,dip:0.04,llx:0.1,lrx:0.05,lk:0.12,rk:0.1,Rx:-0.2,Re:-0.5,Rz:-0.1,hy:-0.15,eye:1};
 const pHit={Lx:-1.45,Ly:-0.1,Lz:0.05,Le:-0.05,by:-0.4,bx:0.16,dip:0.08,llx:-0.42,lrx:0.28,lk:0.25,rk:0.05,Rx:0.1,Re:-0.4,Rz:-0.15,hy:0.1,eye:1};
@@ -183,6 +187,7 @@ const miss={len:0.8,keys:[...throwKeys,[1.62,{...thRel,Rx:-0.9,bx:0.42,by:0.3,di
   ev:[[0,'dwarf'],[0,'cap:He gathers the chain and lifts the hook high'],[0.95,'throw:miss'],[0.95,'cap!:THROW!'],[1.35,'cap!:Missed! The hook bounces'],
       [1.6,'cap:He stumbles forward after it'],[2.3,'reel'],[2.3,'cap:He yanks the chain back in'],[4.1,'cap:']]};
 const MOVES={
+  dodge, punch12:{chain:['punch','dodge']},
   idle:{loop:true,len:2.6,fn:t=>{const s=Math.sin(t*2*Math.PI/3.6),c=Math.sin(t*2*Math.PI/3.6+1.2);
     return full({dip:0.012*s,bx:0.02+0.015*s,Lz:0.05+0.02*s,Rz:-0.05-0.02*s,Rx:-0.12+0.03*c,Lx:0.03*c,Le:-0.15,Re:-0.3-0.04*c,lk:0.03,rk:0.03,hx:0.03*c,hy:0.12*Math.sin(t*0.6),eye:0.15+0.12*(s+1)/2});},
     cap:'Idle: slow breaths, the chain lies on the floor behind him'},
@@ -288,9 +293,9 @@ function play(name,keepQueue){
   if(m&&m.chain){ queue=m.chain.slice(1); m=MOVES[m.chain[0]]; } else if(!keepQueue) queue=[];
   if(!keepQueue) btns.forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===name));
   mv=m; mt=0; fired=0; swAng=null; from={...last}; say(mv&&mv.cap?mv.cap:''); Lgoal=mv?mv.len:2.6;
-  if(!mv||!mv.ev||!mv.ev.some(e=>e[1]==='dwarf')) endThrow();
+  if(!mv||!mv.keepDwarf&&(!mv.ev||!mv.ev.some(e=>e[1]==='dwarf'))) endThrow();
 }
-function endThrow(){ knock=null; dwarf.position.y=0; dwarf.rotation.x=0; fly=null; pin.fill(0); bounce=false; chainMode='free'; DWARF_HOME(); }
+function endThrow(){ knock=null; hop=null; dwarfLegs(0); dwarf.position.y=0; dwarf.rotation.x=0; fly=null; pin.fill(0); bounce=false; chainMode='free'; DWARF_HOME(); }
 function sample(m,t){ if(m.loop){ const p=m.fn(t); return t<0.5?mix(from,p,ease.io(t/0.5)):p; }
   const K=m.keys; let i=1; while(i<K.length-1&&t>K[i][0]) i++; const [t0]=K[i-1],[t1,,e]=K[i];
   const a=i===1?from:K[i-1].full, k=Math.max(0,Math.min(1,(t-t0)/(t1-t0))); return mix(a,K[i].full,(ease[e]||ease.io)(k)); }
@@ -326,7 +331,7 @@ function step(dt){
   if(knock){ knock.t+=d; const u=Math.min(1,knock.t/0.55), w=Math.min(1,knock.t/0.9); // knocked back ~2.2 m: a short flight, a skid, then he catches himself
     dwarf.position.z=knock.z0+1.7*ease.out(u)+0.5*ease.out(w); dwarf.position.x=knock.x0+0.25*ease.out(w); dwarf.position.y=0.28*Math.sin(Math.PI*u);
     dwarf.rotation.x=0.45*Math.sin(Math.PI*w); if(u>=1&&!knock.landed){ knock.landed=true; puffs(tmp.set(dwarf.position.x,0,dwarf.position.z),5,0.7,0.6); shake(0.02); }
-    if(knock.landed&&Math.random()<d*10&&w<1) puffs(tmp.set(dwarf.position.x,0,dwarf.position.z-0.1),1,0.4,0.4); }
+    if(knock.landed&&Math.random()<d*10&&w<1) puffs(tmp.set(dwarf.position.x,0,dwarf.position.z-0.1),1,0.4,0.4); if(w>=1) knock=null; }
   fling=0; if(mv&&mv.sweep){ const [a,b]=mv.sweep; if(mt>a&&mt<b){ const sm=x=>{x=Math.max(0,Math.min(1,x)); return x*x*(3-2*x);}; fling=Math.min(sm((mt-a)/0.3),sm((b-mt)/0.5)); } // eases in, lets go at the end
     const ST=mv.strikes||[[1.0,1]]; let q=0; for(let n=1;n<ST.length;n++) if(mt>=ST[n][0]-0.55) q=n; const [T,side]=ST[q]; swSide=side;
     if(mt<T+0.55){ G.hips.getWorldPosition(hipW); let base=Math.atan2(hand.x-hipW.x,hand.z-hipW.z); if(swAng===null){ swAng=base; swVel=0; }
@@ -334,8 +339,21 @@ function step(dt){
       const ft=Math.max(0,Math.min(1,(mt-T)/0.55)), fs=ft*ft*(3-2*ft), lim=1.3+1.95*fs; // follow-through: after the hit the chain carries on round, far behind him
       const goal=Math.max(-lim,Math.min(lim,base+side*2.3*fs)), want=Math.max(-14,Math.min(14,(goal-swAng)*30)), ac=160*d; swVel+=Math.max(-ac,Math.min(ac,want-swVel)); swAng+=swVel*d; } // a heavy chain can't jump or turn round at once: it speeds up and slows down (at most ~2 turns a second), so swing 2 picks it up from where swing 1 left it
     swDir.set(Math.sin(swAng),0,Math.cos(swAng)); } else swAng=null; // after the follow-through it keeps flying that way, then drops and rests there
+  // the dodge: he watches the chain come round and jumps just before it reaches his feet
+  if(mv&&mv.dodge){ const rD=Math.hypot(dwarf.position.x,dwarf.position.z); let bi=0,be=9; // the bit of chain that is as far out as he is
+    for(let i=0;i<N;i++){ const e=Math.abs(Math.hypot(pos[i*3],pos[i*3+2])-rD); if(e<be){ be=e; bi=i; } }
+    const ca=Math.atan2(pos[bi*3],pos[bi*3+2]), cv=eyeA===null||!(d>0)?0:wrapA(ca-eyeA)/d; eyeA=ca;
+    const diff=wrapA(Math.atan2(dwarf.position.x,dwarf.position.z)-ca), eta=Math.abs(cv)>1?diff/cv:9;
+    if(!hop&&be<0.8&&eta>0&&eta<HOP_LEAD) hop={t:0}; } else eyeA=null;
+  if(hop){ hop.t+=d; const u=Math.min(1,hop.t/HOP_T); dwarf.position.y=HOP_H*Math.sin(Math.PI*u); dwarfLegs(Math.sin(Math.PI*Math.min(1,u*1.25)));
+    dwarf.rotation.x=-0.15*Math.sin(Math.PI*u);
+    if(u>=1){ hop=null; dwarf.position.y=0; dwarf.rotation.x=0; dwarfLegs(0); puffs(tmp.set(dwarf.position.x,0,dwarf.position.z),4,0.5,0.5); } }
   capsules(); ropeStep(d,mv&&mv.conveyor?mv.conveyor:0); drawChain();
+  if(window.cwProbe&&mv&&mv.dodge) for(let i=0;i<N;i++){ const k=i*3, h=Math.hypot(pos[k]-dwarf.position.x,pos[k+2]-dwarf.position.z); if(h<0.35) cwProbe.push(+(dwarf.position.y-pos[k+1]).toFixed(2)); }
 }
+let HOP_LEAD=0.32, HOP_T=0.6, HOP_H=0.85, eyeA=null;
+const wrapA=a=>{ while(a>Math.PI) a-=2*Math.PI; while(a<-Math.PI) a+=2*Math.PI; return a; };
+function dwarfLegs(k){ dwarf.children[0].position.y=dwarf.children[1].position.y=0.21+0.2*k; }
 const cloth={cape:{x:0,z:0,vx:0,vz:0,k:55,c:7,lo:-0.04,hi:0.16,side:0.09},tail:{x:0,z:0,vx:0,vz:0,k:22,c:3.2,lo:-0.08,hi:0.55,side:0.45},hood:{x:0,z:0,vx:0,vz:0,k:38,c:4.5,lo:-0.05,hi:0.11,side:0.08}};
 let clothPrev=null;
 function clothStep(p,d){ if(!G.cape&&!G.htail&&!G.hood) return; if(!(d>0)) return; const q=clothPrev||p; clothPrev=p;
@@ -402,6 +420,7 @@ window.cwRun=(n,t)=>{ speed=1; play(n); const d=1/60; for(let s=0;s<t;s+=d){ ste
 window.cwGo=()=>{ speed=1; };
 window.cwStep=(n,dt)=>{ speed=1; for(let i=0;i<(n||1);i++){ step(dt||1/60); fxTick(dt||1/60); } speed=0; }; // test helper: step frames one by one
 window.cwPts=()=>[...pos];
+window.cwDw=()=>[+dwarf.position.x.toFixed(2),+dwarf.position.y.toFixed(2),+dwarf.position.z.toFixed(2),hop?+hop.t.toFixed(2):-1,+swVel.toFixed(1)];
 window.cwSw=()=>[+mt.toFixed(2),+fling.toFixed(2),+Math.atan2(swDir.x,swDir.z).toFixed(2),+Math.atan2(hand.x-hipW.x,hand.z-hipW.z).toFixed(2)];
 window.cwCam=(v,d,y)=>{ dist=d; target.set(0,y,1.6); look(v); };
 window.cwG=()=>G; // (test helper: the model parts)
