@@ -34,7 +34,18 @@ func test_the_model_flies_and_folds_its_wings_to_dive() -> void:
 	var m := Monster.new()
 	m.setup(1, "soot_moth", false, Vector3.ZERO)
 	tree.root.add_child(m)
-	check(m.model.has_meta("forged_root"), "the hand-built model (soot_moth_v0.glb)")
+	check(m.model.has_meta("forged_root"), "the hand-built model")
+	# F1317 (owner, Dec 10: "looks great, implement it in the game"): always the new v1 moth, 6-joint wings, wing embers
+	check(m.model.get_meta("web_chain", false), "the new moth (soot_moth_v1.glb) with its 6-joint wings")
+	check_eq((m.model.get_meta("webs", []) as Array).size(), 10, "5 wing joints after each wing root")
+	var embers: Array = m.model.get_meta("wing_embers", [])
+	check_eq(embers.size(), 2, "an ember trail off each wing")
+	MonsterModel.animate(m.model, 0.0, 1.0, 0.1)
+	check(embers.all(func(e: CPUParticles3D) -> bool: return e.emitting), "embers stream while it flies")
+	var tip: MeshInstance3D = (m.model.get_meta("webs") as Array).filter(func(w: Array) -> bool: return String((w[0] as Node).name).begins_with("web_end"))[0][0]
+	var a0 := tip.rotation.z
+	MonsterModel.animate(m.model, 0.0, 1.0, 0.27)
+	check(absf(tip.rotation.z - a0) > 0.05, "the wing tip joint beats too")
 	check(m.model.get_meta("flyer", false), "it hovers like the bat")
 	var wings: Array = m.model.get_meta("wings", [])
 	check_eq(wings.size(), 2, "two flapping wing parts (fore and hind wing each side)")
@@ -58,7 +69,7 @@ func test_in_a_dive_its_eyes_go_red_antennae_bend_and_claws_reach_out() -> void:
 	var m := Monster.new()
 	m.setup(1, "soot_moth", false, Vector3.ZERO)
 	tree.root.add_child(m)
-	check_eq((m.model.get_meta("webs", []) as Array).size(), 4, "each wing has two more pieces that wave like the bat's")
+	check_eq((m.model.get_meta("webs", []) as Array).size(), 10, "each wing has five more joints that wave out to the tip (F1317)")
 	var feelers: Array = m.model.get_meta("feelers", [])
 	var grabs: Array = m.model.get_meta("grabs", [])
 	check_eq(feelers.size(), 4, "two antennae in two pieces each")

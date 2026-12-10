@@ -54,7 +54,8 @@ static func build(shape: String, color: Color, size: float, leader: bool, kind: 
 		art_look = false  # (a look alone no longer means a crystal variant: variants get their crystals too)
 	if forged == null and kind != "":
 		var count := variant_count(kind)
-		forged = Look.forged("monsters", "%s_v%d" % [kind, posmod(seed, count)]) if count > 0 else Look.forged("monsters", kind)
+		var pick := count - 1 if kind in NEWEST_ONLY else posmod(seed, count)
+		forged = Look.forged("monsters", "%s_v%d" % [kind, pick]) if count > 0 else Look.forged("monsters", kind)
 	if forged:
 		var holder := Node3D.new()
 		forged.rotation.y = PI  # forged models face +Z; monsters face -Z
@@ -242,6 +243,16 @@ static func variant_count(kind: String) -> int:
 	return _variants[kind]
 
 
+## Creatures that only wear their newest hand-built version (the old one stays on disk, unused). F1317 (owner, Dec 10:
+## "looks great, implement it in the game"): the Soot Moth v1, with 6-joint wings and embers trailing off both wings.
+const NEWEST_ONLY := ["soot_moth"]
+
+## F1317: the Soot Moth v1's wing joints, root to tip (after wing_l/_r). Each one beats a little later than the one
+## before (a wave rolling out to the tip), the outer ones a bit further (the 3D page's LAG/AMPS).
+const WEB_CHAIN := ["web_in", "web_mid", "web_out", "web_tip", "web_end"]
+const WEB_CHAIN_AMP := [0.11, 0.13, 0.14, 0.16, 0.19]
+const WEB_CHAIN_LAG := 0.45
+
 ## Creatures that fly: they hover and bob in the air (animate). F1305: the Soot Moth too.
 const FLYERS := ["cave_bat", "soot_moth"]
 
@@ -356,6 +367,17 @@ static func _tag_forged(holder: Node3D, forged: Node3D, shape: String) -> void:
 	if not glows.is_empty():
 		holder.set_meta("glow_mat", glows[0])
 		holder.set_meta("glow_mats", glows)
+	if webs.any(func(w: Array) -> bool: return String((w[0] as Node).name).begins_with("web_end")):
+		# F1317: a 6-joint wing (the Soot Moth v1): each joint its own place in the wave, and embers stream off both wings
+		for w in webs:
+			var nm := String((w[0] as Node).name)
+			w[3] = float(WEB_CHAIN.find(nm.left(nm.length() - 2)) + 1)
+		holder.set_meta("web_chain", true)
+		var trails := []
+		for w in webs:
+			if String((w[0] as Node).name).begins_with("web_mid"):
+				trails.append(_wing_embers(w[0]))
+		holder.set_meta("wing_embers", trails)
 	holder.set_meta("legs", legs)
 	holder.set_meta("wings", wings)
 	holder.set_meta("webs", webs)
@@ -501,14 +523,24 @@ static func animate(model: Node3D, speed: float, size: float, clock: float) -> v
 			wm.rotation = web[1]
 			continue
 		var depth: float = web[3]
+		var chain: bool = model.get_meta("web_chain", false)
 		if model.get_meta("dive_fold", false):  # the moth's dive: wing tips curled down, trembling
-			wm.rotation = web[1] + Vector3(0, 0, web[2] * (-0.18 * depth + sin(clock * 30.0 + depth) * 0.05))
+			var fold := -(0.03 + 0.015 * depth) if chain else -0.18 * depth  # (6 joints: a little each, it adds up)
+			wm.rotation = web[1] + Vector3(0, 0, web[2] * (fold + sin(clock * 30.0 + depth) * (0.02 if chain else 0.05)))
+			continue
+		if chain:  # F1317: the 6-joint wing: each joint later and a bit further than the one before, a wave to the tip
+			var amp: float = WEB_CHAIN_AMP[clampi(int(depth) - 1, 0, WEB_CHAIN_AMP.size() - 1)]
+			var lift := sin(clock * 9.0 - WEB_CHAIN_LAG * depth)
+			var tuck := maxf(0.0, cos(clock * 9.0 - 0.3 * depth))
+			wm.rotation = web[1] + Vector3(0, 0, web[2] * (amp * lift - 0.05 * tuck))
 			continue
 		# a beat a little behind the arm's (a wave out along the wing), and the webs curl down on the upstroke
 		var lag := sin(clock * 9.0 - 0.8 * depth)
 		var curl := maxf(0.0, cos(clock * 9.0 - 0.4 * depth))
 		wm.rotation = web[1] + Vector3(0, 0, web[2] * (0.24 * lag - 0.22 * curl))
 	_moth_dive_parts(model, clock)
+	for e: CPUParticles3D in model.get_meta("wing_embers", []):
+		e.emitting = not roosting and not model.get_meta("hidden", false) and model.is_visible_in_tree()  # only while it flies
 	var rest_y: float = model.get_meta("rest_y")
 	if roosting:
 		model.position.y = rest_y
@@ -552,6 +584,52 @@ const HOP_LIFT := 0.07   ## how high the body rises (m)
 const FOOT_TALL := 0.115 ## the foot's height in the model (m): it stretches up this much plus the lift
 const BLINK_TIME := 0.18 ## seconds for one blink (shut and open again)
 const BLINK_SHUT := 2.6 ## how far the lid turns down about its own X from where it is tucked (the build's BLINK_OPEN, undone)
+
+
+## F1317 (owner, Dec 10: "a trail of embers a lot more", "coming from two sides of the wings"): a stream of embers
+## off the back edge of one wing (the middle joint: the tips swing so far the trail became a cloud). The embers stay
+## where they were dropped (world space), so they hang behind it as a trail, glow orange to red and drift up. Only looks.
+static func _wing_embers(web: MeshInstance3D) -> CPUParticles3D:
+	var box := web.get_aabb()
+	var side := signf(web.position.x) if web.position.x != 0.0 else 1.0
+	var outer := box.end.x if side > 0.0 else box.position.x
+	var e := CPUParticles3D.new()
+	e.name = "wing_embers"
+	e.position = Vector3(outer * 0.85 + box.get_center().x * 0.15, box.get_center().y, box.position.z + 0.25 * box.size.z)
+	e.local_coords = false
+	e.amount = 90
+	e.lifetime = 2.2
+	e.randomness = 0.5
+	e.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	e.emission_sphere_radius = 0.06
+	e.direction = Vector3.UP
+	e.spread = 60.0
+	e.initial_velocity_min = 0.05
+	e.initial_velocity_max = 0.35
+	e.gravity = Vector3(0, 0.15, 0)  # embers rise a little on the hot air
+	e.damping_min = 0.8
+	e.damping_max = 1.6
+	e.scale_amount_min = 0.6
+	e.scale_amount_max = 1.4
+	var fade := Gradient.new()  # bright yellow-orange, then deep red, then out
+	fade.set_color(0, Color(1.0, 0.78, 0.35, 1.0))
+	fade.add_point(0.45, Color(1.0, 0.45, 0.1, 0.9))
+	fade.set_color(fade.get_point_count() - 1, Color(0.55, 0.1, 0.02, 0.0))
+	e.color_ramp = fade
+	var q := QuadMesh.new()
+	q.size = Vector2(0.06, 0.06)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = Fx._dust()
+	q.material = m
+	e.mesh = q
+	e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	web.add_child(e)
+	return e
 
 
 ## F1305 (owner, Dec 9): the Soot Moth's antennae bob with each wing beat and bend back when it dives (wind in its
