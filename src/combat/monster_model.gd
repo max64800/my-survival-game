@@ -19,10 +19,10 @@ const LOOKS := ["mossy", "ember", "frost", "spore"]
 const RIG_LOOKS := {"tunnel_rat": ["tunnel_rat_grime", "tunnel_rat_soot", "tunnel_rat_rust"],
 	"lost_miner": ["lost_miner_frost", "lost_miner_rime", "lost_miner_ghost"], "foreman": ["foreman"], "prop_warden": ["prop_warden"],
 	"vault_captain": ["vault_captain"], "vault_guard": ["foreman"],
-	"halfhelm": ["prop_warden"], "shield_guard": ["foreman"],
+	"halfhelm": ["halfhelm"], "shield_guard": ["foreman"],
 	"rune_caller": ["rune_caller"], "rune_elder": ["rune_elder"], "bell_ringer": ["bell_ringer"],
 	"slag_thrower": ["slag_thrower"], "forge_guard": ["forge_guard"], "forge_foreman": ["forge_foreman"],
-	"gearmaster": ["gearmaster"], "smeltwarden": ["smeltwarden"], "master_of_works": ["master_of_works"]}  # (Halfhelm: the Prop Warden's body until his own look, F977 step 2)
+	"gearmaster": ["gearmaster"], "smeltwarden": ["smeltwarden"], "master_of_works": ["master_of_works"]}
 
 
 static func look_of(variant: String, seed: int) -> String:

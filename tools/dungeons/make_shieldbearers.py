@@ -87,9 +87,9 @@ def prop(model, x, y, z, yaw=0.0, scale=1.0, role="decor", label="", tilt=0.0, *
 		**({"tilt": tilt} if tilt else {}), **extra})
 
 
-# (Halfhelm and his bodyguard's leader wear the big miners' bodies for now: their soldier look is step 2.)
+# (The Shield Guards wear the Foreman's body for now: their soldier look is step 4.)
 CREATURE_MODEL = {"lost_miner": "creatures/lost_miner_frost.glb", "tunnel_rat": "creatures/tunnel_rat_rust.glb",
-	"halfhelm": "creatures/prop_warden.glb", "shield_guard": "creatures/foreman.glb"}
+	"halfhelm": "creatures/halfhelm.glb", "shield_guard": "creatures/foreman.glb"}
 
 
 def creature(kind, x, z, yaw=0.0, floor=0.0, wake=None, up=0.25):
