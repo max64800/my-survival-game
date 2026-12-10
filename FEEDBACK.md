@@ -106,6 +106,9 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - Wanted later: F801 locked recipe shadows. Not wanted now: button memory (input buffering). Attack tickets (F764) stay where they are.
 
 ## Open (still to do)
+- [ ] 🛠 in progress (overnight zone 1 chat, Dec 11) **F1319. The Iron King really drops the King's Key.** You see it fall where he dies, glowing, and pick it up (one key for the whole group). Before, the group got it without seeing anything (F1131 ending). *From: you (Mac, Dec 11: "end boss drops the key you can open the door"). Said: 1×*
+- [ ] 🛠 in progress (overnight zone 1 chat, Dec 11) **F1320. Zone 1 speed check: measure loading and FPS (start cave, dungeons, Iron King fight) with robots and fix the worst slow spots.** Goes with F309, F1146, F417. *From: you (Mac, Dec 11: "we need to optimize zone 1 first"; overnight pick). Said: 1×*
+- [ ] 🛠 in progress (overnight zone 1 chat, Dec 11) **F1321. Full test run (full=1) and fix what fails.** *From: you (Mac, Dec 11, overnight pick). Said: 1×*
 
 **Dec 7 (owner asked "are 12 dungeons and 12 ruins in the game?"):**
 - [ ] **F1177. Only 6 of the 12 dungeons appear in a new world** (ruins: all 12 ✅). **Dec 10 (Mac):** full test run (`full=1`) stopped after 61 min, still not done (no failures printed before it stopped). Hand to the PC: run `tools/run_tests.sh full=1` there, then ask the owner to play test a new world. Checked seeds 42, 1234, 777 by building the real
