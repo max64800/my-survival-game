@@ -295,7 +295,7 @@ func _build() -> void:
 	# big hunger and thirst dials on the hotbar's left. Same wood-and-brass kit pieces as the menus.
 	_vitals = VBoxContainer.new()
 	_vitals.name = "Vitals"
-	_vitals.add_theme_constant_override("separation", 4)
+	_vitals.add_theme_constant_override("separation", 10)  # room for the iron end clamps (Dec 10)
 	_vitals.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_vitals)
 	_dials = HBoxContainer.new()
@@ -333,7 +333,7 @@ func _build() -> void:
 		frame.name = b[0].capitalize() + "Frame"
 		frame.custom_minimum_size = Vector2(0, b[2])
 		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		frame.add_theme_stylebox_override("panel", UiKit.style("slot", 6.0, 8.0))
+		frame.add_theme_stylebox_override("panel", UiKit.style("bar", 6.0, 8.0))
 		stack.add_child(frame)
 		var pb := ProgressBar.new()
 		pb.name = b[0].capitalize()

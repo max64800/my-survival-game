@@ -6,14 +6,43 @@ func test_every_piece_has_a_style() -> void:
 	for piece in UiKit.MARGINS:
 		check(UiKit.style(piece) != null, "%s has a style" % piece)
 	check(UiKit.style("panel", 22) == UiKit.style("panel", 22), "styles are shared, not remade")
-	var picked := UiKit.style("slot_selected") as StyleBoxFlat
-	check(picked != null and picked.border_color == UiKit.EMBER, "only the picked slot is ember (Dec 10, clean and dark)")
-	var panel := UiKit.style("panel") as StyleBoxTexture
-	check(panel != null and panel.texture == (UiKit.style("panel", 16) as StyleBoxTexture).texture,
-		"panels share one forged picture (drawn once, Dec 10 handmade touches)")
-	var img := panel.texture.get_image()
-	check(img.get_pixel(0, 0).a == 0.0 and img.get_pixel(14, 14).v > img.get_pixel(30, 30).v,
-		"cut-off corner and a rivet brighter than the slate")
+	var picked := UiKit.style("slot_selected") as IronStyle
+	check(picked != null and picked.ember and not (UiKit.style("slot") as IronStyle).ember,
+		"only the picked slot glows ember (Dec 10, clean and dark)")
+	check(UiKit.style("bar") is IronStyle and UiKit.style("button_gold") is IronStyle, "bars and buttons sit in iron rims (Dec 10)")
+	var panel := UiKit.style("panel") as IronStyle
+	var grain := panel.fill as StyleBoxTexture
+	check(grain != null and grain.texture == ((UiKit.style("panel", 16) as IronStyle).fill as StyleBoxTexture).texture,
+		"panels share one slate picture (drawn once)")
+	check(grain.texture.get_image().get_pixel(0, 0).a == 0.0, "the picture's corners are cut away under the iron corners")
+
+
+func test_runes_burn_only_into_empty_space() -> void:
+	var p := PanelContainer.new()
+	p.size = Vector2(500, 400)
+	tree.root.add_child(p)
+	var box := Control.new()  # a plain holder: doesn't count, only what's in it
+	p.add_child(box)
+	var b := Button.new()
+	b.position = Vector2(20, 20)
+	b.size = Vector2(460, 150)
+	box.add_child(b)
+	box.position = Vector2.ZERO
+	var burner := RuneBurner.new()
+	p.add_child(burner, false, Node.INTERNAL_MODE_FRONT)
+	check(p.get_child_count() == 1, "the burner hides from get_children(), so UiKit.clear() and child lookups don't see it")
+	var taken := Rect2(20, 20, 460, 150).grow(RuneBurner.CLEAR)
+	var found := 0
+	for _i in 30:
+		var r := burner.try_spawn(p)
+		if r.is_empty():
+			continue
+		found += 1
+		var bx: Rect2 = r.box
+		check(not bx.intersects(taken) and Rect2(Vector2.ZERO, p.size).grow(-RuneBurner.EDGE).encloses(bx), "rune at %s keeps off the button and the frame" % bx)
+		check((r.strokes as Array).size() > 3 and r.total > 0.0, "a rune has strokes to burn")
+	check(found > 10, "the empty lower part fits runes (%d of 30)" % found)
+	p.queue_free()
 
 
 func test_right_click_splits_a_stack_in_half() -> void:
