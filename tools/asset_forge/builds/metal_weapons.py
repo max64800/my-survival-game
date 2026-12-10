@@ -20,6 +20,7 @@ from pathlib import Path
 
 import bmesh
 import bpy
+from mathutils import Vector
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -54,6 +55,7 @@ def _hammered(metal):
 	lum = px[:, :3].mean(1)
 	pat = (lum < np.percentile(lum, 5)) & (np.random.default_rng(14).random(len(lum)) < (0.55 if metal == "copper" else 0.3))
 	px[pat, :3] = px[pat, :3] * 0.45 + np.array([0.09, 0.2, 0.14]) * 0.55
+	_grime(px, img.size[0], 3, 0.35 if metal == "copper" else 0.7)  # (owner Dec 11: "more worn")
 	img.pixels.foreach_set(px.ravel())
 	out = Path(tempfile.gettempdir()) / f"f941_{metal}_hammered_col.png"
 	img.filepath_raw, img.file_format = str(out), "PNG"
@@ -61,7 +63,52 @@ def _hammered(metal):
 	return out
 
 
+def _lowfreq(rng, n, size):
+	"""Soft blotchy noise 0..1: an n x n random grid, smoothly stretched to size x size."""
+	g = rng.random((n + 1, n + 1))
+	t = np.linspace(0, n, size, endpoint=False)
+	i, f = t.astype(int), t % 1
+	f = f * f * (3 - 2 * f)
+	a = g[i][:, i] * (1 - f)[None, :] + g[i][:, i + 1] * f[None, :]
+	b = g[i + 1][:, i] * (1 - f)[None, :] + g[i + 1][:, i + 1] * f[None, :]
+	return a * (1 - f)[:, None] + b * f[:, None]
+
+
+def _grime(px, size, seed, patina):
+	"""Wear on a picture (px: size*size x 4): dark dirt blotches, a few greenish stains, fine pits."""
+	rng = np.random.default_rng(seed)
+	dirt = (0.5 + 0.5 * _lowfreq(rng, 6, size) * 0.6 + 0.5 * _lowfreq(rng, 23, size) * 0.4).ravel()
+	px[:, :3] *= np.clip(dirt, 0.45, 1.0)[:, None]
+	stain = np.clip((_lowfreq(rng, 9, size).ravel() - 0.68) * 4, 0, 1)[:, None] * patina
+	px[:, :3] = px[:, :3] * (1 - stain) + np.array([0.08, 0.15, 0.11]) * stain
+	pits = rng.random(len(px)) < 0.004
+	px[pits, :3] *= 0.35
+
+
+def _blade_png(metal):
+	"""A ground blade picture: dark metal with long grind lines, light scratches, stains and pits."""
+	size, rng = 1024, np.random.default_rng(41 if metal == "copper" else 42)
+	base = np.array((0.42, 0.25, 0.16) if metal == "copper" else (0.44, 0.34, 0.19))
+	streak = np.repeat(rng.random(size)[None, :], size, 0) * 0.12 + np.repeat(_lowfreq(rng, 40, size)[:1], size, 0) * 0.1
+	img = np.ones((size, size, 4), np.float32)
+	img[..., :3] = base * (0.85 + streak - 0.11)[..., None]
+	for _ in range(260):  # scratches: short thin bright lines
+		x0, y0, ang, ln = rng.random() * size, rng.random() * size, rng.normal(0, 0.5), rng.integers(15, 120)
+		t = np.arange(ln)
+		xs, ys = ((x0 + t * np.cos(ang)) % size).astype(int), ((y0 + t * np.sin(ang)) % size).astype(int)
+		img[ys, xs, :3] = np.minimum(img[ys, xs, :3] * 1.35, 1)
+	px = img.reshape(-1, 4)
+	_grime(px, size, 7, 0.0 if metal == "copper" else 0.8)
+	im = bpy.data.images.new(f"f941_{metal}_blade_col", size, size)
+	im.pixels.foreach_set(img.ravel())
+	out = Path(tempfile.gettempdir()) / f"f941_{metal}_blade_col.png"
+	im.filepath_raw, im.file_format = str(out), "PNG"
+	im.save()
+	return out
+
+
 HAM = {m: _hammered(m) for m in ("copper", "bronze")}
+BLADE = {m: _blade_png(m) for m in ("copper", "bronze")}
 
 
 def _dark_png(path, f):
@@ -123,10 +170,10 @@ class Metal:
 	def __init__(self, m):
 		self.name, self.bronze = m, m == "bronze"
 		rgb = (0.86, 0.62, 0.32) if self.bronze else (0.75, 0.38, 0.2)
-		self.ham = _mat(f"{m}_hammered", rgb, 0.72, 0.5, HAM[m], TEXD / f"{m}_hammered_nrm.png", 0.45, TILE)
-		# blades are ground smooth (no painted dents: owner Dec 10 "too toyish"), as dark as the hammered parts, honed bright at the edge
-		self.blade = _mat(f"{m}_blade", tuple(c * (0.46 if self.bronze else 0.42) for c in rgb), 0.85, 0.42, None, TEXD / f"{m}_hammered_nrm.png", 0.12, 0.5)
-		self.hone = _mat(f"{m}_hone", (0.48, 0.32, 0.22) if not self.bronze else (0.5, 0.41, 0.26), 1.0, 0.25)
+		self.ham = _mat(f"{m}_hammered", rgb, 0.7, 0.58, HAM[m], TEXD / f"{m}_hammered_nrm.png", 0.45, TILE)
+		# blades: a worn ground-metal picture (owner Dec 11: plain colour "looks like plastic"), honed brighter at the edge
+		self.blade = _mat(f"{m}_blade", rgb, 0.8, 0.5, BLADE[m], TEXD / f"{m}_hammered_nrm.png", 0.1, 0.5)
+		self.hone = _mat(f"{m}_hone", (0.22, 0.13, 0.08) if not self.bronze else (0.23, 0.17, 0.09), 1.0, 0.3)  # (linear colour: reads much lighter)
 		self.edge = (_mat("bronze_edge_patina", (0.012, 0.034, 0.022), 0.2, 0.85, tile=TILE) if self.bronze else
 			_mat("copper_edge_dark", (0.035, 0.022, 0.015), 0.35, 0.8, tile=TILE))
 		self.riv = (_mat("bronze_rivet", (0.02, 0.055, 0.036), 0.3, 0.7) if self.bronze else
@@ -366,8 +413,8 @@ def band(M, r, z, width=KNOT_W):
 
 def handle(M, length, r=0.024, grip=(0.03, 0.2), langet=None):
 	"""A dark wooden haft, a little tapered: leather grip, a metal ring over it, a metal end cap, langets under the head."""
-	kit.cone(r, r * 0.85, length, (0, 0, length / 2), kit.tex_mat("wood", "dark"), verts=10, bevel=0.004)
-	kit.rope_wrap((0, 0, 0), r + 0.003, grip[0], grip[1], 8, thick=0.008, material=kit.tex_mat("leather", "dark"))
+	kit.cone(r, r * 0.85, length, (0, 0, length / 2), wood(), verts=10, bevel=0.004)
+	kit.rope_wrap((0, 0, 0), r + 0.003, grip[0], grip[1], 8, thick=0.008, material=leather())
 	kit.ring(r + 0.004, 0.008, (0, 0, grip[1] + 0.012), M.edge, seg=10)
 	kit.cylinder(r + 0.01, 0.04, (0, 0, 0.02), M.ham, verts=8, bevel=0.008)
 	kit.gem((0, 0, 0.0), (r + 0.006, r + 0.006, 0.014), M.edge, seed=3)
@@ -473,28 +520,14 @@ def mace_copper(M):
 	flanges(M, 7, [(0.46, 0.037), (0.49, 0.06), (0.55, 0.086), (0.6, 0.08), (0.635, 0.052), (0.648, 0.038)])
 
 
-def spike(M, z, d_deg, base, r, h, sink=0.006):
-	"""A four-sided spike at height z pointing out along angle d_deg, its foot sunk into the surface base out from the axis."""
-	a = math.radians(d_deg)
-	k = base + h / 2 - sink
-	kit.cone(r, 0.0, h, (math.cos(a) * k, math.sin(a) * k, z), M.ham, rot=(0, 90, d_deg), verts=4, bevel=0)
-
-
 def mace_bronze(M):
-	"""A square head with three spikes on every face and two on every corner, a tall four-sided spike on top."""
 	handle(M, 0.6, langet=0.45)
+	lathe([(0.43, 0), (0.43, 0.034), (0.67, 0.034), (0.67, 0)], [M.ham], name="core")
 	collar(M, 0.038, 0.425, 0.46)
 	collar(M, 0.038, 0.655, 0.69)
-	R0 = 0.064  # corner distance; faces sit at R0 * 0.707
-	lathe([(0.44, 0), (0.44, 0.04), (0.47, R0), (0.63, R0), (0.66, 0.04), (0.66, 0)], [M.ham], sides=4, name="head")
-	for k in range(4):
-		for z in (0.49, 0.55, 0.61):
-			spike(M, z, 45 + 90 * k, R0 * 0.707, 0.015, 0.05 if z == 0.55 else 0.042)
-		for z in (0.52, 0.58):
-			spike(M, z, 90 * k, R0, 0.012, 0.04, sink=0.012)
-	knot_ring(M, 0.0386, 0.4425, width=0.02)
-	knot_ring(M, 0.0386, 0.6725, width=0.02)
-	lathe([(0.65, 0), (0.65, 0.03), (0.69, 0.026), (0.83, 0)], [M.ham], sides=4, name="spire")
+	flanges(M, 8, [(0.462, 0.039), (0.48, 0.066), (0.5, 0.082), (0.525, 0.07), (0.555, 0.094), (0.6, 0.082),
+		(0.635, 0.056), (0.652, 0.04)], t=0.0065)
+	lathe([(0.685, 0), (0.685, 0.03), (0.7, 0.034), (0.72, 0.022), (0.735, 0.026), (0.79, 0.004), (0.8, 0)], [M.ham], name="spire")
 
 
 def octa_x(x, h, c=0.32, z0=0.0):
@@ -511,10 +544,10 @@ def maul_handle(M, z):
 def mace_2h_copper(M):
 	z = 1.22
 	maul_handle(M, z)
-	loft([octa_x(x, h, z0=z) for x, h in ((-0.2, 0.062), (-0.19, 0.072), (-0.17, 0.078), (-0.05, 0.073), (0.05, 0.073),
+	loft([octa_x(x, h, c=0.12, z0=z) for x, h in ((-0.2, 0.062), (-0.19, 0.072), (-0.17, 0.078), (-0.05, 0.073), (0.05, 0.073),
 		(0.17, 0.078), (0.19, 0.072), (0.2, 0.062))], [M.ham], (), "maul_head")
 	for s in (-1, 1):
-		loft([octa_x(s * x, 0.081, z0=z) for x in (0.12, 0.15)], [M.edge], (), "band")
+		loft([octa_x(s * x, 0.081, c=0.12, z0=z) for x in (0.12, 0.15)], [M.edge], (), "band")
 		for dy in (-1, 1):
 			kit.rivet((s * 0.135, dy * 0.082, z), M.riv, r=0.009)
 		kit.rivet((0, s * 0.074, z), M.riv, r=0.018)
@@ -522,28 +555,41 @@ def mace_2h_copper(M):
 	lathe([(0.06, 0), (0.06, 0.035), (0.17, 0)], [M.ham], (0, 0, z), U=(q, q, 0), sides=4, name="spike")
 
 
+def spike(M, c, d, r, h, sink=0.006, verts=4):
+	"""A pyramid spike with its foot at c (sunk in by sink), pointing along d."""
+	d = Vector(d).normalized()
+	rot = Vector((0, 0, 1)).rotation_difference(d).to_euler()
+	kit.cone(r, 0.0, h, tuple(Vector(c) + d * (h / 2 - sink)), M.ham, rot=[math.degrees(a) for a in rot], verts=verts, bevel=0)
+
+
 def mace_2h_bronze(M):
-	z = 1.22
+	"""A square war maul (owner Dec 11): spikes on every long face, pyramid studs on both striking ends, square patina
+	bands, a knot medallion in the middle of each side and a tall spike on top."""
+	z, h = 1.22, 0.07
 	maul_handle(M, z)
-	lathe([(-0.215, 0), (-0.215, 0.064), (-0.205, 0.078), (-0.185, 0.084), (-0.16, 0.07), (-0.1, 0.066), (0.0, 0.07),
-		(0.1, 0.066), (0.16, 0.07), (0.185, 0.084), (0.205, 0.078), (0.215, 0.064), (0.215, 0)], [M.ham], (0, 0, z),
-		(1, 0, 0), (0, 1, 0), sides=24, name="maul_head", dark_rings=(0, 11))
+	loft([octa_x(x, hh, c=0.1, z0=z) for x, hh in ((-0.21, 0.074), (-0.19, 0.078), (-0.16, h), (0.16, h), (0.19, 0.078),
+		(0.21, 0.074))], [M.ham], (), "maul_head")
 	for s in (-1, 1):
-		o = knot_ring(M, 0.068, 0.0, width=0.022)
-		o.rotation_euler, o.location = (0, math.pi / 2, 0), (s * 0.125, 0, z)
-		lathe([(0.055, 0), (0.055, 0.05), (0.078, 0.05), (0.078, 0)], [M.ham], (0, 0, z), (0, s, 0), (1, 0, 0), sides=24, name="side_boss")
-		medallion(M, (0, s * 0.078, z), (1, 0, 0), (0, 0, 1), (0, s, 0), 0.042)
-	lathe([(0.06, 0), (0.06, 0.03), (0.08, 0.032), (0.1, 0.02), (0.19, 0)], [M.ham], (0, 0, z), sides=8, name="spike")
+		loft([octa_x(s * x, h + 0.004, c=0.1, z0=z) for x in (0.135, 0.158)], [M.edge], (), "band")
+		for dx in (-0.09, 0.09):
+			for dz in (-0.03, 0.03):
+				spike(M, (dx, s * h, z + dz), (0, s, 0), 0.013, 0.05)
+			spike(M, (dx, 0, z + s * h), (0, 0, s), 0.014, 0.05)
+		for a in (-0.042, 0, 0.042):
+			for b in (-0.042, 0, 0.042):
+				spike(M, (s * 0.21, a, z + b), (s, 0, 0), 0.02, 0.024, sink=0.004)
+		medallion(M, (0, s * h, z), (1, 0, 0), (0, 0, 1), (0, s, 0), 0.034)
+	lathe([(0.065, 0), (0.065, 0.03), (0.085, 0.03), (0.1, 0.02), (0.2, 0)], [M.ham], (0, 0, z), sides=4, name="spike")
 
 
-def axe_blade(M, s, dzs, root_f, R_f, z, t=0.011, x_eye=0.045):
+def axe_blade(M, s, dzs, root_f, R_f, z, t=0.011, x_eye=0.045, nicks=()):
 	"""An axe blade out along s*X, one cross-section per height dz from the root (in the eye or the neck) to the edge
 	R. It is thickest at the eye and thins all the way out to a 2-3 mm honed edge, like a real wedge."""
 	def half(x, R):
 		return max(0.0032, t * (1 - (x - x_eye) / (R - x_eye)) ** 1.4)
 	rings = []
 	for dz in dzs:
-		R = R_f(dz)
+		R = R_f(dz) - sum(dep * math.exp(-((dz - c) / 0.008) ** 2) for c, dep in nicks)  # worn nicks
 		root = min(root_f(dz), R - 0.025)
 		xs = [root + (R - 0.01 - root) * f for f in (0, 0.33, 0.66, 1)]
 		top = [(x, -half(x, R)) for x in xs] + [(R, -0.0011)]
@@ -569,7 +615,7 @@ def axe_2h_copper(M):
 		kit.ring(0.05, 0.004, (0, 0, zz), M.edge, seg=16)
 	R_f = lambda d: 0.25 - 1.1 * (d + 0.05) ** 2
 	root_f = lambda d: 0.045 + (max(0.0, d - 0.045) / 0.065) ** 1.2 * 0.17 + (max(0.0, -0.035 - d) / 0.165) ** 0.7 * 0.17
-	axe_blade(M, 1, np.linspace(-0.2, 0.11, 16), root_f, R_f, z)
+	axe_blade(M, 1, np.linspace(-0.2, 0.11, 40), root_f, R_f, z, nicks=((-0.12, 0.006), (0.02, 0.004), (0.07, 0.007)))
 	for dy in (-1, 1):
 		for dz in (-0.012, 0.025):
 			kit.rivet((0.065, dy * axe_blade_half(0.065, R_f(dz)), z + dz), M.riv, r=0.006)
@@ -586,7 +632,7 @@ def axe_2h_bronze(M):
 	R_f = lambda d: 0.235 + 0.045 * (1 - (d / 0.2) ** 2) + 0.02 * (abs(d) / 0.2) ** 6
 	root_f = lambda d: 0.045 + (max(0.0, abs(d) - 0.04) / 0.16) ** 0.6 * 0.18
 	for s in (-1, 1):
-		axe_blade(M, s, np.linspace(-0.2, 0.2, 21), root_f, R_f, z, t=0.01)
+		axe_blade(M, s, np.linspace(-0.2, 0.2, 48), root_f, R_f, z, t=0.01, nicks=((s * 0.09, 0.006), (-s * 0.03, 0.004)))
 		for dz in (-0.015, 0.015):
 			kit.rivet((s * 0.062, -axe_blade_half(0.062, R_f(dz), 0.01), z + dz), M.riv, r=0.006)
 			kit.rivet((s * 0.062, axe_blade_half(0.062, R_f(dz), 0.01), z + dz), M.riv, r=0.006)
@@ -678,15 +724,15 @@ def shield_bronze(M):
 def shield_back(M, r, z):
 	"""The old shield's back, unchanged (items_tools.shield_back): the dwarf's fist and forearm fit it."""
 	for dz in (0.11, -0.11):
-		kit.box((0.56, 0.025, 0.06), (0, 0.036, z + dz), kit.tex_mat("wood", "dark"), bevel=0.006, wobble=0)
+		kit.box((0.56, 0.025, 0.06), (0, 0.036, z + dz), wood(), bevel=0.006, wobble=0)
 	gx = r * 0.62
 	for dz in (-0.095, 0.095):
 		kit.box((0.04, 0.095, 0.035), (gx, 0.072, z + dz), M.ham, bevel=0.005, wobble=0)
-	kit.cylinder(0.022, 0.24, (gx, 0.12, z), kit.tex_mat("wood", "b"), verts=8, bevel=0.003)
-	kit.rope_wrap((gx, 0.12), 0.024, z - 0.08, z + 0.08, 9, thick=0.007, material=kit.tex_mat("leather", "dark"))
+	kit.cylinder(0.022, 0.24, (gx, 0.12, z), wood(), verts=8, bevel=0.003)
+	kit.rope_wrap((gx, 0.12), 0.024, z - 0.08, z + 0.08, 9, thick=0.007, material=leather())
 	for lx in (gx - 0.1, gx - 0.155):
-		kit.ring(0.05, 0.008, (lx, 0.08, z + 0.055), kit.tex_mat("leather", "dark"), rot=(0, 90, 0), seg=16)
-		kit.box((0.045, 0.012, 0.07), (lx, 0.031, z + 0.055), kit.tex_mat("leather", "a"), bevel=0.003, wobble=0)
+		kit.ring(0.05, 0.008, (lx, 0.08, z + 0.055), leather(), rot=(0, 90, 0), seg=16)
+		kit.box((0.045, 0.012, 0.07), (lx, 0.031, z + 0.055), leather(), bevel=0.003, wobble=0)
 		for dz in (-0.025, 0.025):
 			kit.rivet((lx, 0.039, z + 0.055 + dz), M.riv, r=0.007)
 
