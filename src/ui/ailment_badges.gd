@@ -57,7 +57,7 @@ func show_extras(v: Vitals, stun: StunMeter, fight: DwarfFight = null) -> void:
 		f = 1.0 if fight.stun_phase == "rise" else maxf(fight.stun_wake, 0.02)
 	_extra("stun", f > 0.0, f, "")
 	# F1266 (owner, Dec 8 🔁 F1103: "it doesn't show as a debuff"): Exhausted gets its own badge like poison and cold:
-	# a broken orange bolt that throbs, its ring filling as stamina comes back to where it ends, "Exhausted" under it.
+	# a broken orange bolt that throbs, its ring filling as stamina comes back to where it ends (no words, Dec 11).
 	_extra("tired", v.exhausted, v.stamina / maxf(v.max_stamina() * Vitals.EXHAUST_UNTIL, 0.01), "")
 	if _badges.has("stun"):
 		_badges.stun.stun_state = 2 if down else (1 if f >= WARN_AT else 0)
@@ -148,17 +148,7 @@ class Badge:
 				for q in poly:
 					pts.append(c + q * k + (Vector2(1.5, 1.5) * k if poly == bot else Vector2.ZERO))
 				draw_colored_polygon(pts, Color(1.0, 0.62, 0.22))
-			var f3 := get_theme_default_font()
-			var word := "Exhausted"
-			var ww := f3.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-			var wp := Vector2(c.x - ww * 0.5, -19.0)  # F1300 (owner, Dec 9: "it still runs into my health"): over the badge, not under it
-			draw_string_outline(f3, wp, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color.BLACK)
-			draw_string(f3, wp, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.62, 0.22))
-			var what := "slower, weaker"  # F1300 (owner, Dec 8: it just says "exhausted"): say what it does
-			var w2 := f3.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-			var wp2 := Vector2(c.x - w2 * 0.5, -5.0)
-			draw_string_outline(f3, wp2, what, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 4, Color.BLACK)
-			draw_string(f3, wp2, what, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.8, 0.6))
+			# (F1300, owner Dec 11: no words; the screen edges show it instead: ScreenEdgeFlash.set_tired)
 		elif glyph == "stun":
 			var spin := tt * 3.0 if stun_state == 2 else 0.0  # (stunned: the stars go round)
 			for i in 3:  # three little stars going round, like a dizzy head

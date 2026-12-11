@@ -20,6 +20,8 @@ uniform float blood_seed = 0.0;  // picks the corners of the long blood slashes
 // preview page: it needs the picture behind it).
 uniform float daze : hint_range(0.0, 1.0) = 0.0;
 uniform float daze_beat : hint_range(0.0, 1.0) = 0.5;  // the purple beating, faster the closer the stun (round 2)
+uniform float tired : hint_range(0.0, 1.0) = 0.0;  // F1300 Dec 11: worn out (exhausted): dark grey tunnel that breathes
+uniform float tired_breath : hint_range(0.0, 1.0) = 0.5;  // the panting, 0..1
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 
 // --- shared ---
@@ -609,8 +611,27 @@ vec4 daze_fx(vec2 suv, float lvl, float t) {
 	return vec4(hz, clamp(max(k * 1.6, lvl * 0.3 * edge), 0.0, 1.0));
 }
 
+// F1300 (owner, Dec 11: "no text, some kind of on-screen look"): exhausted = the world drains of colour at the
+// edges and a soft dark tunnel closes in and opens again with each heavy breath. The middle stays clear.
+vec4 tired_fx(vec2 suv, float lvl, float breath) {
+	vec2 c = suv - 0.5;
+	float r = length(c * vec2(1.0, 0.8));
+	float reach = mix(0.46, 0.3, breath);  // breathing in: the dark comes closer
+	float edge = smoothstep(reach, 0.72, r);
+	float k = clamp(edge * lvl, 0.0, 1.0);
+	vec3 col = textureLod(screen_tex, suv, k * 2.5).rgb;
+	float g = dot(col, vec3(0.3, 0.59, 0.11));
+	col = mix(col, vec3(g) * vec3(1.0, 0.93, 0.86), 0.85 * k);  // drained, a touch warm like the badge
+	col *= 1.0 - 0.7 * k;  // dark at the rim
+	return vec4(col, clamp(k * 1.5, 0.0, 1.0));
+}
+
+
 void fragment() {
 	vec4 fx = edge_fx(UV, SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x, TIME);
+	if (tired > 0.001) {
+		fx = over(tired_fx(SCREEN_UV, tired, tired_breath), fx);
+	}
 	if (daze > 0.001) {
 		fx = over(daze_fx(SCREEN_UV, daze, TIME), fx);
 	}

@@ -88,6 +88,19 @@ func set_daze(level: float, beat_hz: float = 1.0) -> void:
 	_beat_hz = beat_hz
 
 
+## F1300 (owner, Dec 11): are you exhausted? The edges go dark grey and breathe (no words on the badge any more).
+var _tired_on := false
+var _tired := 0.0
+var _breath_phase := 0.0
+const TIRED_IN := 1.5  ## per second
+const TIRED_OUT := 0.8
+const BREATH_HZ := 0.8  ## heavy panting
+
+
+func set_tired(on: bool) -> void:
+	_tired_on = on
+
+
 ## Your health share (0..1) for the low-health screen (F802).
 func set_health(share: float) -> void:
 	# sqrt: the red shows clearly right from half health instead of creeping in (owner, Nov 23)
@@ -118,3 +131,7 @@ func _process(delta: float) -> void:
 	_mat.set_shader_parameter("daze", _daze)
 	_beat_phase = fmod(_beat_phase + delta * _beat_hz * TAU, TAU)  # (its own clock, so a speed change never jumps)
 	_mat.set_shader_parameter("daze_beat", 0.5 + 0.5 * sin(_beat_phase))
+	_tired = move_toward(_tired, 1.0 if _tired_on else 0.0, delta * (TIRED_IN if _tired_on else TIRED_OUT))
+	_breath_phase = fmod(_breath_phase + delta * BREATH_HZ * TAU, TAU)
+	_mat.set_shader_parameter("tired", _tired)
+	_mat.set_shader_parameter("tired_breath", pow(0.5 + 0.5 * sin(_breath_phase), 2.0))

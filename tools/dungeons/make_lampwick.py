@@ -469,9 +469,12 @@ DECOR = [
 	("lw_last_shift_stool", "copper_face", decor.mid(_d("lw_last_shift_stool"), 43.35, 2.8, 90.0)),
 	("lw_ore_sorting_table", "niche", decor.mid(_d("lw_ore_sorting_table"), 46.9, 2.59, 0.0)),
 	("lw_ore_sieve_cradle", "niche", decor.mid(_d("lw_ore_sieve_cradle"), 46.3, 5.54, 180.0)),
-	("lw_rail_switch_lever", "back_rails", decor.corner(_d("lw_rail_switch_lever"), "s", 50, "e", 44)),
-	("lw_cart_jammed", "back_rails", decor.mid(_d("lw_cart_jammed"), 41.3, 47.3, 0.0)),
-	("lw_signal_lamp_post", "back_rails", decor.mid(_d("lw_signal_lamp_post"), 42.8, 47.0, 0.0)),
+	# (owner, Dec 11: "I cannot run through it" after the boss: the cart and the lamp post left a 15 cm gap in the turn.
+	# The rails fill everything but this 4 m corner, so the cart now sits in its back (south-east) corner, the lever on
+	# the south wall west of it, the post against the east wall: a 2 m lane runs round the turn.)
+	("lw_cart_jammed", "back_rails", decor.mid(_d("lw_cart_jammed"), 42.95, 48.88, 0.0)),
+	("lw_rail_switch_lever", "back_rails", decor.mid(_d("lw_rail_switch_lever"), 41.1, 49.1, 180.0)),
+	("lw_signal_lamp_post", "back_rails", decor.mid(_d("lw_signal_lamp_post"), 43.4, 46.8, 0.0)),
 	("lw_walkway_ladder", "cart_junction", decor.mid(_d("lw_walkway_ladder"), 21.43, 20.1, 270.0)),
 	("lw_lamp_fallen_spill", "bat_gallery", decor.mid(_d("lw_lamp_fallen_spill"), 20.1, 5.2, 90.0)),
 	# (the broken lamp rack in the office's north-west corner went: owner, Dec 8, F1194: "a random small wall in the corner")
