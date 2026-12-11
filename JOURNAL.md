@@ -24912,3 +24912,29 @@ F1337 don't record dungeon test runs started from the dev menu. The fixes go to 
 - False alarms on the 3 cm seams between old wall boards: the checker now also looks 4 cm to each side.
 - 10 items hang on bare cave rock or above the walls' tops; the check can't see rock, so it lists them as
   "not checked" instead of failing.
+
+
+## Dec 11: the "old swords" (F1333) and the dark dwarf from behind (F1332)
+
+**What we did**
+- F1333: hunted for the "new swords". They were already in the game: the slim, dark copper and bronze swords from
+  F941 went in at 00:55 today. The owner's game folder was 71 saves behind (last update Dec 10, 20:39), because
+  other chats' unsaved work blocks `git pull` there. So the owner played the old sword files. A side-by-side
+  picture (old / new / stone / silver) went to the owner, who confirmed the slim dark ones and chose to wait for
+  a full update rather than copy only the weapon files in. Stone and silver swords were never rebuilt; they stay for now.
+- F1332: the belt lantern's light sits inside his chest (F1189 lifted it there), so every side of him the camera sees
+  faces away from it: a dark dwarf with only the shield rim lit. Added a second, soft, shadowless light in
+  `src/player/lantern.gd` (`_glow_step`): it sits between his chest and the camera (a bit up, a bit towards the sword
+  hand), lights only `DwarfModel.VISUAL_LAYER` (him and his gear, so the cave is no brighter), fades with fuel.
+  New robot `glowcheck` (pictures from behind and both sides, glow off and on).
+
+**Mistakes and hurdles**
+- My first `git worktree add` ran with `git -C "My Survival Game"`, so the new folder landed *inside* the game folder.
+  Fixed with `git worktree move` to the sibling `wt-f1333`.
+- My FEEDBACK claim clashed with another chat's claim made the same minute; redid it on top of the newest file.
+- The worktree had no imported-art cache (8.7 GB in the main folder), so I tested by applying my patch in the main
+  folder, running the robot, then putting both files back. (They held only my lines; checked before restoring.)
+- The robot's dwarf held nothing: selecting a hotbar slot doesn't put a weapon in hand (F826: you must equip it).
+  `ps.weapon_drawn = true` (like pressing F) drew the worn sword.
+- The first glow lit his body but the blade stayed dull; raising the glow's shine (`light_specular` 1.2) and moving
+  it more towards the sword hand fixed that.
