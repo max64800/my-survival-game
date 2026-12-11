@@ -19595,7 +19595,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 25.0,
-2.9,
+2.2,
 57.0
 ],
 "yaw":0.0,
@@ -19619,7 +19619,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 16.6,
-3.9,
+3.2,
 54.6
 ],
 "yaw":194.0,
@@ -19715,7 +19715,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 27.4,
--2.0,
+-2.8,
 19.4
 ],
 "yaw":250.0,
@@ -19727,7 +19727,7 @@
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
 11.4,
--4.1,
+-4.8,
 17.4
 ],
 "yaw":347.0,

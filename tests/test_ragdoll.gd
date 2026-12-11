@@ -55,7 +55,7 @@ func test_big_hit_tumbles_and_gets_up() -> void:
 
 
 func test_big_hit_tumbles_with_a_great_weapon() -> void:
-	# F1346: holding the two-handed maul, the swinging boulder hit him and he stayed standing (the great-weapon grip
+	# F1354: holding the two-handed maul, the swinging boulder hit him and he stayed standing (the great-weapon grip
 	# posed his whole body after the rag doll, every frame). Read after every modifier ran: his head must drop.
 	Controls.setup()
 	var root := _room()

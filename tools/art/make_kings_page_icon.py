@@ -1,4 +1,4 @@
-"""The King's Page icon (F1350, owner Dec 11: "the King's Journal pages in the chest look just like a recipe").
+"""The King's Page icon (F1358, owner Dec 11: "the King's Journal pages in the chest look just like a recipe").
 They borrowed the Armourer's Page picture (a helmet sketch). Now a torn-out diary page: the blank parchment from
 make_page_icons.py, aged darker, a small crown at the top, rows of handwriting in brown ink, a torn left edge (pulled
 out of a bound book), and a deep royal-red wax seal with a gold crown mark. Run from the game folder."""

@@ -16,10 +16,10 @@ const STEPS := [
 		"The king's last page led to Cinderhold Foundry (it's marked on your map, M). The King's Seal opens its sealed front door."],
 	["free_king", "Free the Iron King",
 		"The lost king is the Iron King, cursed into a ghost in the Throne Hall. Beat him to lift the curse."],
-	["walk_home", "Bring the king home",
-		"The king's calm ghost gave you the King's Key. Walk with him to the Kingdom Door."],
+	["walk_home", "Open the Kingdom Door",  # (id kept for old saves)
+		"The Iron King dropped the King's Key. Take it home and open the Kingdom Door."],
 	["done", "The Kingdom Door is open",
-		"The king is home. The Great Hall is yours, and the stairs lead deeper."],
+		"The curse is lifted. The Great Hall is yours, and the stairs lead deeper."],
 ]
 ## F1163 (owner, Dec 5: the card "explains too much", wants it "shorter and more mysterious"): the one line the big
 ## quest card shows when a step starts. The journal's Quest page keeps the longer what-to-do text above.
@@ -27,8 +27,8 @@ const CARD := {
 	find_king = "The king went into the deep and never came back. The key to the Kingdom Door went with him.",
 	open_foundry = "His last page points to Cinderhold Foundry. His seal opens its door.",
 	free_king = "Something wears the king's crown in the Throne Hall.",
-	walk_home = "Walk the king home to the Kingdom Door.",
-	done = "The king is home.",
+	walk_home = "The King's Key is yours. The Kingdom Door waits.",
+	done = "The Kingdom Door is open.",
 }
 
 
@@ -63,6 +63,7 @@ const PAGE_ITEM := "kings_page_"  ## + page id: the page waiting in the recipe s
 const LAST_PAGE := "last"
 const SEAL_PIECES := 3
 const SEAL_ITEM := "kings_seal"
+const KEY_ITEM := "kings_key"  ## F1319: the Iron King drops it; it opens the Kingdom Door
 const KING_HOME := "cinderhold_foundry"
 
 
@@ -99,7 +100,7 @@ static func item_data() -> Dictionary:
 	var out := {}
 	for id in PAGES:
 		out[PAGE_ITEM + id] = {name = "The King's Page", color = Color(0.86, 0.74, 0.5), short = "Pg", kind = "quest_page",
-			icon_of = "kings_page", stack = 1}  # (F1350: its own torn-out diary page, not a recipe's look: make_kings_page_icon.py)
+			icon_of = "kings_page", stack = 1}  # (F1358: its own torn-out diary page, not a recipe's look: make_kings_page_icon.py)
 	return out
 
 

@@ -15,7 +15,7 @@ const CLASH_PIECES := {
 	"mossgate": ["mg_barricade", "mg_lantern_post", "mg_toll_table"],
 	"lampwick": ["lw_lamp_rack_wall", "lw_lamp_barrow", "lw_ledger_desk", "lw_spare_rail_rack", "lw_ore_sorting_table",
 		"lw_ore_sieve_cradle", "lw_last_shift_stool", "lw_rail_switch_lever", "lw_signal_lamp_post", "lw_walkway_ladder",
-		"lw_lamp_fallen_spill", "lw_cart_jammed", "lw_broken_lamp_rack"],
+		"lw_lamp_fallen_spill", "lw_cart_jammed"],  # (lw_broken_lamp_rack: removed by the owner, F1196)
 	"pell": ["op_trapmaker_table", "op_trap_parts_rack", "op_wire_spools", "op_still", "op_rat_traps", "op_ore_scale",
 		"op_hearth_tripod", "op_bell_tripwire"],
 }

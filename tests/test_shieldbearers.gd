@@ -318,3 +318,56 @@ func test_only_the_chasm_and_the_pit_kill() -> void:
 	check(_blocked(db, DungeonMap.to_world(d, Vector3(7.0, -0.1, 30.0))), "a stone slab down the bridge's middle")
 	check(_blocked(db, DungeonMap.to_world(d, Vector3(43.0, DungeonMap.CELLAR - 0.1, 1.0))), "a stone floor round the pit's edge")
 	r.root.free()
+
+
+## F977 step 3: the spinning spiked ball stands on the Shield Bridge with its scrape circle; the Muster Door has
+## murder holes with old arrows on the floor below.
+func test_the_new_traps_and_their_clues() -> void:
+	var props: Array = DungeonBuild.load_plan(ID).props
+	var at := func(model: String) -> Array: return props.filter(func(p): return String(p.model) == model)
+	var flails: Array = at.call("dungeon/trap_spiked_flail.glb")
+	check_eq(flails.size(), 1, "one spiked ball")
+	if flails.size() == 1:
+		var at_p: Array = flails[0].pos
+		check(4.0 < float(at_p[0]) and float(at_p[0]) < 12.0 and 26.0 < float(at_p[2]) and float(at_p[2]) < 36.0,
+				"on the Shield Bridge")
+	check_eq(at.call("dungeon/flail_scrape_ring.glb").size(), 1, "its scrape circle (the clue)")
+	check_eq(at.call("dungeon/trap_murder_holes.glb").size(), 2, "two murder-hole slabs over the Muster Door")
+	check_eq(at.call("dungeon/murder_hole_arrows.glb").size(), 2, "old arrows under them (the clue)")
+
+
+## Walk under the murder holes and nothing happens; stand still and the arrows rain down on you.
+func test_the_murder_holes_hit_who_stands_still() -> void:
+	var r := _rig()
+	var db: DungeonBuild = r.db
+	var holes := _all(db, "murder")
+	check_eq(holes.size(), 2, "two murder-hole slabs")
+	if holes.is_empty():
+		r.root.free()
+		return
+	var id: int = holes[0]
+	var th: Dictionary = db.things[id]
+	var xf: Transform3D = th.xform
+	var under := xf * Vector3(0.0, -3.25, 0.0)
+	for i in 10:  # (walking through at 2 m/s)
+		db.mine.host_check(r.auth, 1, under + Vector3(-1.0 + 0.2 * i, 0.0, 0.0), 0.1)
+	check_eq(float(th.fire_t), -100.0, "walking through: the holes stay quiet")
+	for i in 8:
+		db.mine.host_check(r.auth, 1, under, 0.1)
+	check(float(th.fire_t) > -100.0, "standing still: the holes rattle")
+	var ps = r.ps
+	var hp0: float = ps.vitals.health
+	(r.player as Node3D).global_position = under
+	db.mine.step(0.8)
+	check(ps.vitals.health < hp0, "and the arrows hit you (%.0f)" % (hp0 - ps.vitals.health))
+	r.root.free()
+
+
+## F977 step 4: the barracks are lived in: the Shieldbearers' bunks, racks, shields, banners and training gear.
+func test_the_barracks_look_lived_in() -> void:
+	var props: Array = DungeonBuild.load_plan(ID).props
+	var hs := props.filter(func(p): return String(p.model).begins_with("decor/hs_"))
+	check(hs.size() >= 20, "the Shieldbearers' own decor (%d pieces)" % hs.size())
+	for m in ["decor/hs_guard_bunk.glb", "decor/hs_shield_wall.glb", "decor/hs_order_banner.glb",
+			"decor/hs_shield_pell.glb", "decor/furn_dummy.glb", "decor/hs_spear_rack.glb"]:
+		check(props.any(func(p): return String(p.model) == m), "has %s" % m.get_file())

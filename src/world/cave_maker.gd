@@ -20,7 +20,7 @@ extends RefCounted
 ##   1 = the first caves: 400 m areas (Mossy x -200…200, Jungle x 220…620), squashed balls and tubes.
 ##   2 = real-shaped caves: 800 m areas (Mossy x -400…400, Jungle x 420…1220), about 4x the rooms,
 ##       passages and halls shaped the way water shapes real caves (see "layout 2" below).
-const LAYOUT_LATEST := 28
+const LAYOUT_LATEST := 29
 ## What brand-new worlds get. Layout 2: the real-shaped caves (F211 step 1, OK'd by the owner Nov 17). Layout 3: the
 ## same plus tall/wide/joined caverns and cliff exits with ledge paths (F230, F231). Old saves keep the layout they were
 ## made with; robots can try older caves with "-- layout=1" or "-- layout=2". Layout 4: the same plus a huge first
@@ -72,7 +72,10 @@ const LAYOUT_LATEST := 28
 ## owner's pick: 12 dungeons and their rock didn't fit in 500 m beside the caves and 12 ruins). Each new one gets its
 ## rock kept right after the others', with a small room at its door. A world that still misses one is laid out again
 ## with other dice (_try_variants; same world number = same world on every computer).
-const LAYOUT_DEFAULT := 28
+## Layout 29: the Great Hall behind the Kingdom Door (owner, Dec 10, F1131): an entry through the door's wall, a big
+## domed hall level with the door's landing, the sealed stairs down at its far end, wherever the rock behind the door
+## is free (an older world with the door gets it too).
+const LAYOUT_DEFAULT := 29
 const ALL_DUNGEONS := 28  ## from this layout on, every dungeon must find its spot
 const ZONE1_ONLY := 27  ## from this layout on, only zone 1 is built (has_zone2)
 ## The dungeon test world (owner, Nov 20: "do not build any caves at all, the way in should be a small cave like where
@@ -263,6 +266,12 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 	seed = p_seed
 	made_layout = layout
 	variant = _probe_variant
+	var remembered := false
+	if _probe_variant == 0 and made_layout >= ALL_DUNGEONS and made_layout < DUNGEON_ONLY:
+		var mem := _variant_memory(big_caverns, small_rooms)
+		if mem != "" and FileAccess.file_exists(mem):
+			variant = int(FileAccess.get_file_as_string(mem))
+			remembered = true
 	_start_away = Vector3.INF
 	_old_spots.clear()
 	_setup_noise()
@@ -339,10 +348,16 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 		_plan_dungeons()  # last, so nothing above moves
 		_tick("_plan_dungeons")
 	if made_layout >= ALL_DUNGEONS and made_layout < DUNGEON_ONLY:
-		if variant > 0:
+		if _probe_variant > 0:
 			return  # (a variant being tried: _try_variants looks at its dungeons, then carries on with the best)
-		if dungeons.size() < DungeonMap.MAPS.size():
+		if dungeons.size() < DungeonMap.MAPS.size() and not remembered:
 			_try_variants(p_seed, big_caverns, small_rooms)
+		var mem := _variant_memory(big_caverns, small_rooms)
+		if mem != "" and not remembered:
+			DirAccess.make_dir_recursive_absolute(SPOT_CACHE)
+			var f := FileAccess.open(mem, FileAccess.WRITE)
+			if f:
+				f.store_string(str(variant))
 	_fill_empty_v20()  # (layout 20: a cave left without its ruin or dungeon gets a camp)
 	_tick("_fill_empty_v20")
 	_plan_shafts()  # (layout 20, F983: after everything built is known, so they keep off it; own dice)
@@ -773,12 +788,29 @@ func _reserve_tower() -> void:
 			f.store_var({key = key, spots = spots, reserved = reserved, ruin_taken = ruin_taken, cols = _cols})
 
 
-## Seed + layout + a fingerprint of every script and ruin plan; "" = don't remember (the code can't be read, as in an
-## exported game, where a game update could not be told apart). shortcut: dev runs only; save the spots in the
-## world's save file if exported games load slowly too.
+## Seed + layout + a fingerprint of every script and ruin plan; "" = don't remember (the code can't be read).
+## shortcut: an exported game is fingerprinted by its packed .gdc scripts; not yet tried in an exported build.
 func _spot_cache_key() -> String:
+	var code := _code_print()
+	if code == "":
+		return ""
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_MD5)
+	h.update(code.to_utf8_buffer())
+	h.update(("%d|%d|%d|%d" % [seed, made_layout, rooms.size(), segments.size()]).to_utf8_buffer())
+	if variant > 0:
+		h.update(("|v%d" % variant).to_utf8_buffer())  # (F1177: a variant never reads another one's spots)
+	return h.finish().hex_encode()
+
+
+static var _code_print_memo = null
+## A fingerprint of every script and ruin plan (the same all run long, so it is read once); "" = the code can't be read.
+static func _code_print() -> String:
+	if _code_print_memo != null:
+		return _code_print_memo
 	var files: Array[String] = []
 	_list_files("res://src", ".gd", files)
+	_list_files("res://src", ".gdc", files)  # (an exported game keeps its scripts packed as .gdc: fingerprint those)
 	_list_files("res://blueprints/ruins", ".json", files)
 	files.sort()
 	var h := HashingContext.new()
@@ -789,16 +821,21 @@ func _spot_cache_key() -> String:
 		code = 1
 	for f in files:
 		var b := FileAccess.get_file_as_bytes(f)
-		if f.ends_with(".gd"):
+		if f.ends_with(".gd") or f.ends_with(".gdc"):
 			code += b.size()
 		h.update(f.to_utf8_buffer())
 		h.update(b)
-	if code == 0:
+	_code_print_memo = h.finish().hex_encode() if code > 0 else ""
+	return _code_print_memo
+
+
+## F1320: the variant (F1177) a world ended up with is remembered next to the ruin spots, so the next load lays out
+## only that one (seed 42 laid its caves out twice: ~9 s warm, ~45 s cold). Same fingerprint rules as the spots.
+func _variant_memory(big_caverns: int, small_rooms: int) -> String:
+	var code := _code_print()
+	if code == "":
 		return ""
-	h.update(("%d|%d|%d|%d" % [seed, made_layout, rooms.size(), segments.size()]).to_utf8_buffer())
-	if variant > 0:
-		h.update(("|v%d" % variant).to_utf8_buffer())  # (F1177: a variant never reads another one's spots)
-	return h.finish().hex_encode()
+	return "%s/variant_%s.txt" % [SPOT_CACHE, ("%s|%d|%d|%d|%d" % [code, seed, made_layout, big_caverns, small_rooms]).md5_text()]
 
 
 static func _list_files(dir: String, ext: String, out: Array[String]) -> void:
@@ -1730,6 +1767,7 @@ func _plan_hall(rng: RandomNumberGenerator) -> bool:
 			plan.room_c = (plan.gate as Vector3) + u * (HALL_D * 0.5) + Vector3.UP * 4.0
 			if not _hall_fits(plan):
 				continue
+			plan.great_hall = _great_hall_fits(plan)  # (never a reason to skip a spot: the door matters more than the hall)
 			start = plan
 			var lo := Vector3.INF
 			var hi := -Vector3.INF
@@ -1746,6 +1784,14 @@ func _plan_hall(rng: RandomNumberGenerator) -> bool:
 				continue  # (F1177: never in the rock kept for a dungeon; Moss Gate or Lamp Tunnel was left out)
 			start.min = lo
 			start.max = hi
+			if plan.great_hall:  # (its own box: an older world's start box, and so its other places, stay as they were)
+				var glo := Vector3.INF
+				var ghi := -Vector3.INF
+				for q in [Vector3(-GH_W, 0, GH_END - GH_STAIR_D), Vector3(GH_W, 0, GH_END - GH_STAIR_D), Vector3(-GH_W, 0, -1.0), Vector3(GH_W, 0, -1.0)]:
+					glo = glo.min(hall_to_world(q))
+					ghi = ghi.max(hall_to_world(q))
+				start.gh_min = Vector3(glo.x, floor_y + GH_Y + GH_PIT.y, glo.z) - Vector3.ONE * 3.0
+				start.gh_max = Vector3(ghi.x, floor_y + GH_Y + GH_H, ghi.z) + Vector3.ONE * 3.0
 			_place_hall_things(rng)
 			return true
 	return false
@@ -1791,6 +1837,58 @@ func _hall_fits(plan: Dictionary) -> bool:
 		for o in [side * 3.0, -side * 3.0, Vector3.UP * 3.0]:
 			if _smooth_at(p + o) > -1.0 or _region_dist(p + o) < 4.0:
 				return false
+	return true
+
+
+# ---------------------------------------------------------------- the Great Hall (layout 29, F1131)
+# Behind the Kingdom Door, in the hall's frame (-z = behind the door). The entry goes from the door's wall (its model
+# has the round way through) back to the hall; the hall's floor is level with the door's landing (less the 0.2 m the
+# door's models sink); the sealed stairs down stand in a pocket cut into its far wall (KingdomDoor puts the models in).
+const GH_Y := 1.0  ## the floor above the start hall's (half a block above a block line, like the start hall's)
+const GH_ENTRY := Vector3(6.0, -7.0, -0.3)  ## half width, from z, to z (the end hides inside the door's 15.6 m wide, 2.3 m thick wall)
+const GH_ENTRY_H := 8.5
+const GH_W := 13.0  ## half its width
+const GH_START := -6.0
+const GH_END := -34.0  ## its far wall
+const GH_H := 15.0  ## the dome's top above its floor
+const GH_STAIR := Vector3(2.6, 5.0, 5.0)  ## the stairs' pocket: half width, height, depth into the far wall
+const GH_STAIR_D := 5.0
+const GH_PIT := Vector3(2.4, -4.2, 4.8)  ## the sealed stairs' pit (kd_stairs_sealed): half width, floor, depth
+const GH_STATUES := [Vector3(-9.5, -12.0, PI / 2), Vector3(9.5, -12.0, -PI / 2), Vector3(-9.5, -24.0, PI / 2), Vector3(9.5, -24.0, -PI / 2)]  ## x, z, turn: the kings face the middle
+
+
+## Distance to the Great Hall's air (negative = inside), or far away when this world has none.
+func _great_hall_dist(p: Vector3) -> float:
+	if not start.get("great_hall", false):
+		return 1e9
+	var g: Vector3 = start.gate
+	var u: Vector3 = start.dir
+	var o := p - g
+	var x := o.dot(Vector3.UP.cross(u))
+	var y := p.y - g.y - GH_Y
+	var z := o.dot(u)
+	var entry := maxf(_round_rect(x, z, GH_ENTRY.x, GH_ENTRY.y, GH_ENTRY.z, 1.0), y - GH_ENTRY_H)
+	var top := GH_H - 4.0 * pow(x / GH_W, 2) - 3.0 * pow((z - (GH_START + GH_END) * 0.5) / ((GH_START - GH_END) * 0.5), 2)
+	var main := maxf(_round_rect(x, z, GH_W, GH_END, GH_START, 5.0), (y - top) * 0.8)
+	var stair := maxf(_round_rect(x, z, GH_STAIR.x, GH_END - GH_STAIR.z, GH_END + 1.0, 0.3), y - GH_STAIR.y)
+	var pit := maxf(maxf(_round_rect(x, z, GH_PIT.x, GH_END - GH_PIT.z, GH_END + 0.1, 0.3), GH_PIT.y - y), y - GH_STAIR.y)
+	return minf(maxf(minf(minf(entry, main), stair), -y), pit)
+
+
+## Is the rock behind the door free for the Great Hall (3 m round it, away from every other cave and place)?
+func _great_hall_fits(plan: Dictionary) -> bool:
+	var g: Vector3 = plan.gate
+	var u: Vector3 = plan.dir
+	var ax := Vector3.UP.cross(u)
+	var fy: float = plan.floor_y + GH_Y
+	for ix in 9:
+		for iy in 6:
+			for iz in 9:
+				var q := Vector3(lerpf(-GH_W - 3.0, GH_W + 3.0, ix / 8.0), lerpf(-3.0, GH_H + 3.0, iy / 5.0), lerpf(GH_END - GH_STAIR_D - 3.0, -3.0, iz / 8.0))
+				var p := g + ax * q.x + u * q.z
+				p.y = fy + q.y
+				if _smooth_at(p) > -1.0 or _region_dist(p) < 4.0:
+					return false
 	return true
 
 
@@ -1858,6 +1956,11 @@ func _place_hall_things(rng: RandomNumberGenerator) -> void:
 		reserve(hall_to_world(Vector3(s.x, 0.0, s.y)), 2.3, 6.0)
 	for s in HALL_PILLARS:
 		reserve(hall_to_world(Vector3(s.x, 0.0, s.y)), 2.4, 4.0)
+	if start.get("great_hall", false):  # F1131: the whole Great Hall and its stairs' pit
+		for z in [-7.5, -15.0, -22.5, -30.0]:  # (small circles 7.5 m apart: they cover the hall but not the start hall)
+			for x in [-7.0, 0.0, 7.0]:
+				reserve(hall_to_world(Vector3(x, GH_PIT.y, z)), 7.5, GH_H)
+		reserve(hall_to_world(Vector3(0.0, GH_PIT.y, GH_END - 2.5)), 4.0, GH_H)
 
 
 ## Is this floor spot in the hall clear of the door's steps, the statues and the pillars (by `margin` m)?
@@ -1945,7 +2048,7 @@ func _start_dist(p: Vector3) -> float:
 	var rc: Vector3 = start.room_c
 	var d: float
 	if start.has("gate"):
-		d = _hall_dist(p)  # (layout 23, F1129: the start hall)
+		d = minf(_hall_dist(p), _great_hall_dist(p))  # (layout 23, F1129: the start hall; 29, F1131: the Great Hall)
 	else:
 		var q := (p - rc) / START_ROOM_R
 		d = (q.length() - 1.0) * minf(START_ROOM_R.x, minf(START_ROOM_R.y, START_ROOM_R.z))
@@ -1971,6 +2074,12 @@ func _near_start(p: Vector3) -> bool:
 		return false
 	var mn: Vector3 = start.min
 	var mx: Vector3 = start.max
+	if p.x >= mn.x and p.y >= mn.y and p.z >= mn.z and p.x <= mx.x and p.y <= mx.y and p.z <= mx.z:
+		return true
+	if not start.has("gh_min"):
+		return false
+	mn = start.gh_min
+	mx = start.gh_max
 	return p.x >= mn.x and p.y >= mn.y and p.z >= mn.z and p.x <= mx.x and p.y <= mx.y and p.z <= mx.z
 
 
@@ -2365,6 +2474,7 @@ func _place_rooms_v20(rng: RandomNumberGenerator, cx: float) -> void:
 		bigs.append("ruin")
 	bigs.insert(3, "great_hall")  # (not the last one placed, so it never gets the squeezed leftovers)
 	dungeon_keep.clear()
+	start_keep.clear()
 	# The dungeons that are built (DungeonMap.MAPS[1..]): their caves come first, each with its block of rock kept.
 	var live: Array[int] = []
 	for k in range(1, V20_DUNGEON_CAVES + 1):
@@ -2396,6 +2506,9 @@ func _place_rooms_v20(rng: RandomNumberGenerator, cx: float) -> void:
 					if not _keep_rock_for(rm, 0, cx):
 						continue  # (Mossgate Hold's rock behind it must fit)
 					_start_away = (dungeon_keep[0].lo + dungeon_keep[0].hi) * 0.5  # (the start room is dug the other way)
+					if made_layout >= START_STRIP and not _keep_start_strip(rm, cx):
+						dungeon_keep.pop_back()
+						continue  # (the start hall and the Great Hall must fit on the far side)
 					rooms.append(rm)
 					_place_live_halls(rng, live, cx, span)
 					# Layout 28 (F1177): then the 5 dungeons switched on there, biggest first, each with only a small
@@ -2510,7 +2623,7 @@ func _keep_rock_for(rm: Dictionary, k: int, cx: float) -> bool:
 			if o != rm and _box_hits_room(lo, hi, o.center, o.radii + Vector3.ONE * 10.0):
 				ok = false
 				break
-		for o in dungeon_keep:
+		for o in dungeon_keep + start_keep:
 			if ok and lo.x < o.hi.x and hi.x > o.lo.x and lo.z < o.hi.z and hi.z > o.lo.z:
 				ok = false
 		if not ok:
@@ -2526,6 +2639,36 @@ var r0_v20 := 0  ## the first room _place_rooms_v20 made (the start cavern)
 
 ## Layout 20: blocks of rock kept whole for the built dungeons ({lo, hi}); no cave, and as few tunnels as can be, in them.
 var dungeon_keep: Array[Dictionary] = []
+var start_keep: Array[Dictionary] = []  ## (layout 29) {lo, hi}: rock kept for the start hall and the Great Hall
+const START_STRIP := 29  ## from this layout on, the first cavern keeps that rock (F1131: since layout 28 the
+## dungeons placed after it crowded round it and no start hall fitted, so new worlds had no Kingdom Door)
+
+
+## Keep a strip of rock on the far side of the first cavern (away from Mossgate's rock) for the start hall, its
+## tunnel and the Great Hall behind it (_plan_hall tries that side first). False if it hits a room, a kept rock or
+## the world's edge.
+func _keep_start_strip(rm: Dictionary, cx: float) -> bool:
+	var c: Vector3 = rm.center
+	var r: Vector3 = rm.radii
+	var d := (c - _start_away) * Vector3(1, 0, 1)
+	d = d.normalized() if d.length() > 0.01 else Vector3.FORWARD
+	var reach := 1.0 / sqrt(pow(d.x / r.x, 2) + pow(d.z / r.z, 2))  # (as _plan_hall measures it)
+	var half := _half_at_cx(cx)
+	var boxes: Array[Dictionary] = []
+	for t in [10.0, 28.0, 46.0, 64.0, 82.0]:  # (the hall's tunnel 12-25 m, the hall 24 m, the Great Hall 39 m, margins)
+		var p: Vector3 = c + d * (reach + t)
+		var lo := Vector3(p.x - 19.0, c.y - r.y - 10.0, p.z - 19.0)
+		var hi := Vector3(p.x + 19.0, c.y + r.y + 25.0, p.z + 19.0)
+		if lo.x < cx - half + 4.0 or hi.x > cx + half - 4.0 or lo.z < -half + 4.0 or hi.z > half - 4.0 or lo.y < Y_MIN + 2.0:
+			return false
+		for o in rooms:
+			if _box_hits_room(lo, hi, o.center, o.radii + Vector3.ONE * 6.0):
+				return false
+		if _box_hits_keep(lo, hi):
+			return false
+		boxes.append({lo = lo, hi = hi})
+	start_keep = boxes
+	return true
 
 
 static func _box_hits_room(lo: Vector3, hi: Vector3, c: Vector3, r: Vector3) -> bool:
@@ -2542,7 +2685,7 @@ func _box_hits_keep(lo: Vector3, hi: Vector3) -> bool:
 
 ## Is a new room at c (radii r) clear of every block of rock kept for a dungeon?
 func _clear_of_keep(c: Vector3, r: Vector3) -> bool:
-	for o in dungeon_keep:
+	for o in dungeon_keep + start_keep:
 		if _box_hits_room(o.lo, o.hi, c, r + Vector3.ONE * 10.0):
 			return false
 	return true
@@ -2599,6 +2742,11 @@ func _crosses_keep(a: Vector3, b: Vector3, ia := -1, ib := -1) -> bool:
 		for k in 21:
 			var p := a.lerp(b, k / 20.0)
 			if p.x > o.lo.x - 12.0 and p.x < o.hi.x + 12.0 and p.z > o.lo.z - 12.0 and p.z < o.hi.z + 12.0:
+				return true
+	for o in start_keep:  # (layout 29: no tunnel through the start hall's rock; 6 m to spare, it starts near the cavern)
+		for k in 21:
+			var p: Vector3 = a.lerp(b, k / 20.0)
+			if p.x > o.lo.x - 6.0 and p.x < o.hi.x + 6.0 and p.z > o.lo.z - 6.0 and p.z < o.hi.z + 6.0:
 				return true
 	return false
 
@@ -4469,7 +4617,7 @@ func generate_block(buf: VoxelBuffer, origin: Vector3i) -> void:
 	var one_biome := biome_at(bmax) == mid
 	var pal: Dictionary = Mat.PALETTES[mid]
 
-	var near_start := _start_overlaps(lo, hi)
+	var near_start := _start_overlaps(lo, hi) or (start.has("gh_min") and _overlaps(lo, hi, start.gh_min, start.gh_max))  # (+ the Great Hall)
 	var near_secret := false
 	for sc in secrets:
 		near_secret = near_secret or _overlaps(lo, hi, sc.lo, sc.hi)

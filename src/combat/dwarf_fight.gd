@@ -194,7 +194,7 @@ func invulnerable() -> bool:
 ## For the monster manager: is the player blocking, and when did they press it?
 func defense_state() -> Dictionary:
 	var holding := is_blocking()
-	return {holding = holding, pressed_ago = (clock - _block_pressed_at) if holding else -1.0,
+	return {holding = holding, pressed_ago = (clock - _block_pressed_at) if holding and _busy <= 0.0 else -1.0,  # (F1340: no parry mid-swing)
 		weapon = weapon(), shield = has_shield(), tier = shield_tier() if has_shield() else tier()}
 
 
@@ -353,8 +353,8 @@ func step(delta: float, playing: bool, move_dir: Vector3) -> float:
 	if not weapon_mode():
 		if not tool_blocks():
 			return 1.0
-		if Input.is_action_just_pressed(block_action()) and clock - _last_press >= Combat.PARRY_COOLDOWN:
-			_block_pressed_at = clock  # (the same parry window as a weapon, F836)
+		if Input.is_action_just_pressed(block_action()) and clock - _last_press >= Combat.PARRY_COOLDOWN and _busy <= 0.0:
+			_block_pressed_at = clock  # (the same parry window as a weapon, F836; none mid-swing, F1340)
 			_last_press = clock
 		elif Input.is_action_just_pressed(block_action()):
 			_last_press = clock
@@ -364,7 +364,9 @@ func step(delta: float, playing: bool, move_dir: Vector3) -> float:
 	if Input.is_action_just_pressed("use") and clock - _lantern_hint_at > 4.0 and shield_blocked_by_lantern():
 		_lantern_hint_at = clock  # say why the shield isn't raised (owner, Nov 17: "I cannot use the shield")
 		message.emit("Your lantern is in your other hand: press L to put it away and raise the shield.", Color.WHITE)
-	if Input.is_action_just_pressed(block_action()) and clock - _last_press >= Combat.PARRY_COOLDOWN:
+	# F1340 (owner, Dec 11: "you should not be able to parry while attacking"): a press during a swing opens no
+	# parry window (holding guard still blocks); press it again once the swing is over.
+	if Input.is_action_just_pressed(block_action()) and clock - _last_press >= Combat.PARRY_COOLDOWN and _busy <= 0.0:
 		_block_pressed_at = clock  # anti-spam: a new parry window only every 0.5 s
 		_last_press = clock
 	elif Input.is_action_just_pressed(block_action()):
@@ -465,7 +467,7 @@ func _attack(heavy: bool) -> void:
 	var riposte := clock < _riposte_until
 	dwarf.model.attack(speed, heavy, step)  # (the combo's hits look different: DwarfRig.ATTACKS)
 	var airborne := not dwarf.is_on_floor()  # Jumping ★75: hits in the air
-	var hit_share := DwarfGreatSwing.hit_share("Spin") if heavy and weapon() == "axe_2h" else 0.4  # (F1345: the quick spin)
+	var hit_share := DwarfGreatSwing.hit_share("Spin") if heavy and weapon() == "axe_2h" else 0.4  # (F1353: the quick spin)
 	dwarf.get_tree().create_timer(speed * hit_share).timeout.connect(func(): _impact(heavy, step, riposte, airborne))
 	dwarf.face_camera()
 	# F790 soft lock-on: lean the swing toward the best enemy in front. The dwarf's body turns there over the next

@@ -941,7 +941,7 @@
 	"test_monsters.test_beetle_ragdoll_on_death": 10520.0,
 	"test_monsters.test_beetle_rears_up_then_charges_flat": 10187.0,
 	"test_monsters.test_beetles_and_bats_turn_before_moving": 7880.0,
-	"test_monsters.test_beetles_and_snails_climb_out_of_holes": 29523.0,
+	"test_monsters.test_snails_climb_out_of_holes": 29523.0,
 	"test_monsters.test_beetles_bump_never_overlap": 10599.0,
 	"test_monsters.test_cave_spider_walks_pounces_and_turns_to_stone": 13724.0,
 	"test_monsters.test_charging_beetle_smashes_a_stone_body": 10125.0,

@@ -438,8 +438,10 @@ func test_the_star_traps_are_placed() -> void:
 		check_eq(DungeonBuild.thing_kind(p), "floor", "a cracked lid gives way")
 	for p: Dictionary in sound:
 		check_eq(DungeonBuild.thing_kind(p), "", "a sound lid holds")
-	var pools: Array = of.call("molten_pool")
+	# (Step 5: the chasm's molten channel lies 8 m lower; only the moulds' pools count here.)
+	var pools: Array = of.call("molten_pool").filter(func(q): return float(q.pos[1]) > DungeonMap.CRUCIBLE - 3.0)
 	check_eq(pools.size(), cracked.size(), "molten metal under every cracked lid")
+	check_eq(of.call("molten_pool").size() - pools.size(), 60, "a molten channel along the chasm floor")
 	for p: Dictionary in cracked:
 		check(pools.any(func(q): return float(q.pos[0]) == float(p.pos[0]) and float(q.pos[2]) == float(p.pos[2])), "glowing from below")
 	var decks := _all(db, "trap_chain_drop")

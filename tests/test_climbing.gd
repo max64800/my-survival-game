@@ -81,16 +81,14 @@ func _spawn_at(kind: String, pos: Vector3, n := Vector3.ZERO) -> Monster:
 	return auth.monsters.get_monster(uid)
 
 
-## Who climbs where (owner): spider and snail walls and ceilings, beetle walls only, the Great Rock Beetle never.
+## Who climbs where (owner): spider and snail walls and ceilings; beetles never (owner F1331, Dec 11: was walls only).
 func test_who_climbs_where() -> void:
 	var wall := Vector3(1, 0.1, 0).normalized()
 	var ceiling := Vector3(0.1, -1, 0).normalized()
 	for kind in ["cave_spider", "rock_snail"]:
 		var how := String(Monsters.info(kind).get("climbs", ""))
 		check(Monster.may_cling(how, wall) and Monster.may_cling(how, ceiling), "%s: walls and ceilings" % kind)
-	var beetle := String(Monsters.info("rock_beetle").get("climbs", ""))
-	check(Monster.may_cling(beetle, wall), "rock beetle: walls")
-	check(not Monster.may_cling(beetle, ceiling), "rock beetle: never ceilings")
+	check_eq(String(Monsters.info("rock_beetle").get("climbs", "")), "", "the Rock Beetle never climbs (F1331)")
 	check_eq(String(Monsters.info("great_rock_beetle").get("climbs", "")), "", "the Great Rock Beetle never climbs")
 	check(not Monster.may_cling("all", Vector3.UP), "a floor is walked on, not clung to")
 	check(Monsters.info("cave_spider").get("ambush", false), "spiders ambush from the ceiling")
@@ -168,8 +166,8 @@ func test_spider_ambush_hisses_then_drops() -> void:
 	_teardown()
 
 
-## F236 (said 3x) / F474: chasing, a spider runs up the wall of a pit to the dwarf above; a beetle and a snail climb out
-## too (walls only); the Great Rock Beetle stays down there (owner: the boss never climbs).
+## F236 (said 3x) / F474: chasing, a spider runs up the wall of a pit to the dwarf above. Beetles stay down there
+## (the Great Rock Beetle always; the small one too since owner F1331, Dec 11).
 func test_climbers_get_out_of_a_pit_the_boss_doesnt() -> void:
 	await _setup()
 	var base := player.global_position
@@ -194,8 +192,8 @@ func test_climbers_get_out_of_a_pit_the_boss_doesnt() -> void:
 				break
 			top = maxf(top, m.global_position.y)
 			clung = clung or m.clinging()
-		if kind == "great_rock_beetle":
-			check(top < c.y - 1.0 and not clung, "the Great Rock Beetle never climbs (top %.1f, edge %.1f)" % [top, c.y])
+		if kind != "cave_spider":
+			check(top < c.y - 1.0 and not clung, "%s never climbs (top %.1f, edge %.1f)" % [kind, top, c.y])
 		else:
 			check(clung, "%s takes hold of the wall" % kind)
 			check(top > c.y - 1.0, "%s climbed out (from %.1f to %.1f, edge %.1f)" % [kind, y0, top, c.y])

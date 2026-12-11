@@ -26,6 +26,7 @@ counts as worn (like the Spore Mask today).
 | Set | When | Full set armor | Damage taken | Made from (per full set) | Station |
 |---|---|---|---|---|---|
 | **Hide** | First hours | **12** | 89% | Leather 8, fiber 6 | Workbench |
+| **Studded** (F736, Dec 10: medium) | Once you have a copper ingot | **16** (game: 3/6/4/3) | 68% in game (2% per point) | Leather 60, copper ingot 30 | Armoury Bench |
 | **Copper** | After the first Smelter | **30** | 77% | Copper ingot 10, leather 4 | Anvil |
 | **Husk** (jungle) | Fungal Jungle | **45** | 69% | Husk plate 6, silver ingot 3, leather 3 | Anvil |
 | **Silver** | After the jungle boss | **55** | 65% | Silver ingot 12, leather 4 | Anvil |

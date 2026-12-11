@@ -165,6 +165,11 @@ const DATA := {
 	"tunic_leather": {name = "Leather Tunic", stack = 1, color = Color(0.5, 0.34, 0.22), short = "Tu", kind = "wear", slot = "chest", armor = 4, look = "leather"},
 	"trousers_leather": {name = "Leather Trousers", stack = 1, color = Color(0.45, 0.32, 0.22), short = "Tr", kind = "wear", slot = "legs", armor = 3, look = "leather"},
 	"boots_leather": {name = "Leather Boots", stack = 1, color = Color(0.4, 0.28, 0.18), short = "Bo", kind = "wear", slot = "feet", armor = 2, look = "leather"},
+	# Studded set (F736, owner Dec 10): medium armour, leather with riveted copper plates, between leather and copper.
+	"cap_studded": {name = "Studded Cap", stack = 1, color = Color(0.62, 0.4, 0.24), short = "SC", kind = "wear", slot = "head", armor = 3, look = "studded"},
+	"jerkin_studded": {name = "Studded Jerkin", stack = 1, color = Color(0.6, 0.38, 0.22), short = "SJ", kind = "wear", slot = "chest", armor = 6, look = "studded"},
+	"leggings_studded": {name = "Studded Leggings", stack = 1, color = Color(0.56, 0.36, 0.22), short = "SL", kind = "wear", slot = "legs", armor = 4, look = "studded"},
+	"boots_studded": {name = "Studded Boots", stack = 1, color = Color(0.52, 0.34, 0.2), short = "SB", kind = "wear", slot = "feet", armor = 3, look = "studded"},
 	"helm_copper": {name = "Copper Helm", stack = 1, color = Color(0.9, 0.55, 0.3), short = "He", kind = "wear", slot = "head", armor = 5, look = "copper"},
 	"mail_copper": {name = "Copper Mail", stack = 1, color = Color(0.88, 0.52, 0.28), short = "Ma", kind = "wear", slot = "chest", armor = 9, look = "copper"},
 	"greaves_copper": {name = "Copper Greaves", stack = 1, color = Color(0.85, 0.5, 0.28), short = "Gr", kind = "wear", slot = "legs", armor = 6, look = "copper"},

@@ -216,7 +216,7 @@ func _creature_attack(kind: String, d: Dictionary, atk: Dictionary) -> void:
 	# Judged by FairReach: a plain swing (not a charge, leap, dive or splash) of a skeleton creature whose weapon box was
 	# found. Bugs and snails (no skeleton: "still") keep the old rule: their jaw boxes measured shorter than their own
 	# bodies, so the numbers can't be trusted.
-	var fair := how == "swing" and not (atk.get("lunge", false) or atk.get("dive", false) or atk.has("leap") or atk.has("splash")) and best > 0.3
+	var fair: bool = how == "swing" and not (atk.get("lunge", false) or atk.get("dive", false) or atk.has("leap") or atk.has("splash")) and best > 0.3
 	var tip := best * (SQUASH if how == "still" else 1.0)
 	rows.append({who = kind, what = atk.name, reach = reach, part = part, how = how, tip = tip, game = game, looks = looks, fair = fair})
 	print("REACH %-16s %-20s %-14s tip %.2f | game %.2f looks %.2f extra %+.2f" % [kind, atk.name, how, best, game, looks, game - looks])

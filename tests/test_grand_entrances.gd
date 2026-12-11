@@ -5,8 +5,9 @@ extends TestCase
 ## everything the world grows (placement rule: CaveMaker.door_clear grows with the porch).
 
 const FRONTS := {"mossgate": "wood", "lampwick": "wood", "pell": "wood", "mossprop": "wood",
-	"hald": "stone", "barrows": "stone", "brassgate": "stone", "shieldbearers": "stone", "orrin": "stone"}
-const PORCH := {"wood": Vector2(6, 4.6), "stone": Vector2(9, 6)}
+	"hald": "stone", "barrows": "stone", "brassgate": "stone", "shieldbearers": "stone", "orrin": "stone",
+	"cinderhold": "brick", "emberdeep": "brick", "hammerfall": "brick"}
+const PORCH := {"wood": Vector2(6, 4.6), "stone": Vector2(9, 6), "brick": Vector2(12, 8)}
 
 
 func _map(id: String) -> Dictionary:
@@ -37,4 +38,7 @@ func test_every_front_stands_in_its_porch_and_keeps_the_floor_clear() -> void:
 			check(absf(at.x - door.x) <= map.porch.x * 0.5, "%s: %s stands inside the porch (x %.1f)" % [id, p.model, at.x])
 			if p.pos[1] < 0.3:  # (a hung lantern or sign is over your head, like decor.py's rule)
 				check(at.distance_to(clear_mid) <= r, "%s: %s is on floor kept clear of grown things" % [id, p.model])
+		if kind == "brick":  # (no frame model: a brick wall 5 m each side of the door, 8 m up; brick_variety may make it mossy or barred)
+			for w in plan.pieces:
+				found = found or (String(w.id).begins_with("wall") and absf(w.pos[2] - door.y) < 0.05 and absf(absf(w.pos[0] - door.x) - 5.0) < 0.05 and w.pos[1] > 5.9)
 		check(found, "%s has its %s front at the door" % [id, kind])

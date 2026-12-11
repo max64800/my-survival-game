@@ -34,7 +34,7 @@ def dome(loc, r, h, material, open_bottom=True, segs=16):
 
 
 def mat_of(set_):
-	return {"leather": kit.tex_mat("leather"), "copper": kit.tex_mat("copper"), "bronze": kit.tex_mat("bronze"), "shell": kit.tex_mat("stone", "c")}[set_]
+	return {"leather": kit.tex_mat("leather"), "studded": kit.tex_mat("leather", "b"), "copper": kit.tex_mat("copper"), "bronze": kit.tex_mat("bronze"), "shell": kit.tex_mat("stone", "c")}[set_]
 
 
 def shell_spiral(loc, r, rot=(0, 0, 0)):
@@ -53,6 +53,11 @@ def helm(set_):
 			kit.box((0.006, 0.006, 0.12), (math.cos(a) * 0.1, math.sin(a) * 0.1, 0.11), kit.mat("rope"), bevel=0, wobble=0,
 				rot=(math.sin(a) * 40, -math.cos(a) * 40, 0))
 		kit.tbox("leather", (0.12, 0.05, 0.015), (0, -0.14, 0.06), variant="dark", rot=(-25, 0, 0))
+	elif set_ == "studded":  # (F736: leather cap, copper brow band, copper rivets)
+		kit.ring(0.15, 0.016, (0, 0, 0.075), kit.tex_mat("copper"), seg=20)
+		for k in range(8):
+			a = 2 * math.pi * k / 8
+			kit.rivet((math.cos(a) * 0.162, math.sin(a) * 0.168, 0.075), r=0.01, material=kit.tex_mat("copper", "dark"))
 	else:
 		kit.box((0.035, 0.03, 0.12), (0, -0.15, 0.06), m, bevel=0.008, wobble=0)
 		kit.box((0.02, 0.29, 0.03), (0, 0, 0.18), m, bevel=0.006, wobble=0)
@@ -73,7 +78,12 @@ def chest_armor(set_):
 		for z in (0.2, 0.27, 0.34):
 			kit.box((0.4, 0.23, 0.012), (0, 0, z), kit.tex_mat(set_, "dark"), bevel=0.003, wobble=0)
 	for s in (-1, 1):
-		dome((s * 0.17, 0, 0.36), 0.085, 0.07, m)
+		dome((s * 0.17, 0, 0.36), 0.085, 0.07, kit.tex_mat("copper") if set_ == "studded" else m)
+	if set_ == "studded":  # (F736: two riveted copper plates on the chest)
+		for s in (-1, 1):
+			kit.tbox("copper", (0.11, 0.02, 0.1), (s * 0.075, -0.112, 0.27), bevel=0.008)
+			for dx in (-0.04, 0.04):
+				kit.rivet((s * 0.075 + dx, -0.124, 0.31), r=0.008, material=kit.tex_mat("copper", "dark"))
 	if set_ == "shell":
 		shell_spiral((0, -0.11, 0.24), 0.08, rot=(90, 0, 0))
 	if set_ == "leather":
@@ -86,7 +96,10 @@ def legs(set_):
 	kit.tbox("leather", (0.34, 0.16, 0.08), (0, 0, 0.36), variant="dark", bevel=0.015)
 	for s in (-1, 1):
 		kit.cone(0.08, 0.065, 0.34, (s * 0.085, 0, 0.17), m, verts=12, bevel=0.01)
-		if set_ != "leather":
+		if set_ == "studded":  # (F736: a copper knee plate, the rest leather)
+			kit.tbox("copper", (0.09, 0.03, 0.08), (s * 0.085, -0.075, 0.2), bevel=0.012)
+			kit.rivet((s * 0.085, -0.092, 0.2), r=0.009, material=kit.tex_mat("copper", "dark"))
+		elif set_ != "leather":
 			plate = kit.cone(0.075, 0.062, 0.28, (s * 0.085, -0.03, 0.17), m, verts=12, bevel=0.008)
 			plate.scale = (1, 0.7, 1)
 			for z in (0.08, 0.26):
@@ -104,6 +117,8 @@ def boots(set_):
 		kit.tcyl("leather", 0.055, 0.16, (x, y + 0.02, 0.15), verts=12)
 		kit.ring(0.058, 0.014, (x, y + 0.02, 0.22), kit.tex_mat("leather", "dark"), seg=14)
 		kit.tbox("leather", (0.105, 0.225, 0.02), (x, y - 0.04, 0.01), variant="dark", bevel=0.006)
+		if set_ == "studded":  # (F736: copper toe cap)
+			kit.tbox("copper", (0.105, 0.06, 0.05), (x, y - 0.135, 0.04), bevel=0.015)
 		if set_ in ("copper", "bronze"):
 			kit.tbox(set_, (0.105, 0.07, 0.06), (x, y - 0.13, 0.04), bevel=0.015)
 			kit.ring(0.06, 0.012, (x, y + 0.02, 0.12), kit.tex_mat(set_), seg=14)
@@ -625,6 +640,8 @@ BUILD = {
 	"tunic_leather": lambda: chest_armor("leather"), "mail_copper": lambda: chest_armor("copper"),
 	"plate_shell": lambda: chest_armor("shell"),
 	"trousers_leather": lambda: legs("leather"), "greaves_copper": lambda: legs("copper"), "greaves_shell": lambda: legs("shell"),
+	"cap_studded": lambda: helm("studded"), "jerkin_studded": lambda: chest_armor("studded"),
+	"leggings_studded": lambda: legs("studded"), "boots_studded": lambda: boots("studded"),
 	"boots_leather": lambda: boots("leather"), "boots_copper": lambda: boots("copper"), "boots_shell": lambda: boots("shell"),
 	# bronze has its own pieces (F697 step 7, Option B look). The helm is made the fountain way
 	# (builds/bronze_armour_trellis.py); mail, greaves, boots stay hand-built here (owner, Nov 26).

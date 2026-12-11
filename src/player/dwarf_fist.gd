@@ -164,7 +164,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_close("_l", sk)
 		_wear_shield(sk)
 	two_hand = 0.0
-	# F1346 (owner, Dec 11, Root Mine: "I got hit by a ball while holding the two-handed hammer and my dwarf didn't
+	# F1354 (owner, Dec 11, Root Mine: "I got hit by a ball while holding the two-handed hammer and my dwarf didn't
 	# ragdoll"): the great weapon's pose sets his whole body (hips, spine, arms) after the rag doll, so it undid the
 	# fall every frame. While he's floppy, the weapon just stays in his right fist.
 	if holding and rig.tool_look in TWO_HANDED and rig.shield_grip.get_child_count() == 0 and rig.great_two_hands() \

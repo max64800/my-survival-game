@@ -429,10 +429,13 @@ func _hook() -> void:
 	auth.keys.seal_changed.connect(_on_seal_changed)
 	auth.monsters.dungeon_room.connect(_on_dungeon_room)
 	auth.learned_recipe.connect(func(_r: String): update_signs())
+	var t0 := Time.get_ticks_msec()
 	update_signs()
+	var t1 := Time.get_ticks_msec()
 	if auth.loot_props:
 		for d in maker.dungeons:
 			place_lootables(auth.loot_props, d, load_plan(String(d.id)))
+	print("DUNGEON_BUILD hook: signs %d ms, lootable decor %d ms" % [t1 - t0, Time.get_ticks_msec() - t1])  # (F1320 speed check)
 	for id in things:
 		var th: Dictionary = things[id]
 		var t: Transform3D = th.xform

@@ -443,6 +443,10 @@ for x in (MOUTH_X - 1.5, MOUTH_X + 1.5):
 	piece("wall_narrow", x, 0.0, CAVE_Z, 0, mat="cut_stone")
 for x in (MOUTH_X - 1.0, MOUTH_X + 1.0):
 	piece("half_wall", x, 2.0, CAVE_Z, 0, mat="cut_stone")
+# F1314 (owner, Dec 10): the grand brick front round the door (tools/dungeons/grand_entrance.py, twist "hammers").
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import grand_entrance  # noqa: E402
+grand_entrance.build(prop, lights, "hammers", MOUTH_X, CAVE_Z, piece)
 
 
 # --- 4. The rooms, one by one. F / G / H = the floor tops of the works, the gear galleries, the undercroft. ---
@@ -859,7 +863,7 @@ missing = sorted({p["model"] for p in props if not (ROOT / "assets/models" / p["
 if missing:
 	sys.exit("missing models: %s" % missing)
 plan = {"name": "The Hammerfall Works", "map": "hammerfall", "pieces": pieces, "props": props, "creatures": creatures,
-	"chests": chests, "lights": lights, "recipe_stand": RECIPE_STAND, "lift": LIFT}
+	"chests": chests, "lights": lights, "fires": grand_entrance.fires(props), "recipe_stand": RECIPE_STAND, "lift": LIFT}
 out = ROOT / "blueprints/dungeons/the_hammerfall_works.json"
 out.write_bytes(json.dumps(plan, indent=0, separators=(",", ":")).encode("utf-8"))
 print("WROTE %s: %d pieces, %d props, %d creatures, %d chests, %d junctions, %d lights" % (out.name,

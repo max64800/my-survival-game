@@ -105,7 +105,11 @@ def shapes_of(plan, name):
 def shape_plan(plan, name):
 	"""Shapes the rooms SPECS lists for `name` (a JSON's name without .json) on `plan`. Returns what moved."""
 	got = shapes_of(plan, name)
-	return shapes.apply(plan, got) if got else []
+	moved = shapes.apply(plan, got) if got else []
+	# F1339 (owner, Dec 11): then every wall-hung piece gets its back on the wall it hangs on (a shape moves some
+	# walls in, not all, and some makers hung things a few cm off): tools/dungeons/hung_check.py.
+	import hung_check
+	return moved + [m for m, _d in hung_check.seat(plan)]
 
 
 if __name__ == "__main__":

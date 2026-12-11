@@ -64,6 +64,25 @@ func _ready() -> void:
 	look.position = Vector3.DOWN * BODY_RADIUS * 0.8
 	look.rotation = Vector3(randf_range(-0.5, 0.5), randf() * TAU, randf_range(-0.5, 0.5))
 	add_child(look)
+	if item_id == Quest.KEY_ITEM:
+		_dress_kings_key(look)
+
+
+## F1319: the Iron King's drop is the door's own key model (1.6 m, drawn at 0.6), lying flat and glowing gold.
+func _dress_kings_key(look: Node3D) -> void:
+	var key := Look.forged("decor", "kd_kings_key")
+	if key:
+		look.queue_free()
+		key.scale = Vector3.ONE * 0.6
+		key.rotation = Vector3(PI / 2, randf() * TAU, 0.0)  # (the model stands along +z; lay it down)
+		key.position = Vector3.DOWN * BODY_RADIUS * 0.5
+		add_child(key)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.78, 0.35)
+	light.light_energy = 1.6
+	light.omni_range = 4.0
+	light.position = Vector3.UP * 0.4
+	add_child(light)
 
 
 ## How big a dropped item's model is drawn: hand size for gear, a bit smaller for bolts (F921, F926).

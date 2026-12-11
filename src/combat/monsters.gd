@@ -25,7 +25,7 @@ static var LIST := {
 	# roosts: starts asleep, hanging from a cave ceiling.
 	# climbs (owner, Nov 20, docs/decisions/2026-11-20-creature-climbing.md): "all" = walls and ceilings, "walls" = walls
 	# only (out of holes, up ledges); none = never. falls_dazed: knocked off the rock by a hit, it lands on its back,
-	# dazed. wall_runner: chasing, it runs up any wall in its way. ambush: over you on the ceiling it hisses, then drops.
+	# dazed. (Beetles don't climb any more: owner F1331, Dec 11.) wall_runner: chasing, it runs up any wall in its way. ambush: over you on the ceiling it hisses, then drops.
 	# soft_back: hits from behind do `back_mult` damage. straight_charge: a charge doesn't steer.
 	"rock_snail": {name = "Rock Snail", ragdoll = {stay = ["soft_foot"], hop = 0.3, roll = "side", spin = 3.2, narrow = 0.5}, size = 1.0, hp = 110, armor = 0, stun = 50, slash = 0.75, blunt = 1.25, pierce = 1.0,
 		fire = 0.0, frost = 0.0, poison = 0.0, walk = 0.6, run = 0.6, pack = [1, 2], xp = 14, leader = "Old Shellback", leader_chance = 0.15,  # (run = walk: it never runs, owner Nov 17)
@@ -68,13 +68,13 @@ static var LIST := {
 	# ragdoll: on death it goes limp and falls apart into physics pieces (Ragdoll; the beetle first, owner Nov 18).
 	"rock_beetle": {name = "Rock Beetle", turns_in_place = true, turn_speed = 2.6, ragdoll = true, size = 0.9, hp = 100, armor = 0, stun = 45, slash = 0.75, blunt = 1.25, pierce = 1.0,
 		fire = 0.0, frost = 0.0, poison = 0.0, walk = 1.8, run = 4.5, pack = [1, 2], xp = 15, leader = "Rock Beetle Brute", leader_chance = 0.2,
-		color = Color(0.42, 0.39, 0.35), shape = "rock_beetle", soft_back = 2.0, straight_charge = true, recover = 1.8, climbs = "walls",
+		color = Color(0.42, 0.39, 0.35), shape = "rock_beetle", soft_back = 2.0, straight_charge = true, charge_stars = 5.0, recover = 1.8, plain_crest = true,
 		attacks = [{name = "Mandible Snap", warn_sound = "beetle_hiss", tell = 0.7, damage = 10, type = "pierce", reach = 1.7, parry = "any"},
 			{name = "Charge", warn_sound = "beetle_rumble", tell = 1.1, damage = 18, type = "blunt", reach = 9.0, parry = "none", lunge = true}],
 		drops = [["bug_meat", 2, 1.0], ["glow_gland", 1, 0.6]]},
 	"great_rock_beetle": {name = "Great Rock Beetle", elite = true, turns_in_place = true, turn_speed = 1.8, ragdoll = true, statue_hits = 2, size = 1.5, hp = 240, armor = 40, stun = 144, slash = 0.75, blunt = 1.25, pierce = 1.0,
 		fire = 0.0, frost = 0.0, poison = 0.25, walk = 2.0, run = 5.0, pack = [1, 1], xp = 45, leader = "Great Rock Beetle Matron", leader_chance = 0.1,
-		color = Color(0.33, 0.31, 0.29), shape = "rock_beetle", soft_back = 2.0, straight_charge = true, recover = 2.0,
+		color = Color(0.33, 0.31, 0.29), shape = "rock_beetle", soft_back = 2.0, straight_charge = true, charge_stars = 5.0, recover = 2.0, plain_crest = true,
 		attacks = [{name = "Horn Gore", warn_sound = "beetle_hiss", tell = 0.9, damage = 22, type = "pierce", reach = 2.4, parry = "any"},
 			{name = "Charge", warn_sound = "beetle_rumble", tell = 1.3, damage = 30, type = "blunt", reach = 12.0, parry = "none", knockdown = true, lunge = true}],
 		drops = [["bug_meat", 4, 1.0], ["glow_gland", 2, 0.9], ["beetle_meat", 2, 1.0], ["chitin_plate", 1, 0.6], ["chitin_plate", 1, 0.3]]},
@@ -221,7 +221,9 @@ static var LIST := {
 		# goes on for 4 more turns (about 4 s in all), sliding after you at 2.6 m/s (you walk 3, run 5.2): every
 		# turn hits (12), the last one hardest (20) and it knocks you down. Each follow turn gives 0.9 s to dodge.
 		# Nov 22: tells raised from 0.5 to 0.9 s — was near-untelegraphed; now the glint shows 0.5 s before each blow.
-		attacks = [{name = "Pick Whirl", anim = "2H_Melee_Attack_Spin", warn_sound = "beetle_rumble", tell = 0.97, damage = 12, type = "blunt", reach = 1.8, rest = 9.0, parry = "shield", knockdown = false, knock = 2.0,
+		# F1342 (owner, Dec 11: "I can still parry his first spin"): nothing parries the whirl now, not even a shield
+		# (it was "shield"); holding guard only blocks it. Roll out of it, like the Prop Warden's Plank Sweep (F1202).
+		attacks = [{name = "Pick Whirl", anim = "2H_Melee_Attack_Spin", warn_sound = "beetle_rumble", tell = 0.97, damage = 12, type = "blunt", reach = 1.8, rest = 9.0, parry = "none", knockdown = false, knock = 2.0,
 			follow = {tell = 0.9, damage = 12, whirl_speed = 1.5, warn_sound = null, knock = 2.5, follow = {tell = 0.9, damage = 12, knock = 2.5,
 				follow = {tell = 0.9, damage = 12, knock = 2.5, follow = {tell = 0.9, damage = 20, knockdown = true, knock = 3.5}}}}},
 			# F679 (owner, Nov 22): other attacks besides spin; a heavy overhead chop for close-range pressure.
@@ -239,7 +241,7 @@ static var LIST := {
 	# a statue you mined away can't be raised. He doesn't smash his own miners' stone (the Pit Boss does; owner kept it, Nov 21).
 	"prop_warden": {name = "The Prop Warden", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 5, boss = true,
 		front_shield = true, no_push = true, size = 1.0, height = 1.9, hp = 300,  # (no_push, F728: like the Pit Boss, F675)
-		shield_always = true,  # F1349 (owner, Dec 11: "his shield should always be in front of him, also when he attacks")
+		shield_always = true,  # F1357 (owner, Dec 11: "his shield should always be in front of him, also when he attacks")
 		armor = 50, stun = 240, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = 1.25, frost = 0.5, poison = 1.0, walk = 1.3, run = 3.3, pack = [1, 1], xp = 80,
 		color = Color(0.5, 0.52, 0.4), shape = "foreman", recover = 1.6,
@@ -314,7 +316,7 @@ static var LIST := {
 	# Cinderhold Foundry (owner, Nov 30, F988). The two King's Captains: step 1 stand-ins = big King's Guards (1.3x) with
 	# the guards' normal moves (their own look and one special move each are build step 4). The Crucible Captain (shield +
 	# mace) holds the Foundry Key, the Watch Captain (great axe) the Crown Key: both open the Throne Door. Not bosses.
-	"kings_captain_1": {name = "The Crucible Captain", guard = 1, mini_boss = true, shoves = true, look = 5, key = "key_foundry", hp = 360, front_shield = true, dungeon_only = true, rises = true, sleeps = true, rise_near = 10.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
+	"kings_captain_1": {name = "The Crucible Captain", guard = 1, mini_boss = true, statue_hits = 3, shoves = true, look = 5, key = "key_foundry", hp = 360, front_shield = true, dungeon_only = true, rises = true, sleeps = true, rise_near = 10.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
 		size = 1.3, height = 1.9, armor = 35, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
 		fire = 0.5, frost = 0.5, poison = 0.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 70,
 		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.4,
@@ -327,7 +329,7 @@ static var LIST := {
 			# dazed (wall_crash: Monster._crash_into_wall): hit him then.
 			{name = "Shield Charge", anim = "charge", warn_sound = "beetle_rumble", tell = 1.2, damage = 20, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 9.0, parry = "shield",
 				knockdown = true, knock = 3.5, lunge = true, straight = true, lunge_reach = 0.7, wall_crash = true}]},
-	"kings_captain_2": {name = "The Watch Captain", guard = 3, mini_boss = true, look = 6, key = "key_crown", hp = 380, dungeon_only = true, rises = true, sleeps = true, rise_near = 10.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
+	"kings_captain_2": {name = "The Watch Captain", guard = 3, mini_boss = true, statue_hits = 3, look = 6, key = "key_crown", hp = 380, dungeon_only = true, rises = true, sleeps = true, rise_near = 10.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
 		size = 1.3, height = 1.9, armor = 30, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
 		fire = 0.5, frost = 0.5, poison = 0.0, walk = 1.2, run = 3.0, pack = [1, 1], xp = 70,
 		color = Color(0.72, 0.45, 0.28), shape = "kings_guard", recover = 1.4,
@@ -401,7 +403,7 @@ static var LIST := {
 		color = Color(0.62, 0.6, 0.55), shape = "foreman", recover = 1.6,
 		attacks = [{name = "Axe Chop", anim = "1H_Melee_Attack_Chop", warn_sound = "beetle_rumble", tell = 0.9, damage = 24, type = "slash", reach = 2.6, rest = 5.0, parry = "any", knock = 2.5},
 			{name = "Shield Bash", anim = "Block", warn_sound = "beetle_rumble", tell = 0.9, damage = 20, type = "blunt", reach = 3.2, arc = 100.0, rest = 6.0, parry = "shield", knockdown = true, knock = 4.0,
-				lunge = true, small_lunge = true, lunge_speed = 4.5, lunge_reach = 1.7},
+				lunge = true, small_lunge = true, lunge_speed = 4.5, lunge_reach = 1.0},
 			{name = "Shield Charge", anim = "Running_B", warn_sound = "beetle_rumble", tell = 1.2, damage = 22, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 9.0, parry = "shield", knockdown = true, lunge = true, straight = true, lunge_reach = 0.7, wall_crash = true}],  # (no Rally Slam: the Vault's map says no_raising)
 		drops = []},
 	# His bodyguard leader in the Sergeant's Quarters (Claude, F977): like the Vault Guard. keeps_room (F1224): both

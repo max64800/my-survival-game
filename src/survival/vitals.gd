@@ -205,14 +205,16 @@ func drain_stamina(per_second: float, delta: float) -> bool:
 
 
 ## Returns true if this killed the dwarf.
-func take_damage(amount: float) -> bool:
+## `doom`: an instant-death trap (spike pit, chasm, crusher: DungeonBuild.KILL) that Unbreakable can't save you from
+## (F1327, owner Dec 11: "I fell into the spike pit and was left with 1 HP": the dev menu's dungeon test gives Unbreakable).
+func take_damage(amount: float, doom := false) -> bool:
 	if god:
 		return false  # dev god mode (F9): nothing hurts you
 	var real := amount * maxf(0.0, 1.0 + buff_total("damage_taken"))
 	if _rank("berserker") > 0 and health < max_health() * 0.3:
 		real *= 0.9
 	health = maxf(0.0, health - real)
-	if health <= 0.0 and real > 0.0 and _rank("unbreakable") > 0 and unbreakable_cd <= 0.0:
+	if health <= 0.0 and real > 0.0 and not doom and _rank("unbreakable") > 0 and unbreakable_cd <= 0.0:
 		health = 1.0  # Unbreakable: a killing hit leaves you standing, once every 10 minutes
 		unbreakable_cd = 600.0
 	_since_damage = 0.0

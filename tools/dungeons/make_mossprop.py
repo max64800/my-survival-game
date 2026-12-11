@@ -159,7 +159,7 @@ for name in sorted(WALLED, key=lambda n: -wall_h(n)):   # (the taller room puts 
 				# working dart wall Old Pell's and Lampwick use, fired by the tripwire across the Prop Room)
 				prop("dungeon/trap_tripwire_wall.glb", x, y, z, yaw, role="trap", label="Dart hole (green stain under it)")
 			elif r == 0 and (name, side, along) == SPEAR:
-				# F1347 (owner, Dec 11: "the spikes coming out of the wall should be a lot longer"): the long stakes (1.7 m)
+				# F1355 (owner, Dec 11: "the spikes coming out of the wall should be a lot longer"): the long stakes (1.7 m)
 				prop("dungeon/trap_spear_wall_long.glb", x, y, z, 270.0, role="trap", label="Rows of holes (a stake tip shows)",
 					phase=0.0)
 			else:
@@ -368,7 +368,7 @@ for k, ph in ((0, 0.0), (1, 0.4)):
 	prop("dungeon/trap_spear_wall_long.glb", 46.0, F2 + 1.0 + 2.0 * k, SPIKE_Z, 270.0, role="trap", phase=ph, climb=True,
 		wake=2.5, label="Rows of holes by the ladder" if k == 0 else "")
 prop("dungeon/wall_old.glb", 46.0, F2 + 5.0, SPIKE_Z, 270.0)
-# The Climbers' Rest spear wall's back (its stakes run 1.8 m back since F1347): boxed in, so you don't see them from the
+# The Climbers' Rest spear wall's back (its stakes run 1.8 m back since F1355): boxed in, so you don't see them from the
 # room (F544).
 prop("dungeon/wall_old.glb", 48.22, L2, 33.0, 270.0)
 piece("wall_narrow", 46.66, L2, 32.0, 0)

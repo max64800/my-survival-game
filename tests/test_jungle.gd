@@ -15,14 +15,14 @@ func test_every_monster_is_complete() -> void:
 			var forged := MonsterModel.build(m.shape, m.color, m.size, true, id)
 			check(forged.has_meta("forged_root"), "%s wears its hand-built model" % id)
 			forged.free()
-		else:
+		elif not m.shape in ["ghost", "kings_guard", "chain_warden", "iron_king"]:  # (these have their own builders and tests)
 			var model := MonsterModel.build(m.shape, m.color, m.size, true)
 			check(model.get_child_count() >= 6, "%s has a body (%s)" % [id, m.shape])
 			model.free()
 		for d in m.drops:
 			check(Items.exists(d[0]), "%s drops a real item: %s" % [id, d[0]])
 		for a in m.attacks:
-			check(a.tell >= 0.4 and a.damage > 0 and a.reach > 0.0, "%s: %s has sane numbers" % [id, a.name])
+			check(a.tell >= 0.4 and (a.damage > 0 or a.has("raise_miners")) and a.reach > 0.0, "%s: %s has sane numbers" % [id, a.name])
 
 
 func test_jungle_spawns_use_jungle_monsters() -> void:
@@ -42,6 +42,8 @@ func test_jungle_rocks() -> void:
 	check_eq(Mat.hits_needed(Mat.EDGE, 999.0, 5), 0, "nothing digs the world's edge")
 	for m in Mat.DROP_ITEM.values():
 		check(Items.exists(m), "rock drops a real item: %s" % m)
+	if not CaveMaker.has_zone2(CaveMaker.layout):
+		return  # (F1152: zone 1 only from layout 27: no Jungle to sample)
 	var c := CaveMaker.new(42)
 	var counts := {}
 	var rng := RandomNumberGenerator.new()

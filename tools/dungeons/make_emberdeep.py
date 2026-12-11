@@ -384,6 +384,10 @@ for x in (MOUTH_X - 1.5, MOUTH_X + 1.5):
 	piece("wall_narrow", x, 0.0, CAVE_Z, 0, mat="cut_stone")
 for x in (MOUTH_X - 1.0, MOUTH_X + 1.0):
 	piece("half_wall", x, 2.0, CAVE_Z, 0, mat="cut_stone")
+# F1314 (owner, Dec 10): the grand brick front round the door (tools/dungeons/grand_entrance.py, twist "embers").
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import grand_entrance  # noqa: E402
+grand_entrance.build(prop, lights, "embers", MOUTH_X, CAVE_Z, piece)
 
 
 # --- 4. The rooms, one by one. F / G / H = the floor tops of the forge halls, the cooling halls, the deep furnace. ---
@@ -839,7 +843,7 @@ missing = sorted({p["model"] for p in props if not (ROOT / "assets/models" / p["
 if missing:
 	sys.exit("missing models: %s" % missing)
 plan = {"name": "Emberdeep Forge", "map": "emberdeep", "pieces": pieces, "props": props, "creatures": creatures,
-	"chests": chests, "lights": lights, "recipe_stand": RECIPE_STAND, "lift": LIFT}
+	"chests": chests, "lights": lights, "fires": grand_entrance.fires(props), "recipe_stand": RECIPE_STAND, "lift": LIFT}
 # F1304 part 2 (Dec 8): round and shaped rooms (tools/dungeons/room_shapes.py, tests/test_dungeon_shapes.gd).
 import room_shapes  # noqa: E402
 room_shapes.shape_plan(plan, "emberdeep_forge")

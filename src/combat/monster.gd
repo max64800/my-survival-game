@@ -41,7 +41,8 @@ var _rise_pending := false  ## host: it started getting up; tell everyone (think
 var _timer := 0.0
 var _leap_to := Vector3.INF  ## where a Hammerfall leap lands (the target's spot when it began)
 const CHARGE_DAZE := 3.0  ## seconds a monster stands catching its breath after a pounce (F111; not a real daze)
-const CHARGE_STARS := 2.5  ## s a beetle is really dazed (stars) after every charge, hit or miss (owner F471)
+const CHARGE_STARS := 2.5  ## s a creature is really dazed (stars) after every charge, hit or miss (owner F471);
+## a creature's own `charge_stars` wins (beetles 5 s: owner F1334, Dec 11, "very hard to deal with multiple beetles")
 const WOBBLY := 0.7  ## F594 step 2: stun meter this full = it sways and sweats (F1228) (one more good hit stuns it)
 const CHARGE_AIM := 0.45   ## rad: a target this far off its nose is still charged at; farther, it runs where it looks
 const CHARGE_GRIP := 80.0  ## m/s² a charging beetle speeds up (a normal step is 20: the charge died after 2-4 m, F472)
@@ -160,7 +161,7 @@ func _ready() -> void:
 		rig.flat_spin()  # (the Bell-Ringer: his hammer out flat while he whirls, not up over his head: F1233)
 	if rig and data.get("front_shield", false):
 		rig.hold_shield()  # (the Prop Warden: his plank shield up in front while he comes at you, F548)
-		rig.shield_always = data.get("shield_always", false)  # (F1349: up through his swings too)
+		rig.shield_always = data.get("shield_always", false)  # (F1357: up through his swings too)
 		if data.get("shield_drops", false):
 			rig.shield_rest = float(data.get("recover", RECOVER_TIME))  # (the Vault Captain lowers it after each swing)
 	if rig and state == State.SLEEP and data.get("rises", false):
@@ -168,7 +169,8 @@ func _ready() -> void:
 			model.rotation.y = fposmod(float(uid) * 2.39996, TAU)  # (each lies its own way: owner, Nov 20, "all the same direction")
 		rig.lie()  # scattered on the floor until someone comes near (F462)
 	if variant != "" and not data.get("plain_crest", false):
-		# (plain_crest: spiders and bats wear none, owner Dec 1, F1029: "they don't need them, remove")
+		# (plain_crest: spiders and bats wear none, owner Dec 1, F1029: "they don't need them, remove"; beetles none either,
+		# owner Dec 11, F1330: "they do not look good, like red spikes on top of the beetle")
 		# Crystal variants: glowing crystals on the back that light up the cave around them
 		# (creatures made from the approved pictures already wear their variant's look).
 		var vc: Color = Monsters.VARIANTS[variant].color
@@ -1664,7 +1666,7 @@ func _feel(from: Vector3, dir: Vector3, length: float) -> Dictionary:
 
 
 ## Host, on the floor, pushing into a wall: a climber takes hold of it. Spiders run along walls whenever one is in the
-## way of a chase (owner); snails and beetles only climb to get up to you or home (out of holes, up ledges).
+## way of a chase (owner); snails only climb to get up to you or home (out of holes, up ledges). Beetles never (F1331).
 func _try_cling(dir: Vector3) -> void:
 	var how := climbs()
 	if how == "" or state not in [State.CHASE, State.RETURN]:
@@ -2572,7 +2574,7 @@ static func charge_line(forward: Vector3, to_target: Vector3) -> Vector3:
 ## over its head, your chance to hit it. Everyone sees it (monster_changed sends it).
 func daze_after_charge(mgr: Node) -> void:
 	stun.value = 0.0
-	stun.stunned_left = CHARGE_STARS
+	stun.stunned_left = float(data.get("charge_stars", CHARGE_STARS))
 	state = State.STUNNED
 	if mgr and mgr.has_method("monster_changed"):
 		mgr.monster_changed(self)

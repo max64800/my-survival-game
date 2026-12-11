@@ -629,7 +629,7 @@ func nearest_noticer(m: Monster) -> int:
 			# in another room only wakes for you on its own floor, not seen through a deck from the cave below.
 			if room != m.dungeon_room and m.state == Monster.State.SLEEP and absf(p.y - m.global_position.y) > SLEEP_FLOOR_GAP:
 				continue
-			# F1348 (owner, Dec 11, Root Mine: "I went near the last boss's cave and he already spawned, with his big
+			# F1356 (owner, Dec 11, Root Mine: "I went near the last boss's cave and he already spawned, with his big
 			# health bar, before I entered the room"): a sleeping boss wakes only once you're through the door, in its room.
 			if room != m.dungeon_room and m.state == Monster.State.SLEEP and m.data.get("boss", false):
 				continue
@@ -1277,6 +1277,8 @@ func _kill(m: Monster, peer: int) -> void:
 		auth._ev_stinger.rpc("boss_defeated")  # everyone hears the short boss-down sound (owner, Nov 25)
 		if not m.data.get("mini_boss", false):  # F1130: a dungeon's own boss gives the king's page (+ a seal piece)
 			loot.append_array(auth.quest_boss_beaten(auth.dungeon_at(m.global_position)))
+		if m.kind == "iron_king":
+			auth.king_freed(m.global_position + Vector3.UP * 0.5)  # F1131/F1319: he drops the King's Key (for the whole group)
 	if m.data.has("key") and auth.keys != null:  # a key-keeper (the Shield-Brother): its dungeon key falls where it died
 		auth.keys.drop_key(String(m.data.key), m.global_position + Vector3.UP * 0.5)
 	var room: Dictionary = _rooms.get(m.pack_id, {})
@@ -1647,8 +1649,11 @@ func _judge_incoming() -> void:
 			"parry": _parry_feel(m, dwarf)
 			"block": Sfx.ui("block_thud", -4.0)  # a normal block: a dull thud (F870); a perfect parry rings
 			"hit":
-				var snd := you_hit_sound(m.kind if m else "", result.damage)
-				if snd != "":
+				var charged: bool = hit.get("charge", false)
+				var snd := you_hit_sound(m.kind if m else "", result.damage, String(hit.name), charged)
+				if snd == "shell_clank":  # a beast's charge rams you: its shell knocks into you, low and heavy (F1335)
+					Sfx.ui(snd, 0.0, 0.75)
+				elif snd != "":
 					Sfx.ui(snd, -2.0)  # a beast's bite: only the dwarf's "oof" (F925)
 		defended.emit(result)
 		if result.result == "parry" and not hit.get("ranged", false):  # (batting a bolt away doesn't stagger the thrower far off)
@@ -3075,8 +3080,7 @@ const PARRY_STOP := 0.14  ## a perfect parry: both fighters freeze a moment (the
 ## A perfect parry, with no words (F870, owner Nov 25): the blade rings, a spark star flies where the weapons meet,
 ## and both fighters freeze a moment. Only the parrying player's game shows it (like the hit freeze).
 func _parry_feel(m: Monster, dwarf: Node3D) -> void:
-	Sfx.ui("parry", -2.0)
-	Sfx.ui("parry_ring", -3.0)
+	Sfx.ui("parry", -2.0)  # (F1328, owner Dec 11: "parry, just normal, not a ring": parry_ring cut here)
 	if m == null or dwarf == null:
 		return
 	var at := dwarf.global_position.lerp(m.global_position, 0.4) + Vector3.UP * 1.1  # (a bit nearer the dwarf: the weapon)
@@ -3385,6 +3389,8 @@ static func death_sound(kind: String) -> String:
 		return "ghost_boss_death" if data.get("boss", false) else "ghost_death"
 	if data.get("rises", false):
 		return "boss_death" if data.get("boss", false) else "bones_death"
+	if data.get("statue", false):
+		return "shell_clank"  # F1321: the living statues (Chain Warden, Forge Golem) clank apart
 	return "death"
 
 
@@ -3408,14 +3414,21 @@ const BEASTS := ["cave_bat", "rock_beetle", "great_rock_beetle", "cave_spider", 
 ## every hit already plays), so a beast's bite adds no sound on top. Armed creatures keep the weapon sounds.
 ## F1160 (owner, Dec 5: "getting hit by bats has no good hit sound"): the bat's dive lands with a wing slap, a soft body
 ## hit and a short squeak (tools/art/make_bat_hit.py), on top of the "oof".
-static func you_hit_sound(kind: String, damage: float) -> String:
+## F1335 (owner, Dec 11: "no hit sound when a beetle's charge bumps into you"): a beast's charge (`charge`) lands
+## with its shell knocking into you (shell_clank, low), on top of the "oof".
+static func you_hit_sound(kind: String, damage: float, attack: String = "", charge := false) -> String:
+	if charge and kind in BEASTS:
+		return "shell_clank"
+	if kind == "foreman" and attack == "Pick Whirl":  # F1341 (owner's pick, Dec 11): the Pit Boss's spin lands hard
+		return "hit_warhammer"
 	if kind == "cave_bat" or kind == "soot_moth":  # (the Soot Moth's dive lands the same way: a wing slap through you)
 		return "bat_hit"
 	if kind in BEASTS:
 		return ""
 	# F1198 (owner, Dec 8: "the zing sound is actually when enemies hit me, not me hitting the enemies"): "hit" is
-	# made from sword recordings and rang like metal. An armed creature's blow now lands with the dull blunt knock.
-	return "hit_blunt"
+	# made from sword recordings and rang like metal. F1328 (owner, Dec 11, sound page): the blunt knock that replaced it
+	# was cut too; an armed creature's blow now plays only the dwarf's "oof", like a bite.
+	return ""
 
 
 func hit_sound(peer: int, heavy: bool) -> String:
@@ -3425,7 +3438,7 @@ func hit_sound(peer: int, heavy: bool) -> String:
 	if WEAPON_HITS.has(w):
 		return WEAPON_HITS[w]
 	if Combat.WEAPONS.get(w, {}).get("type", "") == "blunt":
-		return "hit_blunt"
+		return "hit_mace"  # (F1328: hit_blunt cut on the sound page)
 	return "hit_heavy" if heavy else "hit"
 const WEAPON_HITS := {"axe": "hit_axe", "axe_2h": "hit_axe_2h", "mace": "hit_mace", "mace_2h": "hit_warhammer",
 	"spear": "hit_spear"}

@@ -57,7 +57,7 @@ static func needed_level(slot: Dictionary) -> int:
 static func material_for(id: String) -> String:
 	if id.contains("shell"):
 		return "shell_piece" if Items.exists("shell_piece") else "stone"
-	if id.contains("leather"):
+	if id.contains("leather") or id.contains("studded"):  # (F736: the studded set is mostly leather)
 		return "leather"
 	if id.contains("silver"):
 		return "silver_ingot"

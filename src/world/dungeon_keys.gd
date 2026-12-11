@@ -81,6 +81,8 @@ static func item_data() -> Dictionary:
 	for d in SEALS:  # the sealed front door's item (F1130: the King's Seal)
 		out[SEALS[d]] = {name = "The King's Seal", stack = 1, kind = "key", short = "Sl",
 			icon_of = "key_copper", color = Color(0.9, 0.42, 0.22)}
+	out[Quest.KEY_ITEM] = {name = "The King's Key", stack = 1, kind = "key", short = "KK",  # F1319: the Iron King's drop
+		icon_of = "key_copper", color = Color(1.0, 0.78, 0.3)}
 	return out
 
 

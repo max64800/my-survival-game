@@ -266,7 +266,7 @@ var _great_started := -1.0  ## _upper_start of that swing
 var _stance_clock := 0.0  ## s into the stance's slow loop
 var great_move := ""  ## the great swing playing now ("" = none)
 var great_t := 0.0  ## how far into it (0..1)
-var quick_great := true  ## F1345: the quick great-axe spin (DwarfGreatSwing.QUICK); the Iron King turns it off
+var quick_great := true  ## F1353: the quick great-axe spin (DwarfGreatSwing.QUICK); the Iron King turns it off
 var _great_clock := 0.0  ## s into that swing
 ## The sword's and the mace's swings now (DwarfOneSwing, F389 chat 12): the pose and how much of it he takes (0..1;
 ## eases in at the start of a swing, out after it).
@@ -1459,6 +1459,7 @@ const ARMOR := {
 	"hide": [Color(0.42, 0.28, 0.17), "leather"],
 	"leather": [Color(0.48, 0.32, 0.2), "leather"],
 	"shell": [Color(0.55, 0.5, 0.44), "stone"],
+	"studded": [Color(0.55, 0.36, 0.22), "leather"],
 	"copper": [Color(0.78, 0.47, 0.25), "metal"],
 	"bronze": [Color(0.66, 0.5, 0.24), "metal"],
 	"husk": [Color(0.44, 0.4, 0.27), "fungus"],
@@ -1473,6 +1474,8 @@ const ARMOR := {
 ## The game's leather items use the look "leather": that is the Hide set (docs/design/armor.md).
 const ARMOR_FILES := {
 	"hide": "res://assets/characters/dwarf/armor_hide.glb", "leather": "res://assets/characters/dwarf/armor_hide.glb",
+	# (F736, Dec 11: medium armour, copper_plate_armor.py metal=studded; its own file brings its legs + boots too)
+	"studded": "res://assets/characters/dwarf/armor_studded_plate.glb",
 	"copper": "res://assets/characters/dwarf/armor_copper.glb",  # (F914: the Hide set's shapes with copper plates)
 	"bronze": "res://assets/characters/dwarf/armor_bronze.glb",  # (F914 bronze, Nov 27: same recipe, bronze colours)
 	"ironking": "res://assets/characters/dwarf/armor_bronze.glb",  # (F981: only a fallback; his plate file has his legs + boots)
@@ -1486,6 +1489,7 @@ const ARMOR_PLATE := "res://assets/characters/dwarf/armor_copper_plate.glb"
 ## Every metal's hand-built plate helmet + chest (+ gauntlets): copper_plate_armor.py metal=<metal> (bronze Nov 27:
 ## same shapes, smooth bronze, green patina edges, engraved bands). Legs and boots come from ARMOR_FILES.
 const ARMOR_PLATES := {"copper": ARMOR_PLATE, "bronze": "res://assets/characters/dwarf/armor_bronze_plate.glb",
+	"studded": "res://assets/characters/dwarf/armor_studded_plate.glb",  # (F736: leather plates, copper trim + shoulders)
 	# (F981, Nov 28: the Iron King's own set, metal=iron: closed helmet, crown, mist beard, shoulders, cloak; no item)
 	"ironking": "res://assets/characters/dwarf/armor_ironking_plate.glb"}
 var _bind_poses := []  ## every bone as the body was built (set by _wear_body)

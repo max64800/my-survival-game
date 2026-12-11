@@ -81,3 +81,21 @@ Built by `tools/asset_forge/builds/kingdom_door.py` (run one with `-- <name>`), 
 
 ## Still to decide (ask the owner when the step comes)
 - Death must cost something, or players will die on purpose instead of using a Homing Stone.
+
+## F1131 owner's picks (Dec 10, multiple choice, all the recommended ones)
+- **Key hand-over: automatic.** His dark ghost breaks up; a few seconds later his calm ghost forms, floats to you and
+  gives the group the King's Key (quest card "Bring the king home"). Nothing to press.
+- **Following: ghost-style.** He floats behind you through rock; if you get far ahead or use a Homing Stone he fades
+  out and back in beside you. Never stuck.
+- **Look: the Iron King himself, calm:** his own body and crown, pale blue see-through glow, no weapons, slow.
+- **Split in 2 chats:** this one: key, ghost, the door opening with him walking in first, the hall room dug behind the
+  door (using the door's statues/pillars) and the sealed stairs. Next chat: the hall's own showpiece models (throne,
+  new statues) with picture pages for the owner.
+
+## Owner, Dec 11: zone 1 ends at key + door (replaces the Dec 10 ghost picks above)
+- "We are not doing anything past zone 1. Boss drops the key, you can open the door. Done. We need to optimize zone 1 first."
+- **The calm ghost is gone** (king_ghost.gd deleted). Beating the Iron King gives the group the King's Key at once
+  (`GameAuthority.king_freed`, quest card "Open the Kingdom Door"); E on the door opens it; quest step "done".
+- **The Great Hall stays plain:** the door's king statues, fires, the sealed stairs. No throne, no new statues.
+  (The throne/statue concept sheets in `assets/concepts/great_hall/` were made first; owner liked throne C, the
+  mountain throne, and 2 hammer + 2 lantern statues, in case it ever comes back. Not planned.)

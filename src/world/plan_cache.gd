@@ -45,7 +45,7 @@ static func get_or_make(name: String, maker: CaveMaker, code: String, make: Call
 
 
 static func _path(name: String, maker: CaveMaker, code: String) -> String:
-	return "%s/%d_%d_%s_%s.bin" % [DIR, maker.seed, maker.made_layout, name, _fingerprint(code)]
+	return "%s/%d_%d_v%d_%s_%s.bin" % [DIR, maker.seed, maker.made_layout, maker.variant, name, _fingerprint(code)]  # (F1321: each variant its own plans)
 
 
 ## A short hash of the planning code (the shared files + this planner's own).
@@ -64,7 +64,7 @@ static func _fingerprint(code: String) -> String:
 
 ## Plans of this cave made by older code are deleted (they'd never be used again).
 static func _clean_old(name: String, maker: CaveMaker, keep: String) -> void:
-	var prefix := "%d_%d_%s_" % [maker.seed, maker.made_layout, name]
+	var prefix := "%d_%d_v%d_%s_" % [maker.seed, maker.made_layout, maker.variant, name]
 	for f in DirAccess.get_files_at(DIR):
 		if f.begins_with(prefix) and DIR.path_join(f) != keep:
 			DirAccess.remove_absolute(DIR.path_join(f))

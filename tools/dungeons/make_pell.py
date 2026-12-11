@@ -411,12 +411,16 @@ DECOR = [
 	# Pell's Hut (x 32-40, z 44-52)
 	("op_cot", "pells_hut", W(_d("op_cot"), "n", 44, 33.4)),
 	("op_root_armchair", "pells_hut", decor.corner(_d("op_root_armchair"), "s", 52, "e", 40)),
-	("op_bone_board", "pells_hut", W(_d("op_bone_board"), "w", 32, 47.0, out=HUNG), 1.0),
+	# F1339 (owner, Dec 11: "it is not attached to the wall, so it's floating"): the hut's west wall moved 27 cm in for
+	# its round corner (room_shapes) except beside the doorway, where it stays on the old line. The board hung 29 cm
+	# off that old-line bit and half over the door's hole, the pipe rack half on each: the board now hangs on the
+	# moved-in wall, the rack on the old-line bit (hung_check.seat puts its back on it).
+	("op_bone_board", "pells_hut", W(_d("op_bone_board"), "w", 32, 45.0, out=HUNG), 1.0),
 	("op_map_rack", "pells_hut", W(_d("op_map_rack"), "n", 44, 36.0, out=HUNG), 0.7),
 	("op_key_board", "pells_hut", W(_d("op_key_board"), "e", 40, 45.4, out=HUNG), 0.8),
 	("op_tinker_bench", "pells_hut", decor.corner(_d("op_tinker_bench"), "s", 52, "w", 32)),
 	("op_strongbox_pried", "pells_hut", decor.mid(_d("op_strongbox_pried"), 38.6, 45.5, 0.0)),
-	("op_pipe_rack", "pells_hut", W(_d("op_pipe_rack"), "w", 32, 46.0, out=HUNG), 1.0),
+	("op_pipe_rack", "pells_hut", W(_d("op_pipe_rack"), "w", 32, 46.55, out=HUNG), 1.0),
 	("op_rock_shelf", "pells_hut", W(_d("op_rock_shelf"), "n", 44, 37.4, out=HUNG), 0.8),
 	("spider_eggs", "landing", W(_d("spider_eggs"), "s", 46, 25.6, out=HUNG), 1.0),
 	("op_spike_crate", "cave_in", W(_d("op_spike_crate"), "w", 24, 36.9)),
@@ -538,6 +542,8 @@ for l in (1, 2):
 			if p["role"] in ("decor", "light", "heal") and p["model"] not in _flatj and _plvl(p) == l and p["pos"][1] < SP["landing"][5] + 1.0 + (6.0 if l == 1 else 0.0)]
 			+ [(p["pos"][0], p["pos"][2], 0.9) for p in pieces if p["id"] in ("mine_prop", "railing") and _plvl(p) == l],
 		seed=2013, skip={"entry"},
+		# F1338 (owner, Dec 11: "an empty bucket that basically is floating in the air"): none over the shafts' mouths.
+		keep_off=[(hx - 0.1, hz - 0.1, hx + 2.1, hz + 2.1) for hx, hz in HOLES.values()] if l == 1 else (),
 		counts={r: n for r, n in _jcounts.items() if _lvl(r) == l},
 	)
 
@@ -552,6 +558,7 @@ plan = {"name": "Old Pell's Diggings", "map": "pell", "pieces": pieces, "props":
 # F1304 part 2 (Dec 8): round and shaped rooms (tools/dungeons/room_shapes.py, tests/test_dungeon_shapes.gd).
 import room_shapes  # noqa: E402
 room_shapes.shape_plan(plan, "old_pells_diggings")
+# (F1339: shape_plan also seats every wall-hung piece on its wall: tools/dungeons/hung_check.py.)
 out = ROOT / "blueprints/dungeons/old_pells_diggings.json"
 out.write_text(json.dumps(plan, indent=0, separators=(",", ":")), encoding="utf-8")
 print("WROTE %s: %d pieces, %d props, %d creatures, %d chests, %d junctions, %d lights" % (out.name, len(pieces), len(props),

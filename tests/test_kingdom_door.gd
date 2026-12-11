@@ -12,6 +12,8 @@ func _setup() -> void:
 	player = Node3D.new()
 	tree.root.add_child(player)
 	auth.add_player(1, player)
+	auth.drops_root = Node3D.new()  # (F1319: the King's Key falls as a drop)
+	auth.add_child(auth.drops_root)
 
 
 func _teardown() -> void:
@@ -70,3 +72,50 @@ func test_door_pose() -> void:
 	check(absf(d._wheel.position.z + KingdomDoor.PUSH) < 0.001, "open: pushed 0.56 back")
 	check(absf(d._wheel.rotation.z + KingdomDoor.ROLL / KingdomDoor.WHEEL_R) < 0.001, "it turned as it rolled")
 	d.queue_free()
+
+
+## F1131: beating the Iron King drops the King's Key; the key opens the door and ends zone 1's quest (owner, Dec 11: no ghost).
+func test_the_key_opens_the_door() -> void:
+	_setup()
+	auth.request_touch_kingdom_door(1)
+	check(not auth.kingdom_door_open(), "no key: the door stays shut")
+	auth.king_freed(Vector3(3, 1, 3))
+	check(bool(auth.world_state.get("king_key_dropped", false)), "the king dropped the key")
+	var keys := auth._drops.values().filter(func(d): return d.item_id == Quest.KEY_ITEM)
+	check_eq(keys.size(), 1, "one King's Key lies on the floor (F1319)")
+	check_eq(Quest.step_id(auth.world_state), "walk_home", "quest: open the door")
+	auth.king_freed(Vector3(3, 1, 3))
+	check_eq(auth._drops.values().filter(func(d): return d.item_id == Quest.KEY_ITEM).size(), 1, "only one key, ever")
+	auth.request_touch_kingdom_door(1)
+	check(not auth.kingdom_door_open(), "the key on the floor doesn't open it: someone must carry it")
+	var ps = auth.get_player(1)
+	ps.inventory.add(Quest.KEY_ITEM, 1)
+	check(not auth.request_touch_kingdom_door(1), "the touch opens it (no quest card)")
+	check(auth.kingdom_door_open(), "the key opened the door")
+	check_eq(ps.inventory.count_of(Quest.KEY_ITEM), 0, "the key stays in the door")
+	check_eq(Quest.step_id(auth.world_state), "done", "zone 1's quest is done")
+	_teardown()
+
+
+func test_the_great_hall_behind_the_door() -> void:
+	var was := CaveMaker.layout
+	CaveMaker.use_layout(CaveMaker.LAYOUT_LATEST)
+	for sd in [42, 7]:
+		var m := CaveMaker.new(sd)
+		if not m.start.has("gate"):
+			continue
+		check(m.start.get("great_hall", false), "seed %d: the new layout always has the Great Hall" % sd)
+		var y := CaveMaker.GH_Y
+		check(m.sdf_at(m.hall_to_world(Vector3(0, y + 3, -1.5))) > 0.3, "seed %d: air through the doorway" % sd)
+		check(m.sdf_at(m.hall_to_world(Vector3(0, y + 3, -14))) > 0.5, "seed %d: the hall is open" % sd)
+		check(m.sdf_at(m.hall_to_world(Vector3(0, y - 0.6, -14))) < 0.0, "seed %d: ...with a floor" % sd)
+		check(m.sdf_at(m.hall_to_world(Vector3(0, y - 2.0, CaveMaker.GH_END - 3.0))) > 0.0, "seed %d: the stairs' pit" % sd)
+		check(m.sdf_at(m.hall_to_world(Vector3(0, y + 3, CaveMaker.GH_END - 9.0))) < 0.0, "seed %d: rock past the stairs" % sd)
+		for s in CaveMaker.GH_STATUES:
+			var p := m.hall_to_world(Vector3(s.x, y + 1.0, s.y))
+			check(m.sdf_at(p) > 0.3 and m.sdf_at(p + Vector3.UP * 4.5) > 0.0, "seed %d: statue at %s stands in air" % [sd, s])
+		# Placement rule: nothing grown in the hall (its corners, middle, statues and the stairs).
+		for q in [Vector3(0, y, -14), Vector3(12, y, -8), Vector3(-12, y, -31), Vector3(0, y, CaveMaker.GH_END), Vector3(0, y - 3.5, CaveMaker.GH_END - 4.5)]:
+			check(m.is_reserved(m.hall_to_world(q)), "seed %d: %s kept clear" % [sd, q])
+		check(not m.is_reserved(m.start.spawn), "seed %d: still nothing reserved where you wake" % sd)
+	CaveMaker.use_layout(was)

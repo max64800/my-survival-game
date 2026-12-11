@@ -115,17 +115,19 @@ func test_creatures_stand_in_their_rooms() -> void:
 
 
 ## F1212 (owner, Dec 8: "a spider that was spawned above the dungeon and was yelling at me"): no creature starts on top of
-## (or inside) a stone ceiling: it starts at least 0.5 m under any ceiling slab over its spot.
+## (or inside) a stone ceiling: it starts at least 0.5 m under any ceiling slab over its spot. Every dungeon (Dec 10: Hald had 4, Moss Gate 2).
 func test_no_creature_starts_above_a_ceiling() -> void:
-	var plan := DungeonBuild.load_plan("barrows")
-	for c in plan.creatures:
-		var y := float(c.pos[1])
-		for p in plan.pieces:
-			if String(p.id) != "floor" or absf(float(p.pos[0]) - float(c.pos[0])) > 1.0 or absf(float(p.pos[2]) - float(c.pos[2])) > 1.0:
-				continue
-			var py := float(p.pos[1])
-			if py > float(c.floor) + 0.5:
-				check(y < py - 0.5, "a %s at %s starts under the ceiling at %.1f m" % [c.kind, c.pos, py])
+	for map_id in DungeonBuild.PLANS:
+		var plan := DungeonBuild.load_plan(map_id)
+		check(not plan.is_empty(), "%s's plan loads" % map_id)
+		for c in plan.get("creatures", []):
+			var y := float(c.pos[1])
+			for p in plan.pieces:
+				if not String(p.id).begins_with("floor") or absf(float(p.pos[0]) - float(c.pos[0])) > 1.0 or absf(float(p.pos[2]) - float(c.pos[2])) > 1.0:
+					continue
+				var py := float(p.pos[1])
+				if py > float(c.get("floor", 0.0)) + 0.5:
+					check(y < py - 0.5, "%s: a %s at %s starts under the ceiling at %.1f m" % [map_id, c.kind, c.pos, py])
 
 
 ## F1213 (owner, Dec 8: "one of the balls stopped moving, and it just hangs in the air in the middle"): a shot boulder

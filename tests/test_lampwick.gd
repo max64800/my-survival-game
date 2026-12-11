@@ -514,4 +514,4 @@ func test_the_boulder_spares_you_while_you_get_up() -> void:
 
 func test_the_foremans_spin_shows_a_red_outline() -> void:
 	var whirl: Dictionary = Monsters.LIST.foreman.attacks.filter(func(a): return a.anim == "2H_Melee_Attack_Spin")[0]
-	check_eq(String(whirl.parry), "shield", "only a shield parries his spin (so it gets the red outline)")
+	check_eq(String(whirl.parry), "none", "nothing parries his spin, F1342 (so it gets the red outline)")

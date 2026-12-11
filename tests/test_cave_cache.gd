@@ -27,3 +27,35 @@ func test_remembered_ruin_spots_make_the_same_world() -> void:
 	for k in a:
 		check_eq(var_to_str(b[k]), var_to_str(a[k]), "the same " + k)
 	DirAccess.remove_absolute("%s/%s.bin" % [CaveMaker.SPOT_CACHE, key])
+
+
+## Everything a cave planned, as text (objects such as the noise are left out: they are remade the same way).
+func _all(m: CaveMaker) -> Dictionary:
+	var out := {}
+	for pr in m.get_property_list():
+		if pr.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and pr.type != TYPE_OBJECT and pr.name != "_tick_ms":
+			out[pr.name] = var_to_str(m.get(pr.name)).md5_text()
+	return out
+
+
+## F1320: a world that remembers which variant (F1177) it ended up with lays out only that one, and comes out the same.
+func test_a_remembered_variant_makes_the_same_world() -> void:
+	var seed := 42  # (its own caves miss a dungeon, so it is laid out again)
+	var mem := CaveMaker.new(seed)._variant_memory(3, 12)
+	check(mem != "", "the code can be read here, so the variant is remembered")
+	DirAccess.remove_absolute(mem)
+	var t0 := Time.get_ticks_msec()
+	var searched := CaveMaker.new(seed)
+	var slow := Time.get_ticks_msec() - t0
+	check(searched.variant > 0, "seed 42 needs a variant (got %d)" % searched.variant)
+	check(FileAccess.file_exists(mem), "the variant was written down")
+	t0 = Time.get_ticks_msec()
+	var remembered := CaveMaker.new(seed)
+	print("variant %d: searched %d ms, remembered %d ms" % [remembered.variant, slow, Time.get_ticks_msec() - t0])
+	var a := _all(searched)
+	var b := _all(remembered)
+	var differ := []
+	for k in a:
+		if a[k] != b.get(k):
+			differ.append(k)
+	check_eq(differ, [], "every planned thing is the same")

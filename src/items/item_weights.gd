@@ -60,6 +60,7 @@ const WEIGHT_OF := {
 	"anvil": 20.0, "armoury_bench": 12.0, "smelter": 15.0, "twin_smelter": 20.0, "stone_oven": 15.0, "stone_saw": 15.0,
 	# armor: leather light, shell middle, copper heavy
 	"cap_leather": 1.5, "boots_leather": 1.5, "trousers_leather": 2.5, "tunic_leather": 3.0,
+	"cap_studded": 2.5, "boots_studded": 2.5, "leggings_studded": 4.0, "jerkin_studded": 5.0,
 	"helm_shell": 2.5, "boots_shell": 2.5, "greaves_shell": 4.0, "plate_shell": 5.0,
 	"helm_copper": 3.5, "boots_copper": 3.5, "greaves_copper": 6.0, "mail_copper": 8.0, "spore_mask": 1.0,
 	"helm_bronze": 3.5, "boots_bronze": 3.5, "greaves_bronze": 6.0, "mail_bronze": 8.0,

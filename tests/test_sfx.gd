@@ -22,6 +22,8 @@ func test_every_sound_used_in_code_loads() -> void:
 	var found := _sound_names_in_code()
 	check(found.size() >= 10, "found the sound calls (%d)" % found.size())
 	for name in found:
+		if name in Sfx.CUT:
+			continue  # (cut by the owner: silent on purpose, F1328/F1329)
 		var list := Sfx._variants(name)
 		check(list.size() >= 1, "sound '%s' (used in %s) has at least one file" % [name, found[name]])
 		for s in list:
@@ -36,7 +38,7 @@ func test_creature_attack_sounds_exist() -> void:
 	for id in Monsters.LIST:
 		for atk in Monsters.LIST[id].get("attacks", []):
 			for key in atk:
-				if String(key).ends_with("_sound") and atk[key] is String and atk[key] != "":
+				if String(key).ends_with("_sound") and atk[key] is String and atk[key] != "" and not atk[key] in Sfx.CUT:
 					n += 1
 					check(Sfx._variants(atk[key]).size() >= 1, "%s's %s: %s '%s' has a file" % [id, atk.get("name", "?"), key, atk[key]])
 	check(n >= 3, "found the creatures' attack sounds (%d)" % n)
@@ -45,7 +47,7 @@ func test_creature_attack_sounds_exist() -> void:
 ## Owner, Nov 25: F854 the mace sounded like a sword; F881 bats and snails died with a dwarf's cry; F883 the lantern
 ## refill sounded like a gulp of water. Each has its own sound now.
 func test_mace_and_creature_death_sounds() -> void:
-	for name in ["hit_blunt", "bat_death", "snail_death", "refill"]:
+	for name in ["bat_death", "snail_death", "refill"]:
 		check(Sfx._variants(name).size() >= 2, "%s has its own sounds" % name)
 	check_eq(MonsterManager.death_sound("cave_bat"), "bat_death", "a bat's own last squeak")
 	check_eq(MonsterManager.death_sound("rock_snail"), "snail_death", "a snail's shell cracks")
@@ -117,10 +119,15 @@ func test_bites_cooking_and_skill_ups_have_their_own_sounds() -> void:
 		var s := MonsterManager.you_hit_sound(kind, 6.0)
 		check_eq(s, "", "%s's bite adds no ring, only the dwarf's 'oof' (F925, owner Nov 28)" % kind)
 	check_eq(MonsterManager.you_hit_sound("cave_bat", 6.0), "bat_hit", "a bat's dive lands with its wing slap (F1160)")
+	for kind: String in ["rock_beetle", "great_rock_beetle"]:
+		check_eq(MonsterManager.you_hit_sound(kind, 18.0, "Charge", true), "shell_clank", "%s's charge knocks its shell into you (F1335)" % kind)
+	check(Sfx.has("shell_clank"), "the charge's shell knock exists")
 	check(Sfx._variants("bat_hit").size() == 3, "the bat hit has its 3 takes")
 	check(Sfx._variants("hurt").size() >= 1, "the dwarf's 'oof' that every hit plays exists")
-	check_eq(MonsterManager.you_hit_sound("lost_miner", 6.0), "hit_blunt", "an armed skeleton lands a dull knock, no sword zing (F1198)")
-	check_eq(MonsterManager.you_hit_sound("ghost_lord", 20.0), "hit_blunt", "a big armed blow is dull too (F1198)")
+	check_eq(MonsterManager.you_hit_sound("lost_miner", 6.0), "", "an armed skeleton's blow: only the 'oof', no zing (F1198, F1328)")
+	check_eq(MonsterManager.you_hit_sound("ghost_lord", 20.0), "", "a big armed blow: only the 'oof' too (F1328)")
+	check_eq(MonsterManager.you_hit_sound("foreman", 12.0, "Pick Whirl"), "hit_warhammer", "the Pit Boss's spin lands with the warhammer smack (F1341)")
+	check(Sfx.has("hit_warhammer"), "the warhammer smack exists")
 	check(GameAuthority.craft_sound_name("campfire") != "craft" or not Sfx.has("cook"), "the campfire sizzles once 'cook' is in")
 	check_eq(GameAuthority.craft_sound_name("workbench"), "craft", "the workbench still hammers")
 	check(Sfx.has(GameAuthority.craft_sound_name("campfire")), "the campfire's sound exists")
@@ -139,3 +146,15 @@ func test_way_sounds_come_from_the_nearest_water_and_door() -> void:
 	check_eq(Ambience.nearest_within(at, pts, 28.0, 8.0), Vector3(-6, -29, 3), "the nearest one on your level")
 	check_eq(Ambience.nearest_within(at, [Vector3(40, -30, 0)], 28.0, 8.0), Vector3.INF, "too far: silent")
 	check_eq(Ambience.nearest_within(at, [Vector3(1, -50, 0)], 28.0, 8.0), Vector3.INF, "a floor below: silent")
+
+
+## F1328 + F1329 (owner, Dec 11, the fight sound page): the zing (hit version 2), the blunt knock, the rock-falling
+## thud and the ring after a parry were cut. They must stay gone.
+func test_cut_fight_sounds_stay_gone() -> void:
+	for path in ["hit_1", "hit_blunt_0", "hit_blunt_1", "hit_blunt_2", "thud_0", "thud_1"]:
+		check(not ResourceLoader.exists("res://assets/sfx/%s.ogg" % path), "%s is cut" % path)
+	check(Sfx._variants("hit").size() == 1, "the sword hit keeps only its first take")
+	for name in Sfx.CUT:
+		check(Sfx._variants(name).is_empty(), "%s has no files left" % name)
+	var src := FileAccess.get_file_as_string("res://src/combat/monster_manager.gd")
+	check(not src.contains('Sfx.ui("parry_ring"'), "a parry no longer rings")

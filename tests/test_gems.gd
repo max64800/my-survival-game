@@ -91,7 +91,8 @@ func test_bench_socket_and_remove() -> void:
 func test_ember_sword_burns() -> void:
 	await _setup()
 	ps.inventory.slots[1] = {id = "sword_copper", count = 1, gems = ["ember"]}
-	auth.request_select_slot(1, 1)  # the sword was put straight into slot index 1 above
+	ps.inventory.set_worn(1, true)  # a weapon is used only once it's on (F826), then drawn with F
+	ps.weapon_drawn = true
 	var uid: int = auth.monsters._next_uid
 	var p := world.maker.find_floor(player.global_position.x + 1.2, player.global_position.z, player.global_position.y + 2.0)
 	auth.monsters._ev_spawn(uid, "rock_snail", p + Vector3.UP * 0.3, false, 0)

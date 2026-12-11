@@ -61,6 +61,7 @@ const WeightDialScript := preload("res://src/ui/weight_dial.gd")
 var _health_text: Label
 var _stamina_text: Label  ## "80 / 100" in the middle of the stamina bar (owner F823)
 var _buff_label: Label
+const BADGE_GAP := 16.0  ## space between the health bar and the debuff circles (Dec 11)
 var _ailment_badges: AilmentBadges  ## burning / chilled / poisoned / frozen, above the health bar
 var _stun_prompt: StunPrompt  ## F1271: the big "TAP [SPACE]" while you lie stunned
 var _weight_dial: Control  ## carry weight dial above hunger + thirst: green / yellow heavy / red overloaded (F793)
@@ -1175,8 +1176,7 @@ func _place_vitals() -> void:
 		_ailment_badges.anchor_bottom = 1.0
 		_ailment_badges.offset_left = -w * 0.5
 		_ailment_badges.offset_right = w * 0.5
-		_ailment_badges.offset_bottom = _vitals.offset_top - 6.0
-		_ailment_badges.offset_top = _ailment_badges.offset_bottom - AilmentBadges.SIZE
+		_lift_badges()
 	var dw := DIAL_SIZE * 2.0 + 10.0
 	_dials.offset_right = -w * 0.5 - 16.0
 	_dials.offset_left = _dials.offset_right - dw
@@ -1469,6 +1469,7 @@ func _process(delta: float) -> void:
 			_edge_flash_vitals = v
 		_update_edge_status(v.ailments)
 		_edge_flash.set_health(v.health / maxf(v.max_health(), 1.0))
+		_edge_flash.set_tired(v.exhausted)  # F1300 (Dec 11): the exhausted screen look
 		_bars.health.max_value = v.max_health()
 		_bars.health.value = v.health
 		_update_ghost_bar(v)
@@ -1506,6 +1507,7 @@ func _process(delta: float) -> void:
 				buffs.append("Skills safe from death %d:%02d" % [int(v.effects[e].left) / 60, int(v.effects[e].left) % 60])
 		# (F870: no well-fed / peckish words: the hunger dial shows it)
 		_buff_label.text = "\n".join(buffs + Array(v.ailments.describe(false)))
+		_lift_badges()
 		_ailment_badges.show_ailments(v.ailments)
 		_ailment_badges.show_extras(v, sm, fighter.fight if fighter != null else null)  # healing + stun circles (F1007, F1008)
 		_stun_prompt.show_for(fighter.fight if fighter != null else null)
@@ -1596,6 +1598,14 @@ func _on_hurt(amount: float) -> void:
 	var me := _local_dwarf()
 	if me:
 		me.got_hurt(amount, max_hp)
+
+
+## The debuff circles sit clear above the health bar (owner, Dec 11: stun and poison were touching it). Uses the
+## bars' real height (their frames can make them taller than planned) and leaves room for the circles' throb.
+func _lift_badges() -> void:
+	var bars_top := _vitals.offset_bottom - maxf(_vitals.size.y, _vitals.offset_bottom - _vitals.offset_top)
+	_ailment_badges.offset_bottom = bars_top - BADGE_GAP
+	_ailment_badges.offset_top = _ailment_badges.offset_bottom - AilmentBadges.SIZE
 
 
 ## Which ailment shows at the screen edges, and how strongly (F695, F799). Burning wins, then poison, then cold.

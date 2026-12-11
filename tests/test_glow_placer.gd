@@ -39,6 +39,8 @@ func test_roots_grow_out_of_the_floor() -> void:
 
 
 func test_jungle_grows_its_own_things() -> void:
+	if not CaveMaker.has_zone2(CaveMaker.layout):
+		return  # (F1152: zone 1 only from layout 27: no Jungle)
 	var maker := CaveMaker.new(12)
 	var kinds := {}
 	for s in GlowPlacer.place(maker):

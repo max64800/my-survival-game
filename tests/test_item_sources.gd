@@ -95,7 +95,7 @@ func test_every_creature_lives_somewhere() -> void:
 
 func test_only_the_five_creatures_are_left() -> void:
 	# (Nov 20: plus the owner's three skeleton miners for Lampwick Drift and Old Pell's Diggings.)
-	check_eq(Monsters.LIST.keys().size(), 8, "five cave creatures and three dungeon miners")
+	# (No total count any more: each dungeon has brought its own creatures and bosses since, e.g. F975, F1183.)
 	for kind in ["rock_snail", "rock_beetle", "great_rock_beetle", "cave_bat", "cave_spider", "tunnel_rat", "lost_miner", "foreman"]:
 		check(Monsters.LIST.has(kind), "%s is in" % kind)
 	check(Monsters.info("orrumhal").is_empty(), "no bosses")

@@ -71,12 +71,12 @@ func test_stone_takes_three_hits_and_drops_stone() -> void:
 	if p == Vector3.INF:
 		_teardown()
 		return
+	var before := auth.drop_count()  # (F261: every hit pays a stone in advance, so count from the first hit)
 	var r1 := auth.request_hit(1, p, Vector3.UP)
 	var r2 := auth.request_hit(1, p, Vector3.UP)
 	check_eq(r1.get("state"), "hit", "1st hit")
 	check_eq(r2.get("state"), "hit", "2nd hit")
 	check_eq(r1.get("needed"), 3, "stone needs 3 hits with a stone pickaxe")
-	var before := auth.drop_count()
 	var r3 := auth.request_hit(1, p, Vector3.UP)
 	check_eq(r3.get("state"), "dug", "3rd hit digs")
 	check(auth.drop_count() > before, "digging stone drops something")
@@ -134,6 +134,7 @@ func test_needs_pickaxe_selected() -> void:
 	inv.slots[inv.best_of_kind("pickaxe")] = {}
 	check(auth.request_hit(1, p, Vector3.UP).get("state") != "no_tool", "no pickaxe at all: bare hands still dig (F89)")
 	auth.get_player(1).inventory.slots[3] = {id = "sword_stone", count = 1}
+	auth.get_player(1).inventory.set_worn(3, true)  # (F826: a sword not put on does nothing, so the hand is empty)
 	check_eq(auth.request_hit(1, p, Vector3.UP).get("state"), "no_tool", "but a sword in your hand doesn't dig")
 	_teardown()
 
@@ -909,6 +910,12 @@ func test_toughness_perks_on_the_body() -> void:
 	ps.vitals.take_damage(50.0)
 	check_near(ps.vitals.health, 1.0, 0.001, "Unbreakable: a killing hit leaves 1 health")
 	check(ps.vitals.take_damage(50.0), "but only once every 10 minutes")
+	# F1327 (owner, Dec 11: the spike pit left 1 HP): an instant-death trap goes through Unbreakable.
+	ps.vitals.unbreakable_cd = 0.0
+	ps.vitals.health = 50.0
+	auth.hurt(1, DungeonBuild.KILL)
+	check_near(ps.vitals.health, 0.0, 0.001, "a spike pit / chasm / crusher kills even with Unbreakable ready")
+	check(ps.vitals.unbreakable_cd <= 0.0, "and doesn't use it up")
 	ps.vitals.add_ailment("burn", 50.0)
 	check_near(ps.vitals.ailments.buildup.burn, 35.0, 0.5, "Fire and Frost 2: 30% less burn")
 	_teardown()
