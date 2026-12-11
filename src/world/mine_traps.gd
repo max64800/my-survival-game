@@ -616,6 +616,11 @@ func show_spent(id: int) -> bool:
 
 const MOVERS := ["cart", "swing", "flail", "lamp", "spears", "push", "press", "lift", "drop_deck", "ash_fold", "spike_pop",
 	"slag_roll", "murder"]  ## the kinds step() moves
+## F1320 (Dec 11): the traps whose pose comes only from the clock (the same on every computer) stand still while no
+## dwarf is this close: with every dungeon's 25 swings, 20 spear walls and 7 flails moving and checking every creature
+## each physics step, the traps cost 2-3 ms a step wherever you were. Walk up and they jump straight to the right pose.
+const CLOCK_MOVERS := ["swing", "flail", "spears", "spike_pop"]
+const STILL_FAR := 50.0
 var _ids: Array = []
 var _ids_of := -1
 
@@ -627,8 +632,16 @@ func step(delta: float) -> void:
 	if db.things.size() != _ids_of:  # (only the things that move: not every dungeon's stalactites and doors, each step)
 		_ids_of = db.things.size()
 		_ids = db.things.keys().filter(func(i): return String(db.things[i].kind) in MOVERS)
+	var dwarves: Array[Vector3] = []
+	if auth != null:
+		for pid in auth.players:
+			var who: Node3D = auth.players[pid].node
+			if who != null and who.is_inside_tree():
+				dwarves.append(who.global_position)
 	for id in _ids:
 		var th: Dictionary = db.things[id]
+		if not dwarves.is_empty() and String(th.kind) in CLOCK_MOVERS and not _near_any(th.centre, dwarves):
+			continue
 		match String(th.kind):
 			"cart":
 				if float(th.run_t) >= 0.0:
@@ -661,6 +674,13 @@ func step(delta: float) -> void:
 				_move_slag_roll(id, th, now, auth)
 			"lift":
 				_move_lift(id, th, now)
+
+
+static func _near_any(at: Vector3, dwarves: Array[Vector3]) -> bool:
+	for p in dwarves:
+		if p.distance_squared_to(at) < STILL_FAR * STILL_FAR:
+			return true
+	return false
 
 
 # ------------------------------------------------------------------ lamps

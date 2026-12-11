@@ -101,6 +101,10 @@ func _run() -> void:
 		await _approach_tour()
 		get_tree().quit()
 		return
+	if args.has("zone"):  # F1320
+		await _zone_tour()
+		get_tree().quit()
+		return
 	if args.has("rooms"):  # F1102
 		await _room_tour()
 		get_tree().quit()
@@ -910,6 +914,75 @@ func _split_avg(seconds: float) -> void:
 ## F1102 (Dec 2: "the game freezes for a couple of seconds every time you go into another room"): in a dungeon test
 ## world, step into each room of the dungeon in turn (map order), stand 5 s turning slowly, and print every frame over
 ## 100 ms (the hitch loop) with the room it happened in. `perfcheck rooms layout=1024` (Hammerfall).
+## F1320 (Dec 11): zone 1 in one run: the start cave, the first room of every dungeon, then the Iron King's fight.
+## Each stop: how long until the rock round you is built and the slowest frame while it builds (what arriving feels
+## like), then 4 s measured with no frame cap. `perfcheck zone withmonsters seed=42` (`only=<id part>`: those dungeons).
+func _zone_tour() -> void:
+	var dwarf: Dwarf = _main.dwarf
+	var auth = _main.authority
+	var ps = auth.get_player(auth.local_peer_id())
+	ps.vitals.god = true  # the fights mustn't end the run
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="):
+			only = a.substr(5)
+	var rows := []
+	print("ZONE ready to play %.1f s after the program started" % (Time.get_ticks_msec() / 1000.0))
+	print("ZONE loading steps (0.3 s or more): ", ", ".join(FreezeWatch.steps.map(func(s): return "%s %.1f s" % s)))
+	await _wait(3.0)
+	rows.append(["start cave", 0.0, 0.0, await _measure(4.0)])
+	for d: Dictionary in _main.world.maker.dungeons:
+		if only != "" and not only in String(d.id):
+			continue
+		var arr := await _zone_arrive(dwarf, dungeon_room_spot(d))
+		rows.append([String(d.id), arr.x, arr.y, await _measure(4.0)])
+		print("ZONE %s done" % d.id)
+	var cinder: Dictionary = {}
+	for d: Dictionary in _main.world.maker.dungeons:
+		if "cinder" in String(d.id):
+			cinder = d
+	if not cinder.is_empty() and (only == "" or "cinder" in only or "king" in only):
+		# (the Throne Hall spot from cindercheck: 13 m from his throne he sits; at 9 m he rises and comes for you)
+		var arr := await _zone_arrive(dwarf, DungeonMap.to_world(cinder, Vector3(83.0, 20.3, 73.0)))
+		rows.append(["Iron King seated", arr.x, arr.y, await _measure(3.0)])
+		dwarf.global_position = DungeonMap.to_world(cinder, Vector3(83.0, 20.3, 79.0))
+		await _wait(IronKingRig.STAND + IronKingRig.DOWN + 1.0)  # he rises and walks down the steps
+		var king := false
+		for m in auth.monsters.monsters.values():
+			king = king or (is_instance_valid(m) and m.get("kind") == "iron_king")
+		rows.append(["Iron King fight" + ("" if king else " (KING NOT FOUND)"), 0.0, 0.0, await _measure(8.0)])
+	print("\n===== ZONE 1 SPEED (no frame cap) =====")
+	print("  %-26s %7s %9s %6s %7s %8s %6s %6s" % ["place", "build s", "arrive ms", "fps", "1% low", "worst ms", "gpu ms", "draws"])
+	for r in rows:
+		var m: Dictionary = r[3]
+		print("  %-26s %7.1f %9.0f %6.0f %7.0f %8.0f %6.1f %6.0f" % [r[0], r[1], r[2], m.fps, m.low1, m.worst, m.gpu, m.draws])
+	print("======================================")
+
+
+## Jump the dwarf to `to` facing on; wait until the rock 8 m round him is built (max 20 s) and 3 s more.
+## Gives (seconds until built, slowest frame in ms while arriving).
+func _zone_arrive(dwarf: Dwarf, to: Vector3) -> Vector2:
+	dwarf.set_physics_process(false)  # pinned: the floor may not be solid yet
+	dwarf.global_position = to
+	dwarf.velocity = Vector3.ZERO
+	var t0 := Time.get_ticks_msec()
+	var last := Time.get_ticks_usec()
+	var worst := 0.0
+	var built := -1.0
+	while Time.get_ticks_msec() - t0 < 20000:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		worst = maxf(worst, (now - last) / 1000.0)
+		last = now
+		if built < 0.0 and _main.world.terrain.is_area_meshed(AABB(to - Vector3.ONE * 8, Vector3.ONE * 16)):
+			built = (Time.get_ticks_msec() - t0) / 1000.0
+		if built >= 0.0 and Time.get_ticks_msec() - t0 > built * 1000.0 + 3000.0:
+			break
+	dwarf.set_physics_process(true)
+	return Vector2(built if built >= 0.0 else 20.0, worst)
 func _room_tour() -> void:
 	var dwarf: Dwarf = _main.dwarf
 	var dungeons: Array = _main.world.maker.dungeons

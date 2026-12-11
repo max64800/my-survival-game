@@ -567,6 +567,12 @@ func _show_tick(sp: Node3D) -> void:
 ## alone was 8.9 million triangles, the card took 27 ms a picture (36 fps). Per block the card skips the blocks out of
 ## view or behind rock, and draws far blocks in less detail.
 const CELL := Vector3(16, 12, 16)
+## F1320 (Dec 11): a block stops being drawn when its middle is this far from the camera (from inside a dungeon the
+## rock hides all of that anyway, but the card still drew it: Emberdeep 10,200 draw calls, 5,400 when nothing past
+## 60 m was drawn). The blocks round the way in keep no limit: they are seen from across the cave.
+const SEEN_TO := 70.0
+const SEEN_MARGIN := 8.0
+const MOUTH_ALWAYS := 24.0
 
 
 static func batch_cells(xforms: Array) -> Array:
@@ -613,6 +619,9 @@ func _build(d: Dictionary, plan: Dictionary) -> void:
 				var mmi := MultiMeshInstance3D.new()
 				mmi.multimesh = mm
 				mmi.set_meta("model", model)
+				if (cell[0] as Transform3D).origin.distance_to(d.mouth) > MOUTH_ALWAYS:
+					mmi.visibility_range_end = SEEN_TO
+					mmi.visibility_range_end_margin = SEEN_MARGIN
 				if String(model) in Lava.MODELS:  # (F1060: moving molten metal, one sea across the tiles)
 					mmi.material_override = Lava.material()
 					mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -694,6 +703,10 @@ func _build_things(di: int, d: Dictionary, plan: Dictionary) -> void:
 			var box := _rel_xform(inst, mi as Node3D) * (mi as MeshInstance3D).get_aabb()
 			whole = box if first else whole.merge(box)
 			first = false
+		if t.origin.distance_to(d.mouth) > MOUTH_ALWAYS:  # (F1320: like the wall blocks; drawing only)
+			for g: GeometryInstance3D in inst.find_children("*", "GeometryInstance3D", true, false):
+				g.visibility_range_end = SEEN_TO
+				g.visibility_range_end_margin = SEEN_MARGIN
 		if not String(p.model) in NO_BODY or p.get("fires", false):
 			_add_boxes(body, String(p.model), t, whole)
 		if p.get("demo", false):  # (F311: the demo seal fills the whole way in: the round door alone leaves gaps)
