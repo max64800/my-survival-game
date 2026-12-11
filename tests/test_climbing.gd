@@ -62,9 +62,10 @@ func _ray(from: Vector3, to: Vector3) -> Dictionary:
 
 
 ## A ceiling spot (with the real rock's collision) above the floor near the dwarf: {pos, normal, floor} or {}.
+## (F1360: since the world changed, the start cave's roof is ~17 m up by the dwarf; it looks further out, where it's lower)
 func _ceiling_near() -> Dictionary:
 	var base := player.global_position
-	for r: float in [0.0, 2.0, 3.0, 4.0, 5.0, 6.0]:
+	for r: float in [0.0, 2.0, 3.0, 4.0, 5.0, 6.0, 9.0, 12.0, 15.0, 18.0, 21.0, 24.0, 27.0, 30.0]:
 		for a in 8:
 			var x := base.x + cos(a * TAU / 8.0) * r
 			var z := base.z + sin(a * TAU / 8.0) * r

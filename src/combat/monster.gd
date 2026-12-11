@@ -1581,6 +1581,7 @@ const CLING_SPEED := 0.8     ## a climber moves this part of its floor speed on 
 const FEEL := 0.9            ## m the feeler reaches into the rock
 const HISS_TIME := 0.6       ## s between the ambush hiss and the drop (owner: "a short hiss first so I can dodge")
 const AMBUSH_NEAR := 1.8     ## m (flat) from right over you, it hisses and lets go
+const WALL_BESIDE := 1.6     ## m: one on a wall this close to you, level with you, steps off to bite (F1360)
 const WALL_LEAP := 4.0       ## m (flat): one on a wall (in a side hole) jumps down at you from this close (owner, Dec 1,
                              ## F1000: the Long Barrow's alcove spiders never came out; it was 1.6 m, right under it)
 const FALL_DAZE := 4.0       ## s a knocked-down snail lies dazed on its shell (owner)
@@ -1723,6 +1724,11 @@ func _cling_think(delta: float, target: Node3D, _m: Node) -> bool:
 					_tell_surface("hiss")
 				else:
 					let_go("drop" if data.get("ambush", false) else "fall")
+				return true
+			# F1360: on a wall or steep slope right beside you, level with you: it steps off and bites (it hugged the rock
+			# by you until it gave up, 10 s later)
+			if not on_ceiling and d3 < WALL_BESIDE and to.y < 1.0:
+				let_go("fall")
 				return true
 			_move(delta, Vector3(to.x, 0.0, to.z).normalized(), data.run)
 			return true

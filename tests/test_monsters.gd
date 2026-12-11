@@ -728,7 +728,7 @@ func test_beetle_ragdoll_on_death() -> void:
 ## Owner (Nov 18): the snail relaxes and falls over, but his foot stays on the ground (the shell comes off it).
 func test_snail_ragdoll_leaves_its_foot() -> void:
 	await _setup()
-	var m := _spawn("rock_snail", Vector3(4.0, 0, 0))
+	var m := _spawn("rock_snail", _flat_spot(player.global_position + Vector3(4.0, 0, 0)) - player.global_position)  # (F1360: flat floor, like the bat)
 	for i in 5:
 		await tree.physics_frame
 	auth.monsters._ev_remove(m.uid)
