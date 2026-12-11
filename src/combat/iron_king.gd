@@ -102,6 +102,7 @@ func _init() -> void:
 func _dress() -> void:
 	if dm.dwarf_rig == null:
 		return
+	dm.dwarf_rig.quick_great = false  # (F1345: his spin keeps its slow warning wind-up)
 	var before := {}  # (the armour's meshes are moved onto the skeleton when he puts it on: the new ones are the armour)
 	for mi: MeshInstance3D in dm.find_children("*", "MeshInstance3D", true, false):
 		before[mi] = true

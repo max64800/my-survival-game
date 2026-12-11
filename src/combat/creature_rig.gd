@@ -46,6 +46,7 @@ const TRAIL_BOSS := Color(1.0, 0.5, 0.38, 0.6)  ## the shield-only swings (the s
 var skel: Skeleton3D
 var shield: ShieldArm    ## the Prop Warden's raised shield arm (F548), or null
 var _guard_swing := true  ## the swing playing now keeps the shield up (not his two-handed moves)
+var shield_always := false  ## F1349: the shield stays up in front through every swing, two-handed ones too
 const SHIELD_FADE := 6.0  ## how fast the shield comes up / goes down (whole way in 1/6 s)
 var shield_rest := 0.0  ## the Vault Captain (F975): seconds his shield hangs down after each swing (0 = never)
 var _lowered := 0.0  ## seconds left with the shield down
@@ -158,7 +159,7 @@ func attack(clip: String, tell: float, red := false, again := false) -> void:
 	if _busy_kind == "rise" and _busy > 0.0:
 		return  # finish getting up before swinging (never hit while rising)
 	lying = false
-	_guard_swing = not clip.begins_with("2H_")  # (his two-handed moves need the shield arm: the sweep, the Rally Slam)
+	_guard_swing = shield_always or not clip.begins_with("2H_")  # (his two-handed moves need the shield arm: the sweep, the Rally Slam)
 	if clip in LOOPS:
 		# A charge (the Prop Warden's Shield Charge): no swing to play, he runs (step() matches the run to his speed)
 		# behind his raised shield; only the spark before it lands.

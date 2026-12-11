@@ -241,6 +241,7 @@ static var LIST := {
 	# a statue you mined away can't be raised. He doesn't smash his own miners' stone (the Pit Boss does; owner kept it, Nov 21).
 	"prop_warden": {name = "The Prop Warden", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 5, boss = true,
 		front_shield = true, no_push = true, size = 1.0, height = 1.9, hp = 300,  # (no_push, F728: like the Pit Boss, F675)
+		shield_always = true,  # F1349 (owner, Dec 11: "his shield should always be in front of him, also when he attacks")
 		armor = 50, stun = 240, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = 1.25, frost = 0.5, poison = 1.0, walk = 1.3, run = 3.3, pack = [1, 1], xp = 80,
 		color = Color(0.5, 0.52, 0.4), shape = "foreman", recover = 1.6,

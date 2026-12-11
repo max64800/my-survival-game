@@ -266,6 +266,7 @@ var _great_started := -1.0  ## _upper_start of that swing
 var _stance_clock := 0.0  ## s into the stance's slow loop
 var great_move := ""  ## the great swing playing now ("" = none)
 var great_t := 0.0  ## how far into it (0..1)
+var quick_great := true  ## F1345: the quick great-axe spin (DwarfGreatSwing.QUICK); the Iron King turns it off
 var _great_clock := 0.0  ## s into that swing
 ## The sword's and the mace's swings now (DwarfOneSwing, F389 chat 12): the pose and how much of it he takes (0..1;
 ## eases in at the start of a swing, out after it).
@@ -929,7 +930,8 @@ func great_pose(delta: float) -> Dictionary:
 		great_move = clip.trim_prefix("g/")
 		great_t = clampf(t, 0.0, 1.0)
 		var k := smoothstep(0.0, DwarfGreatSwing.BLEND_IN, great_t)  # (eases in from wherever he was)
-		great = DwarfGreatSwing.blend(_great_from, DwarfGreatSwing.swing(great_move, great_t), k)
+		great = DwarfGreatSwing.blend(_great_from, DwarfGreatSwing.swing_quick(great_move, great_t) if quick_great
+				else DwarfGreatSwing.swing(great_move, great_t), k)
 	else:
 		great_move = ""
 		var st := DwarfGreatSwing.stance(_stance_clock) if great_stance.is_empty() else own_stance(great_stance, _stance_clock)

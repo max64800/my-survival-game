@@ -161,6 +161,7 @@ func _ready() -> void:
 		rig.flat_spin()  # (the Bell-Ringer: his hammer out flat while he whirls, not up over his head: F1233)
 	if rig and data.get("front_shield", false):
 		rig.hold_shield()  # (the Prop Warden: his plank shield up in front while he comes at you, F548)
+		rig.shield_always = data.get("shield_always", false)  # (F1349: up through his swings too)
 		if data.get("shield_drops", false):
 			rig.shield_rest = float(data.get("recover", RECOVER_TIME))  # (the Vault Captain lowers it after each swing)
 	if rig and state == State.SLEEP and data.get("rises", false):
