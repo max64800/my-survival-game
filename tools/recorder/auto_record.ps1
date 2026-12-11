@@ -337,6 +337,7 @@ function Record-Session($game) {
     $startedObs = $false
     $ownerChoice = $null
     $prev = $null
+    $devTest = $false
 
     try {
         if (-not (Obs-IsRunning)) {
@@ -368,7 +369,13 @@ function Record-Session($game) {
         if (-not $recording) { throw 'OBS would not start recording.' }
         Log 'Recording started.'
 
-        while (-not $game.HasExited) { Start-Sleep -Milliseconds 500 }
+        while (-not $game.HasExited) {
+            Start-Sleep -Milliseconds 500
+            # F1337 (owner, Dec 11): a dungeon test from the dev menu isn't kept. The game adds
+            # "Dungeon test" to its window title (src/debug/dungeon_test_start.gd TITLE_MARK).
+            $game.Refresh()
+            if ($game.MainWindowTitle -like '*Dungeon test*') { $devTest = $true; break }
+        }
 
         $out = Obs 'StopRecord'
         for ($i = 0; $i -lt 40; $i++) {
@@ -376,7 +383,14 @@ function Record-Session($game) {
             Start-Sleep -Milliseconds 250
         }
         $videoPath = $out.outputPath
-        Log "Recording saved: $videoPath"
+        if ($devTest) {
+            Start-Sleep -Seconds 1
+            if ($videoPath -and (Test-Path -LiteralPath $videoPath)) { Remove-Item -LiteralPath $videoPath -Force }
+            $videoPath = $null
+            Log 'Dev-menu dungeon test: recording stopped and thrown away.'
+        } else {
+            Log "Recording saved: $videoPath"
+        }
     }
     catch {
         Log "No video this time: $_"
@@ -402,6 +416,7 @@ function Record-Session($game) {
     # Even without a video, the game's log + your feedback are still worth a report.
     while (-not $game.HasExited) { Start-Sleep -Seconds 1 }
     $script:SkipPids[$game.Id] = $true
+    if ($devTest) { return }   # (no session folder for a dev-menu dungeon test either)
     try { New-PlaySession $started (Get-Date) $videoPath $game.MainWindowTitle }
     catch { Log "Could not make the session folder: $_" }
 }

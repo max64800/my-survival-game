@@ -1083,8 +1083,9 @@ func _solid_ground() -> void:  # (the real rock surface: the test viewer only lo
 
 
 ## Owner (F236, said twice: first in F111): "dig a hole, they charge into it and you beat them easily; they should climb
-## walls and climb out of holes". A 3 m pit: a beetle and a snail at the bottom, the dwarf at the edge.
-func test_beetles_and_snails_climb_out_of_holes() -> void:
+## walls and climb out of holes". A 3 m pit: a snail at the bottom, the dwarf at the edge. (Beetles used to climb out
+## too; owner F1331, Dec 11: beetles never climb, see test_climbing.)
+func test_snails_climb_out_of_holes() -> void:
 	await _setup()
 	await _solid_ground()
 	var base := player.global_position
@@ -1095,7 +1096,7 @@ func test_beetles_and_snails_climb_out_of_holes() -> void:
 		await tree.physics_frame
 	var bottom := c + Vector3.DOWN * 2.8
 	player.global_position = world.maker.find_floor(base.x + 7.5, base.z, base.y + 2.0)
-	for kind in ["rock_beetle", "rock_snail"]:
+	for kind in ["rock_snail"]:
 		var uid: int = auth.monsters._next_uid
 		auth.monsters._ev_spawn(uid, kind, bottom + Vector3.UP * 0.3, false, 0)
 		var m := auth.monsters.get_monster(uid)
@@ -1466,6 +1467,8 @@ func test_beetle_charge_runs_its_full_length_then_is_dazed() -> void:
 		check(ran > (atk.reach as float) * 0.7, "%s's charge covers most of its reach (ran %.1f of %.1f m)" % [kind, ran, atk.reach])
 		check(m.stun.is_stunned(), "%s is dazed after its charge" % kind)
 		check_eq(m.state, Monster.State.STUNNED, "and stands dazed (stars)")
+		# Owner F1334 (Dec 11): twice as long as before (2.5 s -> 5 s).
+		check(m.stun.stunned_left > 4.5, "%s stays dazed about 5 s (%.1f s left)" % [kind, m.stun.stunned_left])
 		m.queue_free()
 		auth.monsters.monsters.erase(m.uid)
 	_teardown()
@@ -1663,11 +1666,11 @@ func test_crest_crystals_sit_on_the_back() -> void:
 
 
 ## F1029 (owner, Dec 1, after F961): "some spiders and bats have little glowing bits on them; they don't need them:
-## remove". A crested spider or bat wears no crystals and no coloured light (it is still stronger and drops its crystal);
-## a crested beetle keeps them.
+## remove". A crested spider or bat wears no crystals and no coloured light (it is still stronger and drops its crystal).
+## F1330 (owner, Dec 11: "like red spikes on top of the beetle"): beetles neither. A crested snail keeps them.
 func test_crested_spiders_and_bats_have_no_glow() -> void:
 	await _setup()
-	for kind in ["cave_spider", "cave_bat", "rock_beetle"]:
+	for kind in ["cave_spider", "cave_bat", "rock_beetle", "great_rock_beetle", "rock_snail"]:
 		var uid: int = auth.monsters._next_uid
 		var p := world.maker.find_floor(player.global_position.x + 3.0, player.global_position.z, player.global_position.y + 2.0)
 		auth.monsters._ev_spawn(uid, kind, p + Vector3.UP * 0.3, false, 0, "violet")
@@ -1678,8 +1681,8 @@ func test_crested_spiders_and_bats_have_no_glow() -> void:
 			var mat := mi.material_override as StandardMaterial3D
 			if mat and mat.emission_enabled and mat.emission.is_equal_approx(Monsters.VARIANTS.violet.color):
 				glow += 1
-		if kind == "rock_beetle":
-			check(lights > 0 and glow > 0, "a crested beetle keeps its crystals (%d) and light (%d)" % [glow, lights])
+		if kind == "rock_snail":
+			check(lights > 0 and glow > 0, "a crested snail keeps its crystals (%d) and light (%d)" % [glow, lights])
 		else:
 			check(lights == 0 and glow == 0, "a crested %s: no crystals (%d) and no light (%d)" % [kind, glow, lights])
 		check_near(m.hp, Monsters.max_hp(kind, false, "violet"), 0.01, "%s: still a crested one's health" % kind)
@@ -1687,7 +1690,7 @@ func test_crested_spiders_and_bats_have_no_glow() -> void:
 
 
 ## F967 (owner, Nov 28): "beetles get stuck on a rock instead of going over it". A knee-high rock between a beetle and
-## you: it steps up over it and reaches you; a tall one it climbs over.
+## you: it steps up over it and reaches you. (A tall one it used to climb over; owner F1331, Dec 11: beetles never climb.)
 func test_beetle_goes_over_a_rock() -> void:
 	await _setup()
 	await _solid_ground()
@@ -1698,16 +1701,19 @@ func test_beetle_goes_over_a_rock() -> void:
 	var uid: int = auth.monsters._next_uid
 	auth.monsters._ev_spawn(uid, "rock_beetle", top + Vector3(-7, 0.3, 0), false, 0)
 	var m := auth.monsters.get_monster(uid)
-	var rock := _block(Vector3(1.2, 1.3, 6), top + Vector3(-3.5, 0.65, 0))  # (as wide as the slab: no way round)
+	var rock := _block(Vector3(1.2, 0.35, 6), top + Vector3(-3.5, 0.175, 0))  # (as wide as the slab: no way round)
 	m.alert(1)
 	var closest := INF
+	var clung := false
 	for i in 900:
 		await tree.physics_frame
 		ps.vitals.health = 100.0
+		clung = clung or m.clinging()
 		closest = minf(closest, Vector2(m.global_position.x - top.x, m.global_position.z - top.z).length())
 		if closest < 2.0:
 			break
-	check(closest < 2.0, "a 1.3 m rock: it climbs over it to you (closest %.1f m)" % closest)
+	check(closest < 2.0, "a knee-high rock: it steps over it to you (closest %.1f m)" % closest)
+	check(not clung, "without climbing (F1331)")
 	slab.free()
 	rock.free()
 	_teardown()

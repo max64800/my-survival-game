@@ -1645,8 +1645,11 @@ func _judge_incoming() -> void:
 			"parry": _parry_feel(m, dwarf)
 			"block": Sfx.ui("block_thud", -4.0)  # a normal block: a dull thud (F870); a perfect parry rings
 			"hit":
-				var snd := you_hit_sound(m.kind if m else "", result.damage, String(hit.name))
-				if snd != "":
+				var charged: bool = hit.get("charge", false)
+				var snd := you_hit_sound(m.kind if m else "", result.damage, String(hit.name), charged)
+				if snd == "shell_clank":  # a beast's charge rams you: its shell knocks into you, low and heavy (F1335)
+					Sfx.ui(snd, 0.0, 0.75)
+				elif snd != "":
 					Sfx.ui(snd, -2.0)  # a beast's bite: only the dwarf's "oof" (F925)
 		defended.emit(result)
 		if result.result == "parry" and not hit.get("ranged", false):  # (batting a bolt away doesn't stagger the thrower far off)
@@ -3407,7 +3410,11 @@ const BEASTS := ["cave_bat", "rock_beetle", "great_rock_beetle", "cave_spider", 
 ## every hit already plays), so a beast's bite adds no sound on top. Armed creatures keep the weapon sounds.
 ## F1160 (owner, Dec 5: "getting hit by bats has no good hit sound"): the bat's dive lands with a wing slap, a soft body
 ## hit and a short squeak (tools/art/make_bat_hit.py), on top of the "oof".
-static func you_hit_sound(kind: String, damage: float, attack: String = "") -> String:
+## F1335 (owner, Dec 11: "no hit sound when a beetle's charge bumps into you"): a beast's charge (`charge`) lands
+## with its shell knocking into you (shell_clank, low), on top of the "oof".
+static func you_hit_sound(kind: String, damage: float, attack: String = "", charge := false) -> String:
+	if charge and kind in BEASTS:
+		return "shell_clank"
 	if kind == "foreman" and attack == "Pick Whirl":  # F1341 (owner's pick, Dec 11): the Pit Boss's spin lands hard
 		return "hit_warhammer"
 	if kind == "cave_bat" or kind == "soot_moth":  # (the Soot Moth's dive lands the same way: a wing slap through you)

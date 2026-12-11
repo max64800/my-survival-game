@@ -119,6 +119,9 @@ func test_bites_cooking_and_skill_ups_have_their_own_sounds() -> void:
 		var s := MonsterManager.you_hit_sound(kind, 6.0)
 		check_eq(s, "", "%s's bite adds no ring, only the dwarf's 'oof' (F925, owner Nov 28)" % kind)
 	check_eq(MonsterManager.you_hit_sound("cave_bat", 6.0), "bat_hit", "a bat's dive lands with its wing slap (F1160)")
+	for kind: String in ["rock_beetle", "great_rock_beetle"]:
+		check_eq(MonsterManager.you_hit_sound(kind, 18.0, "Charge", true), "shell_clank", "%s's charge knocks its shell into you (F1335)" % kind)
+	check(Sfx.has("shell_clank"), "the charge's shell knock exists")
 	check(Sfx._variants("bat_hit").size() == 3, "the bat hit has its 3 takes")
 	check(Sfx._variants("hurt").size() >= 1, "the dwarf's 'oof' that every hit plays exists")
 	check_eq(MonsterManager.you_hit_sound("lost_miner", 6.0), "", "an armed skeleton's blow: only the 'oof', no zing (F1198, F1328)")

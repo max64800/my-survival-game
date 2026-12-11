@@ -910,6 +910,12 @@ func test_toughness_perks_on_the_body() -> void:
 	ps.vitals.take_damage(50.0)
 	check_near(ps.vitals.health, 1.0, 0.001, "Unbreakable: a killing hit leaves 1 health")
 	check(ps.vitals.take_damage(50.0), "but only once every 10 minutes")
+	# F1327 (owner, Dec 11: the spike pit left 1 HP): an instant-death trap goes through Unbreakable.
+	ps.vitals.unbreakable_cd = 0.0
+	ps.vitals.health = 50.0
+	auth.hurt(1, DungeonBuild.KILL)
+	check_near(ps.vitals.health, 0.0, 0.001, "a spike pit / chasm / crusher kills even with Unbreakable ready")
+	check(ps.vitals.unbreakable_cd <= 0.0, "and doesn't use it up")
 	ps.vitals.add_ailment("burn", 50.0)
 	check_near(ps.vitals.ailments.buildup.burn, 35.0, 0.5, "Fire and Frost 2: 30% less burn")
 	_teardown()

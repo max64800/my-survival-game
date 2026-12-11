@@ -29,8 +29,15 @@ const PERK_BUILD := {thick_skin = 3, big_lungs = 3, stubborn_heart = 3, grave_wa
 var _main: Node
 
 
+## Added to the window title (F1337, owner Dec 11: "don't record my dungeon test runs"): the play-session recorder
+## (tools/recorder/auto_record.ps1) sees it, stops recording and throws that video away.
+const TITLE_MARK := " – Dungeon test"
+
+
 func _ready() -> void:
 	_main = get_parent()
+	if not get_window().title.ends_with(TITLE_MARK):
+		get_window().title += TITLE_MARK
 	_run.call_deferred()
 
 

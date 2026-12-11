@@ -4132,7 +4132,7 @@ func _rpc_hurt(amount: float, buildup: Dictionary = {}) -> void:
 
 func _take_hurt(ps: PlayerState, amount: float, buildup: Dictionary) -> void:
 	# clothes/armor soak some up (F23); `pierce`: nothing does (a falling stalactite: always 50, owner Nov 20)
-	ps.vitals.take_damage(amount * (1.0 if buildup.get("pierce", false) else 1.0 - ps.armor_cut()))
+	ps.vitals.take_damage(amount * (1.0 if buildup.get("pierce", false) else 1.0 - ps.armor_cut()), amount >= DungeonBuild.KILL)
 	Sfx.ui("hurt", -2.0)  # F551: a leather-and-gear body thump (old-world, not a hard impact)
 	for k in buildup:
 		if k == "pierce" or String(k).ends_with("_max"):
