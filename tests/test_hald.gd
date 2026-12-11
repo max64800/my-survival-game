@@ -594,15 +594,9 @@ func test_hald_comes_round_his_tomb_to_you() -> void:
 	var player := Node3D.new()
 	root.add_child(player)
 	player.global_position = world.maker.cavern_spawn
-	var viewer := VoxelViewer.new()
-	viewer.view_distance = 48
-	viewer.requires_visuals = false
-	player.add_child(viewer)
+	# (no VoxelViewer: the cave's own rock never loads, so only this test room's boxes stand in his way. F1325: since the
+	# world changed, rock poked up through the room's east half, where you hide, and he could find no way round)
 	auth.add_player(1, player)
-	for i in 900:
-		if world.terrain.is_area_meshed(AABB(player.global_position - Vector3.ONE * 10, Vector3.ONE * 20)):
-			break
-		await tree.physics_frame
 	# The tomb room (plan x 40-52, z 36-48) on a flat stone floor above the cave's own floor.
 	var base := world.maker.find_floor(player.global_position.x, player.global_position.z, player.global_position.y + 2.0)
 	base += Vector3.UP * 0.6

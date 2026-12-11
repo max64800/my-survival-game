@@ -830,7 +830,10 @@ func think(delta: float, mgr: Node) -> void:
 				return
 			var speed: float = data.run * (1.0 + (Monsters.PACK_BOOST.speed if boosted else 0.0)) * Ghost.rush(self)
 			to.y = 0
-			if data.get("no_push", false) and dist < _no_push_stop():  # F609: stop before running into the player
+			# F609: stop before running into the player. F1325: not with stone between (Hald stopped 3 m off on the far side
+			# of his tomb, where he can't swing, and waited there).
+			if data.get("no_push", false) and dist < _no_push_stop() \
+					and not (data.get("ghost", false) and not Ghost.clear_to(self, target.global_position)):
 				_move(delta, Vector3.ZERO, 0.0)
 				_face(target)
 			elif (data.get("ghost", false) or chases_out()) and not dungeon.is_empty():
