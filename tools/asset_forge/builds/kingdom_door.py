@@ -507,8 +507,17 @@ def king_carved(P, Hm=4.0, depth=0.3, nt=360, nz=320):
 	def look(th, z, x, y, what):
 		"""Blend the four pictures at these spots (arrays): what 0 = height, 1 = colour."""
 		tot, acc = 0.0, 0.0
+		# F1346 (owner Dec 11: "the statues have two faces, AI slop"): the side picture is his face in profile (eye,
+		# nose, moustache), and it carved a second face onto his cheek. Over the head and beard (upper half) the side
+		# picture now only carves the back half of him; the front picture alone carves the whole front, round to the ears.
+		head = np.clip((z / Hm - 0.45) / 0.05, 0.0, 1.0) * np.clip((0.875 - z / Hm) / 0.03, 0.0, 1.0)  # face + beard, not the helm
+		front_half = np.clip((0.1 - np.cos(th)) / 0.3, 0.0, 1.0)  # 0 on the front half, 1 from just behind the ears
 		for key, tv in TH.items():
 			w = np.maximum(0.0, np.cos(th - tv)) ** 10  # a narrow blend: wide ones showed both pictures' features (ghosts)
+			if key == "front":
+				w = (1 - head) * w + head * np.maximum(0.0, np.cos(th - tv))  # wide over the head: it reaches the ears
+			elif key.startswith("side"):
+				w = w * (1 - head + head * front_half)
 			v = "side" if key.startswith("side") else key
 			Hh, Cc, p = V[v]
 			c = Hf.shape[1] / 2 + x * p if v == "front" else (Hh.shape[1] / 2 - x * p if v == "back" else cs + y * p)
