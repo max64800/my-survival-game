@@ -42,6 +42,8 @@ func test_jungle_rocks() -> void:
 	check_eq(Mat.hits_needed(Mat.EDGE, 999.0, 5), 0, "nothing digs the world's edge")
 	for m in Mat.DROP_ITEM.values():
 		check(Items.exists(m), "rock drops a real item: %s" % m)
+	if not CaveMaker.has_zone2(CaveMaker.layout):
+		return  # (F1152: zone 1 only from layout 27: no Jungle to sample)
 	var c := CaveMaker.new(42)
 	var counts := {}
 	var rng := RandomNumberGenerator.new()

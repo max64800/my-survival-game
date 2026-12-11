@@ -638,7 +638,7 @@ func test_killing_the_pack_opens_the_loot_door() -> void:
 	var uids: Array = mm._spawn_dungeon_group({}, pack)
 	mm._rooms[pack.key] = {alive = uids.duplicate(), cleared_at = mm._clock}
 	pack.was = uids.size()
-	check_eq(uids.size(), 5, "the pack came: the leader, a beetle and three spiders")
+	check_eq(uids.size(), 2, "the pack came: the leader and a beetle (F1191 took the spiders out)")
 	# One of them chases you onto the bridge and falls into the chasm: the spikes kill it.
 	var faller: Monster = mm.monsters[uids[0]]
 	faller.global_position = DungeonMap.to_world(d, Vector3(39.0, -3.6, 6.0))

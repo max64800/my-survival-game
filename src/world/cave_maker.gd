@@ -266,6 +266,12 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 	seed = p_seed
 	made_layout = layout
 	variant = _probe_variant
+	var remembered := false
+	if _probe_variant == 0 and made_layout >= ALL_DUNGEONS and made_layout < DUNGEON_ONLY:
+		var mem := _variant_memory(big_caverns, small_rooms)
+		if mem != "" and FileAccess.file_exists(mem):
+			variant = int(FileAccess.get_file_as_string(mem))
+			remembered = true
 	_start_away = Vector3.INF
 	_old_spots.clear()
 	_setup_noise()
@@ -342,10 +348,16 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 		_plan_dungeons()  # last, so nothing above moves
 		_tick("_plan_dungeons")
 	if made_layout >= ALL_DUNGEONS and made_layout < DUNGEON_ONLY:
-		if variant > 0:
+		if _probe_variant > 0:
 			return  # (a variant being tried: _try_variants looks at its dungeons, then carries on with the best)
-		if dungeons.size() < DungeonMap.MAPS.size():
+		if dungeons.size() < DungeonMap.MAPS.size() and not remembered:
 			_try_variants(p_seed, big_caverns, small_rooms)
+		var mem := _variant_memory(big_caverns, small_rooms)
+		if mem != "" and not remembered:
+			DirAccess.make_dir_recursive_absolute(SPOT_CACHE)
+			var f := FileAccess.open(mem, FileAccess.WRITE)
+			if f:
+				f.store_string(str(variant))
 	_fill_empty_v20()  # (layout 20: a cave left without its ruin or dungeon gets a camp)
 	_tick("_fill_empty_v20")
 	_plan_shafts()  # (layout 20, F983: after everything built is known, so they keep off it; own dice)
@@ -776,12 +788,29 @@ func _reserve_tower() -> void:
 			f.store_var({key = key, spots = spots, reserved = reserved, ruin_taken = ruin_taken, cols = _cols})
 
 
-## Seed + layout + a fingerprint of every script and ruin plan; "" = don't remember (the code can't be read, as in an
-## exported game, where a game update could not be told apart). shortcut: dev runs only; save the spots in the
-## world's save file if exported games load slowly too.
+## Seed + layout + a fingerprint of every script and ruin plan; "" = don't remember (the code can't be read).
+## shortcut: an exported game is fingerprinted by its packed .gdc scripts; not yet tried in an exported build.
 func _spot_cache_key() -> String:
+	var code := _code_print()
+	if code == "":
+		return ""
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_MD5)
+	h.update(code.to_utf8_buffer())
+	h.update(("%d|%d|%d|%d" % [seed, made_layout, rooms.size(), segments.size()]).to_utf8_buffer())
+	if variant > 0:
+		h.update(("|v%d" % variant).to_utf8_buffer())  # (F1177: a variant never reads another one's spots)
+	return h.finish().hex_encode()
+
+
+static var _code_print_memo = null
+## A fingerprint of every script and ruin plan (the same all run long, so it is read once); "" = the code can't be read.
+static func _code_print() -> String:
+	if _code_print_memo != null:
+		return _code_print_memo
 	var files: Array[String] = []
 	_list_files("res://src", ".gd", files)
+	_list_files("res://src", ".gdc", files)  # (an exported game keeps its scripts packed as .gdc: fingerprint those)
 	_list_files("res://blueprints/ruins", ".json", files)
 	files.sort()
 	var h := HashingContext.new()
@@ -792,16 +821,21 @@ func _spot_cache_key() -> String:
 		code = 1
 	for f in files:
 		var b := FileAccess.get_file_as_bytes(f)
-		if f.ends_with(".gd"):
+		if f.ends_with(".gd") or f.ends_with(".gdc"):
 			code += b.size()
 		h.update(f.to_utf8_buffer())
 		h.update(b)
-	if code == 0:
+	_code_print_memo = h.finish().hex_encode() if code > 0 else ""
+	return _code_print_memo
+
+
+## F1320: the variant (F1177) a world ended up with is remembered next to the ruin spots, so the next load lays out
+## only that one (seed 42 laid its caves out twice: ~9 s warm, ~45 s cold). Same fingerprint rules as the spots.
+func _variant_memory(big_caverns: int, small_rooms: int) -> String:
+	var code := _code_print()
+	if code == "":
 		return ""
-	h.update(("%d|%d|%d|%d" % [seed, made_layout, rooms.size(), segments.size()]).to_utf8_buffer())
-	if variant > 0:
-		h.update(("|v%d" % variant).to_utf8_buffer())  # (F1177: a variant never reads another one's spots)
-	return h.finish().hex_encode()
+	return "%s/variant_%s.txt" % [SPOT_CACHE, ("%s|%d|%d|%d|%d" % [code, seed, made_layout, big_caverns, small_rooms]).md5_text()]
 
 
 static func _list_files(dir: String, ext: String, out: Array[String]) -> void:

@@ -3383,6 +3383,8 @@ static func death_sound(kind: String) -> String:
 		return "ghost_boss_death" if data.get("boss", false) else "ghost_death"
 	if data.get("rises", false):
 		return "boss_death" if data.get("boss", false) else "bones_death"
+	if data.get("statue", false):
+		return "shell_clank"  # F1321: the living statues (Chain Warden, Forge Golem) clank apart
 	return "death"
 
 

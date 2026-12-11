@@ -71,12 +71,12 @@ func test_stone_takes_three_hits_and_drops_stone() -> void:
 	if p == Vector3.INF:
 		_teardown()
 		return
+	var before := auth.drop_count()  # (F261: every hit pays a stone in advance, so count from the first hit)
 	var r1 := auth.request_hit(1, p, Vector3.UP)
 	var r2 := auth.request_hit(1, p, Vector3.UP)
 	check_eq(r1.get("state"), "hit", "1st hit")
 	check_eq(r2.get("state"), "hit", "2nd hit")
 	check_eq(r1.get("needed"), 3, "stone needs 3 hits with a stone pickaxe")
-	var before := auth.drop_count()
 	var r3 := auth.request_hit(1, p, Vector3.UP)
 	check_eq(r3.get("state"), "dug", "3rd hit digs")
 	check(auth.drop_count() > before, "digging stone drops something")
@@ -134,6 +134,7 @@ func test_needs_pickaxe_selected() -> void:
 	inv.slots[inv.best_of_kind("pickaxe")] = {}
 	check(auth.request_hit(1, p, Vector3.UP).get("state") != "no_tool", "no pickaxe at all: bare hands still dig (F89)")
 	auth.get_player(1).inventory.slots[3] = {id = "sword_stone", count = 1}
+	auth.get_player(1).inventory.set_worn(3, true)  # (F826: a sword not put on does nothing, so the hand is empty)
 	check_eq(auth.request_hit(1, p, Vector3.UP).get("state"), "no_tool", "but a sword in your hand doesn't dig")
 	_teardown()
 

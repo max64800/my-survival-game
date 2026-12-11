@@ -269,7 +269,8 @@ func test_stunned_he_falls_like_the_player_then_gets_up() -> void:
 
 
 ## Dungeons 10 and 11: a few guards in the big rooms and halls (owner, Nov 30), every one in a room, standing
-## clear of stairs and doorways (so none blocks the way: placement rule).
+## clear of stairs and doorways (so none blocks the way: placement rule). F1305 (Dec 10): the guards there became
+## Chain Wardens and Forge Golems; they keep the same rule.
 func test_guards_stand_in_dungeons_10_and_11_off_the_ways() -> void:
 	for id in ["emberdeep", "hammerfall"]:
 		var plan := DungeonBuild.load_plan(id)
@@ -277,7 +278,7 @@ func test_guards_stand_in_dungeons_10_and_11_off_the_ways() -> void:
 		var kinds := {}
 		var count := 0
 		for c in plan.creatures:
-			if not String(c.kind).begins_with("kings_guard"):
+			if not String(c.kind) in ["chain_warden", "forge_golem"]:
 				continue
 			count += 1
 			kinds[c.kind] = true
@@ -286,8 +287,8 @@ func test_guards_stand_in_dungeons_10_and_11_off_the_ways() -> void:
 				if absf(float(p.pos[1]) - float(c.pos[1])) < 3.0:
 					near = minf(near, Vector2(p.pos[0], p.pos[2]).distance_to(Vector2(c.pos[0], c.pos[2])))
 			check(near > 3.0, "%s's %s at %s stands clear of stairs and doorways (%.1f m)" % [id, c.kind, c.pos, near])
-		check(count >= 4 and count <= 8, "%s has a few King's Guards (%d)" % [id, count])
-		check(kinds.size() >= 3, "%s mixes the guards (%d kinds)" % [id, kinds.size()])
+		check(count >= 3 and count <= 8, "%s has a few guards (%d)" % [id, count])
+		check(kinds.size() >= 2, "%s mixes the guards (%d kinds)" % [id, kinds.size()])
 
 
 ## F1102 (owner, Dec 2: "the game freezes for a couple of seconds every time you go into another room"): a second

@@ -419,15 +419,17 @@ static var last_rebuild_box := -1  ## the Rebuilding Chest's box id (tests and t
 func _add_rebuild_chest(basis: Basis) -> void:
 	var rad := float(plan.get("radius", 4.2))
 	var pick := Vector3.INF
+	var sdf := func(q: Vector3) -> float:  # the real (dug) rock where it's loaded, else the planned cave (F1321)
+		return auth.world.sdf_at(q) if auth.world.is_ready_at(q, 1.0) else auth.world.maker.sdf_at(q)
 	for o: Vector2 in _chest_spots(rad):
 		var p: Vector3 = origin + basis * Vector3(o.x, ground_y, o.y)
 		var y := p.y + 2.5  # the real (dug) rock: the planned cave is solid where a ruin was dug into rock
-		while y > p.y - 2.5 and auth.world.sdf_at(Vector3(p.x, y, p.z)) > 0.0:
+		while y > p.y - 2.5 and sdf.call(Vector3(p.x, y, p.z)) > 0.0:
 			y -= 0.25
 		p.y = y + 0.25
 		if absf(p.y - origin.y - ground_y) > 1.5:
 			continue  # a drop or a ledge: not by the door
-		if auth.world.sdf_at(p + Vector3.UP * 0.6) > 0.45 and auth.world.sdf_at(p + Vector3.UP * 1.4) > 0.45:
+		if sdf.call(p + Vector3.UP * 0.6) > 0.45 and sdf.call(p + Vector3.UP * 1.4) > 0.45:
 			pick = p
 			break
 	if pick == Vector3.INF:  # (never seen: fall back to the middle of the path, which is always carved)
@@ -435,7 +437,7 @@ func _add_rebuild_chest(basis: Basis) -> void:
 		var f := auth.world.maker.find_floor(pick.x, pick.z, pick.y + 2.5).y
 		if absf(f - origin.y - ground_y) <= 1.5:
 			pick.y = f  # (else the cave's first floor there was dug away: its own ground, F895)
-	while auth.world.sdf_at(pick + Vector3.DOWN * 0.15) > 0.0 and pick.y > origin.y + ground_y - 1.5:
+	while sdf.call(pick + Vector3.DOWN * 0.15) > 0.0 and pick.y > origin.y + ground_y - 1.5:
 		pick.y -= 0.1  # (the cave's first floor may have been dug away under it: down onto what's there now, F895)
 	var to_path := (origin + basis * Vector3(0.0, 0.0, _path_z(rad) - 1.2)) - pick
 	var box_id: int = auth.storage.create_box("rebuild", pick, atan2(-to_path.x, -to_path.z))  # (its front, box -Z, toward the path)

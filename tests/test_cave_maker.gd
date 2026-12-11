@@ -72,6 +72,8 @@ func test_outside_box_is_border_rock() -> void:
 			Vector3i(int(CaveMaker.BIOMES[1].cx), -20, h + 5), Vector3i(0, -20, hm + 5), Vector3i(-hm - 5, -20, 0)]:
 		check(c.sdf_at(Vector3(p)) < 0.0, "%s should be solid" % p)
 		check_eq(c.material_at(p), Mat.EDGE, "%s is the world's edge" % p)
+	if not CaveMaker.has_zone2(CaveMaker.layout):
+		return  # (F1152: zone 1 only from layout 27, so no slab or gates)
 	# The slab between Mossy and Fungal is border rock, except the gate stubs.
 	var gz: float = c.gates[0].pos.z
 	var z := gz + 60.0 if absf(c.gates[1].pos.z - (gz + 60.0)) > 20.0 else gz - 60.0
@@ -83,6 +85,8 @@ func test_outside_box_is_border_rock() -> void:
 
 
 func test_two_biomes_joined_by_gates() -> void:
+	if not CaveMaker.has_zone2(CaveMaker.layout):
+		return  # (F1152: zone 1 only from layout 27: no Jungle, no gates)
 	var c := CaveMaker.new(7)
 	check_eq(c.gates.size(), 2, "two gates")
 	var fungal := c.rooms.filter(func(r): return r.biome == "fungal")

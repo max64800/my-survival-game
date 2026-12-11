@@ -344,7 +344,7 @@ func test_the_tomb_is_dark() -> void:
 	check_eq(String(d.map.get("mood", "")), "tomb", "the tomb mood")
 	check(float(Ambience.MOODS.tomb.ambient_energy) < float(Ambience.MOODS.mossy.ambient_energy) * 0.5, "much less soft light")
 	for map in DungeonMap.MAPS:
-		if not map.id in ["hald", "barrows", "brassgate", "shieldbearers", "orrin"]:  # (dark tombs too: the Quiet Barrows F906, Brassgate F975, the Shieldbearers F977, Orrin F980)
+		if not map.id in ["hald", "barrows", "brassgate", "shieldbearers", "orrin", "emberdeep", "hammerfall", "cinderhold"]:  # (dark too: the Quiet Barrows F906, Brassgate F975, the Shieldbearers F977, Orrin F980, the three forges)
 			check(not map.has("mood") and not map.has("torch_energy"), "%s keeps its light" % map.id)
 
 
@@ -625,6 +625,8 @@ func test_hald_comes_round_his_tomb_to_you() -> void:
 		var model := String(p.model)
 		if not (model.contains("th_hald_tomb") or model.contains("th_brazier_grand") or model.contains("th_brow_helm")):
 			continue
+		if not p.has("foot"):
+			continue  # (F1314's entrance braziers stand outside the tomb room)
 		var foot: Array = p.foot
 		var turned := absf(fmod(float(p.yaw), 180.0)) > 45.0
 		var size := Vector3(foot[1], 1.4, foot[0]) if turned else Vector3(foot[0], 1.4, foot[1])
