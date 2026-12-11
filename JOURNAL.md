@@ -24725,3 +24725,49 @@ door, hall room, sealed stairs; next one: the hall's own showpiece models with p
 - Claimed F1131 in the same second the weapons chat committed, so the first commit failed ("cannot lock HEAD"). Retried after it.
 - The first edit of `king_freed` dropped the line that sends the key to friends in co-op, then the fix doubled it.
   Caught it by reading the function back, and removed the duplicate.
+
+
+## Dec 11 (night), F1319: the Iron King really drops the King's Key
+
+**What we did**
+- When the Iron King dies, the King's Key now falls to the floor where he stood. It is the door's own key model, lying
+  flat, with a warm gold light so you can spot it. Before, the group got the key "invisibly" (just a flag).
+- Anyone can pick it up (it's a normal item: "The King's Key"). Whoever carries it and touches the Kingdom Door opens
+  it for everyone; the key stays in the door.
+- Only one key per world. Things lying on the floor never vanish in this game, so the key can't be lost by leaving it.
+- Old worlds that already got the invisible key still open the door the old way.
+- If you touch the door without the key after the king fell, it says "Bring the King's Key: the Iron King dropped it."
+- Test `test_the_key_opens_the_door` now checks: one key on the floor, only one ever, a key on the floor doesn't open
+  the door, carrying it does, and the key is used up.
+
+**Mistakes and hurdles**
+- The test first said "PlayerState not found": that class name can't be used in tests here, so it's a plain `var`.
+- The test world had no place for dropped things (`drops_root`), so the key drop crashed. The test now makes one.
+
+**Left / risks**
+- If a dwarf dies while carrying the key, it goes wherever their bag goes when they die (same as any item).
+
+
+## Dec 11: F736 studded armour gets its own shapes (rounds 3-4)
+
+**What we did**
+- Round 3 (owner picked picture A shapes): two leather straps crossed over the chest with a copper buckle where they
+  cross, a shorter breastplate so the belt shows, a big square copper belt buckle, the helmet face open below the brow
+  band (no eye plate, no nose guard), and leather leggings (his trousers, shorts and bare thighs copied 5 mm out).
+- Owner: "still looks very much like copper armor". He picked all four fixes: dark leather edges instead of copper
+  ones (copper only on shoulders, helmet bands, buckles, knees, toes, rivets), one row of long leather flaps instead
+  of 3 rows of tablets, padded cloth sleeves (quilted undercoat + a quilted forearm sleeve, 2 leather straps, no
+  forearm bands or elbow cop), lighter leather.
+- All changes are gated to metal=studded; the copper, bronze and iron sets build as before.
+
+**Mistakes and hurdles**
+- First leggings only copied his trousers: the bare thigh skin between his legs is part of body_torso, so skin still
+  showed. Fixed by also copying the torso faces below the skirt.
+- The forearms are bare skin too (the shirt stops at the elbow), so the sleeve needed its own forearm piece.
+- First "lighter tan" leather came out the same orange as the copper, so everything blended. Fixed by mixing toward
+  a grey-brown tint before lightening.
+- The chest straps were too dark to see at first, so they got their own lighter leather; the big beard still hides most of them.
+- Other chats' Godot test runs were open, so I waited before each game photo (one Godot at a time); the studded test
+  passed in round 3, and in round 4 another chat's Godot was running, so it waits for the next chat.
+
+**Left (on the F736 line):** warmer tan sleeves, straps hidden by the beard, thigh lames looking like loops between his legs.
