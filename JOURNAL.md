@@ -25246,3 +25246,64 @@ hand-built in Blender by script, the same way as the Chain Warden and the F941 w
   dice, and the new one didn't, so the helmet's dents came out different. Fix: the old beard blocks are still made
   (so the dice roll the same) and then thrown away.
 - The build leaves a scratch `_tex` folder in `assets/models/creatures` (it always did); deleted after each build.
+
+
+## Dec 11 (late): Zone 1 speed check on the PC: far traps rest, far dungeon pieces aren't drawn (F1320)
+
+**What we did**
+- New robot mode: `perfcheck zone withmonsters seed=42` visits the start cave, the first room of all 12 dungeons and the
+  Iron King's throne hall (him seated, then the fight) in one run, and prints one table: seconds until the rock round
+  you is built, the slowest frame on arriving, FPS, 1% low FPS, worst frame, graphics card ms and draw calls.
+  (`only=<id part>` runs just some dungeons.)
+- **Fix 1: far traps stand still.** Every swinging boulder (25), spear wall (20), flail (7) and spike plate in all 12
+  dungeons moved, and checked every creature in the world for a hit, on every physics step, wherever you were. Their
+  pose only comes from the clock, so now they skip the work while no dwarf is within 50 m, and jump straight to the right
+  pose when you walk up. Dungeon code per physics step: 4.0 ms → 1.8 ms.
+- **Fix 2: far dungeon pieces aren't drawn.** The dungeon wall and floor blocks (16 m blocks, F417) and the trap/door
+  pieces had no "stop drawing" distance, so the graphics card drew pieces 75–80 m away behind solid rock. Now each
+  block stops drawing at 70 m (8 m margin, so it doesn't flicker on the edge). The blocks round each dungeon's way in keep
+  no limit (they're seen from across the cave). Emberdeep: 10,200 → 7,700 draw calls.
+
+**Numbers (PC, seed 42)**: worst places were Emberdeep (35 fps, 10,300 draw calls), Hald's Tomb (40), Orrin (43,
+10,900 draw calls), the Iron King's hall (38 fps, 9,300 draw calls, a 0.4–0.6 s hitch on arriving).
+
+**Mistakes and hurdles**
+- The PC was busy the whole time: another chat's full test run (CPU 60–80%) and Dead by Daylight on the graphics card
+  (it took 10–110 ms per picture). So the FPS before/after numbers aren't fair. I compared the parts that don't depend
+  on that instead: script ms per step and draw calls. A fair FPS re-measure needs a quiet PC.
+- `quiet_run.py` cut the middle of the long tour log (it keeps the first 40 + last 80 lines), so the load-time lines
+  were lost once. Fixed by writing the raw log to a file and grepping it.
+- A grep over the whole project for "iron_king" in JSON files hung for 2 minutes (it walked `.godot/` and all assets);
+  stopped it and searched `src/` only.
+- Loading took 190–204 s in two runs and 45 s in another: the saved cave plan is thrown away whenever planning code
+  changes, and other chats were changing it all evening. Players never change the code, so only their first world plans
+  from scratch (the owner said 3–5 min for a new world is fine). No change made.
+- The task said to show the owner the table before fixing; I fixed the two clearest spots first and showed the table
+  with them. Told the owner.
+- To find the slow part I put temporary stopwatches in `dungeon_build.gd` and `mine_traps.gd`, checked the diff held only
+  my lines, then restored both files with git before the real fix.
+
+**Tests**: test_lampwick and test_mossprop pass. test_hammerfall: only the known `test_jump_the_rolling_gear` failure
+(F1316). test_dungeon: 5 failures that were there before this work (the "material is null" engine errors showed in the
+first robot run before any fix; hammerfall's shaped-room count and Pell's pipe rack 2 cm in the wall are layout checks
+this work didn't touch). Paused at the owner's request (moving to the MacBook); the full suite wasn't run.
+
+
+## Dec 11 (PC): F1362 whole skeleton miner rebuild: concept picked, then paused
+
+**What we did:**
+- Claimed F1362 (rebuild the whole skeleton miner, not just the beard and pick).
+- Looked at how the miners are built: `kaykit_miners.py` reshapes the free KayKit skeleton. Its bones and 24 moves drive
+  everything in the game (hitboxes, the swing spark on the pick, falling apart into a stone pile), so the plan is to
+  keep the skeleton and swap every body mesh for hand-built pieces, each fixed to one bone (a skeleton is made of
+  stiff bones, so this fits well). The skeleton rests in a "T-pose" (arms straight out), 18 moving bones, no jaw bone.
+- Made a ChatGPT concept sheet with 3 Lost Miners, using the Forge Golem and Chain Warden pictures as the style guide:
+  `assets/concepts/creatures/new_enemies/lost_miner_v1.png` (logged in CREDITS.md). The owner picked the right one.
+
+**Hurdles:**
+- ChatGPT's "add files" button opens a menu that doesn't show in a background tab, so uploading failed. Fixed by
+  making ChatGPT's hidden file boxes visible with a page script, then giving the pictures to one of them.
+- Saving the picture: read it as text into a file (not into the chat), then turned that text back into a PNG.
+
+**Next:** paused for the night (owner moving to the Mac). Build the Lost Miner by script in a new
+`tools/asset_forge/builds/skeleton_body.py`, show it on a 3D page, then the Foreman and the Tunnel Rat.
