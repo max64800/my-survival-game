@@ -372,7 +372,10 @@ func test_spawner_fills_nearby_caves() -> void:
 		var r: Dictionary = world.maker.rooms[0]
 		if m.global_position.distance_to(r.center) < maxf(r.radii.x, r.radii.z):
 			# Owner, Nov 19 (replaces F154): the first cave has gentle snails and a roost of sleeping plain bats.
-			check(m.kind in ["rock_snail", "cave_bat"], "only snails and bats in the first cave: %s" % m.kind)
+			# F1156 (owner, Dec 5): plus the small first-fight spider just inside the tunnel out of it.
+			var start_spider := m.kind == "cave_spider" and m.pack_id == -1 \
+					and m.home.distance_to(MonsterManager.start_spider_spot(world.maker)) < 1.5
+			check(m.kind in ["rock_snail", "cave_bat"] or start_spider, "only snails and bats in the first cave: %s" % m.kind)
 			if m.kind == "cave_bat":
 				bats += 1
 				check(m.state == Monster.State.SLEEP and m.variant == "", "first-cave bats are plain and asleep")
@@ -761,16 +764,47 @@ func _settled_clear(body: RigidBody3D) -> bool:
 	return not bad.is_empty() and bad.values().all(func(v: int) -> bool: return v <= 2)
 
 
+## A spot of flat floor near `near` (F1360: since the world changed, 4 m from the start is a slope of 25 deg; the bat
+## rolled on its side there and a wing pointed up. This test is about how the wings lie on a floor.)
+func _flat_spot(near: Vector3) -> Vector3:
+	var space := world.get_world_3d().direct_space_state
+	var best := Vector3.INF
+	var best_bump := INF
+	for ring in 6:
+		for k in 8:
+			var a := k * TAU / 8.0
+			var c := near + Vector3(cos(a), 0, sin(a)) * ring * 1.5
+			var lo := INF
+			var hi := -INF
+			for off: Vector3 in [Vector3.ZERO, Vector3(0.6, 0, 0), Vector3(-0.6, 0, 0), Vector3(0, 0, 0.6), Vector3(0, 0, -0.6)]:
+				var from := c + off + Vector3.UP * 3.0
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 8.0, World.TERRAIN_LAYER))
+				if hit.is_empty():
+					hi = INF
+					break
+				lo = minf(lo, float(hit.position.y))
+				hi = maxf(hi, float(hit.position.y))
+			if hi - lo < best_bump:
+				best_bump = hi - lo
+				best = Vector3(c.x, hi, c.z)
+			if ring == 0 and k == 0:
+				break
+		if best_bump < 0.08:
+			break
+	return best
+
+
 ## Owner (Nov 18): a dead bat ragdolls too: it drops out of the air, wings limp and spread, eyes shut.
 func test_bat_ragdoll_falls_out_of_the_air() -> void:
 	await _setup()
-	var m := _spawn("cave_bat", Vector3(4.0, 0, 0))
+	var flat := _flat_spot(player.global_position + Vector3(4.0, 0, 0))
+	var m := _spawn("cave_bat", flat - player.global_position)  # (right over it: moved there just before it dies, it sometimes still died where it was)
 	for i in 5:
 		await tree.physics_frame
 	m.state = Monster.State.CHASE  # (awake, wings open: asleep it hangs with them folded)
 	for i in 3:
 		await tree.process_frame  # (waking, it drops out of its roost first: then put it in the air)
-	m.global_position = world.maker.find_floor(player.global_position.x + 4.0, player.global_position.z, player.global_position.y + 2.0) + Vector3.UP * 1.5
+	m.global_position = flat + Vector3.UP * 1.5
 	# (in flight over the floor: a bat on its own goes off to find a roost)
 	for i in 3:
 		await tree.process_frame
@@ -1154,17 +1188,18 @@ func test_bats_wake_to_light_and_stay_until_you_leave() -> void:
 		if MonsterManager.inside_room(world.maker.rooms[i], player.global_position):
 			room_i = i
 	check(room_i >= 0, "the start spot is inside a cave")
-	var m := _spawn("cave_bat", Vector3(10, 0, 0), false, MonsterManager.BAT_KEY + room_i)
-	var far := _spawn("cave_bat", Vector3(0, 0, 18), false, MonsterManager.BAT_KEY + room_i)
+	var m := _spawn("cave_bat", Vector3(6, 0, 0), false, MonsterManager.BAT_KEY + room_i)  # (F1173: they wake at 8 m now)
+	# (over 20 m from the near one too, or its roost-mate's wake-up call wakes it: alert_pack)
+	var far := _spawn("cave_bat", Vector3(-8, 0, 18), false, MonsterManager.BAT_KEY + room_i)
 	ps.fuel = 0.0
 	for i in 60:
 		await tree.physics_frame
-	check_eq(m.state, Monster.State.SLEEP, "no light: the bat sleeps on at 10 m")
+	check_eq(m.state, Monster.State.SLEEP, "no light: the bat sleeps on at 6 m")
 	ps.fuel = 100.0
 	for i in 60:
 		await tree.physics_frame
-	check(m.state != Monster.State.SLEEP and m.target_peer == 1, "a light 10 m away wakes it (state %d)" % m.state)
-	check_eq(far.state, Monster.State.SLEEP, "F428: a light 18 m away no longer wakes a bat")
+	check(m.state != Monster.State.SLEEP and m.target_peer == 1, "a light 6 m away wakes it (state %d)" % m.state)
+	check_eq(far.state, Monster.State.SLEEP, "F428: a light 20 m away no longer wakes a bat")
 	for i in 900:  # 15 s: longer than the others give up after
 		await tree.physics_frame
 	check(m.state != Monster.State.RETURN, "still after you while you're in its cave (state %d)" % m.state)

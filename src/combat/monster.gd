@@ -1910,11 +1910,20 @@ const DIVE_MIN := 3.0      ## m: it dives from this far away...
 const DIVE_MAX := 11.0     ## ...up to this far
 const TRAIL_LIFE := 0.4    ## s a bit of the trail lasts
 const TRAIL_TINT := Color(0.9, 0.91, 0.95)  ## the streak of air behind a diving bat: the same pale air for every bat (F563)
+## The lowest rock over it: straight up, over the edges of its body and where it will be a moment from now (F1360: one
+## line up its middle missed a lump of a sloping ceiling beside it, and a circling bat scraped the rock).
 func _rock_above() -> float:
-	var from := global_position + Vector3.UP * 0.2
-	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 12.0, World.TERRAIN_LAYER)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	return INF if hit.is_empty() else float(hit.position.y)
+	var space := get_world_3d().direct_space_state
+	var r := ((_body_shape.shape as CapsuleShape3D).radius if _body_shape else 0.4) + 0.1
+	var ahead := velocity * Vector3(1, 0, 1) * 0.35
+	var low := INF
+	for off: Vector3 in [Vector3.ZERO, Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, 0, r), Vector3(0, 0, -r), ahead]:
+		var from := global_position + Vector3.UP * 0.2 + off
+		var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 12.0, World.TERRAIN_LAYER)
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			low = minf(low, float(hit.position.y))
+	return low
 
 
 func _body_height() -> float:

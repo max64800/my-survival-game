@@ -356,7 +356,10 @@ func _spawn_roost(room: Dictionary, i: int, spread := false) -> Array:
 		var away := Vector3(flat.x, 0.0, flat.y).normalized() if flat.length() > 0.5 else Vector3.FORWARD
 		base = room.center + away * minf(room.radii.x, room.radii.z) * 0.55
 	var count: Array = BATS_NEAR_START if flat.length() < NEAR_START else BATS
-	for k in randi_range(count[0], count[1]):
+	var want := randi_range(count[0], count[1])
+	for k in want * 4:  # (F1360: a spot in the rock or by the start is skipped; with one try per bat, the first cave
+		if uids.size() >= want:  # sometimes had no bats at all. It tries other spots until the roost is full.)
+			break
 		var a := randf() * TAU
 		var r := randf_range(1.0, minf(room.radii.x, room.radii.z) * 0.35)  # close together, like a real roost
 		var spot := maker.find_floor(base.x + cos(a) * r, base.z + sin(a) * r, base.y)
