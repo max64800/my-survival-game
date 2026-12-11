@@ -5,7 +5,8 @@
 # docs/design/zone1-dungeons/08-hall-of-the-shieldbearers.md + 2026-11-28-shieldbearers-decisions.md (owner, Nov 28, F977:
 # skeleton soldiers, Sergeant Halfhelm = a shield-bash skeleton, a lived-in barracks: neat stone, mostly whole). Two levels:
 # the barracks at 0 and the drill cellars at CELLAR = -8, joined by two straight stone stairs (each four 2 m steps).
-# Step 1 of the decisions file: rooms, stairs, way out, monsters, the old traps. (New traps and the barracks look: later.)
+# Steps 1-4 of the decisions file: rooms, stairs, way out, monsters, the old traps, the two new traps (the spinning spiked
+# ball on the Shield Bridge, the murder holes over the Muster Door), the lived-in barracks look.
 import json, random, re, sys
 from pathlib import Path
 
@@ -134,12 +135,16 @@ OPEN = {(x, z, 1) for z in range(int(CHASM[2]), int(CHASM[4]), 2) for x in (4, 1
 # the slab sits loose and odd among the others.
 TRAP_RNG = random.Random(812)
 PIT = SP["practice_spikes"]
-FAKE_FLOOR = {(6, 28, 1), (8, 32, 1)} | {(x, z, 2) for x in range(int(PIT[1]), int(PIT[3]), 2)
+# F977 step 3: the spinning spiked ball's post stands in the bridge's middle (FLAIL), so both fake slabs are on its east
+# side (start and end): the west lane is the sound one, where you run in behind the ball.
+FAKE_FLOOR = {(8, 26, 1), (8, 34, 1)} | {(x, z, 2) for x in range(int(PIT[1]), int(PIT[3]), 2)
 	for z in range(int(PIT[2]), int(PIT[4]), 2)}
 # F1221 (owner, Dec 8: "some spikes that come up from the floor too"): the two Barracks Row cells with no spear walls
 # (by the Bunk Room door) are spike floors that pop up again and again (MineTraps "spike_pop", 3 s a round; phase =
 # seconds into it). Half a round apart: while one is up the other is down.
 POP_FLOOR = {(28, 30, 1): 0.0, (30, 30, 1): 1.5}
+# F977 step 3: murder holes in the Muster Door's ceiling (arrows rain on whoever stops under them; MineTraps "murder").
+MURDER = {(44, 52, 1), (46, 52, 1)}
 holes = set()   # the cells whose ceiling fell in
 for key, g in cells.items():
 	if key in NO_PIECES:
@@ -162,6 +167,12 @@ for key, g in cells.items():
 	else:
 		piece("floor", cx, fy, cz, 0)
 	if g in NATURAL or g == "entry":
+		continue
+	if key in MURDER:   # (the holes' slab is the ceiling there; old arrows on the floor under it: the clue)
+		prop("dungeon/trap_murder_holes.glb", cx, fy + float(height(g)), cz, 0.0, role="trap",
+			label="Murder holes (don't stop under them)" if key == (44, 52, 1) else "")
+		prop("dungeon/murder_hole_arrows.glb", cx, fy + 0.25, cz, 90.0 * (x // 2 % 4), role="decor",
+			label="Old arrows on the floor (look up)" if key == (44, 52, 1) else "")
 		continue
 	if rng.random() < NO_CEILING and g not in DARK:
 		holes.add(key)
@@ -386,6 +397,14 @@ for x in range(int(CHASM[1]), int(CHASM[3]), 2):
 			label="The chasm (falling in kills)" if (x, z) == (4, 26) else "")
 for x, z, yaw in [(5.0, 37.0, 150.0), (11.0, 37.0, 210.0), (8.0, 37.2, 180.0)]:
 	creature("tunnel_rat", x, z, yaw)
+# F977 step 3: the spinning spiked ball (the forge flail, MineTraps "flail") on a post in the bridge's middle: its ball
+# sweeps a 2.6 m ring at chest height and throws you off the bridge. Run in behind it to the post's side (the ball
+# passes outside you there; the post's spiked collars prick if you hug it), then out behind it again. Or shoot its chain.
+# The clue: the pale scrape circle it wore into the slabs.
+FLAIL = (8.0, 31.0)
+prop("dungeon/trap_spiked_flail.glb", FLAIL[0], F, FLAIL[1], 0.0, role="trap",
+	label="Spinning spiked ball (run in behind it, or shoot the chain)")
+prop("dungeon/flail_scrape_ring.glb", FLAIL[0], F, FLAIL[1], 0.0, role="decor", label="Scrape circle on the slabs")
 # 19 Banner Hall and 10 the Armoury Door hall: a few more.
 for x, z, yaw in [(7.2, 42.0, 160.0), (8.8, 46.4, 200.0), (16.0, 17.0, 90.0), (20.4, 20.4, 230.0)]:
 	creature("tunnel_rat", x, z, yaw)
@@ -437,9 +456,53 @@ def _d(n):
 	return "decor/%s.glb" % n
 
 
-DECOR = []
+# F977 step 4 (owner: "lived-in barracks"): the Shieldbearers' own set (builds/decor_nov21_hs.py, made Nov 21 for this
+# dungeon) plus bunks, dummies and banners: wall pieces backed against a wall, floor pieces in open floor.
+_m = decor.mid
+DECOR = [
+	# 1 Muster Gate (x 42-50, z 54-62): the duty roster by the way in.
+	("hs_duty_roster", "muster_gate", W(_d("hs_duty_roster"), "e", 50, 57.0)),
+	# 2 Parade Ground (x 40-52, z 40-52): the order's banner and the squad pennants on the west wall.
+	("hs_order_banner", "parade_ground", W(_d("hs_order_banner"), "w", 40, 45.0)),
+	("hs_squad_pennants", "parade_ground", W(_d("hs_squad_pennants"), "w", 40, 49.0)),
+	("hs_war_horn_stand", "parade_ground", W(_d("hs_war_horn_stand"), "n", 40, 50.5)),
+	# 3 Sentry Walk (x 54-58, z 40-52): bucklers on a rail.
+	("hs_buckler_rail", "sentry_walk", W(_d("hs_buckler_rail"), "e", 58, 43.0)),
+	# 4 Mess Hall (x 40-52, z 26-38): the order's crest over the tables.
+	("hs_order_crest", "mess_hall", W(_d("hs_order_crest"), "n", 26, 46.0)),
+	# 7 Bunk Rooms (x 26-34, z 36-44): guard bunks on the east and south walls (rats and torches take the rest), a helmet shelf.
+	("hs_guard_bunk", "bunk_rooms", W(_d("hs_guard_bunk"), "e", 34, 40.6)),
+	("hs_guard_bunk", "bunk_rooms", W(_d("hs_guard_bunk"), "s", 44, 30.0)),
+	("hs_helm_shelf", "bunk_rooms", W(_d("hs_helm_shelf"), "n", 36, 33.0)),
+	# 9 Training Yard (x 24-36, z 14-26): the shield pells and a dummy, the practice weapons, a spear rack.
+	("hs_shield_pell", "training_yard", _m(_d("hs_shield_pell"), 35.0, 24.5, 30.0)),
+	("furn_dummy", "training_yard", _m(_d("furn_dummy"), 25.6, 24.4, 160.0)),
+	("hs_practice_trough", "training_yard", W(_d("hs_practice_trough"), "n", 14, 30.0)),
+	("hs_spear_rack", "training_yard", W(_d("hs_spear_rack"), "e", 36, 22.0)),
+	# 10 the Armoury Door hall (x 14-22, z 14-22): the strap rack.
+	("hs_strap_rack", "armoury_door", W(_d("hs_strap_rack"), "s", 22, 16.0)),
+	# 17 Armoury (x 4-12, z 14-22): the shield wall, an axe rack, the tower shields.
+	("hs_shield_wall", "armoury", W(_d("hs_shield_wall"), "n", 14, 8.0)),
+	("hs_axe_rack", "armoury", W(_d("hs_axe_rack"), "w", 4, 15.6)),
+	("hs_boss_shelf", "armoury", W(_d("hs_boss_shelf"), "e", 12, 21.0)),
+	# 19 Banner Hall (x 6-10, z 38-50): banners down both walls.
+	("hs_order_banner", "banner_hall", W(_d("hs_order_banner"), "w", 6, 40.6)),
+	("furn_banner_tall_1", "banner_hall", W(_d("furn_banner_tall_1"), "e", 10, 44.0)),
+	("hs_order_banner", "banner_hall", W(_d("hs_order_banner"), "e", 10, 40.6)),
+	("furn_banner_tall_2", "banner_hall", W(_d("furn_banner_tall_2"), "w", 6, 46.0)),
+	# 20 Captain's Hall (x 2-14, z 52-66): the captain's chair at the back, the shield wall, the roll of honour.
+	("hs_captains_chair", "captains_hall", W(_d("hs_captains_chair"), "s", 66, 8.0)),
+	("hs_shield_wall", "captains_hall", W(_d("hs_shield_wall"), "w", 2, 58.0)),
+	("hs_roll_of_honour", "captains_hall", W(_d("hs_roll_of_honour"), "e", 14, 54.6)),
+	# 21 Captain's Armoury (x 16-24, z 56-64): the captain's own armour stand.
+	("hs_shieldbearer_stand", "captains_armoury", W(_d("hs_shieldbearer_stand"), "s", 64, 17.6)),
+	# 12 Drill Cellar (x 46-54, z 10-18): a spear rack. 14 Sergeant's Quarters (x 32-40, z 0-8): the repair bench.
+	("hs_spear_rack", "drill_cellar", W(_d("hs_spear_rack"), "e", 54, 15.0)),
+	("hs_repair_bench", "sergeants_quarters", W(_d("hs_repair_bench"), "s", 8, 36.0)),
+]
 _plvl = lambda p: 1 if p["pos"][1] > -3.0 else 2
-_flatj = {"dungeon/wall_cracked_stone.glb", "dungeon/floor_loose_flagstone.glb", "dungeon/floor_broken_flagstone.glb"}
+_flatj = {"dungeon/flail_scrape_ring.glb", "dungeon/murder_hole_arrows.glb", "dungeon/trap_murder_holes.glb",
+	"dungeon/wall_cracked_stone.glb", "dungeon/floor_loose_flagstone.glb", "dungeon/floor_broken_flagstone.glb"}
 _dxz = lambda p: (p["pos"][0], p["pos"][2])
 _cells_l = {l: {(k[0], k[1]): v for k, v in cells.items() if k[2] == l and k not in NO_PIECES} for l in (1, 2)}
 _spaces_l = {l: [s for s in SPACES if s[0] not in NOT_ROOMS and level(s[0]) == l] for l in (1, 2)}

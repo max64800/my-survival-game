@@ -874,13 +874,109 @@ def gear_roller():
 			rivet((sx * (t * 1.5 + 0.004), math.cos(a) * 0.075, math.sin(a) * 0.075), r=0.012)
 
 
+# ================================================================ the Shieldbearers' traps (F977 step 3, Dec 11)
+#   flail_scrape_ring   pale scrape arcs the flail's ball wore into the Shield Bridge slabs: a ring FLAIL_R round the
+#                       post (origin), only where the 4 m bridge is (|x| < 1.85). Flat, 1 cm over the floor top.
+#   trap_murder_holes   a Stonehold ceiling slab (the floor piece's 2 x 2 x 0.25 m box, origin bottom centre = the
+#                       ceiling face) with four square arrow holes, a dark sleeve going up from each into the rock.
+#                       Parts: "slab" and "volley" (three arrows in each hole, heads down, 6 cm inside: MineTraps drops it)
+#   murder_hole_arrows  old arrows lying on the floor under it, some snapped (walked over)
+def _arrow(tail, d, L, m_shaft, head=True, feathers=True):
+	"""An arrow from `tail` along unit `d` (game coords), L m long: shaft, iron head, three-sided fletching."""
+	tail, d = Vector(tail), Vector(d).normalized()
+	q = Vector((0, 0, 1)).rotation_difference(Vector(K.G(d)).normalized())
+	parts = [kit.cylinder(0.011, L, K.G(tail + d * (L / 2)), m_shaft, verts=6, bevel=0.0)]
+	if head:
+		parts.append(kit.cone(0.028, 0.002, 0.09, K.G(tail + d * (L + 0.035)), T("iron", "dark"), verts=4, bevel=0.0))
+	if feathers:
+		parts.append(kit.cone(0.032, 0.013, 0.11, K.G(tail + d * 0.075), T("wood", "a"), verts=3, bevel=0.0))
+	for o in parts:
+		o.rotation_mode = "QUATERNION"
+		o.rotation_quaternion = q
+
+
+def flail_scrape_ring():
+	pale = T("stone", "a")
+	for c in (90.0, 270.0):   # the two arcs across the bridge (north and south of the post)
+		half = math.degrees(math.asin(1.85 / FLAIL_R))
+		n = 16
+		verts, faces = [], []
+		for i in range(n + 1):
+			a = math.radians(c - half + 2 * half * i / n)
+			w = 0.09 + J(0.02)
+			for rr in (FLAIL_R - w, FLAIL_R + w):
+				verts.append((math.cos(a) * rr, 0.01, math.sin(a) * rr))
+		for i in range(n):
+			k = 2 * i
+			faces.append((k, k + 2, k + 3, k + 1))
+		o = K.mesh(verts, faces, pale)
+		K.fix_normals(o)
+		for k in range(4):   # bright gouges along it (2 mm higher)
+			a = math.radians(c - half * 0.8 + k * half * 0.5 + J(4.0))
+			mid = (math.cos(a) * (FLAIL_R + J(0.04)), 0.013, math.sin(a) * (FLAIL_R + J(0.04)))
+			K.blk(mid, (0.012, 0.004, 0.32), T("iron", "b"), bevel=0.0, ry=-math.degrees(a))
+
+
+MH_HOLES = [(sx * 0.45, sz * 0.45) for sx in (-1, 1) for sz in (-1, 1)]   # (MineTraps: the arrows fall from these)
+MH_HOLE = 0.26
+
+
+def trap_murder_holes():
+	"""Built face up like a floor piece (its flagstones on top), then turned over: the stones face down into the room."""
+	import stonehold_v2 as SV
+	E, h, jh, rd = SV.E, 0.25, 0.13, 0.16
+	x0, x1, z0, z1 = -1 + E, 1 - E, -1 + E, 1 - E
+	SV.floor_rim([(x0, z1), (x1, z1), (x1, z0), (x0, z0)],
+		[(x0 + rd, z1 - rd), (x1 - rd, z1 - rd), (x1 - rd, z0 + rd), (x0 + rd, z0 + rd)], E, E + jh, per_side=3)
+	# the inside, cut round the four holes: rows and columns of rectangles that leave the hole squares open
+	a, b = 0.45 - MH_HOLE / 2, 0.45 + MH_HOLE / 2
+	cuts = [x0 + rd, -b, -a, a, b, x1 - rd]
+	rects = [(cuts[i], cuts[i + 1], cuts[j], cuts[j + 1]) for i in range(5) for j in range(5) if not (i in (1, 3) and j in (1, 3))]
+	before = set(bpy.data.objects)
+	for (p, q, r_, s) in rects:   # the dark stone bed
+		K.blk(((p + q) / 2, E + jh / 2 + 0.003, (r_ + s) / 2), (q - p - 0.004, jh - 0.006, s - r_ - 0.004), kit.tex_mat("greystone", "dark"), bevel=0)
+	fy0, fy1 = E + jh + 0.004, h - E
+	for (p, q, r_, s) in rects:
+		SV.flagstones(p, q, r_, s, fy0, fy1, nx=1, nz=1)
+	for o in set(bpy.data.objects) - before:   # (the flagstones' own mortar beds sit inside them: shimmer)
+		if o.get("role") == "mortar":
+			bpy.data.objects.remove(o)
+	# a sleeve under each hole (into the rock, once turned over): four dark plates, a hair outside the hole
+	for (hx, hz) in MH_HOLES:
+		t, L = 0.03, 0.6
+		for (dx, dz, sx, sz) in ((-1, 0, t, MH_HOLE + 2 * t), (1, 0, t, MH_HOLE + 2 * t), (0, -1, MH_HOLE, t), (0, 1, MH_HOLE, t)):
+			K.blk((hx + dx * (MH_HOLE / 2 + t / 2 + 0.01), E - L / 2 + 0.004, hz + dz * (MH_HOLE / 2 + t / 2 + 0.01)),
+				(sx, L, sz), T("basalt", "dark"), bevel=0.0)
+	slab = meshes()
+	for (hx, hz) in MH_HOLES:   # three arrows in each, against three walls, heads at the hole's mouth (6 cm in), shafts back up the sleeve
+		for k in range(3):
+			a = k * math.pi / 2 + J(0.1)   # (each leans on a sleeve wall: its feathers touch it)
+			tx, tz = hx + math.cos(a) * 0.115, hz + math.sin(a) * 0.115
+			_arrow((tx, h - 0.06 - 0.09 - 0.62, tz), (J(0.03), 1.0, J(0.03)), 0.62, T("wood", "dark"))
+	volley = meshes() - slab
+	for o in [o for o in bpy.data.objects if o.type == "MESH"]:   # turn it over (round x), its stones facing down
+		o.matrix_world = Matrix.Translation((0, 0, h)) @ Matrix.Rotation(math.pi, 4, "X") @ o.matrix_world
+	return {"slab": slab, "volley": volley}
+
+
+def murder_hole_arrows():
+	spots = [(-0.6, -0.3, 20), (0.2, 0.5, 115), (0.7, -0.6, 250), (-0.3, 0.75, 300), (-0.8, 0.4, 170), (0.5, 0.05, 60)]
+	for k, (x, z, yaw) in enumerate(spots):
+		a = math.radians(yaw + J(8.0))
+		d = (math.cos(a), 0.0, math.sin(a))
+		L = 0.62 if k % 3 else 0.3 + J(0.05)   # every third one snapped (the feathered end, no head)
+		tail = (x - d[0] * L / 2, 0.011, z - d[2] * L / 2)
+		_arrow(tail, d, L, T("wood", "dark"), head=bool(k % 3))
+
+
 BUILDS = {"trap_swing_anvil": trap_swing_anvil, "trap_swing_anvil_side": lambda: trap_swing_anvil(1.0),
 	"trap_pendulum_blade": trap_pendulum_blade,
 	"trap_spiked_flail": trap_spiked_flail, "trap_tipping_brazier": trap_tipping_brazier,
 	"trap_plank_drop": trap_plank_drop, "trough_gear_teeth": trough_gear_teeth,
 	"trap_tipping_brazier_low": trap_tipping_brazier_low, "trap_swing_crucible": trap_swing_crucible,
 	"trap_roll_anvil": trap_roll_anvil, "ember_anvil_ruts": ember_anvil_ruts, "molten_pool": molten_pool,
-	"slag_bed": slag_bed, "gear_bolt": gear_bolt, "gear_roller": gear_roller}
+	"slag_bed": slag_bed, "gear_bolt": gear_bolt, "gear_roller": gear_roller,
+	"flail_scrape_ring": flail_scrape_ring, "trap_murder_holes": trap_murder_holes, "murder_hole_arrows": murder_hole_arrows}
 
 if __name__ == "__main__":
 	for name, fn in BUILDS.items():

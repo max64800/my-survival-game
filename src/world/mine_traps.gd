@@ -127,6 +127,14 @@ const SPIKE_DAMAGE := 30.0
 ## F1221: Barracks Row's popping spike floor (spike_pop): one round every SPIKE_POP_CYCLE s.
 const SPIKE_POP_CYCLE := 3.0
 const SPIKE_POP_WARN := 0.6   ## seconds the tips rattle up a little first (the warning: step back!)
+## The Shieldbearers' murder holes (F977 step 3, Dec 11): stand still under them and arrows rain down. The clue: square
+## holes in the ceiling and old arrows on the floor. Keep moving through the Muster Door.
+const MURDER_STILL := 0.6     ## seconds standing still under the holes before they fire
+const MURDER_WAIT := 0.5      ## seconds of rattle (and dust) before the arrows drop: step out!
+const MURDER_FALL := 0.2      ## seconds the arrows take to reach the floor
+const MURDER_DROP := 3.3      ## m they fall (the ceiling face to the floor top)
+const MURDER_REST := 3.0      ## seconds before they can fire again
+const MURDER_DAMAGE := 25.0
 const SPIKE_POP_PEEK := 0.2   ## how far up they rattle (of SPIKE_DEPTH: about 12 cm)
 const SPIKE_POP_UP := 0.1     ## seconds to slam up
 const SPIKE_POP_HOLD := 0.6   ## seconds they stay up
@@ -255,6 +263,7 @@ const SLAG_HALF := 1.8        ## m along its length (and a little more) that it 
 const SLAG_REACH := 0.85      ## m from its middle line that it hits you
 const DECK_EYES := [Vector3(-1.8, 0.29, 3.85), Vector3(1.8, 0.29, 3.85)]     ## and their ends (the deck's front eyes)
 var db: DungeonBuild
+var _murder_still := {}  ## host: "holes id:peer" -> [last feet position, seconds standing still under them]
 var _plate_cooling := {}  ## F618: host: plate/dart id -> unix time when it rearmed
 var _rumble := {}  ## cart/boulder id -> its rolling sound (faded out when it lands)
 var _cart_hit := {}   ## host: "cart id:peer" -> true (a cart hits you once)
@@ -315,6 +324,8 @@ static func kind_of(p: Dictionary) -> String:
 			return "lift" if p.has("travel") else ""
 		"dungeon/lift_winch.glb", "dungeon/lever.glb", "dungeon/lever_iron.glb":
 			return "lift_call" if p.has("calls") else ""  # (the other levers open gates: DungeonBuild)
+		"dungeon/trap_murder_holes.glb":
+			return "murder"
 		"dungeon/trap_dart_plate.glb":
 			return "plate" if p.get("fires", false) else ""  # (Mossgate's plates are only for show)
 		"dungeon/rope_slide.glb":
@@ -324,7 +335,7 @@ static func kind_of(p: Dictionary) -> String:
 
 ## Kinds whose body melee hits do nothing to (the tripwire can be cut; bolts are handled in on_hit).
 const NO_MELEE := ["lamp", "cart", "wedge", "swing", "dart_wall", "chest_spikes", "slide", "flail", "brazier", "drop_bridge",
-	"topple", "press", "drop_deck", "ash_fold", "spike_pop", "slag_roll"]
+	"topple", "press", "drop_deck", "ash_fold", "spike_pop", "slag_roll", "murder"]
 ## Mossprop Workings' rope slide (owner, Nov 21: "a way to get down that rope back to the first level"), in the
 ## model's own metres: where you grab the rope at the top post, and where you let go before the bottom post.
 const SLIDE_GRAB := Vector3(0, 1.85, 0.55)
@@ -439,6 +450,12 @@ func setup(id: int) -> void:
 			th.plate = inst.find_child("plate", true, false)
 		"dart_wall":
 			th.bolt = inst.find_child("bolt", true, false)
+		"murder":
+			th.volley = inst.find_child("volley", true, false)
+			th.fire_t = -100.0
+			th.vol = 0
+			if th.volley:
+				th.volley_rest = (th.volley as Node3D).transform
 		"spears":
 			th.spears = inst.find_child("spears", true, false)
 			if th.spears:
@@ -598,7 +615,7 @@ func show_spent(id: int) -> bool:
 # ================================================================== everyone, every frame
 
 const MOVERS := ["cart", "swing", "flail", "lamp", "spears", "push", "press", "lift", "drop_deck", "ash_fold", "spike_pop",
-	"slag_roll"]  ## the kinds step() moves
+	"slag_roll", "murder"]  ## the kinds step() moves
 var _ids: Array = []
 var _ids_of := -1
 
@@ -630,6 +647,8 @@ func step(delta: float) -> void:
 				_move_spears(id, th, now, auth)
 			"spike_pop":
 				_pop_spikes(id, th, now, auth)
+			"murder":
+				_move_murder(id, th, auth)
 			"push":
 				_move_push(id, th, auth)
 			"press":
@@ -1783,6 +1802,8 @@ func host_check(auth: GameAuthority, pid: int, p: Vector3, step: float) -> void:
 					auth.hurt(pid, JAWS_DAMAGE)
 					auth.tell(pid, "Bear jaws snap shut on your leg!")
 					_ev_hold.rpc(pid, JAWS_HOLD)
+			"murder":
+				_check_murder(id, th, pid, p, step)
 			"plate":
 				var c: Vector3 = (th.xform as Transform3D).origin
 				if Vector2(p.x - c.x, p.z - c.z).length() < PLATE_REACH and absf(p.y - c.y) < 0.5:
@@ -2017,6 +2038,65 @@ func _ev_spears_wake(id: int, at: float) -> void:
 	var th: Dictionary = db.things.get(id, {})
 	if not th.is_empty() and float(th.get("woke", -1.0)) < 0.0:
 		th.woke = at
+
+
+# ------------------------------------------------------------------ the Shieldbearers' murder holes
+
+## Is `p` (feet) on the floor right under the holes' 2 x 2 m slab?
+static func under_murder(th: Dictionary, p: Vector3) -> bool:
+	var q := (th.xform as Transform3D).affine_inverse() * p
+	return absf(q.x) < 1.0 and absf(q.z) < 1.0 and q.y > -4.5 and q.y < -1.5
+
+
+## Host, every 0.1 s: whoever stands still under the holes for MURDER_STILL seconds sets them off.
+func _check_murder(id: int, th: Dictionary, pid: int, p: Vector3, step: float) -> void:
+	var key := "%d:%d" % [id, pid]
+	if not under_murder(th, p):
+		_murder_still.erase(key)
+		return
+	var was: Array = _murder_still.get(key, [p, 0.0])
+	var still := float(was[1]) + step if (was[0] as Vector3).distance_to(p) < 0.6 * step else 0.0  # (slower than 0.6 m/s)
+	_murder_still[key] = [p, still]
+	if still >= MURDER_STILL and _clock - float(th.fire_t) > MURDER_WAIT + MURDER_FALL + MURDER_REST:
+		print("MINE: player %d stood still under the murder holes" % pid)
+		_ev_murder.rpc(id)
+
+
+## Everyone: the holes rattle and drop dust (step out!), then the volley falls.
+@rpc("authority", "call_local", "reliable")
+func _ev_murder(id: int) -> void:
+	var th: Dictionary = db.things.get(id, {})
+	if th.is_empty():
+		return
+	th.fire_t = _clock
+	th.vol = int(th.vol) + 1
+	Sfx.play("clink", th.centre, 2.0, 0.55)
+	Fx.burst(db.get_parent(), th.centre, DungeonBuild.STONE, 12, 1.5, Vector3.DOWN)
+
+
+## Everyone: the arrows drop out of the holes and vanish on the floor; the host hurts whoever is still under them.
+func _move_murder(id: int, th: Dictionary, auth: GameAuthority) -> void:
+	var e := _clock - float(th.fire_t)
+	var vl := th.get("volley") as Node3D
+	if vl:
+		var rest: Transform3D = th.volley_rest
+		var f := clampf((e - MURDER_WAIT) / MURDER_FALL, 0.0, 1.0)
+		vl.transform = Transform3D(rest.basis, rest.origin + Vector3.DOWN * MURDER_DROP * f)
+		vl.visible = e < MURDER_WAIT + MURDER_FALL + 0.6 or e > MURDER_WAIT + MURDER_FALL + MURDER_REST
+	if e < MURDER_WAIT + MURDER_FALL or int(th.get("landed", 0)) == int(th.vol):
+		return
+	th.landed = int(th.vol)
+	var floor_at := (th.xform as Transform3D) * Vector3(0.0, -MURDER_DROP, 0.0)
+	Sfx.play("swing", floor_at, 4.0, 1.5)
+	Fx.burst(db.get_parent(), floor_at, DungeonBuild.WOOD, 10, 2.0)
+	if auth == null or not auth.is_host():
+		return
+	for pid in auth.players:
+		var node: Node3D = auth.players[pid].node
+		if node != null and under_murder(th, node.global_position):
+			print("MINE: player %d hit by the murder holes' arrows" % pid)
+			auth.hurt(pid, MURDER_DAMAGE)
+			auth.tell(pid, "Arrows rain down out of the holes in the ceiling!")
 
 
 ## Everyone: a push wall fires (the host saw someone step in front of it).
