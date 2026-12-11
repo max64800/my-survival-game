@@ -89,7 +89,7 @@ func try_spawn(host: Control) -> Dictionary:
 			var rad := _rng.randf_range(28.0, 75.0)
 			r = {box = Rect2(Vector2.ZERO, Vector2.ONE * rad * 2.34), kind = "seal", size = rad}
 		elif pick < 0.7:
-			var gh := _rng.randf_range(20.0, 30.0)  # (F1344: the small ones read as a blur)
+			var gh := _rng.randf_range(20.0, 30.0)  # (F1352: the small ones read as a blur)
 			var n := _rng.randi_range(3, 6)
 			r = {box = Rect2(0, 0, gh * (0.5 + n * W + (n - 1) * 0.32), gh * 1.62), kind = "word", size = gh, n = n}
 		else:
@@ -288,7 +288,7 @@ func _each_drawn(r: Dictionary, fn: Callable) -> void:
 			at += l
 
 
-## F1344 (owner, Dec 11: "the runes on the menus are quite blurry"): each stroke drawn so far as one line, with the
+## F1352 (owner, Dec 11: "the runes on the menus are quite blurry"): each stroke drawn so far as one line, with the
 ## time each of its points burned: drawn whole, the glow no longer piles up into soft blobs where short pieces overlap.
 func _drawn_lines(r: Dictionary) -> Array:
 	var st := {out = [], pts = PackedVector2Array(), times = PackedFloat32Array()}  # (a lambda can't reassign locals)
@@ -314,7 +314,7 @@ func _draw() -> void:  # scorch marks and smoke (normal blend)
 	for r in _runes:
 		var gone: float = _clock - r.born - r.life - FADE
 		var a := 0.6 * (1.0 - clampf(gone / SCORCH_TAIL, 0.0, 1.0))
-		var w: float = r.width + 2.0  # (a thin dark rim round the glowing line: a sharp edge, F1344)
+		var w: float = r.width + 2.0  # (a thin dark rim round the glowing line: a sharp edge, F1352)
 		for l: Array in _drawn_lines(r):
 			draw_polyline(l[0], Color(0.03, 0.02, 0.015, a), w, true)
 	for q in _smoke:

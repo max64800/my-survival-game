@@ -629,7 +629,7 @@ func nearest_noticer(m: Monster) -> int:
 			# in another room only wakes for you on its own floor, not seen through a deck from the cave below.
 			if room != m.dungeon_room and m.state == Monster.State.SLEEP and absf(p.y - m.global_position.y) > SLEEP_FLOOR_GAP:
 				continue
-			# F1348 (owner, Dec 11, Root Mine: "I went near the last boss's cave and he already spawned, with his big
+			# F1356 (owner, Dec 11, Root Mine: "I went near the last boss's cave and he already spawned, with his big
 			# health bar, before I entered the room"): a sleeping boss wakes only once you're through the door, in its room.
 			if room != m.dungeon_room and m.state == Monster.State.SLEEP and m.data.get("boss", false):
 				continue

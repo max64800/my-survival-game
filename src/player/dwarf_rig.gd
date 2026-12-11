@@ -266,7 +266,7 @@ var _great_started := -1.0  ## _upper_start of that swing
 var _stance_clock := 0.0  ## s into the stance's slow loop
 var great_move := ""  ## the great swing playing now ("" = none)
 var great_t := 0.0  ## how far into it (0..1)
-var quick_great := true  ## F1345: the quick great-axe spin (DwarfGreatSwing.QUICK); the Iron King turns it off
+var quick_great := true  ## F1353: the quick great-axe spin (DwarfGreatSwing.QUICK); the Iron King turns it off
 var _great_clock := 0.0  ## s into that swing
 ## The sword's and the mace's swings now (DwarfOneSwing, F389 chat 12): the pose and how much of it he takes (0..1;
 ## eases in at the start of a swing, out after it).

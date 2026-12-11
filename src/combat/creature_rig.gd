@@ -46,7 +46,7 @@ const TRAIL_BOSS := Color(1.0, 0.5, 0.38, 0.6)  ## the shield-only swings (the s
 var skel: Skeleton3D
 var shield: ShieldArm    ## the Prop Warden's raised shield arm (F548), or null
 var _guard_swing := true  ## the swing playing now keeps the shield up (not his two-handed moves)
-var shield_always := false  ## F1349: the shield stays up in front through every swing, two-handed ones too
+var shield_always := false  ## F1357: the shield stays up in front through every swing, two-handed ones too
 const SHIELD_FADE := 6.0  ## how fast the shield comes up / goes down (whole way in 1/6 s)
 var shield_rest := 0.0  ## the Vault Captain (F975): seconds his shield hangs down after each swing (0 = never)
 var _lowered := 0.0  ## seconds left with the shield down

@@ -467,7 +467,7 @@ func _attack(heavy: bool) -> void:
 	var riposte := clock < _riposte_until
 	dwarf.model.attack(speed, heavy, step)  # (the combo's hits look different: DwarfRig.ATTACKS)
 	var airborne := not dwarf.is_on_floor()  # Jumping ★75: hits in the air
-	var hit_share := DwarfGreatSwing.hit_share("Spin") if heavy and weapon() == "axe_2h" else 0.4  # (F1345: the quick spin)
+	var hit_share := DwarfGreatSwing.hit_share("Spin") if heavy and weapon() == "axe_2h" else 0.4  # (F1353: the quick spin)
 	dwarf.get_tree().create_timer(speed * hit_share).timeout.connect(func(): _impact(heavy, step, riposte, airborne))
 	dwarf.face_camera()
 	# F790 soft lock-on: lean the swing toward the best enemy in front. The dwarf's body turns there over the next

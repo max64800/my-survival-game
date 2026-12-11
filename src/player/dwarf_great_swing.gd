@@ -104,7 +104,7 @@ static func swing(move: String, t: float) -> Dictionary:
 	return clip_pose(move, clip_time(move, t))
 
 
-## F1345 (owner, Dec 11, Root Mine: "I click and then he only starts spinning with a good 1 second delay"): the
+## F1353 (owner, Dec 11, Root Mine: "I click and then he only starts spinning with a good 1 second delay"): the
 ## dwarf's own great-axe spin skips the clip's slow lean-back (its first `skip` s) and moves from the first frame,
 ## at an even speed into the blow, which lands at `hit_at` of the swing (not HIT_AT). The Iron King keeps the full
 ## slow wind-up: his is a warning you need to see (DwarfRig.quick_great = false).
