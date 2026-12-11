@@ -25088,3 +25088,84 @@ circles touch the health bar, and at the end of the Lamp Tunnel, after the boss,
   feedback list. Lesson: check the F-numbers on origin/main right before writing them into code, not only at the start.
 - test_monsters had 4 failing checks (Halfhelm's bash reach, spiders in the first cave, statue hits, bat waking).
   None touch my changes; they come from the stale folder plus other chats' unsaved edits.
+
+
+## Dec 8 — F1229: many broken-wall versions
+
+**What we did**
+- The owner saw the same broken wall over and over in Orrin's Watch (top-left bricks missing, every time). There was only one worn wall and one collapsed wall per material.
+- New build script `tools/asset_forge/builds/ruin_wall_versions.py`. It builds the whole approved wall, takes away every brick or stone above a "broken top" line, knocks a few out lower down, then cuts the inner mortar sheet again to follow what's left.
+- Each version is just a different broken-top line, plus a few holes.
+- The owner reviewed it in rounds:
+  - Brick batch: "More broken".
+  - Brick + stone: "more options pls another 3".
+  - Then OK'd all 8 worn versions and the 5 collapsed ones.
+- In all that makes 9 worn and 6 collapsed looks per material (the old one counts as version 0): 26 new models, and all of them pass the model checks.
+- In the game, `Pieces.look_at(piece, pos)` picks a version, and in ruins a left-right mirror, from the wall's spot alone. Co-op, reloads and saves all see the same wall there. Piece ids didn't change, so saves, blueprints and ruin repairs still work.
+  - Ruins load every version ahead of time (ruin_tower warm-up).
+  - Dungeons use the version too (DungeonBuild.placements), but no mirror, because their batched drawing can't flip a model safely.
+- Each version and its mirror collides as its own broken top, so you can still jump through the gaps. Tests: `test_broken_walls_collide_as_their_broken_top` covers all of them; the new `test_broken_walls_differ_along_a_wall` checks that the looks vary along a wall.
+
+**Mistakes and hurdles**
+- `blender` isn't on the PC's PATH; I had to use the full exe path. `K.E` didn't exist (it's `HB.E`).
+- **The carved band floated over broken parts.** Blender hadn't updated the positions of the parts it had just made, so my "where is this part" check read old positions. Fix: `bpy.context.view_layer.update()` before measuring.
+- **Holes knocked out top-row bricks**, because "not broken" counted as a top 9 m up. Capped at the wall's real height.
+- **Stone holes made big black patches.** Fewer and smaller holes for stone.
+- **A hole next to a break left thin stone pillars standing alone.** Holes now keep clear of any break within 35 cm.
+- **A dark "hole back" plate floated in brick v4.** A tall corner column counted as "a brick still above the gap". Now a gap only gets a dark back where the sheet really covers it.
+- **The model check found 19 shimmer spots** (two surfaces in the same place):
+  1. My first guess (the sheet's top touching a brick's top) fixed nothing.
+  2. A debug script printed the clashing triangles: the sheet's steep drop sat right on a brick's end face.
+  3. Moving the drop inside the brick helped, but bricks are rounded, so their real ends are 1–2 cm inside their outline.
+  4. Final fix: every jump in the sheet is straight up and down, 2 cm inside the higher brick, and at least 6 mm from any brick's end. 26 of 26 pass.
+- **The "SCRIPT" check couldn't find the version names**, because they're put together in code. The script's header now lists every name.
+- **Test hurdles:**
+  - Running all of test_ruin_twin_gate took over 10 minutes (slow ruin rebuilds). I stopped it and closed its 2 Godots; `fn=broken_walls` runs just the two wall tests.
+  - The mirror test compared positions as decimal numbers, which never match exactly; it now compares whole centimetres.
+  - Some new collapsed walls are low all along (the stump with one tooth), so the old "gap is 0.8 m lower" rule became 0.45 m. All are still low enough to jump.
+- Every version saves its own copy of the same textures, as every model in the game already does. Sharing them would save graphics memory. Not done; it would be a change to the whole art pipeline.
+
+**Left open**
+- F1231: Orrin's broken floors (match a89850cb, Shield Hall's broken floors).
+
+
+## Dec 11: Tomb of Hald play-test fixes (F1346-F1351)
+
+**What the owner said:** after playing the Tomb of Hald, they found 8 things: statues with two faces, rock-fall sounds
+still there, the Shield-Brother holding his shield inside his body, two ghosts stuck at a door, ghosts hitting from
+too far, the status circles touching the health bar, a spider sitting on top of a wall, and a broken floor that
+didn't look broken.
+
+**What we did:**
+- **Statues with two faces (F1346):** the statue is carved from a front picture and two side pictures. The side
+  picture showed the King's face from the side, and that carved a second face onto his cheek. Now only the front
+  picture carves the face and beard. This fixes every King statue.
+- **Shield-Brother's shield (F1347):** pictures from 5 angles showed it. A ghost's robe is bulkier than a dwarf's
+  body, so with his shield up its back half sat in his chest, and with it down his robe poked through it. It now
+  sits 12 cm further out from his arm.
+- **Ghosts stuck at a door (F1348):** ghosts now float through each other and through other creatures. Walking
+  creatures still bump.
+- **Ghosts hitting from too far (F1349):** their lunging blows had no reach limit of their own, so they landed
+  2.2-2.4 m away. Now they must be within 0.7-1 m.
+- **Spider on a wall (F1350):** spiders run up walls. Where a room has no ceiling, one could climb over the top and
+  sit on the wall. In a dungeon a wall top no longer counts as floor: the spider lets go and drops back into its
+  room. New test: `test_a_spider_never_sits_on_a_wall_top`.
+- **Broken floor (F1351):** the Bridge of Oaths' two falling floors now use the "half gone, rubble" slab the owner
+  picked for Shield Hall (F1223).
+- **Rock sounds and the status circles:** both were already fixed (F1329, F1344). The owner's copy of the game was
+  90 commits old, so the fixes weren't in it yet.
+
+**Mistakes and hurdles:**
+- **The owner played an old copy.** The shared folder was 90 commits behind because unsaved leftover work was
+  blocking `git pull`. The owner said "save and push all the work". We saved it (207 files, checked for personal
+  paths first), put a backup copy on GitHub, merged, and fixed the one clash in the feedback list by hand.
+- **The first statue fix put a step in the helmet's brim.** The fix covered the whole head, including the helm.
+  Limiting it to the face and beard fixed that.
+- **The first shield push went the wrong way.** I pushed along what I thought was the shield's front, and it moved
+  backwards. I measured instead of guessing, then flipped it. The next try (25 cm) made the shield float off his
+  hand. 12 cm was right.
+- **Some tests failed that I didn't cause.** I checked by running the Hald test with my changes undone: it failed
+  the same way. The ghost mace test and some bat and spider tests fail too. They're listed for the owner as
+  F1325 (bumped), F1359 and F1360.
+- I worked in a separate copy of the code at first, but it had no game cache (8.7 GB), so tests couldn't run there.
+  I moved the changes back to the main folder to test.
