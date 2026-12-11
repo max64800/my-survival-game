@@ -16,10 +16,20 @@ const HOOK_MODEL := "res://assets/models/items/lantern_hip_hook.glb"
 const BACK_RANGE := 24.0  ## the Back Lantern (owner, Nov 22: was 16)
 const HOOK_DROP := 0.054  ## the hook's bottom, above the lantern's middle (it hangs on the carry ring)
 const HIP_SCALE := 0.75  ## a smaller lantern on the belt: full size plus the hook is longer than a dwarf's leg (owner, Nov 22)
+## F1332 (owner, Dec 11: from behind "the dwarf is dark, only the shield rim is lit"): the lantern shines out from his
+## chest, so every side of him you look at faces away from it. A soft glow (no shadow) that only lights the dwarf and what
+## he holds, sitting between him and your eye: his back, sword and shield catch the lantern's warm light. The cave isn't
+## lit any brighter by it.
+const GLOW_RANGE := 2.4
+const GLOW_ENERGY := 0.85
+const GLOW_TOWARD_EYE := 0.75  ## how far from his chest towards the camera it sits
+const GLOW_UP := 0.55  ## above the belt (about his shoulders)
+const GLOW_SIDE := 0.35  ## a little towards his sword hand, so the blade catches it
 const BELT_ABOVE := 0.144  ## the belt, above the lantern's middle (the short hook's loop top sits 2.6 cm above it; owner Nov 22: the 20 cm hook hung it by his ankles)
 
 var peer_id := 1
 var light: OmniLight3D
+var _glow: OmniLight3D  ## F1332: the soft light on the dwarf himself
 var _glass_mat: StandardMaterial3D
 var _flicker := 0.0
 var _hook: Node3D  ## the belt hook, shown only on the hip
@@ -86,6 +96,16 @@ func _ready() -> void:
 	light.omni_attenuation = ATTENUATION
 	light.position = Vector3(0, -0.1, 0)
 	add_child(light)
+	_glow = OmniLight3D.new()
+	_glow.top_level = true  # (placed by hand each frame; the belt's smaller scale doesn't touch it)
+	_glow.light_cull_mask = DwarfModel.VISUAL_LAYER  # only the dwarf and his gear, never the rock
+	_glow.shadow_enabled = false
+	_glow.light_color = WARM
+	_glow.omni_range = GLOW_RANGE
+	_glow.omni_attenuation = 1.0
+	_glow.light_specular = 1.2  # (the blade and the armour edges catch a shine)
+	_glow.light_energy = 0.0
+	add_child(_glow)
 
 
 ## One piece of the lantern's look. None of them cast shadows (they'd block the lantern's own light).
@@ -183,6 +203,25 @@ func _process(delta: float) -> void:
 		var p := light.global_position
 		RenderingServer.global_shader_parameter_set("lantern_at", Vector4(p.x, p.y, p.z, light.omni_range * t))
 	_glass_mat.emission_energy_multiplier = 0.6 + 2.4 * t
+	_glow_step(t, delta)
+
+
+## F1332: put the soft glow between the dwarf's chest and the camera (a bit up and towards his sword hand).
+func _glow_step(t: float, delta: float) -> void:
+	var dm := get_parent()
+	while dm and not dm is DwarfModel:
+		dm = dm.get_parent()
+	var cam := get_viewport().get_camera_3d()
+	if dm == null or cam == null:
+		_glow.light_energy = 0.0
+		return
+	var model := dm as DwarfModel
+	var b := model.global_basis.orthonormalized()
+	var chest := model.hip.global_position + Vector3(0, GLOW_UP, 0) + b.x * GLOW_SIDE  # (the dwarf faces -Z: +X is his right, the sword hand)
+	var eye := cam.global_position - chest
+	eye.y = maxf(eye.y, 0.0)  # (from a low camera it still comes from above, like a lantern)
+	_glow.global_position = chest + (eye.normalized() if eye.length() > 0.01 else b.z) * GLOW_TOWARD_EYE
+	_glow.light_energy = lerpf(_glow.light_energy, GLOW_ENERGY * lerpf(0.25, 1.0, t), minf(1.0, delta * 6.0))
 
 
 ## Hang straight down from the hand or belt, whatever it's doing (it swings, it doesn't tilt). Smaller on the belt.

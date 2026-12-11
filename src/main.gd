@@ -149,6 +149,12 @@ func _ready() -> void:
 			_saving = false
 			if mode == "menu":
 				mode = "solo"
+		elif arg == "glowcheck":  # photos of the dwarf from behind, the lantern's glow on him off and on (F1332)
+			debug_script = "res://src/debug/glowcheck.gd"
+			dungeon_test = true
+			_saving = false
+			if mode == "menu":
+				mode = "solo"
 		elif arg == "dungeoncam":  # photos of the camera with his back to a dungeon wall and to rock (F766)
 			debug_script = "res://src/debug/dungeoncam.gd"
 			dungeon_test = true
