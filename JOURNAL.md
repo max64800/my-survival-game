@@ -24821,3 +24821,25 @@ F977 (dungeon 8 steps 3-4), F988 (dungeon 12 step 5), F1153 (altar smoke), F1314
 - Godot isn't on the Mac's PATH: tests need `GODOT=~/Applications/Godot.app/Contents/MacOS/Godot`.
 - Second picture round: the dwarf got knocked down and the camera dropped, so the pictures were messy. Stopped at the
   2-round limit; the chasm channel's glow is not yet seen in a picture (owner's play test).
+
+
+## Dec 11: the last 2 grand dungeon entrances, brick (F1314, Mac)
+
+**What we did:** Ember Deep and Hammer Works got brick fortress fronts, so all 12 dungeons now have a grand entrance
+that grows with size (wood, stone, brick).
+- `tools/dungeons/grand_entrance.py` learned a "brick" style: the same 12 x 8 m brick wall round the door as Cinderhold's
+  front, built through the make script's own piece().
+- Ember Deep ("embers"): the King's statues close by the door, broken pillars at the edges, two glowing crucibles with
+  real fire, the smith's lintel and tall banners.
+- Hammer Works ("hammers"): the iron girder across the top, crossed hammers over the door, gears and chain hooks on the
+  walls, two burning rivet braziers, a chain hoist, the King's statues at the edges.
+- Both maps got the big 12 x 8 m rock hole (`porch`) in `dungeon_map.gd`. The test now checks all 12 fronts (Cinderhold too).
+
+**Hurdles:**
+- `git pull` failed ("cannot fast-forward to multiple branches"); `git pull --ff-only origin main` worked.
+- The first test run said Ember Deep had no front: brick_variety had turned some front bricks mossy or barred. The test
+  now accepts any wall kind.
+- Swapped the hanging chain model for wall chain hooks: the hanging chain's direction in the file wasn't clear.
+- Another chat was running Godot tests the whole time; after waiting ~15 min I ran my short tests alongside (memory was fine).
+- `test_hammerfall_bosses` has 2 failures (Gearmaster gear fan, rolling gear), but they fail on the old map too, so they
+  are not from this change (another chat has unsaved monster code edits).
