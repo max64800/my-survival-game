@@ -164,13 +164,31 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_close("_l", sk)
 		_wear_shield(sk)
 	two_hand = 0.0
-	if holding and rig.tool_look in TWO_HANDED and rig.shield_grip.get_child_count() == 0 and rig.great_two_hands():
+	# F1346 (owner, Dec 11, Root Mine: "I got hit by a ball while holding the two-handed hammer and my dwarf didn't
+	# ragdoll"): the great weapon's pose sets his whole body (hips, spine, arms) after the rag doll, so it undid the
+	# fall every frame. While he's floppy, the weapon just stays in his right fist.
+	if holding and rig.tool_look in TWO_HANDED and rig.shield_grip.get_child_count() == 0 and rig.great_two_hands() \
+			and not _floppy(sk):
 		two_hand = 1.0
 		_close("_l", sk)
 		_great_hold(sk, _delta)
 		return
 	if has_tool:
 		_hold(sk)
+
+
+var _ragdoll: DwarfRagdoll
+
+
+func _floppy(sk: Skeleton3D) -> bool:
+	if _ragdoll == null or not is_instance_valid(_ragdoll):
+		_ragdoll = null
+		for c in sk.get_children():
+			if c is DwarfRagdoll:
+				_ragdoll = c
+		if _ragdoll == null:
+			return false
+	return _ragdoll.floppy()
 
 
 ## Closes one hand's fingers into a fist.

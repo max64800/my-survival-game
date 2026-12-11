@@ -52,3 +52,44 @@ func test_big_hit_tumbles_and_gets_up() -> void:
 		await tree.physics_frame
 	check(dwarf.global_position.z < z - 0.5, "walks again after getting up")
 	root.queue_free()
+
+
+func test_big_hit_tumbles_with_a_great_weapon() -> void:
+	# F1346: holding the two-handed maul, the swinging boulder hit him and he stayed standing (the great-weapon grip
+	# posed his whole body after the rag doll, every frame). Read after every modifier ran: his head must drop.
+	Controls.setup()
+	var root := _room()
+	var auth := GameAuthority.new()
+	auth.stations_root = Node3D.new()
+	root.add_child(auth.stations_root)
+	root.add_child(auth)
+	var dwarf := Dwarf.new()
+	root.add_child(dwarf)
+	dwarf.global_position = Vector3(0, 0.05, 0)
+	var ps := auth.add_player(auth.local_peer_id(), dwarf)
+	ps.inventory.add("mace_2h_copper", 1)
+	for k in Inventory.HOTBAR_SIZE:
+		if ps.inventory.get_slot(k).get("id", "") == "mace_2h_copper":
+			ps.inventory.set_worn(k, true)
+	ps.weapon_drawn = true
+	for i in 60:
+		await tree.physics_frame
+	var sk := dwarf.model.dwarf_rig.skeleton
+	var head := sk.find_bone("neck_01")
+	var st := {low = INF}
+	var read := func() -> void:
+		st.low = minf(st.low, (sk.global_transform * sk.get_bone_global_pose(head)).origin.y - dwarf.global_position.y)
+	await sk.skeleton_updated
+	read.call()
+	var standing: float = st.low
+	check(dwarf.model.dwarf_rig.fist.two_hand > 0.0, "standing, he holds the maul in both hands")
+	sk.skeleton_updated.connect(read)
+	dwarf.big_hit(Vector3(8, 0, 0))
+	var gripped := false
+	for i in 60:
+		await tree.physics_frame
+		gripped = gripped or dwarf.model.dwarf_rig.fist.two_hand > 0.0
+	sk.skeleton_updated.disconnect(read)
+	check(dwarf.ragdoll.down(), "a big hit makes him floppy, maul in hand")
+	check(st.low < standing - 0.5, "he falls over with the maul in hand (head %.2f m -> %.2f m)" % [standing, st.low])
+	root.queue_free()

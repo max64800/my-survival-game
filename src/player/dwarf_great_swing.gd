@@ -104,6 +104,39 @@ static func swing(move: String, t: float) -> Dictionary:
 	return clip_pose(move, clip_time(move, t))
 
 
+## F1345 (owner, Dec 11, Root Mine: "I click and then he only starts spinning with a good 1 second delay"): the
+## dwarf's own great-axe spin skips the clip's slow lean-back (its first `skip` s) and moves from the first frame,
+## at an even speed into the blow, which lands at `hit_at` of the swing (not HIT_AT). The Iron King keeps the full
+## slow wind-up: his is a warning you need to see (DwarfRig.quick_great = false).
+const QUICK := {"Spin": {skip = 0.40, hit_at = 0.22}}
+
+
+## The share of the swing the blow lands at, for the dwarf's own swings (DwarfFight times its hit with it).
+static func hit_share(move: String) -> float:
+	return float(QUICK[move].hit_at) if QUICK.has(move) else HIT_AT
+
+
+## Like swing(), but the quick version of a QUICK move (else the same as swing()).
+static func swing_quick(move: String, t: float) -> Dictionary:
+	_load()
+	if not QUICK.has(move) or not _clips.has(move):
+		return swing(move, t)
+	return clip_pose(move, quick_time(move, t))
+
+
+## Where in the clip (s) the quick swing's share `t` falls: from `skip` to the strike at an even speed, then the rest.
+static func quick_time(move: String, t: float) -> float:
+	var q: Dictionary = QUICK[move]
+	var length := float(_clips[move][0]) if _clips.has(move) else 1.0
+	var hit := float(STRIKE.get(move, length * HIT_AT))
+	var skip := float(q.skip)
+	var at := float(q.hit_at)
+	if t <= at:
+		return lerpf(skip, hit, clampf(t / at, 0.0, 1.0))
+	var v := clampf((t - at) / (1.0 - at), 0.0, 1.0)
+	return hit + (length - hit) * (v + SETTLE * v * (1.0 - v))
+
+
 ## Where in the clip (s) the swing's share `t` falls: up to the strike, then the rest of the clip.
 static func clip_time(move: String, t: float) -> float:
 	var length := float(_clips[move][0]) if _clips.has(move) else 1.0

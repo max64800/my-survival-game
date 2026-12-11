@@ -99,7 +99,7 @@ static func item_data() -> Dictionary:
 	var out := {}
 	for id in PAGES:
 		out[PAGE_ITEM + id] = {name = "The King's Page", color = Color(0.86, 0.74, 0.5), short = "Pg", kind = "quest_page",
-			icon_of = "armour_page", stack = 1}  # (the old parchment picture; recipe scrolls got their own, F1180)
+			icon_of = "kings_page", stack = 1}  # (F1350: its own torn-out diary page, not a recipe's look: make_kings_page_icon.py)
 	return out
 
 

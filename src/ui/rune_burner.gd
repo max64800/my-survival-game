@@ -89,11 +89,11 @@ func try_spawn(host: Control) -> Dictionary:
 			var rad := _rng.randf_range(28.0, 75.0)
 			r = {box = Rect2(Vector2.ZERO, Vector2.ONE * rad * 2.34), kind = "seal", size = rad}
 		elif pick < 0.7:
-			var gh := _rng.randf_range(14.0, 26.0)
+			var gh := _rng.randf_range(20.0, 30.0)  # (F1344: the small ones read as a blur)
 			var n := _rng.randi_range(3, 6)
 			r = {box = Rect2(0, 0, gh * (0.5 + n * W + (n - 1) * 0.32), gh * 1.62), kind = "word", size = gh, n = n}
 		else:
-			var u := _rng.randf_range(24.0, 36.0)
+			var u := _rng.randf_range(30.0, 40.0)
 			r = {box = Rect2(0, 0, u * 1.28, u * 1.34), kind = "bind", size = u}
 		var box: Rect2 = r.box
 		if box.size.x > room.size.x or box.size.y > room.size.y:
@@ -131,16 +131,16 @@ static func blockers(host: Control) -> Array:
 
 func _make(kind: String, box: Rect2, size: float, n: int) -> Dictionary:
 	var strokes: Array = []
-	var width := 1.3
+	var width := 2.2
 	match kind:
 		"word":
-			width = maxf(1.3, 0.09 * size)
+			width = maxf(2.2, 0.1 * size)
 			strokes = _word(box.position + Vector2(size * 0.25, 0), size, n)
 		"bind":
-			width = maxf(1.3, 0.09 * size)
+			width = maxf(2.2, 0.1 * size)
 			strokes = _bind(box.position + Vector2(size * 0.33, size * 0.17), size)
 		"seal":
-			width = maxf(1.3, 0.05 * size)
+			width = maxf(2.0, 0.05 * size)
 			strokes = _seal(box.get_center(), size)
 	var cum := PackedFloat32Array()
 	var total := 0.0
@@ -288,12 +288,35 @@ func _each_drawn(r: Dictionary, fn: Callable) -> void:
 			at += l
 
 
+## F1344 (owner, Dec 11: "the runes on the menus are quite blurry"): each stroke drawn so far as one line, with the
+## time each of its points burned: drawn whole, the glow no longer piles up into soft blobs where short pieces overlap.
+func _drawn_lines(r: Dictionary) -> Array:
+	var st := {out = [], pts = PackedVector2Array(), times = PackedFloat32Array()}  # (a lambda can't reassign locals)
+	_each_drawn(r, func(p0: Vector2, p1: Vector2, burned: float):
+		var pts: PackedVector2Array = st.pts
+		if pts.is_empty() or not pts[pts.size() - 1].is_equal_approx(p0):
+			if pts.size() >= 2:
+				st.out.append([st.pts, st.times])
+			st.pts = PackedVector2Array([p0])
+			st.times = PackedFloat32Array([burned])
+		var p2: PackedVector2Array = st.pts  # (append to a copy and put it back: packed arrays are values)
+		p2.append(p1)
+		st.pts = p2
+		var t2: PackedFloat32Array = st.times
+		t2.append(burned)
+		st.times = t2)
+	if (st.pts as PackedVector2Array).size() >= 2:
+		st.out.append([st.pts, st.times])
+	return st.out
+
+
 func _draw() -> void:  # scorch marks and smoke (normal blend)
 	for r in _runes:
 		var gone: float = _clock - r.born - r.life - FADE
-		var a := 0.38 * (1.0 - clampf(gone / SCORCH_TAIL, 0.0, 1.0))
-		var w: float = r.width * 1.8 + 1.5
-		_each_drawn(r, func(p0, p1, _t): draw_line(p0, p1, Color(0.03, 0.02, 0.015, a), w, true))
+		var a := 0.6 * (1.0 - clampf(gone / SCORCH_TAIL, 0.0, 1.0))
+		var w: float = r.width + 2.0  # (a thin dark rim round the glowing line: a sharp edge, F1344)
+		for l: Array in _drawn_lines(r):
+			draw_polyline(l[0], Color(0.03, 0.02, 0.015, a), w, true)
 	for q in _smoke:
 		var t: float = (_clock - q.born) / q.life
 		var rad: float = q.r + 16.0 * t
@@ -313,14 +336,20 @@ func _draw_glow() -> void:  # the burning strokes and sparks (added light)
 		if alpha <= 0.01:
 			continue
 		var w: float = r.width
-		_each_drawn(r, func(p0, p1, burned):
-			var heat := 1.0 - clampf((_clock - burned) / 1.2, 0.0, 1.0)
-			var col := GLOW.lerp(EMBER, heat * 2.0) if heat < 0.5 else EMBER.lerp(HOT, heat * 2.0 - 1.0)
-			_glow.draw_line(p0, p1, Color(col, 0.06 * alpha), w + 10.0, true)
-			_glow.draw_line(p0, p1, Color(col, 0.18 * alpha), w + 4.0, true)
-			_glow.draw_line(p0, p1, Color(col, alpha), w, true)
-			if heat > 0.4:
-				_glow.draw_line(p0, p1, Color(HOT, heat * alpha), w * 0.4, true))
+		for l: Array in _drawn_lines(r):
+			var pts: PackedVector2Array = l[0]
+			var halo := PackedColorArray()
+			var core := PackedColorArray()
+			var hot := PackedColorArray()
+			for burned: float in l[1]:
+				var heat := 1.0 - clampf((_clock - burned) / 1.2, 0.0, 1.0)
+				var col := GLOW.lerp(EMBER, heat * 2.0) if heat < 0.5 else EMBER.lerp(HOT, heat * 2.0 - 1.0)
+				halo.append(Color(col, 0.16 * alpha))
+				core.append(Color(col, alpha))
+				hot.append(Color(HOT, clampf(heat * 1.6 - 0.4, 0.0, 1.0) * alpha + 0.35 * alpha))  # (a pale-hot centre line: crisp)
+			_glow.draw_polyline_colors(pts, halo, w + 3.0, true)  # (one tight glow, not 10 px of haze)
+			_glow.draw_polyline_colors(pts, core, w, true)
+			_glow.draw_polyline_colors(pts, hot, maxf(1.0, w * 0.35), true)
 	for q in _sparks:
 		var t: float = (_clock - q.born) / q.life
 		_glow.draw_circle(q.p, 1.2 * (1.0 - t) + 0.4, Color(EMBER.lerp(HOT, 1.0 - t), 1.0 - t))

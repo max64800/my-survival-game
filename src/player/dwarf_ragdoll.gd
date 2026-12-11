@@ -67,6 +67,11 @@ static func for_dead(dm: DwarfModel, push: Vector3) -> DwarfRagdoll:
 
 
 ## Lying floppy or getting up (the Dwarf doesn't walk or act meanwhile).
+## F1346: the pieces are driving his bones (down, or still easing back up): DwarfFist leaves his body alone then.
+func floppy() -> bool:
+	return not _bodies.is_empty()
+
+
 func down() -> bool:
 	return _t >= 0.0
 
