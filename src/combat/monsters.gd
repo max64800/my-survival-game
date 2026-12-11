@@ -401,7 +401,7 @@ static var LIST := {
 		color = Color(0.62, 0.6, 0.55), shape = "foreman", recover = 1.6,
 		attacks = [{name = "Axe Chop", anim = "1H_Melee_Attack_Chop", warn_sound = "beetle_rumble", tell = 0.9, damage = 24, type = "slash", reach = 2.6, rest = 5.0, parry = "any", knock = 2.5},
 			{name = "Shield Bash", anim = "Block", warn_sound = "beetle_rumble", tell = 0.9, damage = 20, type = "blunt", reach = 3.2, arc = 100.0, rest = 6.0, parry = "shield", knockdown = true, knock = 4.0,
-				lunge = true, small_lunge = true, lunge_speed = 4.5, lunge_reach = 1.7},
+				lunge = true, small_lunge = true, lunge_speed = 4.5, lunge_reach = 1.0},
 			{name = "Shield Charge", anim = "Running_B", warn_sound = "beetle_rumble", tell = 1.2, damage = 22, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 9.0, parry = "shield", knockdown = true, lunge = true, straight = true, lunge_reach = 0.7, wall_crash = true}],  # (no Rally Slam: the Vault's map says no_raising)
 		drops = []},
 	# His bodyguard leader in the Sergeant's Quarters (Claude, F977): like the Vault Guard. keeps_room (F1224): both

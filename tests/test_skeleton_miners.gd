@@ -186,7 +186,7 @@ func test_prop_warden_picks_his_moves() -> void:
 	var m := _spawn("prop_warden", Vector3(12, 0, 0))
 	var seen := {}
 	for i in 60:
-		seen[String(m._pick_attack(2.2).get("name", ""))] = true
+		seen[String(m._pick_attack(1.6).get("name", ""))] = true
 	check(seen.has("Axe Chop") and seen.has("Plank Sweep"), "at chop range he picks the chop or the sweep (%s)" % [seen.keys()])
 	check(not seen.has("Shield Charge"), "no charge from close by")
 	var far := m._pick_attack(6.0)

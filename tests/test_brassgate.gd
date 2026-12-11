@@ -450,7 +450,7 @@ func test_brass_trim_lock_faces_coins_and_vault_furniture() -> void:
 	var bv := {}
 	for p in plan.props:
 		var m := String(p.model).get_file().get_basename()
-		if m.begins_with("bv_"):
+		if m.begins_with("bv_") and float(p.pos[2]) < 75.0:  # (F1314's grand entrance outside the vault is placed by hand)
 			bv[m] = true
 			check(bool(p.get("cat", false)), "%s is from the decor catalogue" % m)
 		if not m in ["brass_door_ring", "brass_lock_face", "brass_wall_band", "coin_spill", "coin_trail"]:
