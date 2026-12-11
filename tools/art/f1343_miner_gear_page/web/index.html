@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skeleton miners: new pick and beard</title>
+<meta name="claude:search" content="A 3D review page for a game's skeleton miner monsters. Pick a miner to see the old model and the new one side by side, playing their idle or swing; zoom straight to the beard or the pickaxe, drag to turn them, and write notes. Looks like a dark mine tunnel lit by a lantern.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ebe6de,#14120f);--panel:light-dark(#fffaf3,#211d18);--ink:light-dark(#1d1814,#eee4d6);--mute:light-dark(#6a5e52,#a69888);--lamp:light-dark(#9a5a12,#e0a548);--line:light-dark(#d6cabb,#38302a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font:700 clamp(30px,4.4vw,48px)/1.05 "Alegreya SC",Georgia,serif;margin:0 0 8px;text-wrap:balance}
+.lead{margin:0;color:var(--mute);max-width:70ch}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.row .lab{color:var(--mute);font-size:14px;margin-right:4px}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--lamp);border-color:var(--lamp);color:#1a120a}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+.bench{position:relative;height:min(70vh,660px);min-height:380px;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#3a2e22,#0e0c0a 75%);margin-top:12px}
+.bench canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.tag{position:absolute;transform:translate(-50%,0);font-size:15px;font-weight:700;color:#f3e6d6;pointer-events:none;white-space:nowrap;text-shadow:0 1px 3px #000}
+.tag.new{color:#ffc46e}.tag.old{opacity:.8}
+.wait{position:absolute;inset:0;display:grid;place-items:center;color:#cbb9a6}
+.wait[hidden]{display:none}
+.hint{color:var(--mute);font-size:14px}
+.notes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:20px}
+.notes h2{font:700 22px/1.2 "Alegreya SC",Georgia,serif;margin:0 0 8px}
+.notes ul{margin:0;padding-left:20px}
+textarea{width:100%;min-height:120px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.copied{color:var(--lamp);font-weight:700;margin-left:8px}
+@media(max-width:600px){.notes{grid-template-columns:minmax(0,1fr)}.tag{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Skeleton miners: new pick and beard</h1>
+  <p class="lead">Round 2. Picks: one curved iron head through a real eye, leather-wrapped haft, iron bands, rust and worn bright tips (the Lost Miner's has a chisel end with nicks, the Foreman's has two points and side straps with rivets). Beards: thick locks gathered into clumps that wave and curl at the tips, a second front row, and a heavy drooping moustache. Only the pick and beard changed; the bodies are the same.</p>
+  <div class="row" id="kinds" role="group" aria-label="Miner"></div>
+  <div class="bench" id="bench"><div class="wait" id="wait">Lighting the lantern…</div></div>
+  <div class="row" role="group" aria-label="Zoom">
+    <span class="lab">Look at</span>
+    <button data-f="whole" aria-pressed="true">Whole body</button>
+    <button data-f="beard" aria-pressed="false">Beard</button>
+    <button data-f="pick" aria-pressed="false">Pick</button>
+  </div>
+  <div class="row" role="group" aria-label="Show">
+    <span class="lab">Show</span>
+    <button data-s="both" aria-pressed="true">Old and new</button>
+    <button data-s="new" aria-pressed="false">New only</button>
+    <button data-s="old" aria-pressed="false">Old only</button>
+  </div>
+  <div class="row" role="group" aria-label="Move">
+    <span class="lab">Move</span>
+    <button data-a="Idle" aria-pressed="true">Stand</button>
+    <button data-a="1H_Melee_Attack_Chop" aria-pressed="false">Swing</button>
+    <button data-a="Walking_A" aria-pressed="false">Walk</button>
+    <button data-a="" aria-pressed="false">Freeze</button>
+    <span class="hint">Drag to turn, scroll or pinch to zoom.</span>
+  </div>
+  <div class="notes">
+    <div>
+      <h2>What to look for</h2>
+      <ul>
+        <li>Beard: thick, wavy clumps; nothing poking through the chest or clothes when they move.</li>
+        <li>Pick: a curved iron head, not a stack of boxes; dark rusty iron, brighter worn tips.</li>
+        <li>Pick from the side: the head should look thick, not like a flat line.</li>
+        <li>Same size and grip as before, so the swings still hit the same way.</li>
+      </ul>
+    </div>
+    <div>
+      <h2 id="nh">Your notes</h2>
+      <textarea id="note" aria-labelledby="nh" placeholder="What to change on this miner's pick or beard…"></textarea>
+      <div class="row"><button id="copy">Copy all notes</button><span id="copied" class="copied" hidden>Copied</span></div>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script>
+{
+const KINDS = [["lost_miner_frost","Lost Miner"],["foreman","Foreman"],["tunnel_rat_grime","Tunnel Rat"]];
+const AGES = [["old","Old"],["new","New"]];
+const bench = document.getElementById("bench"), wait = document.getElementById("wait"), note = document.getElementById("note");
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+bench.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+const sun = new THREE.DirectionalLight(0xffdcb0, 1.7); sun.position.set(2, 3, 4); scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xffd9b8, 0x241a12, 0.55));
+const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+const ctl = new THREE.OrbitControls(cam, renderer.domElement);
+ctl.enableDamping = true;
+const loader = new THREE.GLTFLoader(), cache = {};
+let kind = null, units = [], focus = "whole", showing = "both", anim = "Idle", h = 1.4;
+let notes = {};
+try { notes = JSON.parse(localStorage.getItem("f1343notes") || "{}"); } catch (e) {}
+
+async function load(name) {
+  if (!cache[name]) cache[name] = (async () => {
+    const r = await fetch(name + ".txt");
+    if (!r.ok) throw new Error(name);
+    const raw = atob((await r.text()).trim()), u = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
+    return new Promise((ok, bad) => loader.parse(u.buffer, "", ok, bad));
+  })();
+  const g = await cache[name];
+  return {scene: THREE.SkeletonUtils ? THREE.SkeletonUtils.clone(g.scene) : g.scene, clips: g.animations};
+}
+
+function play() {
+  for (const u of units) {
+    u.mixer.stopAllAction();
+    const c = anim && THREE.AnimationClip.findByName(u.clips, anim);
+    if (c) u.mixer.clipAction(c).reset().play();
+  }
+}
+
+const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+function spot(u) {
+  if (focus === "whole") return tmp.set(u.holder.position.x, h * 0.5, 0);
+  const b = u.scene.getObjectByName(focus === "beard" ? "head" : "handslot.r");
+  if (!b) return tmp.set(u.holder.position.x, h * 0.5, 0);
+  b.getWorldPosition(tmp);
+  if (focus === "beard") tmp.y -= h * 0.06;
+  return tmp;
+}
+function frame() {
+  const vis = units.filter(u => u.holder.visible);
+  if (!vis.length) return;
+  const c = new THREE.Vector3();
+  vis.forEach(u => c.add(spot(u))); c.divideScalar(vis.length);
+  const xs = vis.map(u => u.holder.position.x);
+  const wide = Math.max(...xs) - Math.min(...xs);
+  const t = Math.tan(cam.fov * Math.PI / 360);
+  const tall = focus === "whole" ? h * 1.3 : h * 0.42;
+  const d = Math.max(tall / 2 / t, (wide + tall * 0.8) / 2 / (t * cam.aspect));
+  const dir = new THREE.Vector3(focus === "pick" ? -0.35 : 0.25, 0.12, 1).normalize();
+  ctl.target.copy(c);
+  cam.position.copy(c).addScaledVector(dir, d);
+  ctl.update();
+}
+
+function layout() {
+  const vis = units.filter(u => showing === "both" || u.age === showing);
+  units.forEach(u => { u.holder.visible = vis.includes(u); u.tag.hidden = !u.holder.visible; });
+  vis.forEach((u, i) => u.holder.position.x = (i - (vis.length - 1) / 2) * h * 1.45);
+  setTimeout(frame, 30);
+}
+
+async function show(k) {
+  kind = k;
+  for (const b of document.querySelectorAll("#kinds button")) b.setAttribute("aria-pressed", b.dataset.k === k);
+  note.value = notes[k] || "";
+  wait.hidden = false; wait.textContent = "Lighting the lantern…";
+  let parts;
+  try { parts = await Promise.all(AGES.map(([age]) => load(`${age}_${k}`))); }
+  catch (e) { wait.textContent = "A model didn't load. Reload the page."; return; }
+  if (k !== kind) return;
+  units.forEach(u => { scene.remove(u.holder); u.tag.remove(); });
+  units = parts.map((p, i) => {
+    const holder = new THREE.Group();
+    holder.add(p.scene);
+    const box = new THREE.Box3().setFromObject(p.scene);
+    p.scene.position.y = -box.min.y;
+    h = box.max.y - box.min.y;
+    scene.add(holder);
+    const tag = document.createElement("div");
+    tag.className = "tag " + AGES[i][0];
+    tag.textContent = AGES[i][1];
+    bench.append(tag);
+    return {holder, scene: p.scene, clips: p.clips, mixer: new THREE.AnimationMixer(p.scene), tag, age: AGES[i][0]};
+  });
+  play();
+  layout();
+  wait.hidden = true;
+}
+
+function size() {
+  const w = bench.clientWidth, hh = bench.clientHeight;
+  renderer.setSize(w, hh, false);
+  cam.aspect = w / hh; cam.updateProjectionMatrix();
+}
+const ro = new ResizeObserver(() => { size(); frame(); });
+ro.observe(bench);
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(0.05, clock.getDelta());
+  units.forEach(u => u.mixer.update(dt));
+  units.forEach(u => {
+    if (!u.holder.visible) return;
+    tmp2.set(u.holder.position.x, 0, 0).project(cam);
+    u.tag.style.left = ((tmp2.x + 1) / 2 * bench.clientWidth) + "px";
+    u.tag.style.top = Math.min(bench.clientHeight - 30, Math.max(8, (1 - tmp2.y) / 2 * bench.clientHeight + 8)) + "px";
+  });
+  ctl.update();
+  renderer.render(scene, cam);
+});
+
+const kinds = document.getElementById("kinds");
+kinds.innerHTML = KINDS.map(([k, n]) => `<button data-k="${k}" aria-pressed="false">${n}</button>`).join("");
+kinds.addEventListener("click", e => { const b = e.target.closest("button"); if (b) show(b.dataset.k); });
+function group(attr, set) {
+  const bs = document.querySelectorAll(`button[data-${attr}]`);
+  bs.forEach(b => b.addEventListener("click", () => {
+    bs.forEach(x => x.setAttribute("aria-pressed", x === b));
+    set(b.dataset[attr]);
+  }));
+}
+group("f", v => { focus = v; frame(); });
+group("s", v => { showing = v; layout(); });
+group("a", v => { anim = v; play(); });
+note.addEventListener("input", () => {
+  notes[kind] = note.value;
+  try { localStorage.setItem("f1343notes", JSON.stringify(notes)); } catch (e) {}
+});
+document.getElementById("copy").addEventListener("click", async () => {
+  const txt = KINDS.filter(([k]) => (notes[k] || "").trim()).map(([k, n]) => `${n}: ${notes[k].trim()}`).join("\n") || "No notes yet.";
+  try { await navigator.clipboard.writeText("F1343 miner pick and beard notes\n" + txt); document.getElementById("copied").hidden = false; }
+  catch (e) { note.select(); }
+});
+size();
+show("lost_miner_frost");
+}
+</script>
+</body>
+</html>

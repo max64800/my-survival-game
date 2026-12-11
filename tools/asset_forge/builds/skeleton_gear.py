@@ -1,0 +1,366 @@
+# The skeleton miners' picks and beards, hand-built again (F1343, Claude, Dec 11, 2026). Owner, Dec 11 (Pell's Dig):
+# the picks and beards still look blocky; F616 (Nov 22) only slimmed the bodies. Same way as the F941 metal weapons
+# (builds/metal_weapons.py): shapes swept along curved paths (no stacked boxes), the plate armour's hammered iron
+# picture made dark, rusty and worn, bright worn tips, nicks in the chisel edge; an oak haft with a slight bend, a
+# leather wrap and a swollen butt. The beard: a solid mass under the jaw with wavy locks over it, each lock tapering to a
+# point with strand grooves along it, painted with a strand picture (dark at the roots, lighter to the tips), and a
+# droopy moustache.
+# Used by builds/kaykit_miners.py (pick(), beard()); not run on its own. The gear is built in the miners' own layout:
+#   pick: grip at 0, handle along +Y, head across Z (kaykit_miners turns it so the point leads the swing).
+#   beard: the body's rest space, front = -Y, up = +Z.
+import math
+import random
+from pathlib import Path
+
+import bmesh
+import bpy
+import numpy as np
+
+GAME = Path(__file__).resolve().parents[3]
+TEXD = GAME / "assets" / "textures" / "armor"
+TEX_OUT = [None]  # (kaykit_miners sets the folder its pictures are saved in)
+_mats = {}
+MIN_T = 0.0018  # thinnest tip or edge (the shimmer check wants 1.5 mm, never a line)
+
+
+# ---------------------------------------------------------------- pictures
+
+def _lowfreq(rng, n, size):
+	"""Soft blotchy noise 0..1: an n x n random grid, smoothly stretched to size x size (from metal_weapons.py)."""
+	g = rng.random((n + 1, n + 1))
+	t = np.linspace(0, n, size, endpoint=False)
+	i, f = t.astype(int), t % 1
+	f = f * f * (3 - 2 * f)
+	a = g[i][:, i] * (1 - f)[None, :] + g[i][:, i + 1] * f[None, :]
+	b = g[i + 1][:, i] * (1 - f)[None, :] + g[i + 1][:, i + 1] * f[None, :]
+	return a * (1 - f)[:, None] + b * f[:, None]
+
+
+def _save(name, img):
+	h, w = img.shape[:2]
+	im = bpy.data.images.new(name, w, h)
+	im.pixels.foreach_set(np.ascontiguousarray(img, np.float32).ravel())
+	im.filepath_raw = str(Path(TEX_OUT[0]) / f"{name}.png")
+	im.file_format = "PNG"
+	im.save()
+	return im
+
+
+def _iron_png(tag, bright, rust):
+	"""The plate armour's hammered iron picture (assets/textures/armor/iron_hammered_col.png), made dark and old: dirt
+	blotches, rust in the low spots, fine pits. bright > 1 = the worn tips."""
+	src = bpy.data.images.load(str(TEXD / "iron_hammered_col.png"), check_existing=True)
+	w, h = src.size
+	px = np.empty(w * h * 4, np.float32)
+	src.pixels.foreach_get(px)
+	img = px.reshape(h, w, 4).copy()
+	rng = np.random.default_rng(1343)
+	lum = img[..., :3].mean(2)
+	img[..., :3] *= 0.55 * bright
+	dirt = 0.55 + 0.45 * (0.6 * _lowfreq(rng, 6, w) + 0.4 * _lowfreq(rng, 21, w))
+	img[..., :3] *= np.clip(dirt, 0.45, 1.0)[..., None][:h, :w]
+	r = np.clip((_lowfreq(rng, 9, w)[:h, :w] - 0.55) * 3.5, 0, 1) * rust
+	r = np.maximum(r, (lum < np.percentile(lum, 12)) * rust * 0.7)
+	img[..., :3] = img[..., :3] * (1 - r[..., None]) + np.array([0.20, 0.085, 0.035]) * r[..., None]
+	pits = rng.random((h, w)) < 0.004
+	img[pits, :3] *= 0.35
+	img[..., 3] = 1
+	return _save(f"gear_iron_{tag}", img)
+
+
+def _strand_png(tag, rgb, grooves):
+	"""A beard's paint: long strands along v (0 = the root, dark; 1 = the tip, lighter), clumps, `grooves` dark lines
+	round u that sit in the locks' grooves (painted-in shadow, like the workbench)."""
+	size = 512
+	rng = np.random.default_rng(abs(hash(tag)) % 2 ** 32)
+	u = np.linspace(0, 1, size, endpoint=False)
+	v = np.linspace(0, 1, size)[:, None]
+	fine = rng.random(size)
+	fine = (fine + np.roll(fine, 1) + np.roll(fine, -1)) / 3
+	strands = 0.82 + 0.32 * fine[None, :] + 0.18 * (_lowfreq(rng, 14, size)[:1] - 0.5)
+	wobble = _lowfreq(rng, 5, size) * 0.08  # strands wander a little along the lock
+	shift = (wobble * size).astype(int)
+	strands = np.take_along_axis(np.repeat(strands, size, 0), (np.arange(size)[None, :] + shift) % size, 1)
+	groove = 0.78 + 0.22 * (0.5 + 0.5 * np.cos(grooves * 2 * np.pi * u))[None, :] ** 0.6
+	root = 0.55 + 0.6 * np.clip(v / 0.35, 0, 1) ** 0.8 + 0.12 * np.clip((v - 0.75) / 0.25, 0, 1)
+	f = strands * groove * root * (0.85 + 0.3 * _lowfreq(rng, 4, size))
+	img = np.ones((size, size, 4), np.float32)
+	img[..., :3] = np.clip(np.array(rgb)[None, None, :] * f[..., None], 0, 1)
+	return _save(f"gear_beard_{tag}", img)
+
+
+def _mat(name, image, metal, rough):
+	m = bpy.data.materials.get(name)  # (kaykit_miners empties the scene between creatures: build them again then)
+	if m:
+		return m
+	m = bpy.data.materials.new(name)
+	m.use_nodes = True
+	b = m.node_tree.nodes["Principled BSDF"]
+	t = m.node_tree.nodes.new("ShaderNodeTexImage")
+	t.image = image
+	m.node_tree.links.new(t.outputs["Color"], b.inputs["Base Color"])
+	b.inputs["Metallic"].default_value = metal
+	b.inputs["Roughness"].default_value = rough
+	_mats[name] = True
+	return m
+
+
+def iron_mats():
+	if not bpy.data.materials.get("gear_iron"):
+		_mat("gear_iron", _iron_png("dark", 1.0, 0.55), 0.55, 0.62)
+		_mat("gear_iron_worn", _iron_png("worn", 1.9, 0.1), 0.75, 0.38)
+	return bpy.data.materials["gear_iron"], bpy.data.materials["gear_iron_worn"]
+
+
+# ---------------------------------------------------------------- shape helpers
+
+def _ring(c, T, up, a, b, n, ex=2.0, grooves=0, gdepth=0.0, jit=0.0, rng=None):
+	"""A cross-section round point c, facing T: a superellipse a across and b along `up` (ex 2 = an oval, higher =
+	squarer), with `grooves` shallow grooves round it, each point nudged up to jit (hand-made wobble)."""
+	T = np.asarray(T, float) / np.linalg.norm(T)
+	N = np.asarray(up, float) - np.dot(up, T) * T
+	N /= np.linalg.norm(N)
+	B = np.cross(T, N)
+	pts = []
+	for k in range(n):
+		th = 2 * math.pi * k / n
+		cs, sn = math.cos(th), math.sin(th)
+		x = math.copysign(abs(cs) ** (2 / ex), cs)
+		y = math.copysign(abs(sn) ** (2 / ex), sn)
+		g = 1.0 - gdepth * (0.5 - 0.5 * math.cos(grooves * th)) if grooves else 1.0
+		j = (1 + rng.uniform(-jit, jit) / max(min(a, b), 1e-4)) if jit else 1.0
+		pts.append(np.asarray(c) + B * (x * a * g * j) + N * (y * b * g * j))
+	return pts
+
+
+def sweep(P, rads, up, n=12, ex=2.0, grooves=0, gdepth=0.0, jit=0.0, seed=0):
+	"""Rings along a path P (points), rads[i] = (a, b) half-sizes. Returns the rings and the length to each ring."""
+	P = np.asarray(P, float)
+	rng = random.Random(seed)
+	rings, s = [], [0.0]
+	for i in range(len(P)):
+		T = P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]
+		a, b = rads[i]
+		rings.append(_ring(P[i], T, up, a, b, n, ex, grooves, gdepth, jit, rng))
+		if i:
+			s.append(s[-1] + float(np.linalg.norm(P[i] - P[i - 1])))
+	return rings, s
+
+
+def solid(name, rings, mats, v_of_ring, u_scale=1.0, fmat=None, smooth=True, caps=True):
+	"""A closed part through rings (same point count). UV: u round the ring (0..u_scale), v = v_of_ring[i];
+	fmat(i, k) picks the material of the side face from ring i to i+1, point k."""
+	n = len(rings[0])
+	bm = bmesh.new()
+	vs = [[bm.verts.new(tuple(map(float, p))) for p in r] for r in rings]
+	uv = bm.loops.layers.uv.new("UVMap")
+	faces = []
+	for i in range(len(rings) - 1):
+		for k in range(n):
+			k2 = (k + 1) % n
+			f = bm.faces.new((vs[i][k], vs[i][k2], vs[i + 1][k2], vs[i + 1][k]))
+			f.material_index = fmat(i, k) if fmat else 0
+			f.smooth = smooth
+			uvs = ((k, i), (k + 1, i), (k + 1, i + 1), (k, i + 1))
+			for lp, (kk, ii) in zip(f.loops, uvs):
+				lp[uv].uv = (kk / n * u_scale, v_of_ring[ii])
+			faces.append(f)
+	if caps:
+		for i, rev in ((0, True), (len(rings) - 1, False)):
+			ring = vs[i][::-1] if rev else vs[i]
+			f = bm.faces.new(ring)
+			f.material_index = fmat(max(0, i - 1), 0) if fmat else 0
+			f.smooth = False
+			for lp in f.loops:
+				lp[uv].uv = (0.5 + 0.0 * lp.vert.co.x, v_of_ring[i])
+	bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+	me = bpy.data.meshes.new(name)
+	bm.to_mesh(me)
+	bm.free()
+	for m in mats:
+		me.materials.append(m)
+	if smooth:
+		me.set_sharp_from_angle(angle=math.radians(50))
+	o = bpy.data.objects.new(name, me)
+	bpy.context.collection.objects.link(o)
+	return o
+
+
+def lathe(name, prof, c, A, mats, n=12, ex=2.0, up=(1, 0, 0), tile=0.2, jit=0.0, seed=0, fmat=None):
+	"""A round part along axis A from c: prof = [(h, r), ...]."""
+	A = np.asarray(A, float)
+	P = [np.asarray(c) + h * A for h, _ in prof]
+	rings, s = sweep(P, [(max(r, MIN_T), max(r, MIN_T)) for _, r in prof], up, n, ex, jit=jit, seed=seed)
+	rings = [[np.asarray(c) + h * A + (p - (np.asarray(c) + h * A)) for p in r] for r, (h, _) in zip(rings, prof)]
+	return solid(name, rings, mats, [h / tile for h, _ in prof], 2 * math.pi * max(r for _, r in prof) / tile, fmat)
+
+
+# ---------------------------------------------------------------- the pick
+
+def pick(kind, wood, leather):
+	"""The Lost Miner's pickaxe (a point and a chisel) or the Foreman's heavy two-point pick. Returns the parts."""
+	big = kind == "big_pick"
+	iron, worn = iron_mats()
+	L = 1.35 if big else 1.0
+	r = 0.05 if big else 0.036
+	hy = L - 0.25
+	parts = []
+	# the haft: oak, a little bent, a swollen butt, thicker under the head; its top shows through the eye with a wedge
+	y0, y1 = -0.2, hy + (0.084 if big else 0.067)  # (the top just shows through the eye)
+	ys = np.linspace(y0, y1, 22)
+	P, R = [], []
+	for y in ys:
+		s = (y - y0) / (y1 - y0)
+		P.append((0.012 * math.sin(math.pi * s) * (1.3 if big else 1.0), y, 0.006 * math.sin(2 * math.pi * s)))
+		rr = r * (0.9 + 0.16 * s ** 1.5)
+		if y < y0 + 0.05:  # the butt knob (rounded off at the very end)
+			q = (y - y0) / 0.05
+			rr = r * (0.85 + 0.45 * math.sin(math.pi * (0.25 + 0.75 * q)) ** 0.7) if q < 1 else rr
+		R.append((rr, rr * 0.88))
+	R[0] = (r * 0.55, r * 0.5)
+	rings, s = sweep(P, R, (0, 0, 1), n=10, ex=2.4, jit=0.0012, seed=11)
+	parts.append(solid("haft", rings, [wood], [v / 0.5 for v in s], 2 * math.pi * r / 0.5))
+	# the leather wrap: a flat strap wound round the grip, its ends tucked into the wood
+	turns, gy0, gy1 = 6 if big else 5, y0 + 0.07, y0 + (0.36 if big else 0.3)
+	H = []
+	for t in np.linspace(0, 1, 140):
+		y = gy0 + (gy1 - gy0) * t
+		s = (y - y0) / (y1 - y0)
+		ang = 2 * math.pi * turns * t
+		# follow the haft's squarish (superellipse) outline so the strap never lies flush in its skin (shimmer)
+		se = (abs(math.cos(ang)) ** 2.4 + abs(math.sin(ang)) ** 2.4) ** (-1 / 2.4)
+		rad = r * (0.9 + 0.16 * s ** 1.5) * se + 0.0012
+		cx = 0.012 * math.sin(math.pi * s) * (1.3 if big else 1.0)
+		cz = 0.006 * math.sin(2 * math.pi * s)
+		H.append((cx + rad * math.cos(ang), y, cz + rad * 0.88 * math.sin(ang)))
+	ends = [min(1, i / 6, (len(H) - 1 - i) / 6) for i in range(len(H))]
+	rings, s = sweep(H, [(0.0045 * (0.4 + 0.6 * e), 0.017 * (0.5 + 0.5 * e)) for e in ends], (0, 1, 0), n=8, ex=3.0)
+	parts.append(solid("wrap", rings, [leather], [v / 0.3 for v in s], 0.3))
+	# two iron bands under the head (fat rings sunk into the haft)
+	for k, y in enumerate((hy - 0.1, hy - 0.155)):
+		rr = r * (0.9 + 0.16 * ((y - y0) / (y1 - y0)) ** 1.5)
+		parts.append(lathe("band", [(-0.011, rr * 0.9), (-0.008, rr * 1.07), (0.008, rr * 1.07), (0.011, rr * 0.9)],
+			(0.012 * math.sin(math.pi * (y - y0) / (y1 - y0)), y, 0), (0, 1, 0), [iron], n=12, ex=2.6, jit=0.001, seed=k))
+	# the eye: a forged collar round the haft, lipped top and bottom
+	eh = 0.075 if big else 0.06
+	er = r * 1.55
+	parts.append(lathe("eye", [(-eh, er * 0.88), (-eh * 0.8, er * 1.06), (-eh * 0.4, er * 0.97), (eh * 0.4, er * 0.97),
+		(eh * 0.8, er * 1.06), (eh, er * 0.88)], (0.012 * math.sin(math.pi * (hy - y0) / (y1 - y0)), hy, 0), (0, 1, 0),
+		[iron], n=12, ex=3.0, jit=0.0012, seed=3))
+	parts[-1].scale = (1.0, 1.0, 1.22)  # (longer along the head than across it)
+	# the wedge: an iron sliver across the haft's top
+	wy = y1 - 0.006
+	wr = r * 1.02
+	parts.append(lathe("wedge", [(-0.004, MIN_T), (-0.003, wr * 0.9), (0.006, wr), (0.009, wr * 0.6)],
+		(0.012 * math.sin(math.pi * (wy - y0) / (y1 - y0)) * 0.3, wy, 0), (0, 1, 0), [iron], n=8, ex=4.0))
+	parts[-1].scale = (0.18, 1.0, 1.0)
+	# the head: one forged bar curving down to its two ends (the Lost Miner's: a point and a chisel; the Foreman's two
+	# heavy points), thickest at the eye, hammered (wobbly), the ends worn bright
+	span = 0.6 if big else 0.4
+	curve = 0.24 if big else 0.2
+	ma, mb = (0.042, 0.058) if big else (0.032, 0.044)  # half thickness (across the swing), half height at the eye
+	zs = np.concatenate([-span * (1 - np.linspace(0, 1, 13) ** 1.2), span * np.linspace(0, 1, 13)[1:] ** 1.2])
+	P, R, T = [], [], []
+	for z in zs:
+		t = abs(z) / span
+		side = 1 if z > 0 else -1
+		P.append((0.0, hy + 0.012 - curve * t ** 1.8 * span, z))
+		chisel = not big and side < 0
+		if chisel:  # flattens out into a wide thin chisel
+			a = ma * (1 - 0.55 * t) + 0.012 * t ** 3
+			b = mb * (1 - t) ** 0.85 + MIN_T * t
+		else:  # tapers to a four-sided point
+			taper = (1 - t) ** (0.75 if big else 0.85)
+			a = ma * taper * (1.0 + 0.15 * (t < 0.15)) + MIN_T * t
+			b = mb * taper + MIN_T * t
+		if t < 0.12:  # swells round the eye
+			a, b = a * 1.12, b * 1.05
+		R.append((a, b))
+		T.append(t)
+	rings, s = sweep(P, R, (0, 1, 0), n=8, ex=2.8, jit=0.0018, seed=7 if big else 5)
+	if not big:  # nicks in the chisel edge: a few edge points pushed back
+		rng = random.Random(1343)
+		for i in range(2):
+			for k in range(8):
+				if rng.random() < 0.45:
+					rings[i][k] = rings[i][k] + np.array((0, 0, rng.uniform(0.004, 0.009)))
+	parts.append(solid("head", rings, [iron, worn], [v / 0.2 for v in s], 0.3,
+		fmat=lambda i, k: 1 if max(T[i], T[min(i + 1, len(T) - 1)]) > 0.78 or (k in (1, 2) and T[i] > 0.55) else 0))
+	if big:  # iron straps (langets) down the haft's front and back, with domed rivets
+		for sd in (-1, 1):
+			pts = [(0.012 * math.sin(math.pi * (y - y0) / (y1 - y0)) + sd * r * 0.93, y, 0)
+				for y in np.linspace(hy - 0.3, hy - eh * 0.5, 8)]
+			rings, s = sweep(pts, [(0.004 + 0.002 * (i == 0), 0.016 - 0.006 * (i == 0)) for i in range(8)], (0, 0, 1), n=8, ex=3.5, jit=0.0006)
+			parts.append(solid("langet", rings, [iron], [v / 0.2 for v in s], 0.2))
+			for y in (hy - 0.27, hy - 0.17):
+				parts.append(lathe("rivet", [(-0.003, 0.007), (0.002, 0.0065), (0.005, 0.004), (0.006, MIN_T)],
+					(pts[0][0] + sd * 0.002, y, 0), (sd, 0, 0), [worn], n=8, up=(0, 1, 0)))
+	return parts
+
+
+# ---------------------------------------------------------------- the beard
+
+def beard(jaw_lo, front, top, width, length, k, rgb, tag, tache_in=0.0, seed=0):
+	"""A dwarf beard in the body's rest space (front -Y, up +Z): a solid mass under the jaw, wavy tapering locks over
+	it (longest in the middle), and a droopy moustache resting on its top. Returns the parts."""
+	m = bpy.data.materials.get(f"gear_beard_{tag}") or _mat(f"gear_beard_{tag}", _strand_png(tag, rgb, 4), 0.0, 0.9)
+	rng = random.Random(seed)
+	parts = []
+	# the mass: from under the jaw down a third of the beard, its front rounding over the chest
+	back = jaw_lo.y + 0.17 * k
+	P, R = [], []
+	for i, s in enumerate(np.linspace(0, 1, 8)):
+		z = top + 0.03 * k - s * length * 0.5
+		d = (back - front) * (1 - 0.45 * s) / 2 + 0.006
+		P.append((0.0, front + d - 0.004 * k, z))
+		R.append((width * 0.5 * (1 - 0.3 * s ** 1.4) + 0.002, d))
+	R[0] = (R[0][0] * 0.7, R[0][1] * 0.6)
+	R[-1] = (R[-1][0] * 0.55, R[-1][1] * 0.5)
+	rings, s = sweep(P, R, (0, -1, 0), n=20, ex=2.2, grooves=4, gdepth=0.05, jit=0.0015, seed=seed)
+	parts.append(solid("beard_mass", rings, [m], [0.1 + 0.4 * v / max(s) for v in s], 1.0))
+	# the locks, two rows, each lock at its own depth (no two surfaces in one place). The back row: long wavy locks that
+	# gather and twist into three clumps (the middle one longest). The front row: short locks over the roots, curling out.
+	n = 7 if width < 0.5 else 9
+	rows = [(n, 1.0, 0.0), (n - 2, 0.42, -0.022 * width / 0.45)]
+	for row, (cnt, lfac, dy) in enumerate(rows):
+		lw = width / cnt * (1.3 if row == 0 else 1.15)
+		for i in range(cnt):
+			t = i / (cnt - 1) - 0.5
+			clump = -1 if t < -0.17 else 1 if t > 0.17 else 0
+			ln = length * lfac * ((1.0 if clump == 0 else 0.8) - 0.12 * abs(t)) * rng.uniform(0.88, 1.04)
+			x0 = t * width * (0.86 if row == 0 else 0.78)
+			# (a clump stays a little spread: two locks gathering to one point met tip to tip, shimmer)
+			xt = clump * width * 0.3 + t * width * 0.14 if row == 0 else x0 * 1.35
+			z0 = top - (0.0 if row == 0 else 0.012) - abs(t) * 0.05 * width
+			y0 = front + 0.012 + 0.007 * (i % 2) + dy - 0.006 * (1 - 2 * abs(t))
+			ph = rng.uniform(0, math.pi * 2)
+			amp = width * (0.05 if row == 0 else 0.03)
+			P, R = [], []
+			for s_ in np.linspace(0, 1, 14):
+				gather = s_ ** 1.4
+				x = x0 + (xt - x0) * gather + amp * math.sin(2.2 * math.pi * s_ + ph) * math.sin(math.pi * s_)
+				if row == 1:
+					x += math.copysign(1, t or 1) * width * 0.06 * s_ ** 3  # curls out
+				y = y0 - width * (0.06 * min(1.0, s_ * 2.5) * (1 if row == 0 else 0.6) + 0.1 * s_ ** 1.5)  # (forward all the way down: the hunched Rat's tips went into his poncho)
+				P.append((x, y, z0 - ln * s_))
+				taper = (1 - s_ ** 2.4) * (1 + 0.15 * math.sin(math.pi * s_))
+				R.append((lw * 0.5 * taper + MIN_T, lw * 0.3 * taper + MIN_T))
+			rings, sl = sweep(P, R, (0, -1, 0), n=10, ex=2.2, grooves=4, gdepth=0.16, jit=0.001, seed=seed + i + 20 * row)
+			parts.append(solid("beard_lock", rings, [m], [v / max(sl) for v in sl], 1.0))
+	# the moustache: two thick locks from under the nose, out and drooping down past the mouth onto the beard
+	mw = width * 0.5
+	for sd in (-1, 1):
+		P, R = [], []
+		for s_ in np.linspace(0, 1, 12):
+			x = sd * (0.01 + mw * math.sin(math.pi / 2 * min(1, s_ * 1.3)))
+			z = top + 0.05 * width - 0.45 * width * s_ ** 2.0
+			y = front - 0.03 * width + tache_in - 0.04 * width * math.sin(math.pi * s_)
+			# the two halves overlap under the nose: one sits a little in front and higher, so their skins never meet (shimmer)
+			y -= 0.006 * (1 + sd) * (1 - s_)
+			z += 0.004 * (1 + sd) * (1 - s_)
+			P.append((x, y, z))
+			taper = (1 - s_ ** 2.0) * (0.75 + 0.25 * math.sin(math.pi * min(1, s_ + 0.3)))
+			R.append((0.085 * width * taper + MIN_T, 0.06 * width * taper + MIN_T))
+		rings, sl = sweep(P, R, (0, -1, 0), n=10, ex=2.2, grooves=4, gdepth=0.14, jit=0.0008, seed=seed + 40 + sd)
+		parts.append(solid("moustache", rings, [m], [0.1 + 0.9 * v / max(sl) for v in sl], 1.0))
+	return parts

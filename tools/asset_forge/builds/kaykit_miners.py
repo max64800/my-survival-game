@@ -30,6 +30,8 @@ from mathutils import Euler, Matrix, Vector
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import kit  # noqa: E402
 import glb_jpeg_clean  # noqa: E402  (Godot can't read Blender's JPEGs with their extra info blocks)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import skeleton_gear  # noqa: E402  (F1343: the miners' hand-built picks and beards)
 
 ROOT = Path(__file__).resolve().parents[3]
 PACK = Path(__file__).resolve().parents[1] / "packs" / "kaykit_skeletons"
@@ -138,14 +140,14 @@ CREATURES = {
 		paint={"bone": "bone_grime", "cloth": "wool_moss", "metal": "iron", "leather": "leather", "shirt": "shirt_moss"},
 		eyes=(1.0, 0.72, 0.2), eye_glow=2.2, beard="beard", beard_len=0.36, beard_w=0.40,
 		pose={"spine": (22, 0, 0), "chest": (10, 0, 0), "head": (-24, 0, 0)}, chest_scale=(1.05, 1.0, 1.0),
-		helmet="cap", tool="shovel",
+		helmet="cap", tool="shovel", new_beard=True,
 		looks={"grime": {}, "soot": dict(paint={"bone": "bone_soot", "cloth": "wool_soot", "leather": "leather_soot", "shirt": "shirt_soot"}, beard="beard_soot", eyes=(1.0, 0.42, 0.12)),
 			"rust": dict(paint={"bone": "bone_rust", "cloth": "wool_soot", "leather": "leather_tan", "shirt": "shirt_rust"}, beard="beard_brown", eyes=(0.85, 1.0, 0.3))}),
 	"lost_miner": dict(src="Skeleton_Rogue", height=1.4, drop=["Skeleton_Rogue_Hood"], head_k=0.82,
 		paint={"bone": "bone_ghost", "cloth": "wool_ghost", "metal": "iron", "leather": "leather_ghost", "shirt": "leather_ghost"},
 		eyes=(0.45, 1.0, 0.75), eye_glow=2.6, beard="beard_ghost", beard_len=0.70, beard_w=0.50, ghost=0.05,
 		pose={"spine": (10, 0, 0), "chest": (6, 0, 0), "head": (-12, 0, 0)}, chest_scale=(1.15, 1.0, 1.1),
-		helmet="miner", tool="pickaxe",
+		helmet="miner", tool="pickaxe", new_beard=True,
 		looks={"frost": dict(paint={"bone": "bone_frost", "cloth": "wool_frost2", "leather": "leather_frost", "shirt": "leather_frost"}, beard="beard_frost", eyes=(0.5, 0.82, 1.0)),
 			"rime": dict(paint={"bone": "bone_rime", "cloth": "wool_rime2", "leather": "leather_rime", "shirt": "leather_rime"}, beard="beard_rime", eyes=(0.35, 0.95, 1.0)),
 			"ghost": dict(eyes=(0.55, 0.9, 1.0))}),
@@ -153,7 +155,7 @@ CREATURES = {
 		paint={"bone": "bone", "cloth": "wool_dark", "metal": "iron", "leather": "leather", "shirt": "leather"},
 		eyes=(1.0, 0.45, 0.12), eye_glow=3.0, beard="beard_red", beard_len=0.62, beard_w=0.62,
 		pose={"spine": (0, 0, 0), "chest": (-4, 0, 0), "head": (4, 0, 0)}, chest_scale=(1.32, 1.12, 1.25),
-		helmet="foreman", tool="big_pick", looks={"": {}}),
+		helmet="foreman", tool="big_pick", new_beard=True, looks={"": {}}),
 	# Mossprop Workings' boss (F468): the miner who propped the tunnels, rotted with them. A rotten-timber helm with
 	# moss on it, a double-bit felling axe (his Great Chop), a big plank shield on the left arm (blocks from the front).
 	"prop_warden": dict(src="Skeleton_Warrior", height=1.9, drop=["Skeleton_Warrior_Helmet"],
@@ -627,6 +629,14 @@ def beard(jaw_lo, jaw_hi, chest_front, cfg):
 		o = kit.cone(0.06 * k, 0.02 * k, 0.24 * k, (s * 0.11 * k, front - 0.03 * k + cfg.get("tache_in", 0.0), top + 0.01 * k), m, rot=(0, s * 66, 0), verts=5, bevel=0.0)
 		o.scale = (1.0, 0.6, 1.0)
 	objs = new_objs(before)
+	if cfg.get("new_beard"):  # F1343 (owner, Dec 11: "still blocky"): swept wavy locks, skeleton_gear.py
+		# (the old blocks above are still made, then thrown away: they use the shared dice, and skipping them moved the
+		# helmet's dents onto the skull, shimmer)
+		for o in objs:
+			bpy.data.objects.remove(o, do_unlink=True)
+		objs = skeleton_gear.beard(jaw_lo, front, top, width, length, k, PAINT[cfg["beard"]][1], cfg["beard"],
+			cfg.get("tache_in", 0.0), seed=len(cfg["beard"]))
+		return group(objs, "beard")
 	for o in objs:
 		uv_box(o, None)
 	return group(objs, "beard")
@@ -1040,7 +1050,9 @@ def tool(kind):
 	"""The gear in the hand, built along +Y (the hand slot's axis, like KayKit's own weapons), grip at 0."""
 	before = set(bpy.data.objects)
 	wood, ir = paint_mat("wood"), paint_mat("iron_black")  # (round 3: black heads, dark wood)
-	if kind in ("pickaxe", "big_pick"):
+	if kind in ("pickaxe", "big_pick"):  # F1343: hand-forged by skeleton_gear.py (the old box-stack pick below is unused)
+		skeleton_gear.pick(kind, wood, paint_mat("leather"))
+	elif kind == "old_pick":
 		L = 1.0 if kind == "pickaxe" else 1.35
 		r = 0.04 if kind == "pickaxe" else 0.055
 		kit.cylinder(r, L, (0, L / 2 - 0.2, 0), wood, rot=(90, 0, 0), verts=7, bevel=0.006)
@@ -1616,6 +1628,7 @@ def build(name, look):
 
 if __name__ == "__main__":
 	(OUT / "_tex").mkdir(parents=True, exist_ok=True)
+	skeleton_gear.TEX_OUT[0] = OUT / "_tex"
 	for n in CREATURES:
 		if ONLY and n not in ONLY:
 			continue
