@@ -121,6 +121,26 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 - [ ] **F1351 🔁 (F1223, F1207). Tomb of Hald: the broken floor in a hallway doesn't look broken at all.** *From: you (PC, Dec 11, Tomb of Hald play test, picture). Said: 1×* **Built Dec 11:** the two fake floors on the Bridge of Oaths now use the "half gone, rubble" slab you picked for Shield Hall (F1223), not the loose stone that looked whole. Waiting for your play test.
 - [ ] **F1362. Rebuild the whole skeleton miner, not just the pick and beard: the body is too blocky and not as good as our other monsters (Forge Golem etc.).** *From: you (PC, Dec 11, F1343 review page). Said: 1×* The new pick and beard are OK'd and in the game (F1343); skull, bones, clothes and helmet are still the KayKit pack shapes reshaped by tools/asset_forge/builds/kaykit_miners.py. **Paused Dec 11 (owner moved to the Mac):** ChatGPT concept sheet made (`assets/concepts/creatures/new_enemies/lost_miner_v1.png`, chat "Lost Miner Concept Sheet"); **you picked the RIGHT one** (patched blue-grey cloak, leather strap across the chest, braided beard, rusty helmet with lamp, big boots, wrapped forearms, belt pouch). Left: build the Lost Miner in a new `builds/skeleton_body.py` (each bone piece skinned to one KayKit bone, same 24 moves; beard + pick from skeleton_gear.py kept), 3D review page, then the Foreman and the Tunnel Rat. Free to pick up.
 - [ ] **F1320. Zone 1 speed check: measure loading and FPS (start cave, dungeons, Iron King fight) with robots and fix the worst slow spots.** Goes with F309, F1146, F417. *From: you (Mac, Dec 11: "we need to optimize zone 1 first"; overnight pick). Said: 1×* **Dec 11 night, part done (b03ba5b0):** seed 42 remembers which cave variant it needs, so a warm start plans the cave in 10 s instead of 18 s; the plan cache now also keys on the variant. Left: FPS in the dungeons and the Iron King fight on the PC (the Mac's numbers aren't fair). **Dec 11 late (PC):** robot `perfcheck zone withmonsters seed=42` measures all of zone 1 in one run. Fixed: far traps rest (dungeon code 4.0 -> 1.8 ms a step), far dungeon pieces not drawn past 70 m (Emberdeep 10,200 -> 7,700 draw calls). Left: a fair FPS before/after on a quiet PC (tonight's had a test run + a game on the graphics card); Orrin (10,900 draws) and the Iron King's hall (9,300 draws, 0.4-0.6 s hitch on arriving) are next; full test suite not run yet.
+  - **Next-chat prompt (saved Dec 11, PC only; FIRST TYPE: /model opus):**
+    ```
+    You are a Claude on the dwarf game (PC). Model: Opus. Read CLAUDE.md first; the owner doesn't code, explain simply.
+    TASK: F1320, zone 1 speed (goes with F309, F1146, F417). Continue on the PC.
+    NEXT STEPS:
+    1. git pull, check other chats (ListAgents, git log -40, Grep F1320), claim F1320 in FEEDBACK.md.
+    2. Quiet PC only (no test runs, no games; check Get-Process). Run, muted:
+       $GODOT --audio-driver Dummy --path . -- claude=speedcheck seed=42 perfcheck zone withmonsters > scratch log
+       (write raw to a file; quiet_run.py cuts the middle). Gives a table: start cave, 12 dungeons, Iron King seated + fight.
+    3. Show the owner a fair table (fps, 1% low, draws) vs Dec 11 night numbers in JOURNAL.md (Grep "F1320").
+    4. Next spots: orrin (10,900 draw calls) and the Iron King's Throne Hall (9,300 draws, 0.4-0.6 s hitch on arriving,
+       physics spike 351 ms). Tools: `perfcheck at=dungeon:orrin tris|split|farcut withmonsters`.
+    5. Single tests while fixing, run_tests.sh once at the end, journal-inbox entry, merge_inbox.py, push.
+    DONE (f3955eb3): src/world/mine_traps.gd step(): CLOCK_MOVERS rest past STILL_FAR 50 m; src/world/dungeon_build.gd
+    SEEN_TO 70 m visibility range on wall blocks + things (not within MOUTH_ALWAYS 24 m of d.mouth); perfcheck.gd _zone_tour.
+    OWNER: a 3-5 min new world is fine; never make the player wait near a cave, ruin or dungeon.
+    WATCH OUT: the cave plan cache resets whenever planning code changes (other chats), so a load can take 190 s; that's
+    not a player problem. test_dungeon has 5 failures that were already there (material null, hammerfall shaped rooms,
+    Pell's pipe rack); test_jump_the_rolling_gear is known (F1316).
+    ```
 - [ ] **F1321. Full test run (full=1) and fix what fails.** **Dec 11 late (PC):** a new full=1 run was started but stopped when the owner moved to the Mac; no new results, nothing changed. Next: run full=1 again on the Mac. *From: you (Mac, Dec 11, overnight pick). Said: 1×* **Dec 11 night, part done (b03ba5b0, 9b523199):** fixed the Rebuilding Chest test, statue clank, captains' 3 hits, 3 Hammerfall torches, re-measured fair reach, halfhelm Shield Bash up close, ~15 stale tests. Still failing (see the Claude-noticed items F1322–F1326 and the journal 2026-12-11 overnight entry): Iron King fists, Hammerfall gear fan/rolling gear, dwarf aim/camera, some monster looks tests, and world-making tests (landmarks, old trail, keep clear, secret caves, mineshafts, POIs, worn floors, ruins).
 
 **Dec 7 (owner asked "are 12 dungeons and 12 ruins in the game?"):**
