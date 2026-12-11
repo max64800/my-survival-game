@@ -15846,7 +15846,7 @@
 "label":"Loose stone"
 },
 {
-"model":"dungeon/floor_loose_flagstone.glb",
+"model":"dungeon/floor_broken_flagstone.glb",
 "pos":[
 33.0,
 -8.0,
@@ -15855,10 +15855,10 @@
 "yaw":180,
 "scale":1.0,
 "role":"trap",
-"label":"Fake floor (it gives way: spikes below)"
+"label":"Fake floor (half its stones gone: it gives way)"
 },
 {
-"model":"dungeon/floor_loose_flagstone.glb",
+"model":"dungeon/floor_broken_flagstone.glb",
 "pos":[
 37.0,
 -8.0,
@@ -15867,7 +15867,7 @@
 "yaw":270,
 "scale":1.0,
 "role":"trap",
-"label":"Fake floor (it gives way: spikes below)"
+"label":"Fake floor (half its stones gone: it gives way)"
 },
 {
 "model":"decor/furn_wall_torch_iron.glb",

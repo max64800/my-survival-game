@@ -131,7 +131,9 @@ static var LIST := {
 		fire = 1.25, frost = 0.25, poison = 0.0, walk = 1.4, run = 3.4, pack = [1, 2], xp = 20,
 		color = Color(0.55, 0.75, 1.0), shape = "ghost", recover = 1.4,
 		# the angry one: it rocks back, mace high, and swoops in with a slanting blow (a short lunge; owner, Nov 22: mace move 2 alone was "just spinning")
-		attacks = [{name = "Swooping Blow", anim = "SliceDiag", warn_sound = "warn_ghost_sting", tell = 0.85, damage = 18, type = "blunt", reach = 3.0, parry = "any", lunge = true, small_lunge = true, lunge_speed = 3.6, rest = 3.5}],
+		# F1349 (owner Dec 11: "ghosts hit me from quite far"): the ghosts' lunges (Swooping Blow, Grave Smash) had no
+		# measured reach, so they landed 2.2-2.4 m out while the mace clearly missed; lunge_reach keeps them up close.
+		attacks = [{name = "Swooping Blow", anim = "SliceDiag", warn_sound = "warn_ghost_sting", tell = 0.85, damage = 18, type = "blunt", reach = 3.0, parry = "any", lunge = true, small_lunge = true, lunge_speed = 3.6, lunge_reach = 0.7, rest = 3.5}],
 		drops = []},
 	"ghost_c": {name = "Bearded Shade", dungeon_only = true, sleeps = true, no_variant = true, ragdoll = false, ghost = true, rise_near = 7.0,
 		size = 1.05, height = 1.55, hp = 170, armor = 0, stun = 70, slash = 0.8, blunt = 0.9, pierce = 0.6,
@@ -148,7 +150,7 @@ static var LIST := {
 		attacks = [{name = "Warden's Combo", anim = "mace_1", warn_sound = "beetle_rumble", tell = 0.9, damage = 16, type = "blunt", reach = 2.6, parry = "any", rest = 6.0,
 				follow = {anim = "mace_2", tell = 0.6, damage = 16, warn_sound = null, follow = {anim = "mace_3", tell = 0.6, damage = 18,
 					follow = {anim = "mace_4", tell = 0.75, damage = 26, knockdown = true}}}},
-			{name = "Grave Smash", anim = "mace_4", warn_sound = "beetle_rumble", tell = 1.0, damage = 24, type = "blunt", reach = 3.4, parry = "any", lunge = true, small_lunge = true, lunge_speed = 3.8, rest = 5.0}],
+			{name = "Grave Smash", anim = "mace_4", warn_sound = "beetle_rumble", tell = 1.0, damage = 24, type = "blunt", reach = 3.4, parry = "any", lunge = true, small_lunge = true, lunge_speed = 3.8, lunge_reach = 1.0, rest = 5.0}],
 		drops = []},
 	# Tomb of Hald Ironbrow (owner, Nov 24, F843). The mini boss: Hald's oath-brother, a big Bearded Shade who still
 	# guards the Honour Chapel. He blocks every hit from the front (front_shield, like the Prop Warden): walk round him.
@@ -163,7 +165,7 @@ static var LIST := {
 		color = Color(0.62, 0.92, 0.75), shape = "ghost", recover = 1.7,
 		attacks = [{name = "Shield Charge", anim = "charge", warn_sound = "beetle_rumble", tell = 1.1, damage = 18, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 8.0, parry = "shield", knockdown = true, lunge = true, straight = true, lunge_reach = 0.7},
 			{name = "Oath Chop", anim = "Chop", warn_sound = "beetle_rumble", tell = 1.0, damage = 20, type = "blunt", reach = 2.4, parry = "any", rest = 3.5},
-			{name = "Grave Smash", anim = "mace_4", warn_sound = "beetle_rumble", tell = 1.1, damage = 22, type = "blunt", reach = 3.2, parry = "any", lunge = true, small_lunge = true, lunge_speed = 3.4, rest = 7.0}],
+			{name = "Grave Smash", anim = "mace_4", warn_sound = "beetle_rumble", tell = 1.1, damage = 22, type = "blunt", reach = 3.2, parry = "any", lunge = true, small_lunge = true, lunge_speed = 3.4, lunge_reach = 1.0, rest = 7.0}],
 		drops = []},
 	# Hald's two tomb guards (F849, owner: "2 easy ghost minions fight with him"): small and weak, one slow swing.
 	"hald_shade": {name = "Tomb Shade", dungeon_only = true, sleeps = true, no_variant = true, ragdoll = false, ghost = true, rise_near = 9.0,
@@ -182,7 +184,7 @@ static var LIST := {
 		attacks = [{name = "Ironbrow's Combo", anim = "mace_1", warn_sound = "beetle_rumble", tell = 0.9, damage = 16, type = "blunt", reach = 2.6, parry = "any", rest = 4.0, chain = true,
 				follow = {anim = "mace_2", tell = 0.6, damage = 16, warn_sound = null, follow = {anim = "mace_3", tell = 0.6, damage = 18,
 					follow = {anim = "mace_4", tell = 0.75, damage = 26, knockdown = true}}}},
-			{name = "Grave Smash", anim = "mace_4", warn_sound = "beetle_rumble", tell = 1.0, damage = 24, type = "blunt", reach = 3.4, parry = "any", lunge = true, small_lunge = true, lunge_speed = 4.6, rest = 3.5}],
+			{name = "Grave Smash", anim = "mace_4", warn_sound = "beetle_rumble", tell = 1.0, damage = 24, type = "blunt", reach = 3.4, parry = "any", lunge = true, small_lunge = true, lunge_speed = 4.6, lunge_reach = 1.0, rest = 3.5}],
 		drops = []},
 	# The Quiet Barrows (F906, owner Nov 25: "ghosts and spiders, the boss a rune ghost"). The Barrow Warden: a big
 	# Bearded Shade who leads the Keepers' Barrow (not a boss: two keepers rise with him).
@@ -191,7 +193,7 @@ static var LIST := {
 		fire = 1.25, frost = 0.25, poison = 0.0, walk = 1.2, run = 3.2, pack = [1, 1], xp = 40,
 		color = Color(0.62, 0.9, 0.8), shape = "ghost", recover = 1.7,
 		attacks = [{name = "Warden's Chop", anim = "Chop", warn_sound = "beetle_rumble", tell = 1.0, damage = 18, type = "blunt", reach = 2.4, parry = "any", rest = 3.5},
-			{name = "Grave Smash", anim = "mace_4", warn_sound = "beetle_rumble", tell = 1.1, damage = 20, type = "blunt", reach = 3.2, parry = "any", lunge = true, small_lunge = true, lunge_speed = 3.4, rest = 6.0}],
+			{name = "Grave Smash", anim = "mace_4", warn_sound = "beetle_rumble", tell = 1.1, damage = 20, type = "blunt", reach = 3.2, parry = "any", lunge = true, small_lunge = true, lunge_speed = 3.4, lunge_reach = 1.0, rest = 6.0}],
 		drops = []},
 	# The end boss: the Barrow Keeper, a rune ghost (owner). He holds the Barrow Key (DungeonKeys.KEYS.key_barrow) to
 	# the King's Grave. Up close he fights with the ghost boss's mace moves. Step 2 (Nov 30): from 4.5 to 14 m away he
@@ -205,7 +207,7 @@ static var LIST := {
 		attacks = [{name = "Keeper's Combo", anim = "mace_1", warn_sound = "beetle_rumble", tell = 0.9, damage = 16, type = "blunt", reach = 2.6, parry = "any", rest = 4.0, chain = true, step_in = 2.6,
 				follow = {anim = "mace_2", tell = 0.6, damage = 16, warn_sound = null, follow = {anim = "mace_3", tell = 0.6, damage = 18,
 					follow = {anim = "mace_4", tell = 0.75, damage = 26, knockdown = true}}}},
-			{name = "Grave Smash", anim = "mace_4", warn_sound = "beetle_rumble", tell = 1.0, damage = 24, type = "blunt", reach = 3.4, parry = "any", lunge = true, small_lunge = true, lunge_speed = 4.6, rest = 3.5},
+			{name = "Grave Smash", anim = "mace_4", warn_sound = "beetle_rumble", tell = 1.0, damage = 24, type = "blunt", reach = 3.4, parry = "any", lunge = true, small_lunge = true, lunge_speed = 4.6, lunge_reach = 1.0, rest = 3.5},
 			{name = "Rune Bolt", anim = "throw", tell = 0.85, damage = 14, type = "blunt", reach = 14.0, min_reach = 4.5, parry = "any", shield_stops = true, rest = 2.4,
 				bolt = 10.0, homing = 50.0, buildup = {chill = 35}}],  # (homing: it bends after you a little, F1018)  # (bolt = its speed in m/s: about 1 s to fly 10 m, time to step aside)
 		drops = []},

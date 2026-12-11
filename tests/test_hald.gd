@@ -90,7 +90,7 @@ func test_the_fake_floors_give_way_over_a_deadly_drop() -> void:
 	var fakes: Array = DungeonBuild.load_plan("hald").props.filter(func(p): return DungeonBuild.thing_kind(p) == "floor")
 	check_eq(fakes.size(), 2, "two fake floor slabs (F1207: none in the rooms)")
 	for p in fakes:
-		check_eq(String(p.model), "dungeon/floor_loose_flagstone.glb", "a stone slab, not boards (a stone tomb, F856)")
+		check_eq(String(p.model), "dungeon/floor_broken_flagstone.glb", "a half-gone stone slab (F1351: the loose one didn't look broken; stone, not boards: F856)")
 		var hit := ""
 		for drop in [3.0, 10.0]:  # (a pit 3 m down, the chasm 10 m)
 			var under := DungeonMap.to_world(d, Vector3(float(p.pos[0]), float(p.pos[1]) - drop + 0.3, float(p.pos[2])))

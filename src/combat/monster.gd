@@ -138,7 +138,9 @@ func setup(p_uid: int, p_kind: String, p_leader: bool, p_home: Vector3, p_varian
 func _ready() -> void:
 	collision_layer = MONSTER_LAYER
 	collision_mask = World.TERRAIN_LAYER | PieceNode.PIECE_LAYER
-	if not data.get("flies", false):
+	# F1348 (owner Dec 11, Tomb of Hald): two ghosts on the stairs jammed each other in a round doorway and just
+	# stood there. Ghosts float through each other (and every other creature); walkers still bump.
+	if not data.get("flies", false) and not data.get("ghost", false):
 		collision_mask |= MONSTER_LAYER  # walkers bump into each other, never overlap (owner, F233); a bat flock doesn't
 	set_meta("monster_uid", uid)
 	var s: float = data.size * (Monsters.LEADER.size if leader else 1.0)
@@ -1793,7 +1795,20 @@ func _crawl(delta: float, dir: Vector3, speed: float) -> void:
 
 
 func _step_onto_floor(at: Vector3) -> void:
+	if not dungeon.is_empty() and _thin_top(at):
+		# F1350 (owner Dec 11, Tomb of Hald: "one spider was on top of the stairs"): it ran up a wall with no ceiling
+		# over it and sat on the wall's top. A dungeon wall's top is no floor: it lets go and drops back into its room.
+		let_go("fall")
+		return
 	global_position = at + Vector3.UP * 0.05
+
+
+## Is `at` the top of a thin wall: the ground falls away a metre or more on both sides (front and back, or left and
+## right)? A ledge or a stair's lip drops on one side only.
+func _thin_top(at: Vector3) -> bool:
+	var gone := func(off: Vector3) -> bool: return _feel(at + off + Vector3.UP * 0.3, Vector3.DOWN, 1.3).is_empty()
+	return (gone.call(Vector3(0.6, 0, 0)) and gone.call(Vector3(-0.6, 0, 0))) \
+		or (gone.call(Vector3(0, 0, 0.6)) and gone.call(Vector3(0, 0, -0.6)))
 	apply_surface(Vector3.ZERO)
 	_tell_surface()
 

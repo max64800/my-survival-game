@@ -332,6 +332,9 @@ func test_the_shield_brother_shows_and_drops_his_shield() -> void:
 		return
 	var shield := rig.dm.dwarf_rig.shield_grip.find_children("*", "MeshInstance3D", true, false)
 	check(not shield.is_empty() and shield.any(func(s): return s.is_visible_in_tree()), "his shield shows")
+	# F1347 (owner Dec 11: "holding his shield ... in his body"): it sits out from his arm, clear of his robe.
+	var out_ok := rig.dm.dwarf_rig.shield_grip.get_children().all(func(p): return (p as Node3D).position.is_equal_approx(Vector3(-Ghost.SHIELD_OUT, 0, 0)))
+	check(out_ok and Ghost.SHIELD_OUT >= 0.1, "his shield sits %.2f m out from his arm, not in his robe" % Ghost.SHIELD_OUT)
 	check(not rig.shield_open(), "shield up while he waits")
 	check(auth.monsters._shield_blocks(m, m.global_position - m.model.global_basis.z * 2.0, false), "it blocks from the front")
 	rig.attack("Chop", 1.0)

@@ -15,6 +15,7 @@ const BODY := "res://assets/models/creatures/ghost_%s.glb"
 const LOOKS := {"ghost_a": "a", "ghost_b": "b", "ghost_c": "c", "ghost_lord": "c", "shield_brother": "c", "hald_shade": "a", "hald_ironbrow": "c", "barrow_warden": "c", "barrow_keeper": "b"}
 const MACE := "mace_silver"
 const SHIELD := "shield_bronze"  ## the Shield-Brother's shield (F850)
+const SHIELD_OUT := 0.12  ## how far (m) his shield sits out from his arm, clear of his robe (F1347)
 ## Each ghost's mace, reshaped from the silver mace (owner, Nov 22: "make them a lot thinner", the skeletons' thick
 ## weapons looked like toys; the Bearded Shade's "twice as long", the Wrathful Shade's "very long" too):
 ## [how long (x the mace's 0.7 m: only the bare shaft between the grip wrap and the head stretches), how thick].
@@ -95,6 +96,11 @@ static func _dress(dm: DwarfModel, look: String, color: Color, kind := "") -> vo
 		# F850 (owner: "hits from the front are blocked but you can't see a shield"): the Shield-Brother's old bronze
 		# shield on his left arm, in the ghost shader but more solid than his body, so you see what stops your blows.
 		dm.set_shield(SHIELD)
+		# F1347 (owner Dec 11: "he's holding his shield weird, like in his body mainly"): a dwarf's grip, but the ghost's
+		# robe is bulkier than a dwarf, so held up its back half sat in his chest and hanging down his robe poked
+		# through it. 12 cm out from the arm, along its face: still in his hand, clear of the robe both ways.
+		for part: Node3D in dm.dwarf_rig.shield_grip.get_children():
+			part.position = Vector3(-SHIELD_OUT, 0.0, 0.0)
 		var sh := ShaderMaterial.new()
 		sh.shader = SHADER
 		sh.set_shader_parameter("tint", color.lerp(Color(1.0, 0.85, 0.55), 0.35).lightened(0.25))

@@ -242,6 +242,37 @@ func test_up_high_keeps_clear_of_built_things() -> void:
 	CaveMaker.use_layout(was)
 
 
+## F1350 (owner Dec 11, Tomb of Hald: "one spider was on top of the stairs"): a spider that runs up a dungeon wall with
+## no ceiling over it doesn't sit on the wall's top; it lets go and drops back down. A ledge's lip is still floor.
+func test_a_spider_never_sits_on_a_wall_top() -> void:
+	await _setup()
+	var b := player.global_position + Vector3(0, 300, 0)  # (high above the cave: only the boxes below are there)
+	var body := StaticBody3D.new()
+	body.collision_layer = World.TERRAIN_LAYER
+	tree.root.add_child(body)
+	for box in [[Vector3(0, -0.2, 0), Vector3(8, 0.4, 8)], [Vector3(0, 1.5, 0), Vector3(0.5, 3, 6)]]:  # a floor, a thin wall
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = box[1]
+		cs.shape = sh
+		cs.position = box[0]
+		body.add_child(cs)
+	body.global_position = b
+	for i in 3:
+		await tree.physics_frame
+	var sp := _spawn_at("cave_spider", b + Vector3(2, 0.1, 2))
+	check(sp._thin_top(b + Vector3(0, 3, 0)), "the thin wall's top is a wall top")
+	check(not sp._thin_top(b + Vector3(2, 0, 0)), "the open floor is floor")
+	check(not sp._thin_top(b + Vector3(3.95, 0, 0)), "the lip of a ledge (a drop on one side only) is floor")
+	sp.cling_to(b + Vector3(0.25, 2.8, 0), Vector3.RIGHT)
+	sp.dungeon = {here = true}  # (only "in a dungeon" counts here; cleared again before the next frame)
+	sp._step_onto_floor(b + Vector3(0, 3, 0))
+	sp.dungeon = {}
+	check(not sp.clinging(), "it let go of the wall")
+	check(sp.global_position.y < b.y + 3.0 and sp.global_position.x > 0.25, "it drops back on its own side, not onto the top")
+	body.queue_free()
+
+
 ## Co-op: everyone sees which surface it is on, also a player who joins later.
 func test_everyone_sees_the_surface() -> void:
 	await _setup()
