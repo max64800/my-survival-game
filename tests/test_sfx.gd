@@ -123,6 +123,8 @@ func test_bites_cooking_and_skill_ups_have_their_own_sounds() -> void:
 	check(Sfx._variants("hurt").size() >= 1, "the dwarf's 'oof' that every hit plays exists")
 	check_eq(MonsterManager.you_hit_sound("lost_miner", 6.0), "", "an armed skeleton's blow: only the 'oof', no zing (F1198, F1328)")
 	check_eq(MonsterManager.you_hit_sound("ghost_lord", 20.0), "", "a big armed blow: only the 'oof' too (F1328)")
+	check_eq(MonsterManager.you_hit_sound("foreman", 12.0, "Pick Whirl"), "hit_warhammer", "the Pit Boss's spin lands with the warhammer smack (F1341)")
+	check(Sfx.has("hit_warhammer"), "the warhammer smack exists")
 	check(GameAuthority.craft_sound_name("campfire") != "craft" or not Sfx.has("cook"), "the campfire sizzles once 'cook' is in")
 	check_eq(GameAuthority.craft_sound_name("workbench"), "craft", "the workbench still hammers")
 	check(Sfx.has(GameAuthority.craft_sound_name("campfire")), "the campfire's sound exists")
