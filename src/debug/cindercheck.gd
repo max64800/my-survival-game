@@ -6,6 +6,7 @@ extends Node
 ## folding iron steps (`smallonly`: only these two).
 ## Run: godot --audio-driver Dummy --path . -- cindercheck dungeon12 claude=cinderhold_traps cindershots=<folder>
 ## `kingonly`: only the Iron King on his throne and his wake (step 3).
+## `lookonly`: the step 5 look (King niches, lit furnaces, banners, the chasm's molten channel).
 ## `captainsonly`: the two King's Captains (step 4): the Crucible Captain's Shield Charge, the Watch Captain's Leap Slam.
 ## (not shots=: that makes the dungeon test start take its own pictures and turn the dwarf meanwhile)
 
@@ -149,6 +150,16 @@ func _run() -> void:
 		await _shot("r3_crucible_hall")
 		await _stand(d, Vector3(83.0, 20.55, 74.0), Vector3(83.0, 21.5, 88.0))
 		await _shot("r4_throne")
+		get_tree().quit()
+		return
+	if "lookonly" in OS.get_cmdline_user_args():  # F988 step 5: the still-burning royal look
+		for v in [["l1_dock_niche", Vector3(60.0, 0.55, 84.0), Vector3(60.0, 2.5, 76.0)],
+				["l2_smelters", Vector3(90.0, 0.55, 76.0), Vector3(91.0, 1.5, 84.0)],
+				["l3_chasm_channel", Vector3(80.0, 10.55, 41.0), Vector3(66.0, 2.0, 46.0)],
+				["l4_casting_floor", Vector3(60.0, 10.55, 31.0), Vector3(60.0, 12.0, 22.0)],
+				["l5_tapping_hall", Vector3(84.0, 20.55, 56.0), Vector3(84.0, 23.0, 68.0)]]:
+			await _stand(d, v[1], v[2])
+			await _shot(v[0])
 		get_tree().quit()
 		return
 	if "fpsonly" in OS.get_cmdline_user_args():  # F1289 (my-survival-game-ea): where the frames go in a guard fight

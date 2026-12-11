@@ -51,7 +51,7 @@ DARK = {"entry", "dock_door", "sort_door", "crib_door", "weigh_door", "slag_door
 	"bellows_door", "coal_door", "watch_door", "shrine_door", "throne_door", "treasury_gate", "slide_door", "slide",
 	"first_bridge", "chain_bridge"}
 DOOR_SCALE = 1.5   # the round doorway at 1.5x: a hole about 2 m wide and 2.6 m high
-WORN = 0.2         # an old foundry, not yet the wrecked look (step 5)
+WORN = 0.125       # step 5 (owner): proud, mostly whole brick, about 1 wall in 8 worn
 
 # The chasm (x 30-90, z 40-52, 20 m under the crown floor): natural rock, open. The two bridges cross it (no side
 # walls, no ceilings); the rooms on its edges have railings there instead of walls (x < 90: over the chasm).
@@ -518,6 +518,14 @@ for x in range(int(PIT[1]), int(PIT[3]), 2):
 	for z in range(int(PIT[2]), int(PIT[4]), 2):
 		prop("dungeon/trap_spikes.glb", x + 1.0, PIT[5], z + 1.0, rng.choice([0, 90, 180, 270]), role="trap",
 			label="The chasm (falling in kills)" if (x, z) == (80, 44) else "")
+# Step 5 (still burning): a channel of glowing molten metal runs the chasm's whole length (z 44-48), seen from every
+# bridge; the spikes stand up dark against it. (Own dice: everything else keeps its place.)
+_rng_melt = random.Random(9885)
+for x in range(int(PIT[1]), int(PIT[3]), 2):
+	for z in (44, 46):
+		prop("dungeon/molten_pool.glb", x + 1.0, PIT[5], z + 1.0, _rng_melt.choice([0, 90, 180, 270]), role="trap")
+for x in (38.0, 54.0, 70.0, 86.0):
+	lights.append([x, PIT[5] + 1.2, 46.0])
 
 # 11 First Bridge (star trap 1): three crucibles of glowing metal swing across it, out over the chasm, out of step, from
 # an iron girder over the bridge (it has no ceiling). Time your run, or shoot their chains.
@@ -642,7 +650,38 @@ prop("dungeon/recipe_stand.glb", 107.4, W, 83.0, 270.0, role="loot", label="Reci
 prop("dungeon/recipe_scroll.glb", 107.4 - 0.007, W + 0.90, 83.0, 270.0, role="loot", tilt=20.0)
 chest("chest_copper", 104.0, 77.0, 0.0, "The Iron King's chest (always)", True, "big", y=W)
 
-# --- 4b. Decor from the catalogue: none yet (the foundry's look is step 5). The checks still run on what is there. ---
+# --- 4a. Step 5, the still-burning royal look (owner, Nov 30; statues: the Iron King, owner Dec 11). ---
+# The King in stone in a brick niche (a column each side, his banner over his head, a burning brazier by each column).
+def king_niche(room, side, line, along):
+	fy = SP[room][5]   # (pieces stand on the floor line, props on the boards: + 0.25)
+	nx, nz = {"n": (0, 1), "s": (0, -1), "w": (1, 0), "e": (-1, 0)}[side]
+	yaw = {"n": 0.0, "s": 180.0, "w": 90.0, "e": 270.0}[side]
+	at = lambda d, a: (line + nx * d, along + a) if side in "we" else (along + a, line + nz * d)
+	x, z = at(0.2 + 0.85, 0.0)   # (statue at 0.6: 1.8 x 1.7 m, 3.3 m tall)
+	prop("decor/kd_king_statue.glb", x, fy + 0.25, z, yaw, 0.6, label="The Iron King, in stone")
+	for a in (-1.45, 1.45):
+		x, z = at(0.6, a)
+		for r in (0, 1):
+			piece("column", x, fy + 2.0 * r, z, 0)
+		x, z = at(0.75, 2.6 * (1 if a > 0 else -1))
+		fire_brazier(x, fy + 0.25, z, 1.1)
+	x, z = at(0.45, 0.0)
+	prop("decor/furn_banner_tall_1.glb", x, fy + 3.8, z, yaw, 1.5)
+
+
+king_niche("ore_dock", "n", 76.0, 60.0)
+king_niche("smelter_row", "s", 84.0, 92.0)
+# The King's faded-red banners on the big walls (high up: nothing to walk into).
+for model, x, y, z, yaw, sc in (
+		("furn_banner_tall_1", 55.0, C + 3.6, 22.45, 0.0, 1.5), ("furn_banner_tall_1", 65.0, C + 3.6, 22.45, 0.0, 1.5),
+		("furn_banner_tall_1", 75.0, C + 3.1, 30.45, 0.0, 1.3), ("furn_banner_tall_1", 85.0, C + 3.1, 30.45, 0.0, 1.3),
+		("furn_banner_tall_1", 79.0, W + 3.6, 67.55, 180.0, 1.5), ("furn_banner_tall_1", 89.0, W + 3.6, 67.55, 180.0, 1.5)):
+	prop("decor/%s.glb" % model, x, y, z, yaw, sc)
+# Burning braziers on the Far Landing, either side of the Pattern Door.
+for x in (75.5, 84.5):
+	fire_brazier(x, C, 31.0, 1.1)
+
+# --- 4b. Decor from the catalogue (step 5: lit crucible furnaces, the moulders' tools). ---
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import decor  # noqa: E402
 import junk  # noqa: E402
@@ -655,7 +694,23 @@ def _d(n):
 	return "decor/%s.glb" % n
 
 
-DECOR = []
+W_ = decor.wall
+DECOR = [
+	# 7 Smelter Row: two crucible furnaces, burning, on the north wall (west of the Ash Door).
+	("cf_crucible_furnace", "smelter_row", W_(_d("cf_crucible_furnace"), "n", 70, 87.0)),
+	("cf_crucible_furnace", "smelter_row", W_(_d("cf_crucible_furnace"), "n", 70, 90.6)),
+	# 17 Casting Floor: a furnace each side of the Rest Door (north wall).
+	("cf_crucible_furnace", "casting_floor", W_(_d("cf_crucible_furnace"), "n", 22, 53.0)),
+	("cf_crucible_furnace", "casting_floor", W_(_d("cf_crucible_furnace"), "n", 22, 67.0)),
+	# 2 Ore Dock: ingot stacks and a loaded ingot cart by the west wall.
+	("hw_ingot_cart", "ore_dock", W_(_d("hw_ingot_cart"), "w", 50, 87.5)),
+	("cf_ingot_stack", "ore_dock", W_(_d("cf_ingot_stack"), "w", 50, 78.0)),
+	# 14 Pattern Store: the mould boards and the crucible shelf.
+	("cf_mould_board", "pattern_store", W_(_d("cf_mould_board"), "w", 74, 25.0)),
+	("cf_crucible_shelf", "pattern_store", W_(_d("cf_crucible_shelf"), "n", 18, 83.0)),
+	# 25 Tapping Hall: an ingot mould row along the east wall.
+	("cf_ingot_mould_row", "tapping_hall", W_(_d("cf_ingot_mould_row"), "e", 96, 64.0)),
+]
 
 
 def _plvl(p):
@@ -704,10 +759,13 @@ if _problems:
 	sys.exit("decor breaks the placement rules:\n  " + "\n  ".join(_problems))
 for l in LEVELS:
 	props += decor.props(_items[l], lambda g: SP[g][5])
+for p in props:
+	if p["model"] == "decor/cf_crucible_furnace.glb":
+		p["flame"] = 0.6   # (lit: its fire burns just over its mouth)
 
 # --- 4c. Junk: an old foundry long left: slag, broken tools, bones, dropped torches, crates, fallen brick
-# (tools/dungeons/junk.py; tests/test_dungeon_junk.gd). (The foundry's full look is step 5.)
-WORKS = ["bones", "tools", "slag", "rubble_brick", "torch_dropped", "furn_bucket_metal"]
+# (tools/dungeons/junk.py; tests/test_dungeon_junk.gd). Step 5: broken crucible moulds on both sides of the chasm.
+WORKS = ["bones", "tools", "slag", "crucible_mould", "torch_dropped", "furn_bucket_metal"]
 JUNK_THEMES = {
 	"cinder_gate": ["bones", "rubble_brick", "torch_dropped", "lantern"],
 	"ore_dock": WORKS + ["furn_crate_iron"],
@@ -721,15 +779,15 @@ JUNK_THEMES = {
 	"far_landing": ["bones", "rubble_brick", "torch_dropped"],
 	"pattern_store": ["candles", "tools", "furn_crate_iron", "bones"],
 	"pattern_vault": ["urns", "candles"],
-	"casting_floor": ["slag", "tools", "bones"],
+	"casting_floor": ["slag", "tools", "crucible_mould"],
 	"rest_shrine": ["bedroll_rotten", "candles", "meal", "rags"],
-	"crucible_hall": ["slag", "bones", "tools", "torch_dropped"],
+	"crucible_hall": ["slag", "crucible_mould", "tools", "torch_dropped"],
 	"lift_gate": ["bones", "rubble_brick", "tools"],
 	"upper_gantry": ["bones", "rubble_brick", "tools"],
 	"bellows_hall": WORKS,
 	"coal_bunker": ["slag", "furn_bucket_metal", "bones"],
 	"captains_watch": ["bones", "furn_weapon_stand", "torch_dropped"],
-	"tapping_hall": ["slag", "bones", "torch_dropped"],
+	"tapping_hall": ["slag", "crucible_mould", "torch_dropped"],
 	"ash_shrine": ["candles", "candles", "urns"],
 	"throne_hall": ["bones", "slag", "torch_dropped"],
 	"foundry_treasury": ["candles", "furn_crate_iron"],
