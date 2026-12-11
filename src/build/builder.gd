@@ -394,6 +394,7 @@ func _ev_add_piece(uid: int, piece: String, family: String, pos: Vector3, rot: i
 	n.uid = uid
 	n.piece = piece
 	n.family = family
+	n.look = Pieces.look_at(piece, pos)  # F1229: broken walls differ along a wall (from the spot: same for everyone)
 	pieces_root.add_child(n)
 	n.global_position = pos
 	n.rotation.y = Pieces.yaw_of(rot)

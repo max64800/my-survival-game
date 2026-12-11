@@ -11,6 +11,7 @@ var family := "plank_root"
 var ghost := false  ## true = the see-through preview while placing
 var _ghost_mat: StandardMaterial3D
 var plan := false  ## a blueprint's blue plan piece (set before adding it)
+var look := Vector2i.ZERO  ## F1229: which of its versions shows (x; 0 = the first model) and y = 1: mirrored (Pieces.look_at)
 var capped := false  ## spiral stairs (F780): another flight sits on top (no landing rail, the post stops at the top)
 static var _plan_mat: StandardMaterial3D
 static var _mats := {}
@@ -133,30 +134,30 @@ func set_look_flipped(f: bool) -> void:
 			mi.mesh = mirrored_z(plain) if f else plain
 
 
-static var _mirrored := {}
+static var _mirrored := {}  ## [mesh, axis] -> its mirrored copy
 
 
-## A copy of `mesh` mirrored front to back (z -> -z), with its normals, tangents and triangle order fixed so it
-## lights like the original. Made once per mesh.
-static func mirrored_z(mesh: Mesh) -> ArrayMesh:
-	if _mirrored.has(mesh):
-		return _mirrored[mesh]
+## A copy of `mesh` mirrored front to back (z -> -z; axis 0: left to right, x -> -x), with its normals, tangents and
+## triangle order fixed so it lights like the original. Made once per mesh.
+static func mirrored_z(mesh: Mesh, axis := 2) -> ArrayMesh:
+	if _mirrored.has([mesh, axis]):
+		return _mirrored[[mesh, axis]]
 	var out := ArrayMesh.new()
 	for si in mesh.get_surface_count():
 		var a := mesh.surface_get_arrays(si)
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		for i in v.size():
-			v[i].z = -v[i].z
+			v[i][axis] = -v[i][axis]
 		a[Mesh.ARRAY_VERTEX] = v
 		if a[Mesh.ARRAY_NORMAL] != null:
 			var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 			for i in n.size():
-				n[i].z = -n[i].z
+				n[i][axis] = -n[i][axis]
 			a[Mesh.ARRAY_NORMAL] = n
 		if a[Mesh.ARRAY_TANGENT] != null:
 			var t: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
 			for i in range(0, t.size(), 4):
-				t[i + 2] = -t[i + 2]
+				t[i + axis] = -t[i + axis]
 				t[i + 3] = -t[i + 3]   # (mirroring flips its handedness)
 			a[Mesh.ARRAY_TANGENT] = t
 		if a[Mesh.ARRAY_INDEX] != null:
@@ -180,7 +181,7 @@ static func mirrored_z(mesh: Mesh) -> ArrayMesh:
 				a[key] = arr
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		out.surface_set_material(out.get_surface_count() - 1, mesh.surface_get_material(si))
-	_mirrored[mesh] = out
+	_mirrored[[mesh, axis]] = out
 	return out
 
 
@@ -329,8 +330,8 @@ static var use_models := true  ## false = always the shapes made in code (robots
 
 ## F565: a build site starts reading its pieces' models in the background, so the first wall or floor of a kind
 ## doesn't freeze the game for 50-100 ms while its file is read.
-static func start_loading(p_piece: String, p_family: String) -> void:
-	var key := p_piece + "__" + p_family
+static func start_loading(p_piece: String, p_family: String, version := 0) -> void:
+	var key := model_key(p_piece, p_family, version)
 	if not use_models or _forged_meshes.has(key) or not Pieces.LIST.has(p_piece):
 		return
 	var model: String = Pieces.LIST[p_piece].get("model", "build/" + key)
@@ -342,9 +343,14 @@ static func start_loading(p_piece: String, p_family: String) -> void:
 static var _island_jobs := {}
 
 
+## The model file's name: <piece>__<family>, and _v<N> for a piece's other versions (F1229, Pieces.look_at).
+static func model_key(p_piece: String, p_family: String, version := 0) -> String:
+	return p_piece + "__" + p_family + ("_v%d" % version if version > 0 else "")
+
+
 ## Starts the check for this piece + material's model (its file should be read already: start_loading).
-static func start_checking(p_piece: String, p_family: String) -> void:
-	var key := p_piece + "__" + p_family
+static func start_checking(p_piece: String, p_family: String, version := 0) -> void:
+	var key := model_key(p_piece, p_family, version)
 	if not use_models or _forged_meshes.has(key) or _island_jobs.has(key) or not Pieces.LIST.has(p_piece):
 		return
 	var model: String = Pieces.LIST[p_piece].get("model", "build/" + key)
@@ -364,8 +370,8 @@ static func start_checking(p_piece: String, p_family: String) -> void:
 
 
 ## True when this kind's check (if any) is finished.
-static func check_done(p_piece: String, p_family: String) -> bool:
-	var job: Array = _island_jobs.get(p_piece + "__" + p_family, [])
+static func check_done(p_piece: String, p_family: String, version := 0) -> bool:
+	var job: Array = _island_jobs.get(model_key(p_piece, p_family, version), [])
 	return job.is_empty() or WorkerThreadPool.is_task_completed(job[0])
 
 
@@ -381,21 +387,23 @@ static func _island_result(key: String) -> Array:
 
 ## F417: gets a piece kind ready before the first one goes up (its model read and checked, its solid shape made):
 ## 20-50 ms each, so a ruin does one or two a frame before placing its pieces instead of many in the same frame.
-static func warm_up(p_piece: String, p_family: String) -> void:
-	var made := forged_mesh(p_piece, p_family)
+static func warm_up(p_piece: String, p_family: String, version := 0) -> void:
+	var made := forged_mesh(p_piece, p_family, version)
 	if made == null:
 		PieceMesh.visual(p_piece, p_family)
 	var info: Dictionary = Pieces.LIST[p_piece]
 	if made and info.get("collide_as_model", false) and not info.get("walkable_slope", false):
 		slice_tops(p_piece, p_family, made, info.size)
+		if info.get("versions", 1) > 1:   # (F1229: its mirrored look too)
+			slice_tops(p_piece, p_family, mirrored_z(made, 0), info.size)
 	elif not info.get("walkable_slope", false) and not _solid_shapes.has(p_piece):
 		_solid_shapes[p_piece] = PieceMesh.solid(p_piece).create_trimesh_shape()
 
 
-static func forged_mesh(p_piece: String, p_family: String) -> Mesh:
+static func forged_mesh(p_piece: String, p_family: String, version := 0) -> Mesh:
 	if not use_models:
 		return null
-	var key := p_piece + "__" + p_family
+	var key := model_key(p_piece, p_family, version)
 	var model: String = Pieces.LIST[p_piece].get("model", "build/" + key)  # wall decor: one model for every wood
 	if not _forged_meshes.has(key):
 		var m: Mesh = null
@@ -488,7 +496,9 @@ func _build() -> void:
 	var mi := MeshInstance3D.new()
 	_look = mi
 	# Ghosts use the code shape, except furniture: its real outline, like a crafting bench's (F726: it was a box).
-	var made := forged_mesh(piece, family) if not ghost or (Pieces.turns_freely(piece) and not plan) else null
+	var made := forged_mesh(piece, family, look.x) if not ghost or (Pieces.turns_freely(piece) and not plan) else null
+	if made and look.y == 1:
+		made = mirrored_z(made, 0)  # F1229: every other broken wall the other way round
 	if capped and not ghost:
 		made = stacked_mesh(family)
 	mi.mesh = made if made else PieceMesh.visual(piece, family)
@@ -711,7 +721,7 @@ func _model_slices(made: Mesh, s: Vector3) -> void:
 
 
 static func slice_tops(piece: String, family: String, made: Mesh, s: Vector3) -> PackedFloat32Array:
-	var key := "%s/%s" % [piece, family]
+	var key := [piece, family, made]  # (F1229: each version and mirrored look its own broken top)
 	if not _slices.has(key):
 		var tops := PackedFloat32Array()
 		tops.resize(SLICES)

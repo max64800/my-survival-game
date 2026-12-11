@@ -200,11 +200,12 @@ const LIST := {
 		families = ["plank_root"], station = {"workbench": 1}},
 	# Ruin pieces (Nov 17): the world places them in old ruins (src/world/ruin_tower.gd); nobody can build them
 	# (the build menu hides "legacy"). collide_as_model (F715): they collide as their broken top, not a full wall. Models: tools/asset_forge/builds/stonehold_v2.py (stone) and
-	# hearthbrick_v2_ruin.py (clay brick).
+	# hearthbrick_v2_ruin.py (clay brick). versions (F1229, owner Dec 8: "the same broken wall over and over"): how many
+	# looks it has; each spot gets its own (Pieces.look_at): <piece>__<family>_v<N>.glb, ruin_wall_versions.py.
 	"ruin_wall_worn": {name = "Worn Wall", group = "legacy", size = Vector3(2, 2, 0.3), units = 4, place = "edge",
-		families = ["cut_stone", "clay_brick"], station = {"mason": 99}, collide_as_model = true},
+		families = ["cut_stone", "clay_brick"], station = {"mason": 99}, collide_as_model = true, versions = 9},
 	"ruin_wall_collapsed": {name = "Collapsed Wall", group = "legacy", size = Vector3(2, 2, 0.3), units = 3, place = "edge",
-		families = ["cut_stone", "clay_brick"], station = {"mason": 99}, collide_as_model = true},
+		families = ["cut_stone", "clay_brick"], station = {"mason": 99}, collide_as_model = true, versions = 6},
 	# F1269 (owner, Dec 8: "brick dungeons need more variety ... windows and moss on some"): old brick walls the brick
 	# dungeons put in place of about 1 plain wall in 4 (tools/dungeons/brick_variety.py). Full walls (they collide as
 	# a whole wall). Models: tools/asset_forge/builds/brick_wall_aged.py.
@@ -534,6 +535,18 @@ const FAMILIES := {
 }
 
 const PILLAR_UP_LOSS := 0.02  ## pillars and columns carry weight straight down very well
+
+
+## F1229 (owner, Dec 8: "it's repeating itself over and over"): which of a piece's looks stands at `pos`
+## (x = version, 0 = the first model; y = 1: mirrored left to right). Worked out from the spot alone, so every
+## player in co-op, every reload and every dungeon build sees the same wall there. (0, 0) for pieces with one look.
+static func look_at(piece: String, pos: Vector3) -> Vector2i:
+	var n: int = LIST[piece].get("versions", 1) if LIST.has(piece) else 1
+	if n <= 1:
+		return Vector2i.ZERO
+	var p := Vector3i((pos * 4.0).round())
+	var h := absi((p.x * 73856093) ^ (p.y * 19349663) ^ (p.z * 83492791)) % 1000003
+	return Vector2i(h % n, (h / n) % 2)
 
 
 ## Which station works this material: wood → Workbench, stone/brick → Mason's Table, metal → Anvil.

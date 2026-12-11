@@ -380,7 +380,8 @@ static func placements(d: Dictionary, plan: Dictionary, game := false) -> Dictio
 	for p in plan.get("pieces", []):
 		var r := int(p.rot)
 		var steps := r * 3 if r < 4 else r - 4
-		add.call("build/%s__%s.glb" % [p.id, p.mat], _xform(d, p.pos, steps * 30.0, float(p.get("scale", 1.0)), 0.0))
+		var v := Pieces.look_at(String(p.id), Vector3(p.pos[0], p.pos[1], p.pos[2])).x  # F1229: broken walls differ
+		add.call("build/%s.glb" % PieceNode.model_key(String(p.id), String(p.mat), v), _xform(d, p.pos, steps * 30.0, float(p.get("scale", 1.0)), 0.0))
 	for p in plan.get("props", []):
 		if game and (thing_kind(p) != "" or p.get("role", "") == "loot" or LootProps.is_lootable(p)):
 			continue  # (breakables are built one by one; the recipe stand is a Storage box that draws itself; lootable decor: LootProps)
@@ -642,7 +643,6 @@ func _build(d: Dictionary, plan: Dictionary) -> void:
 		GraphicsSettings.cheap_light(o, 30.0)  # (F417, Dec 3: off smoothly when far: Cinderhold has 67 torches)
 		root.add_child(o)
 		Darkness.mark(o)
-	add_child(root)  # F1146: last, so its thousands of boxes reach the physics at once (a little faster)
 	# Real flames (F1292, F1296: Cinderhold's grand braziers and the fire round the Iron King's throne): the campfire's
 	# Fire at [x, y, z, size], with a warm flickerless light over each (only looks: the braziers are decor).
 	for f: Array in plan.get("fires", []):
@@ -657,6 +657,7 @@ func _build(d: Dictionary, plan: Dictionary) -> void:
 		GraphicsSettings.cheap_light(fl, 40.0)
 		root.add_child(fl)
 		Darkness.mark(fl)
+	add_child(root)  # F1146: last, so its thousands of boxes reach the physics at once (a little faster)
 	print("DUNGEON_BUILD %s: %d models placed" % [d.id, built])
 
 

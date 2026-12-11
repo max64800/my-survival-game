@@ -1494,7 +1494,6 @@ func _fire_spikes(id: int, auth: GameAuthority, opener := 0) -> void:
 		if node and ((pid == opener and ids.size() == 1) or on_any.call(node.global_position)):
 			auth.hurt(pid, SPIKE_DAMAGE, {poison = DART_POISON})  # (every spike poisons: one stack, owner Dec 1, F1009)
 			auth.tell(pid, "Spikes shoot up out of the floor!")
-
 	# F1217 (owner: "I still want the enemies to get poisoned"): creatures on them are stabbed too (ghosts float over).
 	var mm := auth.monsters
 	if mm == null or ids.size() == 1:
@@ -1521,6 +1520,7 @@ func spike_group(id: int) -> Array:
 		if t.kind == "chest_spikes" and String(t.get("prop", {}).get("group", "")) == g:
 			out.append(k)
 	return out
+
 
 ## The chest a spike floor guards (its body; null if there's none near).
 func chest_by(th: Dictionary) -> Node3D:
@@ -1931,7 +1931,6 @@ func _move_spears(id: int, th: Dictionary, now: float, auth: GameAuthority) -> v
 		auth.tell(pid, "Sharp stakes stab out of the wall!")
 
 
-## Everyone: a sleeping spear wall wakes (the host saw someone come near) and stabs on from then, for good.
 ## How far up a popping spike floor's spikes are (0 down, 1 up) at `t` seconds into its round (F1221): a little
 ## rattle up first (SPIKE_POP_PEEK), then the slam.
 static func spike_pop_out(t: float) -> float:
@@ -2012,6 +2011,7 @@ func _pop_spikes(id: int, th: Dictionary, now: float, auth: GameAuthority) -> vo
 			mm._kill(mon, 0)
 
 
+## Everyone: a sleeping spear wall wakes (the host saw someone come near) and stabs on from then, for good.
 @rpc("authority", "call_local", "reliable")
 func _ev_spears_wake(id: int, at: float) -> void:
 	var th: Dictionary = db.things.get(id, {})

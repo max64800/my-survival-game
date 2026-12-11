@@ -339,19 +339,6 @@ static var LIST := {
 			# flat, a small shock ring rolls out (jump it), no falling stones, then he is stuck a moment: hit him.
 			{name = "Leap Slam", anim = "kg_light_0", warn_sound = "beetle_rumble", tell = 1.5, damage = 24, type = "slash", reach = 11.0, min_reach = 4.5, parry = "any",
 				knockdown = true, knock = 3.0, rest = 10.0, leap = 0.6, leap_high = 2.2, shock = 5.0, shock_damage = 8, shocks = 1, stones = 0, daze_after = 2.0}]},
-	# The Iron King (F981/F988 step 3, Dec 4): Cinderhold's boss in the Throne Hall. His own body (IronKing, 2.6 m) and
-	# fight brain (IronKingBrain: 3 phases, telegraphed blows, fire rings, Fade and Rush) on IronKingRig; the host's
-	# Monster runs the brain (Monster._king_think), every computer plays its move orders (MonsterManager._ev_king).
-	# His blows hurt only through his real weapon's hit box, judged by each player's own computer. He starts seated on
-	# his throne (a statue: still until you come near). Owner Dec 4: +60% health per extra player (party_hp), and as much
-	# harder to stun. size x height = his 2.6 m capsule; `attacks` stays empty (the brain picks them).
-	"iron_king": {name = "The Iron King", boss = true, iron_brain = true, statue_hits = 5, hp = 900, dungeon_only = true, rises = true, sleeps = true, rise_near = 12.0, statue = true, loose_loot = true, no_variant = true, ragdoll = false, no_push = true,
-		size = 1.7, height = 1.55, armor = 60, stun = 480, party_hp = 0.6, slash = 0.9, blunt = 1.1, pierce = 0.75,
-		fire = 0.0, frost = 0.5, poison = 0.0, walk = 3.0, run = 3.6, pack = [1, 1], xp = 200,
-		color = Color(0.42, 0.43, 0.46), shape = "iron_king", recover = 1.6,
-		drops = [["keeper_heartstone", 1, 1.0], ["gold_coin", 12, 1.0]],
-		attacks = []},
-	# Sergeant Halfhelm (owner, Nov 28, F977): the Hall of the Shieldbearers' boss, a shield-bash skeleton sergeant.
 	# The Chain Warden (F1305, owner Dec 8): an undead dwarf forge overseer with a hook on a long chain (ChainWarden,
 	# looks ChainWardenRig, chain WardenChain), for the last dungeons, slowly taking the King's Guards' place. Slim:
 	# fewer hit points and less armour than a guard, but he hits from far. F1315 (owner Dec 10): his fight from his 3D page
@@ -391,6 +378,18 @@ static var LIST := {
 			{name = "Two-Fist Slam", anim = "fg_slam", warn_sound = "beetle_rumble", tell = 2.2, damage = 45, type = "blunt", reach = 5.0, blow_reach = 2.6,
 				parry = "none", arc = 150.0, fling = true, knock = 0.0, rest = 8.0, slam_only = true,
 				quake = 9.0, quake_rings = 2, quake_gap = 0.5, quake_damage = 22}]},
+	# The Iron King (F981/F988 step 3, Dec 4): Cinderhold's boss in the Throne Hall. His own body (IronKing, 2.6 m) and
+	# fight brain (IronKingBrain: 3 phases, telegraphed blows, fire rings, Fade and Rush) on IronKingRig; the host's
+	# Monster runs the brain (Monster._king_think), every computer plays its move orders (MonsterManager._ev_king).
+	# His blows hurt only through his real weapon's hit box, judged by each player's own computer. He starts seated on
+	# his throne (a statue: still until you come near). Owner Dec 4: +60% health per extra player (party_hp), and as much
+	# harder to stun. size x height = his 2.6 m capsule; `attacks` stays empty (the brain picks them).
+	"iron_king": {name = "The Iron King", boss = true, iron_brain = true, statue_hits = 5, hp = 900, dungeon_only = true, rises = true, sleeps = true, rise_near = 12.0, statue = true, loose_loot = true, no_variant = true, ragdoll = false, no_push = true,
+		size = 1.7, height = 1.55, armor = 60, stun = 480, party_hp = 0.6, slash = 0.9, blunt = 1.1, pierce = 0.75,
+		fire = 0.0, frost = 0.5, poison = 0.0, walk = 3.0, run = 3.6, pack = [1, 1], xp = 200,
+		color = Color(0.42, 0.43, 0.46), shape = "iron_king", recover = 1.6,
+		drops = [["keeper_heartstone", 1, 1.0], ["gold_coin", 12, 1.0]],
+		attacks = []},
 	# Step 2 (F977/F1183): his own fight. His tower shield blocks from the front; he turns slowly (turns_in_place), so
 	# step round him and hit his back. Shield Bash: shield up, a hard step into you, only in front of him (arc). Shield
 	# Charge: a straight run you sidestep (shield down after it); into a wall, he stands dazed (wall_crash).

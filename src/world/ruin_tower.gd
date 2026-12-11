@@ -259,9 +259,10 @@ func _start_loading_looks() -> void:
 		var key := String(p.id) + "__" + String(p.mat)
 		if not seen.has(key) and Pieces.LIST.has(String(p.id)) and Pieces.FAMILIES.has(String(p.mat)):
 			seen[key] = true
-			PieceNode.start_loading(String(p.id), String(p.mat))
-			if not String(p.id) in RUBBLE and not p.get("fallen", false):
-				_warm.append([String(p.id), String(p.mat)])
+			for v in Pieces.LIST[String(p.id)].get("versions", 1):  # (F1229: every look of a broken wall)
+				PieceNode.start_loading(String(p.id), String(p.mat), v)
+				if not String(p.id) in RUBBLE and not p.get("fallen", false):
+					_warm.append([String(p.id), String(p.mat), v])
 	for c in plan.get("chests", []):  # (their models too: the Brickcrown's 4 chests took 110 ms)
 		Look.start_loading("stations", Storage.model_id(String(c.kind)))
 	Look.start_loading("stations", Storage.model_id("rebuild"))
@@ -293,17 +294,17 @@ func _build() -> bool:
 	var t0 := Time.get_ticks_usec()
 	var pieces: Array = plan.get("pieces", [])
 	while _checks < _warm.size():  # first each kind's model check starts on a helper thread (PieceNode.start_checking)
-		PieceNode.start_checking(_warm[_checks][0], _warm[_checks][1])
+		PieceNode.start_checking(_warm[_checks][0], _warm[_checks][1], _warm[_checks][2])
 		_checks += 1
 		if Time.get_ticks_usec() - t0 > BUILD_MS * 1000:
 			_build_ms += (Time.get_ticks_usec() - t0) / 1000.0
 			return false
 	while not _warm.is_empty():  # then every kind gets ready (each a few ms once its check is done)
-		if not PieceNode.check_done(_warm[-1][0], _warm[-1][1]):
+		if not PieceNode.check_done(_warm[-1][0], _warm[-1][1], _warm[-1][2]):
 			_build_ms += (Time.get_ticks_usec() - t0) / 1000.0
 			return false
 		var w: Array = _warm.pop_back()
-		PieceNode.warm_up(w[0], w[1])
+		PieceNode.warm_up(w[0], w[1], w[2])
 		if Time.get_ticks_usec() - t0 > BUILD_MS * 1000:
 			_build_ms += (Time.get_ticks_usec() - t0) / 1000.0
 			return false

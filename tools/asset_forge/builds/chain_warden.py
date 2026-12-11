@@ -44,6 +44,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(DW / "dwarf_body.glb"))
 ARM = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
 BODY = {o.name: o for o in bpy.context.scene.objects if o.type == "MESH"}
+log("body parts", sorted(BODY))
 A = {}
 
 
@@ -204,113 +205,6 @@ tatter("armor_chest_cloak", 3, 9, 0.12, 0.10, 0.05)
 tatter("armor_legs_underskirt", 5, 14, 0.17, 0.05, 0.04)
 
 
-# ---------------------------------------------------------------- the hood (a shell round his skull, cowl to the shoulders)
-head = BODY["body_head"]
-hp = [head.matrix_world @ v.co for v in head.data.vertices]
-skull = [p for p in hp if p.z > 0.98]
-lo = Vector([min(p[i] for p in skull) for i in range(3)])
-hi = Vector([max(p[i] for p in skull) for i in range(3)])
-C = (lo + hi) / 2
-R = (hi - lo) / 2
-C.z = lo.z + 0.02  ## the skull's middle sits low (only its top half is above 0.98 m)
-R.z = hi.z - C.z
-log("skull", tuple(round(x, 3) for x in C), tuple(round(x, 3) for x in R))
-COWL_Z = 0.84  ## m: where the cowl ends on his shoulders
-HOOD_ROOM = 0.004  ## m the dome stands off the skull before the hair push (was 2-3 cm: "too bulky")
-bm = bmesh.new()
-bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=18, radius=1.0, calc_uvs=True)
-for v in bm.verts:
-	d = v.co.copy()
-	h = Vector((d.x, d.y, 0))
-	if d.z >= 0:  # the dome: close round the skull (round 4, owner: "too bulky": the hair push below keeps it out)
-		p = Vector((C.x + d.x * (R.x + HOOD_ROOM), C.y + d.y * (R.y + HOOD_ROOM), C.z + d.z * (R.z + HOOD_ROOM)))
-		k = max(0.0, d.normalized().dot(Vector((0, 0.55, 0.83))) - 0.75) / 0.25  # the point at the back
-		p += Vector((0, 0.45, 0.9)) * 0.03 * k * k
-	else:  # the cowl: falls to his shoulders, hardly flaring
-		t = -d.z
-		w = 1.0 + 0.18 * t ** 2
-		hd = h.normalized() if h.length > 1e-6 else Vector((0, 1, 0))
-		p = Vector((C.x + hd.x * (R.x + HOOD_ROOM) * w, C.y + hd.y * (R.y + HOOD_ROOM) * w, C.z - t * (C.z - COWL_Z)))
-	# a lumpy hand-made shape, no perfect ellipsoid
-	p += d * 0.005 * noise.noise(d * 3.0 + Vector((4.2, 1.1, 0.3)))
-	v.co = p
-# the face opening (face and beard show) and the open bottom
-dead = []
-for f in bm.faces:
-	c = f.calc_center_median()
-	front = (c.y - C.y) / max(0.01, (c - Vector((C.x, C.y, c.z))).length)
-	edge = 0.025 * noise.noise(c * 18)
-	if front < -0.42 + edge and c.z < C.z + R.z * 0.55:
-		dead.append(f)
-	elif c.z < COWL_Z + 0.006:
-		dead.append(f)
-bmesh.ops.delete(bm, geom=dead, context="FACES")
-hood_me = bpy.data.meshes.new("armor_head_hood")
-bm.to_mesh(hood_me)
-bm.free()
-HOOD = bpy.data.objects.new("armor_head_hood", hood_me)
-bpy.context.scene.collection.objects.link(HOOD)
-A["armor_head_hood"] = HOOD
-tatter("armor_head_hood", 11, 14, COWL_Z, 0.035, 0.025, rip_h=0.05)  # (a ragged hem, a few moth holes)
-
-# push the hood outside his coat and body (no two surfaces in the same place)
-pts, nrm = [], []
-for o in [A["armor_chest_leather"], A["armor_chest_cloak"], BODY["body_torso"], BODY["body_shirt"], head]:
-	mw = o.matrix_world
-	nm = mw.to_3x3().inverted().transposed()
-	for v in o.data.vertices:
-		pts.append(mw @ v.co)
-		nrm.append((nm @ v.normal).normalized())
-KDS = kdtree.KDTree(len(pts))
-for i, p in enumerate(pts):
-	KDS.insert(p, i)
-KDS.balance()
-moved = 0
-for _ in range(3):
-	for v in HOOD.data.vertices:
-		_, j, _d = KDS.find(v.co)
-		s = (v.co - pts[j]).dot(nrm[j])
-		if s < GAP:
-			v.co += nrm[j] * (GAP - s)
-			moved += 1
-log("hood pushed out", moved)
-# (round 2: hair tips poked through the dome: nearest-point pushing misses thin strands) every dome point sits GAP
-# further from the skull's middle than any hair/head point in its direction
-HKD = kdtree.KDTree(len(hp))
-for i, q in enumerate(hp):
-	HKD.insert(q, i)
-HKD.balance()
-grown = 0
-for v in HOOD.data.vertices:
-	d = v.co - C
-	if v.co.z < C.z - 0.05 or d.length < 1e-6:
-		continue
-	u = d.normalized()
-	far = max(((hp[j] - C).dot(u) for _, j, _d in HKD.find_range(v.co, 0.07)), default=0.0)
-	if d.length < far + GAP:
-		v.co = C + u * (far + GAP)
-		grown += 1
-log("hood dome grown over hair", grown)
-sm = HOOD.modifiers.new("thick", "SOLIDIFY")
-sm.thickness = 0.006  # (thin cloth)
-sm.offset = 1.0
-bpy.context.view_layer.objects.active = HOOD
-HOOD.select_set(True)
-bpy.ops.object.modifier_apply(modifier="thick")
-poke = 0
-for q in hp:  # the check: no head/hair point may stand outside the hood's dome
-	d = q - C
-	if q.z > C.z + 0.04 and d.length > 1e-6:
-		u = d.normalized()
-		hit, _loc, _n, _i = HOOD.ray_cast(C, u, distance=1.0)
-		if hit and (_loc - C).length < d.length + 0.005:
-			poke += 1
-log("hair points through the hood", poke)
-for p in HOOD.data.polygons:
-	p.use_smooth = True
-HOOD.data.materials.append(M_COAT)
-
-
 def skin_like_body(o, bones, at=None, names=("body_head", "body_torso", "body_shirt")):
 	"""The project's skin copy: every point of o takes the bones of the nearest body points (8, by nearness, top 4
 	kept), only from `bones`. at: one point for the whole part (a hard iron part moves as one, never bends)."""
@@ -349,8 +243,6 @@ def skin_like_body(o, bones, at=None, names=("body_head", "body_torso", "body_sh
 	log("bones", o.name, sorted(groups))
 
 
-# (round 1: hair and arm bones crept into the hood)
-skin_like_body(HOOD, ("Head", "neck_01", "spine_03", "spine_02", "clavicle_l", "clavicle_r"))
 
 
 # ---------------------------------------------------------------- round 4 (owner, Dec 9): iron and wear
@@ -469,95 +361,282 @@ def hang_up(c):
 	return h.normalized() if h.length > 1e-4 else Vector((0, -1, 0))
 
 
-# ---- the iron mask: a dented plate over his face from brow to nose, 2 ember slits; the beard spills out under it
-head_bvh = BVHTree.FromPolygons([head.matrix_world @ v.co for v in head.data.vertices],
-	[tuple(p.vertices) for p in head.data.polygons])
-MASK_GAP = 0.02  ## m in front of his face (its 0.8 cm thickness goes back: 1.2 cm stays clear)
-MX, MZ0, MZ1, MS = 0.17, 0.975, 1.205, 0.005
-NX, NZ = int(2 * MX / MS) + 1, int((MZ1 - MZ0) / MS) + 1
-hit = [[None] * NZ for _ in range(NX)]
-for i in range(NX):
-	for j in range(NZ):
-		loc, _n, _i, _d = head_bvh.ray_cast(Vector((-MX + i * MS, -1.0, MZ0 + j * MS)), Vector((0, 1, 0)))
-		hit[i][j] = loc.y if loc else 0.0
-W = 6  # (the plate spans the face's bumps: the most forward point within 3 cm, then softened)
-env = [[min(hit[a][b] for a in range(max(0, i - W), min(NX, i + W + 1)) for b in range(max(0, j - W), min(NZ, j + W + 1)))
-	for j in range(NZ)] for i in range(NX)]
-for _ in range(3):
-	env = [[sum(env[a][b] for a in range(max(0, i - 2), min(NX, i + 3)) for b in range(max(0, j - 2), min(NZ, j + 3)))
-		/ ((min(NX, i + 3) - max(0, i - 2)) * (min(NZ, j + 3) - max(0, j - 2))) for j in range(NZ)] for i in range(NX)]
-DENTS = [(Vector((0.06, 0, 1.15)), 0.025, 0.005), (Vector((-0.09, 0, 1.03)), 0.02, 0.004),
-	(Vector((0.11, 0, 1.0)), 0.018, 0.004)]
-SLITS = [(s * 0.047, 1.087, s * math.radians(-12)) for s in (-1, 1)]  # (x, z, tilt: the inner ends lower, a scowl)
-SLIT_W, SLIT_H = 0.025, 0.0065
+# ---- the skull (owner, Dec 9, round 4b: "a scary skeleton, or half skeleton, half zombie", skull face, no mask):
+# a big chunky skull (it fills the hood: the last skeleton's thin bones were "really bad"), deep sockets with ember
+# eyes, an open jaw of heavy teeth, his neck bones, and torn patches of dried grey-green skin on his left side
+M_BONE = flat_mat("warden_bone", lin(0.7, 0.62, 0.47), 0.8)  # (round 4b: a stone-block picture made it look tiled)
+M_BONE_D = flat_mat("warden_bone_d", lin(0.4, 0.33, 0.24), 0.9)  # (stained hollows round the sockets)
+M_SOCKET = flat_mat("warden_socket", lin(0.04, 0.03, 0.025), 1.0)
+M_SKIN = tex_mat("warden_skin", ROOT / "assets/textures/kings_guard/dried_skin_tile_col.png", 3.0, tint=(0.55, 0.62, 0.45))
+M_EYE = flat_mat("warden_eye_glow", lin(1.0, 0.45, 0.12), 0.5)
+SC = Vector((0.0, 0.035, 1.105))  ## the skull's middle
+SRX, SRY, SRZ = 0.15, 0.158, 0.135  ## its half sizes (a dwarf-sized skull: wide and heavy)
+SOCKETS = [Vector((s * 0.056, 0, 1.083)) for s in (-1, 1)]
+SOCK_R, SOCK_D = 0.044, 0.05
+NOSE = Vector((0, 0, 1.028))
+TEETH_Z = 0.99  ## the upper teeth's top: the skull's face ends here
 
 
-def mask_y(x, z):
-	i = min(NX - 1, max(0, round((x + MX) / MS)))
-	j = min(NZ - 1, max(0, round((z - MZ0) / MS)))
-	y = min(env[i][j], hit[i][j]) - MASK_GAP
-	for c, r, d in DENTS:
-		y += d * math.exp(-((x - c.x) ** 2 + (z - c.z) ** 2) / (r * r))
-	return y + 0.002 * noise.noise(Vector((x * 30, z * 30, 0.5)))
-
-
-def in_mask(x, z):
-	zc, hx, hz = 1.09, 0.16, 0.108
-	return (abs(x) / hx) ** 2.4 + (abs(z - zc) / hz) ** 2.4 < 1 + 0.1 * noise.noise(Vector((x * 14, z * 14, 3.3)))
-
-
-def in_slit(x, z, grow=0.0):
-	for sx, sz, a in SLITS:
-		dx, dz = x - sx, z - sz
-		u, w = dx * math.cos(a) + dz * math.sin(a), -dx * math.sin(a) + dz * math.cos(a)
-		if (u / (SLIT_W + grow)) ** 2 + (w / (SLIT_H + grow)) ** 2 < 1:
-			return True
-	return False
+def gauss(x, z, c, r):
+	return math.exp(-((x - c.x) ** 2 + (z - c.z) ** 2) / (r * r))
 
 
 bm = bmesh.new()
-vg = [[bm.verts.new((-MX + i * MS, mask_y(-MX + i * MS, MZ0 + j * MS), MZ0 + j * MS)) for j in range(NZ)] for i in range(NX)]
-for i in range(NX - 1):
-	for j in range(NZ - 1):
-		x, z = -MX + (i + 0.5) * MS, MZ0 + (j + 0.5) * MS
-		if in_mask(x, z) and not in_slit(x, z):
-			bm.faces.new((vg[i][j], vg[i + 1][j], vg[i + 1][j + 1], vg[i][j + 1]))
-bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
-MASK = new_obj("armor_head_mask", bm, [M_IRON])
-sm = MASK.modifiers.new("thick", "SOLIDIFY")
-sm.thickness = 0.008
-sm.offset = 1.0 if MASK.data.polygons[0].normal.y > 0 else -1.0  # (the thickness goes back, toward his face)
-bpy.context.view_layer.objects.active = MASK
+bmesh.ops.create_uvsphere(bm, u_segments=72, v_segments=48, radius=1.0)
+for v in bm.verts:
+	d = v.co.copy()
+	p = Vector((SC.x + d.x * SRX, SC.y + d.y * SRY, SC.z + d.z * SRZ))
+	front = max(0.0, -d.y)
+	# the face narrows below the cheeks; the back of the skull bulges
+	t = min(1.0, max(0.0, (1.07 - p.z) / 0.08))
+	p.x *= 1.0 - 0.2 * t * front ** 0.5
+	if p.z < TEETH_Z and p.y < SC.y:  # the face's bottom edge: flat, where the teeth sit
+		p.z = TEETH_Z - 0.004 * (1 - front)
+	if p.z < 0.985:  # (behind: the skull's base)
+		p.z = 0.985 + (p.z - 0.985) * 0.35
+	p.y += 0.012 * max(0.0, d.y) ** 2  # the back of the head
+	if front > 0.2:
+		x, z = p.x, p.z
+		p.y -= 0.018 * math.exp(-((z - 1.128) / 0.014) ** 2) * max(0.0, 1 - (abs(x) / 0.12) ** 4)  # the brow ridge
+		for c in SOCKETS:
+			g = gauss(x, z, c, SOCK_R)
+			p.y += SOCK_D * min(1.0, g * 1.6) ** 0.7 * front
+		g = math.exp(-(x / 0.017) ** 2 - ((z - NOSE.z) / 0.024) ** 2) * (1.0 if z < NOSE.z + 0.012 else 0.8)
+		p.y += 0.03 * g * front
+		for s in (-1, 1):  # the cheekbones
+			p.x += s * 0.012 * gauss(x, z, Vector((s * 0.1, 0, 1.04)), 0.03) * (1 if x * s > 0 else 0)
+			p.y -= 0.008 * gauss(x, z, Vector((s * 0.085, 0, 1.04)), 0.025)
+	p += d * 0.004 * noise.noise(d * 4.0 + Vector((1.3, 7.1, 2.2)))  # hand-made, not a perfect ball
+	v.co = p
+SKULL = new_obj("armor_head_skull", bm, [M_BONE, M_SOCKET, M_SKIN, M_BONE_D])
+# the sockets and the nose hole dark inside
+for f in SKULL.data.polygons:
+	c = f.center
+	g = max(gauss(c.x, c.z, s, SOCK_R) for s in SOCKETS)
+	deep = g > 0.38 or (abs(c.x) < 0.016 and abs(c.z - NOSE.z) < 0.022)
+	if deep and c.y < SC.y:
+		f.material_index = 1
+	elif (g > 0.12 or (abs(c.x) < 0.03 and abs(c.z - NOSE.z) < 0.035)) and c.y < SC.y:
+		f.material_index = 3
+skull_parts = [SKULL]
+
+
+def tooth(bm, top, down, w, seed):
+	r = bmesh.ops.create_cube(bm, size=1.0)
+	ln = 0.024 + 0.004 * noise.noise(Vector((seed, 2.0, 0)))
+	for v in r["verts"]:
+		c = v.co.copy()
+		taper = 0.75 if c.z < 0 else 1.0
+		v.co = top + Vector((c.x * w * taper, c.y * 0.014 * taper, 0)) + down * ((0.5 - c.z) * ln)
+	lump(bm, r["verts"], 0.0015, seed)
+
+
+# the upper teeth: chunky, a few missing, along the face's bottom edge
+bm = bmesh.new()
+sv = [SKULL.matrix_world @ v.co for v in SKULL.data.vertices]
+for k in range(-4, 5):
+	if k in (-3, 2):
+		continue  # (gaps: missing teeth)
+	a = math.radians(k * 11.5)
+	dirh = Vector((math.sin(a), -math.cos(a), 0))
+	edge = [q for q in sv if abs(q.z - TEETH_Z) < 0.01 and (Vector((q.x, q.y - SC.y, 0)).normalized()).dot(dirh) > 0.995]
+	rr = max([(Vector((q.x, q.y - SC.y, 0))).length for q in edge] or [0.13])
+	top = Vector((0, SC.y, TEETH_Z + 0.004)) + dirh * (rr - 0.008)
+	tooth(bm, top, Vector((0, 0, -1)), 0.017 if abs(k) < 2 else 0.015, k)
+skull_parts.append(new_obj("teeth_up", bm, [M_BONE]))
+# the jaw: a heavy U of bone, hanging a little open, lower teeth along it
+bm = bmesh.new()
+JA = 76
+path = []
+for k in range(-JA, JA + 1, 4):
+	a = math.radians(k)
+	s = abs(k) / JA
+	path.append(Vector((0.108 * math.sin(a), SC.y - 0.133 * math.cos(a) + 0.02 * s, 0.925 + 0.1 * s ** 2.2)))
+prev = None
+for i, p in enumerate(path):
+	t = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+	side = t.cross(Vector((0, 0, 1))).normalized()
+	ring = []
+	hgt = 0.024 + 0.012 * (abs(i - len(path) // 2) / (len(path) // 2))  # (taller toward the hinges)
+	for j in range(8):
+		b = math.tau * j / 8
+		ring.append(bm.verts.new(p + side * 0.013 * math.cos(b) + Vector((0, 0, 1)) * hgt * 0.5 * math.sin(b)))
+	if prev:
+		for j in range(8):
+			bm.faces.new((prev[j], prev[(j + 1) % 8], ring[(j + 1) % 8], ring[j]))
+	else:
+		bm.faces.new(list(reversed(ring)))
+	prev = ring
+bm.faces.new(prev)
+lump(bm, list(bm.verts), 0.002, 77)
+for k in range(-3, 4):
+	if k == 1:
+		continue
+	a = math.radians(k * 13)
+	top = Vector((0.108 * math.sin(a), SC.y - 0.133 * math.cos(a), 0.925 + 0.1 * (abs(k * 13) / JA) ** 2.2 + 0.014))
+	tooth(bm, top, Vector((0, 0, 1)), 0.015, 40 + k)
+JAW = new_obj("armor_head_jaw", bm, [M_BONE, M_SOCKET, M_SKIN, M_BONE_D])
+skull_parts.append(JAW)
+# zombie skin: torn patches of dried skin over his left cheek, brow and jaw (and a scrap on the right)
+for o, seed in ((SKULL, 1.0), (JAW, 5.0)):
+	for f in o.data.polygons:
+		c = o.matrix_world @ f.center
+		if f.material_index == 1:
+			continue
+		n = noise.noise(c * 9 + Vector((seed, 0, 0))) + 0.35 * noise.noise(c * 30)
+		left = c.x > 0.01 + 0.03 * n and n > -0.35 and c.y < SC.y + 0.08
+		scrap = c.x < -0.06 and c.z > 1.13 and n > 0.25
+		if left or scrap:
+			f.material_index = 2
+	me = o.data  # (the skin stands a little off the bone: a ragged flesh edge where it tore)
+	up = {}
+	for f in me.polygons:
+		if f.material_index == 2:
+			for vi in f.vertices:
+				up[vi] = f.normal
+	for vi, nrm in up.items():
+		me.vertices[vi].co += nrm * 0.0025
+# the ember eyes, deep in the sockets
+bm = bmesh.new()
+for c in SOCKETS:
+	r = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=0.017)
+	ys = min(q.y for q in sv if abs(q.x - c.x) < 0.006 and abs(q.z - c.z) < 0.006)
+	for v in r["verts"]:
+		v.co += Vector((c.x, ys + 0.002, c.z))
+EYES = new_obj("armor_head_eyeglow", bm, [M_EYE])
+# the neck: three heavy bones from his shoulders up into the skull
+NECK0 = max((BODY["body_torso"].matrix_world @ v.co).z for v in BODY["body_torso"].data.vertices
+	if abs((BODY["body_torso"].matrix_world @ v.co).x) < 0.05) - 0.03
+bm = bmesh.new()
+for k in range(3):
+	z0 = NECK0 + k * (0.995 - NECK0) / 3
+	r = bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=0.036, radius2=0.032, depth=(0.995 - NECK0) / 3 + 0.004)
+	for v in r["verts"]:
+		v.co += Vector((0, 0.045, z0 + (0.995 - NECK0) / 6))
+	lump(bm, r["verts"], 0.003, 90 + k)
+	r = bmesh.ops.create_cube(bm, size=1.0)  # its spike at the back
+	for v in r["verts"]:
+		v.co = Vector((v.co.x * 0.016, 0.045 + 0.035 + v.co.y * 0.04, z0 + (0.995 - NECK0) / 6 + v.co.z * 0.014))
+	lump(bm, r["verts"], 0.002, 95 + k)
+skull_parts.append(new_obj("neck", bm, [M_BONE]))
+SKULL = join("armor_head_skull", skull_parts)
+for p_ in SKULL.data.polygons:
+	p_.use_smooth = True  # (round bone, no flat facets)
+log("skull", len(SKULL.data.polygons), "neck from", round(NECK0, 3))
+
+
+# ---------------------------------------------------------------- the hood (a shell round his skull, cowl to the shoulders)
+# (round 4b: fitted round the skull: the old big dwarf hair and head are hidden now, so the hood hugs the bone)
+hp = [SKULL.matrix_world @ v.co for v in SKULL.data.vertices]
+skull = [p for p in hp if p.z > 0.98]
+lo = Vector([min(p[i] for p in skull) for i in range(3)])
+hi = Vector([max(p[i] for p in skull) for i in range(3)])
+C = (lo + hi) / 2
+R = (hi - lo) / 2
+C.z = lo.z + 0.02  ## the skull's middle sits low (only its top half is above 0.98 m)
+R.z = hi.z - C.z
+log("skull", tuple(round(x, 3) for x in C), tuple(round(x, 3) for x in R))
+COWL_Z = 0.84  ## m: where the cowl ends on his shoulders
+HOOD_ROOM = 0.004  ## m the dome stands off the skull before the hair push (was 2-3 cm: "too bulky")
+bm = bmesh.new()
+bmesh.ops.create_uvsphere(bm, u_segments=28, v_segments=18, radius=1.0, calc_uvs=True)
+for v in bm.verts:
+	d = v.co.copy()
+	h = Vector((d.x, d.y, 0))
+	if d.z >= 0:  # the dome: close round the skull (round 4, owner: "too bulky": the hair push below keeps it out)
+		p = Vector((C.x + d.x * (R.x + HOOD_ROOM), C.y + d.y * (R.y + HOOD_ROOM), C.z + d.z * (R.z + HOOD_ROOM)))
+		k = max(0.0, d.normalized().dot(Vector((0, 0.55, 0.83))) - 0.75) / 0.25  # the point at the back
+		p += Vector((0, 0.45, 0.9)) * 0.03 * k * k
+	else:  # the cowl: falls to his shoulders, hardly flaring
+		t = -d.z
+		w = 1.0 + 0.18 * t ** 2
+		hd = h.normalized() if h.length > 1e-6 else Vector((0, 1, 0))
+		p = Vector((C.x + hd.x * (R.x + HOOD_ROOM) * w, C.y + hd.y * (R.y + HOOD_ROOM) * w, C.z - t * (C.z - COWL_Z)))
+	# a lumpy hand-made shape, no perfect ellipsoid
+	p += d * 0.005 * noise.noise(d * 3.0 + Vector((4.2, 1.1, 0.3)))
+	v.co = p
+# the face opening (face and beard show) and the open bottom
+dead = []
+for f in bm.faces:
+	c = f.calc_center_median()
+	front = (c.y - C.y) / max(0.01, (c - Vector((C.x, C.y, c.z))).length)
+	edge = 0.025 * noise.noise(c * 18)
+	if front < -0.42 + edge and c.z < C.z + R.z * 0.55:
+		dead.append(f)
+	elif c.z < COWL_Z + 0.006:
+		dead.append(f)
+bmesh.ops.delete(bm, geom=dead, context="FACES")
+hood_me = bpy.data.meshes.new("armor_head_hood")
+bm.to_mesh(hood_me)
+bm.free()
+HOOD = bpy.data.objects.new("armor_head_hood", hood_me)
+bpy.context.scene.collection.objects.link(HOOD)
+A["armor_head_hood"] = HOOD
+tatter("armor_head_hood", 11, 14, COWL_Z, 0.035, 0.025, rip_h=0.05)  # (a ragged hem, a few moth holes)
+
+# push the hood outside his coat and body (no two surfaces in the same place)
+pts, nrm = [], []
+for o in [A["armor_chest_leather"], A["armor_chest_cloak"], BODY["body_torso"], BODY["body_shirt"], SKULL]:
+	mw = o.matrix_world
+	nm = mw.to_3x3().inverted().transposed()
+	for v in o.data.vertices:
+		pts.append(mw @ v.co)
+		nrm.append((nm @ v.normal).normalized())
+KDS = kdtree.KDTree(len(pts))
+for i, p in enumerate(pts):
+	KDS.insert(p, i)
+KDS.balance()
+moved = 0
+for _ in range(3):
+	for v in HOOD.data.vertices:
+		_, j, _d = KDS.find(v.co)
+		s = (v.co - pts[j]).dot(nrm[j])
+		if s < GAP:
+			v.co += nrm[j] * (GAP - s)
+			moved += 1
+log("hood pushed out", moved)
+# (round 2: hair tips poked through the dome: nearest-point pushing misses thin strands) every dome point sits GAP
+# further from the skull's middle than any hair/head point in its direction
+HKD = kdtree.KDTree(len(hp))
+for i, q in enumerate(hp):
+	HKD.insert(q, i)
+HKD.balance()
+grown = 0
+for v in HOOD.data.vertices:
+	d = v.co - C
+	if v.co.z < C.z - 0.05 or d.length < 1e-6:
+		continue
+	u = d.normalized()
+	far = max(((hp[j] - C).dot(u) for _, j, _d in HKD.find_range(v.co, 0.07)), default=0.0)
+	if d.length < far + GAP:
+		v.co = C + u * (far + GAP)
+		grown += 1
+log("hood dome grown over hair", grown)
+sm = HOOD.modifiers.new("thick", "SOLIDIFY")
+sm.thickness = 0.006  # (thin cloth)
+sm.offset = 1.0
+bpy.context.view_layer.objects.active = HOOD
+HOOD.select_set(True)
 bpy.ops.object.modifier_apply(modifier="thick")
-for p in MASK.data.polygons:
+poke = 0
+for q in hp:  # the check: no head/hair point may stand outside the hood's dome
+	d = q - C
+	if q.z > C.z + 0.04 and d.length > 1e-6:
+		u = d.normalized()
+		hit, _loc, _n, _i = HOOD.ray_cast(C, u, distance=1.0)
+		if hit and (_loc - C).length < d.length + 0.005:
+			poke += 1
+log("hair points through the hood", poke)
+for p in HOOD.data.polygons:
 	p.use_smooth = True
-mask_parts = [MASK]
-bm = bmesh.new()  # rivets round its edge, and two by the slits
-riv = []
-for k in range(14):
-	a = math.tau * k / 14
-	c, s = math.cos(a), math.sin(a)
-	riv.append((0.16 * 0.86 * math.copysign(abs(c) ** (2 / 2.4), c), 1.09 + 0.108 * 0.8 * math.copysign(abs(s) ** (2 / 2.4), s)))
-riv += [(0.0, 1.16), (0.0, 1.02)]
-for k, (x, z) in enumerate(riv):
-	r = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.0055 + 0.0008 * noise.noise(Vector((k, 0, 0))))
-	for v in r["verts"]:
-		v.co += Vector((x, mask_y(x, z) + 0.0015, z))
-	lump(bm, r["verts"], 0.0008, k)
-mask_parts.append(new_obj("mask_rivets", bm, [M_RUST_B]))
-bm = bmesh.new()  # the ember glow sitting in each slit, a little back from the front (the game colours it: EYE)
-for sx, sz, a in SLITS:
-	r = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=6, radius=1.0)
-	for v in r["verts"]:
-		d = v.co.copy()
-		u, w = d.x * (SLIT_W + 0.003), d.z * (SLIT_H + 0.003)
-		v.co = Vector((sx + u * math.cos(a) - w * math.sin(a), mask_y(sx, sz) + 0.009 + d.y * 0.005, sz + u * math.sin(a) + w * math.cos(a)))
-GLOWS = new_obj("armor_head_maskglow", bm, [M_GLOW])
-MASK = join("armor_head_mask", mask_parts)
-for o in (MASK, GLOWS):
+HOOD.data.materials.append(M_COAT)
+
+# (round 1: hair and arm bones crept into the hood)
+skin_like_body(HOOD, ("Head", "neck_01", "spine_03", "spine_02", "clavicle_l", "clavicle_r"))
+for o in (SKULL, EYES):
 	skin_like_body(o, ("Head",), at=Vector((0, 0, 1.08)))
 	A[o.name] = o
-log("mask", len(MASK.data.polygons), "slits", len(GLOWS.data.polygons))
+
 
 
 # ---- the chain wound tight round his right forearm (owner's recipe: small links, long side along the chain,
@@ -861,9 +940,12 @@ if REVIEW:
 		pb.matrix = rot @ pb.matrix
 		bpy.context.view_layer.update()
 	bpy.ops.object.mode_set(mode="OBJECT")
-	for n in ("body_foot_l", "body_foot_r"):
-		if n in BODY:
+	for n in BODY:  # (as in the game: his feet are inside his boots; his dwarf head, hair and beard are gone)
+		if any(w in n for w in ("foot", "head", "hair", "beard", "brow", "eye", "rings", "gold")) or not n.startswith("body_"):
 			BODY[n].hide_render = True
+		elif any(w in n for w in ("torso", "shirt", "hand")):  # (his dried zombie skin, as the game paints it)
+			BODY[n].data.materials.clear()
+			BODY[n].data.materials.append(M_SKIN)
 	scene = bpy.context.scene
 	scene.render.engine = "BLENDER_EEVEE"
 	scene.world = bpy.data.worlds.new("w")

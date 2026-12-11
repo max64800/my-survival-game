@@ -474,26 +474,67 @@ func test_rebuild_the_twin_gate_in_wood_rushed_stays_fast() -> void:
 
 ## F715 (owner, Nov 22: "I was trying to jump over them and I couldn't"): a worn or collapsed wall collides as its
 ## broken top, so where its stones are low (the gap) the dwarf can jump over it, and where they stand tall it stops him.
+## F1229: every version, and every version mirrored, collides as its own broken top.
 func test_broken_walls_collide_as_their_broken_top() -> void:
 	for id in ["ruin_wall_worn", "ruin_wall_collapsed"]:
 		for fam in ["cut_stone", "clay_brick"]:
-			if PieceNode.forged_mesh(id, fam) == null:
-				continue
-			var n := PieceNode.new()
-			n.piece = id
-			n.family = fam
-			tree.root.add_child(n)
-			var lo := 99.0
-			var hi := 0.0
-			for c in n.get_children():
-				if c is CollisionShape3D and (c as CollisionShape3D).shape is BoxShape3D:
-					var h: float = ((c as CollisionShape3D).shape as BoxShape3D).size.y
-					lo = minf(lo, h)
-					hi = maxf(hi, h)
-			check(hi > 1.0, "%s (%s) still blocks where it stands tall (%.2f m)" % [id, fam, hi])
-			# (the worn wall only lost its top course; the collapsed one has a real gap to jump over)
-			var drop := 0.8 if id == "ruin_wall_collapsed" else 0.2
-			if id == "ruin_wall_collapsed":
-				check(lo < 1.2, "its gap is low enough to jump over (a jump is about 1.5 m; %.2f m)" % lo)
-			check(lo < hi - drop, "%s (%s): its broken part is lower (%.2f m vs %.2f m)" % [id, fam, lo, hi])
-			n.queue_free()
+			for v in Pieces.LIST[id].get("versions", 1):
+				if PieceNode.forged_mesh(id, fam, v) == null:
+					check(v == 0, "%s (%s) version %d has its model" % [id, fam, v])
+					continue
+				var tops := {}
+				for flip in 2:
+					var n := PieceNode.new()
+					n.piece = id
+					n.family = fam
+					n.look = Vector2i(v, flip)
+					tree.root.add_child(n)
+					var lo := 99.0
+					var hi := 0.0
+					var row: Array = []
+					for c in n.get_children():
+						if c is CollisionShape3D and (c as CollisionShape3D).shape is BoxShape3D:
+							var h: float = ((c as CollisionShape3D).shape as BoxShape3D).size.y
+							lo = minf(lo, h)
+							hi = maxf(hi, h)
+							row.append([roundi((c as CollisionShape3D).position.x * 100.0), h])
+					tops[flip] = row
+					var what := "%s (%s) v%d%s" % [id, fam, v, " mirrored" if flip else ""]
+					# (a collapsed wall may be a low stump with one tooth left: about knee to chest high)
+					check(hi > (1.0 if id == "ruin_wall_worn" else 0.8), "%s still blocks where it stands tall (%.2f m)" % [what, hi])
+					# (the worn wall only lost its top course; the collapsed one has a real gap to jump over; some new ones
+					# are low all along, like the stump with one tooth, so their gap is less deep)
+					var drop := 0.45 if id == "ruin_wall_collapsed" else 0.2
+					if id == "ruin_wall_collapsed":
+						check(lo < 1.2, "%s: its gap is low enough to jump over (a jump is about 1.5 m; %.2f m)" % [what, lo])
+					check(lo < hi - drop, "%s: its broken part is lower (%.2f m vs %.2f m)" % [what, lo, hi])
+					n.queue_free()
+				var mirrored := {}
+				for t in tops[1]:
+					mirrored[-int(t[0])] = t[1]
+				var same: bool = tops[0].size() == tops[1].size()
+				for t in tops[0]:
+					same = same and mirrored.has(int(t[0])) and absf(float(mirrored[int(t[0])]) - float(t[1])) < 0.02
+				check(same, "%s (%s) v%d mirrored stands as its mirror image" % [id, fam, v])
+
+
+## F1229 (owner, Dec 8: "it's repeating itself over and over"): along a wall the broken walls take different looks,
+## some mirrored, and the same spot always gets the same look (co-op, reloads, dungeons).
+func test_broken_walls_differ_along_a_wall() -> void:
+	for id in ["ruin_wall_worn", "ruin_wall_collapsed"]:
+		var seen := {}
+		var flips := {}
+		var repeats := 0
+		var last := Vector2i(-1, -1)
+		for i in 12:
+			var pos := Vector3(103.0 + i * 2.0, -41.5, 57.0)
+			var l := Pieces.look_at(id, pos)
+			check_eq(l, Pieces.look_at(id, pos), "the same spot gets the same look")
+			seen[l.x] = true
+			flips[l.y] = true
+			repeats += 1 if l == last else 0
+			last = l
+		check(seen.size() >= 4, "%s: a 12-wall run shows at least 4 of its looks (%d)" % [id, seen.size()])
+		check(flips.size() == 2, "%s: some of them mirrored, some not" % id)
+		check(repeats <= 2, "%s: next-door walls rarely look the same (%d of 11)" % [id, repeats])
+	check_eq(Pieces.look_at("wall", Vector3(3, 0, 5)), Vector2i.ZERO, "a piece with one look always gets it")
