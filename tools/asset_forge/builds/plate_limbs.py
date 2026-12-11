@@ -360,6 +360,44 @@ for s_ in "lr":
 		_ri.append((org_f(0.06) + dirf_(as_t[j]) * (R[j] + _dr[1, j] + 0.006), dirf_(as_t[j]), 0.008))
 	TOES.append((rivets(f"_toer{s_}", _ri), o))
 _lo = []
+if "leggings" in LIMB_MATS:  # (F736 round 3, studded only: leather leggings, his own trousers 5 mm out, same bones,
+	# so no skin or shorts show between the open thigh hoops; his bare thighs are part of body_torso: its faces below
+	# the skirt, the same ones LEG_BVH uses)
+	for n in ("body_pants", "body_shorts", "body_torso"):
+		src = BODYM[n]
+		o = src.copy()
+		o.data = src.data.copy()
+		bpy.context.scene.collection.objects.link(o)
+		for m in list(o.modifiers):
+			o.modifiers.remove(m)
+		bm = bmesh.new()
+		bm.from_mesh(o.data)
+		if n == "body_torso":
+			mw = o.matrix_world
+			bmesh.ops.delete(bm, geom=[f for f in bm.faces if max((mw @ v.co).z for v in f.verts) >= 0.47
+				or min(abs((mw @ v.co).x) for v in f.verts) <= 0.02], context="FACES")
+			bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+		bm.normal_update()
+		_kd = kdtree.KDTree(len(bm.verts))
+		for v in bm.verts:
+			_kd.insert(v.co, v.index)
+		_kd.balance()
+		_nr = [v.normal.copy() for v in bm.verts]
+		_new = [v.co + sum((_nr[j] for _, j, _d in _kd.find_range(v.co, 0.015)), Vector()).normalized() * 0.005 for v in bm.verts]
+		for v, c in zip(bm.verts, _new):
+			v.co = c
+		uvl = bm.loops.layers.uv.verify()
+		for f in bm.faces:
+			for lp in f.loops:
+				p = o.matrix_world @ lp.vert.co
+				lp[uvl].uv = ((p.x * 0.7 + p.y * 0.7) / TILE, p.z / TILE)
+		bm.to_mesh(o.data)
+		bm.free()
+		for a in list(o.data.color_attributes):
+			o.data.color_attributes.remove(a)
+		o.data.materials.clear()
+		o.data.materials.append(LIMB_MATS["leggings"])
+		_lo.append(o)
 for o, bones in LEG_OBJS:
 	if isinstance(bones, str):
 		copy_bones(o, [CP], fn=lambda p, b=bones: {b: 1.0})

@@ -233,17 +233,19 @@ if STUDDED:  # (F736: the plate middles are thick worn leather; the copper pictu
 	_lea.pixels.foreach_get(_px)
 	_px = _px.reshape(-1, 4)
 	_g = _px[:, :3].mean(1, keepdims=True)
-	_px[:, :3] = (_px[:, :3] * 0.7 + _g * 0.3) * 0.5
+	_px[:, :3] = (_px[:, :3] * 0.35 + _g * np.array([1.0, 0.72, 0.45]) * 0.65) * 0.75  # (round 4, owner: picture A's
+	# lighter tan, browner than the copper; was (0.7 orig + 0.3 grey) * 0.5)
 	_lea.pixels.foreach_set(_px.ravel())
 	_lea.filepath_raw = str(Path(tempfile.gettempdir()) / "studded_leather_col.png")
 	_lea.file_format = "PNG"
 	_lea.save()
 	M_HAM = material("studded_leather", (0.3, 0.15, 0.07), 0.0, 0.85, _lea)
 TRIM, TRIM_MET, TRIM_ROUGH = {"black": ((0.035, 0.022, 0.015), 0.35, 0.8),
-	"copper": ((0.5, 0.22, 0.09), 0.6, 0.4),  # (F736: picture A's rubbed copper edges; metal 0.6 so it never mirrors grey)
+	"leather": ((0.06, 0.032, 0.016), 0.0, 0.85),  # (F736 round 4, owner: "still looks like copper armour": plain dark
+	# leather edges; copper only on shoulders, knees, toes, buckles, rivets and the helmet bands)
 	"gold": ((0.5, 0.33, 0.06), 0.6, 0.5),
 	"patina": ((0.012, 0.034, 0.022), 0.2, 0.85),
-	"tarnished": ((0.075, 0.048, 0.02), 0.55, 0.62)}[OPT.get("trim", "patina" if BRONZE else "tarnished" if IRON else "copper" if STUDDED else "black")]  # (bronze, Nov 27,
+	"tarnished": ((0.075, 0.048, 0.02), 0.55, 0.62)}[OPT.get("trim", "patina" if BRONZE else "tarnished" if IRON else "leather" if STUDDED else "black")]  # (bronze, Nov 27,
 # owner picked "dark green patina" for the edges, bands and rivets)  # (round 17: trim=black|gold for the page;
 # owner picked black. Gold round 2: (0.17, 0.085, 0.016) fully matte was "too brown", so yellower with a soft sheen)
 M_POL = material(f"{METAL}_trim_dark", TRIM, TRIM_MET, TRIM_ROUGH)  # (the raised borders, edges and bands; round 16,
@@ -540,6 +542,8 @@ for m, k in ((M_LEA, 0.45), (M_BELT, 0.75)):
 		mix.inputs[7].default_value = (k, k * 0.8, k * 0.7, 1)
 		nt.links.new(t.outputs["Color"], mix.inputs[6])
 		nt.links.new(mix.outputs[2], nt.nodes["Principled BSDF"].inputs["Base Color"])
+if STUDDED:  # (F736 round 3: the crossed chest straps in lighter, undarkened belt leather, so they show on the dark plate)
+	M_STRAP = material("studded_strap", (0.42, 0.25, 0.12), 0.0, 0.7, image("hide2_belt", BELT) if BELT.exists() else None)
 
 
 # ---------------------------------------------------------------- shapes
@@ -776,10 +780,11 @@ MED_U, MED_V, MED_R = 0.115, -0.045, 0.056  # (bronze round 3, owner's pick: two
 # side of the beard's middle braid; the back plate gets one big one in the middle)
 # cuirass: breastplate (pointed bottom, under the beard), backplate, side plates under the arms (tucked under both)
 # (the back in two layers like the picture: a lower plate, and an upper plate over the shoulder blades outside it)
-for phic, zc, hw, hh, pt, off, dm in ((FRONT, 0.735, 0.26, 0.172, 0.03, 0.018, 0.016),  # (round 7: wider, no leather beside it)
+for phic, zc, hw, hh, pt, off, dm in ((FRONT, 0.735, 0.26, 0.172, 0.03, 0.018, 0.016) if not STUDDED else
+		(FRONT, 0.77, 0.26, 0.137, 0.0, 0.018, 0.016),  # (F736 round 3: shorter, so the big belt shows under it)
 		(BACK, 0.75, 0.27, 0.185, 0.012, 0.018, 0.012)):  # (round 8: one back plate; two left a dent line, owner)
 	ref = ref_at(phic, zc) + off
-	plate("chest_plate", torso_ray(phic, zc, ref), hw, hh, off=off, point=pt, pexp=6, dome=dm, rigid=True if phic == FRONT else 4,  # (round 7: domed like the picture's chest)
+	PL = plate("chest_plate", torso_ray(phic, zc, ref), hw, hh, off=off, point=pt, pexp=6, dome=dm, rigid=True if phic == FRONT else 4,  # (round 7: domed like the picture's chest)
 		rivets=(20, 160, 200, 340, 270, 90), top_wide=0.3,
 		medals=(((-MED_U, MED_V), MED_R), ((MED_U, MED_V), MED_R)) if phic == FRONT else (((0.0, -0.01), 0.085),),
 		panels=() if phic == FRONT else tuple(((s_ * 0.155, -0.01), 0.046, 0.1) for s_ in (-1, 1)))  # (bronze round 4,
@@ -788,18 +793,35 @@ for phic, zc, hw, hh, pt, off, dm in ((FRONT, 0.735, 0.26, 0.172, 0.03, 0.018, 0
 # (round 14, owner: "there's still a plate under the armpits, we can just remove it": the two side plates are gone.
 # Round 13 tries before that (a plate over each shoulder top, bigger side plates) stuck out like flaps.)
 # (Nov 26 try: a plate over each shoulder top stuck out like wings; the dark leather shows there instead)
+	if phic == FRONT:
+		PF, PF_ZC, PF_REF = PL, zc, ref
 log("cuirass")
+if STUDDED:  # (F736 round 3, picture A: two leather straps crossed over the chest, a copper buckle where they cross)
+	XZ, XA = PF_ZC + 0.005, 0.9  # (where they cross; their angle from straight up)
+	PFB = sheet_bvh(PF)
+
+	def strap_ray(a):
+		r0 = torso_ray(FRONT, XZ, PF_REF)
+		return lambda U, V: r0(U * math.cos(a) - V * math.sin(a), U * math.sin(a) + V * math.cos(a))
+	for a, o_ in ((XA, 0.006), (-XA, 0.014)):  # (the second lies 8 mm over the first: no shimmer where they cross)
+		plate("chest_plate", strap_ray(a), 0.026, 0.18, off=o_, border=0.003, step=0.001, dome=0.0, pexp=8,
+			target=PFB, rivets=(80, 100, 260, 280), riv_size=0.009, engrave=False, stiff=(1, 3), mid=3)  # (strap leather)
+	plate("chest_plate", strap_ray(0.0), 0.038, 0.038, off=0.024, border=0.01, step=0.0, pexp=8, hole=0.55,
+		target=PFB, rivets=(), engrave=False, mid=2)
 # belt: dark leather with a copper buckle in front, riveted
 ref = ref_at(BACK, 0.56)
 band("chest_belt", lambda S, V: torso_ray(0.0, 0.56, 1.0)(S / 1.0 * 1.0, V), 2 * math.pi, 0.05, off=0.03, border=0.005,
 	step=0.0012, mat_mid=2, rivet_every=0.6)
 # (the ray above takes S as an angle: length 2 pi = all the way round)
 bk = ref_at(FRONT, 0.56)
-plate("chest_plate", torso_ray(FRONT, 0.56, bk + 0.04), 0.062, 0.056, off=0.04, border=0.014, step=0.0, pexp=8, hole=0.6,
-	rivets=())
+plate("chest_plate", torso_ray(FRONT, 0.56, bk + 0.04), *((0.085, 0.07) if STUDDED else (0.062, 0.056)), off=0.04,
+	border=0.018 if STUDDED else 0.014, step=0.0, pexp=8, hole=0.6, rivets=(), mid=2 if STUDDED else 0)  # (F736 round 3:
+# picture A's big square copper buckle)
 log("belt + buckle")
 # skirt: three rows of tablets round his hips, each row outside the one below (roof tiles), flaring out
 ROWS = [(0.535, 0.075), (0.475, 0.075), (0.415, 0.075)]  # (top of the row, height)
+if STUDDED:  # (F736 round 4, owner: long hanging leather flaps like picture A's tunic, not 3 rows of tablets)
+	ROWS = [(0.535, 0.16)]
 for k, (ztop, hgt) in enumerate(ROWS):
 	zc = ztop - hgt / 2
 	for j in range(6):
@@ -807,7 +829,7 @@ for k, (ztop, hgt) in enumerate(ROWS):
 		ref = ref_at(phic, ztop) + 0.02
 		plate("chest_plate", torso_ray(phic, zc, ref), 0.135 * (1 + 0.04 * k), hgt / 2, off=0.022 + 0.01 * (j % 2),  # (wide: each overlaps its neighbours, 1 cm apart)
 			
-			point=0.012, pexp=6, flat=(ztop, 0.18), rivets=(150, 30), stiff=(2, 4))
+			point=0.0 if STUDDED else 0.012, pexp=6, flat=(ztop, 0.08 if STUDDED else 0.18), rivets=(150, 30), stiff=(2, 4))
 log("skirt rows", len(ROWS))
 # collar: a copper band round the base of his neck (over the leather undercoat's collar)
 NECK = (0.875, 0.042)  # (round 7: the picture's thick collar)
@@ -1074,7 +1096,7 @@ def torso_centre(c):
 
 orient_sheets("chest_plate", torso_centre)
 orient_sheets("chest_belt", torso_centre)
-CP = make("armor_chest_plate", "chest_plate", mats(M_HAM, M_POL) + ([M_CU] if STUDDED else []), beard=True)
+CP = make("armor_chest_plate", "chest_plate", mats(M_HAM, M_POL) + ([M_CU, M_STRAP] if STUDDED else []), beard=True)
 CS = None
 if SPIKE_CL:
 	_scl = np.vstack(SPIKE_CL)
@@ -1212,6 +1234,47 @@ for a in list(LE.data.color_attributes):  # (his shirt's colours made it grey an
 	LE.data.color_attributes.remove(a)
 LE.data.materials.clear()
 LE.data.materials.append(M_LEA)
+if STUDDED:  # (F736 round 4, owner: padded cloth sleeves like picture A: the undercoat is quilted cloth, and his bare
+	# forearms (body_torso past x 0.45, as FOREARM below) get a quilted sleeve 9 mm out; two leather straps go over it)
+	_q = image("studded_quilt_col", QUILT)  # (picture A's pale khaki padding)
+	_qp = np.empty(len(_q.pixels), np.float32)
+	_q.pixels.foreach_get(_qp)
+	_qp = _qp.reshape(-1, 4)
+	_qp[:, :3] = _qp[:, :3].mean(1, keepdims=True) * np.array([1.05, 0.88, 0.6])
+	_q.pixels.foreach_set(_qp.ravel())
+	_q.filepath_raw = str(Path(tempfile.gettempdir()) / "studded_quilt_col.png")
+	_q.file_format = "PNG"
+	_q.save()
+	LE.data.materials[0] = material("studded_quilt", (0.5, 0.36, 0.2), 0.0, 0.9, _q)
+	src = BODYM["body_torso"]
+	SL = src.copy()
+	SL.data = src.data.copy()
+	bpy.context.scene.collection.objects.link(SL)
+	for m in list(SL.modifiers):
+		SL.modifiers.remove(m)
+	bm = bmesh.new()
+	bm.from_mesh(SL.data)
+	bmesh.ops.delete(bm, geom=[f for f in bm.faces if min(abs((SL.matrix_world @ v.co).x) for v in f.verts) <= 0.45], context="FACES")
+	bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+	bm.normal_update()
+	for v in bm.verts:
+		v.co += v.normal * 0.009
+	uvl = bm.loops.layers.uv.verify()
+	for f in bm.faces:
+		for lp in f.loops:
+			c_ = SL.matrix_world @ lp.vert.co
+			lp[uvl].uv = (c_.x / TILE, (c_.y + c_.z) / TILE)
+	bm.to_mesh(SL.data)
+	bm.free()
+	for a in list(SL.data.color_attributes):
+		SL.data.color_attributes.remove(a)
+	SL.data.materials.clear()
+	SL.data.materials.append(LE.data.materials[0])
+	bpy.ops.object.select_all(action="DESELECT")
+	SL.select_set(True)
+	LE.select_set(True)
+	bpy.context.view_layer.objects.active = LE
+	bpy.ops.object.join()
 log("leather undercoat from the shirt")
 
 # ================================================================ THE HELMET (rest pose, Head bone)
@@ -1249,6 +1312,8 @@ H = dict(top=1.275, eq=1.125, bot=0.965, back_bot=0.9, flare=0.034, waist=0.012,
 # the eyes (frame_phi) so the temples step back, and the nasal narrows to a point (NASAL_PT below))  # (round 14, owner picked "solid helmet face": the face plate reaches 3.5 cm further down
 # (face_top 1.035 -> 1.0) so it is one plate with two eye holes, not bars; it stands 1.4 cm out instead of 3 so the
 # brow band hugs the helmet instead of sticking out like a hat brim; bigger eye holes, a longer nasal)  # (round 10: cheek guards, shorter edge; round 13, owner: eye holes "too deep", was 1.2 cm; round 14: flat dark slits 3 mm into the guard)
+if STUDDED:  # (F736 round 3, picture A: the face open below the brow band: no eye plate, no nasal, no face frame)
+	H.update(face_top=H["brow"][0] - 0.004, nasal=0.0, nasal_out=0.0, guard=0.0, eye_phi=(0.0, 0.0), eye_deep=0.0)
 if IRON:  # (F981: a closed helm, eye SLITS (the ghost glows through them), no face opening)
 	H.update(eye=(1.07, 1.085), eye_phi=(0.1, 0.6), eye_deep=0.006)
 RX, RY = 0.172, 0.17  # (round 11, owner: "the helmet is way too big"; was 0.2)
@@ -1417,7 +1482,8 @@ def face_ray(U, V):
 
 log("helmet bands")
 orient_sheets("helm_band", lambda c: np.array([0, SC[1], min(c[2], SC[2])]))
-HBD = make("armor_head_band", "helm_band", mats(M_POL, M_POL), thick=0.004, outward=HELM_OUT)
+HBD = make("armor_head_band", "helm_band", [M_CU, M_CU] if STUDDED else mats(M_POL, M_POL), thick=0.004, outward=HELM_OUT)  # (studded:
+# picture A's copper helmet bands)
 BBV = BVHTree.FromObject(HBD, bpy.context.evaluated_depsgraph_get())
 for th in ([] if ENGRAVE else np.linspace(-1.08, 1.7, 7)):  # (the picture's row of big rivets down the middle, sitting
 	# ON the strip; bronze has the knot crest there instead)
@@ -1495,9 +1561,11 @@ def nose_guard():
 	add("helm_nasal", P, F, UV, MI)
 
 
-nose_guard()
-HNS = make("armor_head_nasal", "helm_nasal", [M_HAM, M_POL], thick=0)
-log("nose guard", len(HNS.data.polygons))
+HNS = None
+if not STUDDED:  # (F736 round 3: the studded helmet's face is open, no nose guard)
+	nose_guard()
+	HNS = make("armor_head_nasal", "helm_nasal", [M_HAM, M_POL], thick=0)
+	log("nose guard", len(HNS.data.polygons))
 # (round 8, owner: "hair clipping through": every hair point under the shell is tucked in 1.2 cm inside it;
 # below the edge it hangs out free, as on the picture's helmet)
 hc = np.empty(len(HAIR.data.vertices) * 3)
@@ -1718,15 +1786,17 @@ for s in "lr":
 	UP, BK = perp((0, 0, 1), AX), perp((0, 1, 0), AX)
 	# forearm: three lames (elbow, forearm, bell cuff over the wrist), each one's top tucked 5+ mm inside the one above
 	for a0, a1, o0, fl, bone in ((-0.03, 0.045, 0.011, 0.007, f"elbow_{s}"), (0.035, 0.125, 0.008, 0.014, f"lowerarm_{s}"),
-			(0.112, 0.208, 0.01, 0.032, f"lowerarm_{s}")):
+			(0.112, 0.208, 0.01, 0.032, f"lowerarm_{s}")) if not STUDDED else ((0.05, 0.078, 0.017, 0.0, f"lowerarm_{s}"),
+			(0.14, 0.168, 0.017, 0.0, f"lowerarm_{s}")):  # (studded round 4: two leather straps over the quilted sleeve)
 		ac, hh = (a0 + a1) / 2, (a1 - a0) / 2
 		band(piece(bone, E, AX), line_ray(E, AX, UP, 0.05, ac), 2 * math.pi * 0.05, hh, n=72, off=o0, border=0.0075,
 			step=0.0028, target=FOREARM, roundness=0.55, rivet_every=0.06, riv_size=0.0045, engrave=True,  # (S in metres round the arm:
 			# in angles the copper picture came out stretched into stripes)
 			extra=lambda S, V, hh=hh, fl=fl: fl * np.clip((V + hh) / (2 * hh), 0, 1) ** 1.6)
 	# elbow cop: a round domed plate over the point of the elbow (his back, +y, with the arms out)
-	plate(piece(f"elbow_{s}", E, AX), line_ray(E, AX, BK, 0.045, 0.004), 0.042, 0.042, off=0.032, target=FOREARM, pexp=2.3,
-		dome=0.012, border=0.008, rivets=(0, 90, 180, 270), riv_size=0.0042, nsp=40)
+	if not STUDDED:  # (studded round 4: no elbow cop on the padded sleeve)
+		plate(piece(f"elbow_{s}", E, AX), line_ray(E, AX, BK, 0.045, 0.004), 0.042, 0.042, off=0.032, target=FOREARM, pexp=2.3,
+			dome=0.012, border=0.008, rivets=(0, 90, 180, 270), riv_size=0.0042, nsp=40)
 	# the back of the hand: a domed plate from under the cuff to the knuckles, then a knuckle plate standing over its edge
 	K = np.mean([bone_pts(f"{f}_01_{s}")[0] for f in FINGERS5[1:]], 0)
 	HX, HL = unit(K - WR), float(np.linalg.norm(K - WR))
@@ -1855,7 +1925,7 @@ if IRON:  # (F981: the king's crown, mist beard, shoulders and cloak, built on w
 	ALL += KING
 if STUDDED:  # (F736: copper layered shoulders, leather thigh lames + greaves, copper knee cops, leather boots + copper toes)
 	KING = []
-	LIMB_MATS = {"knee": M_CU, "toe": M_CU}
+	LIMB_MATS = {"knee": M_CU, "toe": M_CU, "leggings": M_BELT}  # (round 3: leather leggings under the leg plates)
 	LIMB_SKIP = ("shoulder",)  # (round 2: the king's shoulders over the chest's own caps were puffy + too wide)
 	exec(compile((HERE.parent / "plate_limbs.py").read_text(encoding="utf-8"), "plate_limbs.py", "exec"))
 	ALL += KING
