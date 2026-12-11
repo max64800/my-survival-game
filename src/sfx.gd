@@ -7,6 +7,9 @@ class_name Sfx
 
 const FOLDER := "res://assets/sfx/"
 const MAX_VARIANTS := 4
+## Sounds the owner cut on the fight sound page (F1328/F1329, Dec 11): their files are gone, so every call to them
+## plays nothing. Old calls can stay; the sound checks skip these names. Never add their files back.
+const CUT := ["thud", "hit_blunt"]
 
 static var _streams := {}  ## name -> Array[AudioStream]
 static var muted := false  ## tests and the autopilot can turn sounds off

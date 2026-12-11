@@ -109,7 +109,7 @@ func test_his_attacks() -> void:
 	check(int(slam.quake_rings) >= 2 and float(slam.quake) >= 8.0, "shock rings roll out far: run, or jump and roll")
 	check(g.turns_in_place and float(g.turn_speed) < 1.0, "he turns slowly (%.2f rad/s)" % g.turn_speed)
 	check(float(g.run) < 2.5, "slower than a running dwarf")
-	for s in ["beetle_rumble", "thud", "dig_break", "swing_heavy"]:
+	for s in ["beetle_rumble", "dig_break", "swing_heavy"]:
 		check(ResourceLoader.exists("res://assets/sfx/%s_0.ogg" % s), "the game's own sound %s" % s)
 
 

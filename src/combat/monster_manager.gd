@@ -3073,8 +3073,7 @@ const PARRY_STOP := 0.14  ## a perfect parry: both fighters freeze a moment (the
 ## A perfect parry, with no words (F870, owner Nov 25): the blade rings, a spark star flies where the weapons meet,
 ## and both fighters freeze a moment. Only the parrying player's game shows it (like the hit freeze).
 func _parry_feel(m: Monster, dwarf: Node3D) -> void:
-	Sfx.ui("parry", -2.0)
-	Sfx.ui("parry_ring", -3.0)
+	Sfx.ui("parry", -2.0)  # (F1328, owner Dec 11: "parry, just normal, not a ring": parry_ring cut here)
 	if m == null or dwarf == null:
 		return
 	var at := dwarf.global_position.lerp(m.global_position, 0.4) + Vector3.UP * 1.1  # (a bit nearer the dwarf: the weapon)
@@ -3414,8 +3413,9 @@ static func you_hit_sound(kind: String, damage: float) -> String:
 	if kind in BEASTS:
 		return ""
 	# F1198 (owner, Dec 8: "the zing sound is actually when enemies hit me, not me hitting the enemies"): "hit" is
-	# made from sword recordings and rang like metal. An armed creature's blow now lands with the dull blunt knock.
-	return "hit_blunt"
+	# made from sword recordings and rang like metal. F1328 (owner, Dec 11, sound page): the blunt knock that replaced it
+	# was cut too; an armed creature's blow now plays only the dwarf's "oof", like a bite.
+	return ""
 
 
 func hit_sound(peer: int, heavy: bool) -> String:
@@ -3425,7 +3425,7 @@ func hit_sound(peer: int, heavy: bool) -> String:
 	if WEAPON_HITS.has(w):
 		return WEAPON_HITS[w]
 	if Combat.WEAPONS.get(w, {}).get("type", "") == "blunt":
-		return "hit_blunt"
+		return "hit_mace"  # (F1328: hit_blunt cut on the sound page)
 	return "hit_heavy" if heavy else "hit"
 const WEAPON_HITS := {"axe": "hit_axe", "axe_2h": "hit_axe_2h", "mace": "hit_mace", "mace_2h": "hit_warhammer",
 	"spear": "hit_spear"}
