@@ -239,7 +239,9 @@ func _hold(sk: Skeleton3D) -> void:
 		var turn: Quaternion
 		if holding:
 			_measure(sk)
-			if fist_axis.angle_to(handle_dir) < deg_to_rad(0.5):
+			# (F1359: stopping at 0.5 deg let the number of tries flip between 1 and 2 as the idle pose swayed, and the
+			# weapon's head popped about 1 cm twice a breath; this close, a flip can't be seen)
+			if fist_axis.angle_to(handle_dir) < deg_to_rad(0.02):
 				break
 			turn = Quaternion((inv * fist_axis).normalized(), (inv * handle_dir).normalized())
 		else:  # (an open hand holding a stone or a mushroom: the wrist makes the carry's turn, once)
