@@ -127,7 +127,7 @@ steps("now the bats are a little", "Bats", [
     ("Stunned = easy kill", "Zap", "get stunned like this")], B, d=12)
 ev("shrines in the dungeons", "card", title="Rune shrine", sub="heals you 30 HP", icon="Heart", color=G, d=4)
 steps("dungeons have traps", "Traps", [
-    ("Stalactites: shoot them down", "Crosshair", "like those stalactites"),
+    ("Stalactites: shoot them", "Crosshair", "like those stalactites"),
     ("Broken floor: instant death", "Skull", "broken floor so"),
     ("Boulder: mine it away", "Pickaxe", "there is this boulder")], R, d=50)
 ev("then this is a boss room", "stamp", text="BOSS ROOM", color=R, off=0.4)
