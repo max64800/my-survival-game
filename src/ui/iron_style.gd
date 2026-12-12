@@ -18,9 +18,42 @@ var fill: StyleBox  ## drawn first, inside the iron
 var ember := false  ## picked: a hot orange line glows just inside the iron
 
 
+## F1364 (owner, Dec 12: "opening any menu drops the FPS a lot"): all those little shapes used to go to the card one
+## by one, ~100-1000 drawing jobs per box, every frame (the bag alone: 16,000). Now every shape of one box goes
+## into one triangle list, sent as ONE job, and the list is kept (same box, same place = same list) so a redraw
+## doesn't roll all the rust and scratches again. Lines and dots keep their soft edges (a thin fading rim).
+static var batched := true  ## false = the old way, one job per shape (kept only to compare the two in the test)
+static var _cache := {}  ## box key -> [indices, points, colours]
+static var _idx := PackedInt32Array()
+static var _pts := PackedVector2Array()
+static var _cols := PackedColorArray()
+const FEATHER := 0.5  ## the soft rim on lines and dots (pixels each side), like Godot's own antialiasing
+const CACHE_MAX := 600
+
+
 func _draw(ci: RID, rect: Rect2) -> void:
 	if fill:
 		fill.draw(ci, rect)
+	if not batched:
+		_paint(ci, rect)
+		return
+	var key := "%s|%s|%s|%d" % [kind, ember, rect, ci.get_id()]
+	var mesh: Array = _cache.get(key, [])
+	if mesh.is_empty():
+		_idx = PackedInt32Array()
+		_pts = PackedVector2Array()
+		_cols = PackedColorArray()
+		_paint(ci, rect)
+		mesh = [_idx, _pts, _cols]
+		if _cache.size() >= CACHE_MAX:
+			_cache.clear()  # (boxes that moved or resized leave old lists behind; start again now and then)
+		_cache[key] = mesh
+	if not (mesh[0] as PackedInt32Array).is_empty():
+		RenderingServer.canvas_item_add_triangle_array(ci, mesh[0], mesh[1], mesh[2])
+
+
+## Draws (or, batched, collects) the whole iron look of one box.
+func _paint(ci: RID, rect: Rect2) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([kind, int(rect.size.x), int(rect.size.y), ci.get_id()])
 	var s := rect.size
@@ -32,8 +65,8 @@ func _draw(ci: RID, rect: Rect2) -> void:
 	if ember:
 		var inner: PackedVector2Array = ring[1].duplicate()
 		inner.append(inner[0])
-		RenderingServer.canvas_item_add_polyline(ci, inner, [Color(UiKit.EMBER, 0.25)], 5.0, true)
-		RenderingServer.canvas_item_add_polyline(ci, inner, [UiKit.EMBER], 1.6, true)
+		_polyline(ci, inner, [Color(UiKit.EMBER, 0.25)], 5.0, true)
+		_polyline(ci, inner, [UiKit.EMBER], 1.6, true)
 	var p := rect.position
 	if kind == "panel":
 		_panel_dress(ci, rect, b, rng)
@@ -76,14 +109,14 @@ func _band(ci: RID, r: Rect2, b: float, ch: float, rng: RandomNumberGenerator, h
 	var sh := PackedVector2Array()
 	for q in outer:
 		sh.append(q + Vector2(0, 2.0 if heavy else 1.2))
-	RenderingServer.canvas_item_add_polygon(ci, sh, [Color(0, 0, 0, 0.45)])
+	_poly(ci, sh, [Color(0, 0, 0, 0.45)])
 	for i in m:
 		var j := (i + 1) % m
 		var quad := PackedVector2Array([outer[i], outer[j], inner[j], inner[i]])
 		var cols := PackedColorArray()
 		for q in quad:
 			cols.append(_iron_at(r, q.y))
-		RenderingServer.canvas_item_add_polygon(ci, quad, cols)
+		_poly(ci, quad, cols)
 	# rust patches: a stain along a stretch of the band, thickest in its middle, mostly low down
 	var patches := int((r.size.x + r.size.y) / (55.0 if heavy else 70.0)) + 1
 	for _p in patches:
@@ -96,18 +129,18 @@ func _band(ci: RID, r: Rect2, b: float, ch: float, rng: RandomNumberGenerator, h
 			var a0 := strength * 0.55 * clampf(1.0 - absf(d) / spread, 0.0, 1.0)
 			var a1 := strength * 0.55 * clampf(1.0 - absf(d + 1) / spread, 0.0, 1.0)
 			if a0 + a1 > 0.01:
-				RenderingServer.canvas_item_add_polygon(ci, PackedVector2Array([outer[i], outer[j], inner[j], inner[i]]),
+				_poly(ci, PackedVector2Array([outer[i], outer[j], inner[j], inner[i]]),
 					[Color(RUST, a0), Color(RUST, a1), Color(RUST, a1), Color(RUST, a0)])
 		for _s in int(14 * spread * strength):  # flaky specks
 			var q := _band_pt(outer, inner, at + rng.randf_range(-spread, spread), rng.randf_range(0.1, 0.9))
 			var c: Color = RUST_SPECKS[rng.randi() % RUST_SPECKS.size()]
-			RenderingServer.canvas_item_add_circle(ci, q, rng.randf_range(0.3, 1.1), Color(c, rng.randf_range(0.35, 0.85) * strength), true)
+			_circle(ci, q, rng.randf_range(0.3, 1.1), Color(c, rng.randf_range(0.35, 0.85) * strength), true)
 	if heavy:  # fine hammer marks (a few hundred, not thousands: this redraws with the panel)
 		for _h in int((r.size.x + r.size.y) * 0.5):
 			var q := _band_pt(outer, inner, rng.randf() * m, rng.randf_range(0.15, 0.85))
 			var rr := rng.randf_range(0.5, 1.6)
-			RenderingServer.canvas_item_add_circle(ci, q + Vector2(0.4, 0.4), rr, Color(0, 0, 0, 0.22), true)
-			RenderingServer.canvas_item_add_circle(ci, q - Vector2(0.3, 0.3), rr * 0.8, Color(1, 0.93, 0.84, 0.06), true)
+			_circle(ci, q + Vector2(0.4, 0.4), rr, Color(0, 0, 0, 0.22), true)
+			_circle(ci, q - Vector2(0.3, 0.3), rr * 0.8, Color(1, 0.93, 0.84, 0.06), true)
 	# scratches: short pale lines with a dark lower lip
 	for _s in int((r.size.x + r.size.y) * (0.6 if heavy else 0.3)):
 		var u := rng.randf() * m
@@ -115,15 +148,15 @@ func _band(ci: RID, r: Rect2, b: float, ch: float, rng: RandomNumberGenerator, h
 		var v0 := rng.randf_range(0.05, 0.95)
 		var a := _band_pt(outer, inner, u, v0)
 		var e := _band_pt(outer, inner, u + ln * (1.0 if rng.randf() < 0.5 else -1.0), clampf(v0 + rng.randf_range(-0.6, 0.6), 0.05, 0.95))
-		RenderingServer.canvas_item_add_line(ci, a + Vector2(0.4, 0.4), e + Vector2(0.4, 0.4), Color(0, 0, 0, 0.45), 0.7, true)
-		RenderingServer.canvas_item_add_line(ci, a, e, Color(RAW, rng.randf_range(0.2, 0.45)), 0.7, true)
+		_line(ci, a + Vector2(0.4, 0.4), e + Vector2(0.4, 0.4), Color(0, 0, 0, 0.45), 0.7, true)
+		_line(ci, a, e, Color(RAW, rng.randf_range(0.2, 0.45)), 0.7, true)
 	if heavy:  # deep gouges right across the band
 		for _g in 6:
 			var u := rng.randf() * m
 			var a := _band_pt(outer, inner, u, 0.0)
 			var e := _band_pt(outer, inner, u + rng.randf_range(-0.3, 0.3), 1.0)
-			RenderingServer.canvas_item_add_line(ci, a + Vector2(0.6, 0.6), e + Vector2(0.6, 0.6), Color(0, 0, 0, 0.65), 1.5, true)
-			RenderingServer.canvas_item_add_line(ci, a, e, Color(RAW, 0.55), 0.7, true)
+			_line(ci, a + Vector2(0.6, 0.6), e + Vector2(0.6, 0.6), Color(0, 0, 0, 0.65), 1.5, true)
+			_line(ci, a, e, Color(RAW, 0.55), 0.7, true)
 	_bevel(ci, outer, 1.2 if heavy else 0.9, false)
 	_bevel(ci, inner, 1.0 if heavy else 0.8, true)
 	return [outer, inner]
@@ -174,7 +207,7 @@ func _corner(ci: RID, at: Vector2, d: Vector2, rng: RandomNumberGenerator) -> vo
 			ang += rng.randf_range(-0.55, 0.55)
 			q += Vector2.from_angle(ang) * 2.3
 			line.append(q)
-		RenderingServer.canvas_item_add_polyline(ci, line, [Color(0, 0, 0, 0.8)], 0.9, true)
+		_polyline(ci, line, [Color(0, 0, 0, 0.8)], 0.9, true)
 	bolt(ci, at + Vector2(6.5, 6.5) * d, 3.6, rng.randf_range(-0.25, 0.25))
 	if d.y > 0 and rng.randf() < 0.7:
 		_rust_run(ci, at + Vector2(6.5 * d.x, 10), 9.0, rng)
@@ -216,9 +249,9 @@ func _engrave(ci: RID, a: Vector2, b: Vector2) -> void:
 				var col := Color(0.88, 0.83, 0.75, 0.22) if pass_ == 0 else Color(0, 0, 0, 0.6)
 				if i % 2 == 0:
 					var dm := PackedVector2Array([q + off + Vector2(-1.5, 0), q + off + Vector2(0, -2.1), q + off + Vector2(1.5, 0), q + off + Vector2(0, 2.1), q + off + Vector2(-1.5, 0)])
-					RenderingServer.canvas_item_add_polyline(ci, dm, [col], 0.8, true)
+					_polyline(ci, dm, [col], 0.8, true)
 				else:
-					RenderingServer.canvas_item_add_line(ci, q + off - n * 1.8, q + off + n * 1.8, col, 1.0, true)
+					_line(ci, q + off - n * 1.8, q + off + n * 1.8, col, 1.0, true)
 		t += 11.0
 		i += 1
 
@@ -232,8 +265,8 @@ func _chip(ci: RID, at: Vector2, nrm: Vector2, rng: RandomNumberGenerator) -> vo
 	var bite := edge.duplicate()
 	bite.append(at + tg * w - nrm * 0.5)
 	bite.append(at - tg * w - nrm * 0.5)
-	RenderingServer.canvas_item_add_polygon(ci, bite, [Color(0.06, 0.055, 0.05)])
-	RenderingServer.canvas_item_add_polyline(ci, edge, [Color(RAW, 0.6)], 0.7, true)
+	_poly(ci, bite, [Color(0.06, 0.055, 0.05)])
+	_polyline(ci, edge, [Color(RAW, 0.6)], 0.7, true)
 
 
 func _rust_blob(ci: RID, at: Vector2, rad: float, rng: RandomNumberGenerator) -> void:
@@ -241,7 +274,7 @@ func _rust_blob(ci: RID, at: Vector2, rad: float, rng: RandomNumberGenerator) ->
 	for _s in int(rad * 4):
 		var q := at + Vector2.from_angle(rng.randf() * TAU) * rad * pow(rng.randf(), 1.6)
 		var c: Color = RUST_SPECKS[rng.randi() % RUST_SPECKS.size()]
-		RenderingServer.canvas_item_add_circle(ci, q, rng.randf_range(0.3, 1.0), Color(c, rng.randf_range(0.4, 0.85)), true)
+		_circle(ci, q, rng.randf_range(0.3, 1.0), Color(c, rng.randf_range(0.4, 0.85)), true)
 
 
 ## Rust that has run down from a bolt.
@@ -250,7 +283,7 @@ func _rust_run(ci: RID, at: Vector2, ln: float, rng: RandomNumberGenerator) -> v
 		var x := at.x + rng.randf_range(-1.5, 1.5)
 		var l := ln * rng.randf_range(0.6, 1.0)
 		var line := PackedVector2Array([Vector2(x, at.y), Vector2(x + rng.randf_range(-1, 1), at.y + l * 0.5), Vector2(x + rng.randf_range(-1, 1), at.y + l)])
-		RenderingServer.canvas_item_add_polyline(ci, line, [Color(0.55, 0.27, 0.11, 0.55), Color(0.55, 0.27, 0.11, 0.3), Color(0.55, 0.27, 0.11, 0)], rng.randf_range(1.0, 2.4), true)
+		_polyline(ci, line, [Color(0.55, 0.27, 0.11, 0.55), Color(0.55, 0.27, 0.11, 0.3), Color(0.55, 0.27, 0.11, 0)], rng.randf_range(1.0, 2.4), true)
 
 
 ## A raised iron plate: soft shadow, top-lit fill, bevelled edge.
@@ -259,11 +292,11 @@ static func plate(ci: RID, pts: PackedVector2Array) -> void:
 	var sh := PackedVector2Array()
 	for q in pts:
 		sh.append(q + Vector2(0.8, 1.6))
-	RenderingServer.canvas_item_add_polygon(ci, sh, [Color(0, 0, 0, 0.6)])
+	_poly(ci, sh, [Color(0, 0, 0, 0.6)])
 	var cols := PackedColorArray()
 	for q in pts:
 		cols.append(Color(0.54, 0.51, 0.467).lerp(Color(0.216, 0.2, 0.18), (q.y - box.position.y) / maxf(box.size.y, 1.0)))
-	RenderingServer.canvas_item_add_polygon(ci, pts, cols)
+	_poly(ci, pts, cols)
 	_bevel(ci, pts, 1.0, false)
 
 
@@ -274,22 +307,22 @@ static func dents(ci: RID, pts: PackedVector2Array, n: int, rng: RandomNumberGen
 		if not Geometry2D.is_point_in_polygon(q, pts):
 			continue
 		var r := rng.randf_range(0.6, 1.8)
-		RenderingServer.canvas_item_add_circle(ci, q + Vector2(0.5, 0.5), r, Color(0, 0, 0, 0.3), true)
-		RenderingServer.canvas_item_add_circle(ci, q - Vector2(0.4, 0.4), r * 0.8, Color(1, 0.93, 0.84, 0.08), true)
+		_circle(ci, q + Vector2(0.5, 0.5), r, Color(0, 0, 0, 0.3), true)
+		_circle(ci, q - Vector2(0.4, 0.4), r * 0.8, Color(1, 0.93, 0.84, 0.08), true)
 
 
 ## Domed rivet on a dark washer, lit from the top-left.
 static func rivet(ci: RID, at: Vector2, r: float) -> void:
-	RenderingServer.canvas_item_add_circle(ci, at + Vector2(r * 0.18, r * 0.28), r + 1.6, Color(0, 0, 0, 0.55), true)
-	RenderingServer.canvas_item_add_circle(ci, at, r + 1.2, Color(0.15, 0.137, 0.12), true)
-	RenderingServer.canvas_item_add_circle(ci, at, r, Color(0.3, 0.28, 0.26), true)
-	RenderingServer.canvas_item_add_circle(ci, at - Vector2(r, r) * 0.18, r * 0.72, Color(0.61, 0.576, 0.525), true)
-	RenderingServer.canvas_item_add_circle(ci, at - Vector2(r * 0.38, r * 0.42), r * 0.26, Color(1, 0.98, 0.94, 0.85), true)
+	_circle(ci, at + Vector2(r * 0.18, r * 0.28), r + 1.6, Color(0, 0, 0, 0.55), true)
+	_circle(ci, at, r + 1.2, Color(0.15, 0.137, 0.12), true)
+	_circle(ci, at, r, Color(0.3, 0.28, 0.26), true)
+	_circle(ci, at - Vector2(r, r) * 0.18, r * 0.72, Color(0.61, 0.576, 0.525), true)
+	_circle(ci, at - Vector2(r * 0.38, r * 0.42), r * 0.26, Color(1, 0.98, 0.94, 0.85), true)
 
 
 static func hole(ci: RID, at: Vector2, r: float) -> void:
-	RenderingServer.canvas_item_add_circle(ci, at, r + 1.4, Color(0.47, 0.23, 0.094, 0.6), true)
-	RenderingServer.canvas_item_add_circle(ci, at, r * 0.85, Color(0.043, 0.04, 0.035), true)
+	_circle(ci, at, r + 1.4, Color(0.47, 0.23, 0.094, 0.6), true)
+	_circle(ci, at, r * 0.85, Color(0.043, 0.04, 0.035), true)
 
 
 ## Square-headed bolt, slightly turned: four bevelled faces, lit from the top-left.
@@ -300,20 +333,20 @@ static func bolt(ci: RID, at: Vector2, s: float, rot: float) -> void:
 	var sh := PackedVector2Array()
 	for q in c:
 		sh.append(q + Vector2(1, 1.6))
-	RenderingServer.canvas_item_add_polygon(ci, sh, [Color(0, 0, 0, 0.6)])
+	_poly(ci, sh, [Color(0, 0, 0, 0.6)])
 	for k in 4:
 		var a := c[k]
 		var b := c[(k + 1) % 4]
 		var lit := -(((a + b) * 0.5 - at).x + ((a + b) * 0.5 - at).y)
 		var col := Color(0.59, 0.557, 0.51) if lit > s * 0.5 else Color(0.43, 0.404, 0.37) if lit > 0 else Color(0.27, 0.255, 0.23) if lit > -s * 0.5 else Color(0.17, 0.16, 0.15)
-		RenderingServer.canvas_item_add_polygon(ci, PackedVector2Array([at, a, b]), [col])
+		_poly(ci, PackedVector2Array([at, a, b]), [col])
 	var top := PackedVector2Array()
 	for q in c:
 		top.append(at + (q - at) * 0.55)
-	RenderingServer.canvas_item_add_polygon(ci, top, [Color(0.357, 0.333, 0.3)])
+	_poly(ci, top, [Color(0.357, 0.333, 0.3)])
 	var edge := c.duplicate()
 	edge.append(c[0])
-	RenderingServer.canvas_item_add_polyline(ci, edge, [Color(0, 0, 0, 0.7)], 0.8, true)
+	_polyline(ci, edge, [Color(0, 0, 0, 0.7)], 0.8, true)
 
 
 ## Edge light: faces turned to the top-left catch light, the others fall dark (flip = a sunken edge).
@@ -327,7 +360,7 @@ static func _bevel(ci: RID, pts: PackedVector2Array, w: float, flip: bool) -> vo
 			n = -n
 		var lit := -(n.x + n.y) * 0.7071 * (-1.0 if flip else 1.0)
 		var col := Color(0.88, 0.83, 0.75, 0.65 * lit) if lit > 0 else Color(0, 0, 0, -0.7 * lit)
-		RenderingServer.canvas_item_add_line(ci, a, b, col, w, true)
+		_line(ci, a, b, col, w, true)
 
 
 static func _soft_dot(ci: RID, at: Vector2, rad: float, col: Color) -> void:
@@ -336,7 +369,7 @@ static func _soft_dot(ci: RID, at: Vector2, rad: float, col: Color) -> void:
 	for k in 13:
 		pts.append(at + Vector2.from_angle(k * TAU / 12) * rad)
 		cols.append(Color(col, 0))
-	RenderingServer.canvas_item_add_triangle_array(ci, _fan(13), pts, cols)
+	_tris(ci, _fan(13), pts, cols)
 
 
 static func _fan(n: int) -> PackedInt32Array:
@@ -389,3 +422,90 @@ static func _low_index(outer: PackedVector2Array, r: Rect2, rng: RandomNumberGen
 
 static func _jit(rng: RandomNumberGenerator, j: float) -> Vector2:
 	return Vector2(rng.randf_range(-j, j), rng.randf_range(-j, j))
+
+
+# --- the pen: one shape at a time (old way) or into the box's one triangle list (F1364) ---
+
+static func _add(idx: PackedInt32Array, pts: PackedVector2Array, cols: PackedColorArray) -> void:
+	var base := _pts.size()
+	_pts.append_array(pts)
+	_cols.append_array(cols)
+	for i in idx:
+		_idx.append(base + i)
+
+
+static func _poly(ci: RID, pts: PackedVector2Array, cols: PackedColorArray) -> void:
+	if not batched:
+		RenderingServer.canvas_item_add_polygon(ci, pts, cols)
+		return
+	var tri := Geometry2D.triangulate_polygon(pts)
+	if tri.is_empty():
+		return  # (Godot's own polygon draws nothing for a shape it can't cut into triangles either)
+	var c := cols
+	if cols.size() != pts.size():
+		c = PackedColorArray()
+		c.resize(pts.size())
+		c.fill(cols[0])
+	_add(tri, pts, c)
+
+
+static func _tris(ci: RID, idx: PackedInt32Array, pts: PackedVector2Array, cols: PackedColorArray) -> void:
+	if not batched:
+		RenderingServer.canvas_item_add_triangle_array(ci, idx, pts, cols)
+		return
+	_add(idx, pts, cols)
+
+
+## A straight stroke from a to b, colour ca at a and cb at b, with a soft rim.
+static func _stroke(a: Vector2, b: Vector2, ca: Color, cb: Color, w: float) -> void:
+	var d := b - a
+	if d.length_squared() < 0.0001:
+		return
+	var n := Vector2(-d.y, d.x).normalized()
+	var h := w * 0.5
+	var o := n * (h + FEATHER)
+	var k := n * h
+	var base := _pts.size()
+	# rows across the stroke: faded edge, solid, solid, faded edge (at a, then at b)
+	_pts.append_array([a + o, a + k, a - k, a - o, b + o, b + k, b - k, b - o])
+	_cols.append_array([Color(ca, 0), ca, ca, Color(ca, 0), Color(cb, 0), cb, cb, Color(cb, 0)])
+	for r in 3:
+		_idx.append_array([base + r, base + r + 1, base + 4 + r + 1, base + r, base + 4 + r + 1, base + 4 + r])
+
+
+static func _line(ci: RID, a: Vector2, b: Vector2, col: Color, w: float, aa: bool) -> void:
+	if not batched:
+		RenderingServer.canvas_item_add_line(ci, a, b, col, w, aa)
+		return
+	_stroke(a, b, col, col, w)
+
+
+static func _polyline(ci: RID, pts: PackedVector2Array, cols: PackedColorArray, w: float, aa: bool) -> void:
+	if not batched:
+		RenderingServer.canvas_item_add_polyline(ci, pts, cols, w, aa)
+		return
+	for i in pts.size() - 1:
+		_stroke(pts[i], pts[i + 1], cols[mini(i, cols.size() - 1)], cols[mini(i + 1, cols.size() - 1)], w)
+
+
+## A filled dot: a solid middle and a rim that fades out, together as wide as the asked size.
+static func _circle(ci: RID, at: Vector2, r: float, col: Color, aa: bool) -> void:
+	if not batched:
+		RenderingServer.canvas_item_add_circle(ci, at, r, col, aa)
+		return
+	var seg := clampi(int(r * 2.5) + 5, 6, 20)  # (specks are 1-2 px: 6 sides read as round)
+	var inner := maxf(r - FEATHER, 0.0)
+	var outer := r + FEATHER
+	var base := _pts.size()
+	_pts.append(at)
+	_cols.append(col)
+	for k in seg:
+		var u := Vector2.from_angle(k * TAU / seg)
+		_pts.append(at + u * inner)
+		_cols.append(col)
+		_pts.append(at + u * outer)
+		_cols.append(Color(col, 0))
+	for k in seg:
+		var i0 := base + 1 + k * 2
+		var i1 := base + 1 + ((k + 1) % seg) * 2
+		_idx.append_array([base, i0, i1, i0, i0 + 1, i1 + 1, i0, i1 + 1, i1])

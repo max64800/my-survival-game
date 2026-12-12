@@ -290,7 +290,18 @@ func _each_drawn(r: Dictionary, fn: Callable) -> void:
 
 ## F1352 (owner, Dec 11: "the runes on the menus are quite blurry"): each stroke drawn so far as one line, with the
 ## time each of its points burned: drawn whole, the glow no longer piles up into soft blobs where short pieces overlap.
+## F1364 (menus cost FPS): worked out once per frame (the scorch and the glow share it), and once a rune is fully
+## burned in its lines never change again, so they're kept (it was ~1.6 ms a frame per panel, every frame).
 func _drawn_lines(r: Dictionary) -> Array:
+	if r.get("lines_full", false) or r.get("lines_at", -1.0) == _clock:
+		return r.lines
+	r.lines = _work_out_lines(r)
+	r.lines_at = _clock
+	r.lines_full = _clock - r.born >= r.draw_t
+	return r.lines
+
+
+func _work_out_lines(r: Dictionary) -> Array:
 	var st := {out = [], pts = PackedVector2Array(), times = PackedFloat32Array()}  # (a lambda can't reassign locals)
 	_each_drawn(r, func(p0: Vector2, p1: Vector2, burned: float):
 		var pts: PackedVector2Array = st.pts
@@ -338,6 +349,12 @@ func _draw_glow() -> void:  # the burning strokes and sparks (added light)
 		var w: float = r.width
 		for l: Array in _drawn_lines(r):
 			var pts: PackedVector2Array = l[0]
+			var times: PackedFloat32Array = l[1]
+			if _clock - times[times.size() - 1] >= 1.2:  # all cooled to crystal blue: one colour, no per-point lists (F1364)
+				_glow.draw_polyline(pts, Color(GLOW, 0.16 * alpha), w + 3.0, true)
+				_glow.draw_polyline(pts, Color(GLOW, alpha), w, true)
+				_glow.draw_polyline(pts, Color(HOT, 0.35 * alpha), maxf(1.0, w * 0.35), true)
+				continue
 			var halo := PackedColorArray()
 			var core := PackedColorArray()
 			var hot := PackedColorArray()
