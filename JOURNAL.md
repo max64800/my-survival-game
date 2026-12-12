@@ -25347,3 +25347,14 @@ this work didn't touch). Paused at the owner's request (moving to the MacBook); 
 - I called `tunnel_rat` a rat; in the game it is Bone Rot, a small hooded skeleton with a lantern.
 - I gave the Smeltwarden a cauldron; he has a ladle. Cold and heat lines were written but those aren't in the game.
 - Owner rule learned: any line not kept is a bad line; never offer it again.
+
+
+## Dec 12: 14 new Shorts scripts (077-090)
+**What we did**
+- Listed 30 video ideas from work not covered yet (Dec 6-11: monsters, sounds, menus, loading, dungeons, play tests).
+- The owner picked 14 (some reworded, plus "two jobs and a kid"). Wrote all 14 with 3 hooks each in
+  `video/scripts/dwarf-series-077-090-plan.md`, with a fact-check table (journal + commits). Reading grade 0-3, 82-94 words.
+**Mistakes and hurdles**
+- My idea list held only one Deep Rise idea (the rules ask for about 1 in 4); Deep Rise is now in 088 only.
+- Some lines have no source in the repo (arena walk before, "every night", entrances "just holes", the owner's life facts):
+  marked ⚠️ for the owner to confirm before filming.
