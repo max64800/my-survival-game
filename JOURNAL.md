@@ -25424,3 +25424,79 @@ the bat's middle and at its eyes, and expects every fair shot to hit. With the o
   always passed. That's why it didn't catch the nose-up bat on Dec 3. Fixed to compare world numbers.
 - Seen but not ours: `test_dead_creature_turns_to_stone_and_is_mined` (forge golem) fails with or without this change,
   and `test_bats_stay_under_the_ceiling` failed once and passed once (flaky).
+
+
+## Dec 12: Rebuilt ruins no longer keep half-broken walls (F1365)
+
+**What we did:** The owner rebuilt the ruined watchtower and some of the new broken walls (F1229's versions)
+stayed half broken. The cause was an old rule from Nov 20: "fixing a ruin with **wood** leaves the worn walls
+standing" (back then a worn wall only missed a stone or two, so it looked fine). F1229 gave worn walls 9 much
+more broken looks, so after a wood rebuild they stood out as half-broken walls. Stone and brick rebuilds already
+replaced them.
+
+The owner's new rule: every broken piece must become whole. Claude took the old "keep worn walls" rule out of
+`src/build/builder.gd` completely (the keep lists, `_worn_to_go`, `_plan_keeps_worn`, `_ruin_slot_whole`, the
+Twin Gate exception, and the tower/spire "worn_over" height). A new small helper `Builder.ruin_broken()` says
+what counts as broken. All ruins (tower, outpost, Brewhall, spire, Twin Gate, kiln) use this same rebuild path,
+so they're all fixed. Co-op stays the same: the host takes the broken walls down and tells everyone.
+
+Tests: the tower's wood rebuild test now checks that no broken piece (or broken look) is left and that every
+piece of the plan stands whole. The Brewhall, outpost and spire tests used to check "worn walls stay in wood";
+they now check that none are left. The 3D preview scripts for the kiln, Brewhall and spire ruins and
+RUIN-RULES.md were updated to match.
+
+**Hurdles:**
+- A search over the whole folder (including `.godot`) ran past 2 minutes; Claude switched to searching only
+  `src` and `tests`.
+- One test edit failed because Claude guessed the wrong number of tabs at the start of the lines; it checked the
+  real characters and fixed it.
+- Running the tower's wood rebuild test on its own hits a graphics error in the test's fake screen (a texture
+  failing to load) before any wall check. Run with the whole tower test file, all 6 tests pass.
+
+- The outpost's wood rebuild test then got stuck on "Clearing rock where the next piece goes". Claude first thought
+  the test simply ran out of steps; giving it more steps left even more pieces, so that wasn't it. Printing the rock
+  at the stuck spot showed the real cause: two back walls stand on a cave bump, and the test world had only loaded
+  the ground near the front gate, so the digger was refused ("not editable"). In wood those worn walls used to be
+  kept, so nothing ever had to dig there. The test now waits until the ground under the whole outpost is loaded
+  (in the real game the ground around you is loaded, so the dig works).
+- Several ruin tests also stop on an engine error from the tests' fake graphics ("texture is null") when a rebuild
+  starts. It comes from the build site's hidden plan pieces and happens before the wall code runs; it comes and goes
+  between runs. It's not part of this fix.
+
+**Not done:** a world where the tower was already rebuilt in wood still has the old half-broken walls standing;
+the fix only works for rebuilds from now on.
+
+
+## Dec 12: Opening a menu no longer drops the FPS (F1364)
+
+**What we did:** The owner saw the FPS drop a lot whenever any menu opened (bag, Esc, build menu, map, J) and
+guessed it was the ruins being drawn and hidden. We measured first. A new robot, `tools/menu_fps_probe.gd`,
+starts world 26776 in a muted `claude=` game, turns off the 60-FPS cap and measures FPS, the card's time and
+how many drawing jobs the card gets, first with no menu, then with each menu open. With the bag open the card
+got 27,000 jobs a frame instead of 4,100 (FPS 115 → 28). The robot then hid one piece of the screen at a time:
+hiding the menus took it all away, so the ruins were not it.
+
+The real cause was the forged-iron frame round every panel, slot and button (`src/ui/iron_style.gd`, made
+Dec 10). Each rust speck, scratch, dent, rivet and line was sent to the graphics card as its own little drawing
+job, hundreds per slot and thousands per big panel, every single frame. Now all the shapes of one box go into one
+triangle list that is sent once, and the list is kept so a redraw doesn't roll the dice for the rust again. Lines
+and dots keep their soft edges with a thin fading rim. A side-by-side picture of the old and new bag showed the
+same look. Bag open: 27,000 → 1,900 jobs, the card's time 22 → 3 ms. Even with no menu open the HUD went from
+4,100 to 760 jobs (the hotbar slots have iron frames too).
+
+Second, smaller cause: the burning runes on the panels (`src/ui/rune_burner.gd`) worked out their lines again
+twice every frame, about 1.6 ms per panel. Now they're worked out once per frame, and kept once a rune has fully
+burned in. Cooled runes draw each line in one colour instead of point by point.
+
+Test: `tests/test_menu_draw_cost.gd` (one box = one drawing job, the list is whole, the same box reuses its list,
+no shape is ever sent on its own again, burned-in runes keep their lines).
+
+**Hurdles:**
+- Claude's first robot waited for the world by counting frames. The loading screen runs at 2,000 FPS, so it gave
+  up after 12 seconds and measured a half-loaded world. Fixed: it waits by the clock.
+- Claude called `main._set_bag`, which doesn't exist on the hud (it's `hud.set_bag_open`): the bag line was
+  wrong in the first run.
+- Each test run has to grow world 26776 first (1 to 10 minutes), so every check was batched into one robot run.
+- The FPS numbers stay jumpy (50 to 150) even with menus closed, because the new world keeps loading in the
+  background during the test. The draw-job and card-time numbers are steady and show the fix clearly.
+- Claude first made tiny rust specks with up to 24 sides; trimmed to 6 to 20 (a 1 px speck looks round with 6).
