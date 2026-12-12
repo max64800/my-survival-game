@@ -977,11 +977,23 @@ func _zone_arrive(dwarf: Dwarf, to: Vector3) -> Vector2:
 	var last := Time.get_ticks_usec()
 	var worst := 0.0
 	var built := -1.0
+	var pipes := LookWarmup.pipes()
+	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	while Time.get_ticks_msec() - t0 < 20000:
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
-		worst = maxf(worst, (now - last) / 1000.0)
+		var ms := (now - last) / 1000.0
+		worst = maxf(worst, ms)
 		last = now
+		var p2 := LookWarmup.pipes()
+		var n2 := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+		if ms > 150.0:  # (Dec 12: what a slow arriving frame was doing)
+			print("ARRIVE SLOW %.0f ms at %.1f s: game code %.0f ms, physics %.0f ms, new looks %s, nodes %+d, draws %d" % [
+				ms, (Time.get_ticks_msec() - t0) / 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+				Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, p2 - pipes, n2 - nodes,
+				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
+		pipes = p2
+		nodes = n2
 		if built < 0.0 and _main.world.terrain.is_area_meshed(AABB(to - Vector3.ONE * 8, Vector3.ONE * 16)):
 			built = (Time.get_ticks_msec() - t0) / 1000.0
 		if built >= 0.0 and Time.get_ticks_msec() - t0 > built * 1000.0 + 3000.0:
