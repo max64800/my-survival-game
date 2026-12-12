@@ -1,0 +1,1 @@
+ffmpeg -v error -y -i audio_raw.wav -af "pan=mono|c0=0.5*c0+0.5*c1,highpass=f=80,afftdn=nf=-28:nr=12:tn=1,equalizer=f=250:t=q:w=1.2:g=-3,equalizer=f=3500:t=q:w=1.5:g=2,deesser=i=0.4,acompressor=threshold=-22dB:ratio=2.5:attack=15:release=200:makeup=2,aformat=channel_layouts=stereo" -ar 48000 audio_clean.wav

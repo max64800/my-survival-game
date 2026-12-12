@@ -8,7 +8,7 @@ import path from "node:path";
 
 const [mode, propsPath, out, a, b] = process.argv.slice(2);
 const inputProps = JSON.parse(fs.readFileSync(propsPath, "utf8"));
-const serveUrl = await bundle({ entryPoint: path.resolve("src/index.ts"), publicDir: path.resolve("public_ep01"), symlinkPublicDir: true });
+const serveUrl = await bundle({ entryPoint: path.resolve("src/index.ts"), publicDir: path.resolve(process.env.PUB ?? "public_ep01"), symlinkPublicDir: true });
 const composition = await selectComposition({ serveUrl, id: process.env.COMP ?? "Ep01", inputProps });
 const t0 = Date.now();
 if (mode === "stills") {

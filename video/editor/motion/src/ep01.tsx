@@ -16,7 +16,8 @@ const GAME_CX = 810; // centre of the game area left of the face cam
 
 type Ev = { type: string; t: number; d: number; slot: string; [k: string]: any };
 export type Ep01Props = { duration: number; base?: number; events: Ev[]; zooms: { t: number; s: number; d: number; k?: string; o?: string }[]; sfx: { t: number; s: string; v: number }[];
-  caps: { t: number; e: number; w: string[]; k: number }[]; chapters: { t: number; n: number; title: string }[]; bed?: boolean };
+  caps: { t: number; e: number; w: string[]; k: number }[]; chapters: { t: number; n: number; title: string }[]; bed?: boolean;
+  face?: { x: number; y: number; w: number; h: number } }; // ep02+: the face cam sits elsewhere
 
 // entrance (ease-out, 0.32 s) and exit (ease-in, 0.22 s) in local seconds
 const useLife = (d: number, inS = 0.32, outS = 0.22) => {
@@ -277,7 +278,7 @@ const Logo: React.FC<{ e: Ev }> = ({ e }) => {
     <AbsoluteFill style={{ alignItems: "center", paddingTop: 110, width: GAME_CX * 2 }}>
       <Img src={staticFile("img/library_logo_1280x720.png")} style={{ width: 980, opacity: k * (1 - o), transform: `scale(${1.5 - 0.5 * k + o * 0.2})` }} />
       <div style={{ marginTop: -60, ...plate(YELLOW), padding: "6px 30px", fontFamily: DISPLAY, fontSize: 58, color: INK, opacity: tag * (1 - o),
-        transform: `translateY(${(1 - tag) * 30}px) rotate(-2deg)` }}>My first 3D survival game</div>
+        transform: `translateY(${(1 - tag) * 30}px) rotate(-2deg)` }}>{e.tag ?? "My first 3D survival game"}</div>
     </AbsoluteFill>
   );
 };
@@ -410,6 +411,7 @@ const Captions: React.FC<{ caps: Ep01Props["caps"]; until: number }> = ({ caps, 
 };
 
 export const Ep01: React.FC<Ep01Props> = (p) => {
+  if (p.face) Object.assign(FACE, p.face);
   const f = useCurrentFrame(), { fps } = useVideoConfig(), t = f / fps;
   const brolls = p.events.filter((e) => e.type === "broll");
   const inBroll = brolls.some((e) => t >= e.t && t < e.t + e.d);
