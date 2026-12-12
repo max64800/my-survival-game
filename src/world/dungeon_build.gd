@@ -697,6 +697,7 @@ func _build_things(di: int, d: Dictionary, plan: Dictionary) -> void:
 		var inst := scene.instantiate() as Node3D
 		inst.transform = t
 		body.add_child(inst)
+		_join_paints(inst)
 		var whole := AABB()
 		var first := true
 		for mi in inst.find_children("*", "MeshInstance3D", true, false):
@@ -2293,3 +2294,19 @@ static func add_chests(auth: GameAuthority, p_maker: CaveMaker) -> void:
 			var sid: int = auth.storage.create_box(String(stand.get("kind", "recipe_stand")), t.origin, t.basis.get_euler().y)
 			auth.storage.put(sid, String(stand.page), 1)
 		print("DUNGEON_CHESTS %s placed" % d.id)
+
+
+## F1320 (Dec 12): a thing's (barrel, crate, trap, door) plain paints joined into one part (CameraFade.piece_look):
+## each paint was its own draw call, and Orrin has 527 things. Skips a model with bones or with paints set on the
+## model instead of the mesh (the joined mesh numbers its parts differently).
+static func _join_paints(inst: Node) -> void:
+	for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or mi.mesh.get_surface_count() < 2 or mi.skin != null or mi.material_override != null:
+			continue
+		var own := false
+		for s in mi.mesh.get_surface_count():
+			own = own or mi.get_surface_override_material(s) != null
+		if not own and not mi.skeleton.is_empty() and mi.get_node_or_null(mi.skeleton) is Skeleton3D:
+			own = true
+		if not own:
+			mi.mesh = CameraFade.piece_look(mi.mesh)
