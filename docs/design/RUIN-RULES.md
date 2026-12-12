@@ -152,7 +152,8 @@ New lesson? Add it to the right section here **and** add a check that would have
 ## 7. Rebuilding a ruin
 1. **A Rebuilding Chest stands beside the door** (never buried, never on steps); putting materials in starts the
    rebuild by itself. It shows "Still to put in" with pictures, and disappears when the ruin stands. (F350, F631, F578.)
-2. **Rebuild only what is broken:** worn walls stay and aren't charged. The price is 30% of new pieces, counted against
+2. **Rebuild only what is broken, and every broken piece:** whole pieces stay and aren't charged; every worn and
+   collapsed wall becomes whole, in wood too (F1365, owner Dec 12). Check: `test_rebuild_leaves_no_broken_piece`. The price is 30% of new pieces, counted against
    what a first cave really holds (~100-120 planks). Work the price out before sorting pieces so menu and chest agree.
    Every piece (trims too) has a price. (F432, F557 said 3×.)
 3. **Starting a rebuild clears all its junk, inside AND outside.** (F596, F581.) Check:

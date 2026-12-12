@@ -169,29 +169,16 @@ def same_here(p, ruin):
 
 
 def rebuild(plan, wood):
-	"""-> (pieces shown, new pieces). Whole ruin pieces stay; in wood, worn walls stay too unless something new
-	stands right on top of one (2 to 2.35 m above: Stonehold floors are 2.25 m apart)."""
+	"""-> (pieces shown, new pieces). Whole ruin pieces stay; every worn and collapsed wall is rebuilt, in wood too
+	(F1365, owner Dec 12: "every broken piece must become whole")."""
 	ruin = [q for q in pieces if q["id"] not in DEBRIS]
 	kept, new = [], []
-	news = [p for p in plan if not same_here(p, ruin)]
-	go = set()
-	if wood:
-		for i, q in enumerate(ruin):
-			if q["id"] == "ruin_wall_worn" and any(1.9 < a["pos"][1] - q["pos"][1] < 2.35 and abs(a["pos"][0] - q["pos"][0]) < 0.1
-					and abs(a["pos"][2] - q["pos"][2]) < 0.1 for a in news):
-				go.add(i)
 	used = set()
 	for p in plan:
 		q = same_here(p, ruin)
 		if q is not None:
 			used.add(id(q))
 			continue
-		if wood and p["id"] in ("wall", "window_wall"):
-			w = next((i for i, q in enumerate(ruin) if q["id"] == "ruin_wall_worn" and i not in go
-				and sum((a - b) ** 2 for a, b in zip(q["pos"], p["pos"])) < 0.6 ** 2), None)
-			if w is not None:
-				used.add(id(ruin[w]))
-				continue
 		new.append(dict(p, new=True))
 	for q in ruin:
 		if id(q) in used:

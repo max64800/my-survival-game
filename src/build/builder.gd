@@ -1549,14 +1549,9 @@ func _identical_exists(p: Dictionary) -> bool:
 
 const RUIN_EQUIVALENT := {"railing": ["battlement", "battlement_corner"]}  ## a wooden railing stands where a battlement did
 const RUIN_XP := 300  ## experience for each dwarf near a rebuilt ruin (owner, Nov 19)
-## Fixing in wood: worn walls (only a stone or two missing) stay as they are, not rebuilt, not paid for (owner, Nov 20).
-## Fixing in stone: they get rebuilt too, so the gaps close (owner, Nov 20). Collapsed walls and missing pieces: always.
-const RUIN_KEEP := ["ruin_wall_worn"]
-const RUIN_KEEP_SLOTS := ["wall", "window_wall"]
-const RUIN_KEEP_FAMILIES := ["plank_root"]
-## F733 (owner, Nov 22: "those angular half walls should be rebuilt as well"): ruins whose worn walls are all rebuilt
-## even in wood (the Twin Gate: its broken tops left triangle holes under every new wall and balcony; by ruin name).
-const RUIN_REBUILD_WORN := ["twin_gate"]
+## F1365 (owner, Dec 12: "every broken piece must become whole"): every worn and collapsed wall is rebuilt, in wood
+## too. (Nov 20 to Dec 12 a wood rebuild left the worn walls standing; since F1229's broken-wall versions they look
+## half broken, so the rebuilt tower kept half-broken walls.)
 const RUIN_DEBRIS := ["gate_broken", "chimney_fallen", "spire_top_fallen", "spire_wall_chunk", "beacon_bowl_fallen"]  ## broken
 ## pieces lying about (the outpost's torn-off gate, the Brewhall's fallen chimney, the Lantern Spire's fallen top, wall
 ## piece and fire bowl): cleared when it's rebuilt
@@ -1589,18 +1584,9 @@ func _ruin_reach(box_id: int) -> float:
 	return float(auth.world_state.get("ruins", {}).get(str(box_id), {}).get("reach", 9.0))
 
 
-## Does fixing in this material leave the worn walls standing?
-static func ruin_keeps_worn(family: String) -> bool:
-	return family in RUIN_KEEP_FAMILIES
-
-
-## Does this plan leave worn walls standing? By its walls' material, never by whichever piece sorts first (F733: that
-## was a stone trim or a wooden floor depending on where the chest stood, so the worn walls stayed or went by luck).
-static func _plan_keeps_worn(plan: Array) -> bool:
-	for p in plan:
-		if p.piece in RUIN_KEEP_SLOTS:
-			return ruin_keeps_worn(String(p.family))
-	return false
+## A broken piece of a ruin (a worn or collapsed wall, its rubble, a fallen chimney...): it goes when it's rebuilt.
+static func ruin_broken(piece: String) -> bool:
+	return piece.begins_with("ruin_") or piece in RUIN_DEBRIS
 
 
 ## What an untouched Rebuilding Chest says when you open it (owner, F350). Short (owner F411, Nov 19: "far too long"):
@@ -1644,9 +1630,8 @@ func ruin_needs(key: String, r: Dictionary) -> Dictionary:
 		return need
 	var plan := bp.world_pieces(r.origin, int(r.turn))
 	ruin_share_costs(plan)
-	var go := _worn_to_go(plan, float(r.get("over", 2.1)), String(r.get("name", "")) in RUIN_REBUILD_WORN)
 	for p in plan:
-		if _ruin_slot_whole(p, go):
+		if _ruin_same_here(p):
 			continue
 		var cost := plan_cost(p)
 		for item in cost:
@@ -1669,9 +1654,9 @@ func ruin_picture(box_id: int) -> Array[Dictionary]:
 		var q: Dictionary = structure.pieces[uid]
 		if Vector2(q.pos.x - origin.x, q.pos.z - origin.z).length() < reach:
 			out.append({piece = q.piece, family = q.family, pos = q.pos - origin, rot = q.rot,
-				fix = "broken" if (String(q.piece).begins_with("ruin_") and not q.piece in RUIN_KEEP) or q.piece in RUIN_DEBRIS else ""})
+				fix = "broken" if ruin_broken(String(q.piece)) else ""})
 	for p in bp.world_pieces(origin, int(r.turn)):
-		if not _ruin_slot_whole(p) and not _ruin_broken_at(p):
+		if not _ruin_same_here(p) and not _ruin_broken_at(p):
 			out.append({piece = p.piece, family = p.family, pos = p.pos - origin, rot = p.rot, fix = "missing"})
 	return out
 
@@ -1712,9 +1697,8 @@ func ruin_chest_changed(box_id: int) -> void:
 		return
 	site.ruin = key
 	_ruin_ground(site, bp)
-	site.worn_go = _worn_to_go(site.plan, float(r.get("over", 2.1)), String(r.get("name", "")) in RUIN_REBUILD_WORN)
 	for i in site.plan.size():  # what still stands whole is done already
-		if _ruin_slot_whole(site.plan[i], site.worn_go):
+		if _ruin_same_here(site.plan[i]):
 			_ev_site_piece.rpc(box_id, i)
 	_set_status(box_id, "Rebuilding" if String(r.wood) == String(r.stone) else "Rebuilding in %s" % ("wood" if key == String(r.wood) else ("brick" if ruin_hard(r) == BlueprintLibrary.BRICK else "stone")))
 
@@ -1729,20 +1713,6 @@ func _ruin_ground(site: Dictionary, bp: Blueprint) -> void:
 	site.fill = []
 
 
-## A whole piece of the ruin already stands where this plan piece goes (any material), or a worn wall that stays
-## (not one in `go`: those carry something new and are rebuilt).
-func _ruin_slot_whole(p: Dictionary, go := {}) -> bool:
-	var wall_slot: bool = p.piece in RUIN_KEEP_SLOTS and ruin_keeps_worn(String(p.family))
-	if _ruin_same_here(p):
-		return true
-	if wall_slot:
-		for uid in structure.near(Pieces.box(p.piece, p.pos, p.rot).grow(0.6)):
-			var q: Dictionary = structure.pieces[uid]
-			if q.piece in RUIN_KEEP and not go.has(uid) and q.pos.distance_to(p.pos) < 0.6:
-				return true
-	return false
-
-
 ## The very piece (or what stands for it, a battlement for a railing) is already there.
 func _ruin_same_here(p: Dictionary) -> bool:
 	var same: Array = [p.piece] + RUIN_EQUIVALENT.get(p.piece, [])
@@ -1751,34 +1721,6 @@ func _ruin_same_here(p: Dictionary) -> bool:
 		if q.piece in same and q.rot == p.rot and q.pos.distance_to(p.pos) < 0.05:
 			return true
 	return false
-
-
-## Fixing in wood leaves worn walls standing, but not one that something new will stand right on top of (owner,
-## Nov 20: a new railing over a worn wall's missing top stones left a hole under it): those are rebuilt whole.
-## Returns {uid: true} of those worn walls (none when fixing in stone: every worn wall is rebuilt then anyway).
-## `over`: how far above a worn wall a new piece counts as standing on it (2.1 m; the Lantern Spire 2.35 m, F479: its
-## Stonehold floors are 2.25 m apart. Not for every ruin: it tore down the watchtower's worn walls in a wood rebuild).
-## `all`: every worn wall goes (RUIN_REBUILD_WORN).
-func _worn_to_go(plan: Array, over := 2.1, all := false) -> Dictionary:
-	var go := {}
-	if not _plan_keeps_worn(plan):
-		return go
-	if all:
-		for uid in structure.pieces:
-			if structure.pieces[uid].piece in RUIN_KEEP:
-				go[uid] = true
-		return go
-	var news: Array = plan.filter(func(a): return not _ruin_same_here(a))
-	for uid in structure.pieces:
-		var q: Dictionary = structure.pieces[uid]
-		if not q.piece in RUIN_KEEP:
-			continue
-		for a in news:
-			var dy: float = a.pos.y - q.pos.y
-			if dy > 1.9 and dy < over and Vector2(a.pos.x - q.pos.x, a.pos.z - q.pos.z).length() < 0.1:
-				go[uid] = true
-				break
-	return go
 
 
 ## One clearing job per step: rubble on the floor being rebuilt, or a broken wall where the next piece goes.
@@ -1807,9 +1749,6 @@ func _ruin_step(box_id: int, site: Dictionary) -> bool:
 		var p: Dictionary = site.plan[i]
 		if p.built or steps.band_of[i] != steps.current:
 			continue
-		if not site.has("worn_go"):
-			var rr: Dictionary = auth.world_state.get("ruins", {}).get(str(box_id), {})
-			site.worn_go = _worn_to_go(site.plan, float(rr.get("over", 2.1)), String(rr.get("name", "")) in RUIN_REBUILD_WORN)  # (a loaded save)
 		if not rush and site.calm.has(i):
 			continue  # (F1176: nothing to take down here last time, and nothing near it changed since)
 		# (F565: only the pieces near it, and the overlap test once, not once per piece in the world)
@@ -1818,8 +1757,7 @@ func _ruin_step(box_id: int, site: Dictionary) -> bool:
 			if not structure.pieces.has(uid):
 				continue  # (rushing: already taken down for another piece)
 			var q: Dictionary = structure.pieces[uid]
-			var keep: bool = q.piece in RUIN_KEEP and ruin_keeps_worn(String(p.family)) and not site.worn_go.has(uid)
-			if String(q.piece).begins_with("ruin_") and not keep and (q.pos.distance_to(p.pos) < 0.6 or uid in ov):
+			if String(q.piece).begins_with("ruin_") and (q.pos.distance_to(p.pos) < 0.6 or uid in ov):
 				_ev_remove_piece.rpc(uid)  # the broken wall comes down; the whole one goes up next
 				_set_status(box_id, "Taking down a broken wall…")
 				if not rush:
@@ -1886,13 +1824,10 @@ func _ruin_dig_rock(site: Dictionary, i: int) -> bool:
 func _finish_ruin(box_id: int, site: Dictionary, chest: Dictionary) -> void:
 	var key: String = site.ruin
 	var origin: Vector3 = site.origin
-	var rec_name := String(auth.world_state.get("ruins", {}).get(str(box_id), {}).get("name", ""))
-	var keep_worn: bool = _plan_keeps_worn(site.plan) and not rec_name in RUIN_REBUILD_WORN
 	var reach := _ruin_reach(box_id)
 	for uid in structure.pieces.keys():  # anything broken still standing in the rebuilt ruin goes (and its torn-off gate)
 		var q: Dictionary = structure.pieces[uid]
-		var broken: bool = (String(q.piece).begins_with("ruin_") and not (keep_worn and q.piece in RUIN_KEEP)) or q.piece in RUIN_DEBRIS
-		if broken and Vector2(q.pos.x - origin.x, q.pos.z - origin.z).length() < reach:
+		if ruin_broken(String(q.piece)) and Vector2(q.pos.x - origin.x, q.pos.z - origin.z).length() < reach:
 			_ev_remove_piece.rpc(uid)
 	var ruins: Dictionary = auth.world_state.get("ruins", {}).duplicate()
 	var learn: Array = [key]

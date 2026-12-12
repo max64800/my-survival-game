@@ -196,7 +196,6 @@ func _init(p_auth: GameAuthority) -> void:
 	wood_key = "wooden_spire"
 	ruin_name = "spire"
 	reach = REACH
-	worn_over = 2.35        # its Stonehold floors are 2.25 m apart (Builder._worn_to_go)
 
 
 ## The Rebuilding Chest stands in front of the door, on the left of the steps (the wreckage fell to the right).

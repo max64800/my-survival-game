@@ -174,11 +174,9 @@ func test_rebuilding_chest_is_there_and_explains_itself() -> void:
 		whole += int(Pieces.cost(p.id, p.mat).get("plank_root", 0))
 	check(wood.get("plank_root", 0) > 0, "the wooden tower needs root planks (%s)" % [wood])
 	check(int(wood.get("plank_root", 0)) < whole, "what still stands isn't counted (%d of %d planks)" % [wood.get("plank_root", 0), whole])
-	# Owner, Nov 20: walls with only a stone or two missing (worn walls) stay as they are: not rebuilt, not paid for.
-	var worn_marked := pic.filter(func(e): return e.piece == "ruin_wall_worn" and e.fix != "")
-	check_eq(worn_marked.size(), 0, "worn walls are shown as staying, not as broken")
-	check(int(wood.get("plank_root", 0)) <= 260, "worn walls aren't paid for: %d planks (was 447)" % wood.get("plank_root", 0))
-	# ...but fixing in stone closes those gaps too (owner, Nov 20): the worn walls are rebuilt and paid for.
+	# F1365 (owner, Dec 12): every broken piece is rebuilt, in wood too, so worn walls show as broken (and are paid for).
+	var worn_kept := pic.filter(func(e): return e.piece == "ruin_wall_worn" and e.fix != "broken")
+	check_eq(worn_kept.size(), 0, "worn walls are shown as broken (they get rebuilt)")
 	var stone := auth.builder.ruin_needs("stone_watchtower", r)
 	check(int(stone.get("cut_stone", 0)) >= 450 * Builder.RUIN_SHARE, "stone rebuilds the worn walls too: %d cut stone (×RUIN_SHARE, F557)" % stone.get("cut_stone", 0))
 	auth.get_parent().queue_free()
@@ -245,6 +243,7 @@ func test_rebuild_the_ruin_in_wood() -> void:
 	check(b.sites.has(box), "planks in the chest start rebuilding")
 	check_eq(b.sites.get(box, {}).get("ruin", ""), "wooden_watchtower", "in wood")
 	var site: Dictionary = b.sites[box]
+	var plan: Array = site.plan.duplicate(true)
 	var already := 0
 	for p in site.plan:
 		if p.built:
@@ -269,16 +268,20 @@ func test_rebuild_the_ruin_in_wood() -> void:
 		b._site_ticks += 1  # (as the game's clock does: it builds every second step)
 		b._tick_sites()
 	check(not b.sites.has(box), "the rebuilding finished (%s)" % b.site_status(box))
-	var ruin_left := 0
-	var worn_left := 0
+	# F1365 (owner, Dec 12: "the new broken walls stayed half broken"): after a rebuild, in wood too, no piece of the
+	# ruin is a broken one (no worn or collapsed wall in any of its F1229 looks, no rubble) and every piece of the
+	# plan stands whole in its place.
+	var broken_left: Array[String] = []
 	for uid in b.structure.pieces:
 		var id := String(b.structure.pieces[uid].piece)
-		if id in Builder.RUIN_KEEP:
-			worn_left += 1  # owner, Nov 20: worn walls (a stone or two missing) stay
-		elif id.begins_with("ruin_"):
-			ruin_left += 1
-	check_eq(ruin_left, 0, "no collapsed walls left")
-	check(worn_left > 0, "the worn walls still stand (%d)" % worn_left)
+		if Builder.ruin_broken(id):
+			broken_left.append(id)
+		var n: PieceNode = b.nodes.get(uid)
+		if n and n.look != Vector2i.ZERO:
+			broken_left.append("%s (look %s)" % [id, n.look])
+	check(broken_left.is_empty(), "no broken piece left after the rebuild (%s)" % [broken_left])
+	var holes := plan.filter(func(p): return not b._ruin_same_here(p))
+	check_eq(holes.size(), 0, "every piece of the tower stands whole (missing: %s)" % [holes.map(func(p): return p.piece)])
 	check((auth.world_state.get("blueprints", []) as Array).has("wooden_watchtower"), "everyone knows the Wooden Watchtower")
 	check((auth.world_state.get("blueprints", []) as Array).has("stone_watchtower"), "and the Stone one: rebuilding teaches both (owner, Nov 20)")
 	check(auth.world_state.ruins[str(box)].done, "the world remembers it's rebuilt")

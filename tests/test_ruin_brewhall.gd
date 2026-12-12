@@ -182,18 +182,7 @@ func test_rebuild_the_brewhall_in_wood() -> void:
 		"most of it still stands and counts as done (%s of %s)" % [info.get("done_at_start"), info.get("plan")])
 	check(info.get("finished", false), "the rebuilding finished (%s)" % auth.builder.site_status(box))
 	check_eq(_count("ruin_wall_collapsed") + _count("chimney_fallen"), 0, "no collapsed walls left, the fallen chimney cleared")
-	check(_count("ruin_wall_worn") > worn / 3, "worn walls stay as they are in wood (owner): %d of %d" % [_count("ruin_wall_worn"), worn])
-	var over_hole := 0  # (Hearthbrick floors are 2.25 m apart: nothing new on a worn wall's broken top)
-	for uid in auth.builder.structure.pieces:
-		var q: Dictionary = auth.builder.structure.pieces[uid]
-		if q.piece != "ruin_wall_worn":
-			continue
-		for u2 in auth.builder.structure.pieces:
-			var a: Dictionary = auth.builder.structure.pieces[u2]
-			var dy: float = a.pos.y - q.pos.y
-			if a.family == "plank_root" and dy > 1.9 and dy < 2.1 and Vector2(a.pos.x - q.pos.x, a.pos.z - q.pos.z).length() < 0.1:
-				over_hole += 1
-	check_eq(over_hole, 0, "nothing new stands on top of a worn wall")
+	check_eq(_count("ruin_wall_worn"), 0, "every worn wall is whole again, in wood too (F1365; it had %d)" % worn)
 	var known: Array = auth.world_state.get("blueprints", [])
 	check(known.has("wooden_brewhall") and known.has("hearthbrick_brewhall"), "rebuilt in wood: you learn both blueprints")
 	check(auth.world_state.ruins[str(box)].done and not auth.storage.boxes.has(box), "the world remembers; the chest is gone")

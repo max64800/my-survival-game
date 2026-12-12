@@ -85,11 +85,11 @@ func _build_outpost(load_rock := false) -> int:
 		root.add_child(eye)
 		eye.global_position = gate
 		var viewer := VoxelViewer.new()
-		viewer.view_distance = 48
+		viewer.view_distance = 64
 		viewer.requires_visuals = false
 		eye.add_child(viewer)
-		for i in 4000:
-			if world.is_ready_at(gate, 12.0):
+		for i in 4000:  # (F1365: the whole outpost too, so a rebuild can dig the cave bumps under its back walls)
+			if world.is_ready_at(gate, 12.0) and world.is_ready_at(job.origin, 20.0):
 				break
 			await tree.process_frame
 	job._state = "carve"  # (no meshes in the test world: carve now)
@@ -213,17 +213,7 @@ func test_rebuild_the_outpost_in_wood() -> void:
 	check(info.get("finished", false), "the rebuilding finished (%s)" % auth.builder.site_status(box))
 	check_eq(_count("ruin_wall_collapsed"), 0, "no collapsed walls left")
 	check_eq(_count("gate_broken"), 0, "the torn-off gate halves are cleared away")
-	check(_count("ruin_wall_worn") > worn / 2, "most worn walls stay as they are in wood (owner): %d of %d" % [_count("ruin_wall_worn"), worn])
-	var over_hole := 0  # owner, Nov 20: a new railing stood on a worn wall's missing top stones
-	for uid in auth.builder.structure.pieces:
-		var q: Dictionary = auth.builder.structure.pieces[uid]
-		if q.piece != "ruin_wall_worn":
-			continue
-		for u2 in auth.builder.structure.pieces:
-			var a: Dictionary = auth.builder.structure.pieces[u2]
-			if a.family == "plank_root" and absf(a.pos.y - q.pos.y - 2.0) < 0.1 and Vector2(a.pos.x - q.pos.x, a.pos.z - q.pos.z).length() < 0.1:
-				over_hole += 1
-	check_eq(over_hole, 0, "nothing new stands on top of a worn wall")
+	check_eq(_count("ruin_wall_worn"), 0, "every worn wall is whole again, in wood too (F1365; it had %d)" % worn)
 	var walk := 0  # owner, Nov 20: the walkway runs on over the forge
 	for uid in auth.builder.structure.pieces:
 		var q: Dictionary = auth.builder.structure.pieces[uid]

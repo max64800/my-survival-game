@@ -209,7 +209,7 @@ func test_rebuild_the_spire_in_wood() -> void:
 		world.get_parent().queue_free()
 		return
 	var r: Dictionary = auth.world_state.ruins[str(box)]
-	check_eq([r.wood, r.stone, r.get("mat", ""), r.get("over", 0.0)], ["wooden_spire", "lantern_spire", "cut_stone", 2.35], "its chest rebuilds the Spire")
+	check_eq([r.wood, r.stone, r.get("mat", "")], ["wooden_spire", "lantern_spire", "cut_stone"], "its chest rebuilds the Spire")
 	check("Fix the old spire" in auth.builder.ruin_intro(box), "opening it says it's the Spire")
 	check_eq(_wreck_count(), 3, "the ruin stands: its fallen top, wall piece and fire bowl lie on the floor")
 	var ok_floor := 0
@@ -233,18 +233,7 @@ func test_rebuild_the_spire_in_wood() -> void:
 	check(int(info.get("done_at_start", 0)) * 3 > int(info.get("plan", 0)), "a good part still stands and counts as done (%s of %s)" % [info.get("done_at_start"), info.get("plan")])
 	check(info.get("finished", false), "the rebuilding finished (%s)" % auth.builder.site_status(box))
 	check_eq(_count("ruin_wall_collapsed") + _wreck_count(), 0, "no collapsed walls left, the wreckage cleared")
-	check(_count("ruin_wall_worn") > 0 and _count("ruin_wall_worn") < worn, "worn walls stay in wood, unless something new stands on one: %d of %d" % [_count("ruin_wall_worn"), worn])
-	var over_hole := 0  # (Stonehold floors are 2.25 m apart: nothing new on a worn wall's broken top)
-	for uid in auth.builder.structure.pieces:
-		var q: Dictionary = auth.builder.structure.pieces[uid]
-		if q.piece != "ruin_wall_worn":
-			continue
-		for u2 in auth.builder.structure.pieces:
-			var a: Dictionary = auth.builder.structure.pieces[u2]
-			var dy: float = a.pos.y - q.pos.y
-			if a.family == "plank_root" and dy > 1.9 and dy < 2.35 and Vector2(a.pos.x - q.pos.x, a.pos.z - q.pos.z).length() < 0.1:
-				over_hole += 1
-	check_eq(over_hole, 0, "nothing new stands on top of a worn wall")
+	check_eq(_count("ruin_wall_worn"), 0, "every worn wall is whole again, in wood too (F1365; it had %d)" % worn)
 	check_eq(_count("beacon_bowl"), 1, "the Fire Bowl is back on top")
 	var known: Array = auth.world_state.get("blueprints", [])
 	check(known.has("wooden_spire") and known.has("lantern_spire"), "rebuilt in wood: you learn both blueprints")
@@ -314,6 +303,5 @@ func test_a_half_rebuilt_spire_saves_and_is_shared() -> void:
 	if guest.builder.sites.has(box):
 		check_eq(guest.builder.sites[box].get("ruin", ""), "wooden_spire", "still in wood")
 		check_eq((guest.builder.sites[box].plan as Array).filter(func(p): return p.built).size(), built, "the same pieces done")
-	check_eq(float(guest.world_state.ruins[str(box)].get("over", 0.0)), 2.35, "it still looks 2.35 m above worn walls")
 	old_root.queue_free()
 	world.get_parent().queue_free()
