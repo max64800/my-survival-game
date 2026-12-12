@@ -611,13 +611,24 @@ func test_bat_wings_and_roost() -> void:
 	m.set_process(false)
 	model.set_meta("roosting", true)
 	MonsterModel.animate(model, 0.0, 1.0, 1.0)
-	check_near(model.rotation.x, PI / 2.0, 0.01, "roosting: tipped nose-down, hanging")
+	check_near(model.rotation.x, -PI / 2.0, 0.01, "roosting: tipped nose-down, hanging")
 	var grip: Vector3 = model.position + model.basis * (model.get_meta("hang_feet") as Vector3)
 	check(grip.distance_to(Vector3(0, float(model.get_meta("rest_y")), 0)) < 0.01, "roosting: its feet are at the anchor")
 	var head_y := INF
 	for mi: MeshInstance3D in model.find_children("body", "MeshInstance3D", true, false):
 		head_y = minf(head_y, (mi.global_transform * mi.get_aabb().get_center()).y)
+	grip = m.global_transform * grip  # (F1366: in the world, like the parts' heights; was compared as-is and always passed)
 	check(head_y < grip.y - 0.1, "roosting: its body hangs below its feet")
+	# F1366: its eyes too (the head hangs at the bottom, nose down), and no part of it pokes up above its feet
+	var lid_y := INF
+	for lid in model.get_meta("blinks", []):
+		lid_y = minf(lid_y, ((lid[0] as MeshInstance3D).global_position).y)
+	check(lid_y < grip.y - 0.3, "roosting: head down, its eyes well below its feet (%.2f m under)" % (grip.y - lid_y))
+	var top := -INF
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if mi.is_visible_in_tree():
+			top = maxf(top, (mi.global_transform * mi.get_aabb()).end.y)
+	check(top < grip.y + 0.15, "roosting: nothing pokes up into the ceiling above its feet (%.2f m above)" % (top - grip.y))
 	var f: MeshInstance3D = (model.get_meta("folds") as Array)[0]
 	check(f.visible, "roosting: the wings are folded round it")
 	var lids: Array = model.get_meta("blinks", [])
@@ -627,6 +638,81 @@ func test_bat_wings_and_roost() -> void:
 	model.set_meta("roosting", false)
 	MonsterModel.animate(model, 0.0, 1.0, 1.0)
 	check(not f.visible, "flying: the folded wings are hidden")
+	_teardown()
+
+
+## F1366 (owner, Dec 12, 🔁 F371: 3 bolts straight at a hanging bat missed). A sleeping bat on a real cave ceiling,
+## shot from all round it, near and far, aimed where you see it (the middle of its picture, and its eyes): every
+## bolt hurts it. (Since F1119 the bat hung nose-UP, its picture up in the rock above its feet, away from its body.)
+func test_every_bolt_at_a_hanging_bat_hits() -> void:
+	await _setup()
+	ps.inventory.add_worn("crossbow_stone")
+	ps.weapon_drawn = true
+	ps.inventory.add("bolt_stone", 500)
+	for i in Inventory.HOTBAR_SIZE:
+		if ps.inventory.get_slot(i).get("id", "") == "crossbow_stone":
+			auth.request_select_slot(1, i)
+	var home: Vector3 = player.global_position
+	var ceiling := GlowPlacer._march(world.maker, home + Vector3.UP, Vector3.UP, 30.0)
+	check(ceiling != Vector3.INF, "the start cave has a ceiling to hang from")
+	if ceiling == Vector3.INF:
+		_teardown()
+		return
+	var feet := ceiling + Vector3.DOWN * 0.3  # (where a roost hangs its bats: MonsterManager._spawn_roost)
+	var space := world.get_world_3d().direct_space_state
+	var fair := 0
+	var hits := 0
+	var misses: Array[String] = []
+	for d in [3.0, 6.0, 10.0, 15.0]:
+		for k in 8:
+			var a := k * TAU / 8.0 + 0.2
+			var fl := world.maker.find_floor(feet.x + cos(a) * d, feet.z + sin(a) * d, feet.y)
+			if fl == Vector3.INF or world.maker.sdf_at(fl + Vector3.UP) <= 0.0 or feet.y - fl.y < 1.5 or feet.y - fl.y > 25.0:
+				continue
+			player.global_position = fl
+			var from := fl + Vector3.UP * 1.6  # (eye height)
+			for aim in ["middle", "eyes"]:
+				# A fresh sleeping bat for every shot (a hit one wakes and flies; in a game only your 1st bolt meets it asleep)
+				var uid: int = auth.monsters._next_uid
+				auth.monsters._ev_spawn(uid, "cave_bat", feet, false, MonsterManager.BAT_KEY)
+				var b := auth.monsters.get_monster(uid)
+				b.state = Monster.State.SLEEP
+				b.set_physics_process(false)  # (no waking to the light before the shot)
+				b.hp = 100000.0  # (never killed: we only ask "did it hurt?")
+				for i in 3:
+					await tree.process_frame  # (hangs its body and its picture)
+				await tree.physics_frame
+				var box := AABB()
+				var first := true
+				for mi: MeshInstance3D in b.model.find_children("*", "MeshInstance3D", true, false):
+					if mi.is_visible_in_tree():
+						box = (mi.global_transform * mi.get_aabb()) if first else box.merge(mi.global_transform * mi.get_aabb())
+						first = false
+				var target := box.get_center()
+				if aim == "eyes":
+					target = Vector3.ZERO
+					for lid in b.model.get_meta("blinks", []):
+						target += (lid[0] as MeshInstance3D).global_position * 0.5
+				if not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, target, World.TERRAIN_LAYER)).is_empty():
+					auth.monsters.monsters.erase(uid)
+					b.free()
+					continue  # (rock between you and it: you can't see it from here)
+				fair += 1
+				# The crossbow's own line (DwarfFight._shoot), then the host's own check (request_shoot)
+				var q := PhysicsRayQueryParameters3D.create(from, from + (target - from).normalized() * Combat.BOLT_MAX, DwarfFight.BOLT_MASK)
+				var hit := space.intersect_ray(q)
+				var point: Vector3 = hit.get("position", from + (target - from).normalized() * Combat.BOLT_MAX)
+				var dealt := auth.monsters.request_shoot(1, "bolt_stone", true, MonsterManager.uid_of(hit.get("collider")), from, point)
+				if dealt > 0 and b.hp < 100000.0:
+					hits += 1
+				else:
+					misses.append("%s from %.0f m (side %d): line hit %s at %.2f m from the aim (aim %s from its feet, body middle %s, picture %s..%s)" % [aim, d, k, hit.get("collider"), point.distance_to(target),
+						(target - feet).snapped(Vector3.ONE * 0.01), (b._body_shape.global_position - feet).snapped(Vector3.ONE * 0.01), (box.position - feet).snapped(Vector3.ONE * 0.01), (box.end - feet).snapped(Vector3.ONE * 0.01)])
+				auth.monsters.monsters.erase(uid)
+				b.queue_free()
+				await tree.process_frame
+	check(fair >= 12, "enough clear shots at the hanging bat (%d)" % fair)
+	check_eq(hits, fair, "every bolt aimed at the hanging bat hurts it (%d of %d). Missed: %s" % [hits, fair, "; ".join(misses.slice(0, 4))])
 	_teardown()
 
 

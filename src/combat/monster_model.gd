@@ -545,8 +545,10 @@ static func animate(model: Node3D, speed: float, size: float, clock: float) -> v
 	if roosting:
 		model.position.y = rest_y
 		if model.has_meta("hang_feet"):
-			# The real bat (F1119) is built level, head first: tip it nose-down so it hangs by its feet at the anchor
-			model.rotation = Vector3(PI / 2.0, model.rotation.y, 0.0)
+			# The real bat (F1119) is built level, head first: tip it nose-down so it hangs by its feet at the anchor.
+			# F1366 (owner, Dec 12: 3 bolts at a hanging bat missed): this was +PI/2, which tips its nose UP, so the
+			# bat sat on its feet with its body up in the ceiling rock, away from its hit body hanging below.
+			model.rotation = Vector3(-PI / 2.0, model.rotation.y, 0.0)
 			model.position = Vector3(0, rest_y, 0) - model.basis * (model.get_meta("hang_feet") as Vector3)
 		elif model.has_meta("upright"):
 			# The Nov 18 bat is built upright (like the picture): flip it head-down, its feet up at the anchor
