@@ -28,6 +28,7 @@ var errors := ErrorCounter.new()
 
 const TIMES_PATH := "user://test_times.json"
 const SLOW_MS := 10000
+const FAILS_PATH := "user://test_fails.txt"
 
 
 func _initialize() -> void:
@@ -56,6 +57,7 @@ func _run() -> void:
 	var files := DirAccess.get_files_at("res://tests")
 	var total := 0
 	var failed := 0
+	var fail_names := PackedStringArray()  # saved whole: the quiet log cuts its middle
 	var t0 := Time.get_ticks_msec()
 	for f in files:
 		if not (f.begins_with("test_") and f.ends_with(".gd")) or f == "test_case.gd":
@@ -94,9 +96,14 @@ func _run() -> void:
 			else:
 				failed += 1
 				print("  FAIL  %s.%s" % [f.get_basename(), m.name])
+				fail_names.append("%s.%s: %s" % [f.get_basename(), m.name, str(t.failures)])
 				for msg in t.failures:
 					print("        - ", msg)
 	_save_times(times)
+	var ff := FileAccess.open(FAILS_PATH, FileAccess.WRITE)
+	if ff != null:
+		ff.store_string("\n".join(fail_names))
+		print("Failing tests listed in ", ProjectSettings.globalize_path(FAILS_PATH))
 	print("\n%d checks, %d failed, %.1f s" % [total, failed, (Time.get_ticks_msec() - t0) / 1000.0])
 	if skipped > 0:
 		print("Quick run: skipped %d slow checks (full=1 runs them too)" % skipped)
