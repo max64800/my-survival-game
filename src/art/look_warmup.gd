@@ -81,6 +81,11 @@ func _run() -> void:
 	made = pipes() - p0
 	print("LOOK WARM-UP: %d looks shown, %d ms, made %d mesh %d surface %d draw %d special" % [
 		shown, Time.get_ticks_msec() - _t0, made.x, made.y, made.z, made.w])
+	for m: Node3D in _kept:  # (F1320: kept ready for their one creature, out of the world until then)
+		if is_instance_valid(m):
+			remove_child(m)
+			ready_bodies[String(m.get_meta("warm_kind"))] = m
+	_kept.clear()
 	for c in get_children():  # (main.gd frees this node itself)
 		c.queue_free()
 	done = true
@@ -90,27 +95,76 @@ func _run() -> void:
 ## Guard or a shade wears a whole dwarf body, and the first one of each kind works out how it fits (~0.4 s; DwarfRig
 ## and DwarfFist remember it after that). One of each kind in this world's dungeons is made here, out of sight
 ## behind the loading screen, and swings once, so none of that happens when you walk into their room.
-const BODY_SHAPES := ["kings_guard", "ghost"]
+## F1320 part 2 (Dec 12): the Chain Warden and the Iron King came later and were missing here.
+const BODY_SHAPES := ["kings_guard", "ghost", "chain_warden", "iron_king"]
+## F1320 part 2 (Dec 12, the Iron King's Throne Hall froze ~0.5 s as you walked in): even with his files read, making
+## the King takes 0.15-0.4 s (a whole dwarf, then his plate armour), all in one step. Creatures that live only once in
+## the world (the King, his captains, the tomb and barrow lords) keep the body warmed here: it stays out of the world
+## and the creature wears it when it first appears (MonsterModel.build -> take_body). More common ones (Chain Wardens,
+## shades) aren't kept: each kept body holds ~4 MB, plus ~10 MB on the graphics card.
+static var ready_bodies := {}  ## kind -> its warmed model (out of the tree), handed out once
+var _kept: Array[Node3D] = []
+
+
+## The warmed body for this creature kind (once), or null: then it is made as usual.
+static func take_body(kind: String) -> Node3D:
+	var m: Variant = ready_bodies.get(kind)
+	ready_bodies.erase(kind)
+	if m == null or not is_instance_valid(m):
+		return null
+	var body := m as Node3D
+	body.transform = Transform3D(Basis.from_scale(body.scale), Vector3.ZERO)  # (where it stood in the warm-up)
+	return body
+
+
+static func _forget_bodies() -> void:
+	for m in ready_bodies.values():
+		if is_instance_valid(m):
+			(m as Node).free()
+	ready_bodies.clear()
+
+
 func _warm_bodies() -> void:
 	var t := Time.get_ticks_msec()
-	var kinds := {}
+	_forget_bodies()  # (a world loaded before: its bodies)
+	var kinds := {}  # kind -> how many the world's dungeons have
+	var others := {}  # (F1320: every other dungeon creature: the first Soot Moth or Forge Golem read its files mid-play, ~90 ms)
 	var maker: CaveMaker = GameAuthority.instance.world.maker if GameAuthority.instance and GameAuthority.instance.world else null
 	for d: Dictionary in (maker.dungeons if maker else []):
 		for c in DungeonBuild.load_plan(String(d.id)).get("creatures", []):
 			var k := String(c.kind)
 			if Monsters.LIST.has(k) and String(Monsters.LIST[k].get("shape", "")) in BODY_SHAPES:
-				kinds[k] = true
+				kinds[k] = int(kinds.get(k, 0)) + 1
+			elif Monsters.LIST.has(k):
+				others[k] = true
+	var at := _cam.global_position + _cam.global_basis * Vector3(0.0, -1.0, -3.0)
+	for k: String in others:
+		var data: Dictionary = Monsters.LIST[k]
+		var m := MonsterModel.build(data.shape, data.color, float(data.size), false, k)
+		add_child(m)
+		m.global_position = at
+		_hold_files(m)
+		m.queue_free()
+	if not others.is_empty():
+		await get_tree().process_frame
 	for k: String in kinds:
 		var data: Dictionary = Monsters.LIST[k]
 		var m := MonsterModel.build(data.shape, data.color, float(data.size), false, k)
 		add_child(m)
-		m.global_position = _cam.global_position + _cam.global_basis * Vector3(0.0, -1.0, -3.0)
+		m.global_position = at
+		for c in m.get_children():
+			if c is Node3D and (c as Node3D).top_level:  # (the Iron King stands free of his holder)
+				(c as Node3D).global_position = at
 		for i in 3:  # (dressed, armed, then his first swing pose fits the balls)
 			await get_tree().process_frame
 		_hold_files(m)
-		m.queue_free()
+		if kinds[k] == 1:
+			m.set_meta("warm_kind", k)
+			_kept.append(m)  # (stays in view through the looks' situations below: his paints get made too)
+		else:
+			m.queue_free()
 	if not kinds.is_empty():
-		print("BODY WARM-UP: %d kinds, %d ms" % [kinds.size(), Time.get_ticks_msec() - t])
+		print("BODY WARM-UP: %d kinds (+%d others), %d kept ready, %d ms" % [kinds.size(), others.size(), _kept.size(), Time.get_ticks_msec() - t])
 
 
 ## Every file a warmed body was made from, kept for the whole game. (The room tour, Dec 2: with nothing holding them,

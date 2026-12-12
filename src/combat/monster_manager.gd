@@ -100,7 +100,10 @@ var _far_turn := 0
 
 
 func _host_step(delta: float) -> void:
-	if not _pending.is_empty():  # (a room's creatures come one per step: F1102)
+	# (a room's creatures come one per step: F1102; and one per drawn frame, F1320: after a slow frame the game runs
+	# several steps at once to catch up, and the Iron King's hall made 2-3 Chain Wardens in one frame)
+	if not _pending.is_empty() and Engine.get_process_frames() != _pending_frame:
+		_pending_frame = Engine.get_process_frames()
 		var u: int = _pending.keys()[0]
 		var job: Callable = _pending[u]
 		_pending.erase(u)
@@ -268,6 +271,7 @@ func _dev_dungeon_world() -> bool:
 ## `spread` (the game's own rooms) they come one per physics step instead (a room of 8 in ~0.13 s); their uids are
 ## handed out at once and wait in _pending, so the room counts them as there.
 var _pending := {}  ## uid -> the call that makes it (in order)
+var _pending_frame := -1  ## the drawn frame the last waiting creature was made in
 
 
 ## F417 (Dec 2: 0.5-1 s pauses flying around the world): a cave's pack, a bat roost or a ruin's skeletons and shades

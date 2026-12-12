@@ -33,6 +33,10 @@ static func build(shape: String, color: Color, size: float, leader: bool, kind: 
 	# 1. A creature forged from the approved pictures, in this variant's look.
 	# 2. Else a hand-built model: res://assets/models/monsters/<kind>_v<N>.glb or <kind>.glb.
 	# (front +Z, feet at the bottom, ~1 m = size 1). 3. Else simple shapes made here.
+	if not leader and is_equal_approx(size, float(Monsters.LIST.get(kind, {}).get("size", -1.0))):
+		var ready := LookWarmup.take_body(kind)  # (F1320: a one-of-a-kind body made behind the loading screen)
+		if ready:
+			return ready
 	if shape == "ghost":
 		return Ghost.build_model(kind, color, size)  # (the dwarf's skeleton under a ghost body: Ghost)
 	if shape == "kings_guard":
