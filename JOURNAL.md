@@ -25548,3 +25548,62 @@ no shape is ever sent on its own again, burned-in runes keep their lines).
 
 **Hurdle:** the suite output was piped through `tail`, so nothing showed for 50 minutes; I checked the Godot process
 was still using CPU before waiting longer.
+
+
+## Dec 12 — F1320: dungeon walls drawn in one go (Orrin 7,370 → 880 draw calls)
+
+**What we did:** the owner gave a free 2.5-hour sprint. I picked F1320 (zone 1 speed), its next spots: Orrin's dungeon
+and the Iron King's hall.
+
+- **Finding the cause.** New robot tool `perfcheck drawwhy` hides one group at a time (the lantern's shadow, each
+  dungeon, the things, the dwarf, the rock) and counts how many draw calls disappear. A draw call is one "paint this
+  now" order to the graphics card. Orrin had 7,370 per picture. 3,155 of them were the lantern's shadow, and almost all
+  the rest were dungeon walls and floors. Why: every brick wall model has 14 paints (24 when mossy), one per picture
+  sheet (each brick colour, mortar, lime, moss: the texture rule). The card draws each paint separately, in every 16 m
+  block, twice (once for the picture, once for the lantern's shadow).
+- **The fix: one paint per model.** New `MergedLook` (src/art/merged_look.gd) joins a model's paints into one part.
+  Each corner remembers which paint it had (a number hidden in its second UV slot), and a new paint program
+  (see_through_merged.gdshader) holds up to 16 pictures and picks the right one per spot. Same pictures, same colours,
+  so it looks the same (checked with side-by-side pictures) and uses no extra memory. It still fades when the camera is
+  behind a wall.
+- Used for dungeon walls/floors (CameraFade.see_mesh), ruin and base pieces (PieceNode → CameraFade.piece_look), and
+  dungeon things like doors, barrels and traps (DungeonBuild._join_paints).
+- `-- nomerge` on the command line turns it off, to compare.
+
+**Numbers (PC, seed 42, robot, no frame cap):**
+| place | before | after |
+|---|---|---|
+| Orrin | 53 fps, 7,367 draws | 149 fps, 879 draws |
+| Orrin's lantern shadow | 3,155 draws | 308 draws |
+| big built base (`base`) | 69 fps, 1,373 draws | 87 fps, 1,014 draws |
+| start cave with the Watchtower in view | 1,844 draws | 1,330 draws |
+| Iron King's dungeon, first room | — | 103 fps, 528 draws |
+| Iron King seated / fight | 9,300 draws (Dec 11) | 902 / 798 draws |
+
+**Still left (written on F1320):** arriving in the Iron King's hall still pauses 0.3–0.47 s. A new robot line
+(`ARRIVE SLOW`) shows it's three things at once: one paint program made in the middle of play (~0.28 s), physics 75 ms,
+and 212 new nodes as the King's guards appear. The fight's worst frame is 117–139 ms, and the hall has 2.4 million
+triangles. That needs its own careful look in a new chat.
+
+**Cost:** a new world's loading screen takes ~9 s longer ("readying the dungeons' looks" 5.7 → 15 s): joining takes
+10–16 ms per model, half of it remaking the far-away simple shapes (LODs). Owner said long world building is fine.
+
+**Tests:** test_camera_fade, test_clear_windows, test_free_turn_furniture, test_dungeon_junk, test_dungeon_decor pass.
+Full quick suite: 1,452 checks, 31 failed (another chat's run this morning: 39). The fails are the known ones (ruin junk
+on pillar_spiral stairs, floor levelling, root tree, tower rebuild, and the "material is null" errors that leak from one
+test into the next; test_aim_camera passes on its own).
+
+**Mistakes and hurdles**
+- My first run said "MergedLook not declared": a brand-new class name needs Godot to re-scan the project
+  (`--import`). Each frame printed the error, so the log grew to 2 million lines and my time limit didn't stop it.
+  Re-scanned, deleted the log.
+- `bool(null)` crashes in GDScript: a paint with a setting never set gave null. Added a safe `_b()` helper.
+- Packed lists (PackedVector4Array) put into a normal list are copies, so my loop that topped them up to 16 changed
+  only the copies. Now each list is topped up by name.
+- The robot pictures overwrote each other (same file name for Orrin and the Iron King's dungeon). Names now include
+  the place.
+- `at=ruin` no longer finds a ruin (ruins are cave rooms now, and robots only get one with `ruin=1`). Tried two fixes,
+  neither worked in time (the tower isn't finished when the robot picks its spot); removed them and measured from the
+  start cave with the tower in view instead.
+- The drawwhy tool crashed on a group that was freed while it waited. It checks for that now.
+- A plain `sleep 60` was blocked by the tool runner; waited with a loop that watches the log instead.
