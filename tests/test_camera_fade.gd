@@ -61,7 +61,7 @@ func test_models_get_the_see_through_paint_and_back() -> void:
 	check(fade.faded(wall) > 0.5, "the wall in the way fades")
 	if not mi.material_override:
 		var now := mi.get_surface_override_material(0)
-		check(now is ShaderMaterial and (now as ShaderMaterial).shader.resource_path.ends_with("see_through.gdshader"),
+		check(now is ShaderMaterial and "see_cut" in (now as ShaderMaterial).shader.code,  # (F1320: or the merged paint)
 			"its model wears the see-through paint")
 	for i in 40:
 		fade.update(wall.get_world_3d(), far + Vector3(-4, 1.0, 0), chest, 1.0 / 60.0)

@@ -502,6 +502,8 @@ func _build() -> void:
 	if capped and not ghost:
 		made = stacked_mesh(family)
 	mi.mesh = made if made else PieceMesh.visual(piece, family)
+	if made and not ghost:
+		mi.mesh = CameraFade.piece_look(made)  # F1320: its picture sheets drawn as one part (one draw call, not 14)
 	mi.material_override = _ghost_mat if ghost else (null if made else _mat(family))
 	if ghost:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

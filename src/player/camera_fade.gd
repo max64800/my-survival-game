@@ -122,8 +122,43 @@ static func see_mesh(mesh: Mesh, keep_low := false) -> Mesh:
 			_world_copies[key] = copy
 		if _world_copies[key]:
 			out.surface_set_material(s, _world_copies[key])
+	var made := []
+	var joined := MergedLook.merge(out, made)  # F1320: its plain paints joined into one part (far fewer draw calls)
+	if joined:
+		for p in made:
+			_world_paints.append(weakref(p))
+		out = joined
 	_seen_meshes[mkey] = out
 	return out
+
+
+## F1320 (Dec 12): a built piece's look with its plain paints joined into one part (MergedLook): a brick wall drew
+## 14-24 times, once per picture sheet, so a ruin of 300 pieces made thousands of draw calls. Its paints are the shared
+## see-through stand-ins at 0 (they look the same as the model's own); a piece in the way gets its own copy of the
+## joined paint (_own_copy), so it still fades on its own. Not one of the dungeon-wide paints. Made once per mesh.
+static func piece_look(mesh: Mesh) -> Mesh:
+	if mesh == null or not MergedLook.on:
+		return mesh
+	if _piece_looks.has(mesh):
+		return _piece_looks[mesh]
+	var out := mesh.duplicate() as Mesh
+	for s in out.get_surface_count():
+		var see := _see_version(out.surface_get_material(s))
+		if see:
+			out.surface_set_material(s, see)
+	var joined := MergedLook.merge(out, [])
+	_piece_looks[mesh] = joined if joined else mesh
+	return _piece_looks[mesh]
+static var _piece_looks := {}
+
+
+## The see-through paint's shader: two-sided or one-sided (MergedLook tells its copies apart by these).
+static func see_shader(two: bool) -> Shader:
+	if not _see_shader:
+		_see_shader = load("res://src/art/see_through.gdshader")
+		_see_shader_one = Shader.new()
+		_see_shader_one.code = _see_shader.code.replace("render_mode cull_disabled;", "render_mode cull_back;")
+	return _see_shader if two else _see_shader_one
 
 
 ## Is a dungeon wall (or ceiling) in the tube from the camera to his chest? Floors below his chest don't count.

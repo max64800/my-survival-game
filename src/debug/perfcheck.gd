@@ -176,6 +176,11 @@ func _run() -> void:
 		print("======================================")
 		get_tree().quit()
 		return
+	if args.has("drawwhy"):  # F1320 (Dec 12): which groups make the draw calls (hide each, see how many go)
+		await _draw_why(dwarf)
+		print("======================================")
+		get_tree().quit()
+		return
 	if args.has("tris"):  # F417 (Dec 3): which models make the most triangles in front of the camera
 		_tri_census()
 		print("======================================")
@@ -1352,3 +1357,130 @@ func _preset_sweep() -> void:
 		_line(p, await _measure(5.0))
 		print("    video memory used: %.0f MB" % (Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0))
 	print("======================================")
+
+
+## Draw calls averaged over a few frames (the number wobbles a little as the camera's cave bits settle).
+func _at_name() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("at="):
+			return a.substr(3).replace(":", "_")
+	return "great_hall"
+
+
+func _draws_now(frames := 6) -> float:
+	for i in 3:
+		await get_tree().process_frame
+	var sum := 0.0
+	for i in frames:
+		await get_tree().process_frame
+		sum += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+	return sum / frames
+
+
+## F1320 (Dec 12): `drawwhy`: where a spot's draw calls come from. Hides one group at a time (the lantern's shadow,
+## each part of the world, then each dungeon model) and prints how many draw calls each takes away.
+func _draw_why(dwarf: Dwarf) -> void:
+	var base := await _draws_now()
+	get_viewport().get_texture().get_image().save_png("user://perf_drawwhy_%s_%s.png" % [_at_name(), "merged" if MergedLook.on else "nomerge"])
+	print("  draw calls with everything: %.0f  (objects %d)" % [base, Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)])
+	var lamp: OmniLight3D = null
+	for l in dwarf.find_children("*", "OmniLight3D", true, false):
+		if (l as OmniLight3D).shadow_enabled:
+			lamp = l
+	if lamp:
+		lamp.shadow_enabled = false
+		print("    %6.0f  the lantern's shadow" % (base - await _draws_now()))
+		lamp.shadow_enabled = true
+	var groups := []
+	for c in _main.get_children():
+		if c is Node3D and (c as Node3D).visible:
+			groups.append(c)
+	var world := _main.get_node_or_null("World")
+	if world:
+		for c in world.get_children():
+			if c is Node3D and (c as Node3D).visible:
+				groups.append(c)
+	var db: Node = null
+	for c in _main.get_children():
+		if c is DungeonBuild:
+			db = c
+	var rows := []
+	for g in groups:  # (untyped: a group freed while we wait, such as a passing effect, is skipped)
+		if not is_instance_valid(g) or g == world or g == dwarf:
+			continue
+		var gn := g as Node3D
+		var path := String(gn.get_path()).trim_prefix(String(_main.get_path()))
+		gn.visible = false
+		var cut: float = base - await _draws_now()
+		if is_instance_valid(gn):
+			gn.visible = true
+		rows.append([cut, path])
+	dwarf.visible = false
+	rows.append([base - await _draws_now(), "/the dwarf"])
+	dwarf.visible = true
+	if db:
+		for c in db.get_children():
+			if c is Node3D and c.get_class() == "Node3D":  # (each dungeon's walls and floors)
+				c.visible = false
+				var cut: float = base - await _draws_now()
+				c.visible = true
+				if cut > 0.5:
+					rows.append([cut, "/DungeonBuild/%s (walls, floors, decor batches)" % c.name])
+		var things := 0
+		for c in db.get_children():
+			if c is StaticBody3D:
+				c.visible = false
+				things += 1
+		rows.append([base - await _draws_now(), "/DungeonBuild things (%d breakable/trap bodies)" % things])
+		for c in db.get_children():
+			if c is StaticBody3D:
+				c.visible = true
+	rows.sort_custom(func(a, b): return a[0] > b[0])
+	for r in rows:
+		if r[0] >= 5.0:
+			print("    %6.0f  %s" % r)
+	if db == null:
+		return
+	# Inside the dungeon you stand in: each model's batches (16 m blocks), most draw calls first.
+	var here: Node3D = null
+	var best := INF
+	for c in db.get_children():
+		if c is Node3D and c.get_class() == "Node3D":
+			for m in c.get_children():
+				if m is MultiMeshInstance3D:
+					var dd := (m as Node3D).global_position.distance_to(dwarf.global_position)
+					var mm := (m as MultiMeshInstance3D).multimesh
+					if mm and mm.instance_count > 0:
+						dd = (m.global_transform * mm.get_instance_transform(0).origin).distance_to(dwarf.global_position)
+					if dd < best:
+						best = dd
+						here = c
+	if here == null:
+		return
+	var by := {}
+	var surf_sum := 0
+	for m in here.get_children():
+		if m is MultiMeshInstance3D:
+			var k := String(m.get_meta("model", "?"))
+			if not by.has(k):
+				by[k] = []
+			by[k].append(m)
+			surf_sum += (m as MultiMeshInstance3D).multimesh.mesh.get_surface_count()
+	print("  %s: %d models, %d batches, %d surfaces in all (each surface of each batch = 1 draw call per pass)" % [here.name, by.size(), here.get_child_count(), surf_sum])
+	var mrows := []
+	for k in by:
+		for m: Node3D in by[k]:
+			m.visible = false
+		var cut: float = base - await _draws_now(3)
+		for m: Node3D in by[k]:
+			m.visible = true
+		var mesh: Mesh = (by[k][0] as MultiMeshInstance3D).multimesh.mesh
+		var parts := 0
+		for m: MultiMeshInstance3D in by[k]:
+			if m.multimesh.mesh == mesh:
+				parts += 1
+		mrows.append([cut, by[k].size(), mesh.get_surface_count(), k])
+	mrows.sort_custom(func(a, b): return a[0] > b[0])
+	print("    draws  batches surfaces  model")
+	for r in mrows.slice(0, 30):
+		print("    %5.0f  %5d  %5d  %s" % r)
