@@ -751,13 +751,20 @@ func _jump_hang_guess(vy: float, elapsed: float) -> float:
 	return elapsed + maxf(remaining, 0.0)
 
 
+## Where an aim ray from the camera should start: on the same line, but moved up to just behind his chest (0.4 m).
+## The camera slips into and behind rock and dungeon walls (F766); a ray from there hit that wall first (F1376,
+## owner Dec 13: "with a wall behind me my bolts don't land"). Used by aim(), aim_far() and the crossbow.
+static func ray_start(cam_pos: Vector3, forward: Vector3, chest: Vector3) -> Vector3:
+	return cam_pos + forward * maxf(0.0, (chest - cam_pos).dot(forward) - 0.4)
+
+
 ## What's under the crosshair, up to `reach` meters from the dwarf (building reaches further).
 func aim_far(reach: float) -> Dictionary:
 	var from := camera.global_position
 	var forward := -camera.global_basis.z
 	var end := from + forward * (_spring.spring_length + reach + 2.0)
 	# (F766: the camera may sit inside rock now; start level with him, like aim(), so the rock behind isn't hit)
-	from += forward * maxf(0.0, (global_position + Vector3.UP - from).dot(forward) - 0.4)
+	from = ray_start(from, forward, global_position + Vector3.UP)
 	var q := PhysicsRayQueryParameters3D.create(from, end)
 	q.collision_mask = World.TERRAIN_LAYER | GlowField.GLOW_LAYER | Station.STATION_LAYER | Monster.MONSTER_LAYER | PoiField.POI_LAYER | PieceNode.PIECE_LAYER | Storage.BOX_LAYER 		| Ragdoll.LAYER  # (chests: the hammer picks them up; a fallen body: mine it the moment it dies)
 	q.exclude = [get_rid()]
@@ -776,7 +783,7 @@ func aim() -> Dictionary:
 	var end := from + forward * (_spring.spring_length + GameAuthority.REACH + 2.0)
 	# Start the ray level with the dwarf, not at the camera: a root, crystal or monster between the camera and
 	# the dwarf was hit instead of what you aim at (owner, Nov 17: "the axe isn't axing the right stuff").
-	from += forward * maxf(0.0, (chest - from).dot(forward) - 0.4)
+	from = ray_start(from, forward, chest)
 	var q := PhysicsRayQueryParameters3D.create(from, end)
 	q.collision_mask = World.TERRAIN_LAYER | GlowField.GLOW_LAYER | Station.STATION_LAYER | Monster.MONSTER_LAYER | PoiField.POI_LAYER \
 		| Ragdoll.LAYER  # (stone corpses: walk-through since F495, so the swing must look for them on their own layer, owner Nov 20)

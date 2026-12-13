@@ -119,3 +119,33 @@ func test_dungeon_paints_get_the_circle() -> void:
 		check(bool(m.get_shader_parameter("keep_low")), "floors keep their low part solid")
 		check_near(float(m.get_shader_parameter("see_amount")), 0.0, 0.001, "solid until a wall is in the way")
 	check(am.surface_get_material(0) == mat, "the model's own mesh keeps its own paint (built pieces share it)")
+
+
+## F1376 (owner, Dec 13): "with a wall right behind me, my bolts at far things don't land". The camera slips into the
+## wall behind him (F766), and the bolt's ray started at the camera, so it hit that wall's inside first.
+func test_shots_start_in_front_of_the_wall_behind_him() -> void:
+	var far := Vector3(-900, 300, -900)
+	var chest := far + Vector3(0, 1.0, 0)
+	var cam := far + Vector3(0.6, 1.6, 2.2)            # (squeezed: inside the wall behind him)
+	var wall := _rock(far + Vector3(0, 1.5, 2.0), Vector3(8, 4, 1.2))          # voxel-like rock (a trimesh)
+	var box_wall := _rock(far + Vector3(0, 1.5, 1.4), Vector3(8, 4, 0.3), false, true)   # a dungeon wall box
+	var target := _rock(far + Vector3(0, 1.0, -15.0), Vector3(3, 3, 1))
+	await _settle()
+	var forward := (far + Vector3(0, 1.0, -15.0) - cam).normalized()
+	var space := tree.root.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(cam, cam + forward * 40.0)
+	q.collision_mask = World.TERRAIN_LAYER
+	var old := space.intersect_ray(q)
+	check(not old.is_empty() and old.collider != target, "from the camera itself the ray hits the wall behind him")
+	var start := Dwarf.ray_start(cam, forward, chest)
+	check(start.z < far.z + 0.5, "the shot starts level with him, in front of the wall (z %.2f)" % (start.z - far.z))
+	q.from = start
+	var hit := space.intersect_ray(q)
+	check(not hit.is_empty() and hit.collider == target, "so it flies on and hits the thing far away")
+	check(Dwarf.ray_start(chest + Vector3(0, 0, -3), forward, chest).is_equal_approx(chest + Vector3(0, 0, -3)),
+		"a camera already past him isn't moved")
+	var src := FileAccess.get_file_as_string("res://src/combat/dwarf_fight.gd")
+	check("Dwarf.ray_start(cam.global_position" in src, "the crossbow uses it")
+	wall.free()
+	box_wall.free()
+	target.free()

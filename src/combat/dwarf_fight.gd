@@ -710,8 +710,9 @@ func _shoot(aimed: bool) -> void:
 	dwarf.model.react("shoot")
 	_busy = Combat.WEAPONS.crossbow.heavy_speed if aimed else Combat.WEAPONS.crossbow.light_speed
 	var cam := dwarf.camera
-	var from := cam.global_position
 	var dir := -cam.global_basis.z
+	# F1376: start level with him, not at the camera (it may sit inside the wall behind him: the bolt hit that wall)
+	var from := Dwarf.ray_start(cam.global_position, dir, dwarf.global_position + Vector3.UP)
 	if not aimed:
 		# Hip shot: up to 3° off.
 		var spread := deg_to_rad(Combat.HIP_SPREAD) * sqrt(randf())
