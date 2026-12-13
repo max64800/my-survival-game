@@ -711,9 +711,13 @@ func _can_see(from: Vector3, to: Vector3) -> bool:
 	return _root.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
-func alert_pack(m: Monster, peer: int) -> void:
+## `hurt`: woken by a hit. F1372 (owner, Dec 13, Quiet Graves: "shot one ghost from far, it came, the other two stayed"):
+## the hurt one may leave its room to follow you (its grudge), its pack-mates could not. Ghost friends now share the grudge.
+func alert_pack(m: Monster, peer: int, hurt := false) -> void:
 	for o: Monster in monsters.values():
 		if o != m and o.pack_id == m.pack_id and o.global_position.distance_to(m.global_position) < 20.0:
+			if hurt and m.data.get("ghost", false) and o.data.get("ghost", false):
+				o.hurt_by_someone()
 			o.alert(peer)
 
 
@@ -1053,7 +1057,7 @@ func _hurt_monster(m: Monster, peer: int, dmg: int, stun_amount: float, eff := 0
 	m.stun.add(stun_amount)
 	m.hurt_by_someone()  # (it follows you out of its room for a while: F572)
 	m.alert(peer)
-	alert_pack(m, peer)
+	alert_pack(m, peer, true)
 	var hitter_ps := auth.get_player(peer)
 	if hitter_ps:
 		auth.give_xp(peer, 1, Progression.weapon_skill(Combat.weapon_of(hitter_ps.selected_item())))
