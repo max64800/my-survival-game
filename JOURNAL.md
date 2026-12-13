@@ -26113,3 +26113,42 @@ Review page updated, model checks clean, `test_skeleton_miners` passes, all 3 lo
    He leans forward hard (the pack's chop already does), so from that camera you saw the top of the helmet. No change needed.
 
 **Left:** the owner's verdict on round 4, then the Foreman, the Tunnel Rat and the Vault Captain on the new body.
+
+
+## Dec 13 – F1362 round 5: the Lost Miner's swing fixed, more damage everywhere
+
+**What we did**
+- **Swing fixed.** The owner said the arm "goes into his body and just does circles". Godot's own playback showed it: the arm
+  bones turned 30–88° in every tiny 0.04 s step. Now most steps are 10–40° (only the fast chop itself and the last
+  moment, going back to standing, are bigger).
+- Owner's round-5 list:
+  - arms closer to the body (arms_in 16 → 24)
+  - cheekbones blended into the skull (no more "big eyebrows")
+  - crater eyes with a rough raised rim
+  - bone damage: chips knocked out, a snapped rib, a stub rib, more skull cracks, blackened patches
+  - helmet: deeper dents, two bites out of the brim, 3 rust holes, missing rivets
+  - lantern 1.55× bigger
+  - many more holes in the cloak, skirt and boots
+- Rendered (2 rounds), updated the review page, installed all 3 looks, model check and test_skeleton_miners passed.
+
+**Mistakes and hurdles (and fixes)**
+- **The real swing bug (round 4, Claude's):** the arm solver started every frame from the old chop pose, so it picked a
+  different "roll" each frame. Blender stills at whole frames looked fine, but in between the arm spun. Fix: each frame
+  starts from the frame before.
+- **The round-4 wind-up spot was inside his head**, so the arm had to pass through the skull and chest. New path: up in
+  front of the chest, over the left shoulder in front of the face.
+- **A straight arm flips:** at full reach (0.66 m) the elbow has no clear bend, so it flipped ~170° a frame. Fix: reach
+  is capped at 0.62 m and the elbow twist fades out when it's nearly straight.
+- **The pick's aim followed the hand's motion**, which turns round at the top of the wind-up, so the hand flipped 123°.
+  Fix: the pick faces the strike direction all the way.
+- **The "biggest turn" check first said 339°.** That was a maths mix-up (two ways of writing the same turn), not a real
+  turn.
+- **Holes in the bottom row of the cloth crashed the build** ("face already exists"). Holes now stay out of the hem row.
+- **Floating parts:** the helmet's rust holes made a dark "lens" behind each hole that was never removed. The model check
+  caught it (FLOAT). The lens is now deleted.
+- **The page's "old" models:** make_web.sh copies "old" from the game folder, but the new models were already installed
+  there. Took round 4 from git instead.
+- **Couldn't take in-game screenshots:** RAM was at 87–88% because of another chat's long test run, so no game window
+  was started (project rule: none above 85%). Instead: a light background Godot run that measures the bone turns, plus
+  Blender pictures at in-between frames (8.5, 11.5…).
+- The helmet still doesn't look badly beaten from straight in front after 2 render rounds; left for the owner's verdict.
