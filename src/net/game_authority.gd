@@ -116,6 +116,7 @@ class PlayerState:
 	var selected_slot := 0
 	var weapon_drawn := false  ## F: fighting with the equipped weapon (+ shield)
 	var hands_empty := false  ## the picked hotbar number pressed again: tool put away (owner, Nov 17)
+	var last_pick_ms := -100000  ## own computer: when a hotbar number was last pressed (F1380: a fast double tap)
 	var equip_job := {}  ## putting something on (F826): {index, id, left, total, to, to_id, ring}; own computer only
 	var equip_queue: Array = []  ## more rings filling at the same time (F828: helm, chest, legs, boots together)
 	var fuel := GameAuthority.MAX_FUEL
@@ -365,15 +366,28 @@ func _process(delta: float) -> void:
 # ================================================================== 1. ASK
 # Called by the local player's own code (dwarf, bag screen, drops).
 
+## F1380 (owner, Dec 13): the same number pressed twice this fast is one press (switching slots quickly), not
+## "put it away": the bandages stayed lit in the hotbar while the hands were empty, and right click blamed the crossbow.
+const DOUBLE_TAP_MS := 350
+
+
 func ask_select_slot(slot: int) -> void:
 	var me := get_player(local_peer_id())
+	var empty := false
 	if me:
-		me.hands_empty = slot == me.selected_slot and not me.hands_empty and not me.weapon_drawn  # same number again: put it away
+		var now := Time.get_ticks_msec()
+		var quick := now - me.last_pick_ms < DOUBLE_TAP_MS
+		me.last_pick_ms = now
+		if quick and slot == me.selected_slot:
+			empty = me.hands_empty  # a bounce: nothing changes
+		else:
+			empty = slot == me.selected_slot and not me.hands_empty and not me.weapon_drawn  # same number again: put it away
+		me.hands_empty = empty
 		me.selected_slot = slot  # show it right away
 	if is_host():
 		request_select_slot(local_peer_id(), slot)
 	else:
-		_rpc_select_slot.rpc_id(1, slot)
+		_rpc_select_slot.rpc_id(1, slot, empty)
 	if me and not me.hands_empty:  # picking a pickaxe/weapon/shield you don't wear yet puts it on (F826, like Valheim)
 		var id: String = me.inventory.get_slot(slot).get("id", "")
 		if Inventory.equip_slot_for(id) in Inventory.HAND and not me.inventory.is_worn(slot):
@@ -1585,9 +1599,9 @@ func ask_swap(a: int, b: int) -> void:
 
 # The network doors into the host. Only the host acts on them.
 @rpc("any_peer", "reliable")
-func _rpc_select_slot(slot: int) -> void:
+func _rpc_select_slot(slot: int, empty: bool) -> void:
 	if is_host():
-		request_select_slot(multiplayer.get_remote_sender_id(), slot)
+		request_select_slot(multiplayer.get_remote_sender_id(), slot, int(empty))
 
 
 @rpc("any_peer", "reliable")
@@ -1743,11 +1757,16 @@ func _rpc_swap(a: int, b: int) -> void:
 
 # ================================================================== 2. APPROVE (host only)
 
-func request_select_slot(peer_id: int, slot: int) -> void:
+## empty: the player's own computer already decided "hands put away" (1/0; F1380: it alone knows the double-tap
+## timing); -1 = work it out here.
+func request_select_slot(peer_id: int, slot: int, empty: int = -1) -> void:
 	var ps := get_player(peer_id)
 	if ps and slot >= 0 and slot < Inventory.HOTBAR_SIZE:
 		if peer_id != local_peer_id():  # (the host's own choice was already made in ask_select_slot)
-			ps.hands_empty = slot == ps.selected_slot and not ps.hands_empty and not ps.weapon_drawn
+			if empty >= 0:
+				ps.hands_empty = empty == 1
+			else:
+				ps.hands_empty = slot == ps.selected_slot and not ps.hands_empty and not ps.weapon_drawn
 		ps.selected_slot = slot
 		ps.weapon_drawn = false  # picking a hotbar slot puts the weapon away
 

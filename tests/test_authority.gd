@@ -413,12 +413,15 @@ func test_same_hotbar_number_puts_the_tool_away() -> void:
 	auth.ask_select_slot(1)
 	auth.ask_select_slot(0)  # pick slot 1 (index 0)
 	check(not ps.hands_empty, "picked: something in hand")
+	ps.last_pick_ms = -100000  # (a moment later: a fast double tap doesn't count, F1380)
 	auth.ask_select_slot(0)  # the same number again
 	check(ps.hands_empty, "pressed again: hands empty")
 	check_eq(ps.hand_slot(), -1, "nothing in hand")
 	check_eq(ps.selected_item(), "", "holding nothing")
+	ps.last_pick_ms = -100000
 	auth.ask_select_slot(0)
 	check(not ps.hands_empty, "pressed again: the tool is back")
+	ps.last_pick_ms = -100000
 	auth.ask_select_slot(0)
 	auth.ask_select_slot(1)
 	check(not ps.hands_empty, "another number: that slot, hands not empty")

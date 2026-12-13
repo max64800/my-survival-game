@@ -185,6 +185,35 @@ func test_weapon_put_on_from_the_bag_is_in_your_hands() -> void:
 	auth.queue_free()
 
 
+## F1380 (owner, Dec 13, Brass Vault): bandages picked in the hotbar, right click said "Your Copper Crossbow is put
+## away. Press F to draw it." Switching fast pressed the bandage number twice: that put the bandages away (Nov 17
+## rule) while the hotbar still lit them, and the hint blamed the crossbow. Now a double tap this fast is one press,
+## and the hint names what the hotbar shows.
+func test_fast_double_tap_keeps_the_bandages_in_hand() -> void:
+	var auth := GameAuthority.new()
+	tree.root.add_child(auth)
+	var ps := auth.add_player(1, null, false)
+	ps.inventory.slots[12] = {id = "crossbow_copper", count = 1}
+	ps.inventory.slots[2] = {id = "bandage", count = 5}
+	ps.inventory.changed.emit()
+	ps.selected_slot = 0
+	auth.ask_equip(12)
+	auth.tick_equip(5.0)
+	check(ps.inventory.is_worn(12), "the crossbow is worn")
+	auth.ask_select_slot(2)  # the bandages...
+	auth.ask_select_slot(2)  # ...and the same key again a moment later (fast switching)
+	check(not ps.hands_empty, "a fast double tap doesn't put the bandages away")
+	check_eq(ps.selected_item(), "bandage", "the bandages are in hand, as the hotbar shows")
+	check_eq(Dwarf.empty_hands_hint(ps), "", "so right click has nothing to complain about")
+	ps.last_pick_ms = -100000  # a slow second press really puts them away (owner, Nov 17)
+	auth.ask_select_slot(2)
+	check(ps.hands_empty, "a slow second press puts them away")
+	var hint := Dwarf.empty_hands_hint(ps)
+	check(hint.contains("Moss Bandage") and hint.contains("Press 3"), "the hint names the bandages and their key: " + hint)
+	check(not hint.contains("Crossbow"), "...not the crossbow")
+	auth.queue_free()
+
+
 ## F1199 (owner, Dec 8, screenshot): "I was holding a spear, selected a pickaxe, I'm still holding a spear, but the
 ## toolbar says pickaxe". Picking the spear started its ring; picking the worn pickaxe before it was full let the
 ## spear finish and jump into the hands. Now it still goes on, but the hands keep the pickaxe.

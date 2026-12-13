@@ -279,10 +279,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_zoom = minf(ZOOM_MAX, _zoom + ZOOM_STEP)
 	# F959 (owner, Nov 28): "it says the mace is equipped, but I don't see it in my hands": right click with empty
 	# hands while a weapon or shield is on (but put away) tells you how to get it out, instead of failing silently.
-	if ps and event.is_action_pressed("use") and Controls.captured() and fight.item() == "" and ps.can_draw() 			and not ps.weapon_drawn:
-		var worn := ps.inventory.equipped("weapon")
-		worn = worn if worn != "" else ps.inventory.equipped("shield")
-		fight.message.emit("Your %s is put away. Press F to draw it." % Items.display_name(worn), Color.WHITE)
+	if ps and event.is_action_pressed("use") and Controls.captured() and fight.item() == "":
+		var hint := empty_hands_hint(ps)
+		if hint != "":
+			fight.message.emit(hint, Color.WHITE)
 	if event.is_action_pressed("use") and Controls.captured() and not _holding_hammer() and not fight.weapon_mode():
 		var hit := aim_far(20.0) if ps and Items.kind(ps.selected_item()) == "throw" else aim()  # you can throw far
 		var using := Items.kind(ps.selected_item()) if ps else ""
@@ -292,6 +292,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			model.react("throw")
 		var yaw := PlaceGhost.yaw if using in ["station", "chest"] else model.rotation.y + PI  # Q / E turn (owner, Nov 19)
 		auth.ask_use(hit.get("position", Vector3.INF), hit.get("normal", Vector3.ZERO), yaw)
+
+
+## What right click with empty hands should tell you (F959), or "" for nothing. F1380 (owner, Dec 13): with the
+## bandages picked but put away (their number pressed twice), it said "your crossbow is put away, press F" though the
+## hotbar showed bandages: now it names what the hotbar shows. While a ring fills (F826) the ring says it all.
+static func empty_hands_hint(ps: GameAuthority.PlayerState) -> String:
+	if ps == null or ps.weapon_drawn or not ps.equip_job.is_empty() or ps.selected_item() != "":
+		return ""
+	var picked: String = ps.inventory.get_slot(ps.selected_slot).get("id", "")
+	if ps.hands_empty and picked != "":
+		return "Your %s is put away. Press %d to take it out." % [Items.display_name(picked), ps.selected_slot + 1]
+	if not ps.can_draw():
+		return ""
+	var worn := ps.inventory.equipped("weapon")
+	worn = worn if worn != "" else ps.inventory.equipped("shield")
+	return "Your %s is put away. Press F to draw it." % Items.display_name(worn)
 
 
 ## Dev only (F6, owner Nov 17): fly anywhere, straight through rock, to look at the whole cave.
