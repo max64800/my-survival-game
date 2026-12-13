@@ -1616,7 +1616,7 @@ def _arms_in(arm, deg):
 
 # the Foreman's two-handed carry, from the middle of his shoulders: the right hand's spot (ahead, up, to his left) and
 # the way the handle points (ahead, up, to his left)
-HOLD_2H = tuple(float(v) for v in os.environ.get("HOLD_2H", "0.24,-0.25,-0.14,0.45,0.35,0.82").split(","))
+HOLD_2H = tuple(float(v) for v in os.environ.get("HOLD_2H", "0.48,-0.2,-0.14,0.3,0.0,0.95").split(","))
 
 
 def _left_hand_on_haft(arm, names, y_grip=0.42):
@@ -1698,7 +1698,7 @@ def _left_hand_on_haft(arm, names, y_grip=0.42):
 		ys, ex = [], []
 		for f in frames:
 			sc.frame_set(int(f), subframe=f - int(f))
-			S = pbs["hand.r"].matrix @ slot_in_hand
+			S = pbs["handslot.r"].matrix.copy()  # (the pack MOVES the slot in the hand in two-handed moves: never the rest spot)
 			a_l = pbs["upperarm.l"].head
 			L = (pbs["lowerarm.l"].head - a_l).length + (pbs["hand.l"].head - pbs["lowerarm.l"].head).length - 0.03
 			cand = [y_grip]
@@ -1706,6 +1706,7 @@ def _left_hand_on_haft(arm, names, y_grip=0.42):
 			ys.append(y)
 			ex.append(max(0.0, (S @ Vector((0.0, y, 0.0)) - a_l).length - L))
 		n = len(frames)
+		print("GRIP left arm length %.2f, shoulders %.2f apart" % (L, (pbs["upperarm.l"].head - pbs["upperarm.r"].head).length))
 
 		def smooth(v, r):
 			return [sum(v[max(0, i - r):i + r + 1]) / len(v[max(0, i - r):i + r + 1]) for i in range(n)]
@@ -1717,8 +1718,9 @@ def _left_hand_on_haft(arm, names, y_grip=0.42):
 		for fi, f in enumerate(frames):
 			y_grip = ys[fi]
 			sc.frame_set(int(f), subframe=f - int(f))
-			S = pbs["hand.r"].matrix @ slot_in_hand
+			S = pbs["handslot.r"].matrix.copy()  # (the pack MOVES the slot in the hand in two-handed moves: never the rest spot)
 			a_l, b_l, c_l = pbs["upperarm.l"].head.copy(), pbs["lowerarm.l"].head.copy(), pbs["hand.l"].head.copy()
+			sih = pbs["hand.r"].matrix.inverted() @ pbs["handslot.r"].matrix  # where the pick sits in the right hand, this frame
 			a_r = pbs["upperarm.r"].head.copy()
 			loc = S.inverted() @ c_l
 			was.append(Vector((loc.x, 0.0, loc.z)).length)
@@ -1747,7 +1749,7 @@ def _left_hand_on_haft(arm, names, y_grip=0.42):
 			if far > 0 or ws[fi] > 0.001:
 				wr = pbs["wrist.r"]
 				Kr = wr.matrix.inverted() @ pbs["hand.r"].matrix
-				Mw = S @ slot_in_hand.inverted() @ Kr.inverted()
+				Mw = S @ sih.inverted() @ Kr.inverted()
 				Mu, Ml, w1 = reach("r", wr.head.copy(), Mw.translation.copy())
 				Mw.translation = w1
 				if ws[fi] > 0.001:  # the right elbow: down, out to his right and a little back
@@ -1760,7 +1762,7 @@ def _left_hand_on_haft(arm, names, y_grip=0.42):
 						ang = e.angle(pole) * (1.0 if e.cross(pole).dot(axr) > 0 else -1.0)
 						Rp = about(a_r, Quaternion(axr, ang * ws[fi]))
 						Mu, Ml = Rp @ Mu, Rp @ Ml
-				S = Mw @ Kr @ slot_in_hand
+				S = Mw @ Kr @ sih
 				q["upperarm.r"] = ((pbs["upperarm.r"].parent.matrix @ rel["upperarm.r"]).inverted() @ Mu).to_quaternion()
 				q["lowerarm.r"] = ((Mu @ rel["lowerarm.r"]).inverted() @ Ml).to_quaternion()
 				q["wrist.r"] = ((Ml @ rel["wrist.r"]).inverted() @ Mw).to_quaternion()
@@ -1769,7 +1771,7 @@ def _left_hand_on_haft(arm, names, y_grip=0.42):
 					q[bn] = pbs[bn].rotation_quaternion.copy()
 			pulls.append((S.translation - p0).length)
 			ax = (S.to_3x3() @ Vector((0.0, 1.0, 0.0))).normalized()
-			nr = (S @ slot_in_hand.inverted()).to_3x3() @ palm_r
+			nr = (S @ sih.inverted()).to_3x3() @ palm_r
 			nr = (nr - ax * nr.dot(ax)).normalized()
 			def hand_at(deg):
 				G = Matrix.Rotation(math.radians(deg), 4, "Y")
@@ -1824,7 +1826,7 @@ def _left_hand_on_haft(arm, names, y_grip=0.42):
 		miss = []
 		for f in frames:
 			sc.frame_set(int(f), subframe=f - int(f))
-			loc = (pbs["hand.r"].matrix @ slot_in_hand).inverted() @ (pbs["hand.l"].matrix @ slot_l).translation
+			loc = pbs["handslot.r"].matrix.inverted() @ (pbs["hand.l"].matrix @ slot_l).translation
 			miss.append(Vector((loc.x, 0.0, loc.z)).length)
 		print("GRIP slide", name, "%.2f-%.2f" % (min(ys), max(ys)))
 		print("GRIP %s: left hand was %.2f-%.2f m off the haft, now its grip is %.2f-%.2f m from its spot; wrist bent %.0f-%.0f deg; right hand moved up to %.2f m (%d of %d frames)"
@@ -2299,8 +2301,6 @@ def build(name, look):
 		_diagonal_chop(arm)
 	if cfg.get("side_swing"):
 		_diagonal_chop(arm, plan=SIDE_SWING)
-	if cfg.get("two_hand_grip"):  # F1362, the Foreman: the left hand stays on the haft in his two-handed moves
-		_left_hand_on_haft(arm, cfg["two_hand_grip"])
 	if cfg.get("new_body"):  # F1362: the whole body hand-built bone by bone (skeleton_body.py)
 		import skeleton_body
 		skeleton_body.build(arm, meshes, cfg, sys.modules[__name__], name)
@@ -2331,6 +2331,8 @@ def build(name, look):
 		if a.name not in KEEP:
 			bpy.data.actions.remove(a)
 	_blend_walk_into_spin()  # F684: add leg stepping motion to the WHIRL window
+	if cfg.get("two_hand_grip"):  # F1362, the Foreman: the left hand stays on the haft in his two-handed moves
+		_left_hand_on_haft(arm, cfg["two_hand_grip"])  # (the LAST change to the moves: anything after it moves the hands apart again)
 	arm.animation_data.action = bpy.data.actions.get("Idle")
 	OUT.mkdir(parents=True, exist_ok=True)
 	bpy.ops.object.select_all(action="SELECT")
