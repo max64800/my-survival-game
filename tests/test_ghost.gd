@@ -452,7 +452,7 @@ func test_the_blue_ghost_swings_when_right_next_to_you() -> void:
 	check(not m._pick_attack(1.2, auth.monsters).is_empty(), "it has a blow at 1.2 m")
 	var miner: Monster = _spawn("lost_miner", Vector3(-3, 0, 0)) if Monsters.LIST.has("lost_miner") else null
 	if miner:
-		check(miner._pick_attack(1.2, auth.monsters).is_empty(), "(a Lost Miner still circles close up: its leap needs room)")
+		check(not miner._pick_attack(1.2, auth.monsters).is_empty(), "(a Lost Miner swings close up too: F1378)")
 	_teardown()
 
 
