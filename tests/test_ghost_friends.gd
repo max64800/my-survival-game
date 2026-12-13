@@ -13,6 +13,9 @@ func _setup() -> void:
 
 
 func _teardown() -> void:
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		mi.material_override = null  # (as test_ghost does: freeing the ghost shader with its body upsets the dummy
+		mi.material_overlay = null   #  renderer, and its error lands in the next test)
 	root.queue_free()
 	mgr.free()
 
