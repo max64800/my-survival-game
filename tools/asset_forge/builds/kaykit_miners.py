@@ -150,7 +150,7 @@ CREATURES = {
 		paint={"bone": "bone_ghost", "cloth": "wool_ghost", "metal": "iron", "leather": "leather_ghost", "shirt": "leather_ghost"},
 		eyes=(0.45, 1.0, 0.75), eye_glow=2.6, beard="beard_ghost", beard_len=0.70, beard_w=0.50, ghost=0.05,
 		pose={"spine": (10, 0, 0), "chest": (6, 0, 0), "head": (-12, 0, 0)}, chest_scale=(1.15, 1.0, 1.1),
-		helmet="miner", tool="pickaxe", new_beard=True, new_body=True, arms_in=16, diagonal_chop=True,
+		helmet="miner", tool="pickaxe", new_beard=True, new_body=True, arms_in=24, diagonal_chop=True,  # (round 5: arms_in 16 -> 24, "hands closer to the body")
 		looks={"frost": dict(paint={"bone": "bone_frost", "cloth": "wool_frost2", "leather": "leather_frost", "shirt": "leather_frost"}, beard="beard_frost", eyes=(0.5, 0.82, 1.0)),
 			"rime": dict(paint={"bone": "bone_rime", "cloth": "wool_rime2", "leather": "leather_rime", "shirt": "leather_rime"}, beard="beard_rime", eyes=(0.35, 0.95, 1.0)),
 			"ghost": dict(eyes=(0.55, 0.9, 1.0))}),
@@ -1614,6 +1614,8 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 		sc.frame_set(int(f), subframe=f - int(f))
 		return (pbs["hand.r"].matrix @ slot_in_hand).copy()
 	S0, S1 = slot_at(0.0), slot_at(f_end)
+	if os.environ.get("CHOP_DEBUG"):
+		print("CHOPBODY", {bn: [round(v, 2) for v in pbs[bn].head] for bn in ("chest", "neck", "head", "upperarm.r", "upperarm.l", "spine") if bn in pbs})
 	# which way the pick's point faces, in the slot's own axes: the way the hand moves at the old chop's hit
 	a, b = slot_at(f_hit - 1.5), slot_at(f_hit + 1.5)
 	mv = (b.translation - a.translation).normalized()
@@ -1622,10 +1624,14 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 	pt_local.y = 0.0  # (square to the handle)
 	pt_local.normalize()
 	# the hand's path (body space: front -Y, his left +X), with the times
+	# F1362 round 5: round 4's wind-up spot (0.12, -0.10, 1.42) was INSIDE his head (head middle ~(0, -0.18, 1.35)) and
+	# the next one on his face: the hand now rises in front of his chest, winds up in front of his face over his left
+	# shoulder, and every spot keeps 20+ cm from the head's middle
 	keys = [(0.0, S0.translation, None),
-		(f_hit * 0.62, Vector((0.12, -0.10, 1.42)), None),  # wound up over his left shoulder
-		(f_hit * 0.85, Vector((0.02, -0.36, 1.38)), None),
-		(f_hit, Vector((-0.12, -0.50, 1.20)), None),  # the hit: in front, at head height
+		(f_hit * 0.30, Vector((-0.18, -0.44, 1.06)), None),  # rising in front of his chest
+		(f_hit * 0.62, Vector((0.10, -0.44, 1.46)), None),  # wound up over his left shoulder, in front of the face
+		(f_hit * 0.85, Vector((0.0, -0.54, 1.40)), None),
+		(f_hit, Vector((-0.12, -0.55, 1.18)), None),  # the hit: in front, at head height
 		(f_hit + 2.6, Vector((-0.38, -0.42, 1.25)), None),
 		(f_hit + 5.0, Vector((-0.55, -0.20, 1.34)), None),  # out high on his right
 		(f_end, S1.translation, None)]
@@ -1640,11 +1646,15 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 		t2, t3 = t * t, t * t * t  # Catmull-Rom through the keys
 		return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
 
+	strike_axis = (pos(f_hit - 1.0) - centre).cross(pos(f_hit + 1.0) - centre).normalized()
+
 	def orient(f):
 		p = pos(f)
 		h = (p - centre).normalized()  # the handle points away from the arc's middle
-		v = (pos(f + 0.5) - pos(f - 0.5))
-		v = (v - h * v.dot(h)).normalized()  # the point leads the swing
+		# the point faces the strike all the way (round 5: following the hand's own motion flipped it 120+ degrees at
+		# the top of the wind-up, where the hand turns back)
+		v = strike_axis.cross(h)
+		v = (v - h * v.dot(h)).normalized()
 		pl = pt_local
 		# slot axes in body space: Y = h; the local point axis (pl.x, 0, pl.z) must map to v
 		zb = v.cross(h)  # completes a right-handed frame with (v, h)
@@ -1687,7 +1697,12 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 	# step by step until the hand's root is on its spot, swing the elbow down and out, then give the hand its exact turn
 	rest_rel = {bn: pbs[bn].parent.bone.matrix_local.inverted() @ pbs[bn].bone.matrix_local for bn in chain}
 	hand_of_slot = slot_in_hand.inverted()
-	pole = Vector((-0.6, 0.35, -0.75)).normalized()  # the elbow: out to his right, a little back, down
+	pole_out = Vector((-0.6, 0.35, -0.75)).normalized()  # the elbow at the hit and after: out to his right, a little back, down
+	pole_front = Vector((-0.25, -0.75, -0.6)).normalized()  # winding up: forward and down, so the forearm stays off his chest
+
+	def pole_at(f):
+		w = smooth(min(1.0, f / (f_hit * 0.5))) * (1 - smooth((f - f_hit * 0.85) / (f_hit * 0.15 + 2.6)))
+		return pole_out.lerp(pole_front, w).normalized()
 	baked = {bn: [] for bn in chain}
 
 	def fk(C, basis):
@@ -1703,12 +1718,25 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 		local = (fk_par[bn] @ rest_rel[bn]).to_3x3().inverted() @ new_rot
 		basis[bn] = Matrix.Translation(basis[bn].to_translation()) @ local.to_4x4()
 
+	# F1362 round 5 (owner: "the arm goes into his body and just does circles"): every frame starts from the arm's OWN
+	# last frame, never from the old chop's pose, so each step is the smallest turn; starting from the old pose gave
+	# the upper arm and forearm a different roll every frame (30-88 degrees of spin between frames, measured in Godot)
+	prev_basis = None
+	dbg = {"turn": 0.0, "clear": 9.0}
 	for f in frames:
 		sc.frame_set(int(f), subframe=f - int(f))
 		C = pbs["chest"].matrix.copy()
 		basis = {bn: Matrix.Translation(pbs[bn].location) @ pbs[bn].rotation_quaternion.to_matrix().to_4x4() for bn in chain}
+		if prev_basis is not None:
+			for bn in ("upperarm.r", "lowerarm.r", "hand.r"):
+				basis[bn] = Matrix.Translation(basis[bn].to_translation()) @ prev_basis[bn].to_3x3().to_4x4()
 		Hm = slot_target(f) @ hand_of_slot
 		goal = Hm.translation
+		# never past 94% of the arm's full reach (0.66 m, measured): a dead-straight arm has no elbow side, and the
+		# elbow step then spun the upper arm ~170 degrees a frame (frames 9-13 in round 5's first try)
+		sh = fk(C, basis)["upperarm.r"].translation
+		if (goal - sh).length > 0.62:
+			goal = sh + (goal - sh).normalized() * 0.62
 		for _ in range(40):
 			for bn in ("lowerarm.r", "upperarm.r"):
 				P = fk(C, basis)
@@ -1724,9 +1752,10 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 		sh, el, hd = P["upperarm.r"].translation, P["lowerarm.r"].translation, P["hand.r"].translation
 		ax = (hd - sh).normalized()
 		ce = (el - sh) - ax * (el - sh).dot(ax)
+		pole = pole_at(f)
 		cp = pole - ax * pole.dot(ax)
 		if ce.length > 1e-4 and cp.length > 1e-4:
-			ang = ce.angle(cp)
+			ang = ce.angle(cp) * min(1.0, ce.length / 0.05)  # (softly less as the arm straightens)
 			if ce.cross(cp).dot(ax) < 0:
 				ang = -ang
 			fk_par = {"upperarm.r": C}
@@ -1736,10 +1765,27 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 		par = P["wrist.r"] @ rest_rel["hand.r"]
 		local = par.to_3x3().inverted() @ Hm.to_3x3()
 		basis["hand.r"] = Matrix.Translation(basis["hand.r"].to_translation()) @ local.to_4x4()
+		turns = [0, 0, 0]
+		if prev_basis is not None:
+			turns = [round(math.degrees(2 * math.acos(min(1.0, abs(prev_basis[bn].to_quaternion().dot(basis[bn].to_quaternion())))))) for bn in ("upperarm.r", "lowerarm.r", "hand.r")]
+			dbg["turn"] = max([dbg["turn"]] + [math.degrees(2 * math.acos(min(1.0, abs(prev_basis[bn].to_quaternion().dot(
+				basis[bn].to_quaternion()))))) for bn in ("upperarm.r", "lowerarm.r", "hand.r")])
+		prev_basis = {bn: basis[bn].copy() for bn in chain}
+		# how close the elbow and the forearm's middle come to the body's middle line (chest space, front-back + sideways)
+		P = fk(C, basis)
+		Ci = C.inverted()
+		hc = pbs["head"].matrix @ Vector((0, 0.14, 0))  # the skull's middle
+		for pt in (P["lowerarm.r"].translation, (P["lowerarm.r"].translation + P["hand.r"].translation) * 0.5):
+			lp = Ci @ pt
+			dbg["clear"] = min(dbg["clear"], Vector((lp.x, lp.z)).length)
+		for pt in (P["lowerarm.r"].translation, (P["lowerarm.r"].translation + P["hand.r"].translation) * 0.5, P["hand.r"].translation):
+			dbg["head"] = min(dbg.get("head", 9.0), (pt - hc).length)
+		if os.environ.get("CHOP_DEBUG"):
+			el, hd = Ci @ P["lowerarm.r"].translation, Ci @ P["hand.r"].translation
+			print("CHOPDBG f=%.0f elbow(%.2f,%.2f,%.2f) hand(%.2f,%.2f,%.2f) miss=%.3f turns %s reach %.2f" % (f, *el, *hd, (P["hand.r"].translation - goal).length, turns, (P["hand.r"].translation - P["upperarm.r"].translation).length))
 		for bn in chain:
 			baked[bn].append(basis[bn].to_quaternion())
-	if os.environ.get("CHOP_DEBUG"):
-		print("CHOPDBG", [round(v, 2) for v in (fk(C, basis)["hand.r"].translation - goal)])
+	print("CHOP biggest turn in one frame: %.0f deg, elbow/forearm closest to the body's middle: %.2f m, arm closest to the skull's middle: %.2f m" % (dbg["turn"], dbg["clear"], dbg["head"]))
 	for bn in chain:
 		fcs = _quat_keys(act, bn)
 		if not fcs:
