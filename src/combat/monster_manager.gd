@@ -3087,7 +3087,9 @@ const PARRY_STOP := 0.14  ## a perfect parry: both fighters freeze a moment (the
 ## A perfect parry, with no words (F870, owner Nov 25): the blade rings, a spark star flies where the weapons meet,
 ## and both fighters freeze a moment. Only the parrying player's game shows it (like the hit freeze).
 func _parry_feel(m: Monster, dwarf: Node3D) -> void:
-	Sfx.ui("parry", -2.0)  # (F1328, owner Dec 11: "parry, just normal, not a ring": parry_ring cut here)
+	# (F1328, owner Dec 11: "parry, just normal, not a ring": the long ring was cut, then F1371, Dec 13: "it sounds like wood,
+	# bring back the metal one". parry_clash = the knock + the clash of two real swords, with the ring dying fast.)
+	Sfx.ui(Sfx.pick("parry_clash", "parry"), -2.0)
 	if m == null or dwarf == null:
 		return
 	var at := dwarf.global_position.lerp(m.global_position, 0.4) + Vector3.UP * 1.1  # (a bit nearer the dwarf: the weapon)
@@ -3432,6 +3434,8 @@ static func you_hit_sound(kind: String, damage: float, attack: String = "", char
 		return "bat_hit"
 	if kind in BEASTS:
 		return ""
+	if Monsters.LIST.get(kind, {}).get("ghost", false):  # F1375 (owner, Dec 13): a ghost's blow had no sound at all
+		return "ghost_strike"
 	# F1198 (owner, Dec 8: "the zing sound is actually when enemies hit me, not me hitting the enemies"): "hit" is
 	# made from sword recordings and rang like metal. F1328 (owner, Dec 11, sound page): the blunt knock that replaced it
 	# was cut too; an armed creature's blow now plays only the dwarf's "oof", like a bite.
@@ -3818,7 +3822,7 @@ func _ev_hit(uid: int, dmg: int, from := Vector3.ZERO, peer := 0, eff := 0, crit
 		else:
 			Fx.hit(_root, at, Fx.hit_body(m.kind), dir, heavy, crit, m.data.get("color", Color(0.5, 0.45, 0.4)))
 			if m.data.get("ghost", false):
-				Sfx.play("ghost_hit", m.global_position, 0.0 if heavy else -3.0, 0.85 if heavy else 1.0)  # (F874: mist and cloth, no ring)
+				Sfx.play("ghost_hit", m.global_position, 0.0 if heavy else -3.0, 0.85 if heavy else 1.0)  # (F1373: the ghost cries out, its bones crack; 1 in 4 the old cloth take)
 			else:
 				if finisher:  # F594 step 2: the combo's last blow lands deeper: its own sound lower, a body thud under it
 					Sfx.play(hit_sound(peer, true), m.global_position, 1.5, 0.82)

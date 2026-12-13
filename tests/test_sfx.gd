@@ -125,7 +125,8 @@ func test_bites_cooking_and_skill_ups_have_their_own_sounds() -> void:
 	check(Sfx._variants("bat_hit").size() == 3, "the bat hit has its 3 takes")
 	check(Sfx._variants("hurt").size() >= 1, "the dwarf's 'oof' that every hit plays exists")
 	check_eq(MonsterManager.you_hit_sound("lost_miner", 6.0), "", "an armed skeleton's blow: only the 'oof', no zing (F1198, F1328)")
-	check_eq(MonsterManager.you_hit_sound("ghost_lord", 20.0), "", "a big armed blow: only the 'oof' too (F1328)")
+	check_eq(MonsterManager.you_hit_sound("ghost_lord", 20.0), "ghost_strike", "a ghost's blow lands with its own cold strike (F1375)")
+	check_eq(MonsterManager.you_hit_sound("ghost_a", 8.0), "ghost_strike", "every ghost's blow makes a sound (F1375)")
 	check_eq(MonsterManager.you_hit_sound("foreman", 12.0, "Pick Whirl"), "hit_warhammer", "the Pit Boss's spin lands with the warhammer smack (F1341)")
 	check(Sfx.has("hit_warhammer"), "the warhammer smack exists")
 	check(GameAuthority.craft_sound_name("campfire") != "craft" or not Sfx.has("cook"), "the campfire sizzles once 'cook' is in")
@@ -158,3 +159,17 @@ func test_cut_fight_sounds_stay_gone() -> void:
 		check(Sfx._variants(name).is_empty(), "%s has no files left" % name)
 	var src := FileAccess.get_file_as_string("res://src/combat/monster_manager.gd")
 	check(not src.contains('Sfx.ui("parry_ring"'), "a parry no longer rings")
+
+
+## F1371, F1373, F1374 (owner, Dec 13, Quiet Graves): the parry clangs like metal again (short, no long ring), a ghost
+## hit is a cry and bones (cloth only 1 take in 4), and bear jaws snap with iron.
+func test_dec13_sounds() -> void:
+	for name in ["parry_clash", "trap_snap", "ghost_strike"]:
+		check(not Sfx._variants(name).is_empty(), "%s exists" % name)
+	check(Sfx._variants("ghost_hit").size() == 4, "ghost_hit has 3 new takes + the old cloth one")
+	var clash: AudioStream = Sfx._variants("parry_clash")[0]
+	check(clash.get_length() < 0.8, "the parry clash is short: no long ring (F1328)")
+	var mm := FileAccess.get_file_as_string("res://src/combat/monster_manager.gd")
+	check(mm.contains('Sfx.pick("parry_clash"'), "a parry plays the metal clash")
+	var traps := FileAccess.get_file_as_string("res://src/world/mine_traps.gd")
+	check(traps.contains('"trap_snap"'), "bear jaws play the metal snap")

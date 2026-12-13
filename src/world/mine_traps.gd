@@ -1386,8 +1386,7 @@ func _shut_jaws(th: Dictionary, now: float) -> void:
 		else:
 			db.create_tween().tween_method(pose, 0.0, 1.0, 0.08)
 	if now < 1.0:
-		Sfx.play("shell_clunk", th.centre, 6.0, 1.3)
-		Sfx.play("clink", th.centre, 2.0, 0.8)
+		Sfx.play(Sfx.pick("trap_snap", "clink"), th.centre, 6.0)  # F1374 (owner, Dec 13): iron jaws snap with a metal clang
 
 
 @rpc("authority", "call_local", "reliable")
