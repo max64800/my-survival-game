@@ -882,6 +882,34 @@ for side in (1, -1):
 	CAP = plate("chest_plate", cap_ray, 0.125, 0.1, target=ARMS, off=0.016, pexp=4, dome=0.018, rigid=True,  # (round 14: rounder;
 		# a bigger cap (0.14 x 0.115) stood 9 cm off like a wing)
 		rivets=(25, 155, 205, 335, 90), nopress=True, mid=SH_MID)
+	if METAL == "copper":
+		# (F1368, owner's pick Dec 13: a small hammered-copper plate over the leather that showed through between the
+		# breastplate's top corner and the cap's front edge. Measured strip: from ~(0.23, -0.05, 0.88) down and out to
+		# ~(0.35, -0.10, 0.79). It hugs his shirt (not rigid: a rigid one lifted 6-10 cm), tucked under both neighbours.)
+		GAP_GC = S0 + np.array([side * -0.06, -0.103, 0.075])  # (round 2: up and in, under the collar corner too)
+		GAP_GN = np.array([side * 0.2, -0.78, 0.45]); GAP_GN /= np.linalg.norm(GAP_GN)
+		GAP_GE = np.array([side * 0.12, -0.05, -0.09]); GAP_GE -= GAP_GN * GAP_GE.dot(GAP_GN); GAP_GE /= np.linalg.norm(GAP_GE)
+		GAP_GV = np.cross(GAP_GN, GAP_GE) * side
+
+		def gap_ray(U, V, GAP_GC=GAP_GC, GAP_GN=GAP_GN, GAP_GE=GAP_GE, GAP_GV=GAP_GV):
+			o = GAP_GC - GAP_GN * 0.12 + U[..., None] * GAP_GE + V[..., None] * GAP_GV
+			return o, np.broadcast_to(GAP_GN, o.shape).copy()
+
+		rng_keep = rng.bit_generator.state  # (its dice rolls mustn't change anything built after it; its own group
+		# "chest_gap": in chest_plate it changed the random points the bone blending samples, and a crease came up on the cap)
+		GAP_GP = plate("chest_gap", gap_ray, 0.085, 0.055, target=ARMS, off=0.007, border=0.008, step=0.002, dome=0.003,
+			pexp=4, rivets=(0, 180), stiff=(2, 6), mid=SH_MID)  # (not NOPRESS: that also re-bends the plates round it)
+		gd = [ARMS.find_nearest(Vector(p))[3] for p in GAP_GP.reshape(-1, 3)]
+		GAP_CB = sheet_bvh(CAP)
+		poke = 0  # (points of it outside the cap: from his shirt out to the point, the ray crosses the cap first)
+		for p in GAP_GP.reshape(-1, 3):
+			q = ARMS.find_nearest(Vector(p))[0]
+			for a_ in (q, Vector(S0), Vector(p) - Vector(GAP_GN) * 0.06):  # (from his shirt, from inside the shoulder, from straight under it)
+				if GAP_CB.ray_cast(a_, (Vector(p) - a_).normalized(), (Vector(p) - a_).length)[0] is not None:
+					poke += 1
+					break
+		rng.bit_generator.state = rng_keep
+		log("gap plate off his shirt: median %.3f max %.3f; poking out through the cap: %d" % (np.median(gd), max(gd), poke))
 	if ENGRAVE and not IRON:  # (F981: no shoulder spikes on the king, his layered shoulders instead) (bronze round 5, owner: "add similar spikes on the shoulders, a little bit thicker": a horn from the
 		# cap's crown, out and curving up, ~7 cm wide at the foot (the helmet's are 1.9))
 		o_, d_ = cap_ray(np.zeros((1, 1)), np.full((1, 1), SPIKE_V))
@@ -1212,6 +1240,47 @@ def bind_like(o, src, src_posed, anchors):
 
 if CS is not None:
 	bind_like(CS, CP, CP_POSED, SPIKE_AT)
+if PARTS.get("chest_gap"):  # (F1368: the copper gap plates in front of the shoulder caps, made and bound on their own so
+	# nothing already built changes, each point taking the bones of the nearest plate point, then joined into the plates)
+	rng_keep = rng.bit_generator.state
+	orient_sheets("chest_gap", torso_centre)
+	_cg = make("armor_chest_gap", "chest_gap", mats(M_HAM, M_POL), beard=True)
+	_cgr = rivets("armor_chest_gap_rivet", RIVETS.get("chest_gap", []))
+	_skd = kdtree.KDTree(len(CP_POSED))
+	for k, q in enumerate(CP_POSED):
+		_skd.insert(Vector(q), k)
+	_skd.balance()
+	_names = {g.index: g.name for g in CP.vertex_groups}
+	_cpw = [{_names[g.group]: g.weight for g in v.groups} for v in CP.data.vertices]
+	for o_ in (_cg, _cgr):  # (each point blends the bones of every plate point within 6 cm: copying only the nearest one
+		# crumpled it where the nearest flipped between the cap (arm bones) and the breastplate (chest bones))
+		pco = verts(o_)[0]
+		rest = np.empty_like(pco)
+		grp = {}
+		for i, p in enumerate(pco):
+			acc = {}
+			for _, j, d in _skd.find_range(Vector(p), 0.06):
+				for b, w in _cpw[j].items():
+					acc[b] = acc.get(b, 0.0) + w * (1.0 - d / 0.06)
+			top = sorted(acc.items(), key=lambda kv: -kv[1])[:4]
+			tot = sum(w for _, w in top) or 1.0
+			M = Matrix(((0, 0, 0, 0),) * 4)
+			for b, w in top:
+				if b not in grp:
+					grp[b] = o_.vertex_groups.new(name=b)
+				grp[b].add([i], w / tot, "REPLACE")
+				M = M + SKIN[b] * (w / tot)
+			rest[i] = np.array(M.inverted() @ Vector(p))
+		o_.data.vertices.foreach_set("co", rest.ravel())
+		o_.data.update()
+	for a_, b_ in ((CP, _cg), (CR, _cgr)):  # (join() comes later in this file)
+		bpy.ops.object.select_all(action="DESELECT")
+		a_.select_set(True)
+		b_.select_set(True)
+		bpy.context.view_layer.objects.active = a_
+		bpy.ops.object.join()
+	rng.bit_generator.state = rng_keep
+	log("gap plates joined", len(CP.data.vertices))
 log("chest bones copied")
 pose_arms(0)
 
