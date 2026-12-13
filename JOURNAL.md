@@ -26456,3 +26456,38 @@ memory was at 87–89% (a game was open) and the rule says no new Godot above 85
 **Checks.** Model check on the Foreman: pass. Page opened and looked at in the browser: only the new Foreman, spin
 plays with both hands on. `test_skeleton_miners`: still NOT run (PC memory 87-89% with a game open; rule: no new
 Godot above 85%).
+
+
+## 2026-12-13 22:40 · F1362 Foreman round 3: fingers round the handle; no more folded right arm after the whirl
+
+**Owner's notes (with three marked-up pictures).** (1) "His hand is on the pickaxe, but it is not in the right spot.
+He's holding it with his knuckles, not around the pick." He also circled a spot further up the handle.
+(2) "When he's done the whirl attack, his right arm is bent and under his armpit for some reason."
+
+**What we did** (all in `_left_hand_on_haft`, `kaykit_miners.py`).
+- **Fingers wrap the handle.** Round 2 only put the left WRIST next to the handle and never turned the hand, so the
+  knuckles touched the wood. Now the hand's own grip hollow (the mirror of the spot the pick sits in on the right
+  hand) is put exactly on the handle's middle line. The hand may sit anywhere round the handle, and the elbow may
+  swing a little; each frame takes the combination that bends the wrist least.
+- **Higher on the handle.** The left hand now holds up to 56 cm above the right hand (was 36 cm). When it can't
+  reach that far it slides down toward the right hand (smoothly, never a jump) down to 17 cm.
+- **The whirl.** The pack's spin is a one-handed sword spin at arm's length: the pick was up to 1.45 m from the left
+  hand. Round 2 dragged the right hand straight toward the left shoulder (up to 0.72 m), which folded the right arm
+  into his armpit. Now, in frames where the pick is far out of reach, he carries it in a real two-handed hold in
+  front of his belly (right hand low by the right hip, handle pointing ahead and a bit up), and his turning body
+  swings it round. The change blends in and out over a few frames.
+
+**Mistakes and hurdles (Claude's own).**
+1. *Round 2 checked the wrong thing.* I measured "the hand's root is 4 cm from the handle" and called it held. A
+   hand holds with its palm, not its wrist. Lesson: for a grip, check the palm's spot AND look at a close-up.
+2. *First try this round bent the wrist 92-157 degrees.* The mirrored grip spot points the other way along the
+   handle on the left hand. Built both ways and measured: the other way bends the wrist 6-56 degrees. Kept that.
+3. *The sliding grip first only searched downward* and made the standing pose worse (in that pose a higher spot is
+   CLOSER to his left shoulder). Now it tries every spot between 17 and 56 cm.
+4. *Pulling one hand toward the other shoulder* is not an animation fix when the pose is a whole arm's length off;
+   the pose itself has to change (the two-handed carry).
+
+**Checks.** Build: pass. Grip measured in every frame: 0.00 m from its spot in Pick Crack, Pick Whirl and the
+two-handed stand. Model check on the Foreman: pass. `test_skeleton_miners`: 19 checks, 0 failed (PC memory was
+back at 52%). Page republished, opened and looked at in the browser. Lost Miner and Tunnel Rat: not touched
+(the new step only runs for a skeleton with `two_hand_grip`, which only the Foreman has).
