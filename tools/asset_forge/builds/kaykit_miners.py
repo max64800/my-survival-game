@@ -1694,6 +1694,15 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 		Zs = v * pl.z + zb * pl.x
 		return Matrix((Xs, h, Zs)).transposed()
 
+	# (round 8b, owner: "before he lifts he rotates his wrist 180 degrees, and again after the hit... he can hit with
+	# the side that is pointing down"): the head has two sharp ends; lead with whichever end needs the smaller turn of
+	# the hand from how he holds the pick at rest
+	turn_of = {}
+	for sgn in (-1.0, 1.0):
+		pt_local = Vector((sgn, 0.0, 0.0))
+		turn_of[sgn] = 2 * math.acos(min(1.0, abs(S0.to_quaternion().dot(orient(0.0).to_quaternion()))))
+	pt_local = Vector((min(turn_of, key=turn_of.get), 0.0, 0.0))
+	print("CHOP leading end %+d: hand turns from rest %s deg" % (pt_local.x, {int(k): round(math.degrees(v)) for k, v in turn_of.items()}))
 	# blend: designed orientation in the middle, the move's own at both ends
 	def slot_target(f):
 		w = smooth(min(1.0, f / (f_hit * 0.2))) * smooth(min(1.0, (f_end - f) / (f_end - f_hit - 5.0)))
