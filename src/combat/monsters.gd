@@ -261,7 +261,7 @@ static var LIST := {
 		# F1387 (owner, Dec 13: the shield "hangs beside him"): shield_front = held flat in front of his chest, up through
 		# his charge and every swing (shield_always); it only drops in his rest after a swing. F1384 (owner, Dec 13: "I
 		# defeated him with no problems"): +30% health (420 -> 546) and +30% damage on every move.
-		front_shield = true, shield_front = true, shield_always = true, shield_drops = true, no_push = true, key = "key_vault", size = 1.25, height = 2.35, hp = 546,
+		front_shield = true, shield_front = true, shield_always = true, shield_drops = true, no_push = true, spin_flat = true, key = "key_vault", size = 1.25, height = 2.35, hp = 546,
 		armor = 60, stun = 300, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = 1.0, frost = 0.5, poison = 1.0, walk = 1.3, run = 3.3, pack = [1, 1], xp = 100,
 		color = Color(0.72, 0.58, 0.3), shape = "foreman", recover = 1.6,

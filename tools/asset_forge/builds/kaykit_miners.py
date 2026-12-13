@@ -181,7 +181,11 @@ CREATURES = {
 		paint={"bone": "bone_vault", "cloth": "wool_red", "metal": "brass", "leather": "leather_vault", "shirt": "wool_red"},
 		eyes=(1.0, 0.78, 0.3), eye_glow=3.0, beard="beard_ash", beard_len=0.66, beard_w=0.62,
 		pose={"spine": (0, 0, 0), "chest": (-6, 0, 0), "head": (4, 0, 0)}, chest_scale=(1.4, 1.15, 1.3),
-		helmet="captain", tool="felling_axe", shield="brass", tache_in=0.02, head_k=0.86, looks={"": {}}),
+		# F1362 (Dec 13, owner: "copy the Lost Miner style, but more knightly"; "new axe + new shield"; "keep all 3 attacks,
+		# remake the swings"): hand-built bone by bone (skeleton_body.py, the "captain" outfit) in old dented brass armour
+		# gone green, a crested knight's helmet, a one-handed battle axe and a round vault-door shield; the Lost Miner's chop
+		helmet="captain", tool="battle_axe", shield="vault", head_k=0.86, new_beard=True, new_body=True, outfit="captain",
+		rib_k=(1.15, 1.1, 1.13), diagonal_chop=True, looks={"": {}}),
 	# The Hall of the Shieldbearers' boss (F977 step 2, F1183): Sergeant Halfhelm, a big skeleton soldier. A dented iron
 	# soldier's helm with its right half broken away (his name), a nose guard and one cheek guard, a faded blue coat,
 	# a short bearded war axe, and a tall curved tower shield: dark oak, iron rim, iron boss, a faded blue painted band.
@@ -276,6 +280,25 @@ _mats = {}
 SHALLOW = ("cap", "smith")  # caps sit low on the skull (helmets higher)
 
 
+def verdigris(out):
+	"""F1362 (Dec 13, owner: "more damage and age, green-stained brass"): soft green-blue patches of verdigris over
+	old brass, thickest in the dark pits of the picture. The patch pattern wraps round, so the tiles join."""
+	h, w = out.shape[:2]
+	g = np.random.default_rng(1362).random((9, 9)).astype(np.float32)
+	g[8, :], g[:, 8] = g[0, :], g[:, 0]
+	ys, xs = np.linspace(0, 8, h, endpoint=False), np.linspace(0, 8, w, endpoint=False)
+	y0, x0 = ys.astype(int), xs.astype(int)
+	fy, fx = (ys - y0)[:, None], (xs - x0)[None, :]
+	fy, fx = fy * fy * (3 - 2 * fy), fx * fx * (3 - 2 * fx)
+	n = (g[y0][:, x0] * (1 - fy) * (1 - fx) + g[y0 + 1][:, x0] * fy * (1 - fx) + g[y0][:, x0 + 1] * (1 - fy) * fx
+		+ g[y0 + 1][:, x0 + 1] * fy * fx)
+	lum = out[..., :3].mean(-1)
+	dark = 1 - lum / max(1e-4, float(lum.max()))
+	m = np.clip((n * 0.9 + dark * 0.45 - 0.92) * 2.5, 0, 0.6)[..., None]  # (first try: camouflage, far too much)
+	green = np.array((0.15, 0.30, 0.24), dtype=np.float32) * (0.75 + 0.5 * lum / max(1e-4, float(lum.mean())))[..., None]
+	out[..., :3] = out[..., :3] * (1 - m) + green * m
+
+
 def paint_mat(kind, glow=None):
 	"""Our hand-painted kit picture, tinted for this creature (a copy made here with numpy)."""
 	key = (kind, glow)
@@ -298,6 +321,8 @@ def paint_mat(kind, glow=None):
 	out[..., 3] = 1.0
 	if kind.startswith("bone"):
 		bone_marks(out, kind)
+	if kind == "brass_verd":
+		verdigris(out)
 	img = bpy.data.images.new(f"miner_{kind}", w, h)
 	img.pixels[:] = out.ravel()
 	img.filepath_raw = str(OUT / "_tex" / f"miner_{kind}.png")
@@ -1140,6 +1165,8 @@ def tool(kind):
 				o.scale = (0.02, 0.024, 0.011)
 				o.data.materials.append(goo)
 				bpy.ops.object.shade_smooth()
+	elif kind == "battle_axe":  # F1362: the Vault Captain's one-handed battle axe, hand-forged by skeleton_gear.py
+		skeleton_gear.battle_axe(wood, paint_mat("leather_vault"), paint_mat("brass_dark"))
 	elif kind == "felling_axe":  # the Prop Warden's: a long timberman's handle, a double-bit iron head (two blades)
 		L, r = 1.3, 0.05
 		kit.cylinder(r, L, (0, L / 2 - 0.2, 0), wood, rot=(90, 0, 0), verts=7, bevel=0.006)
@@ -1386,6 +1413,14 @@ def shield(kind):
 	"""The Prop Warden's plank shield, in the left forearm's own space: x = across, y = along the arm (to the hand),
 	z = out from the arm (the strap at 0). Four rotten planks with broken tops,
 	two battens and a brace nailed across the front, an iron band on the bottom, moss in the joints."""
+	if kind == "vault":  # F1362 (Dec 13, owner: "the shield looks like a vault door"): skeleton_body.vault_shield
+		import skeleton_body
+		before = set(bpy.data.objects)
+		skeleton_body.vault_shield(sys.modules[__name__])
+		o = group(new_objs(before), "shield")
+		o.data.transform(o.matrix_world)
+		o.matrix_world = Matrix.Identity(4)
+		return o
 	if kind == "brass":
 		return brass_shield()
 	if kind == "tower":

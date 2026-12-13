@@ -127,6 +127,9 @@ def _ring(c, T, up, a, b, n, ex=2.0, grooves=0, gdepth=0.0, jit=0.0, rng=None):
 	squarer), with `grooves` shallow grooves round it, each point nudged up to jit (hand-made wobble)."""
 	T = np.asarray(T, float) / np.linalg.norm(T)
 	N = np.asarray(up, float) - np.dot(up, T) * T
+	if np.linalg.norm(N) < 1e-6:  # `up` runs along the part: any square-on direction will do
+		alt = np.array((1.0, 0, 0)) if abs(T[0]) < 0.9 else np.array((0, 1.0, 0))
+		N = alt - np.dot(alt, T) * T
 	N /= np.linalg.norm(N)
 	B = np.cross(T, N)
 	pts = []
@@ -322,6 +325,97 @@ def pick(kind, wood, leather):
 			for y in (hy - 0.27, hy - 0.17):
 				parts.append(lathe("rivet", [(-0.003, 0.007), (0.002, 0.0065), (0.005, 0.004), (0.006, MIN_T)],
 					(pts[0][0] + sd * 0.002, y, 0), (sd, 0, 0), [worn], n=8, up=(0, 1, 0)))
+	return parts
+
+
+# ---------------------------------------------------------------- the Vault Captain's battle axe
+
+def battle_axe(wood, leather, brass):
+	"""F1362 (Dec 13, owner: "new axe + new shield"): the Vault Captain's one-handed battle axe. A short oak haft, a
+	leather grip bound with brass wire, an iron knob on the butt; a forged eye with straps down the haft; a bearded
+	blade on one side (head along +Z, like the picks), its crescent edge worn bright and nicked; a short spike behind.
+	No glow anywhere. Returns the parts."""
+	iron, worn = iron_mats()
+	L, r = 0.98, 0.034
+	hy = L - 0.2
+	y0, y1 = -0.2, hy + 0.062
+	parts = []
+
+	def cx(y):  # the haft's slight bend
+		return 0.008 * math.sin(math.pi * (y - y0) / (y1 - y0))
+
+	def rad(y):
+		return r * (0.92 + 0.14 * ((y - y0) / (y1 - y0)) ** 1.5)
+	ys = np.linspace(y0, y1, 20)
+	rings, s = sweep([(cx(y), y, 0.0) for y in ys], [(rad(y), rad(y) * 0.86) for y in ys], (0, 0, 1), n=10, ex=2.4, jit=0.0012, seed=31)
+	parts.append(solid("haft", rings, [wood], [v / 0.5 for v in s], 2 * math.pi * r / 0.5))
+	# the grip: a leather sleeve 4 mm proud of the oak, three rings of brass wire round it
+	g0, g1 = y0 + 0.05, y0 + 0.31
+	rr = rad(g0)
+	parts.append(lathe("grip", [(-0.004, rr * 0.9), (0.006, rr * 1.13), (g1 - g0 - 0.006, rr * 1.15), (g1 - g0 + 0.004, rr * 0.9)],
+		(cx(g0), g0, 0), (0, 1, 0), [leather], n=10, ex=2.4, jit=0.0012, seed=32, tile=0.3))
+	for y in (g0 + 0.03, g0 + 0.13, g0 + 0.23):
+		parts.append(lathe("gripwire", [(-0.005, rr * 1.08), (-0.003, rr * 1.24), (0.003, rr * 1.24), (0.005, rr * 1.08)],
+			(cx(y), y, 0), (0, 1, 0), [brass], n=10, ex=2.2, jit=0.0008, seed=int(y * 100)))
+	# the butt: a heavy iron knob
+	parts.append(lathe("pommel", [(-0.014, r * 0.85), (0.0, r * 1.38), (0.024, r * 1.42), (0.044, r * 0.95), (0.056, MIN_T)],
+		(0.0, y0 + 0.012, 0), (0, -1, 0), [iron, worn], n=10, ex=2.6, jit=0.001, seed=34, fmat=lambda i, k: 1 if i >= 2 else 0))
+	# the eye: a forged collar round the haft, lipped top and bottom, longer along the head than across it
+	eh, er = 0.062, r * 1.62
+	parts.append(lathe("eye", [(-eh, er * 0.88), (-eh * 0.8, er * 1.06), (-eh * 0.4, er * 0.97), (eh * 0.4, er * 0.97),
+		(eh * 0.8, er * 1.06), (eh, er * 0.88)], (cx(hy), hy, 0), (0, 1, 0), [iron], n=12, ex=3.0, jit=0.0012, seed=35))
+	parts[-1].scale = (1.0, 1.0, 1.25)
+	parts.append(lathe("topcap", [(-0.018, rad(y1) * 1.12), (0.0, rad(y1) * 1.18), (0.018, rad(y1) * 0.8), (0.034, MIN_T)],
+		(cx(y1), y1 - 0.004, 0), (0, 1, 0), [iron], n=8, ex=2.6, jit=0.0008, seed=36))
+	# iron straps down the haft's two sides under the eye, two rivets each
+	for sd in (-1, 1):
+		pts = [(cx(y) + sd * rad(y) * 0.93, y, 0) for y in np.linspace(hy - 0.24, hy - eh * 0.5, 8)]
+		rings, s = sweep(pts, [(0.004 + 0.002 * (i == 0), 0.015 - 0.005 * (i == 0)) for i in range(8)], (0, 0, 1), n=8, ex=3.5, jit=0.0006)
+		parts.append(solid("langet", rings, [iron], [v / 0.2 for v in s], 0.2))
+		for y in (hy - 0.21, hy - 0.13):
+			parts.append(lathe("rivet", [(-0.003, 0.0065), (0.002, 0.006), (0.0045, 0.0038), (0.0055, MIN_T)],
+				(pts[0][0] + sd * 0.002, y, 0), (sd, 0, 0), [brass], n=8, up=(0, 1, 0)))
+	# the blade (+Z): thick at the eye, flaring tall and thin, its lower horn (the beard) hanging down; the edge bowed
+	# out in a crescent, worn bright, with a few nicks
+	BL = 0.27
+	zs = np.linspace(0.0, BL, 15)
+	P, R, T = [], [], []
+	for z in zs:
+		t = z / BL
+		P.append((0.0, hy + 0.008 + 0.012 * t - 0.05 * t ** 2, z))
+		a = 0.03 * (1 - t) ** 0.9 + MIN_T * 1.4
+		b = 0.05 + 0.125 * t ** 1.6
+		if t < 0.12:
+			a, b = a * 1.15, b * 1.05
+		R.append((a, b))
+		T.append(t)
+	rings, s = sweep(P, R, (0, 1, 0), n=12, ex=3.0, jit=0.0015, seed=37)
+	rng = random.Random(1362)
+	for i, t in enumerate(T):
+		if t > 0.5:
+			for k in range(len(rings[i])):
+				yr = (rings[i][k][1] - P[i][1]) / R[i][1]
+				rings[i][k] = rings[i][k] + np.array((0, 0, 0.055 * ((t - 0.5) / 0.5) ** 1.5 * (1 - min(1.0, yr * yr))))
+	for k in range(len(rings[-1])):  # nicks in the edge
+		if rng.random() < 0.3:
+			for i in (-1, -2):
+				rings[i][k] = rings[i][k] - np.array((0, 0, rng.uniform(0.004, 0.008)))
+	parts.append(solid("blade", rings, [iron, worn], [v / 0.2 for v in s], 0.3,
+		fmat=lambda i, k: 1 if T[min(i + 1, len(T) - 1)] > 0.84 else 0))
+	# two brass rivets through the blade near the eye (one dome each face)
+	for sd in (-1, 1):
+		i = 3
+		parts.append(lathe("bladerivet", [(-0.003, 0.009), (0.002, 0.0085), (0.006, 0.005), (0.0075, MIN_T)],
+			(sd * (R[i][0] * 0.97), P[i][1], zs[i]), (sd, 0, 0), [brass], n=8, up=(0, 1, 0)))
+	# the back spike (-Z): short, four-sided, curving a little down
+	zs = np.linspace(0.0, -0.13, 9)
+	P, R = [], []
+	for z in zs:
+		t = -z / 0.13
+		P.append((0.0, hy + 0.01 - 0.03 * t ** 2, z))
+		R.append((0.026 * (1 - t) ** 0.8 + MIN_T, 0.034 * (1 - t) ** 0.8 + MIN_T))
+	rings, s = sweep(P, R, (0, 1, 0), n=8, ex=2.6, jit=0.0012, seed=38)
+	parts.append(solid("spike", rings, [iron, worn], [v / 0.2 for v in s], 0.3, fmat=lambda i, k: 1 if i >= 6 else 0))
 	return parts
 
 
