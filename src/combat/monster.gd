@@ -1435,6 +1435,32 @@ func rise_near() -> float:
 	return float(tough.get("rise_near", data.get("rise_near", 4.0)))
 
 
+const GHOST_SPACE := 1.1  ## m: ghosts closer than this drift apart (F1379)
+const GHOST_DRIFT := 1.4  ## m/s: how fast two ghosts right on top of each other drift apart
+
+
+## F1379 (owner, Dec 13, Brass Vault: "ghosts sometimes end up inside each other"): ghosts float through each other
+## (F1348: so two never jam a doorway), but each one keeps a little room of its own: one inside another drifts out,
+## gently, the closer the harder. A soft push, not a wall, so two can still pass in a doorway. The push (0..1+).
+func _ghost_space() -> Vector3:
+	if _mgr == null:
+		return Vector3.ZERO
+	var push := Vector3.ZERO
+	for o in _mgr.monsters.values():
+		if o == self or not is_instance_valid(o) or not o.is_alive() or not o.data.get("ghost", false):
+			continue
+		var away: Vector3 = global_position - o.global_position
+		away.y = 0.0
+		var d := away.length()
+		if d >= GHOST_SPACE or absf(global_position.y - o.global_position.y) > 1.5:
+			continue
+		if d < 0.05:
+			away = Vector3.RIGHT.rotated(Vector3.UP, float(uid) * 2.4)   # right on top of each other: each picks its own way
+			d = 0.05
+		push += away.normalized() * (1.0 - d / GHOST_SPACE)
+	return push.limit_length(1.0)
+
+
 ## A ghost (mist) floats over a deadly pit of its dungeon instead of falling in (F1086, owner Dec 2: "ghosts should
 ## fly over the pit"): over one, it doesn't sink below the floor it came from.
 func _over_pit() -> bool:
@@ -1514,6 +1540,10 @@ func _move(delta: float, dir: Vector3, speed: float) -> void:
 		var turned := _turn_toward(dir, delta)
 		dir = turned[0]
 		speed *= turned[1]
+	if data.get("ghost", false):
+		var drift := dir * speed + _ghost_space() * GHOST_DRIFT   # (its own speed: a ghost standing still has speed 0)
+		speed = drift.length()
+		dir = drift / speed if speed > 0.001 else Vector3.ZERO
 	var blocked := false
 	if dir.length() > 0.1 and not data.get("flies", false) and is_on_floor() and _drop_ahead(dir):
 		blocked = true  # a pit it couldn't climb out of: stop at the edge and find another way (F125)

@@ -19570,9 +19570,9 @@
 "kind":"hald_shade",
 "model":"creatures/ghost_a.glb",
 "pos":[
-41.75,
+41.0,
 -7.75,
-42.25
+45.25
 ],
 "yaw":0.0,
 "scale":1.0,
@@ -19582,9 +19582,9 @@
 "kind":"hald_shade",
 "model":"creatures/ghost_a.glb",
 "pos":[
-47.25,
+50.25,
 -7.75,
-42.0
+44.0
 ],
 "yaw":0.0,
 "scale":1.0,

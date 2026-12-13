@@ -574,3 +574,35 @@ func test_ghosts_have_less_health() -> void:
 ## gave up; now it finds the doorways and the stair down like a ghost does, and reaches you there.
 func test_a_skeleton_follows_you_into_the_guard_shrine() -> void:
 	await _follows("lost_miner", Vector3(38.2, 0.0, 23.4), "weighing_hall", Vector3(36.0, DungeonMap.MINT + 0.3, 6.0))
+
+
+## F1379 (owner, Dec 13: "ghosts sometimes end up inside each other"): ghosts still float through each other (F1348),
+## but two in the same spot drift apart on their own, and ones that are already apart feel no push.
+func test_ghosts_drift_out_of_each_other() -> void:
+	var r := _rig()
+	var d: Dictionary = r.d
+	var mgr: MonsterManager = r.auth.monsters
+	await tree.physics_frame
+	await tree.physics_frame
+	var g := []
+	for k in 2:   # (two of the same kind in one test world trip a material warning when it's freed: a shade of each)
+		var uid: int = mgr._next_uid
+		mgr._ev_spawn(uid, ["ghost_a", "ghost_b"][k], DungeonMap.to_world(d, Vector3(58.0 + 0.1 * k, DungeonMap.MINT + 0.3, 19.0)), false, 0, "")
+		var m: Monster = mgr.get_monster(uid)
+		m.dungeon = d
+		m.dungeon_room = "workers_hall"
+		m._mgr = mgr
+		g.append(m)
+	var a: Vector3 = g[0]._ghost_space()
+	var b: Vector3 = g[1]._ghost_space()
+	check(a.length() > 0.3 and b.length() > 0.3, "both feel a push (%.2f, %.2f)" % [a.length(), b.length()])
+	check(a.x < 0.0 and b.x > 0.0, "each away from the other")
+	for _i in 120:   # 2 s of standing still (speed 0): only the push moves them
+		for m in g:
+			m._move(1.0 / 60.0, Vector3.ZERO, 0.0)
+		await tree.physics_frame
+	var gap: float = Vector2(g[0].global_position.x - g[1].global_position.x, g[0].global_position.z - g[1].global_position.z).length()
+	check(gap > 0.8, "after 2 s they stand apart (%.2f m)" % gap)
+	g[1].global_position = g[0].global_position + Vector3(1.5, 0, 0)
+	check(g[0]._ghost_space() == Vector3.ZERO, "1.5 m apart: no push")
+	r.root.free()
