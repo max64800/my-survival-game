@@ -26053,3 +26053,63 @@ wait for the camera + aim chat, because both change the player's code.
 - eyes: bring back the old in-game eyes with dark splats;
 - learn from the Golem, Chain Warden and Moth builds;
 - attack: a bigger swing, diagonal from top-left to top-right at the head.
+
+
+## Dec 13: Brass Vault fixes: press sound, more presses, enemies away from doorways, poison spike tips, ghosts keep apart (F1379, F1381, F1382, F1383, F1386)
+
+**What we did**
+- **F1381, silent coin presses.** The presses still asked for the "thud" sound, but "thud" was removed in F1329. When a sound is missing the game just plays nothing, so nobody noticed. New `crusher_slam` sound, layered from CC0 stone and metal recordings we already had (tools/art/make_crusher_slam.py). Logged in CREDITS.md.
+- **F1382, more presses.** The Workers' Hall went from 3 presses to 7: two by the doorways, the rest in the middle. Each new one got a grooved floor. The minting block moved out of their way. Brass Vault's plan file was hand-edited before, so I changed it in place (no rebuild) and copied the same numbers into make_brassgate.py.
+- **F1383, enemies by the doorway.** New tool tools/dungeons/enemy_spots.py. It finds every enemy standing closer than 3 m to a doorway, then looks for a better spot across the room or in a corner. The new spot must stay clear of walls, props, traps, presses and the other enemies. It ran over all 12 dungeons: Hald 9 → 0, Barrows 6 → 0, Orrin 6 → 0, Emberdeep 4 → 0, Brass Vault 4 → 0, and the rest went to 0 too. New test `test_enemies_stand_away_from_doorways` checks every dungeon, so a new dungeon can't bring the problem back.
+- **F1386, poison spikes.** The last 12 cm of each spike tip is now a separate green poison cone (the same green as the spear walls). Done in the three Blender build scripts, and the 4 spike models were rebuilt.
+- **F1379, ghosts inside each other.** Ghosts pass through other monsters on purpose (F1348, so they don't block doorways), which meant two ghosts could end up in the same spot. Now each ghost has 1.1 m of "personal space". If another ghost is closer than that, it slowly floats away. New test `test_ghosts_drift_out_of_each_other`.
+
+**Mistakes and hurdles**
+- **I ran enemy_spots `--fix` twice,** and the second run also rewrote the Mossprop file into a different layout (same data, but every line changed). Fix: put the files back from git and my backup, made the tool keep each file's own layout, then ran it once on clean files.
+- **The first ghost push did nothing.** I only changed the ghost's direction, but a ghost standing still is moving at speed 0, so 0 × any direction = still 0. Fix: the push gets its own small drift speed.
+- **The ghost test printed "material is null".** Small test runs showed this happens whenever two ghosts of the *same kind* are made in one test world and then removed. That's in the existing ghost spawn code, not this change. The test uses two different ghost kinds. I didn't fix it; it's the ghost chat's code.
+- **Another chat committed one of my lines.** The Captain chat's commit took my "seven presses" test line along with its own work. No harm done, it was the right line, but it shows why each chat should add only its own files.
+- **`git pull --rebase` refused** because other chats had unsaved changes in the folder. I didn't stash (rule). There was nothing new on the server, so a plain push worked.
+- Tests from other chats were failing during my run (ruin wall models without a build script). Not mine; left alone.
+- **My doorway tool broke an older owner rule.** In Hald's tomb it moved the two Tomb Shades away from the Bronze door, but that put them only 6.6 m from the tomb door. Since Nov 25 they must wait more than 8 m inside, so you can walk in before the fight starts. `test_hald` caught it. Fix: picked two new spots that obey both rules (9.7 m and 10.1 m from the tomb door, 4 m from the Bronze door).
+- The full test run had other chats' failures in it (Pell dart plate, Hammerfall gear boss, camera, ruins, a "material is null" error in non-ghost tests). To prove the Pell and Hammerfall ones weren't caused by my enemy moves, I put the old plans back for a moment and re-ran those tests: they failed the same way. Then I restored my plans.
+
+
+## Dec 13 (PC): F1362 round 4, the Lost Miner rebuilt and put in the game
+
+**What we did.** Worked through every item on the owner's round-3 list for the bone-by-bone Lost Miner
+(`tools/asset_forge/builds/skeleton_body.py`, `kaykit_miners.py`):
+- Darker bone and cloth, less blue.
+- The old in-game eyes are back: small black holes with dark paint splats round them. The helmet was raised so you can see them.
+- The helmet got dents, six raised seams with rivets, a bent brim with a rolled lip, and a real lamp.
+- Chunkier arms, held 16° closer to the body. New bony hands with claws.
+- A glowing lantern in his LEFT hand.
+- Flat, tidy arm wraps (the loose rope tails are gone).
+- A torn cloak and skirt with real holes. Boots with holes, with a toe bone poking out of one.
+- A fat new beard braid (the old one was a thin zigzag).
+- A new attack swing: the pick goes up over his left shoulder, comes down at the player's head, and finishes high on his right.
+
+Review page updated, model checks clean, `test_skeleton_miners` passes, all 3 looks installed in the game.
+
+**Mistakes and hurdles (and fixes):**
+1. **A name clash crashed the face paint.** Inside `crack_skull` a new helper number was called `mid`. That name was already used for a colour,
+   so it overwrote the colour and the program crashed. Fix: renamed it `bend`.
+2. **A giant dark slab across his shoulders.** The cloak and skirt are pushed outward so they don't poke into the body. But the
+   "body" they checked against also included the new lantern. In the T-pose the lantern hangs far out to the side, so the cloak stretched out to cover it.
+   Fix: leave the lantern and the claws out of that check.
+3. **The lamp glass was hidden.** The brass ring round the helmet lamp was made with a tool that puts a lid on both ends,
+   so the lid covered the glass. Fix: build the ring as a closed tube (like a doughnut), with bigger glass.
+4. **Blender's own arm-pointing tool (IK) slid the shoulder 30 cm.** The pack's arm bones aren't joined end to end, so Blender's tool moved
+   the shoulder itself instead of only turning the arm. Baking it in other ways gave the same wrong result. Fix: wrote our own small
+   solver. It turns the upper arm and forearm a little at a time until the hand reaches the spot, then swings the elbow down and out.
+   The hand now follows the planned swing exactly.
+5. **The eyes looked like black goggles.** The eye holes were so deep that the dark splat paint (which is painted from the side,
+   like a sticker) smeared down the hole walls as black bars. The helmet brim also hid them. Fix: shallower, smaller holes, smaller splats,
+   and the helmet moved up.
+6. **Shimmer on the helmet** (two surfaces in the same place flicker in the game). Moving the helmet up put the iron band level with the brim,
+   and the raised seams ran under the band. Fix: band lifted 1.2 cm above the brim and pushed out a bit, seams start above it. The model check found these;
+   it took 3 tries to find the exact two parts (a small probe script that lists the faces near the spot helped).
+7. **Thought the body spun round in the swing**: in the picture strip his back showed. A measurement showed the body only turns about 20°.
+   He leans forward hard (the pack's chop already does), so from that camera you saw the top of the helmet. No change needed.
+
+**Left:** the owner's verdict on round 4, then the Foreman, the Tunnel Rat and the Vault Captain on the new body.
