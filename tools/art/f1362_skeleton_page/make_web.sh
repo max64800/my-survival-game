@@ -8,7 +8,7 @@ G=../../..
 WHO=${1:-tunnel_rat}
 OLD=${2:-76a010b6}
 rm -f web/new_*.txt web/old_*.txt
-for f in "$G"/journey/3d/f1362_skeleton/${WHO}_*.glb; do
+for f in "$G"/journey/3d/f1362_skeleton/${WHO}*.glb; do
   k=$(basename "$f" .glb)
   base64 -w0 "$f" > "web/new_$k.txt"
   git show "$OLD:assets/models/creatures/$k.glb" | base64 -w0 > "web/old_$k.txt"

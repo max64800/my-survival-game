@@ -614,7 +614,12 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 	# clawed left hand, and his own gear: a floppy cap with a dead candle, a short ragged cape, a rag skirt on a rope
 	# belt with a sack, bare bony feet in rag wraps. Everything without `rat` is the Lost Miner, unchanged.
 	rat = cfg.get("outfit") == "rat"
-	BT = 1.5 if rat else 1.8
+	# F1362, the Foreman ("foreman" outfit): the Lost Miner's bones made for a big boss: thicker, a broader rib cage
+	# (his chest bone is scaled wider in kaykit_miners), no lantern (both hands on the pick), leather bracers, a wide
+	# belt with a key ring and a chain, iron shoulder plates, a horned and crested helmet, three braids with brass rings.
+	boss = cfg.get("outfit") == "foreman"
+	BT = 1.5 if rat else 2.0 if boss else 1.8
+	WX, WU, WF = cfg.get("rib_k", (1.0, 1.0, 1.0))  # the rib cage: wider, taller, deeper
 	for k, v in PAINTS.items():
 		K.PAINT.setdefault(k, v)
 		K.TILE.setdefault(k, TILES[k])
@@ -667,7 +672,7 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 	# ---- the spine: lower back on the spine bone, the back on the chest, the neck blending from chest to head
 	add(knobby("lumbar", [sp.P(0, -0.04, -0.055), sp.P(0, 0.2, -0.055), sp.P(0, np.linalg.norm(sp.t - sp.h) + 0.02, -0.06)],
 		0.021 * BT, bone, bumps=5, depth=0.3, seed=1), "spine")
-	col_lo, col_hi = -0.12, 0.22
+	col_lo, col_hi = -0.12, 0.22 * WU
 	add(knobby("thoracic", [ch.P(0, col_lo, -0.07), ch.P(0, col_hi, -0.07)], 0.017 * BT, bone, bumps=9, depth=0.32, seed=2), "chest")
 	for k in range(9):  # the spikes down the back
 		u = col_lo + (col_hi - col_lo) * (k + 0.5) / 9
@@ -677,12 +682,12 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 	SK = 1.34 if rat else 1.25
 	rib_front = ch.P(0, 0.035, 0.012 + 0.097)[1]
 	C = _v((0, rib_front + 0.107, 1.395 + 0.122 * (SK - 1)))
-	if rat:  # (his hunch moves the head bone: the skull sits on it the way the Lost Miner's does on his)
+	if rat or boss:  # (his hunch moves the head bone: the skull sits on it the way the Lost Miner's does on his)
 		C = hd.h + _v((0, RAT_SKULL[0], RAT_SKULL[1] + 0.122 * (SK - 1)))
 	print("BODY skull middle", [round(float(x), 3) for x in C], "head bone", [round(float(x), 3) for x in hd.h], "rib front", round(float(rib_front), 3))
 	skull = Skull(C, 0.104 * SK, 0.122 * SK, 0.122 * SK)
 	neck_top = C + _v((0, 0.035, -0.075))
-	neck_lo = ch.P(0, 0.2, -0.065)
+	neck_lo = ch.P(0, 0.2 * WU, -0.065)
 	add(knobby("neck", [neck_lo, (neck_lo + neck_top) / 2 + _v((0, 0.01, 0)), neck_top], 0.016 * BT, bone, bumps=5, depth=0.35, seed=3),
 		lambda p: {"head": smooth((p[2] - (neck_lo[2] + 0.02)) / max(neck_top[2] - neck_lo[2] - 0.03, 0.01)),
 			"chest": 1 - smooth((p[2] - (neck_lo[2] + 0.02)) / max(neck_top[2] - neck_lo[2] - 0.03, 0.01))})
@@ -693,6 +698,7 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 		(-0.045, 0.147, 0.098, 2.45), (-0.085, 0.137, 0.092, 2.05)]
 	stern = []
 	for ri, (u0, W, D, ph1) in enumerate(RIBS):
+		u0, W, D = u0 * WU + 0.115 * (WU - 1) * 0.5, W * WX, D * WF
 		ph0 = 0.22
 		for sx in (-1, 1):
 			P, R = [], []
@@ -729,8 +735,8 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 			[(0.013, 0.013), (0.0135, 0.0115), (0.013, 0.012), (0.017, 0.015)], ch.U, bone, n=8, seed=20 + sx), "chest")
 		P, R = [], []
 		for s in np.linspace(0, 1, 9):
-			x = 0.065 + 0.125 * s
-			W, D = 0.142, 0.097
+			x = (0.065 + 0.125 * s) * WX
+			W, D = 0.142 * WX, 0.097 * WF
 			fb = f0 - D * math.sqrt(max(0.0, 1 - (min(x, W * 0.97) / W) ** 2)) - 0.009
 			P.append(ch.P(sx * x, 0.09 - 0.03 * s + 0.035 * s * s, fb))
 			R.append((0.008, (0.055 * (1 - s) ** 0.8 + 0.016 * s) * (0.6 + 0.4 * math.sin(math.pi * min(1, s * 1.6 + 0.15)))))
@@ -772,6 +778,21 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 			add(o, "hand." + side)
 		if rat and side == "l":
 			continue  # (his left hand is empty, the claws open; only the shovel arm is wrapped)
+		if boss:  # a leather bracer on each forearm: a stiff cuff, an iron band at each end, rivets down its outside
+			h, t = _v(la.head_local), _v(la.tail_local)
+			L = np.linalg.norm(t - h)
+			d = _n(t - h)
+			br = 0.034 * BT
+			add(G.lathe("bracer", [(L * 0.24, br * 0.9), (L * 0.27, br * 1.06), (L * 0.5, br * 1.0), (L * 0.76, br * 0.9), (L * 0.8, br * 0.78)],
+				h, tuple(d), [strap], n=12, ex=2.3, up=(0, 0, 1), tile=0.35, jit=0.0012, seed=44 + sx), "lowerarm." + side)
+			for f_, k_ in ((0.31, 1.045), (0.7, 0.93)):
+				add(G.lathe("bracer_band", [(-0.012, br * k_ - 0.004), (-0.009, br * k_ + 0.0065), (0.009, br * k_ + 0.0065), (0.012, br * k_ - 0.004)],
+					h + d * L * f_, tuple(d), [iron], n=12, ex=2.3, up=(0, 0, 1), tile=0.2, jit=0.0008, seed=47 + sx), "lowerarm." + side)
+			out_ = _n(np.cross(d, np.cross(_v((sx, 0, 0)), d)))
+			for f_ in (0.4, 0.5, 0.6):
+				rr_ = br * (1.03 - 0.25 * (f_ - 0.4))
+				add(dome("bracer_rivet", h + d * L * f_ + out_ * (rr_ + 0.002), tuple(out_), [(-0.004, 0.007), (0.002, 0.0065), (0.005, 0.004), (0.0062, MIN_T)], worn, n=8), "lowerarm." + side)
+			continue
 		if side == "l":
 			for o in lantern(arm, side, iron, brass, lamp_glass, wood):
 				add(o, "hand." + side)
@@ -957,7 +978,7 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 			add(dome("rivet", c, (math.sin(a), -0.3, math.cos(a)), [(-0.003, 0.0065), (0.002, 0.006), (0.0045, 0.0035), (0.0055, MIN_T)], worn, n=8), "toes." + side)
 
 	# ---- clothes: the skirt and belt, the strap across the ribs, then the cloak over everything
-	body_now = [o for o, _ in parts if not o.name.startswith(("humerus", "forearm", "carpals", "finger", "thumb", "metacarpal", "wrap", "claw", "lantern"))]
+	body_now = [o for o, _ in parts if not o.name.startswith(("humerus", "forearm", "carpals", "finger", "thumb", "metacarpal", "wrap", "claw", "lantern", "bracer", "shoulderplate", "plate"))]
 	bvh = bvh_of(body_now)
 	ul_l, ul_r = (_v(arm.data.bones["upperleg." + s].head_local) for s in "lr")
 	k_l = _v(arm.data.bones["lowerleg.l"].head_local)
@@ -1010,14 +1031,17 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 	if rat:
 		rat_belt(add, belt, Pts, Out, NI, twine, ragm)
 	else:
-		add(path_tube("belt", belt, [(0.006, 0.019)] * NI, (0, 0, 1), strap, n=6, ex=3.0, closed=True, tile=0.35), "hips")
+		add(path_tube("belt", belt, [(0.007, 0.027) if boss else (0.006, 0.019)] * NI, (0, 0, 1), strap, n=6, ex=3.0, closed=True, tile=0.35), "hips")
+	if boss:
+		boss_belt(add, belt, Out[0], NI, iron, worn, brass)
 	for i in ([] if rat else range(2, NI - 1, 3)):  # rivets along the belt (round 2)
 		if abs(i - NI * 0.88) < 2:
 			continue  # (the pouch hangs there)
 		add(dome("beltrivet", belt[i] + Out[0][i] * 0.004, Out[0][i], [(-0.003, 0.0055), (0.002, 0.005), (0.0045, 0.003), (0.0055, MIN_T)], worn, n=8), "hips")
 	bf = belt[0] + _v((0, -0.012, 0))
 	if not rat:
-		add(path_tube("beltbuckle", [bf + _v((-0.022, 0, 0)), bf + _v((0.022, 0, 0))], [(0.022, 0.006), (0.022, 0.006)], (0, -1, 0), iron, n=8, ex=4.0), "hips")
+		bk_ = 1.45 if boss else 1.0  # (the Foreman's: a big brass plate)
+		add(path_tube("beltbuckle", [bf + _v((-0.022 * bk_, 0, 0)), bf + _v((0.022 * bk_, 0, 0))], [(0.022 * bk_, 0.006), (0.022 * bk_, 0.006)], (0, -1, 0), brass if boss else iron, n=8, ex=4.0), "hips")
 		add(path_tube("beltpin", [bf + _v((0, -0.004, 0.016)), bf + _v((0, -0.009, 0.0)), bf + _v((0, -0.007, -0.016))],
 			[(0.003, 0.003)] * 3, (0, -1, 0), worn, n=6), "hips")
 		pi_ = int(NI * 0.88)  # front-left
@@ -1036,7 +1060,7 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 		SP = []
 		for k in range(48):
 			ps = 2 * math.pi * k / 48
-			p = c0 + a1 * 0.21 * math.cos(ps) + ch.F * 0.116 * math.sin(ps)
+			p = c0 + a1 * 0.21 * WX * math.cos(ps) + ch.F * 0.116 * WF * math.sin(ps)
 			u = np.dot(p - ch.h, ch.U)
 			p = push_out(p, ch.h + ch.U * u + ch.F * f0, bvh, 0.012)
 			SP.append(p)
@@ -1056,10 +1080,10 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 		add(path_tube("strapbuckle", ring, [(0.004, 0.004)] * len(ring), bo, iron, n=6, closed=True), "chest")
 
 	# the cloak: round the neck, over the shoulders, down the back to the hips, open in front, patched and ragged
-	cl_bvh = bvh_of([o for o, _ in parts if not o.name.startswith(("humerus", "forearm", "carpals", "finger", "thumb", "metacarpal", "wrap", "claw", "lantern"))])
+	cl_bvh = bvh_of([o for o, _ in parts if not o.name.startswith(("humerus", "forearm", "carpals", "finger", "thumb", "metacarpal", "wrap", "claw", "lantern", "bracer", "shoulderplate", "plate"))])  # (Foreman: his bracers pulled the cloak out to his wrists)
 	NJ, NI = 12, 25
 	thmax = math.radians(104)
-	spine_pts = [ch.P(0, 0.2, -0.0), ch.P(0, 0.0, -0.0), sp.P(0, 0.1, 0.0), hp.P(0, 0.1, 0.0)]
+	spine_pts = [ch.P(0, 0.2 * WU, -0.0), ch.P(0, 0.0, -0.0), sp.P(0, 0.1, 0.0), hp.P(0, 0.1, 0.0)]
 
 	def axis_at(z):
 		zs = [p[2] for p in spine_pts]
@@ -1081,10 +1105,10 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 			if j < NS:
 				q = j / (NS - 1)
 				cr = (0.085, 0.078)  # collar (x, f) half-sizes round the neck
-				sr = (0.305, 0.14)  # over the shoulders
+				sr = (0.305 * WX, 0.14 * WF)  # over the shoulders
 				x = math.sin(th) * (cr[0] + (sr[0] - cr[0]) * q)
 				f = 0.0 - math.cos(th) * (cr[1] + (sr[1] - cr[1]) * q) + 0.01 * q
-				u = 0.235 - 0.085 * q - 0.035 * q * abs(math.sin(th))
+				u = 0.235 * WU - 0.085 * q - 0.035 * q * abs(math.sin(th))
 				p = ch.P(x, u, f)
 			else:
 				base = Pts[NS - 1][i]
@@ -1131,6 +1155,9 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 			add(path_tube("stitch", [a - po_[j][k] * 0.004 + _v((0, 0, 0.006)), a + po_[j][k] * 0.002, a - po_[j][k] * 0.004 + _v((0, 0, -0.006))],
 				[(0.0018, 0.0018)] * 3, po_[j][k], strap, n=5), "chest")
 
+	if boss:
+		for side, sx in (("l", 1), ("r", -1)):
+			shoulder_plate(add, _v(arm.data.bones["upperarm." + side].head_local), side, sx, rust, iron, worn, BT)
 	# ---- (round 5, owner: "much more damage on the bones, they look too perfect: chipped, broken, some blackened")
 	drng = random.Random(5362)
 	for o, _ in parts:
@@ -1167,7 +1194,7 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 	body.matrix_parent_inverse = arm.matrix_world.inverted()
 
 	# ---- the rusty helmet with its lamp (head)
-	hm = cap(skull, K.paint_mat("cap_wool"), K.paint_mat("cap_band"), K.paint_mat("candle_wax"), worn, sock) if rat else helmet(skull, cfg, rust, brass, iron, worn)
+	hm = cap(skull, K.paint_mat("cap_wool"), K.paint_mat("cap_band"), K.paint_mat("candle_wax"), worn, sock) if rat else helmet(skull, cfg, rust, brass, iron, worn, boss=boss, horn=bone_old)
 	K.skin_to(hm, arm, "head")
 	# ---- the beard (skeleton_gear's, F1343). Round 2 (owner: "his beard should be further up, near his nose"): the
 	# moustache starts right under the nose hole and covers the mouth, like the concept's
@@ -1180,10 +1207,109 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 	jl = jaw_lo.copy()
 	jl.z, jl.y = top - 0.14 * k, front - 0.06 * k
 	b = K.beard(jl, jaw_hi, min(chest_front, front + 0.03), cfg)
-	if not rat:  # (the Rat's beard: short and scruffy, no braid)
+	if boss:  # three braids, each bound with brass rings
+		braid(b, cfg, xs=(0.0, -cfg.get("braid_x", 0.075), cfg.get("braid_x", 0.075)), ring=brass)
+	elif not rat:  # (the Rat's beard: short and scruffy, no braid)
 		braid(b, cfg)
 	K.skin_to(b, arm, "head")
 	return body, hm, b
+
+def chain_links(name, pts, mat, major=0.017, wire=0.0042):
+	"""A chain along a path: oval links, each through the next and turned a quarter (like the crusher's chains)."""
+	pts = [_v(p) for p in pts]
+	seg = [float(np.linalg.norm(pts[i + 1] - pts[i])) for i in range(len(pts) - 1)]
+	total = sum(seg)
+	step = 2 * (major - wire) - 0.003
+	n = max(2, int(round(total / step)))
+
+	def at(dist):
+		for i, L in enumerate(seg):
+			if dist <= L or i == len(seg) - 1:
+				f = min(1.0, dist / max(L, 1e-6))
+				return pts[i] + (pts[i + 1] - pts[i]) * f, _n(pts[i + 1] - pts[i])
+			dist -= L
+	out = []
+	for k in range(n):
+		c, T = at(total * (k + 0.5) / n)
+		side = _n(np.cross(T, _v((0, 0, 1)))) if abs(T[2]) < 0.95 else _v((1, 0, 0))
+		upv = np.cross(side, T)
+		N = side if k % 2 else upv
+		ring = [c + T * major * math.cos(a) + N * major * 0.6 * math.sin(a) for a in np.linspace(0, 2 * math.pi, 10, endpoint=False)]
+		out.append(path_tube(name, ring, [(wire, wire)] * 10, tuple(np.cross(T, N)), mat, n=5, ex=2.0, tile=0.1, closed=True))
+	return out
+
+
+def boss_belt(add, belt, Out, NI, iron, worn, brass):
+	"""The Foreman's belt gear (F1362): a ring of three big keys at his hip, and a chain looped along the belt from
+	two iron staples (the foreman held the keys to every gate in the mine)."""
+	i0 = int(NI * 0.13)
+	o = Out[i0]
+	top = belt[i0] + o * 0.012 + _v((0, 0, -0.012))
+	rc = top + _v((0, 0, -0.034)) + o * 0.008
+	tng = _n(np.cross(o, _v((0, 0, 1))))
+	add(path_tube("keystaple", [belt[i0] + o * 0.002 + _v((0, 0, 0.012)), belt[i0] + o * 0.018, top + o * 0.004, belt[i0] + o * 0.002 + _v((0, 0, -0.02))],
+		[(0.004, 0.004)] * 4, tuple(tng), iron, n=6, tile=0.1), "hips")
+	ring = [rc + tng * 0.034 * math.cos(a) + _v((0, 0, 0.034 * math.sin(a))) for a in np.linspace(0, 2 * math.pi, 16, endpoint=False)]
+	add(path_tube("keyring", ring, [(0.0042, 0.0042)] * 16, tuple(o), worn, n=6, tile=0.1, closed=True), "hips")
+	for k, (ang, ln, m) in enumerate(((-2.05, 0.095, brass), (-1.57, 0.12, worn), (-1.1, 0.085, iron))):
+		hang = rc + tng * 0.034 * math.cos(ang) + _v((0, 0, 0.034 * math.sin(ang))) + o * (0.006 + 0.007 * k)
+		dn = _n(_v((0, 0, -1)) + tng * 0.35 * math.cos(ang))
+		bow = [hang - dn * 0.004 + dn * 0.015 * (1 - math.cos(a)) + tng * 0.015 * math.sin(a) for a in np.linspace(0, 2 * math.pi, 10, endpoint=False)]
+		add(path_tube("keybow", bow, [(0.0036, 0.0036)] * 10, tuple(o), m, n=5, tile=0.1, closed=True), "hips")
+		a0 = hang + dn * 0.024
+		add(path_tube("keyshaft", [a0, a0 + dn * ln * 0.5, a0 + dn * ln], [(0.0042, 0.0042)] * 3, tuple(o), m, n=6, tile=0.1), "hips")
+		for f_ in (0.74, 0.93):  # the bit: two teeth
+			q = a0 + dn * ln * f_
+			add(path_tube("keybit", [q - tng * 0.002, q + tng * 0.018], [(0.0026, 0.0075), (0.0026, 0.0075)], tuple(dn), m, n=4, ex=4.0, tile=0.1), "hips")
+	# the chain: from a staple at his left hip, sagging along the skirt, to a staple at the back
+	ia, ib = int(NI * 0.27), int(NI * 0.47)
+	pts = []
+	for s in np.linspace(0, 1, 13):
+		f = ia + (ib - ia) * s
+		k0 = int(f)
+		p = belt[k0] * (1 - (f - k0)) + belt[min(k0 + 1, NI - 1)] * (f - k0)
+		oo = _n(Out[k0] * (1 - (f - k0)) + Out[min(k0 + 1, NI - 1)] * (f - k0))
+		sag = math.sin(math.pi * s) ** 0.8
+		pts.append(p + oo * (0.02 + 0.03 * sag) + _v((0, 0, -0.012 - 0.1 * sag)))
+	for o_ in chain_links("beltchain", pts, iron):
+		add(o_, "hips")
+	for i_ in (ia, ib):
+		add(dome("chainstaple", belt[i_] + Out[i_] * 0.004, tuple(Out[i_]), [(-0.004, 0.012), (0.004, 0.0115), (0.012, 0.008), (0.02, 0.0075), (0.024, MIN_T)], worn, n=8), "hips")
+
+
+def shoulder_plate(add, sh, side, sx, plate, iron, worn, BT):
+	"""The Foreman's shoulder plate (F1362): a thick hammered iron bowl over the shoulder, hollow underneath (the player
+	looks up at him), an iron rim, rivets, a blunt spike on top. It rides half with the chest, half with the upper arm."""
+	A = _n(_v((sx * 0.62, 0.0, 0.78)))
+	e1 = _v((0.0, 1.0, 0.0))
+	e2 = np.cross(A, e1)
+	c = sh + A * 0.012 * BT
+	ra, rb = 0.074 * BT, 0.066 * BT  # front-back, across
+	PROF = ((-0.012, 1.02), (0.012, 1.0), (0.04, 0.92), (0.068, 0.76), (0.09, 0.52), (0.103, 0.24))
+	NI = 20
+	Pts, Out = [], []
+	rng = random.Random(77 + sx)
+	for h_, k_ in PROF:
+		row, orow = [], []
+		for i in range(NI):
+			a = 2 * math.pi * i / NI
+			wob = 1 + 0.025 * math.sin(3 * a + sx) + rng.uniform(-0.012, 0.012)
+			p = c + A * h_ * BT * 0.55 + (e1 * ra * math.cos(a) + e2 * rb * math.sin(a)) * k_ * wob
+			row.append(p)
+			orow.append(_n(p - (c - A * 0.03)))
+		Pts.append(row)
+		Out.append(orow)
+	w = {"chest": 0.5, "upperarm." + side: 0.5}
+	wf = lambda p: w
+	add(sheet("shoulderplate", Pts, Out, 0.009, plate, closed=True), wf)
+	top = c + A * PROF[-1][0] * BT * 0.55
+	add(G.lathe("platespike", [(-0.016, 0.042), (0.004, 0.046), (0.014, 0.032), (0.042, 0.016), (0.07, MIN_T)], top, tuple(A), [iron], n=8, ex=2.0, up=(0, 1, 0), tile=0.2, jit=0.001, seed=5 + sx), wf)
+	rim = [Pts[0][i] * 0.5 + Pts[1][i] * 0.5 + Out[0][i] * 0.006 for i in range(NI)]
+	add(path_tube("platerim", rim, [(0.0075, 0.012)] * NI, tuple(A), iron, n=6, ex=2.6, jit=0.0006, seed=9, tile=0.2, closed=True), wf)
+	for i in range(1, NI, 4):
+		q = Pts[2][i] + Out[2][i] * 0.011
+		add(dome("platerivet", q, tuple(Out[2][i]), [(-0.004, 0.0085), (0.002, 0.008), (0.006, 0.005), (0.0075, MIN_T)], worn, n=8), wf)
+
 
 RAT_SKULL = (0.0, 0.154)  # where the Rat's skull middle sits from his head bone (forward, up): measured off the Lost Miner
 
@@ -1363,7 +1489,7 @@ def cap(skull, wool, band, wax, worn, dark):
 	return o
 
 
-def braid(b, cfg):
+def braid(b, cfg, xs=(0.0,), ring=None):
 	"""(Round 2, like the concept) a thick braid down the front of the beard's middle, tied off with a leather band and
 	a tuft below. Lobes lean left and right in turn, each overlapping the next; all joined into the beard."""
 	mat = b.data.materials[0]
@@ -1371,36 +1497,45 @@ def braid(b, cfg):
 	zt, zb = max(v.z for v in vs), min(v.z for v in vs)
 	L = zt - zb
 
+	X0 = [0.0]
+
 	def front_at(z):  # the beard's front (lowest y) near the middle at height z
-		ys = [v.y for v in vs if abs(v.x) < 0.03 and abs(v.z - z) < 0.02]
+		ys = [v.y for v in vs if abs(v.x - X0[0]) < 0.03 and abs(v.z - z) < 0.02]
 		return min(ys) if ys else None
 	# (round 4, owner: "redo the braid, it's a thin zigzag"): fat teardrop lumps leaning 35 degrees left and right in
 	# turn, each overlapping the next like a real three-strand plait, standing out in front of the beard
-	z0, z1 = zt - L * 0.34, zb - 0.04
-	n = max(4, int((z0 - z1) / 0.028))
 	parts = []
-	yprev = front_at(z0)
-	for k in range(n):
-		zc = z0 - (z0 - z1) * (k + 0.5) / n
-		fy = front_at(zc)
-		y = (fy if fy is not None else yprev) - 0.006
-		yprev = y + 0.006
-		sc = 1 - 0.3 * k / n
-		sd = 1 if k % 2 else -1
-		dr = _v((-sd * math.sin(math.radians(35)), 0, -math.cos(math.radians(35))))
-		cen = _v((sd * 0.009 * sc, y, zc))
-		ln = 0.05 * sc
-		P = [cen + dr * ln * (f - 0.5) + _v((0, 0.003 * (abs(f - 0.5) * 2) ** 2, 0)) for f in (0.0, 0.18, 0.45, 0.75, 1.0)]
-		R = [(r * sc, r * 0.78 * sc) for r in (0.006, 0.014, 0.0175, 0.012, 0.004)]
-		parts.append(path_tube("braid", P, R, (0, -1, 0), mat, n=9, ex=2.1, jit=0.001, seed=200 + k))
-	# the tie and the tuft
-	zt_ = z1 + 0.004
-	y = yprev + 0.006
-	parts.append(G.lathe("braid_tie", [(-0.013, 0.017), (-0.01, 0.021), (0.01, 0.021), (0.013, 0.017)], _v((0, y + 0.004, zt_)), (0, 0, 1),
-		[K.paint_mat("strap_leather")], n=10, up=(0, -1, 0)))
-	for i, dx in enumerate((-0.012, 0.0, 0.012)):
-		P = [_v((dx * 0.6, y + 0.004, zt_ - 0.006)), _v((dx * 1.2, y + 0.0, zt_ - 0.03)), _v((dx * 1.7, y - 0.004 * (i == 1), zt_ - 0.05 - 0.008 * (i == 1)))]
-		parts.append(path_tube("tuft", P, [(0.011, 0.008), (0.009, 0.0065), (MIN_T, MIN_T)], (0, -1, 0), mat, n=6, ex=2.2, seed=220 + i))
+	for bi, x0 in enumerate(xs):  # (the Foreman: a braid in the middle and a shorter one each side)
+		X0[0] = x0
+		z0, z1 = zt - L * 0.34, (zb - 0.04) if bi == 0 else zb + L * 0.3
+		n = max(4, int((z0 - z1) / 0.028))
+		yprev = front_at(z0)
+		for k in range(n):
+			zc = z0 - (z0 - z1) * (k + 0.5) / n
+			fy = front_at(zc)
+			y = (fy if fy is not None else yprev) - 0.006
+			yprev = y + 0.006
+			sc = 1 - 0.3 * k / n
+			sd = 1 if k % 2 else -1
+			dr = _v((-sd * math.sin(math.radians(35)), 0, -math.cos(math.radians(35))))
+			cen = _v((x0 + sd * 0.009 * sc, y, zc))
+			ln = 0.05 * sc
+			P = [cen + dr * ln * (f - 0.5) + _v((0, 0.003 * (abs(f - 0.5) * 2) ** 2, 0)) for f in (0.0, 0.18, 0.45, 0.75, 1.0)]
+			R = [(r * sc, r * 0.78 * sc) for r in (0.006, 0.014, 0.0175, 0.012, 0.004)]
+			parts.append(path_tube("braid", P, R, (0, -1, 0), mat, n=9, ex=2.1, jit=0.001, seed=200 + k + 40 * bi))
+		# the tie and the tuft
+		zt_ = z1 + 0.004
+		y = yprev + 0.006
+		parts.append(G.lathe("braid_tie", [(-0.013, 0.017), (-0.01, 0.021 + 0.003 * bool(ring)), (0.01, 0.021 + 0.003 * bool(ring)), (0.013, 0.017)], _v((x0, y + 0.004, zt_)), (0, 0, 1),
+			[ring or K.paint_mat("strap_leather")], n=10, up=(0, -1, 0)))
+		if ring:  # a second brass ring binding the braid halfway down
+			zr = z0 - (z0 - z1) * (0.42 if bi == 0 else 0.5)
+			fy = front_at(zr)
+			parts.append(G.lathe("braid_ring", [(-0.011, 0.02), (-0.008, 0.026), (0.008, 0.026), (0.011, 0.02)], _v((x0, (fy if fy is not None else y) + 0.002, zr)), (0, 0, 1),
+				[ring], n=10, up=(0, -1, 0)))
+		for i, dx in enumerate((-0.012, 0.0, 0.012)):
+			P = [_v((x0 + dx * 0.6, y + 0.004, zt_ - 0.006)), _v((x0 + dx * 1.2, y + 0.0, zt_ - 0.03)), _v((x0 + dx * 1.7, y - 0.004 * (i == 1), zt_ - 0.05 - 0.008 * (i == 1)))]
+			parts.append(path_tube("tuft", P, [(0.011, 0.008), (0.009, 0.0065), (MIN_T, MIN_T)], (0, -1, 0), mat, n=6, ex=2.2, seed=220 + i + 10 * bi))
 	bpy.ops.object.select_all(action="DESELECT")
 	for o in parts + [b]:
 		o.select_set(True)
@@ -1408,11 +1543,14 @@ def braid(b, cfg):
 	bpy.ops.object.join()
 
 
-def helmet(skull, cfg, rust, brass, iron, worn):
+def helmet(skull, cfg, rust, brass, iron, worn, boss=False, horn=None):
 	"""A rusty miner's helmet: a dome 1.6 cm off the skull all round, a wide brim at the brow, an iron band with rivets,
 	and a lamp on the front (a brass housing, dead cracked glass on the Lost Miner)."""
 	parts = []
 	H, C = skull.H, skull.C
+	# F1362, the Foreman's (boss): the same hammered dome in dark iron, less battered, a narrow brim, a neck plate that
+	# covers the back of his head, an iron crest over the crown, a horn each side, a brass badge where the lamp was
+	dome_mat = iron if boss else rust
 	t0 = 0.3  # (round 2: down on the brow; round 4b: up again, the brim hid the eyes)
 	ts = np.linspace(t0 - 0.005, 0.985, 12)
 	P, R = [], []
@@ -1424,7 +1562,7 @@ def helmet(skull, cfg, rust, brass, iron, worn):
 	P.append(C + _v((0, -0.004, H * 1.0 + 0.031)))
 	R.append((0.03, 0.033))
 	rings, s = G.sweep(P, R, (0, 1, 0), n=28, ex=2.15, jit=0.0018, seed=1362)
-	o = tube("helm_dome", rings, rust, [v / 0.4 for v in s], 2 * math.pi * 0.14 / 0.4)
+	o = tube("helm_dome", rings, dome_mat, [v / 0.4 for v in s], 2 * math.pi * 0.14 / 0.4)
 	# (round 4, owner: "the helmet needs a lot of work") knocks and dents, between the seams
 	# (round 5, owner: "the helmet much more damaged") deeper, and three more (each <= 1 cm: the skull is 1.7 cm under)
 	for da, dt, dd in ((math.radians(122), 0.55, 0.01), (math.radians(-58), 0.42, 0.009), (math.radians(198), 0.7, 0.008),
@@ -1438,7 +1576,7 @@ def helmet(skull, cfg, rust, brass, iron, worn):
 				rr[2] = 0
 				v.co = Vector(tuple(map(float, _v(v.co) - _n(rr) * dd * math.exp(-(dist / 0.024) ** 2))))
 	# (round 5) rusted right through in two places (the skull shows through; no dark lens: it would sit on the skull)
-	for ha, ht, hr_, seed in ((math.radians(62), 0.66, 0.022, 401), (math.radians(238), 0.5, 0.022, 402), (math.radians(-62), 0.68, 0.019, 403)):
+	for ha, ht, hr_, seed in (() if boss else ((math.radians(62), 0.66, 0.022, 401), (math.radians(238), 0.5, 0.022, 402), (math.radians(-62), 0.68, 0.019, 403))):
 		tgt = C + _v((math.sin(ha) * skull.rx * 1.2, -math.cos(ha) * skull.ry * 1.2, ht * H))
 		_, _, lens_ = tear_hole(o, tgt, hr_, seed, worn, depth=0.006)
 		bpy.data.objects.remove(lens_, do_unlink=True)  # (its lens floated inside the dome: model check FLOAT)
@@ -1451,10 +1589,10 @@ def helmet(skull, cfg, rust, brass, iron, worn):
 	for k in range(6):
 		a = math.radians(30 + 60 * k)
 		ts_ = np.linspace(t0 + 0.062 / H, 0.93, 9)  # (from just above the iron band: under it they shimmered)
-		parts.append(path_tube("helm_seam", [dome_pt(a, t, 0.002) for t in ts_], [(0.0065, 0.0042)] * len(ts_), (0, 0, 1), rust,
+		parts.append(path_tube("helm_seam", [dome_pt(a, t, 0.002) for t in ts_], [(0.0065, 0.0042)] * len(ts_), (0, 0, 1), dome_mat,
 			n=6, ex=2.6, jit=0.0006, seed=300 + k, tile=0.4))
 		for t in (0.42, 0.62, 0.8):
-			if (k, t) in ((1, 0.62), (4, 0.42), (5, 0.8)):
+			if not boss and (k, t) in ((1, 0.62), (4, 0.42), (5, 0.8)):
 				continue  # (round 5) rivets rusted away
 			c = dome_pt(a, t, 0.006)
 			parts.append(dome("helm_rivet", c, tuple(_n(c - C - _v((0, 0, t * H * 0.6)))), [(-0.003, 0.0055), (0.002, 0.0052), (0.0045, 0.003), (0.0055, MIN_T)], worn, n=8))
@@ -1471,6 +1609,12 @@ def helmet(skull, cfg, rust, brass, iron, worn):
 		return (math.exp(-((a - 5.62) / 0.3) ** 2) * (1 + 0.3 * math.sin(23 * a))
 			+ 0.7 * math.exp(-((a - 2.5) / 0.18) ** 2) * (1 + 0.4 * math.sin(31 * a)))  # (and a smaller one at his back left)
 	BR = ((0.008, 0.97), (0.004, 1.3), (-0.004, 1.4), (-0.014, 1.38), (-0.016, 0.97))
+	if boss:  # a narrow, heavy brim, only a little out of true
+		BR = ((0.008, 0.97), (0.004, 1.15), (-0.004, 1.2), (-0.014, 1.19), (-0.016, 0.97))
+		wob0, bend0, bite0 = wob, bend, bite
+		wob = lambda a: 0.4 * wob0(a)
+		bend = lambda a: 0.25 * bend0(a)
+		bite = lambda a: 0.0
 	NB = 40
 	rings = []
 	for dz, kx in BR:
@@ -1482,9 +1626,9 @@ def helmet(skull, cfg, rust, brass, iron, worn):
 			droop = (-0.012 * abs(math.cos(a)) + bend(a)) * e
 			ring.append(C + _v((math.sin(a) * rx0 * k_, -math.cos(a) * ry0 * k_ - 0.004, t0 * H + dz + droop)))
 		rings.append(ring)
-	parts.append(tube("helm_brim", rings, rust, [0, 0.05, 0.1, 0.15, 0.2], 2 * math.pi * 0.17 / 0.4))
+	parts.append(tube("helm_brim", rings, dome_mat, [0, 0.05, 0.1, 0.15, 0.2], 2 * math.pi * 0.17 / 0.4))
 	lip = [(rings[2][i] + rings[3][i]) / 2 for i in range(NB)]
-	parts.append(path_tube("helm_lip", lip, [(0.0085, 0.0085)] * NB, (0, 0, 1), rust, n=7, ex=2.0, jit=0.0008, seed=310, tile=0.4, closed=True))
+	parts.append(path_tube("helm_lip", lip, [(0.0085, 0.0085)] * NB, (0, 0, 1), dome_mat, n=7, ex=2.0, jit=0.0008, seed=310, tile=0.4, closed=True))
 	# the iron band round the dome above the brim, with rivets
 	bz = t0 + 0.036 / H  # (its bottom 1.2 cm over the brim top; t0 + 0.13 put them level: shimmer)
 	m = skull.m(0.0, bz)
@@ -1492,11 +1636,11 @@ def helmet(skull, cfg, rust, brass, iron, worn):
 	rings = []
 	for dz, g in ((-0.016, -0.009), (-0.014, 0.01), (0.014, 0.01), (0.016, -0.009)):  # (edges sunk into the dome: shimmer)
 		rings.append([C + _v((math.sin(a) * (bx + g), -math.cos(a) * (by + g) - 0.004, bz * H + dz)) for a in np.linspace(0, 2 * math.pi, 28, endpoint=False)])
-	parts.append(tube("helm_band", rings, iron, [0, 0.03, 0.06, 0.09], 2 * math.pi * 0.14 / 0.4, closed=False))
+	parts.append(tube("helm_band", rings, brass if boss else iron, [0, 0.03, 0.06, 0.09], 2 * math.pi * 0.14 / 0.4, closed=False))
 	for a in np.linspace(0, 2 * math.pi, 10, endpoint=False):
 		if abs(math.cos(a)) > 0.95 and math.cos(a) > 0:
 			continue  # (the lamp sits there)
-		if abs(a - 2 * math.pi * 3 / 10) < 0.01 or abs(a - 2 * math.pi * 7 / 10) < 0.01:
+		if not boss and (abs(a - 2 * math.pi * 3 / 10) < 0.01 or abs(a - 2 * math.pi * 7 / 10) < 0.01):
 			continue  # (round 5) rusted away
 		d = _v((math.sin(a) * by, -math.cos(a) * bx, 0))
 		c = C + _v((math.sin(a) * (bx + 0.008), -math.cos(a) * (by + 0.008) - 0.004, bz * H))
@@ -1505,19 +1649,69 @@ def helmet(skull, cfg, rust, brass, iron, worn):
 	lz = C[2] + (bz + 0.05) * H + 0.035
 	ly = C[1] - (skull.ry * skull.m(0, (lz - C[2]) / H) + 0.021)
 	pc = _v((0, ly, lz))
-	parts.append(path_tube("lamp_plate", [pc + _v((0, 0.012, -0.04)), pc + _v((0, 0.004, -0.005)), pc + _v((0, 0.006, 0.025))],
-		[(0.018, 0.004), (0.02, 0.004), (0.016, 0.004)], (0, -1, 0), iron, n=6, ex=3.5, tile=0.2))
-	# (round 4: bigger, a fat brass ring round dark glass, an iron bracket arching over it)
-	parts.append(G.lathe("lamp_pot", [(-0.012, 0.026), (0.0, 0.036), (0.024, 0.038), (0.032, 0.04)],
-		pc, (0, -1, 0), [brass], n=14, up=(0, 0, 1), tile=0.2, jit=0.0008, seed=5))
-	ring = [pc + _v((math.sin(f) * 0.043, -0.036, math.cos(f) * 0.043)) for f in np.linspace(0, 2 * math.pi, 18, endpoint=False)]
-	parts.append(path_tube("lamp_ring", ring, [(0.0085, 0.009)] * len(ring), (0, -1, 0), brass, n=8, ex=2.2, jit=0.0008, seed=6, tile=0.2, closed=True))
-	lit = cfg.get("lamp_lit")
-	gm = K.glow_mat("glow_lamp", (1.0, 0.75, 0.35), 4.0) if lit else (bpy.data.materials.get("lamp_dark") or K.glow_mat("lamp_dark", (0.13, 0.15, 0.13), 0.0))
-	parts.append(G.lathe("lamp_glass", [(0.026, 0.037), (0.036, 0.035), (0.044, 0.024), (0.048, MIN_T)], pc, (0, -1, 0), [gm], n=14, up=(0, 0, 1), tile=0.2))
-	arc = [pc + _v((math.sin(f) * 0.042, -0.012, math.cos(f) * 0.042)) for f in np.linspace(-1.9, 1.9, 9)]
-	arc = [arc[0] + _v((0, 0.026, -0.004))] + arc + [arc[-1] + _v((0, 0.026, -0.004))]
-	parts.append(path_tube("lamp_bracket", arc, [(0.0045, 0.008)] * len(arc), (0, -1, 0), iron, n=6, ex=3.0, tile=0.2))
+	if boss:
+		# the badge: an eight-sided brass plate with a raised middle, riveted to the band's front
+		parts.append(G.lathe("helm_badge", [(-0.008, 0.03), (0.004, 0.036), (0.009, 0.034), (0.012, 0.02), (0.018, 0.017), (0.021, MIN_T)],
+			pc + _v((0, 0.006, -0.012)), (0, -1, 0), [brass], n=8, ex=2.0, up=(0, 0, 1), tile=0.2, jit=0.0006, seed=5))
+		# the neck plate: from the brim down round the back of his head, flaring out so the skull never shows
+		NJ_, NI_ = 6, 17
+		Pn, On = [], []
+		for j in range(NJ_):
+			q = j / (NJ_ - 1)
+			t = t0 - 0.03 - 1.15 * q  # (first try 0.62: the skull's back still showed under it)
+			row, orow = [], []
+			for i in range(NI_):
+				a = math.radians(82 + 196 * i / (NI_ - 1))
+				edge = 1 - abs(2 * i / (NI_ - 1) - 1) ** 6  # (the two ends hang a little shorter)
+				p = dome_pt(a, t0 - 0.03, 0.006 + 0.04 * q ** 1.3) + _v((0, 0, (t - (t0 - 0.03)) * H * (0.8 + 0.2 * edge)))
+				row.append(p)
+				orow.append(_n(_v((math.sin(a), -math.cos(a), -0.25 * q))))
+			Pn.append(row)
+			On.append(orow)
+		dome_mat["tile"] = 0.3  # (the forged iron has no picture size of its own; only for this sheet's flat wrap)
+		parts.append(sheet("helm_neck", Pn, On, 0.008, dome_mat))
+		del dome_mat["tile"]
+		for j in (2, 4):  # two riveted bands across it
+			parts.append(path_tube("helm_neckband", [Pn[j][i] + On[j][i] * 0.0085 for i in range(NI_)], [(0.004, 0.011)] * NI_, (0, 0, 1), brass if j == 4 else dome_mat,
+				n=6, ex=3.0, tile=0.3))
+		for i in range(1, NI_ - 1, 3):
+			parts.append(dome("helm_rivet", Pn[4][i] + On[4][i] * 0.013, tuple(On[4][i]), [(-0.003, 0.006), (0.002, 0.0058), (0.005, 0.0035), (0.006, MIN_T)], worn, n=8))
+		# the crest: a thick iron comb from the brow over the crown to the back, notched like a saw
+		cp = [dome_pt(0.0, t, 0.006) for t in np.linspace(0.5, 0.93, 6)] + [C + _v((0, -0.004, H + 0.036))] + [dome_pt(math.pi, t, 0.006) for t in np.linspace(0.93, 0.42, 7)]
+		cr_ = []
+		for i in range(len(cp)):
+			e = min(1.0, i / 1.5, (len(cp) - 1 - i) / 1.5)
+			cr_.append(((0.016 + 0.014 * e + 0.006 * (i % 2)) , 0.0085))
+		parts.append(path_tube("helm_crest", cp, cr_, (1, 0, 0), iron, n=8, ex=3.2, jit=0.0008, seed=340, tile=0.3))
+		# the horns: out of an iron collar on each side, sweeping out and up, ridged, the tips chipped off blunt
+		for sx in (-1, 1):
+			base = dome_pt(sx * math.radians(90), 0.56, 0.0)
+			o_, u_, f_ = _v((sx, 0, 0)), _v((0, 0, 1)), _v((0, -1, 0))
+			hp_ = [base - o_ * 0.02, base + o_ * 0.03 + u_ * 0.002, base + o_ * 0.085 + u_ * 0.02 + f_ * 0.004, base + o_ * 0.128 + u_ * 0.06 + f_ * 0.012,
+				base + o_ * 0.15 + u_ * 0.11 + f_ * 0.024, base + o_ * 0.152 + u_ * 0.155 + f_ * 0.038]
+			hr_ = [(0.034, 0.036), (0.033, 0.035), (0.029, 0.031), (0.023, 0.025), (0.015, 0.016), (0.0055, 0.006)]
+			parts.append(path_tube("helm_horn", hp_, hr_, (0, 1, 0), horn, n=10, ex=2.2, jit=0.0014, seed=350 + sx, tile=0.3))
+			for k_, f2 in enumerate((0.32, 0.5, 0.68)):  # growth ridges
+				i_ = 1 + k_
+				cpt = hp_[i_] * 0.5 + hp_[i_ + 1] * 0.5
+				rr = (hr_[i_][0] + hr_[i_ + 1][0]) / 2 + 0.0015
+				parts.append(G.lathe("helm_hornridge", [(-0.006, rr - 0.004), (-0.003, rr + 0.002), (0.003, rr + 0.002), (0.006, rr - 0.004)], cpt, tuple(_n(hp_[i_ + 1] - hp_[i_])),
+					[horn], n=10, up=(0, 1, 0), tile=0.2))
+			parts.append(G.lathe("helm_horncollar", [(-0.012, 0.036), (-0.004, 0.045), (0.012, 0.046), (0.02, 0.037)], base + o_ * 0.004, tuple(o_), [brass], n=10, up=(0, 1, 0), tile=0.2, jit=0.0008, seed=360 + sx))
+	else:
+		parts.append(path_tube("lamp_plate", [pc + _v((0, 0.012, -0.04)), pc + _v((0, 0.004, -0.005)), pc + _v((0, 0.006, 0.025))],
+			[(0.018, 0.004), (0.02, 0.004), (0.016, 0.004)], (0, -1, 0), iron, n=6, ex=3.5, tile=0.2))
+		# (round 4: bigger, a fat brass ring round dark glass, an iron bracket arching over it)
+		parts.append(G.lathe("lamp_pot", [(-0.012, 0.026), (0.0, 0.036), (0.024, 0.038), (0.032, 0.04)],
+			pc, (0, -1, 0), [brass], n=14, up=(0, 0, 1), tile=0.2, jit=0.0008, seed=5))
+		ring = [pc + _v((math.sin(f) * 0.043, -0.036, math.cos(f) * 0.043)) for f in np.linspace(0, 2 * math.pi, 18, endpoint=False)]
+		parts.append(path_tube("lamp_ring", ring, [(0.0085, 0.009)] * len(ring), (0, -1, 0), brass, n=8, ex=2.2, jit=0.0008, seed=6, tile=0.2, closed=True))
+		lit = cfg.get("lamp_lit")
+		gm = K.glow_mat("glow_lamp", (1.0, 0.75, 0.35), 4.0) if lit else (bpy.data.materials.get("lamp_dark") or K.glow_mat("lamp_dark", (0.13, 0.15, 0.13), 0.0))
+		parts.append(G.lathe("lamp_glass", [(0.026, 0.037), (0.036, 0.035), (0.044, 0.024), (0.048, MIN_T)], pc, (0, -1, 0), [gm], n=14, up=(0, 0, 1), tile=0.2))
+		arc = [pc + _v((math.sin(f) * 0.042, -0.012, math.cos(f) * 0.042)) for f in np.linspace(-1.9, 1.9, 9)]
+		arc = [arc[0] + _v((0, 0.026, -0.004))] + arc + [arc[-1] + _v((0, 0.026, -0.004))]
+		parts.append(path_tube("lamp_bracket", arc, [(0.0045, 0.008)] * len(arc), (0, -1, 0), iron, n=6, ex=3.0, tile=0.2))
 	bpy.ops.object.select_all(action="DESELECT")
 	for o in parts:
 		o.select_set(True)

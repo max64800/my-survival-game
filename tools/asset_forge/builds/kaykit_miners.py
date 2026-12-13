@@ -162,7 +162,10 @@ CREATURES = {
 		paint={"bone": "bone", "cloth": "wool_dark", "metal": "iron", "leather": "leather", "shirt": "leather"},
 		eyes=(1.0, 0.45, 0.12), eye_glow=3.0, beard="beard_red", beard_len=0.62, beard_w=0.62,
 		pose={"spine": (0, 0, 0), "chest": (-4, 0, 0), "head": (4, 0, 0)}, chest_scale=(1.32, 1.12, 1.25),
-		helmet="foreman", tool="big_pick", new_beard=True, looks={"": {}}),
+		# F1362 (Dec 13, owner: "both body and tool", "copy the Lost Miner style", boss gear: horned crested helmet,
+		# shoulder plates, long braided red beard with rings, chain and keys on the belt): hand-built bone by bone
+		# (skeleton_body.py, the "foreman" outfit) with a heavier pick (skeleton_gear "boss_pick")
+		helmet="foreman", tool="boss_pick", new_beard=True, new_body=True, outfit="foreman", rib_k=(1.15, 1.1, 1.13), looks={"": {}}),
 	# Mossprop Workings' boss (F468): the miner who propped the tunnels, rotted with them. A rotten-timber helm with
 	# moss on it, a double-bit felling axe (his Great Chop), a big plank shield on the left arm (blocks from the front).
 	"prop_warden": dict(src="Skeleton_Warrior", height=1.9, drop=["Skeleton_Warrior_Helmet"],
@@ -1080,7 +1083,7 @@ def tool(kind):
 	"""The gear in the hand, built along +Y (the hand slot's axis, like KayKit's own weapons), grip at 0."""
 	before = set(bpy.data.objects)
 	wood, ir = paint_mat("wood"), paint_mat("iron_black")  # (round 3: black heads, dark wood)
-	if kind in ("pickaxe", "big_pick"):  # F1343: hand-forged by skeleton_gear.py (the old box-stack pick below is unused)
+	if kind in ("pickaxe", "big_pick", "boss_pick"):  # F1343: hand-forged by skeleton_gear.py (the old box-stack pick below is unused)
 		skeleton_gear.pick(kind, wood, paint_mat("leather"))
 	elif kind == "old_pick":
 		L = 1.0 if kind == "pickaxe" else 1.35
@@ -1289,7 +1292,7 @@ def tool(kind):
 		kit.box((0.05, 0.07, 0.05), (-0.01, end + 0.01, 0), ir, bevel=0.008, wobble=0.003)  # the socket joining rod and bowl
 		kit.cylinder(R * 0.93, 0.022, (-R * 0.25, by, 0), glow_mat("glow_ladle", (1.0, 0.42, 0.08), 3.0), rot=(0, 90, 0), verts=12, bevel=0.004)  # molten metal
 	o = group(new_objs(before), "tool")
-	if kind in ("pickaxe", "big_pick", "felling_axe", "war_axe"):  # owner, Nov 20 (F465): the point leads the swing (it hit with the flat side)
+	if kind in ("pickaxe", "big_pick", "boss_pick", "felling_axe", "war_axe"):  # owner, Nov 20 (F465): the point leads the swing (it hit with the flat side)
 		o.data.transform(Matrix.Rotation(math.radians(90), 4, "Y"))
 	return o
 

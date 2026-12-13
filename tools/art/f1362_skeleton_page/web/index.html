@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tunnel Rat rebuilt</title>
-<meta name="claude:search" content="A 3D review page for a game\'s small skeleton pest, the Tunnel Rat, rebuilt bone by bone. See the old model and the new one side by side in three colour looks, standing, swinging his little shovel sideways or walking; zoom to the head or the shovel hand, drag to turn, pause the move, and write notes.">
+<title>Foreman rebuilt</title>
+<meta name="claude:search" content="A 3D review page for a game\'s big skeleton boss, the Foreman, rebuilt bone by bone. See the old model and the new one side by side, standing, swinging his heavy two-handed pick (chop or spin) or walking; zoom to the head or the pick hand, drag to turn, pause the move, and write notes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -44,7 +44,7 @@ textarea{width:100%;min-height:120px;font:16px/1.5 inherit;font-family:inherit;p
     <span class="lab">Look at</span>
     <button data-f="whole" aria-pressed="true">Whole body</button>
     <button data-f="beard" aria-pressed="false">Head</button>
-    <button data-f="pick" aria-pressed="false">Shovel hand</button>
+    <button data-f="pick" aria-pressed="false">Pick hand</button>
   </div>
   <div class="row" role="group" aria-label="Show">
     <span class="lab">Show</span>
@@ -55,7 +55,8 @@ textarea{width:100%;min-height:120px;font:16px/1.5 inherit;font-family:inherit;p
   <div class="row" role="group" aria-label="Move">
     <span class="lab">Move</span>
     <button data-a="Idle" aria-pressed="true">Stand</button>
-    <button data-a="1H_Melee_Attack_Chop" aria-pressed="false">Swing</button>
+    <button data-a="2H_Melee_Attack_Chop" aria-pressed="false">Pick Crack</button>
+    <button data-a="2H_Melee_Attack_Spin" aria-pressed="false">Pick Whirl</button>
     <button data-a="Walking_A" aria-pressed="false">Walk</button>
     <button data-a="" aria-pressed="false">Freeze</button>
     <span class="hint">Drag to turn, scroll or pinch to zoom.</span>
@@ -70,7 +71,7 @@ textarea{width:100%;min-height:120px;font:16px/1.5 inherit;font-family:inherit;p
   <div class="notes">
     <div>
       <h2 id="nh">Your notes</h2>
-      <textarea id="note" aria-labelledby="nh" placeholder="What to change on the Tunnel Rat…"></textarea>
+      <textarea id="note" aria-labelledby="nh" placeholder="What to change on the Foreman…"></textarea>
       <div class="row"><button id="copy">Copy all notes</button><span id="copied" class="copied" hidden>Copied</span></div>
     </div>
   </div>
@@ -81,7 +82,7 @@ textarea{width:100%;min-height:120px;font:16px/1.5 inherit;font-family:inherit;p
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
 <script>
 {
-const KINDS = [["tunnel_rat_grime","Grime"],["tunnel_rat_soot","Soot"],["tunnel_rat_rust","Rust"]];
+const KINDS = [["foreman","Foreman"]];
 const AGES = [["old","Old"],["new","New"]];
 const bench = document.getElementById("bench"), wait = document.getElementById("wait"), note = document.getElementById("note");
 const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
@@ -271,11 +272,11 @@ note.addEventListener("input", () => {
 });
 document.getElementById("copy").addEventListener("click", async () => {
   const txt = KINDS.filter(([k]) => (notes[k] || "").trim()).map(([k, n]) => `${n}: ${notes[k].trim()}`).join("\n") || "No notes yet.";
-  try { await navigator.clipboard.writeText("F1362 Tunnel Rat notes\n" + txt); document.getElementById("copied").hidden = false; }
+  try { await navigator.clipboard.writeText("F1362 Foreman notes\n" + txt); document.getElementById("copied").hidden = false; }
   catch (e) { note.select(); }
 });
 size();
-show("tunnel_rat_grime");
+show("foreman");
 }
 </script>
 </body>

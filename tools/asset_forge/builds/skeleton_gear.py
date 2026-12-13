@@ -207,10 +207,13 @@ def lathe(name, prof, c, A, mats, n=12, ex=2.0, up=(1, 0, 0), tile=0.2, jit=0.0,
 
 def pick(kind, wood, leather):
 	"""The Lost Miner's pickaxe (a point and a chisel) or the Foreman's heavy two-point pick. Returns the parts."""
-	big = kind == "big_pick"
+	# F1362, the Foreman's "boss_pick": longer and thicker still, ONE long heavy point; the other end a square hammer
+	# block (he breaks rock and bones with it), an iron spike on top, an iron-shod butt with a spike
+	boss = kind == "boss_pick"
+	big = kind in ("big_pick", "boss_pick")
 	iron, worn = iron_mats()
-	L = 1.35 if big else 1.0
-	r = 0.05 if big else 0.036
+	L = 1.5 if boss else 1.35 if big else 1.0
+	r = 0.052 if boss else 0.05 if big else 0.036
 	hy = L - 0.25
 	parts = []
 	# the haft: oak, a little bent, a swollen butt, thicker under the head; its top shows through the eye with a wedge
@@ -259,22 +262,33 @@ def pick(kind, wood, leather):
 	# the wedge: an iron sliver across the haft's top
 	wy = y1 - 0.006
 	wr = r * 1.02
-	parts.append(lathe("wedge", [(-0.004, MIN_T), (-0.003, wr * 0.9), (0.006, wr), (0.009, wr * 0.6)],
-		(0.012 * math.sin(math.pi * (wy - y0) / (y1 - y0)) * 0.3, wy, 0), (0, 1, 0), [iron], n=8, ex=4.0))
-	parts[-1].scale = (0.18, 1.0, 1.0)
+	if boss:  # the top spike (four-sided, over the haft's end) and the iron shoe and spike on the butt
+		parts.append(lathe("topspike", [(-0.03, r * 1.12), (-0.012, r * 1.2), (0.0, r * 1.0), (0.05, r * 0.55), (0.1, r * 0.24), (0.125, MIN_T)],
+			(0.0, y1, 0), (0, 1, 0), [iron, worn], n=8, ex=2.6, jit=0.001, seed=21, fmat=lambda i, k: 1 if i >= 3 else 0))
+		parts.append(lathe("buttshoe", [(-0.075, r * 1.34), (-0.06, r * 1.52), (-0.02, r * 1.5), (0.0, r * 1.3), (0.02, r * 0.75), (0.055, r * 0.3), (0.075, MIN_T)],
+			(0.0, y0, 0), (0, -1, 0), [iron, worn], n=10, ex=2.4, jit=0.001, seed=22, fmat=lambda i, k: 1 if i >= 4 else 0))
+	else:
+		parts.append(lathe("wedge", [(-0.004, MIN_T), (-0.003, wr * 0.9), (0.006, wr), (0.009, wr * 0.6)],
+			(0.012 * math.sin(math.pi * (wy - y0) / (y1 - y0)) * 0.3, wy, 0), (0, 1, 0), [iron], n=8, ex=4.0))
+		parts[-1].scale = (0.18, 1.0, 1.0)
 	# the head: one forged bar curving down to its two ends (the Lost Miner's: a point and a chisel; the Foreman's two
 	# heavy points), thickest at the eye, hammered (wobbly), the ends worn bright
-	span = 0.6 if big else 0.4
+	span = 0.66 if boss else 0.6 if big else 0.4
 	curve = 0.24 if big else 0.2
-	ma, mb = (0.042, 0.058) if big else (0.032, 0.044)  # half thickness (across the swing), half height at the eye
-	zs = np.concatenate([-span * (1 - np.linspace(0, 1, 13) ** 1.2), span * np.linspace(0, 1, 13)[1:] ** 1.2])
+	ma, mb = (0.05, 0.066) if boss else (0.042, 0.058) if big else (0.032, 0.044)  # half thickness (across the swing), half height at the eye
+	span_n = 0.25 if boss else span  # (the hammer end is short)
+	zs = np.concatenate([-span_n * (1 - np.linspace(0, 1, 13) ** 1.2), span * np.linspace(0, 1, 13)[1:] ** 1.2])
 	P, R, T = [], [], []
 	for z in zs:
-		t = abs(z) / span
 		side = 1 if z > 0 else -1
-		P.append((0.0, hy + 0.012 - curve * t ** 1.8 * span, z))
+		t = abs(z) / (span_n if side < 0 else span)
+		hammer = boss and side < 0
+		P.append((0.0, hy + 0.012 - (0.0 if hammer else curve * t ** 1.8 * span), z))
 		chisel = not big and side < 0
-		if chisel:  # flattens out into a wide thin chisel
+		if hammer:  # a square block: a waist, then a wider beaten face
+			k_ = 0.86 + 0.14 * abs(math.cos(math.pi * min(1.0, t / 0.72))) + 0.3 * max(0.0, (t - 0.72) / 0.28) ** 0.6
+			a, b = ma * 1.05 * k_, mb * 0.9 * k_
+		elif chisel:  # flattens out into a wide thin chisel
 			a = ma * (1 - 0.55 * t) + 0.012 * t ** 3
 			b = mb * (1 - t) ** 0.85 + MIN_T * t
 		else:  # tapers to a four-sided point
@@ -294,6 +308,11 @@ def pick(kind, wood, leather):
 					rings[i][k] = rings[i][k] + np.array((0, 0, rng.uniform(0.004, 0.009)))
 	parts.append(solid("head", rings, [iron, worn], [v / 0.2 for v in s], 0.3,
 		fmat=lambda i, k: 1 if max(T[i], T[min(i + 1, len(T) - 1)]) > 0.78 or (k in (1, 2) and T[i] > 0.55) else 0))
+	if boss:  # a third iron band, lower on the haft
+		y = hy - 0.36
+		rr = r * (0.9 + 0.16 * ((y - y0) / (y1 - y0)) ** 1.5)
+		parts.append(lathe("band", [(-0.014, rr * 0.9), (-0.01, rr * 1.09), (0.01, rr * 1.09), (0.014, rr * 0.9)],
+			(0.012 * 1.3 * math.sin(math.pi * (y - y0) / (y1 - y0)), y, 0), (0, 1, 0), [iron], n=12, ex=2.6, jit=0.001, seed=9))
 	if big:  # iron straps (langets) down the haft's front and back, with domed rivets
 		for sd in (-1, 1):
 			pts = [(0.012 * math.sin(math.pi * (y - y0) / (y1 - y0)) + sd * r * 0.93, y, 0)
