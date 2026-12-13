@@ -1614,14 +1614,26 @@ def _arms_in(arm, deg):
 				fc.update()
 
 
-def _left_hand_on_haft(arm, names, y_grip=0.36, off=0.04):
+# the Foreman's two-handed carry, from the middle of his shoulders: the right hand's spot (ahead, up, to his left) and
+# the way the handle points (ahead, up, to his left)
+HOLD_2H = tuple(float(v) for v in os.environ.get("HOLD_2H", "0.2,-0.25,-0.08,0.8,0.25,0.5").split(","))
+
+
+def _left_hand_on_haft(arm, names, y_grip=0.56, y_low=0.17):
 	"""F1362, the Foreman (owner: "he's not holding the pickaxe with his left hand whenever he's doing any kind of
 	attacks"): the pack's two-handed moves were made for a narrow body and a sword; on his wide ribs the left hand
 	swung through the air 0.3-1.4 m from the haft (in the spin the pack lets go with it). In every frame of the moves
 	in `names` the left hand's root is put on the haft, `y_grip` up it from the right hand and `off` out from its
 	middle line (on the side the pack had the hand). Where the left arm can't reach that far, the right hand is pulled
 	in toward the left shoulder first (its wrist keeps the haft pointing the same way). Each arm: the elbow's angle,
-	then the whole arm round the shoulder, the smallest turns that do it."""
+	then the whole arm round the shoulder, the smallest turns that do it.
+	Round 3 (owner: "his hand is on the pickaxe, but... he's holding it with his knuckles, not around the pick", and
+	a circle further up the handle): the left hand's own grip hollow (handslot.l, the mirror of the one the pick sits
+	in on the right) is put ON the handle's middle line, its thumb side toward the pick's head, so the fingers wrap
+	round the wood. The hand may sit anywhere round the handle: each frame takes the turn that bends the wrist least.
+	(owner, same round: "when he's done the whirl attack, his right arm is bent and under his armpit": that was the
+	right hand being pulled in up to 0.7 m.) Now the left hand first SLIDES down the handle toward the right hand
+	(from `y_grip` to `y_low`) when it can't reach; only what is still missing is taken by pulling the right hand in."""
 	ad = arm.animation_data or arm.animation_data_create()
 	nla_was, act_was = ad.use_nla, ad.action
 	ad.use_nla = False
@@ -1629,7 +1641,14 @@ def _left_hand_on_haft(arm, names, y_grip=0.36, off=0.04):
 	pbs = arm.pose.bones
 	slot_in_hand = arm.data.bones["hand.r"].matrix_local.inverted() @ arm.data.bones["handslot.r"].matrix_local
 	rel = {bn: pbs[bn].parent.bone.matrix_local.inverted() @ pbs[bn].bone.matrix_local
-		for bn in ("upperarm.l", "lowerarm.l", "upperarm.r", "lowerarm.r", "wrist.r")}
+		for bn in ("upperarm.l", "lowerarm.l", "hand.l", "upperarm.r", "lowerarm.r", "wrist.r")}
+	if "handslot.l" in arm.data.bones:
+		slot_l_rest = arm.data.bones["handslot.l"].matrix_local
+	else:
+		mir = Matrix.Diagonal((-1.0, 1.0, 1.0, 1.0))
+		slot_l_rest = mir @ arm.data.bones["handslot.r"].matrix_local @ mir
+	slot_l = arm.data.bones["hand.l"].matrix_local.inverted() @ slot_l_rest
+	grip_y = float(os.environ.get("GRIP_FLIP", -1))  # -1: measured, the wrist bends 6-56 degrees (the other way round: 47-91)
 
 	def about(p, R):
 		return Matrix.Translation(p) @ R.to_matrix().to_4x4() @ Matrix.Translation(-p)
@@ -1662,32 +1681,91 @@ def _left_hand_on_haft(arm, names, y_grip=0.36, off=0.04):
 		f_end = float(act.frame_range[1])
 		frames = [float(f) for f in range(int(f_end) + 1)] + ([f_end] if f_end % 1 else [])
 		vals = {bn: [] for bn in rel}
-		was, pulls = [], []
+		was, pulls, bends = [], [], []
+		# pass 1: how far up the handle the left hand can reach in each frame, and how far out of reach the pick is
+		ys, ex = [], []
 		for f in frames:
 			sc.frame_set(int(f), subframe=f - int(f))
 			S = pbs["hand.r"].matrix @ slot_in_hand
+			a_l = pbs["upperarm.l"].head
+			L = (pbs["lowerarm.l"].head - a_l).length + (pbs["hand.l"].head - pbs["lowerarm.l"].head).length - 0.03
+			cand = [y_low + (y_grip - y_low) * k / 13.0 for k in range(14)]
+			y = min(cand, key=lambda y_: (round(max(0.0, (S @ Vector((0.0, y_, 0.0)) - a_l).length - L), 3), -y_))
+			ys.append(y)
+			ex.append(max(0.0, (S @ Vector((0.0, y, 0.0)) - a_l).length - L))
+		n = len(frames)
+
+		def smooth(v, r):
+			return [sum(v[max(0, i - r):i + r + 1]) / len(v[max(0, i - r):i + r + 1]) for i in range(n)]
+		ys = smooth(ys, 3)  # it slides, it doesn't jump
+		ws = [min(1.0, max(0.0, (e - 0.12) / 0.25)) for e in ex]
+		ws = smooth([max(ws[max(0, i - 2):i + 3]) for i in range(n)], 4)
+		ws = [w_ * w_ * (3.0 - 2.0 * w_) for w_ in ws]
+		phi_was = psi_was = None
+		for fi, f in enumerate(frames):
+			y_grip = ys[fi]
+			sc.frame_set(int(f), subframe=f - int(f))
+			S = pbs["hand.r"].matrix @ slot_in_hand
 			a_l, b_l, c_l = pbs["upperarm.l"].head.copy(), pbs["lowerarm.l"].head.copy(), pbs["hand.l"].head.copy()
+			a_r = pbs["upperarm.r"].head.copy()
 			loc = S.inverted() @ c_l
-			side = Vector((loc.x, 0.0, loc.z))
-			was.append(side.length)
-			side = side.normalized() * off if side.length > 1e-4 else Vector((off, 0.0, 0.0))
-			T = S @ (Vector((0.0, y_grip, 0.0)) + side)
+			was.append(Vector((loc.x, 0.0, loc.z)).length)
+			K = pbs["lowerarm.l"].matrix.inverted() @ pbs["hand.l"].parent.matrix  # forearm -> wrist, as the pack has it
+			p0 = S.translation.copy()
+			if ws[fi] > 0.001:
+				# far out of reach (the whirl: the pack swings a sword one-handed at arm's length). There the pick is
+				# carried in a two-handed hold in front of his belly instead: right hand low by his right hip, the
+				# handle pointing ahead, a little up and across to his left. His turning body swings it round.
+				x = a_l - a_r
+				x.z = 0.0
+				x.normalize()
+				up = Vector((0.0, 0.0, 1.0))
+				fwd = x.cross(up)
+				mid = (a_l + a_r) * 0.5
+				Pr = mid + fwd * HOLD_2H[0] + up * HOLD_2H[1] + x * HOLD_2H[2]
+				D = (fwd * HOLD_2H[3] + up * HOLD_2H[4] + x * HOLD_2H[5]).normalized()
+				Sq = S.to_quaternion()
+				Rq = (Sq @ Vector((0.0, 1.0, 0.0))).rotation_difference(D) @ Sq
+				S = Matrix.LocRotScale(S.translation.lerp(Pr, ws[fi]), Sq.slerp(Rq, ws[fi]), S.to_scale())
+			T = S @ Vector((0.0, y_grip, 0.0))
 			far = (T - a_l).length - ((b_l - a_l).length + (c_l - b_l).length - 0.03)
+			if far > 0:  # still too far for the left arm: the right hand comes in toward the left shoulder
+				S = Matrix.Translation((a_l - T).normalized() * far) @ S
 			q = {}
-			if far > 0:  # too far for the left arm: the right hand comes in toward the left shoulder
+			if far > 0 or ws[fi] > 0.001:
 				wr = pbs["wrist.r"]
-				w0 = wr.head.copy()
-				Mu, Ml, w1 = reach("r", w0, w0 + (a_l - T).normalized() * far)
-				Mw = Matrix.Translation(w1 - w0) @ wr.matrix  # (the wrist keeps its turn in the room: the haft points the same way)
+				Kr = wr.matrix.inverted() @ pbs["hand.r"].matrix
+				Mw = S @ slot_in_hand.inverted() @ Kr.inverted()
+				Mu, Ml, w1 = reach("r", wr.head.copy(), Mw.translation.copy())
+				Mw.translation = w1
+				S = Mw @ Kr @ slot_in_hand
 				q["upperarm.r"] = ((pbs["upperarm.r"].parent.matrix @ rel["upperarm.r"]).inverted() @ Mu).to_quaternion()
 				q["lowerarm.r"] = ((Mu @ rel["lowerarm.r"]).inverted() @ Ml).to_quaternion()
 				q["wrist.r"] = ((Ml @ rel["wrist.r"]).inverted() @ Mw).to_quaternion()
-				T = T + (w1 - w0)
 			else:
 				for bn in ("upperarm.r", "lowerarm.r", "wrist.r"):
 					q[bn] = pbs[bn].rotation_quaternion.copy()
-			pulls.append(max(0.0, far))
-			Mu, Ml, _c = reach("l", c_l, T)
+			pulls.append((S.translation - p0).length)
+			best = None
+			for k in range(60):
+				phi = math.radians(k * 6.0)
+				G = Matrix.Rotation(phi, 4, "Y")
+				if grip_y < 0:
+					G = Matrix.Rotation(math.pi, 4, "X") @ G
+				H = S @ Matrix.Translation((0.0, y_grip, 0.0)) @ G @ slot_l.inverted()
+				Mu0, Ml0, c2 = reach("l", c_l, H.translation)
+				turn = 0.0 if phi_was is None else abs((phi - phi_was + math.pi) % (2 * math.pi) - math.pi)
+				for psi in (-0.9, -0.6, -0.3, 0.0, 0.3, 0.6, 0.9):  # the elbow may swing round a little too
+					Rp = about(a_l, Quaternion((c2 - a_l).normalized(), psi))
+					Mu, Ml = Rp @ Mu0, Rp @ Ml0
+					qh = ((Ml @ K @ rel["hand.l"]).inverted() @ H).to_quaternion()
+					bend = 2.0 * math.acos(min(1.0, abs(qh.w)))
+					score = (bend + 20.0 * (c2 - H.translation).length + 0.35 * turn + 0.2 * abs(psi)
+						+ (0.0 if psi_was is None else 0.4 * abs(psi - psi_was)))
+					if best is None or score < best[0]:
+						best = (score, phi, psi, Mu, Ml, qh, bend)
+			_s, phi_was, psi_was, Mu, Ml, q["hand.l"], bend = best
+			bends.append(math.degrees(bend))
 			q["upperarm.l"] = ((pbs["upperarm.l"].parent.matrix @ rel["upperarm.l"]).inverted() @ Mu).to_quaternion()
 			q["lowerarm.l"] = ((Mu @ rel["lowerarm.l"]).inverted() @ Ml).to_quaternion()
 			for bn in rel:
@@ -1707,10 +1785,11 @@ def _left_hand_on_haft(arm, names, y_grip=0.36, off=0.04):
 		miss = []
 		for f in frames:
 			sc.frame_set(int(f), subframe=f - int(f))
-			loc = (pbs["hand.r"].matrix @ slot_in_hand).inverted() @ pbs["hand.l"].head
-			miss.append((loc - Vector((0.0, y_grip, 0.0))).length)
-		print("GRIP %s: left hand was %.2f-%.2f m off the haft, now %.2f-%.2f m from its spot; right hand pulled in up to %.2f m (%d of %d frames)"
-			% (name, min(was), max(was), min(miss), max(miss), max(pulls), sum(p_ > 0 for p_ in pulls), len(frames)))
+			loc = (pbs["hand.r"].matrix @ slot_in_hand).inverted() @ (pbs["hand.l"].matrix @ slot_l).translation
+			miss.append(Vector((loc.x, 0.0, loc.z)).length)
+		print("GRIP slide", name, "%.2f-%.2f" % (min(ys), max(ys)))
+		print("GRIP %s: left hand was %.2f-%.2f m off the haft, now its grip is %.2f-%.2f m from its spot; wrist bent %.0f-%.0f deg; right hand moved up to %.2f m (%d of %d frames)"
+			% (name, min(was), max(was), min(miss), max(miss), min(bends), max(bends), max(pulls), sum(p_ > 0.001 for p_ in pulls), len(frames)))
 	ad.action = act_was
 	ad.use_nla = nla_was
 
