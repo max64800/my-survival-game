@@ -1622,11 +1622,15 @@ SIDE_SWING = dict(
 	# The shovel is turned in his hand (tool()) so its edge lies along that line: the thin edge leads.
 	lead_vec=(-0.871, 0.0, -0.491), lead_sign=float(os.environ.get("RAT_LEAD", 0)) or 1.0,
 	e1=(-1.0, 0.0, 0.06), e2=(0.0, -1.0, -0.10), arc_r=0.63, cock=-48.0, roll_forearm=True, reach_max=0.588,
-	th_lift=20.0, th_top=-40.0, th_back=-55.0, th_hit=50.0, th_end=100.0,
+	# round 3 (owner: "make his swing further back and then all the way across his body, right now he's swinging but
+	# then he's poking it"): wound up with the arm behind him (-85) and the shovel cocked back a little more, then
+	# through the hit and on across his chest until the shovel points out to his left (arm 135, handle about 195).
+	# (round 2: th_top -40, th_back -55, th_end 100: it stopped pointing straight ahead and the way home pushed it forward: a poke)
+	th_lift=20.0, th_top=-70.0, th_back=-85.0, th_hit=50.0, th_end=135.0, cock_back=-25.0, cock_end=-60.0,
 	lift_off=(-0.40, -0.10, -0.22),  # the first lift key, from his shoulder: out to his right, hand still low
 	pole_out=(-0.25, 0.30, -0.92), pole_lift=(-0.35, 0.55, -0.75),  # the elbow points down and a bit back
-	twist=(-30.0, 28.0), lean=(-3.0, 9.0), follow=4.5,
-	hold_keys=(1.0, 2.0, 3.0, 4.5), return_keys=((7.0, (0.05, -0.50, -0.18), 0.0), (9.0, (-0.15, -0.45, -0.25), 0.45), (11.0, (-0.15, -0.45, -0.25), 0.85)))
+	twist=(-38.0, 34.0), lean=(-3.0, 9.0), follow=6.0,
+	hold_keys=(1.0, 2.0, 3.0, 4.5, 6.0), return_keys=((8.0, (0.30, -0.36, -0.14), 0.0), (10.0, (0.08, -0.42, -0.26), 0.5), (11.5, (-0.10, -0.40, -0.28), 0.88)))
 
 
 def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57, plan=None):
@@ -1735,7 +1739,14 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57, plan=None):
 		return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
 
 	def orient(f):
-		th = theta(f) - math.degrees(COCK)
+		th = theta(f)
+		ck = math.degrees(COCK)
+		if "cock_back" in plan:  # (the Rat, round 3: cocked back in the wind-up, leading more at the end of the sweep)
+			if th < TH_HIT:
+				ck += (plan["cock_back"] - ck) * smooth(min(1.0, (TH_HIT - th) / (TH_HIT - TH_BACK)))
+			else:
+				ck += (plan["cock_end"] - ck) * smooth(min(1.0, (th - TH_HIT) / (TH_END - TH_HIT)))
+		th -= ck
 		h = arc_dir(th)  # the handle: the arm's line leaned back along the same circle
 		v = arc_dir(th + 90.0)  # the point: square to the handle, facing the way the swing goes
 		pl = pt_local
