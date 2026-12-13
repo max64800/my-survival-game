@@ -147,7 +147,7 @@ CREATURES = {
 		paint={"bone": "bone_ghost", "cloth": "wool_ghost", "metal": "iron", "leather": "leather_ghost", "shirt": "leather_ghost"},
 		eyes=(0.45, 1.0, 0.75), eye_glow=2.6, beard="beard_ghost", beard_len=0.70, beard_w=0.50, ghost=0.05,
 		pose={"spine": (10, 0, 0), "chest": (6, 0, 0), "head": (-12, 0, 0)}, chest_scale=(1.15, 1.0, 1.1),
-		helmet="miner", tool="pickaxe", new_beard=True,
+		helmet="miner", tool="pickaxe", new_beard=True, new_body=True,
 		looks={"frost": dict(paint={"bone": "bone_frost", "cloth": "wool_frost2", "leather": "leather_frost", "shirt": "leather_frost"}, beard="beard_frost", eyes=(0.5, 0.82, 1.0)),
 			"rime": dict(paint={"bone": "bone_rime", "cloth": "wool_rime2", "leather": "leather_rime", "shirt": "leather_rime"}, beard="beard_rime", eyes=(0.35, 0.95, 1.0)),
 			"ghost": dict(eyes=(0.55, 0.9, 1.0))}),
@@ -1545,6 +1545,26 @@ def _blend_walk_into_spin():
 		s_fc.update()
 
 
+def _old_body(arm, meshes, cfg, name):
+	"""the pack body repainted, with the old head, beard and helmet (kinds not rebuilt yet)"""
+	for o in meshes:
+		repaint(o, cfg)
+	head = next(o for o in meshes if o.name.endswith("_Head"))
+	jaw = next(o for o in meshes if o.name.endswith("_Jaw"))
+	hlo, hhi = bounds([head])
+	jlo, jhi = bounds([jaw])
+	body = next(o for o in meshes if o.name.endswith("_Body"))
+	b = beard(jlo, jhi, bounds([body])[0].y, cfg)
+	skin_to(b, arm, "head")
+	eyes = next((o for o in meshes if o.name.endswith("_Eyes")), None)
+	crack_skull(head, eyes, cfg, name, hhi.z - (0.42 if cfg["helmet"] not in SHALLOW else 0.36) * HK)
+	hm, glow = helmet(hlo, hhi, cfg["helmet"])
+	if hm:
+		skin_to(hm, arm, "head")
+	if glow:
+		skin_to(glow, arm, "head")
+
+
 def build(name, look):
 	cfg = dict(CREATURES[name])
 	over = cfg["looks"][look]
@@ -1568,22 +1588,11 @@ def build(name, look):
 			unparent_bone(o, arm)
 	reshape(arm, meshes, cfg)
 	slim(arm, meshes)
-	for o in meshes:
-		repaint(o, cfg)
-	head = next(o for o in meshes if o.name.endswith("_Head"))
-	jaw = next(o for o in meshes if o.name.endswith("_Jaw"))
-	hlo, hhi = bounds([head])
-	jlo, jhi = bounds([jaw])
-	body = next(o for o in meshes if o.name.endswith("_Body"))
-	b = beard(jlo, jhi, bounds([body])[0].y, cfg)
-	skin_to(b, arm, "head")
-	eyes = next((o for o in meshes if o.name.endswith("_Eyes")), None)
-	crack_skull(head, eyes, cfg, name, hhi.z - (0.42 if cfg["helmet"] not in SHALLOW else 0.36) * HK)
-	hm, glow = helmet(hlo, hhi, cfg["helmet"])
-	if hm:
-		skin_to(hm, arm, "head")
-	if glow:
-		skin_to(glow, arm, "head")
+	if cfg.get("new_body"):  # F1362: the whole body hand-built bone by bone (skeleton_body.py)
+		import skeleton_body
+		skeleton_body.build(arm, meshes, cfg, sys.modules[__name__])
+	else:
+		_old_body(arm, meshes, cfg, name)
 	t = tool(cfg["tool"])
 	if cfg.get("grip"):  # the owner's grip from the Orrin page's sliders (F1040): hand y up the handle, then tip x, turn, lean z
 		gy, gx, gt, gz = cfg["grip"]
