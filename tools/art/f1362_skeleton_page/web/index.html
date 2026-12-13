@@ -72,6 +72,13 @@ textarea{width:100%;min-height:120px;font:16px/1.5 inherit;font-family:inherit;p
     <button data-a="" aria-pressed="false">Freeze</button>
     <span class="hint">Drag to turn, scroll or pinch to zoom.</span>
   </div>
+  <div class="row" role="group" aria-label="Stop the move">
+    <span class="lab">Stop</span>
+    <button id="pause" aria-pressed="false">Pause</button>
+    <button id="slow" aria-pressed="false">Slow</button>
+    <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Moment in the move" style="flex:1;min-width:160px;accent-color:var(--lamp)">
+    <span id="moment" class="hint" style="min-width:150px">moment 0 of 25</span>
+  </div>
   <div class="notes">
     <div>
       <h2>What to look for</h2>
@@ -114,7 +121,7 @@ const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
 const ctl = new THREE.OrbitControls(cam, renderer.domElement);
 ctl.enableDamping = true;
 const loader = new THREE.GLTFLoader(), cache = {};
-let kind = null, units = [], focus = "whole", showing = "both", anim = "Idle", h = 1.4;
+let kind = null, units = [], focus = "whole", showing = "both", anim = "Idle", h = 1.4, paused = false, speed = 1;
 let notes = {};
 try { notes = JSON.parse(localStorage.getItem("f1362notes") || "{}"); } catch (e) {}
 
@@ -134,9 +141,43 @@ function play() {
   for (const u of units) {
     u.mixer.stopAllAction();
     const c = anim && THREE.AnimationClip.findByName(u.clips, anim);
-    if (c) u.mixer.clipAction(c).reset().play();
+    u.action = c ? u.mixer.clipAction(c).reset().play() : null;
   }
+  if (paused) seek(+document.getElementById("scrub").value / 1000);
 }
+
+// (round 6, owner: "add a stop so I can showcase where the problem is"): pause, slow, drag to any moment
+const pauseB = document.getElementById("pause"), slowB = document.getElementById("slow");
+const scrub = document.getElementById("scrub"), moment = document.getElementById("moment");
+function lead() { return units.find(u => u.action && u.holder.visible) || units.find(u => u.action); }
+function showMoment() {
+  const u = lead();
+  if (!u) { moment.textContent = "no move playing"; return; }
+  const d = u.action.getClip().duration, t = u.action.time % d;
+  scrub.value = Math.round(t / d * 1000);
+  moment.textContent = "moment " + (t * 24).toFixed(1) + " of " + Math.round(d * 24);
+}
+function seek(frac) {
+  for (const u of units) {
+    if (!u.action) continue;
+    u.action.time = frac * u.action.getClip().duration;
+    u.mixer.update(0);
+  }
+  showMoment();
+}
+pauseB.onclick = () => {
+  paused = !paused;
+  pauseB.setAttribute("aria-pressed", paused);
+  pauseB.textContent = paused ? "Play" : "Pause";
+};
+slowB.onclick = () => {
+  speed = speed === 1 ? 0.25 : 1;
+  slowB.setAttribute("aria-pressed", speed !== 1);
+};
+scrub.oninput = () => {
+  if (!paused) pauseB.onclick();
+  seek(+scrub.value / 1000);
+};
 
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 function spot(u) {
@@ -209,7 +250,7 @@ ro.observe(bench);
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta());
-  units.forEach(u => u.mixer.update(dt));
+  if (!paused) { units.forEach(u => u.mixer.update(dt * speed)); showMoment(); }
   units.forEach(u => {
     if (!u.holder.visible) return;
     tmp2.set(u.holder.position.x, 0, 0).project(cam);
