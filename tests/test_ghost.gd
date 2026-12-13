@@ -521,3 +521,38 @@ func test_it_walks_round_a_tomb_and_never_swings_through_it() -> void:
 	check(Ghost.clear_to(m, player.global_position), "with the tomb gone it can swing again")
 	tomb.queue_free()
 	_teardown()
+
+
+## F1369 (owner's idea, Dec 13, Quiet Graves): aim the crossbow at a ghost and it blinks right behind you (the host
+## decides), so it can't be shot. Not twice in a blink, not without a crossbow, not a boss.
+func test_aiming_at_a_ghost_makes_it_blink_behind_you() -> void:
+	await _setup()
+	var m := _spawn("ghost_a", Vector3(8, 0, 0))
+	var boss := _spawn("ghost_lord", Vector3(-8, 0, 0))
+	check(m != null and boss != null, "a ghost and a ghost boss appear")
+	if m == null or boss == null:
+		_teardown()
+		return
+	await tree.process_frame
+	check(not auth.monsters.request_ghost_dodge(1, m.uid), "empty hands: aiming needs the crossbow")
+	ps.inventory.add_worn("crossbow_copper")
+	for i in Inventory.HOTBAR_SIZE:
+		if ps.inventory.get_slot(i).get("id", "") == "crossbow_copper":
+			auth.request_select_slot(1, i)
+	check(not auth.monsters.request_ghost_dodge(1, boss.uid), "a boss ghost keeps its own fight")
+	var start := m.global_position
+	var me := player.global_position
+	check(auth.monsters.request_ghost_dodge(1, m.uid), "aimed at: it blinks")
+	check(Ghost.hidden(m), "gone at once")
+	check(not auth.monsters.request_ghost_dodge(1, m.uid), "not again in the same moment")
+	ps.inventory.add("bolt_stone", 3)
+	check(auth.monsters.request_shoot(1, "bolt_stone", true, m.uid, me + Vector3.UP, m.global_position + Vector3.UP) == 0,
+		"the aimed bolt finds nothing: it already left")
+	for i in 40:
+		await tree.physics_frame
+	var was := (start - me) * Vector3(1, 0, 1)
+	var now := (m.global_position - me) * Vector3(1, 0, 1)
+	check(now.normalized().dot(was.normalized()) < -0.3, "it shows on your other side (behind you)")
+	check(now.length() < 2.6, "close behind you (%.1f m)" % now.length())
+	check(m.angry() and m.target_peer == 1, "and it comes for you")
+	_teardown()

@@ -34,6 +34,9 @@ const JUMP_MAX := 5.5
 const FADE_OUT := 0.18  ## s into mist
 const FADE_IN := 0.4  ## s back out of it
 const DOTS := 140  ## F659: it breaks into this many small glowing dots that fly to the new spot and gather there
+const BLINK_OUT := 0.06  ## F1369 aim blink: s to vanish...
+const BLINK_GONE := 0.12  ## ...s unseen...
+const BLINK_IN := 0.12  ## ...s to show again behind you
 const DOTS_FLY := 0.6  ## s the dots take from its old body to its new one (it is invisible for this long)
 
 
@@ -298,19 +301,28 @@ static func ambush_due(m: Monster) -> bool:
 
 
 ## Everyone: it fades into mist, a trail of mist drifts to the new spot, it comes back there and rushes at you.
-static func show_fade(m: Monster, to: Vector3) -> void:
+## `quick` (F1369, aimed at): a blink, not a drift: gone in a flash, there behind you at once, with a sting.
+static func show_fade(m: Monster, to: Vector3, quick := false) -> void:
 	var from := m.global_position
 	var model := m.model
 	var now := Time.get_ticks_msec() / 1000.0
-	m.set_meta("ghost_rush", now + FADE_OUT + DOTS_FLY + FADE_IN + RUSH_TIME)
-	m.set_meta("ghost_hidden", now + FADE_OUT + DOTS_FLY)
-	m.set_meta("ghost_ambush", now + FADE_OUT + DOTS_FLY)  # (the host swings then: ambush_due)
+	var out_t := BLINK_OUT if quick else FADE_OUT
+	var away := out_t + (BLINK_GONE if quick else DOTS_FLY)
+	var in_t := BLINK_IN if quick else FADE_IN
+	m.set_meta("ghost_rush", now + away + in_t + RUSH_TIME)
+	m.set_meta("ghost_hidden", now + away)
+	m.set_meta("ghost_ambush", now + away)  # (the host swings then: ambush_due)
+	if quick:
+		Sfx.play("warn_ghost_sting", to + Vector3.UP * 1.2, 4.0, 1.15, 30.0)  # (the jump scare: it's right behind you)
 	if model == null or not m.is_inside_tree():
 		m.global_position = to
 		return
-	_dots(m.get_parent(), from, to, model, true)
+	if quick:
+		Fx.burst(m.get_parent(), from + Vector3.UP, m.data.get("color", Color(0.5, 0.95, 0.8)), 14, 2.5)
+	else:
+		_dots(m.get_parent(), from, to, model, true)
 	var t := m.create_tween()
-	t.tween_method(func(f: float) -> void: set_fade(model, f), 1.0, 0.0, FADE_OUT)
+	t.tween_method(func(f: float) -> void: set_fade(model, f), 1.0, 0.0, out_t)
 	t.tween_callback(func() -> void:
 		m.global_position = to
 		m.set("_net_pos", to)  # (a friend's copy doesn't glide there: it is there)
@@ -320,8 +332,11 @@ static func show_fade(m: Monster, to: Vector3) -> void:
 		var back := (from - to) * Vector3(1, 0, 1)
 		if back.length() > 0.1:
 			model.rotation.y = atan2(-back.x, -back.z))
-	t.tween_interval(DOTS_FLY - 0.1)  # (it starts to show again as the last dots arrive)
-	t.tween_method(func(f: float) -> void: set_fade(model, f), 0.0, 1.0, FADE_IN)
+	if quick:
+		t.tween_interval(BLINK_GONE)
+	else:
+		t.tween_interval(DOTS_FLY - 0.1)  # (it starts to show again as the last dots arrive)
+	t.tween_method(func(f: float) -> void: set_fade(model, f), 0.0, 1.0, in_t)
 
 
 ## How much faster it moves now (the rush after a jump), 1 = normal.

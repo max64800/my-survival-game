@@ -956,6 +956,13 @@ func _shield_blocks(m: Monster, from: Vector3, heavy: bool) -> bool:
 		return false  # F975: the Vault Captain lowers his shield after each swing and after his charge: hit him then
 	var to_me := (from - m.global_position) * Vector3(1, 0, 1)
 	var ahead := -m.model.global_transform.basis.z * Vector3(1, 0, 1)
+	if m.data.get("shield_front", false):
+		# F1387 (owner, Dec 13: "blocked" some times, a hit other times, "no clear reason"): the Vault Captain blocks only
+		# while his shield is really up (not on its way down or up), and on the side its face really looks to (it swings
+		# round with him in his Shield Sweep).
+		if not (m.rig is CreatureRig) or m.rig.shield == null or m.rig.shield.influence < 0.5:
+			return false
+		ahead = m.rig.shield.facing()
 	if to_me.length() < 0.01 or ahead.length() < 0.01:
 		return false
 	return to_me.normalized().dot(ahead.normalized()) > 0.3
@@ -1162,6 +1169,8 @@ func request_shoot(peer: int, bolt: String, aimed: bool, uid: int, from: Vector3
 	var b: Dictionary = Combat.BOLTS[bolt]
 	var dealt := 0
 	var m: Monster = monsters.get(uid)
+	if aimed and dodges_aim(m) and (blinked_away(m) or request_ghost_dodge(peer, uid)):
+		m = null  # F1369: an aimed bolt at a ghost: it is already behind you, the bolt flies through the empty air
 	var near_line := false
 	if m:
 		var seg := point - from
@@ -3717,9 +3726,56 @@ func ghost_owed_jump(m: Monster, target: Node3D) -> bool:
 	return true
 
 
+## F1369 (owner's idea, Dec 13, Quiet Graves): aim the crossbow at a ghost (right click, crosshair on it) and it
+## blinks right behind you at once: a little jump scare, so ghosts can't be shot from afar. Not bosses (their fights
+## have their own jumps). The aiming player's game asks; the host checks and picks the spot; everyone sees the blink.
+const AIM_JUMP_GAP := 1.2  ## s before the same ghost blinks again
+func dodges_aim(m: Monster) -> bool:
+	return m != null and m.is_alive() and bool(m.data.get("ghost", false)) and not m.big_bar()
+
+
+func ask_ghost_dodge(uid: int) -> void:
+	if auth.is_host():
+		request_ghost_dodge(auth.local_peer_id(), uid)
+	else:
+		_rpc_ghost_dodge.rpc_id(1, uid)
+
+
+@rpc("any_peer", "reliable")
+func _rpc_ghost_dodge(uid: int) -> void:
+	if auth.is_host():
+		request_ghost_dodge(multiplayer.get_remote_sender_id(), uid)
+
+
+## Host: true when the ghost blinked behind `peer` (it was aimed at). No open spot behind you: it stays (and can be hit).
+func request_ghost_dodge(peer: int, uid: int) -> bool:
+	var m: Monster = monsters.get(uid)
+	var ps := auth.get_player(peer)
+	if not dodges_aim(m) or ps == null or ps.node == null or Ghost.hidden(m) or m.has_meta("ghost_ambush"):
+		return false
+	if Combat.weapon_of(ps.selected_item()) != "crossbow" or m.global_position.distance_to(ps.node.global_position) > Combat.BOLT_MAX + 5.0:
+		return false
+	if _clock < float(m.get_meta("aim_jump_at", -INF)) + AIM_JUMP_GAP:
+		return false
+	var spot := Ghost.spot_behind(m, ps.node, auth.world.maker if auth.world else null, m.dungeon)
+	if spot == Vector3.INF:
+		return false
+	m.set_meta("aim_jump_at", _clock)
+	m.target_peer = peer
+	m.hurt_by_someone()  # (it may leave its room: it is right behind you now)
+	alert_pack(m, peer)
+	ghost_fade(m, spot, true)
+	return true
+
+
+## Host: did this ghost just blink away from an aimed shot (or is it only dots)? Then the bolt misses it.
+func blinked_away(m: Monster) -> bool:
+	return m != null and (Ghost.hidden(m) or _clock < float(m.get_meta("aim_jump_at", -INF)) + 0.4)
+
+
 ## A ghost fades into mist and comes back at `to` (Ghost; the host picked the spot after a quarter of its health).
-## Its swing is called off: the hits it was about to land are dropped everywhere.
-func ghost_fade(m: Monster, to: Vector3) -> void:
+## Its swing is called off: the hits it was about to land are dropped everywhere. `quick`: the aim blink (F1369).
+func ghost_fade(m: Monster, to: Vector3, quick := false) -> void:
 	# Owner, Nov 25 (4th round): "anytime they teleport they should teleport behind me, facing me, and always attack":
 	# no daze or push from your hit is carried along; it comes back chasing (CHASE swings the ambush at once).
 	m.stun.stunned_left = 0.0
@@ -3729,15 +3785,15 @@ func ghost_fade(m: Monster, to: Vector3) -> void:
 	m._attack = {}
 	m._best_dist = INF  # (F873: it came back further away: that isn't "can't get closer", so it doesn't give up)
 	m._no_progress = 0.0
-	_ev_ghost_fade.rpc(m.uid, to)
+	_ev_ghost_fade.rpc(m.uid, to, quick)
 
 
 @rpc("authority", "call_local", "reliable")
-func _ev_ghost_fade(uid: int, to: Vector3) -> void:
+func _ev_ghost_fade(uid: int, to: Vector3, quick := false) -> void:
 	_incoming = _incoming.filter(func(h: Dictionary) -> bool: return int(h.get("uid", -1)) != uid)
 	var m: Monster = monsters.get(uid)
 	if m:
-		Ghost.show_fade(m, to)
+		Ghost.show_fade(m, to, quick)
 
 
 ## F792 (owner's picks, Nov 26): a creature that spots you gives a warning cry (skeletons pitched by size).

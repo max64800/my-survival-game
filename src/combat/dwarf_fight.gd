@@ -627,7 +627,36 @@ func _crossbow_step(delta: float, move_dir := Vector3.ZERO) -> float:
 			start_reload()
 	if reload_left >= 0.0:
 		return 0.0  # standing still while reloading (moving stopped it above)
+	if aiming():
+		_watch_aim_for_ghosts(delta)
 	return (_ps().progress.guard_walk_mult(true) if _ps() else 0.6) if aiming() else 1.0  # Crossbow ★25
+
+
+## F1369 (owner's idea, Dec 13): a ghost under the aimed crosshair blinks behind you (the host decides:
+## MonsterManager.request_ghost_dodge). A few looks a second; the same ghost is asked about at most twice a second.
+var _aim_look := 0.0
+var _aim_asked := {}  ## uid -> msec we last asked
+func _watch_aim_for_ghosts(delta: float) -> void:
+	_aim_look -= delta
+	var auth := GameAuthority.instance
+	if _aim_look > 0.0 or auth == null or auth.monsters == null:
+		return
+	_aim_look = 0.08
+	var cam := dwarf.camera
+	var dir := -cam.global_basis.z
+	var from := Dwarf.ray_start(cam.global_position, dir, dwarf.global_position + Vector3.UP)
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * Combat.BOLT_MAX)
+	q.collision_mask = BOLT_MASK
+	q.exclude = [dwarf.get_rid()]
+	var uid := MonsterManager.uid_of(dwarf.get_world_3d().direct_space_state.intersect_ray(q).get("collider"))
+	var m: Monster = auth.monsters.monsters.get(uid)
+	if m == null or not auth.monsters.dodges_aim(m) or Ghost.hidden(m):
+		return
+	var now := Time.get_ticks_msec()
+	if now - int(_aim_asked.get(uid, -100000)) < 500:
+		return
+	_aim_asked[uid] = now
+	auth.monsters.ask_ghost_dodge(uid)
 
 
 ## R, or clicking while the crossbow is empty (F938: R is back on reload).
