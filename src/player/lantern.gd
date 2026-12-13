@@ -20,9 +20,9 @@ const HIP_SCALE := 0.75  ## a smaller lantern on the belt: full size plus the ho
 ## chest, so every side of him you look at faces away from it. A soft glow (no shadow) that only lights the dwarf and what
 ## he holds, sitting between him and your eye: his back, sword and shield catch the lantern's warm light. The cave isn't
 ## lit any brighter by it.
-const GLOW_RANGE := 2.4
-const GLOW_ENERGY := 0.85
-const GLOW_TOWARD_EYE := 0.75  ## how far from his chest towards the camera it sits
+const GLOW_RANGE := 2.8  ## (F1367, Dec 13: was 2.4; reaches him from further away)
+const GLOW_ENERGY := 0.3  ## (F1367, owner Dec 13: 0.85 made him 'way too glowy', the beard shone white, the shield got lost)
+const GLOW_TOWARD_EYE := 1.1  ## (F1367: was 0.75; closer, the nearest parts (beard) blew out white) how far from his chest towards the camera it sits
 const GLOW_UP := 0.55  ## above the belt (about his shoulders)
 const GLOW_SIDE := 0.35  ## a little towards his sword hand, so the blade catches it
 const BELT_ABOVE := 0.144  ## the belt, above the lantern's middle (the short hook's loop top sits 2.6 cm above it; owner Nov 22: the 20 cm hook hung it by his ankles)
@@ -103,7 +103,7 @@ func _ready() -> void:
 	_glow.light_color = WARM
 	_glow.omni_range = GLOW_RANGE
 	_glow.omni_attenuation = 1.0
-	_glow.light_specular = 1.2  # (the blade and the armour edges catch a shine)
+	_glow.light_specular = 0.35  # (the blade and the armour edges catch a little shine; F1367: 1.2 made him shine white)
 	_glow.light_energy = 0.0
 	add_child(_glow)
 

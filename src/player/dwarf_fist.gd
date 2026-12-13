@@ -59,6 +59,10 @@ const SHIELD_STRAP := Vector3(0.056, 0.355, -0.12)  ## toward the loops, flat al
 const SHIELD_FACE := Vector3.BACK  ## the painted front (+Z of the model)
 const SHIELD_LOOPS := [Vector3(0.111, 0.41, -0.08), Vector3(0.056, 0.41, -0.08)]  ## the forearm loops' middles
 const GRIP_SLIDE_MAX := 0.05  ## m the fist may sit off the grip's middle
+## F1368 (owner, Dec 13): hanging at his side, his arm plates by the elbow poked out through the shield's face: the
+## board turns this many degrees round its own grip (like a door on its hinge), its elbow end away from his arm. The
+## fist stays on the grip. (Moving the whole board out lifted the grip out of his fist.)
+static var shield_tilt := 6.0
 ## Two-handed weapons (owner, Nov 19: "the great axe and great maul are two-handed"; F389, from a photo of a warrior
 ## with a long axe): the LEFT fist at the very end of the handle, the RIGHT fist high up it, wide apart. The body moves
 ## are the Lampwick Foreman's (DwarfGreatSwing); both arms reach the handle (two-bone reach) and it runs through both
@@ -1036,6 +1040,14 @@ func _wear_shield(sk: Skeleton3D) -> void:
 	var on_arm := wrist + fore * (mid - wrist).dot(fore)
 	var grip_dir := (best.basis * u).normalized()
 	best.origin += grip_dir * clampf((on_arm - mid).dot(grip_dir), -GRIP_SLIDE_MAX, GRIP_SLIDE_MAX)
+	if _hang > 0.0 and shield_tilt != 0.0:
+		var pivot := left_center
+		var face_w := (best.basis * face).normalized()
+		var to_elbow := elbow - pivot
+		var turn := Basis(grip_dir, deg_to_rad(shield_tilt) * _hang)
+		if (turn * to_elbow - to_elbow).dot(face_w) < 0.0:
+			turn = turn.inverse()
+		best = Transform3D(turn * best.basis, pivot + turn * (best.origin - pivot))
 	var hand_world := sk_world * sk.get_bone_global_pose(_hands["_l"])
 	var socket: Node3D = rig.left_hand
 	socket.scale = Vector3.ONE / hand_world.basis.get_scale()

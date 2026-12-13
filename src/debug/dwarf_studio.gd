@@ -81,6 +81,10 @@ func _run() -> void:
 		await _monster_lineup()
 		quit()
 		return
+	if "shoulders" in OS.get_cmdline_user_args():  # F1368 (Dec 13): copper shoulder caps + shield, close
+		await _shoulders()
+		quit()
+		return
 	if "armor" in OS.get_cmdline_user_args():
 		await _armor_lineup()
 		quit()
@@ -510,6 +514,50 @@ func _armor_lineup() -> void:
 			_view(v[1], 3.0, 0.6)
 			await _wait(0.2)
 			await _shot("a_armor_%s_%s" % [tiers[i], v[0]])
+
+
+## F1368 (owner, Dec 13): the copper set's shoulder caps were plain brown and the left one poked through the shield.
+## Copper armour, mace + shield, close from the front and both sides, the shield down and raised.
+func _shoulders() -> void:
+	_model.set_wear(["armor_head_copper", "armor_chest_copper", "armor_legs_copper", "armor_feet_copper"])
+	_model.set_held("mace_copper")
+	_model.set_shield("shield_copper")
+	var keep := DwarfFist.shield_tilt
+	for tilt in [0.0, keep]:  # (F1368: the hanging shield turned round its grip, away from his arm plates)
+		DwarfFist.shield_tilt = tilt
+		_model.set_pose(false, false, true)
+		await _wait(0.5)
+		_view(Vector3(-1, 0.15, -0.6), 1.6, 0.95)
+		await _shot("sh_tilt%02d_left" % int(tilt))
+		_view(Vector3(0.3, 0.2, 1), 1.6, 0.95)
+		await _shot("sh_tilt%02d_back" % int(tilt))
+	DwarfFist.shield_tilt = keep
+	_model.set_pose(true, false, true)
+	await _wait(0.8)
+	_view(Vector3(0.15, 0.1, -1), 1.6, 0.95)
+	await _shot("sh_block_front")
+	# (F1367: a dark cave, lit only by his belt glow, the old strength and the new; seen from the front and behind)
+	var we: WorldEnvironment = root.find_children("*", "WorldEnvironment", true, false)[0]
+	we.environment.background_color = Color(0.02, 0.02, 0.03)
+	we.environment.ambient_light_energy = 0.06
+	for l in root.find_children("*", "DirectionalLight3D", true, false):
+		l.visible = false
+	var glow := OmniLight3D.new()
+	glow.light_color = Lantern.WARM
+	glow.light_cull_mask = DwarfModel.VISUAL_LAYER
+	root.add_child(glow)
+	_model.set_pose(false, false, true)
+	await _wait(0.5)
+	var chest := _model.hip.global_position + Vector3(0, Lantern.GLOW_UP, 0) + _model.global_basis.x * Lantern.GLOW_SIDE
+	for v in [["front", Vector3(0.25, 0.1, -1)], ["back", Vector3(0.3, 0.2, 1)]]:
+		for g in [["old", 0.85, 2.4, 1.2, 0.75], ["new", Lantern.GLOW_ENERGY, Lantern.GLOW_RANGE, 0.35, Lantern.GLOW_TOWARD_EYE]]:
+			_view(v[1], 2.2, 0.75)
+			glow.light_energy = g[1]
+			glow.omni_range = g[2]
+			glow.light_specular = g[3]
+			glow.position = chest + (_cam.global_position - chest).normalized() * g[4]
+			await _wait(0.2)
+			await _shot("sh_cave_%s_%s" % [v[0], g[0]])
 
 
 ## Tuning aid: the first three creatures (snail out + hiding, bat flying + roosting, beetle front + back).
