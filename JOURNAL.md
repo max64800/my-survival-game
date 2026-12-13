@@ -26226,3 +26226,14 @@ Review page updated, model checks clean, `test_skeleton_miners` passes, all 3 lo
 **Claude's mistake along the way.** My first "which end is closer" check added up Blender's turn angles, which can come back as 340 degrees for a 20-degree turn. It picked the wrong end again. Printing the pick's real directions at rest showed it; the check now uses the short-way angle.
 
 **Checks.** Front-corner pictures at 10 moments (same end leads all the way), reimport, test_skeleton_miners (19 checks, all passed), page updated.
+
+
+## Dec 13: Lost Miner round 9, a longer and more slanted swing (F1362)
+
+**Owner's verdict on round 8b:** "Okay, we got it. It's a lot better." One more wish: swing even more past his left leg, even more diagonally.
+
+**What changed.** Three numbers in the swing circle. The top moved further out to his right, the hit direction moved further toward his left, and the follow-through goes 15 degrees further round (150 to 165). From the front the line is now clearly slanted, and the pick ends outside his left foot.
+
+**Hurdles.** None this time: one build, one front picture strip, it matched. The arm stays 0.33 m clear of his body's middle, and no bone turns more than 34 degrees in one frame.
+
+**Checks.** Reimport, test_skeleton_miners (19 checks, all passed), page updated ("Old" in 3D is round 8).
