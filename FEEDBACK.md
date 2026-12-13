@@ -13,7 +13,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 ---
 
 ## Things that keep coming back 🔁
-- **F1373 🔁 (F874), hitting a ghost sounds wrong (said 2×).** Nov 25: a bell → new ghost_hit (cloth whump). Dec 13: "like hitting a blanket / changing a bed sheet". Next: a different kind of sound, not more cloth.
+- **F1373 🔁 (F874), hitting a ghost sounds wrong (said 2×).** Nov 25: a bell → new ghost_hit (cloth whump). Dec 13: "like hitting a blanket / changing a bed sheet". Next: a different kind of sound, not more cloth. **Dec 13:** tried a voice instead: the ghost cries out + its bones crack (cloth kept 1 take in 4). Waiting for your play test.
 - ~~**F1366 🔁 (F371), crossbow bolts miss a hanging bat (Dec 12, YouTube video: 3 misses, 4th hit).**~~ F371 (Nov 19) moved a sleeping bat's body down out of the ceiling rock so it matches its picture (checked with tools/bolt_check.gd). **Fixed Dec 12 (measured, robot `tools/roost_shot_check.gd`):** the new bat (F1119, Dec 3) was tipped nose-UP when asleep, so its picture sat above its feet inside the rock while its body hung below: 0 of 73 shots hit. Now it hangs nose-down over its body: 44 of 45 hit. Guard: `test_every_bolt_at_a_hanging_bat_hits` (fails with the old tip). Watch it in your next play test.
 
 - **F1343 🔁 (F616), skeleton miners still look blocky: their pickaxes and beards (Dec 11, Pell's Dig).** F616 (Nov 22) slimmed the bodies, heads and belts, but the picks and beards were never remade. Next try: hand-build new picks and beards in Blender in our chunky style (not just slimming). **Built Dec 11:** new hand-built picks and beards (you OK'd them). The rest of the skeleton is F1362.
