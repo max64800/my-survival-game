@@ -258,13 +258,16 @@ static var LIST := {
 	# after his charge (shield_drops: CreatureRig.lower_shield): hit him then, or from the side. No Rally Slam (the
 	# Vault's no_raising). He holds the Vault Key (DungeonKeys.KEYS.key_vault) to the Strongroom.
 	"vault_captain": {name = "The Vault Captain", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 5, boss = true,
-		front_shield = true, shield_drops = true, no_push = true, key = "key_vault", size = 1.25, height = 2.35, hp = 420,
+		# F1387 (owner, Dec 13: the shield "hangs beside him"): shield_front = held flat in front of his chest, up through
+		# his charge and every swing (shield_always); it only drops in his rest after a swing. F1384 (owner, Dec 13: "I
+		# defeated him with no problems"): +30% health (420 -> 546) and +30% damage on every move.
+		front_shield = true, shield_front = true, shield_always = true, shield_drops = true, no_push = true, key = "key_vault", size = 1.25, height = 2.35, hp = 546,
 		armor = 60, stun = 300, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = 1.0, frost = 0.5, poison = 1.0, walk = 1.3, run = 3.3, pack = [1, 1], xp = 100,
 		color = Color(0.72, 0.58, 0.3), shape = "foreman", recover = 1.6,
-		attacks = [{name = "Axe Chop", anim = "1H_Melee_Attack_Chop", warn_sound = "beetle_rumble", tell = 0.9, damage = 24, type = "slash", reach = 2.6, rest = 5.0, parry = "any", knock = 2.5},
-			{name = "Shield Sweep", anim = "2H_Melee_Attack_Spin", warn_sound = "beetle_rumble", tell = 0.97, damage = 18, type = "blunt", reach = 2.6, rest = 8.0, parry = "shield", knockdown = true, knock = 3.5},
-			{name = "Shield Charge", anim = "Running_B", warn_sound = "beetle_rumble", tell = 1.2, damage = 22, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 9.0, parry = "shield", knockdown = true, lunge = true, straight = true, lunge_reach = 0.7}],  # (no Rally Slam: the Vault's map says no_raising)
+		attacks = [{name = "Axe Chop", anim = "1H_Melee_Attack_Chop", warn_sound = "beetle_rumble", tell = 0.9, damage = 31, type = "slash", reach = 2.6, rest = 5.0, parry = "any", knock = 2.5},
+			{name = "Shield Sweep", anim = "2H_Melee_Attack_Spin", warn_sound = "beetle_rumble", tell = 0.97, damage = 23, type = "blunt", reach = 2.6, rest = 8.0, parry = "shield", knockdown = true, knock = 3.5},
+			{name = "Shield Charge", anim = "Running_B", warn_sound = "beetle_rumble", tell = 1.2, damage = 29, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 9.0, parry = "shield", knockdown = true, lunge = true, straight = true, lunge_reach = 0.7}],  # (no Rally Slam: the Vault's map says no_raising)
 		drops = []},
 	# The Captain's bodyguard leader (Claude, F975): a big Hollow Miner in the Pit Boss's body, not a boss (the exit
 	# lever only waits for the Captain). His pick chop is slow and heavy; the miners with him are ordinary ones.

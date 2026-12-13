@@ -165,7 +165,7 @@ CREATURES = {
 		helmet="warden", tool="felling_axe", shield="plank", tache_in=0.02, head_k=0.86, looks={"": {}}),  # (tache_in: his moustache floated 1 cm off the face)
 	# The Brassgate Vault's boss (F975): the guard captain who never left his post. Broader than the Warden (the game
 	# makes him a quarter bigger again), his armour painted brass, a brass helm with a crest and a nose guard, the felling
-	# axe, and a tall oak shield faced with brass plates, a brass rim and a lock-face boss (blocks from the front).
+	# axe, and a tall oak shield faced with brass plates and a brass rim (blocks from the front).
 	"vault_captain": dict(src="Skeleton_Warrior", height=1.9, drop=["Skeleton_Warrior_Helmet"],
 		paint={"bone": "bone_vault", "cloth": "wool_red", "metal": "brass", "leather": "leather_vault", "shirt": "wool_red"},
 		eyes=(1.0, 0.78, 0.3), eye_glow=3.0, beard="beard_ash", beard_len=0.66, beard_w=0.62,
@@ -1270,7 +1270,7 @@ def moss_clump(loc, size):
 def brass_shield():
 	"""The Vault Captain's tall shield (F975), in the left forearm's own space (as shield()): three thick dark oak planks
 	behind, faced with two big brass plates (top and bottom, sunk into the oak), a raised brass rim round the edge,
-	a lock-face boss in the middle (a brass plate with a dark keyhole), rows of rivets. Bigger than the Warden's."""
+	a band across the middle, rows of rivets along the rim. Bigger than the Warden's."""
 	before = set(bpy.data.objects)
 	oak, br, dk, strap = paint_mat("oak_dark"), paint_mat("brass"), paint_mat("brass_dark"), paint_mat("leather_vault")
 	W, T, ZC, BOT, H = 0.27, 0.06, 0.16, -0.5, 1.08  # plank width, thickness, middle (z), bottom, height
@@ -1282,20 +1282,13 @@ def brass_shield():
 	WW = 3 * W - 0.05  # the brass plates: a little inside the rim
 	for y0, y1 in ((BOT + 0.07, BOT + H * 0.5 - 0.02), (BOT + H * 0.5 + 0.02, BOT + H - 0.07)):
 		kit.box((WW, y1 - y0, 0.024), (0, (y0 + y1) / 2, FZ + 0.012 - 0.01), br, bevel=0.01, wobble=0.006, rot=(0, 0, rng.uniform(-0.8, 0.8)))
-	PZ = FZ + 0.014  # the plates' front
 	X = 1.5 * W + 0.01
 	for x in (-X + 0.03, X - 0.03):  # the rim: up both sides ...
 		kit.box((0.07, H + 0.04, 0.05), (x, BOT + H / 2, FZ + 0.025 - 0.012), dk, bevel=0.012, wobble=0.006)
 	for y in (BOT + 0.025, BOT + H - 0.025):  # ... and across the top and bottom (between the sides, sunk into them)
 		kit.box((2 * X - 0.1, 0.07, 0.044), (0, y, FZ + 0.022 - 0.012), dk, bevel=0.012, wobble=0.006)
 	kit.box((2 * X - 0.1, 0.06, 0.036), (0, BOT + H * 0.5, FZ + 0.018 - 0.008), dk, bevel=0.01, wobble=0.005)  # the band between the plates
-	# the lock-face boss: a chunky eight-sided brass plate standing proud, a dark keyhole in it
-	kit.cylinder(0.15, 0.06, (0, BOT + H * 0.5, PZ + 0.03 - 0.01), br, rot=(90, 0, 0), verts=8, bevel=0.015)
-	kit.cylinder(0.035, 0.03, (0, BOT + H * 0.5 + 0.035, PZ + 0.05 + 0.005), kit.mat("charcoal"), rot=(90, 0, 0), verts=8, bevel=0.004)
-	kit.box((0.03, 0.07, 0.03), (0, BOT + H * 0.5 - 0.01, PZ + 0.05 + 0.005), kit.mat("charcoal"), bevel=0.004, wobble=0.0)
-	for k in range(8):  # rivets round the boss
-		a = 2 * math.pi * (k + 0.5) / 8
-		kit.rivet((math.cos(a) * 0.12, BOT + H * 0.5 + math.sin(a) * 0.12, PZ + 0.06 - 0.006), dk, r=0.016)
+	# (no lock-face boss in the middle any more: owner, Dec 13, F1387, "something odd sits in the middle of the shield")
 	for y in (BOT + 0.025, BOT + H - 0.025):  # rivets along the rim
 		for x in (-0.3, -0.1, 0.1, 0.3):
 			kit.rivet((x, y, FZ + 0.034), br, r=0.016)

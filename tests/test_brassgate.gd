@@ -214,6 +214,16 @@ func test_the_captain_lowers_his_shield() -> void:
 	var front := m.global_position - m.model.global_basis.z * 2.0
 	var side := m.global_position + m.model.global_basis.x * 2.0
 	m.state = Monster.State.CHASE
+	# F1387 (owner, Dec 13): "blocked" only while the shield is really up, on the side its face looks to.
+	m.rig.shield.influence = 0.0
+	check(not mgr._shield_blocks(m, front, false), "shield not up yet: a hit from the front gets through (F1387)")
+	m.rig.shield.influence = 1.0
+	m.rig.lying = false  # (he spawns lying on his throne: stand him in his rest pose so his chest faces ahead)
+	m.rig.ap.stop()
+	m.rig.shield.get_skeleton().reset_bone_poses()
+	await tree.process_frame
+	check(m.rig.shield.facing().normalized().dot((-m.model.global_basis.z * Vector3(1, 0, 1)).normalized()) > 0.8,
+		"his shield's face looks where he looks, not out to his side (F1387)")
 	check(mgr._shield_blocks(m, front, false), "it blocks from the front")
 	check(not mgr._shield_blocks(m, side, false), "not from the side")
 	m.rig.lower_shield(1.0)
@@ -223,7 +233,21 @@ func test_the_captain_lowers_his_shield() -> void:
 	check(not m.rig.shield_lowered(), "and then he lifts it again")
 	m.state = Monster.State.RECOVER
 	check(not mgr._shield_blocks(m, front, false), "it is down while he gets his breath back (the host's word)")
+	m.rig.lower_shield(5.0)
+	m.rig.attack("2H_Melee_Attack_Spin", 0.97)
+	check(not m.rig.shield_lowered(), "a new swing lifts the shield at once, the sweep too (F1387)")
+	check(m.rig._guard_swing, "and it stays up through the sweep (F1387)")
 	r.root.free()
+
+
+## F1384 (owner, Dec 13: "I defeated him with no problems"): +30% health and +30% damage.
+func test_the_captain_is_tougher() -> void:
+	var cap: Dictionary = Monsters.info("vault_captain")
+	check_eq(int(cap.hp), 546, "420 health +30%")
+	var dmg := {}
+	for a: Dictionary in cap.attacks:
+		dmg[a.name] = int(a.damage)
+	check_eq(dmg, {"Axe Chop": 31, "Shield Sweep": 23, "Shield Charge": 29}, "every move hits 30% harder")
 
 
 func _all(db: DungeonBuild, kind: String) -> Array:
@@ -527,7 +551,7 @@ func test_brassgate_crushers_under_no_room() -> void:
 			var over: bool = at.x + 0.9 > s[1] and at.x - 0.9 < s[3] and at.z + 0.9 > s[2] and at.z - 0.9 < s[4]
 			if over and float(s[5]) > at.y + 0.5 and float(s[5]) < at.y + 8.1:
 				check(false, "the press at %s reaches up into %s" % [at, s[0]])
-	check_eq(n, 2, "two coin presses")
+	check_eq(n, 7, "seven coin presses (F1382: more by the doorways and in the middle)")
 
 
 ## F1025 (owner, Dec 1: "I should still be able to run through"): a push wall waits long enough that a running dwarf

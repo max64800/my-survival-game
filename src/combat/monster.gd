@@ -164,6 +164,8 @@ func _ready() -> void:
 	if rig and data.get("front_shield", false):
 		rig.hold_shield()  # (the Prop Warden: his plank shield up in front while he comes at you, F548)
 		rig.shield_always = data.get("shield_always", false)  # (F1357: up through his swings too)
+		if rig.shield and data.get("shield_front", false):
+			rig.shield.front_guard()  # (the Vault Captain: flat in front of his chest, not out at his side: F1387)
 		if data.get("shield_drops", false):
 			rig.shield_rest = float(data.get("recover", RECOVER_TIME))  # (the Vault Captain lowers it after each swing)
 	if rig and state == State.SLEEP and data.get("rises", false):
@@ -1201,12 +1203,15 @@ func shove_aside(dir: Vector3) -> void:
 ## `mgr` (when given) lets a raise move be picked only while there is a fallen miner to raise.
 func _pick_attack(dist: float, mgr: Node = null) -> Dictionary:
 	var options := []
+	# F1378 (owner, Dec 13: lost miners "hug you and do nothing" after a hit or a knockdown): a short leap
+	# (small_lunge) may also start from close up, like the ghosts' (F852). Before, only ghosts could: a Hollow Miner
+	# stopped 1.5 m off (no_push), its only move needed over 2 m, so up close it never swung again.
 	for a in attack_options():
 		if a.has("raise_miners") and (mgr == null or mgr.raisable_statues(self).is_empty()):
 			continue
 		if a.get("lunge", false) and data.get("straight_charge", false) and mgr != null and target_peer != 0 				and not _charge_clear(mgr.player_node(target_peer)):
 			continue  # (rock in the way: it walks over to you and climbs it instead, F967)
-		if dist <= FairReach.enemy_start(kind, a, leader) and dist >= a.get("min_reach", 0.0) and (not a.get("lunge", false) or dist > 2.0 or (a.get("small_lunge", false) and data.get("ghost", false))) 				and _clock >= float(_rest_until.get(a.name, 0.0)):
+		if dist <= FairReach.enemy_start(kind, a, leader) and dist >= a.get("min_reach", 0.0) and (not a.get("lunge", false) or dist > 2.0 or a.get("small_lunge", false)) 				and _clock >= float(_rest_until.get(a.name, 0.0)):
 			options.append(a)
 	if data.get("golem", false):
 		return _golem_pick(options, mgr)

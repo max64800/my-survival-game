@@ -160,6 +160,8 @@ func attack(clip: String, tell: float, red := false, again := false) -> void:
 		return  # finish getting up before swinging (never hit while rising)
 	lying = false
 	_guard_swing = shield_always or not clip.begins_with("2H_")  # (his two-handed moves need the shield arm: the sweep, the Rally Slam)
+	if shield_always:
+		_lowered = 0.0  # (F1387: the Vault Captain's shield comes up with every new swing and charge, not after it)
 	if clip in LOOPS:
 		# A charge (the Prop Warden's Shield Charge): no swing to play, he runs (step() matches the run to his speed)
 		# behind his raised shield; only the spark before it lands.

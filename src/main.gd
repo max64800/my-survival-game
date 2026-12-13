@@ -233,6 +233,8 @@ func _ready() -> void:
 			dungeon_test_layout = CaveMaker.DUNGEON_ONLY_11
 		elif arg == "dungeon12":  # with dungeontest: the menu's "Dungeon 12" (Cinderhold Foundry's test world)
 			dungeon_test_layout = CaveMaker.DUNGEON_ONLY_12
+		elif arg == "captaincheck":  # photos of the Vault Captain's shield in each move; checks "blocked" matches it (F1387)
+			debug_script = "res://src/debug/captaincheck.gd"
 		elif arg == "minercheck":  # photos of the skeleton miners lying, rising, running, swinging, turning to stone
 			debug_script = "res://src/debug/minercheck.gd"
 			dungeon_test = true

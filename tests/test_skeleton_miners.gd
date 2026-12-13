@@ -247,6 +247,34 @@ func test_lost_miner_only_leaps() -> void:
 	_teardown()
 
 
+## F1378 (owner, Dec 13): lost miners stopped fighting once they were close (after a hit, or after getting up next to
+## you): their only move, the Leaping Chop, needed more than 2 m, and they stop 1.5 m off. Now they swing from close up.
+func test_lost_miner_fights_up_close() -> void:
+	await _setup()
+	var m := _spawn("lost_miner", Vector3(12, 0, 0))
+	check_eq(String(m._pick_attack(1.5).get("name", "")), "Leaping Chop", "1.5 m off (where it stops): it still swings")
+	check_eq(String(m._pick_attack(0.8).get("name", "")), "Leaping Chop", "right next to you too")
+	# Knocked down next to you, it gets up and swings again (the real loop, host side).
+	m.global_position = player.global_position + Vector3(1.4, 0.3, 0)
+	m.alert(1)
+	for i in 120:
+		await tree.physics_frame
+	m.start_knockdown(1.0)
+	m.show_knockdown(1.0)
+	var swings := 0
+	var was := false
+	for i in 600:  # 10 s
+		await tree.physics_frame
+		m.global_position = Vector3(player.global_position.x + 1.4, m.global_position.y, player.global_position.z)  # (it stays close)
+		ps.vitals.health = ps.vitals.max_health()
+		var now := m.state == Monster.State.ATTACK
+		if now and not was and m._kd_daze <= 0.0:
+			swings += 1
+		was = now
+	check(swings >= 2, "after getting up it keeps swinging (%d swings in 10 s)" % swings)
+	_teardown()
+
+
 ## Owner, Nov 20: the bone piles all lay the same way; and the Foreman's swing breaks a fallen miner's stone.
 func test_piles_lie_every_way_and_the_foreman_smashes_stone() -> void:
 	await _setup()
