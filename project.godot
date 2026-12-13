@@ -64,6 +64,10 @@ see_shape={
 "type": "vec3",
 "value": Vector3(0.95, 0.3, 0.75)
 }
+see_near={
+"type": "vec2",
+"value": Vector2(1.1, 1.8)
+}
 lantern_at={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

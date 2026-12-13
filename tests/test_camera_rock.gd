@@ -149,3 +149,18 @@ func test_shots_start_in_front_of_the_wall_behind_him() -> void:
 	wall.free()
 	box_wall.free()
 	target.free()
+
+
+## F1370 (owner, Dec 13): in hallways and on stairs big dark blobs filled the screen's sides. The camera slips through
+## a wall into the next room (or under a stair) and the stones right beside it showed their unlit side, only 30%
+## cleared out at the screen's edge. Every see-through paint now clears what is very close to the camera, even when
+## nothing is between the camera and him.
+func test_walls_right_beside_the_camera_are_clear() -> void:
+	check(ProjectSettings.has_setting("shader_globals/see_near"), "the shaders have the 'near the camera' setting")
+	var inc := FileAccess.get_file_as_string("res://src/art/see_through.gdshaderinc")
+	check("see_near" in inc and "see_amount <= 0.0 && near <= 0.0" in inc,
+		"close to the camera counts even with the circle off")
+	check(DwarfFeel.CAM_NEAR_CLEAR < DwarfFeel.CAM_NEAR_SOLID and DwarfFeel.CAM_NEAR_SOLID < DwarfFeel.CAM_DISTANCE - 0.8,
+		"only the stones right by the camera clear, never the hallway round him")
+	var src := FileAccess.get_file_as_string("res://src/player/camera_fade.gd")
+	check("\"see_near\"" in src, "the camera hands the shaders its numbers")

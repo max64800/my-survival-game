@@ -55,6 +55,7 @@ func update(world: World3D, from: Vector3, to: Vector3, delta: float, exclude: A
 		RenderingServer.global_shader_parameter_set("see_cam", from)
 		RenderingServer.global_shader_parameter_set("see_shape", Vector3(DwarfFeel.CAM_CIRCLE_MIDDLE,
 			DwarfFeel.CAM_CIRCLE_CORNERS, DwarfFeel.CAM_CIRCLE_SIZE))
+		RenderingServer.global_shader_parameter_set("see_near", Vector2(DwarfFeel.CAM_NEAR_CLEAR, DwarfFeel.CAM_NEAR_SOLID))
 		var blocking := _pieces_between(world, from, to.move_toward(from, TUBE_STOP), to.y, exclude)
 		_hold = HOLD if not blocking.is_empty() else maxf(_hold - delta, 0.0)
 		var walls := _world_between(world, from, to.move_toward(from, TUBE_STOP), to.y, exclude)

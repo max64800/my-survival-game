@@ -127,7 +127,7 @@ func _run() -> void:
 			for v in views:
 				# (view=pourN@...: the Forge Foreman pours first, then N/10 s later the picture)
 				dwarf.set_physics_process(false)
-				if not mine.is_empty():  # (your own pictures: a free camera there, no HUD, the dwarf hidden there: creatures wake near him)
+				if not mine.is_empty() and not String(v[0]).begins_with("me_"):  # (your own pictures: a free camera there, no HUD, the dwarf hidden there: creatures wake near him)
 					dwarf.global_position = DungeonMap.to_world(d, v[1])
 					dwarf.visible = false
 					if String(v[0]).begins_with("pour"):
@@ -145,6 +145,19 @@ func _run() -> void:
 				dwarf.model.rotation.y = dwarf._yaw
 				await get_tree().create_timer(float(String(v[0]).trim_prefix("pour").to_int()) / 10.0 if String(v[0]).begins_with("pour") else 3.0).timeout
 				await RenderingServer.frame_post_draw
+				if String(v[0]).begins_with("me_"):
+					var c := dwarf.camera.global_position
+					print("DUNGEON_TEST %s: camera at %s (map), %.2f m from his chest, inside the dungeon's air %.2f m" % [v[0],
+						DungeonMap.to_local(d, c), c.distance_to(dwarf.global_position + Vector3.UP), DungeonMap.sdf(d, c)])
+					var vs := dwarf.get_viewport().get_visible_rect().size
+					for f in [Vector2(0.9, 0.3), Vector2(0.9, 0.6), Vector2(0.08, 0.5), Vector2(0.75, 0.5)]:
+						var o := dwarf.camera.project_ray_origin(vs * f)
+						var rq := PhysicsRayQueryParameters3D.create(o, o + dwarf.camera.project_ray_normal(vs * f) * 6.0)
+						rq.hit_back_faces = false
+						var h := dwarf.get_world_3d().direct_space_state.intersect_ray(rq)
+						var col: Object = h.get("collider")
+						print("  screen %s: %s" % [f, "nothing" if h.is_empty() else "%s (%s) %.2f m, ruin=%s, path %s" % [col, col.get_class(),
+							o.distance_to(h.position), (col as Node).is_in_group(RuinKit.GROUP), (col as Node).get_path()]])
 				print("DUNGEON_TEST shot ", _main.take_screenshot(a.trim_prefix("shots=").path_join("dungeon_%s.png" % v[0])))
 			print("DUNGEON_TEST monsters alive: %d" % _main.authority.monsters.monsters.size())
 			if "drips" in OS.get_cmdline_user_args():
@@ -385,6 +398,7 @@ func _name_tag(dungeon_name: String) -> void:
 
 
 ## Robots: your own pictures, `view=<name>@x,y,z@x,y,z` (stand, look at; map metres), as many as you like (Dec 2).
+## A name starting with "me_" puts the dwarf there with his own camera instead (F1370: the see-through walls).
 func _arg_views() -> Array:
 	var out := []
 	for a in OS.get_cmdline_user_args():

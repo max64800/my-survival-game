@@ -26,6 +26,10 @@ const CAM_CIRCLE_MIDDLE := 0.95
 const CAM_CIRCLE_CORNERS := 0.3
 ## ... and how far out it goes before reaching the corner look (in screen heights: 0.5 = half the screen's height).
 const CAM_CIRCLE_SIZE := 0.75
+## F1370 (owner, Dec 13: big dark blobs left and right in hallways and on stairs): while the circle is on, the bits
+## of wall this close (m) to the camera are all clear, and solid again from CAM_NEAR_SOLID m on.
+const CAM_NEAR_CLEAR := 1.1
+const CAM_NEAR_SOLID := 1.8
 ## A piece this close (m) to the line from the camera to him counts as "in the way"; then every piece on screen
 ## nearer than him gets the circle.
 const CAM_CIRCLE_TUBE := 0.5

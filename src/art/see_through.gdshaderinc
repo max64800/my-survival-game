@@ -6,13 +6,21 @@
 global uniform vec3 see_target;  // his chest
 global uniform vec3 see_cam;     // the player's camera (shadows are drawn from the lights: those stay whole)
 global uniform vec3 see_shape;   // x = how clear in the middle, y = how clear at the corners, z = circle size (screen heights)
+global uniform vec2 see_near;    // F1370: all clear this close to the camera (m) ... solid again from here on
 uniform float see_amount = 0.0;
 
 const int SEE_BAYER[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
 
 // True = leave this dot out. vtx = VERTEX (view space) in fragment().
 bool see_cut(vec3 vtx, mat4 view, mat4 proj, vec3 cam_world, vec2 frag) {
-	if (see_amount <= 0.0 || distance(cam_world, see_cam) > 0.05) {
+	if (distance(cam_world, see_cam) > 0.05) {
+		return false;
+	}
+	// F1370 (owner, Dec 13): the camera slips through a wall into the next room (or under a stair). The stones
+	// right beside it filled the screen's sides as big dark pillars (their unlit side). Those are always clear,
+	// even with nothing between the camera and him (see_amount 0).
+	float near = 1.0 - smoothstep(see_near.x, see_near.y, length(vtx));
+	if (see_amount <= 0.0 && near <= 0.0) {
 		return false;
 	}
 	vec3 tv = (view * vec4(see_target, 1.0)).xyz;
@@ -22,7 +30,7 @@ bool see_cut(vec3 vtx, mat4 view, mat4 proj, vec3 cam_world, vec2 frag) {
 	vec2 a = vtx.xy / max(-vtx.z, 0.01);
 	vec2 b = tv.xy / max(-tv.z, 0.01);
 	float d = length(a - b) * abs(proj[1][1]) * 0.5;  // how far from him on screen, in screen heights (abs: the up-down sign can be flipped)
-	float clear = mix(see_shape.x, see_shape.y, smoothstep(see_shape.z * 0.12, see_shape.z, d)) * see_amount;
+	float clear = max(mix(see_shape.x, see_shape.y, smoothstep(see_shape.z * 0.12, see_shape.z, d)) * see_amount, near);
 	ivec2 q = ivec2(frag) % 4;
 	return clear > (float(SEE_BAYER[q.y * 4 + q.x]) + 0.5) / 16.0;
 }
