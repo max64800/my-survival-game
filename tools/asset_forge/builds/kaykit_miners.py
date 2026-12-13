@@ -150,7 +150,7 @@ CREATURES = {
 		paint={"bone": "bone_ghost", "cloth": "wool_ghost", "metal": "iron", "leather": "leather_ghost", "shirt": "leather_ghost"},
 		eyes=(0.45, 1.0, 0.75), eye_glow=2.6, beard="beard_ghost", beard_len=0.70, beard_w=0.50, ghost=0.05,
 		pose={"spine": (10, 0, 0), "chest": (6, 0, 0), "head": (-12, 0, 0)}, chest_scale=(1.15, 1.0, 1.1),
-		helmet="miner", tool="pickaxe", new_beard=True, new_body=True, arms_in=24, diagonal_chop=True,  # (round 5: arms_in 16 -> 24, "hands closer to the body")
+		helmet="miner", tool="pickaxe", new_beard=True, new_body=True, old_beard=True, arms_in=24, diagonal_chop=True,  # (round 5: arms_in 16 -> 24, "hands closer to the body")
 		looks={"frost": dict(paint={"bone": "bone_frost", "cloth": "wool_frost2", "leather": "leather_frost", "shirt": "leather_frost"}, beard="beard_frost", eyes=(0.5, 0.82, 1.0)),
 			"rime": dict(paint={"bone": "bone_rime", "cloth": "wool_rime2", "leather": "leather_rime", "shirt": "leather_rime"}, beard="beard_rime", eyes=(0.35, 0.95, 1.0)),
 			"ghost": dict(eyes=(0.55, 0.9, 1.0))}),
@@ -273,7 +273,13 @@ def paint_mat(kind, glow=None):
 	key = (kind, glow)
 	if key in _mats:
 		return _mats[key]
-	pic, tint, keep, _ = PAINT[kind]
+	if kind.endswith("_old") and kind not in PAINT:
+		# F1362 round 10 (owner: "the arm bones more brittle, with cracks, and darker... very old, dusty, a little creepy"):
+		# the same bone paint gone dark and brown with age, its pits and grain standing out more
+		pic, tint, keep, _ = PAINT[kind[:-4]]
+		tint, keep = (tint[0] * 0.60, tint[1] * 0.55, tint[2] * 0.49), min(1.0, keep + 0.35)
+	else:
+		pic, tint, keep, _ = PAINT[kind]
 	src = bpy.data.images.load(str(kit.TEX / f"{pic}.png"), check_existing=True)
 	w, h = src.size
 	px = np.array(src.pixels[:], dtype=np.float32).reshape(h, w, 4)
@@ -301,7 +307,7 @@ def paint_mat(kind, glow=None):
 	if glow:
 		m.node_tree.links.new(t.outputs["Color"], b.inputs["Emission Color"])  # (the paint glows: black cracks stay black)
 		b.inputs["Emission Strength"].default_value = glow
-	m["tile"] = TILE[kind]
+	m["tile"] = TILE[kind] if kind in TILE else TILE[kind[:-4]]
 	_mats[key] = m
 	return m
 
@@ -330,17 +336,20 @@ def bone_marks(px, kind):
 				al = np.clip(rr + 0.5 - d, 0, 1)[..., None]
 				px[ya:yb, xa:xb, :3] = px[ya:yb, xa:xb, :3] * (1 - al) + col * al
 	s = w / 512
-	if kind == "bone":  # the Foreman: old dark stains soaked into the bone
+	old = kind.endswith("_old")
+	if kind == "bone" or old:  # the Foreman: old dark stains soaked into the bone (and every "_old" bone: more of them)
 		yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
 		wob = 1 + 0.3 * np.sin(xx * 0.09 + yy * 0.07)
-		for _ in range(9):
+		for _ in range(16 if old else 9):
 			cx, cy, rad = r.uniform(0, w), r.uniform(0, h), r.uniform(18, 46) * s
 			for ox in (-w, 0, w):
 				for oy in (-h, 0, h):
 					d = np.hypot(xx - cx - ox, yy - cy - oy) / rad
 					k = np.clip(np.clip(1.2 - d, 0, 1) * 0.55 * wob, 0, 0.7)
 					px[..., :3] *= (1 - k)[..., None]
-	for _ in range(5):  # cracks: uneven zigzags with a pale worn rim
+	if old:
+		rim = np.clip(tone * 1.05, 0, 1)  # (old bone: the cracks' rims have gone dull too)
+	for _ in range(12 if old else 5):  # cracks: uneven zigzags with a pale worn rim
 		x, y = r.uniform(0, w), r.uniform(0, h)
 		ang = r.uniform(0, math.pi)
 		pts = [(x, y)]
@@ -638,7 +647,7 @@ def beard(jaw_lo, jaw_hi, chest_front, cfg):
 		for o in objs:
 			bpy.data.objects.remove(o, do_unlink=True)
 		objs = skeleton_gear.beard(jaw_lo, front, top, width, length, k, PAINT[cfg["beard"]][1], cfg["beard"],
-			cfg.get("tache_in", 0.0), seed=len(cfg["beard"]))
+			cfg.get("tache_in", 0.0), seed=len(cfg["beard"]), old=bool(cfg.get("old_beard")))
 		return group(objs, "beard")
 	for o in objs:
 		uv_box(o, None)

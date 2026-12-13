@@ -68,7 +68,7 @@ def _iron_png(tag, bright, rust):
 	return _save(f"gear_iron_{tag}", img)
 
 
-def _strand_png(tag, rgb, grooves):
+def _strand_png(tag, rgb, grooves, old=False):
 	"""A beard's paint: long strands along v (0 = the root, dark; 1 = the tip, lighter), clumps, `grooves` dark lines
 	round u that sit in the locks' grooves (painted-in shadow, like the workbench)."""
 	size = 512
@@ -86,6 +86,14 @@ def _strand_png(tag, rgb, grooves):
 	f = strands * groove * root * (0.85 + 0.3 * _lowfreq(rng, 4, size))
 	img = np.ones((size, size, 4), np.float32)
 	img[..., :3] = np.clip(np.array(rgb)[None, None, :] * f[..., None], 0, 1)
+	if old:  # (F1362 round 10, owner: "his beard old and scruffy too") dirty: matted dark strands, yellow-brown stains, dusty dark tips
+		mat_ = np.clip((_lowfreq(rng, 22, size)[:1] - 0.56) / 0.12, 0, 1) * (0.5 + 0.5 * _lowfreq(rng, 3, size))
+		img[..., :3] *= (1 - 0.5 * mat_)[..., None]
+		stain = np.clip((_lowfreq(rng, 5, size) - 0.48) / 0.2, 0, 1)[..., None]
+		img[..., :3] *= 1 - stain * (1 - np.array((0.80, 0.64, 0.42), np.float32))
+		tips = (np.clip((v - 0.6) / 0.4, 0, 1) ** 1.5 * (0.6 + 0.8 * _lowfreq(rng, 6, size)))[..., None]
+		img[..., :3] *= 1 - np.clip(tips, 0, 1) * (1 - np.array((0.55, 0.47, 0.38), np.float32))
+		img[..., :3] *= 0.86
 	return _save(f"gear_beard_{tag}", img)
 
 
@@ -300,11 +308,14 @@ def pick(kind, wood, leather):
 
 # ---------------------------------------------------------------- the beard
 
-def beard(jaw_lo, front, top, width, length, k, rgb, tag, tache_in=0.0, seed=0):
+def beard(jaw_lo, front, top, width, length, k, rgb, tag, tache_in=0.0, seed=0, old=False):
 	"""A dwarf beard in the body's rest space (front -Y, up +Z): a solid mass under the jaw, wavy tapering locks over
 	it (longest in the middle), and a droopy moustache resting on its top. Returns the parts."""
-	m = bpy.data.materials.get(f"gear_beard_{tag}") or _mat(f"gear_beard_{tag}", _strand_png(tag, rgb, 4), 0.0, 0.9)
+	if old:
+		tag += "_old"
+	m = bpy.data.materials.get(f"gear_beard_{tag}") or _mat(f"gear_beard_{tag}", _strand_png(tag, rgb, 4, old), 0.0, 0.9)
 	rng = random.Random(seed)
+	scruff = random.Random(seed + 77)  # (its own dice, so the other miners' beards stay as they are)
 	parts = []
 	# the mass: from under the jaw down a third of the beard, its front rounding over the chest
 	back = jaw_lo.y + 0.17 * k
@@ -328,13 +339,15 @@ def beard(jaw_lo, front, top, width, length, k, rgb, tag, tache_in=0.0, seed=0):
 			t = i / (cnt - 1) - 0.5
 			clump = -1 if t < -0.17 else 1 if t > 0.17 else 0
 			ln = length * lfac * ((1.0 if clump == 0 else 0.8) - 0.12 * abs(t)) * rng.uniform(0.88, 1.04)
+			if old and row == 0 and clump != 0:  # uneven, broken-off side locks (only ever shorter; the middle clump and the short front row stay: changed, they met each other, shimmer)
+				ln *= scruff.uniform(0.6, 1.0)
 			x0 = t * width * (0.86 if row == 0 else 0.78)
 			# (a clump stays a little spread: two locks gathering to one point met tip to tip, shimmer)
 			xt = clump * width * 0.3 + t * width * 0.14 if row == 0 else x0 * 1.35
 			z0 = top - (0.0 if row == 0 else 0.012) - abs(t) * 0.05 * width
 			y0 = front + 0.012 + 0.007 * (i % 2) + dy - 0.006 * (1 - 2 * abs(t))
 			ph = rng.uniform(0, math.pi * 2)
-			amp = width * (0.05 if row == 0 else 0.03)
+			amp = width * (0.05 if row == 0 else 0.03) * (1.2 if old and clump != 0 else 1.0)
 			P, R = [], []
 			for s_ in np.linspace(0, 1, 14):
 				gather = s_ ** 1.4

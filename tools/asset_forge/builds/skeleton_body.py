@@ -29,8 +29,8 @@ MIN_T = G.MIN_T
 # our own paints (picture, tint, keep contrast, glow), added to kaykit_miners' PAINT
 PAINTS = {
 	"rust_helm": ("iron_b", (0.31, 0.18, 0.10), 0.85, 0.0),  # (round 4: all darker)
-	"boot_leather": ("leather_dark", (0.25, 0.16, 0.10), 0.8, 0.0),
-	"boot_sole": ("leather_dark", (0.12, 0.10, 0.08), 0.6, 0.0),
+	"boot_leather": ("leather_dark", (0.17, 0.115, 0.08), 1.0, 0.0),  # (round 10: older, darker, dustier)
+	"boot_sole": ("leather_dark", (0.09, 0.075, 0.06), 0.8, 0.0),
 	"strap_leather": ("leather_dark", (0.22, 0.15, 0.10), 0.75, 0.0),
 	"wrap_cloth": ("sack_b", (0.27, 0.25, 0.21), 1.0, 0.0),
 	"patch_cloth": ("sack_b", (0.22, 0.17, 0.12), 1.0, 0.0),
@@ -507,6 +507,36 @@ def damage_bone(o, rng, char):
 				f.material_index = ci
 
 
+def surface_crack(o, h, t, s0, s1, ang0, seed, mat, ring=False):
+	"""(Round 10) a thin black split lying exactly on a bone's own surface (found by rays from outside, so it works
+	on any bone shape): along the bone in a zigzag, or (ring) part-way round it like a snap line."""
+	bvh = bvh_of([o])
+	h, t = _v(h), _v(t)
+	d = _n(t - h)
+	ax = min(((1, 0, 0), (0, 1, 0), (0, 0, 1)), key=lambda a: abs(float(np.dot(d, a))))
+	e1 = _n(np.cross(d, ax))
+	e2 = np.cross(d, e1)
+	rng = random.Random(seed)
+	P, out0 = [], None
+	for i in range(7):
+		u = i / 6
+		if ring:
+			s_, a_ = s0 + rng.uniform(-0.012, 0.012), ang0 + s1 * u
+		else:
+			s_, a_ = s0 + (s1 - s0) * u, ang0 + rng.uniform(-0.3, 0.3)
+		dv = math.cos(a_) * e1 + math.sin(a_) * e2
+		c = h + (t - h) * s_
+		hit = bvh.ray_cast(Vector(c + dv * 0.2), Vector(-dv), 0.3)
+		if hit[0] is None:
+			continue
+		P.append(_v(hit[0]) - dv * 0.0006)
+		out0 = dv if out0 is None else out0
+	if len(P) < 3:
+		return None
+	R = [(0.0013, 0.0013)] + [(0.0024, 0.0024)] * (len(P) - 2) + [(0.0011, 0.0011)]
+	return path_tube("crack", P, R, d if ring else out0, mat, n=5, ex=2.0)
+
+
 def lantern(arm, side, iron, brass, glass, wood):
 	"""(Round 4, owner: "the LEFT HAND holds a lantern") an old miner's lantern held by its iron hoop: the hoop's top runs
 	through the fist (along the hand socket), its two ends come down to a brass cap; under it a frame of four iron posts
@@ -585,6 +615,27 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 	rng = random.Random(1362)
 	bone = K.paint_mat(cfg["paint"]["bone"], glow=cfg.get("ghost"))
 	sock = K.socket_mat()
+	# F1362 round 10 (owner: "the bones on the arms more brittle, with cracks, and darker... very old, dusty, creepy")
+	bone_old = K.paint_mat(cfg["paint"]["bone"] + "_old", glow=cfg.get("ghost"))
+	char = K.paint_mat("char_bone")
+	arm_rng = random.Random(1362)
+
+	def old_arm_bone(o, w, h, t, n_long, n_ring):  # chipped twice over, then split: long cracks and snap lines
+		add(o, w)
+		for _ in range(2):
+			damage_bone(o, arm_rng, char)
+		for k in range(n_long):
+			s0 = arm_rng.uniform(0.14, 0.5)
+			c = surface_crack(o, h, t, s0, s0 + arm_rng.uniform(0.25, 0.4), arm_rng.uniform(0, 6.28), arm_rng.randrange(9999), sock)
+			if c:
+				c.name = "forearm_crack"  # (an arm name, so the cloak doesn't drape over it)
+				add(c, w)
+		for k in range(n_ring):
+			c = surface_crack(o, h, t, arm_rng.uniform(0.2, 0.8), arm_rng.uniform(1.6, 3.0), arm_rng.uniform(0, 6.28), arm_rng.randrange(9999), sock, ring=True)
+			if c:
+				c.name = "forearm_crack"  # (an arm name, so the cloak doesn't drape over it)
+				add(c, w)
+		return o
 	cloth = K.paint_mat(cfg["paint"]["cloth"])
 	patch = K.paint_mat("patch_cloth")
 	strap = K.paint_mat("strap_leather")
@@ -695,13 +746,15 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 	wood = K.paint_mat("oak_dark")
 	for side, sx in (("l", 1), ("r", -1)):
 		ua, la, wr = (arm.data.bones[f"{b}.{side}"] for b in ("upperarm", "lowerarm", "wrist"))
-		add(long_bone("humerus", ua.head_local, ua.tail_local, 0.025 * BT, bone, knob=(1.85, 1.85), up=(0, 0, 1), seed=40 + sx), "upperarm." + side)
+		old_arm_bone(long_bone("humerus", ua.head_local, ua.tail_local, 0.025 * BT, bone_old, knob=(1.85, 1.85), up=(0, 0, 1), seed=40 + sx),
+			"upperarm." + side, ua.head_local, ua.tail_local, 3, 2)
 		h, t = _v(la.head_local), _v(la.tail_local)
 		for k, (off, r) in enumerate((((0, -0.019, 0.014), 0.0135 * BT), ((0, 0.019, -0.013), 0.0148 * BT))):
-			add(long_bone("forearm", h + _v(off), t + _v(off), r, bone, knob=(1.7 - 0.2 * k, 1.5 + 0.25 * k), seed=42 + k + sx), "lowerarm." + side)
+			old_arm_bone(long_bone("forearm", h + _v(off), t + _v(off), r, bone_old, knob=(1.7 - 0.2 * k, 1.5 + 0.25 * k), seed=42 + k + sx),
+				"lowerarm." + side, h + _v(off), t + _v(off), 2, 1)
 		add(path_tube("carpals", [_v(wr.head_local) - _v((sx * 0.012, 0, 0)), (_v(wr.head_local) + _v(wr.tail_local)) / 2, _v(wr.tail_local) + _v((sx * 0.01, 0, 0))],
-			[(0.033, 0.039), (0.037, 0.044), (0.032, 0.039)], (0, 1, 0), bone, n=8, ex=2.6, jit=0.0015, seed=46 + sx), "wrist." + side)
-		for o in hand(arm, side, bone, 4.2, 50 + 20 * (sx > 0)):
+			[(0.033, 0.039), (0.037, 0.044), (0.032, 0.039)], (0, 1, 0), bone_old, n=8, ex=2.6, jit=0.0015, seed=46 + sx), "wrist." + side)
+		for o in hand(arm, side, bone_old, 4.2, 50 + 20 * (sx > 0)):
 			add(o, "hand." + side)
 		if side == "l":
 			for o in lantern(arm, side, iron, brass, lamp_glass, wood):
@@ -803,7 +856,7 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 		P = [skull_pt(a_, t_, -0.0006) for a_, t_ in pts]
 		R = [(0.0016, 0.0016)] + [(0.0026, 0.0026)] * (len(P) - 2) + [(0.0012, 0.0012)]
 		add(path_tube("crack", P, R, (0, 0, 1), sock, n=5, ex=2.0), "head")
-	for bname, s0, s1, ang0, r in (("upperarm.r", 0.3, 0.62, 1.0, 0.019 * BT * 0.93), ("upperleg.l", 0.35, 0.7, -2.2, 0.0175 * BT * 0.95),
+	for bname, s0, s1, ang0, r in (("upperleg.l", 0.35, 0.7, -2.2, 0.0175 * BT * 0.95),
 			("lowerleg.r", 0.3, 0.55, 0.6, 0.019 * BT * 0.93)):
 		bb = arm.data.bones[bname]
 		h, t = _v(bb.head_local), _v(bb.tail_local)
@@ -840,6 +893,12 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 		# (round 5, owner: "more rips and holes in the boots") the shoe split on its outer side, the left shaft worn through
 		hc, hn, lens = tear_hole(shoe, (x0 + sx * 0.08, ys[4], z0 + 0.075), 0.016, 97 + sx, sock)
 		add(lens, "foot." + side)
+		# (round 10, owner: "boots with holes, older too") the shoe's inner side split as well, the left shin and right heel worn through
+		hc, hn, lens = tear_hole(shoe, (x0 - sx * 0.08, ys[2], z0 + 0.08), 0.014, 101 + sx, sock)
+		add(lens, "foot." + side)
+		shaft_ = next(o for o, _ in reversed(parts) if o.name.startswith("bootshaft"))
+		hc, hn, lens = tear_hole(shaft_, (x0, ank[1] + 0.012 + (-0.07 if side == "l" else 0.07), z0 + (0.2 if side == "l" else 0.13)), 0.018, 104 + sx, sock)
+		add(lens, "lowerleg." + side)
 		if side == "l":
 			hc, hn, lens = tear_hole(next(o for o, _ in reversed(parts) if o.name.startswith("bootshaft")), (x0 + 0.07, ank[1] + 0.03, z0 + 0.12), 0.017, 95, sock)
 			add(lens, "lowerleg." + side)
@@ -1039,10 +1098,9 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 				[(0.0018, 0.0018)] * 3, po_[j][k], strap, n=5), "chest")
 
 	# ---- (round 5, owner: "much more damage on the bones, they look too perfect: chipped, broken, some blackened")
-	char = K.paint_mat("char_bone")
 	drng = random.Random(5362)
 	for o, _ in parts:
-		if not o.data.materials or o.data.materials[0] != bone or o.name.startswith(("tooth", "skull")):
+		if not o.data.materials or o.data.materials[0] not in (bone, bone_old) or o.name.startswith(("tooth", "skull", "humerus", "forearm")):
 			continue
 		damage_bone(o, drng, char)
 
