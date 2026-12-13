@@ -1634,9 +1634,12 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 	# shoulder, over the top, down across his front); the point faces the way it moves, so the point lands first, level
 	# with the player's head, then follows through low and stays there a moment.
 	SH = Vector((-0.23, -0.12, 1.08))  # his right shoulder (body space: front -Y, his left +X)
-	d_ = Vector((0.09, -1.0, 0.0)).normalized()  # forward, a little in toward his middle
-	u_ = Vector((-math.sin(math.radians(20)), 0.0, math.cos(math.radians(20))))
-	u_ = (u_ - d_ * u_.dot(d_)).normalized()
+	# (round 7, owner's stills: "his wrist is rotated in a weird way, not striking with the end of the pickaxe... then he
+	# holds the pick under his armpit"): the arc stands upright in front of his right shoulder (the 20-degree lean carried
+	# the follow-through across to his left hip), the hit comes with the arm still up, and the wrist is cocked so the
+	# handle tilts up from the arm and the point swings FORWARD into the player's head, not down at the floor
+	d_ = Vector((-0.05, -1.0, 0.0)).normalized()  # forward, a hair out to his right
+	u_ = Vector((0.0, 0.0, 1.0))
 	ARC_R = 0.56
 
 	def on_arc(deg):
@@ -1648,10 +1651,10 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 		(f_up, on_arc(122), None),  # high, behind his right shoulder
 		(f_go, on_arc(134), None)]
 	for t_ in (0.3, 0.55, 0.75, 0.9, 1.0):  # the chop speeds up all the way down
-		keys.append((f_go + (f_hit - f_go) * t_, on_arc(134 - 130 * t_ * t_), None))
-	keys += [(f_hit + 1.3, on_arc(-22), None),
-		(f_hit + 3.0, on_arc(-40), None),  # followed through low in front
-		(f_hit + 6.5, on_arc(-44), None),  # (held: the pick bit in)
+		keys.append((f_go + (f_hit - f_go) * t_, on_arc(134 - 112 * t_ * t_), None))
+	keys += [(f_hit + 1.3, on_arc(-12), None),
+		(f_hit + 3.0, on_arc(-36), None),  # followed through low in front of him (upright arc: never across to his hip)
+		(f_hit + 6.5, on_arc(-40), None),  # (held: the pick bit in)
 		(f_end, S1.translation, None)]
 	centre = SH  # the handle points straight out from the shoulder, along the arm
 
@@ -1666,9 +1669,17 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 
 	strike_axis = u_.cross(d_)  # (strike_axis x handle = the way down the arc: the point leads the chop)
 
+	def cock(f):  # how far the handle tilts up from the arm: cocked high in the wind-up, still up at the hit, in line after
+		if f <= f_go:
+			return math.radians(55)
+		if f <= f_hit:
+			return math.radians(55 - 25 * smooth((f - f_go) / (f_hit - f_go)))
+		return math.radians(30 - 42 * smooth((f - f_hit) / 2.5))  # the head drops past the arm: the pick bites down
+
 	def orient(f):
 		p = pos(f)
-		h = (p - centre).normalized()  # the handle points away from the arc's middle
+		h = (p - centre).normalized()  # the arm points away from the arc's middle
+		h = Matrix.Rotation(-cock(f), 3, strike_axis) @ h  # the handle tilts up and back from it (the cocked wrist)
 		# the point faces the strike all the way (round 5: following the hand's own motion flipped it 120+ degrees at
 		# the top of the wind-up, where the hand turns back)
 		v = strike_axis.cross(h)
