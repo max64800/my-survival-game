@@ -165,7 +165,8 @@ CREATURES = {
 		# F1362 (Dec 13, owner: "both body and tool", "copy the Lost Miner style", boss gear: horned crested helmet,
 		# shoulder plates, long braided red beard with rings, chain and keys on the belt): hand-built bone by bone
 		# (skeleton_body.py, the "foreman" outfit) with a heavier pick (skeleton_gear "boss_pick")
-		helmet="foreman", tool="boss_pick", new_beard=True, new_body=True, outfit="foreman", rib_k=(1.15, 1.1, 1.13), looks={"": {}}),
+		helmet="foreman", tool="boss_pick", new_beard=True, new_body=True, outfit="foreman", rib_k=(1.15, 1.1, 1.13),
+		two_hand_grip=("2H_Melee_Attack_Chop", "2H_Melee_Attack_Spin", "2H_Melee_Idle"), looks={"": {}}),
 	# Mossprop Workings' boss (F468): the miner who propped the tunnels, rotted with them. A rotten-timber helm with
 	# moss on it, a double-bit felling axe (his Great Chop), a big plank shield on the left arm (blocks from the front).
 	"prop_warden": dict(src="Skeleton_Warrior", height=1.9, drop=["Skeleton_Warrior_Helmet"],
@@ -1613,6 +1614,107 @@ def _arms_in(arm, deg):
 				fc.update()
 
 
+def _left_hand_on_haft(arm, names, y_grip=0.36, off=0.04):
+	"""F1362, the Foreman (owner: "he's not holding the pickaxe with his left hand whenever he's doing any kind of
+	attacks"): the pack's two-handed moves were made for a narrow body and a sword; on his wide ribs the left hand
+	swung through the air 0.3-1.4 m from the haft (in the spin the pack lets go with it). In every frame of the moves
+	in `names` the left hand's root is put on the haft, `y_grip` up it from the right hand and `off` out from its
+	middle line (on the side the pack had the hand). Where the left arm can't reach that far, the right hand is pulled
+	in toward the left shoulder first (its wrist keeps the haft pointing the same way). Each arm: the elbow's angle,
+	then the whole arm round the shoulder, the smallest turns that do it."""
+	ad = arm.animation_data or arm.animation_data_create()
+	nla_was, act_was = ad.use_nla, ad.action
+	ad.use_nla = False
+	sc = bpy.context.scene
+	pbs = arm.pose.bones
+	slot_in_hand = arm.data.bones["hand.r"].matrix_local.inverted() @ arm.data.bones["handslot.r"].matrix_local
+	rel = {bn: pbs[bn].parent.bone.matrix_local.inverted() @ pbs[bn].bone.matrix_local
+		for bn in ("upperarm.l", "lowerarm.l", "upperarm.r", "lowerarm.r", "wrist.r")}
+
+	def about(p, R):
+		return Matrix.Translation(p) @ R.to_matrix().to_4x4() @ Matrix.Translation(-p)
+
+	def reach(side, c, T):
+		"""Turn the arm so the point c (riding on the forearm) lands on T. Returns the upper arm's and forearm's new
+		places and how far c really moved."""
+		ub, lb = pbs["upperarm." + side], pbs["lowerarm." + side]
+		a, b = ub.head.copy(), lb.head.copy()
+		l1, l2 = (b - a).length, (c - b).length
+		d = min(max((T - a).length, abs(l1 - l2) + 0.01), l1 + l2 - 0.004)
+		th = math.acos(min(1.0, max(-1.0, (l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2))))
+		u, v = (a - b).normalized(), (c - b).normalized()
+		n = u.cross(v)
+		if n.length < 1e-4:
+			n = u.cross(Vector((0.3, 0.5, -0.8)))
+		n.normalize()
+		R1 = Quaternion(n, th - u.angle(v))
+		R2 = (b + R1 @ (c - b) - a).rotation_difference(T - a)
+		Mu = about(a, R2) @ ub.matrix
+		Ml = about(a, R2) @ about(b, R1) @ lb.matrix
+		return Mu, Ml, about(a, R2) @ about(b, R1) @ c
+	for name in names:
+		act = bpy.data.actions.get(name)
+		bones = [bn for bn in rel if act and _quat_keys(act, bn)]
+		if len(bones) < len(rel):
+			print("GRIP no such move, or an arm bone without keys:", name, bones)
+			continue
+		ad.action = act
+		f_end = float(act.frame_range[1])
+		frames = [float(f) for f in range(int(f_end) + 1)] + ([f_end] if f_end % 1 else [])
+		vals = {bn: [] for bn in rel}
+		was, pulls = [], []
+		for f in frames:
+			sc.frame_set(int(f), subframe=f - int(f))
+			S = pbs["hand.r"].matrix @ slot_in_hand
+			a_l, b_l, c_l = pbs["upperarm.l"].head.copy(), pbs["lowerarm.l"].head.copy(), pbs["hand.l"].head.copy()
+			loc = S.inverted() @ c_l
+			side = Vector((loc.x, 0.0, loc.z))
+			was.append(side.length)
+			side = side.normalized() * off if side.length > 1e-4 else Vector((off, 0.0, 0.0))
+			T = S @ (Vector((0.0, y_grip, 0.0)) + side)
+			far = (T - a_l).length - ((b_l - a_l).length + (c_l - b_l).length - 0.03)
+			q = {}
+			if far > 0:  # too far for the left arm: the right hand comes in toward the left shoulder
+				wr = pbs["wrist.r"]
+				w0 = wr.head.copy()
+				Mu, Ml, w1 = reach("r", w0, w0 + (a_l - T).normalized() * far)
+				Mw = Matrix.Translation(w1 - w0) @ wr.matrix  # (the wrist keeps its turn in the room: the haft points the same way)
+				q["upperarm.r"] = ((pbs["upperarm.r"].parent.matrix @ rel["upperarm.r"]).inverted() @ Mu).to_quaternion()
+				q["lowerarm.r"] = ((Mu @ rel["lowerarm.r"]).inverted() @ Ml).to_quaternion()
+				q["wrist.r"] = ((Ml @ rel["wrist.r"]).inverted() @ Mw).to_quaternion()
+				T = T + (w1 - w0)
+			else:
+				for bn in ("upperarm.r", "lowerarm.r", "wrist.r"):
+					q[bn] = pbs[bn].rotation_quaternion.copy()
+			pulls.append(max(0.0, far))
+			Mu, Ml, _c = reach("l", c_l, T)
+			q["upperarm.l"] = ((pbs["upperarm.l"].parent.matrix @ rel["upperarm.l"]).inverted() @ Mu).to_quaternion()
+			q["lowerarm.l"] = ((Mu @ rel["lowerarm.l"]).inverted() @ Ml).to_quaternion()
+			for bn in rel:
+				if vals[bn] and vals[bn][-1].dot(q[bn]) < 0:
+					q[bn] = -q[bn]
+				vals[bn].append(q[bn])
+		for bn, qs in vals.items():
+			fcs = _quat_keys(act, bn)
+			for fc in fcs:
+				fc.keyframe_points.clear()
+			for f, q in zip(frames, qs):
+				for i, fc in enumerate(fcs):
+					fc.keyframe_points.insert(f, q[i], options={"FAST"})
+			for fc in fcs:
+				fc.update()
+		act.update_tag()
+		miss = []
+		for f in frames:
+			sc.frame_set(int(f), subframe=f - int(f))
+			loc = (pbs["hand.r"].matrix @ slot_in_hand).inverted() @ pbs["hand.l"].head
+			miss.append((loc - Vector((0.0, y_grip, 0.0))).length)
+		print("GRIP %s: left hand was %.2f-%.2f m off the haft, now %.2f-%.2f m from its spot; right hand pulled in up to %.2f m (%d of %d frames)"
+			% (name, min(was), max(was), min(miss), max(miss), max(pulls), sum(p_ > 0 for p_ in pulls), len(frames)))
+	ad.action = act_was
+	ad.use_nla = nla_was
+
+
 # F1362, the Tunnel Rat (owner: "the small guy should hit from right to left, like swing horizontally"): the same arm
 # solver as the Lost Miner's chop, on a FLAT circle round his right shoulder. It starts behind his right side, sweeps
 # across his front at shoulder height (the hit, straight ahead) and stops out in front of his left side; the shovel's
@@ -2079,6 +2181,8 @@ def build(name, look):
 		_diagonal_chop(arm)
 	if cfg.get("side_swing"):
 		_diagonal_chop(arm, plan=SIDE_SWING)
+	if cfg.get("two_hand_grip"):  # F1362, the Foreman: the left hand stays on the haft in his two-handed moves
+		_left_hand_on_haft(arm, cfg["two_hand_grip"])
 	if cfg.get("new_body"):  # F1362: the whole body hand-built bone by bone (skeleton_body.py)
 		import skeleton_body
 		skeleton_body.build(arm, meshes, cfg, sys.modules[__name__], name)

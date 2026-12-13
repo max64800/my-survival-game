@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Foreman rebuilt</title>
-<meta name="claude:search" content="A 3D review page for a game\'s big skeleton boss, the Foreman, rebuilt bone by bone. See the old model and the new one side by side, standing, swinging his heavy two-handed pick (chop or spin) or walking; zoom to the head or the pick hand, drag to turn, pause the move, and write notes.">
+<meta name="claude:search" content="A 3D review page for a game\'s big skeleton boss, the Foreman, rebuilt bone by bone. See him standing, swinging his heavy two-handed pick (chop or spin) or walking; zoom to the head or the pick hand, drag to turn, pause the move, and write notes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -46,12 +46,6 @@ textarea{width:100%;min-height:120px;font:16px/1.5 inherit;font-family:inherit;p
     <button data-f="beard" aria-pressed="false">Head</button>
     <button data-f="pick" aria-pressed="false">Pick hand</button>
   </div>
-  <div class="row" role="group" aria-label="Show">
-    <span class="lab">Show</span>
-    <button data-s="both" aria-pressed="true">Old and new</button>
-    <button data-s="new" aria-pressed="false">New only</button>
-    <button data-s="old" aria-pressed="false">Old only</button>
-  </div>
   <div class="row" role="group" aria-label="Move">
     <span class="lab">Move</span>
     <button data-a="Idle" aria-pressed="true">Stand</button>
@@ -83,7 +77,7 @@ textarea{width:100%;min-height:120px;font:16px/1.5 inherit;font-family:inherit;p
 <script>
 {
 const KINDS = [["foreman","Foreman"]];
-const AGES = [["old","Old"],["new","New"]];
+const AGES = [["new",""]];  // owner, Dec 13: pages show only the new version, never the old one
 const bench = document.getElementById("bench"), wait = document.getElementById("wait"), note = document.getElementById("note");
 const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
 renderer.outputEncoding = THREE.sRGBEncoding;
@@ -264,7 +258,6 @@ function group(attr, set) {
   }));
 }
 group("f", v => { focus = v; frame(); });
-group("s", v => { showing = v; layout(); });
 group("a", v => { anim = v; play(); });
 note.addEventListener("input", () => {
   notes[kind] = note.value;
