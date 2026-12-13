@@ -1101,7 +1101,11 @@ def tool(kind):
 		for k in range(2):
 			kit.ring(r * 1.15, 0.012, (0, hy - 0.12 - k * 0.06, 0), ir, rot=(90, 0, 0), seg=10)
 	elif kind == "rat_shovel":  # F1362: hand-built (skeleton_gear.py), the Bone Rot's poison slime kept (F1107)
-		skeleton_gear.shovel(wood, paint_mat("twine"), glow_mat("poison_goo", (0.35, 0.95, 0.12), 2.2))
+		# (round 2, owner: "a bunch of white stuff at the end of his shovel, which is odd": the glowing slime is gone;
+		# "the shovel needs to be 90 degrees rotated, so the thin part hits you": turned in his hand so the blade's
+		# edge lies along the way his hand swings, SIDE_SWING's lead_vec)
+		for o in skeleton_gear.shovel(wood, paint_mat("twine"), None):
+			o.matrix_world = Matrix.Rotation(math.radians(-29.4), 4, "Y") @ o.matrix_world
 	elif kind == "shovel":
 		kit.cylinder(0.03, 0.75, (0, 0.2, 0), wood, rot=(90, 0, 0), verts=7, bevel=0.005)
 		kit.box((0.2, 0.05, 0.035), (0, -0.19, 0), wood, bevel=0.01, wobble=0.004)  # the D-grip's bar
@@ -1611,9 +1615,14 @@ def _arms_in(arm, deg):
 # across his front at shoulder height (the hit, straight ahead) and stops out in front of his left side; the shovel's
 # flat face leads all the way (a whack). Angles: 0 = straight out to his right, 90 = straight ahead.
 SIDE_SWING = dict(
-	lead="z", lead_sign=float(os.environ.get("RAT_LEAD", 0)) or None,  # the blade's faces look along the slot's Z (measured on the built shovel: skeleton_gear.shovel)
-	e1=(-1.0, 0.0, 0.06), e2=(0.0, -1.0, -0.10), arc_r=0.56, cock=18.0,
-	th_lift=35.0, th_top=-38.0, th_back=-50.0, th_hit=100.0, th_end=142.0,
+	# round 2 (owner: "his hand needs to be straight when he's attacking, it's bent in the wrist a lot and in the
+	# elbow... the thin part of the shovel is going to hit you"): measured at rest, his forearm points along
+	# (0.682, 0.623, 0.384) in the hand slot's axes. The swing keeps that same hold: the handle 48 degrees ahead of
+	# the arm (cock < 0 = ahead), the hand moving along -(0.871, 0, 0.491), so the wrist stays as it is when he stands.
+	# The shovel is turned in his hand (tool()) so its edge lies along that line: the thin edge leads.
+	lead_vec=(-0.871, 0.0, -0.491), lead_sign=float(os.environ.get("RAT_LEAD", 0)) or 1.0,
+	e1=(-1.0, 0.0, 0.06), e2=(0.0, -1.0, -0.10), arc_r=0.63, cock=-48.0, roll_forearm=True, reach_max=0.588,
+	th_lift=20.0, th_top=-40.0, th_back=-55.0, th_hit=50.0, th_end=100.0,
 	lift_off=(-0.40, -0.10, -0.22),  # the first lift key, from his shoulder: out to his right, hand still low
 	pole_out=(-0.25, 0.30, -0.92), pole_lift=(-0.35, 0.55, -0.75),  # the elbow points down and a bit back
 	twist=(-30.0, 28.0), lean=(-3.0, 9.0), follow=4.5,
@@ -1648,6 +1657,9 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57, plan=None):
 		return (pbs["hand.r"].matrix @ slot_in_hand).copy()
 	S0, S1 = slot_at(0.0), slot_at(f_end)
 	if os.environ.get("CHOP_DEBUG"):
+		sc.frame_set(0)
+		_fd = (pbs["wrist.r"].head - pbs["lowerarm.r"].head).normalized()
+		print("CHOPGRIP forearm in slot axes", [round(v, 3) for v in S0.to_3x3().transposed() @ _fd], "lengths", [round((pbs[b_].tail - pbs[b_].head).length, 3) for b_ in chain], "shoulder to slot", round((S0.translation - pbs["upperarm.r"].head).length, 3))
 		print("CHOPBODY", {bn: [round(v, 2) for v in pbs[bn].head] for bn in ("chest", "neck", "head", "upperarm.r", "upperarm.l", "spine") if bn in pbs})
 	# which way the pick's point faces, in the slot's own axes: the way the hand moves at the old chop's hit
 	a, b = slot_at(f_hit - 1.5), slot_at(f_hit + 1.5)
@@ -1739,6 +1751,8 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57, plan=None):
 	# the hand from how he holds the pick at rest
 	turn_of = {}
 	def lead_vec(sgn):
+		if "lead_vec" in plan:
+			return Vector(plan["lead_vec"]).normalized() * sgn
 		return Vector((0.0, 0.0, sgn)) if lead_axis == "z" else Vector((sgn, 0.0, 0.0))
 	for sgn in (-1.0, 1.0):
 		pt_local = lead_vec(sgn)
@@ -1895,6 +1909,8 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57, plan=None):
 		sc.frame_set(int(f), subframe=f - int(f))
 		C = pbs["chest"].matrix.copy()
 		basis = {bn: Matrix.Translation(pbs[bn].location) @ pbs[bn].rotation_quaternion.to_matrix().to_4x4() for bn in chain}
+		if prev_basis is None:
+			hold_hand = basis["hand.r"].to_3x3()  # how the hand sits on the forearm as he stands
 		if prev_basis is not None:
 			for bn in ("upperarm.r", "lowerarm.r", "hand.r"):
 				basis[bn] = Matrix.Translation(basis[bn].to_translation()) @ prev_basis[bn].to_3x3().to_4x4()
@@ -1908,8 +1924,9 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57, plan=None):
 		# never past 94% of the arm's full reach (0.66 m, measured): a dead-straight arm has no elbow side, and the
 		# elbow step then spun the upper arm ~170 degrees a frame (frames 9-13 in round 5's first try)
 		sh = fk(C, basis)["upperarm.r"].translation
-		if (goal - sh).length > 0.62:
-			goal = sh + (goal - sh).normalized() * 0.62
+		REACH = plan.get("reach_max", 0.62)
+		if (goal - sh).length > REACH:
+			goal = sh + (goal - sh).normalized() * REACH
 		for _ in range(40):
 			for bn in ("lowerarm.r", "upperarm.r"):
 				P = fk(C, basis)
@@ -1933,12 +1950,23 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57, plan=None):
 				ang = -ang
 			fk_par = {"upperarm.r": C}
 			rot_basis(basis, "upperarm.r", None, Matrix.Rotation(ang, 3, ax))
+		if plan.get("roll_forearm"):
+			# (the Rat, round 2, owner: "bent in the wrist a lot"): the forearm rolls about its own line (as a real
+			# forearm does) until the hand sits on it as near as it can to how he holds the shovel standing; before
+			# this the hand alone made up the whole turn, up to 178 degrees
+			P = fk(C, basis)
+			ax = (P["hand.r"].translation - P["lowerarm.r"].translation).normalized()
+			want = Hm.to_3x3() @ hold_hand.inverted() @ (P["wrist.r"] @ rest_rel["hand.r"]).to_3x3().inverted()
+			qd = want.to_quaternion()
+			phi = 2 * math.atan2(Vector((qd.x, qd.y, qd.z)).dot(ax), qd.w)
+			fk_par = {"lowerarm.r": P["upperarm.r"]}
+			rot_basis(basis, "lowerarm.r", None, Matrix.Rotation(phi, 3, ax))
 		# the hand's own turn, exactly
 		P = fk(C, basis)
 		par = P["wrist.r"] @ rest_rel["hand.r"]
 		local = par.to_3x3().inverted() @ Hm.to_3x3()
 		basis["hand.r"] = Matrix.Translation(basis["hand.r"].to_translation()) @ local.to_4x4()
-		dbg["wrist"] = max(dbg.get("wrist", 0.0), math.degrees(basis["hand.r"].to_quaternion().angle)) if f_up <= f <= f_hit + FOLLOW else dbg.get("wrist", 0.0)
+		dbg["wrist"] = max(dbg.get("wrist", 0.0), math.degrees(((hold_hand.inverted() @ basis["hand.r"].to_3x3()) if plan.get("roll_forearm") else basis["hand.r"]).to_quaternion().angle)) if f_up <= f <= f_hit + FOLLOW else dbg.get("wrist", 0.0)
 		turns = [0, 0, 0]
 		if prev_basis is not None:
 			turns = [round(math.degrees(2 * math.acos(min(1.0, abs(prev_basis[bn].to_quaternion().dot(basis[bn].to_quaternion())))))) for bn in ("upperarm.r", "lowerarm.r", "hand.r")]
@@ -1956,7 +1984,7 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57, plan=None):
 			dbg["head"] = min(dbg.get("head", 9.0), (pt - hc).length)
 		if os.environ.get("CHOP_DEBUG"):
 			el, hd = Ci @ P["lowerarm.r"].translation, Ci @ P["hand.r"].translation
-			print("CHOPDBG f=%.0f elbow(%.2f,%.2f,%.2f) hand(%.2f,%.2f,%.2f) miss=%.3f turns %s reach %.2f wrist %.0f" % (f, *el, *hd, (P["hand.r"].translation - goal).length, turns, (P["hand.r"].translation - P["upperarm.r"].translation).length, math.degrees(basis["hand.r"].to_quaternion().angle)))
+			print("CHOPDBG f=%.0f elbow(%.2f,%.2f,%.2f) hand(%.2f,%.2f,%.2f) miss=%.3f turns %s reach %.2f wrist %.0f" % (f, *el, *hd, (P["hand.r"].translation - goal).length, turns, (P["hand.r"].translation - P["upperarm.r"].translation).length, math.degrees(((hold_hand.inverted() @ basis["hand.r"].to_3x3()) if plan.get("roll_forearm") else basis["hand.r"]).to_quaternion().angle)))
 		for bn in chain:
 			baked[bn].append(basis[bn].to_quaternion())
 	print("CHOP biggest turn in one frame: %.0f deg, elbow/forearm closest to the body's middle: %.2f m, arm closest to the skull's middle: %.2f m" % (dbg["turn"], dbg["clear"], dbg["head"]))

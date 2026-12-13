@@ -1269,12 +1269,32 @@ def cap(skull, wool, band, wax, worn, dark):
 	parts = []
 	H, C = skull.H, skull.C
 	t0 = 0.14  # (first try 0.33: perched on top like a party hat)
-	GAP = 0.016
+	GAP = 0.024  # (round 2, owner: "his hat needs to be a lot bigger, I can still see the back of his head": was 0.016)
 	TT = 0.8  # the wool leaves the skull here and slumps over backwards
+	BACK = 0.9  # (0.4 still showed the back of his skull) the rim hangs this far (in skull heights) below the skull's middle at the back: the back of his head is covered
+
+	def drop(y, t):  # how far a point at depth y sinks: nothing at the brow, all of it at the back, fading out up the dome
+		b = max(0.0, min(1.0, (y - C[1] + 0.6 * skull.ry) / (1.6 * skull.ry)))
+		f = max(0.0, min(1.0, 1.0 - (t - t0) / (0.62 - t0)))
+		return (t0 + BACK) * H * b * b * (3 - 2 * b) * f * f * (3 - 2 * f)
 
 	def rad(t, out=0.0):
 		m = skull.m(0.0, max(t, 0.0)) if t > 0 else 1.0
 		return skull.rx * m + GAP + out, skull.ry * m + GAP + 0.004 + out
+	def sink(q, t):  # drop a point, then push it out so it still clears the skull, which is wider lower down
+		# (round 2, first try: only dropped: his skull poked through the cap's back in two pale ovals)
+		d = drop(q[1], t)
+		if d <= 0.0:
+			return q
+		q = np.array(q, dtype=float)
+		q[2] -= d
+		rx2, ry2 = rad((q[2] - C[2]) / H)
+		dx, dy = q[0] - C[0], q[1] - C[1] + 0.004
+		e = math.hypot(dx / rx2, dy / ry2)
+		need = 1.0 + 0.14 * min(1.0, d / (0.06 * H))  # (second try, need 1.0: the skull's corners still showed: it is squarer than an egg)
+		if 1e-6 < e < need:
+			q[0], q[1] = C[0] + dx * need / e, C[1] - 0.004 + dy * need / e
+		return q
 	P, R = [], []
 	for t in np.linspace(t0 - 0.005, TT, 10):
 		rx, ry = rad(t)
@@ -1282,12 +1302,16 @@ def cap(skull, wool, band, wax, worn, dark):
 		R.append((ry, rx))  # (up = his left here, so the path may bend over backwards)
 	rx, ry = rad(TT)
 	# (first try: the dome closed to a point, then the tail grew out of it: a little hook)
-	for dy, dz, k in ((0.016, 0.04, 0.88), (0.05, 0.07, 0.72), (0.092, 0.078, 0.56), (0.13, 0.058, 0.42), (0.156, 0.018, 0.29), (0.166, -0.02, 0.16)):
+	# (round 2: a fatter, longer bag that hangs down behind his head)
+	for dy, dz, k in ((0.018, 0.045, 0.93), (0.058, 0.08, 0.84), (0.108, 0.088, 0.72), (0.156, 0.06, 0.6), (0.19, 0.008, 0.47), (0.208, -0.05, 0.33), (0.214, -0.1, 0.17)):
 		P.append(C + _v((0, dy, TT * H + dz)))
 		R.append((ry * k, rx * k))
 	rings, s = G.sweep(P, R, (1, 0, 0), n=28, ex=2.1, jit=0.0026, seed=1363)
+	for i, t in enumerate(np.linspace(t0 - 0.005, TT, 10)):
+		for k in range(len(rings[i])):
+			rings[i][k] = sink(np.array(rings[i][k], dtype=float), t)
 	o = tube("cap_dome", rings, wool, [v / 0.4 for v in s], 2 * math.pi * 0.14 / 0.4)
-	for ha, ht, hr_, seed in ((math.radians(70), 0.62, 0.017, 411), (math.radians(215), 0.52, 0.02, 412), (math.radians(-48), 0.72, 0.014, 413)):
+	for ha, ht, hr_, seed in ((math.radians(70), 0.62, 0.014, 411), (math.radians(-48), 0.72, 0.012, 413)):  # (round 2: no hole at the back, smaller ones: the owner still saw his skull)
 		tgt = C + _v((math.sin(ha) * skull.rx * 1.2, -math.cos(ha) * skull.ry * 1.2, ht * H))
 		_, _, lens_ = tear_hole(o, tgt, hr_, seed, dark, depth=0.006)
 		bpy.data.objects.remove(lens_, do_unlink=True)  # (the skull shows through)
@@ -1295,7 +1319,8 @@ def cap(skull, wool, band, wax, worn, dark):
 
 	def pt(a, t, out=0.0):
 		rx, ry = rad(t, out)
-		return C + _v((math.sin(a) * rx, -math.cos(a) * ry - 0.004 + 0.012 * max(0.0, t - 0.6), t * H + 0.012 * t))
+		q = C + _v((math.sin(a) * rx, -math.cos(a) * ry - 0.004 + 0.012 * max(0.0, t - 0.6), t * H + 0.012 * t))
+		return sink(q, t)
 	# the cuff: turned up, thick, uneven, sagging at his left ear
 	NB = 36
 	ring = []
