@@ -131,6 +131,7 @@ PAINT = {
 	"iron_soot": ("iron_b", (0.14, 0.13, 0.12), 0.7, 0.0),
 	"iron_dent": ("iron_b", (0.30, 0.29, 0.28), 0.6, 0.0),
 	"beard_ember": ("ropev_a", (0.30, 0.14, 0.07), 1.0, 0.0),
+	"twine": ("ropev_a", (0.30, 0.25, 0.17), 1.0, 0.0),  # (F1362: the Tunnel Rat's shovel grip and rope belt)
 }
 TILE = {"bone": 0.7, "bone_ghost": 0.7, "bone_grime": 0.7, "wool": 0.6, "wool_ghost": 0.6, "wool_dark": 0.6,
 	"iron": 0.45, "iron_black": 0.45, "leather": 0.5, "beard": 0.25, "beard_ghost": 0.25, "beard_red": 0.25, "wood": 0.5, "copper": 0.4, "brass": 0.45, "brass_dark": 0.45}
@@ -143,7 +144,10 @@ CREATURES = {
 		paint={"bone": "bone_grime", "cloth": "wool_moss", "metal": "iron", "leather": "leather", "shirt": "shirt_moss"},
 		eyes=(1.0, 0.72, 0.2), eye_glow=2.2, beard="beard", beard_len=0.36, beard_w=0.40,
 		pose={"spine": (22, 0, 0), "chest": (10, 0, 0), "head": (-24, 0, 0)}, chest_scale=(1.05, 1.0, 1.0),
-		helmet="cap", tool="shovel", new_beard=True,
+		helmet="cap", tool="rat_shovel", new_beard=True,
+		# F1362 (Dec 13, owner: "do the small rat... improve his small body and shovel", in the Lost Miner's style): the
+		# body hand-built bone by bone (skeleton_body.py, the "rat" outfit), a hand-built shovel, a flat sideways swing
+		new_body=True, old_beard=True, outfit="rat", arms_in=14, side_swing=True,
 		looks={"grime": {}, "soot": dict(paint={"bone": "bone_soot", "cloth": "wool_soot", "leather": "leather_soot", "shirt": "shirt_soot"}, beard="beard_soot", eyes=(1.0, 0.42, 0.12)),
 			"rust": dict(paint={"bone": "bone_rust", "cloth": "wool_soot", "leather": "leather_tan", "shirt": "shirt_rust"}, beard="beard_brown", eyes=(0.85, 1.0, 0.3))}),
 	"lost_miner": dict(src="Skeleton_Rogue", height=1.4, drop=["Skeleton_Rogue_Hood"], head_k=0.82,
@@ -1096,6 +1100,8 @@ def tool(kind):
 					rot=(s * 22 * t0, 0, 0))
 		for k in range(2):
 			kit.ring(r * 1.15, 0.012, (0, hy - 0.12 - k * 0.06, 0), ir, rot=(90, 0, 0), seg=10)
+	elif kind == "rat_shovel":  # F1362: hand-built (skeleton_gear.py), the Bone Rot's poison slime kept (F1107)
+		skeleton_gear.shovel(wood, paint_mat("twine"), glow_mat("poison_goo", (0.35, 0.95, 0.12), 2.2))
 	elif kind == "shovel":
 		kit.cylinder(0.03, 0.75, (0, 0.2, 0), wood, rot=(90, 0, 0), verts=7, bevel=0.005)
 		kit.box((0.2, 0.05, 0.035), (0, -0.19, 0), wood, bevel=0.01, wobble=0.004)  # the D-grip's bar
@@ -1600,7 +1606,21 @@ def _arms_in(arm, deg):
 				fc.update()
 
 
-def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
+# F1362, the Tunnel Rat (owner: "the small guy should hit from right to left, like swing horizontally"): the same arm
+# solver as the Lost Miner's chop, on a FLAT circle round his right shoulder. It starts behind his right side, sweeps
+# across his front at shoulder height (the hit, straight ahead) and stops out in front of his left side; the shovel's
+# flat face leads all the way (a whack). Angles: 0 = straight out to his right, 90 = straight ahead.
+SIDE_SWING = dict(
+	lead="z", lead_sign=float(os.environ.get("RAT_LEAD", 0)) or None,  # the blade's faces look along the slot's Z (measured on the built shovel: skeleton_gear.shovel)
+	e1=(-1.0, 0.0, 0.06), e2=(0.0, -1.0, -0.10), arc_r=0.56, cock=18.0,
+	th_lift=35.0, th_top=-38.0, th_back=-50.0, th_hit=100.0, th_end=142.0,
+	lift_off=(-0.40, -0.10, -0.22),  # the first lift key, from his shoulder: out to his right, hand still low
+	pole_out=(-0.25, 0.30, -0.92), pole_lift=(-0.35, 0.55, -0.75),  # the elbow points down and a bit back
+	twist=(-30.0, 28.0), lean=(-3.0, 9.0), follow=4.5,
+	hold_keys=(1.0, 2.0, 3.0, 4.5), return_keys=((7.0, (0.05, -0.50, -0.18), 0.0), (9.0, (-0.15, -0.45, -0.25), 0.45), (11.0, (-0.15, -0.45, -0.25), 0.85)))
+
+
+def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57, plan=None):
 	"""F1362 round 4 (owner: "a bigger swing, diagonal from top-left to top-right, aimed at my head, not off to his
 	right side"): the right arm is led by a hand target along a big arc: wound up over his LEFT shoulder, across his
 	front at the player's head height at the hit (impact s, creature_rig.gd), out high to his right, back to the move's
@@ -1640,17 +1660,22 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 	# ends sharp, the handle along Y). Every round before this the head was twisted half sideways in his hand: the
 	# owner's "his wrist is rotated in a weird way, he's not using the end of the pickaxe"
 	pt_local = Vector((-1.0, 0.0, 0.0))
+	plan = plan or {}
+	lead_axis = plan.get("lead", "x")
 	# F1362 round 8 (owner: "he raises it to the top right, then without rotating puts it to the bottom left with a
 	# straight arm... from the right shoulder to the left leg diagonally, with the pointy thing forward"): ONE flat
 	# circle round his right shoulder, arm straight. It starts high out to his right, passes straight ahead on his
 	# middle line (the hit), and ends low in front of his left leg. The pick keeps one fixed angle to the arm all the
 	# way (handle leaning back from the arm, in the same flat circle), so the point always leads and nothing twists.
 	SH = Vector((-0.23, -0.12, 1.08))  # his right shoulder (body space: front -Y, his left +X)
-	e1 = Vector((-0.55, 0.10, 0.83)).normalized()  # the top: high, out to his right, a touch back
-	e2 = Vector((0.40, -1.0, 0.0)).normalized()  # the hit: straight ahead, in toward his middle line
+	if plan:  # (measured: the Rat's hunch puts his shoulder somewhere else)
+		sc.frame_set(0)
+		SH = pbs["upperarm.r"].head.copy()
+	e1 = Vector(plan.get("e1", (-0.55, 0.10, 0.83))).normalized()  # the top: high, out to his right, a touch back
+	e2 = Vector(plan.get("e2", (0.40, -1.0, 0.0))).normalized()  # the hit: straight ahead, in toward his middle line
 	e2 = (e2 - e1 * e2.dot(e1)).normalized()
-	ARC_R = 0.60  # (the arm's full reach is 0.66: all but straight)
-	COCK = math.radians(35)  # the handle leans this far back from the arm, the whole swing
+	ARC_R = plan.get("arc_r", 0.60)  # (the arm's full reach is 0.66: all but straight)
+	COCK = math.radians(plan.get("cock", 35.0))  # the handle leans this far back from the arm, the whole swing
 
 	def arc_dir(deg):
 		a_ = math.radians(deg)
@@ -1659,27 +1684,33 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 	def on_arc(deg):
 		return SH + arc_dir(deg) * ARC_R
 	TH_TOP, TH_BACK, TH_HIT, TH_END = -4.0, -14.0, 92.0, 165.0  # (round 9, owner: "even more past his left leg, even more diagonally")
+	if plan:
+		TH_TOP, TH_BACK, TH_HIT, TH_END = plan["th_top"], plan["th_back"], plan["th_hit"], plan["th_end"]
+	TH_LIFT = plan.get("th_lift", 165.0)  # where the tool's turn starts as he lifts it
+	FOLLOW = plan.get("follow", 3.5)  # frames from the hit to the end of the follow-through
 	f_up, f_go = f_hit * 0.55, f_hit * 0.74  # wound up; then a slow creep further back before the fast chop
 
 	def theta(f):  # where on the circle the arm is
 		if f <= f_up:  # lifting: the pick comes up through the same circle backwards (forward-low, up, back): never out sideways
-			return 165.0 + (TH_TOP - 165.0) * smooth(f / f_up)
+			return TH_LIFT + (TH_TOP - TH_LIFT) * smooth(f / f_up)
 		if f <= f_go:
 			return TH_TOP + (TH_BACK - TH_TOP) * smooth((f - f_up) / (f_go - f_up))
 		if f <= f_hit:
 			t_ = (f - f_go) / (f_hit - f_go)
 			return TH_BACK + (TH_HIT - TH_BACK) * t_ * t_  # the chop speeds up all the way down
-		t_ = min(1.0, (f - f_hit) / 3.5)
+		t_ = min(1.0, (f - f_hit) / FOLLOW)
 		return TH_HIT + (TH_END - TH_HIT) * (1 - (1 - t_) ** 2)  # through the hit, slowing to a stop low at his left leg
 	keys = [(0.0, S0.translation, None),
-		(f_hit * 0.27, Vector((-0.50, -0.26, 1.00)), None),  # lifted up his right side
+		(f_hit * 0.27, (SH + Vector(plan["lift_off"])) if plan else Vector((-0.50, -0.26, 1.00)), None),  # lifted up his right side
 		(f_up, on_arc(TH_TOP), None)]
 	for t_ in (0.5, 1.0):
 		keys.append((f_up + (f_go - f_up) * t_, on_arc(theta(f_up + (f_go - f_up) * t_)), None))
 	for t_ in (0.3, 0.55, 0.75, 0.9, 1.0):
 		keys.append((f_go + (f_hit - f_go) * t_, on_arc(theta(f_go + (f_hit - f_go) * t_)), None))
-	for df in (1.0, 2.0, 3.5, 6.5):  # (held low: the pick bit in)
+	for df in plan.get("hold_keys", (1.0, 2.0, 3.5, 6.5)):  # (held low: the pick bit in)
 		keys.append((f_hit + df, on_arc(theta(f_hit + df)), None))
+	for df, off, w in plan.get("return_keys", ()):  # (the Rat: back round his front to his side, never through his own chest; w = how far home)
+		keys.append((f_hit + df, (SH + Vector(off)).lerp(S1.translation, w), None))
 	keys.append((f_end, S1.translation, None))
 
 	def pos(f):
@@ -1707,11 +1738,14 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 	# the side that is pointing down"): the head has two sharp ends; lead with whichever end needs the smaller turn of
 	# the hand from how he holds the pick at rest
 	turn_of = {}
+	def lead_vec(sgn):
+		return Vector((0.0, 0.0, sgn)) if lead_axis == "z" else Vector((sgn, 0.0, 0.0))
 	for sgn in (-1.0, 1.0):
-		pt_local = Vector((sgn, 0.0, 0.0))
-		turn_of[sgn] = 2 * math.acos(min(1.0, abs(S0.to_quaternion().dot(orient(0.0).to_quaternion()))))
-	pt_local = Vector((min(turn_of, key=turn_of.get), 0.0, 0.0))
-	print("CHOP leading end %+d: hand turns from rest %s deg" % (pt_local.x, {int(k): round(math.degrees(v)) for k, v in turn_of.items()}))
+		pt_local = lead_vec(sgn)
+		# (the Rat: compared where the wind-up is reached, not at rest, his lift turns the tool a long way anyway)
+		turn_of[sgn] = 2 * math.acos(min(1.0, abs(S0.to_quaternion().dot(orient(f_up if plan else 0.0).to_quaternion()))))
+	pt_local = lead_vec(plan.get("lead_sign") or min(turn_of, key=turn_of.get))
+	print("CHOP leading end %+d: hand turns from rest %s deg" % (pt_local.x + pt_local.z, {int(k): round(math.degrees(v)) for k, v in turn_of.items()}))
 	# blend: designed orientation in the middle, the move's own at both ends
 	def slot_target(f):
 		w = smooth(min(1.0, f / (f_hit * 0.2))) * smooth(min(1.0, (f_end - f) / (f_end - f_hit - 5.0)))
@@ -1725,7 +1759,8 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 	def twist(f):
 		up = smooth(min(1.0, f / (f_hit * 0.74))) * (1 - smooth((f - f_hit * 0.74) / (f_hit * 0.26)))
 		down = smooth((f - f_hit + 1.0) / 4.0) * (1 - smooth((f - f_hit - 6.5) / (f_end - f_hit - 6.5)))
-		return -math.radians(22) * up + math.radians(16) * down  # (round 6: cocked to his right, then into the chop)
+		tw = plan.get("twist", (-22.0, 16.0))
+		return math.radians(tw[0]) * up + math.radians(tw[1]) * down  # (round 6: cocked to his right, then into the chop)
 
 	# (round 6, owner: "when he's attacking he should move forward a little"): he leans back a touch winding up, then
 	# throws his body forward into the chop and steps 10 cm in, back to his place by the move's end
@@ -1734,7 +1769,8 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 
 	def lean(f):
 		back = smooth(min(1.0, f / (f_hit * 0.6))) * (1 - smooth((f - f_hit * 0.6) / (f_hit * 0.4)))
-		return -math.radians(6) * back + math.radians(14) * into(f)
+		ln = plan.get("lean", (-6.0, 14.0))
+		return math.radians(ln[0]) * back + math.radians(ln[1]) * into(f)
 
 	frames = [float(f) for f in range(int(f_end) + 1)] + ([f_end] if f_end % 1 else [])
 	hip_path = 'pose.bones["hips"].location'
@@ -1828,9 +1864,9 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 	# step by step until the hand's root is on its spot, swing the elbow down and out, then give the hand its exact turn
 	rest_rel = {bn: pbs[bn].parent.bone.matrix_local.inverted() @ pbs[bn].bone.matrix_local for bn in chain}
 	hand_of_slot = slot_in_hand.inverted()
-	pole_out = Vector((-0.7, 0.2, -0.7)).normalized()  # (round 6) the elbow out to his right and down all through the chop
+	pole_out = Vector(plan.get("pole_out", (-0.7, 0.2, -0.7))).normalized()  # (round 6) the elbow out to his right and down all through the chop
 
-	pole_lift = Vector((-0.5, 0.75, -0.45)).normalized()  # lifting it: the elbow back (pointing down-out flipped it at frame 2)
+	pole_lift = Vector(plan.get("pole_lift", (-0.5, 0.75, -0.45))).normalized()  # lifting it: the elbow back (pointing down-out flipped it at frame 2)
 
 	def pole_at(f):
 		w = smooth((f - f_up) / (f_go - f_up + 1.5))  # (turns out slowly while he holds the wind-up)
@@ -1902,6 +1938,7 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 		par = P["wrist.r"] @ rest_rel["hand.r"]
 		local = par.to_3x3().inverted() @ Hm.to_3x3()
 		basis["hand.r"] = Matrix.Translation(basis["hand.r"].to_translation()) @ local.to_4x4()
+		dbg["wrist"] = max(dbg.get("wrist", 0.0), math.degrees(basis["hand.r"].to_quaternion().angle)) if f_up <= f <= f_hit + FOLLOW else dbg.get("wrist", 0.0)
 		turns = [0, 0, 0]
 		if prev_basis is not None:
 			turns = [round(math.degrees(2 * math.acos(min(1.0, abs(prev_basis[bn].to_quaternion().dot(basis[bn].to_quaternion())))))) for bn in ("upperarm.r", "lowerarm.r", "hand.r")]
@@ -1919,10 +1956,11 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 			dbg["head"] = min(dbg.get("head", 9.0), (pt - hc).length)
 		if os.environ.get("CHOP_DEBUG"):
 			el, hd = Ci @ P["lowerarm.r"].translation, Ci @ P["hand.r"].translation
-			print("CHOPDBG f=%.0f elbow(%.2f,%.2f,%.2f) hand(%.2f,%.2f,%.2f) miss=%.3f turns %s reach %.2f" % (f, *el, *hd, (P["hand.r"].translation - goal).length, turns, (P["hand.r"].translation - P["upperarm.r"].translation).length))
+			print("CHOPDBG f=%.0f elbow(%.2f,%.2f,%.2f) hand(%.2f,%.2f,%.2f) miss=%.3f turns %s reach %.2f wrist %.0f" % (f, *el, *hd, (P["hand.r"].translation - goal).length, turns, (P["hand.r"].translation - P["upperarm.r"].translation).length, math.degrees(basis["hand.r"].to_quaternion().angle)))
 		for bn in chain:
 			baked[bn].append(basis[bn].to_quaternion())
 	print("CHOP biggest turn in one frame: %.0f deg, elbow/forearm closest to the body's middle: %.2f m, arm closest to the skull's middle: %.2f m" % (dbg["turn"], dbg["clear"], dbg["head"]))
+	print("CHOP the wrist bends at most %.0f deg from straight during the swing" % dbg.get("wrist", 0.0))
 	Mh = slot_target(f_hit).to_3x3()
 	print("CHOP at the hit: point faces (%.2f,%.2f,%.2f), handle (%.2f,%.2f,%.2f), hand at height %.2f" % (*(Mh @ pt_local), *Mh.col[1], pos(f_hit).z))
 	for bn in chain:
@@ -1997,6 +2035,8 @@ def build(name, look):
 		_arms_in(arm, cfg["arms_in"])
 	if cfg.get("diagonal_chop"):
 		_diagonal_chop(arm)
+	if cfg.get("side_swing"):
+		_diagonal_chop(arm, plan=SIDE_SWING)
 	if cfg.get("new_body"):  # F1362: the whole body hand-built bone by bone (skeleton_body.py)
 		import skeleton_body
 		skeleton_body.build(arm, meshes, cfg, sys.modules[__name__], name)

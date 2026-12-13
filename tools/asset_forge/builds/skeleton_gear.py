@@ -306,6 +306,143 @@ def pick(kind, wood, leather):
 	return parts
 
 
+# ---------------------------------------------------------------- the shovel
+
+def shovel_z(x, y):
+	"""The Tunnel Rat's shovel blade: how far its middle sheet sits off the handle's line at (x, y): dished across,
+	scooped forward toward the tip."""
+	t = max(0.0, min(1.0, (y - 0.74) / 0.36))
+	fade = min(1.0, t * 3.0)
+	fade = fade * fade * (3 - 2 * fade)
+	return -0.024 * (1 - min(1.0, abs(x) / 0.135) ** 2) * fade + 0.03 * t * t
+
+
+def shovel(wood, twine, goo=None):
+	"""The Tunnel Rat's little shovel (F1362, owner: "improve his small body and shovel"): a crooked oak handle with a
+	knot in it, a cross grip lashed on at the butt, twine round the grip, an iron socket held by two riveted straps, and
+	a dished spade blade, chipped along its edge with a bite out of one side. goo = the Bone Rot's glowing poison slime
+	(F1107) smeared on the blade's end. Along +Y, the hand at 0, the blade's faces look along +Z and -Z. Returns the parts."""
+	iron, worn = iron_mats()
+	rng = random.Random(1362)
+	r = 0.027
+	y0, y1 = -0.2, 0.74
+	parts = []
+
+	def cx(y):
+		s = (y - y0) / (y1 - y0)
+		return 0.014 * math.sin(math.pi * s) - 0.006 * math.sin(3 * math.pi * s)
+
+	def cz(y):
+		return 0.007 * math.sin(2 * math.pi * (y - y0) / (y1 - y0))
+
+	def rad(y):
+		s = (y - y0) / (y1 - y0)
+		return r * (1.0 + 0.1 * s + 0.32 * math.exp(-((s - 0.47) / 0.035) ** 2))  # (the knot)
+	ys = np.linspace(y0, y1, 26)
+	rings, s = sweep([(cx(y), y, cz(y)) for y in ys], [(rad(y), rad(y) * 0.88) for y in ys], (0, 0, 1), n=10, ex=2.4, jit=0.0012, seed=21)
+	parts.append(solid("haft", rings, [wood], [v / 0.5 for v in s], 2 * math.pi * r / 0.5))
+	# the cross grip: a short bar across the butt, bowed, fat at both ends; the handle's end sits inside it
+	xs = np.linspace(-0.095, 0.095, 11)
+	P = [(x + cx(y0), y0 + 0.004 - 0.018 * (x / 0.095) ** 2, cz(y0)) for x in xs]
+	R = [(0.024 * (0.8 + 0.3 * abs(x / 0.095) ** 2) * (0.6 if abs(x) > 0.09 else 1), 0.022 * (0.8 + 0.3 * abs(x / 0.095) ** 2) * (0.6 if abs(x) > 0.09 else 1)) for x in xs]
+	rings, s = sweep(P, R, (0, 0, 1), n=9, ex=2.4, jit=0.0012, seed=22)
+	parts.append(solid("grip_bar", rings, [wood], [v / 0.5 for v in s], 2 * math.pi * 0.024 / 0.5))
+	# twine: a flat band wound round the handle where the hand holds it, and a tight lashing under the cross grip
+	for gy0, gy1, turns, w in ((-0.1, 0.12, 7, 0.0145), (-0.172, -0.13, 3, 0.008)):
+		H = []
+		for t in np.linspace(0, 1, 110):
+			y = gy0 + (gy1 - gy0) * t
+			ang = 2 * math.pi * turns * t
+			se = (abs(math.cos(ang)) ** 2.4 + abs(math.sin(ang)) ** 2.4) ** (-1 / 2.4)
+			rr = rad(y) * se + 0.0012
+			H.append((cx(y) + rr * math.cos(ang), y, cz(y) + rr * 0.88 * math.sin(ang)))
+		ends = [min(1, i / 6, (len(H) - 1 - i) / 6) for i in range(len(H))]
+		rings, s = sweep(H, [(0.004 * (0.4 + 0.6 * e), w * (0.5 + 0.5 * e)) for e in ends], (0, 1, 0), n=8, ex=3.0)
+		parts.append(solid("wrap", rings, [twine], [v / 0.3 for v in s], 0.3))
+	# the iron socket: a sleeve round the handle's top, flattening out into the blade's neck
+	sy = np.linspace(0.6, 0.8, 9)
+	P, R = [], []
+	for y in sy:
+		t = (y - 0.6) / 0.2
+		P.append((cx(min(y, y1)) * (1 - t), y, cz(min(y, y1)) * (1 - t) + shovel_z(0, y)))
+		R.append((rad(min(y, y1)) * 1.3 * (1 + 0.5 * t ** 2), rad(min(y, y1)) * 1.3 * (1 - 0.62 * t ** 1.5)))
+	R[0] = (R[0][0] * 0.9, R[0][1] * 0.9)
+	rings, s = sweep(P, R, (0, 0, 1), n=10, ex=2.6, jit=0.001, seed=23)
+	parts.append(solid("socket", rings, [iron], [v / 0.2 for v in s], 0.3))
+	parts.append(lathe("socket_lip", [(-0.008, rad(0.6) * 1.2), (-0.005, rad(0.6) * 1.46), (0.005, rad(0.6) * 1.46), (0.008, rad(0.6) * 1.2)],
+		(cx(0.6), 0.6, cz(0.6)), (0, 1, 0), [iron], n=10, ex=2.6, jit=0.001, seed=24))
+	# two straps down the handle's front and back, a domed rivet in each
+	for sd in (-1, 1):
+		pts = [(cx(y), y, cz(y) + sd * rad(y) * 0.88 * 0.95) for y in np.linspace(0.46, 0.61, 7)]
+		rings, s = sweep(pts, [(0.012 - 0.005 * (i == 0), 0.004 + 0.001 * (i == 0)) for i in range(7)], (0, 0, 1), n=8, ex=3.5, jit=0.0006)
+		parts.append(solid("langet", rings, [iron], [v / 0.2 for v in s], 0.2))
+		for y in (0.49, 0.56):
+			parts.append(lathe("rivet", [(-0.003, 0.007), (0.002, 0.0065), (0.005, 0.004), (0.006, MIN_T)],
+				(cx(y), y, cz(y) + sd * (rad(y) * 0.88 * 0.95 + 0.003)), (0, 0, sd), [worn], n=8, up=(0, 1, 0)))
+	# the blade: narrow at the neck, square shoulders (turned-over steps for the boot), rounding to a blunt worn point
+	by = np.concatenate([np.linspace(0.75, 0.82, 5), np.linspace(0.85, 1.0, 9), np.linspace(1.02, 1.1, 7)])
+	P, R, T = [], [], []
+	for y in by:
+		t = (y - 0.75) / 0.35
+		if y < 0.82:
+			q = (y - 0.75) / 0.07
+			a = 0.04 + 0.095 * (q * q * (3 - 2 * q))
+		else:
+			q = max(0.0, (y - 0.94) / 0.16)
+			a = 0.135 * math.sqrt(max(0.0, 1 - q ** 2.4)) + 0.004
+		a *= 1 - 0.07 * rng.random() * (t > 0.55)  # (a ragged outline toward the tip)
+		b = 0.0095 * (1 - 0.6 * t ** 2) + 0.0015
+		P.append((0.0, y, 0.0))
+		R.append((a, b))
+		T.append(t)
+	rings, s = sweep(P, R, (0, 0, 1), n=18, ex=4.0, jit=0.0012, seed=25)
+	for i, ring in enumerate(rings):  # dish it, knock a bite out of one side and nicks out of the tip
+		for k in range(len(ring)):
+			x, y, z = ring[k]
+			bite = 0.045 * math.exp(-((y - 0.955) / 0.022) ** 2) * (x > 0.05) + 0.02 * math.exp(-((y - 0.89) / 0.012) ** 2) * (x < -0.07)
+			x -= math.copysign(bite, x) * min(1.0, abs(x) / 0.1)
+			if T[i] > 0.86 and rng.random() < 0.5:
+				y -= rng.uniform(0.004, 0.012)
+			ring[k] = np.array((x, y, z + shovel_z(x, y)))
+	parts.append(solid("blade", rings, [iron, worn], [v / 0.2 for v in s], 0.3,
+		fmat=lambda i, k: 1 if T[min(i + 1, len(T) - 1)] > 0.8 or (T[i] > 0.3 and k % 9 in (0, 8)) else 0))
+	# the shoulders' turned-over steps: a fat rolled lip along each top edge
+	for sd in (-1, 1):
+		pts = [(sd * x, 0.822, shovel_z(x, 0.822)) for x in np.linspace(0.05, 0.128, 5)]
+		rings, s = sweep(pts, [(0.009, 0.009)] * 4 + [(0.006, 0.006)], (0, 0, 1), n=7, ex=2.2, jit=0.0008, seed=26)
+		parts.append(solid("step", rings, [iron], [v / 0.2 for v in s], 0.2))
+	if goo is not None:
+		# F1107 (owner, Dec 2): the Bone Rots poison you: glowing green slime on both faces, thick at the cutting edge,
+		# drips running back down the blade (blobs sunk half into the iron: no flicker)
+		grng = random.Random(1107)
+
+		def face(x, y, sd):
+			t = (y - 0.75) / 0.35
+			return shovel_z(x, y) + sd * (0.0095 * (1 - 0.6 * t ** 2) + 0.0015)
+
+		def blob(loc, scale):
+			bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=loc)
+			o = bpy.context.active_object
+			o.scale = scale
+			o.data.materials.append(goo)
+			bpy.ops.object.shade_smooth()
+			o.name = "goo"
+			parts.append(o)
+		for sd in (1, -1):
+			for k in range(6):  # the edge band
+				x = -0.085 + 0.034 * k + grng.uniform(-0.01, 0.01)
+				rr = grng.uniform(0.02, 0.03)
+				y = 1.085 - 0.9 * abs(x) ** 1.6 * 3.0 - grng.uniform(0.012, 0.03)
+				blob((x, y, face(x, y, sd) + sd * rr * 0.06), (rr * 1.3, rr, rr * 0.42))
+			for x in ((-0.07, 0.0, 0.065) if sd > 0 else (-0.035, 0.045)):  # drips: long thin runs, a fat drop at the end
+				ln = grng.uniform(0.08, 0.15)
+				ym = 1.035 - ln / 2
+				blob((x, ym, face(x, ym, sd) + sd * 0.001), (0.01, ln / 2, 0.0065))
+				ye = 1.035 - ln
+				blob((x, ye, face(x, ye, sd) + sd * 0.002), (0.018, 0.022, 0.01))
+	return parts
+
+
 # ---------------------------------------------------------------- the beard
 
 def beard(jaw_lo, front, top, width, length, k, rgb, tag, tache_in=0.0, seed=0, old=False):

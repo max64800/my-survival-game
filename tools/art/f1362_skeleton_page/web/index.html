@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lost Miner rebuilt</title>
-<meta name="claude:search" content="A picture and 3D review page for a game's skeleton miner monster, rebuilt bone by bone. See the old model and the new one side by side next to the concept picture, in three colour looks, standing, swinging or walking; zoom to the head or the hands, drag to turn, and write notes. Looks like a dark mine tunnel lit by a lantern.">
+<title>Tunnel Rat rebuilt</title>
+<meta name="claude:search" content="A 3D review page for a game\'s small skeleton pest, the Tunnel Rat, rebuilt bone by bone. See the old model and the new one side by side in three colour looks, standing, swinging his little shovel sideways or walking; zoom to the head or the shovel hand, drag to turn, pause the move, and write notes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -27,7 +27,7 @@ button:focus-visible,textarea:focus-visible{outline:3px solid var(--lamp);outlin
 .wait{position:absolute;inset:0;display:grid;place-items:center;color:#cbb9a6}
 .wait[hidden]{display:none}
 .hint{color:var(--mute);font-size:14px}
-.notes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:20px}
+.notes{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;margin-top:20px}
 .notes h2{font:700 22px/1.2 "Alegreya SC",Georgia,serif;margin:0 0 8px}
 .notes ul{margin:0;padding-left:20px}
 textarea{width:100%;min-height:120px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
@@ -37,14 +37,14 @@ textarea{width:100%;min-height:120px;font:16px/1.5 inherit;font-family:inherit;p
 </head>
 <body>
 <div class="band">
-  <div class="split"><div class="pic"><img src="concept.jpg" alt="The concept picture: a bearded skeleton miner with a rusty helmet and lamp, a patched grey cloak, a belt and pouch, wrapped forearms and big boots."><span>The picture you picked</span></div><div class="side">
+  <div class="side">
   <div class="row" id="kinds" role="group" aria-label="Miner"></div>
-  <div class="bench" id="bench"><div class="wait" id="wait">Lighting the lantern…</div></div></div></div>
+  <div class="bench" id="bench"><div class="wait" id="wait">Lighting the candle…</div></div></div>
   <div class="row" role="group" aria-label="Zoom">
     <span class="lab">Look at</span>
     <button data-f="whole" aria-pressed="true">Whole body</button>
     <button data-f="beard" aria-pressed="false">Head</button>
-    <button data-f="pick" aria-pressed="false">Pick hand</button>
+    <button data-f="pick" aria-pressed="false">Shovel hand</button>
   </div>
   <div class="row" role="group" aria-label="Show">
     <span class="lab">Show</span>
@@ -69,20 +69,8 @@ textarea{width:100%;min-height:120px;font:16px/1.5 inherit;font-family:inherit;p
   </div>
   <div class="notes">
     <div>
-      <h2>What to look for</h2>
-      <ul>
-        <li>Does he look like the picture? Bones thin and spooky, or chunky like the picture?</li>
-        <li>Face: cheekbones blended in? Do the eyes read as craters?</li>
-        <li>Round 10: arms darker, brittle and cracked; beard dirty and uneven; boots darker with more holes. "Old" is round 9.</li>
-    <li>Swing: press Swing. Does he chop down with the point of the pick? Does he lean and step forward? Does the lantern arm stay calm?</li>
-        <li>Helmet: battered enough now? Bone damage: enough chips and burns?</li><li>Bigger lantern, closer arms, more holes in the clothes and boots.</li>
-        <li>Cloak, skirt and belt: ragged, nothing poking through when he walks or swings.</li>
-        <li>Helmet lamp: dead and pale on the Lost Miner (the Foreman's will glow).</li>
-      </ul>
-    </div>
-    <div>
       <h2 id="nh">Your notes</h2>
-      <textarea id="note" aria-labelledby="nh" placeholder="What to change on the Lost Miner…"></textarea>
+      <textarea id="note" aria-labelledby="nh" placeholder="What to change on the Tunnel Rat…"></textarea>
       <div class="row"><button id="copy">Copy all notes</button><span id="copied" class="copied" hidden>Copied</span></div>
     </div>
   </div>
@@ -93,7 +81,7 @@ textarea{width:100%;min-height:120px;font:16px/1.5 inherit;font-family:inherit;p
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
 <script>
 {
-const KINDS = [["lost_miner_frost","Frost"],["lost_miner_rime","Rime"],["lost_miner_ghost","Ghost"]];
+const KINDS = [["tunnel_rat_grime","Grime"],["tunnel_rat_soot","Soot"],["tunnel_rat_rust","Rust"]];
 const AGES = [["old","Old"],["new","New"]];
 const bench = document.getElementById("bench"), wait = document.getElementById("wait"), note = document.getElementById("note");
 const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
@@ -200,11 +188,25 @@ function layout() {
   setTimeout(frame, 30);
 }
 
+// the real size of a posed model: follows the bones (the plain box uses the un-posed shape, which is wrong for the hunched Rat)
+function skinnedBox(root) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3(), v = new THREE.Vector3();
+  root.traverse(o => {
+    if (o.isSkinnedMesh) {
+      o.skeleton.update();
+      const pos = o.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 4000));
+      for (let i = 0; i < pos.count; i += step) { v.fromBufferAttribute(pos, i); o.boneTransform(i, v); box.expandByPoint(v.applyMatrix4(o.matrixWorld)); }
+    } else if (o.isMesh) box.expandByObject(o);
+  });
+  return box.isEmpty() ? box.setFromObject(root) : box;
+}
+
 async function show(k) {
   kind = k;
   for (const b of document.querySelectorAll("#kinds button")) b.setAttribute("aria-pressed", b.dataset.k === k);
   note.value = notes[k] || "";
-  wait.hidden = false; wait.textContent = "Lighting the lantern…";
+  wait.hidden = false; wait.textContent = "Lighting the candle…";
   let parts;
   try { parts = await Promise.all(AGES.map(([age]) => load(`${age}_${k}`))); }
   catch (e) { wait.textContent = "A model didn't load. Reload the page."; return; }
@@ -213,7 +215,7 @@ async function show(k) {
   units = parts.map((p, i) => {
     const holder = new THREE.Group();
     holder.add(p.scene);
-    const box = new THREE.Box3().setFromObject(p.scene);
+    const box = skinnedBox(p.scene);
     p.scene.position.y = -box.min.y;
     h = box.max.y - box.min.y;
     scene.add(holder);
@@ -269,11 +271,11 @@ note.addEventListener("input", () => {
 });
 document.getElementById("copy").addEventListener("click", async () => {
   const txt = KINDS.filter(([k]) => (notes[k] || "").trim()).map(([k, n]) => `${n}: ${notes[k].trim()}`).join("\n") || "No notes yet.";
-  try { await navigator.clipboard.writeText("F1362 Lost Miner notes\n" + txt); document.getElementById("copied").hidden = false; }
+  try { await navigator.clipboard.writeText("F1362 Tunnel Rat notes\n" + txt); document.getElementById("copied").hidden = false; }
   catch (e) { note.select(); }
 });
 size();
-show("lost_miner_frost");
+show("tunnel_rat_grime");
 }
 </script>
 </body>
