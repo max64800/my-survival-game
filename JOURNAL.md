@@ -26213,3 +26213,16 @@ Review page updated, model checks clean, `test_skeleton_miners` passes, all 3 lo
 **Second hurdle.** His lean and step forward moved the real shoulder away from the circle's middle, so the "straight" arm bent again low in the chop. Now the circle rides along with his real shoulder.
 
 **Checks.** Front and front-corner pictures at 10 moments; model check; reimport; test_skeleton_miners (19 checks, all passed). Page: round 8 text and pictures, "Old" in 3D is round 7.
+
+
+## Dec 13: Lost Miner round 8b, no more wrist flip (F1362)
+
+**Owner's verdict on round 8:** "much better", but before lifting he turned his wrist 180 degrees, hit, then turned it 180 degrees back. "He can hit with the side of the pickaxe that is pointing down."
+
+**Why.** The pick's head has two sharp ends. In round 8 I picked the leading end by hand (the slot's minus-X end). At rest he holds the pick with the other end down, so the hand had to flip the pick half round (173 degrees, measured) to get "my" end in front, and flip back at the end.
+
+**Fix.** The script now tries both ends and leads with the one that needs the smaller turn from his rest grip: 27 degrees, not 173. The biggest turn of any arm bone in one frame dropped from 84 to 35 degrees.
+
+**Claude's mistake along the way.** My first "which end is closer" check added up Blender's turn angles, which can come back as 340 degrees for a 20-degree turn. It picked the wrong end again. Printing the pick's real directions at rest showed it; the check now uses the short-way angle.
+
+**Checks.** Front-corner pictures at 10 moments (same end leads all the way), reimport, test_skeleton_miners (19 checks, all passed), page updated.
