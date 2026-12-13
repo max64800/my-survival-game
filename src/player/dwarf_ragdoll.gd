@@ -42,6 +42,9 @@ var _offset := Vector3.ZERO       ## hips piece minus the dwarf's position at th
 var _t := -1.0
 var _shaper: DwarfProportions  ## it lowers the hips after us; we take that into account
 var _box: Node3D
+var _hit_spot := Vector3.INF      ## where the dwarf stood when the hit came (F1385: the way back, if he lands badly)
+var _last_hips := Vector3.INF     ## the hips' spot last physics frame (F1385: never through a wall)
+const SOLID := World.TERRAIN_LAYER | PieceNode.PIECE_LAYER
 
 
 func _ready() -> void:
@@ -143,6 +146,8 @@ func start(push: Vector3) -> void:
 	if dwarf:
 		_offset = _bodies[_pelvis].global_position - dwarf.global_position
 		_offset.y = 0.0
+		_hit_spot = dwarf.global_position
+		_last_hips = _bodies[_pelvis].global_position
 	influence = 1.0
 	active = true
 	(dwarf.model if dwarf else model).dwarf_rig.play_full("knock", 0.9)  # (the bones the pieces don't steer: neck, hands, feet)
@@ -163,14 +168,21 @@ func _physics_process(delta: float) -> void:
 		var off := dwarf._net_pos + _offset - hips.global_position
 		hips.global_position += Vector3(off.x, 0.0, off.z) * minf(1.0, PULL * delta)
 	if _t < DOWN_TIME:
+		if dwarf.is_local:
+			_keep_out_of_walls(hips)
 		var q := PhysicsRayQueryParameters3D.create(hips.global_position + Vector3.UP * 0.3,
-				hips.global_position + Vector3.DOWN * 3.0, World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
+				hips.global_position + Vector3.DOWN * 3.0, SOLID)
 		var hit := hips.get_world_3d().direct_space_state.intersect_ray(q)
 		dwarf.global_position = hit.position - _offset if hit else hips.global_position - _offset - Vector3.UP * 0.9
 		return
 	if _t - delta < DOWN_TIME:  # time to get up: hold still and blend into the get-up move
 		for i in _bodies:
 			_bodies[i].freeze = true
+		if dwarf.is_local:  # F1385: up where the body lies (a spot he fits), and that's his safe floor now
+			var spot := stand_spot(dwarf, [dwarf.global_position, _floor_under(hips.global_position)], _hit_spot)
+			dwarf.global_position = spot
+			dwarf._safe_spot = spot
+			dwarf._in_rock = 0.0
 		dwarf.model.dwarf_rig.play_full("wake", 1.1)
 	var k := clampf((_t - DOWN_TIME) / BLEND_TIME, 0.0, 1.0)
 	influence = 1.0 - k
@@ -183,6 +195,67 @@ func _physics_process(delta: float) -> void:
 		dwarf.velocity = Vector3.ZERO
 		if dwarf.fight:
 			dwarf.fight.stagger = 0.6  # still finishing the get-up move
+
+
+## F1385 (owner, Dec 13, Brass Vault): a swinging boulder threw him and the tumbling body slipped through a wall
+## into the rock behind it; once he got up, Dwarf._guard_fall found him in rock and put him back where the boulder
+## hit him. Now a hips move that crosses a wall this frame is undone: all pieces go back to this side of it.
+func _keep_out_of_walls(hips: RigidBody3D) -> void:
+	var now := hips.global_position
+	if _last_hips != Vector3.INF and _last_hips.distance_to(now) > 0.01:
+		var q := PhysicsRayQueryParameters3D.create(_last_hips, now, SOLID)
+		var hit := hips.get_world_3d().direct_space_state.intersect_ray(q)
+		if hit:
+			var back: Vector3 = hit.position + hit.normal * 0.22 - now
+			for i in _bodies:
+				var b: RigidBody3D = _bodies[i]
+				b.global_position += back
+				var into: float = b.linear_velocity.dot(hit.normal)
+				if into < 0.0:
+					b.linear_velocity -= hit.normal * into * 1.3  # a soft bounce off the wall
+			now = hips.global_position
+	_last_hips = now
+
+
+func _floor_under(p: Vector3) -> Vector3:
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.3, p + Vector3.DOWN * 3.0, SOLID)
+	var hit := dwarf.get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.position if hit else p + Vector3.DOWN * 0.9
+
+
+## Where a thrown dwarf stands up (F1385): the first of `tries` (where the body landed) that he fits in, standing on
+## a floor, not in rock or a wall; else a spot on the way back toward `from` (where he was hit); else `from` itself.
+static func stand_spot(d: Dwarf, tries: Array, from: Vector3) -> Vector3:
+	var all := tries.duplicate()
+	var land: Vector3 = tries[0]
+	if from != Vector3.INF:
+		var steps := ceili(land.distance_to(from) / 0.4)
+		for k in range(1, steps):
+			all.append(land.lerp(from, float(k) / steps))
+	for p in all:
+		var spot := _fits(d, p)
+		if spot != Vector3.INF:
+			return spot
+	return from if from != Vector3.INF else land
+
+
+## p with the dwarf standing on the floor just under or over it, if his body fits there; else Vector3.INF.
+static func _fits(d: Dwarf, p: Vector3) -> Vector3:
+	var space := d.get_world_3d().direct_space_state
+	var down := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.8, p + Vector3.DOWN * 1.5, SOLID))
+	if down.is_empty():
+		return Vector3.INF  # no floor here
+	var at: Vector3 = down.position + Vector3.UP * 0.05
+	var auth := GameAuthority.instance
+	if auth and auth.world and (auth.world.sdf_at(at + Vector3.UP * 0.9) < -0.5 or auth.world.sdf_at(at + Vector3.UP * 0.3) < -0.5):
+		return Vector3.INF  # in the rock (what Dwarf._guard_fall checks)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = d._body_shape.shape
+	q.transform = Transform3D(Basis(), at + d._body_shape.position + Vector3.UP * 0.05)
+	q.collision_mask = SOLID
+	if not space.intersect_shape(q, 1).is_empty():
+		return Vector3.INF  # in a wall
+	return at
 
 
 func _process_modification_with_delta(_delta: float) -> void:
