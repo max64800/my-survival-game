@@ -26361,3 +26361,31 @@ After seeing round 1 of the Tunnel Rat:
 ## Checks
 - Model check: 3 of 3 looks ok. Skeleton test: 19 checks, 0 failed. Godot import ok.
 - Review page updated and screenshotted by Claude: straight arm, shovel edge-on, no white stuff.
+
+
+# F1362 Tunnel Rat, round 3 (Dec 13, 2026, 21:35)
+
+## What the owner asked
+Two screenshots from above with red drawing on them: "It is better, but can we make his swing further back and then all
+the way across his body? Because right now it looks like he's swinging, but then he's poking it."
+
+## What we did
+- **Wind-up further back:** his arm now goes behind him (was 55 degrees back, now 85) and the shovel is cocked back a
+  little more, so it points almost straight behind him, as drawn.
+- **All the way across:** the sweep no longer stops with the shovel pointing straight ahead. It carries on across his
+  chest until the shovel points out to his left (the arm ends at 135 degrees, was 100).
+- **No poke:** the way back home used to push the hand forward first. It now goes from his left side, low round his
+  front, back to his right side.
+- His chest twists a bit more into the swing (38 back, 34 through) so the bigger sweep looks like the whole body does it.
+
+## Mistakes and hurdles (Claude's own included)
+- **The round 2 swing ended in a poke and I did not see it.** I only looked at still frames up to the hit; the forward
+  push came after the hit on the way home. From now on I look at frames after the hit too.
+- To point the shovel straight back without twisting his arm off, the wrist is allowed a small bend in the wind-up
+  (at most 37 degrees, was 24). Round 2's rule "wrist straight" is still kept through the hit itself (about 22 degrees).
+- The biggest turn of a bone in one frame went from 53 to 72 degrees (on the way home). It looks fine in the render,
+  but it is the first place to look if the owner says the end looks jerky.
+
+## Checks
+- Model check: 3 of 3 looks ok. Skeleton test: 19 checks, 0 failed. Godot import ok.
+- Review page updated and screenshotted by Claude: arm across the chest, shovel pointing to his left.
