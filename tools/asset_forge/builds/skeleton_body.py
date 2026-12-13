@@ -23,7 +23,7 @@ from mathutils.bvhtree import BVHTree
 import skeleton_gear as G
 
 K = None  # (kaykit_miners itself, set in build())
-BT = 1.55  # (round 2, owner: "way too thin"): every long bone this much thicker, like the concept's chunky bones
+BT = 1.8  # (round 2, owner: "way too thin"): every long bone this much thicker, like the concept's chunky bones
 MIN_T = G.MIN_T
 
 # our own paints (picture, tint, keep contrast, glow), added to kaykit_miners' PAINT
@@ -335,7 +335,7 @@ class Skull:
 
 # ---------------------------------------------------------------- the hands
 
-def hand(arm, side, bone_mat, curl, seed):
+def hand(arm, side, bone_mat, curl, seed, fist=False):
 	"""Finger bones closed round a handle through the hand socket (the right hand holds the pick; the left closes as
 	far as a claw). Metacarpals fan from the wrist to the knuckles; three bones in each finger, a thumb."""
 	sx = 1 if side == "l" else -1
@@ -351,6 +351,8 @@ def hand(arm, side, bone_mat, curl, seed):
 	out = _v((sx, 0, 0))
 	e2 = _n(out - A * np.dot(out, A) - e1 * np.dot(out, e1))  # the way the fingers first curl (outward)
 	rh = 0.05 if curl > 3.5 else 0.058  # finger line round the handle
+	if fist:  # (round 2: an empty hand curled round nothing looked like a hook) the fingers close onto the palm
+		rh = 0.034
 	k0 = 0.068  # (round 2, owner: "way too thin": big fists like the concept's)
 	rng = random.Random(seed)
 	offs = [-0.039, -0.013, 0.013, 0.039]
@@ -500,13 +502,13 @@ def build(arm, meshes, cfg, kmod):
 	# ---- arms
 	for side, sx in (("l", 1), ("r", -1)):
 		ua, la, wr = (arm.data.bones[f"{b}.{side}"] for b in ("upperarm", "lowerarm", "wrist"))
-		add(long_bone("humerus", ua.head_local, ua.tail_local, 0.019 * BT, bone, knob=(1.85, 1.7), up=(0, 0, 1), seed=40 + sx), "upperarm." + side)
+		add(long_bone("humerus", ua.head_local, ua.tail_local, 0.019 * BT, bone, knob=(2.0, 1.95), up=(0, 0, 1), seed=40 + sx), "upperarm." + side)
 		h, t = _v(la.head_local), _v(la.tail_local)
-		for k, (off, r) in enumerate((((0, -0.012, 0.01), 0.0105 * BT), ((0, 0.012, -0.009), 0.0115 * BT))):
-			add(long_bone("forearm", h + _v(off), t + _v(off), r, bone, knob=(1.6 - 0.2 * k, 1.4 + 0.25 * k), seed=42 + k + sx), "lowerarm." + side)
+		for k, (off, r) in enumerate((((0, -0.016, 0.013), 0.0105 * BT), ((0, 0.016, -0.012), 0.0115 * BT))):
+			add(long_bone("forearm", h + _v(off), t + _v(off), r, bone, knob=(1.75 - 0.2 * k, 1.5 + 0.25 * k), seed=42 + k + sx), "lowerarm." + side)
 		add(path_tube("carpals", [_v(wr.head_local) - _v((sx * 0.01, 0, 0)), (_v(wr.head_local) + _v(wr.tail_local)) / 2, _v(wr.tail_local) + _v((sx * 0.008, 0, 0))],
-			[(0.022, 0.028), (0.026, 0.033), (0.021, 0.028)], (0, 1, 0), bone, n=8, ex=2.6, jit=0.0015, seed=46 + sx), "wrist." + side)
-		for o in hand(arm, side, bone, 4.2, 50 + 20 * (sx > 0)):
+			[(0.027, 0.033), (0.031, 0.038), (0.026, 0.033)], (0, 1, 0), bone, n=8, ex=2.6, jit=0.0015, seed=46 + sx), "wrist." + side)
+		for o in hand(arm, side, bone, 4.2, 50 + 20 * (sx > 0), fist=side == "l"):
 			add(o, "hand." + side)
 		# cloth wraps round the forearm: a strip wound from the elbow to the wrist, a loose end hanging off
 		L = np.linalg.norm(t - h)
@@ -517,7 +519,7 @@ def build(arm, meshes, cfg, kmod):
 		pitch = L * 0.68 / turns
 		for s in np.linspace(0, 1, 120):
 			ang = 2 * math.pi * turns * s
-			rr = 0.041 * (1.0 - 0.12 * s) + 0.0025 * math.sin(7 * ang / turns)
+			rr = 0.049 * (1.0 - 0.1 * s) + 0.0025 * math.sin(7 * ang / turns)
 			P.append(h + d * L * (0.2 + 0.68 * s) + rr * (math.cos(ang) * e1 + math.sin(ang) * e2))
 		ends = [min(1, i / 5, (len(P) - 1 - i) / 5) for i in range(len(P))]
 		add(path_tube("wrap", P, [(0.0055 * (0.5 + 0.5 * e), pitch * 0.46 * (0.5 + 0.5 * e)) for e in ends], d, wrapm, n=5, ex=3.0, tile=0.3), "lowerarm." + side)
@@ -535,7 +537,7 @@ def build(arm, meshes, cfg, kmod):
 		R = [(r * BT, q * BT) for r, q in ((0.024, 0.024), (0.015, 0.014), (0.026, 0.022), (0.019, 0.017), (0.0175, 0.016), (0.024, 0.02), (0.032, 0.024))]
 		add(path_tube("femur", P, R, (0, -1, 0), bone, n=10, ex=2.2, jit=0.0008, seed=60 + sx), "upperleg." + side)
 		h2, t2 = _v(ll.head_local), _v(ll.tail_local)
-		add(long_bone("tibia", h2 + _v((0, -0.004, 0)), t2, 0.019 * BT, bone, knob=(1.65, 1.35), up=(0, -1, 0), seed=62 + sx), "lowerleg." + side)
+		add(long_bone("tibia", h2 + _v((0, -0.004, 0)), t2, 0.019 * BT, bone, knob=(1.8, 1.5), up=(0, -1, 0), seed=62 + sx), "lowerleg." + side)
 		add(long_bone("fibula", h2 + _v((sx * 0.03, 0.016, -0.02)), t2 + _v((sx * 0.03, 0.012, 0)), 0.0085 * BT, bone, knob=(1.5, 1.6), up=(0, -1, 0), seed=64 + sx), "lowerleg." + side)
 		add(path_tube("kneecap", [h2 + _v((0, -0.044, 0.026)), h2 + _v((0, -0.05, 0.0)), h2 + _v((0, -0.044, -0.024))],
 			[(0.02, 0.011), (0.024, 0.014), (0.016, 0.009)], (0, -1, 0), bone, n=8), "lowerleg." + side)
@@ -593,6 +595,30 @@ def build(arm, meshes, cfg, kmod):
 		q = skull.C + (jxy(th) - skull.C) * _v((0.95, 0.95, 0.0))
 		q[2] = zb - 0.026 - 0.03 * (1 - abs(th / 1.5) ** 1.6) + 0.02
 		add(G.lathe("tooth", [(-0.004, 0.0085), (0.006, 0.008), (0.012, 0.005), (0.015, MIN_T)], q, (0, 0, 1), [bone], n=6, up=(0, 1, 0)), "head")
+
+	# ---- cracks (round 2, owner: "very few details"): thin dark splits sunk into the old bone
+	def skull_pt(th, t, h):
+		p, nrm = skull.base(th, t)
+		return skull.point(th, t) + nrm * h
+	for pts in (((0.88, 0.1), (0.98, 0.03), (0.95, -0.05), (1.1, -0.11), (1.2, -0.2), (1.32, -0.24)),
+			((-1.25, 0.1), (-1.36, 0.02), (-1.31, -0.07), (-1.46, -0.15), (-1.52, -0.24)),
+			((0.98, 0.03), (1.12, 0.06), (1.22, 0.02))):
+		P = [skull_pt(a_, t_, -0.0006) for a_, t_ in pts]
+		R = [(0.0016, 0.0016)] + [(0.0026, 0.0026)] * (len(P) - 2) + [(0.0012, 0.0012)]
+		add(path_tube("crack", P, R, (0, 0, 1), sock, n=5, ex=2.0), "head")
+	for bname, s0, s1, ang0, r in (("upperarm.r", 0.3, 0.62, 1.0, 0.019 * BT * 0.93), ("upperleg.l", 0.35, 0.7, -2.2, 0.0175 * BT * 0.95),
+			("lowerleg.r", 0.3, 0.55, 0.6, 0.019 * BT * 0.93)):
+		bb = arm.data.bones[bname]
+		h, t = _v(bb.head_local), _v(bb.tail_local)
+		d = _n(t - h)
+		e1 = _n(np.cross(d, (1, 0, 0)))
+		e2 = np.cross(d, e1)
+		P = []
+		for i, s_ in enumerate(np.linspace(s0, s1, 6)):
+			a_ = ang0 + 0.25 * (i % 2) - 0.12
+			P.append(h + (t - h) * s_ + (r - 0.0006) * (math.cos(a_) * e1 + math.sin(a_) * e2))
+		R = [(0.0014, 0.0014)] + [(0.0024, 0.0024)] * 4 + [(0.0012, 0.0012)]
+		add(path_tube("crack", P, R, d, sock, n=5, ex=2.0), bname)
 
 	# ---- boots: a leather shaft round the shin, the shoe on the foot, the toe cap on the toes, a thick sole, a strap
 	for side, sx in (("l", 1), ("r", -1)):
@@ -681,6 +707,10 @@ def build(arm, meshes, cfg, kmod):
 		p = Pts[1][i] * 0.5 + Pts[0][i] * 0.5
 		belt.append(p + Out[0][i] * 0.017)
 	add(path_tube("belt", belt, [(0.006, 0.019)] * NI, (0, 0, 1), strap, n=6, ex=3.0, closed=True, tile=0.35), "hips")
+	for i in range(2, NI - 1, 3):  # rivets along the belt (round 2)
+		if abs(i - NI * 0.88) < 2:
+			continue  # (the pouch hangs there)
+		add(dome("beltrivet", belt[i] + Out[0][i] * 0.004, Out[0][i], [(-0.003, 0.0055), (0.002, 0.005), (0.0045, 0.003), (0.0055, MIN_T)], worn, n=8), "hips")
 	bf = belt[0] + _v((0, -0.012, 0))
 	add(path_tube("beltbuckle", [bf + _v((-0.022, 0, 0)), bf + _v((0.022, 0, 0))], [(0.022, 0.006), (0.022, 0.006)], (0, -1, 0), iron, n=8, ex=4.0), "hips")
 	add(path_tube("beltpin", [bf + _v((0, -0.004, 0.016)), bf + _v((0, -0.009, 0.0)), bf + _v((0, -0.007, -0.016))],
@@ -706,6 +736,9 @@ def build(arm, meshes, cfg, kmod):
 		SP.append(p)
 	nrm = np.cross(a1, ch.F)
 	add(path_tube("chest_strap", SP, [(0.0055, 0.019)] * 48, nrm, strap, n=6, ex=3.0, closed=True, tile=0.35), "chest")
+	for k in list(range(2, 10, 3)) + list(range(16, 46, 4)):  # rivets down the strap (round 2)
+		so = _n(SP[k] - (ch.h + ch.U * np.dot(SP[k] - ch.h, ch.U) + ch.F * f0))
+		add(dome("straprivet", SP[k] + so * 0.0035, so, [(-0.003, 0.0052), (0.002, 0.0048), (0.0045, 0.003), (0.0055, MIN_T)], worn, n=8), "chest")
 	bq = SP[12]  # the buckle on the front
 	bd = _n(SP[13] - SP[11])
 	bo = _n(bq - (ch.h + ch.U * np.dot(bq - ch.h, ch.U) + ch.F * f0))
@@ -827,8 +860,51 @@ def build(arm, meshes, cfg, kmod):
 	jl = jaw_lo.copy()
 	jl.z, jl.y = top - 0.14 * k, front - 0.06 * k
 	b = K.beard(jl, jaw_hi, min(chest_front, front + 0.03), cfg)
+	braid(b, cfg)
 	K.skin_to(b, arm, "head")
 	return body, hm, b
+
+
+def braid(b, cfg):
+	"""(Round 2, like the concept) a thick braid down the front of the beard's middle, tied off with a leather band and
+	a tuft below. Lobes lean left and right in turn, each overlapping the next; all joined into the beard."""
+	mat = b.data.materials[0]
+	vs = [b.matrix_world @ v.co for v in b.data.vertices]
+	zt, zb = max(v.z for v in vs), min(v.z for v in vs)
+	L = zt - zb
+
+	def front_at(z):  # the beard's front (lowest y) near the middle at height z
+		ys = [v.y for v in vs if abs(v.x) < 0.03 and abs(v.z - z) < 0.02]
+		return min(ys) if ys else None
+	z0, z1 = zt - L * 0.36, zb - 0.035
+	n = max(4, int((z0 - z1) / 0.03))
+	parts = []
+	yprev = front_at(z0)
+	for k in range(n):
+		zc = z0 - (z0 - z1) * (k + 0.5) / n
+		fy = front_at(zc)
+		y = (fy if fy is not None else yprev) + 0.006
+		yprev = y - 0.006
+		w = 0.024 * (1 - 0.35 * k / n)
+		sd = 1 if k % 2 else -1
+		a = _v((-sd * w * 0.9, y, zc + 0.018))
+		c = _v((sd * w * 0.9, y - 0.004, zc - 0.016))
+		m = (a + c) / 2 + _v((0, -0.006, 0))
+		parts.append(path_tube("braid", [a, m, c], [(w * 0.45, w * 0.4), (w * 0.75, w * 0.62), (w * 0.45, w * 0.4)], (0, -1, 0), mat,
+			n=8, ex=2.2, jit=0.0008, seed=200 + k))
+	# the tie and the tuft
+	zt_ = z1 + 0.004
+	y = yprev + 0.006
+	parts.append(G.lathe("braid_tie", [(-0.012, 0.016), (-0.009, 0.019), (0.009, 0.019), (0.012, 0.016)], _v((0, y + 0.004, zt_)), (0, 0, 1),
+		[K.paint_mat("strap_leather")], n=10, up=(0, -1, 0)))
+	for i, dx in enumerate((-0.012, 0.0, 0.012)):
+		P = [_v((dx * 0.6, y + 0.004, zt_ - 0.006)), _v((dx * 1.2, y + 0.0, zt_ - 0.03)), _v((dx * 1.7, y - 0.004 * (i == 1), zt_ - 0.05 - 0.008 * (i == 1)))]
+		parts.append(path_tube("tuft", P, [(0.009, 0.007), (0.007, 0.0055), (MIN_T, MIN_T)], (0, -1, 0), mat, n=6, ex=2.2, seed=220 + i))
+	bpy.ops.object.select_all(action="DESELECT")
+	for o in parts + [b]:
+		o.select_set(True)
+	bpy.context.view_layer.objects.active = b
+	bpy.ops.object.join()
 
 
 def helmet(skull, cfg, rust, brass, iron, worn):

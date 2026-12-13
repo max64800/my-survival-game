@@ -50,7 +50,7 @@ KEEP = ["Idle", "Idle_Combat", "Walking_A", "Walking_D_Skeletons", "Running_A", 
 # (round 3, owner Nov 21: every tint darkened, 'they're too cheerful')
 PAINT = {
 	"bone": ("limestone_b", (0.51, 0.46, 0.37), 0.55, 0.0),
-	"bone_ghost": ("limestone_b", (0.40, 0.47, 0.42), 0.55, 0.0),
+	"bone_ghost": ("limestone_b", (0.50, 0.49, 0.41), 0.6, 0.0),
 	"bone_grime": ("limestone_c", (0.41, 0.38, 0.32), 0.55, 0.0),
 	"wool": ("sack_b", (0.23, 0.20, 0.15), 1.0, 0.0),
 	"wool_ghost": ("sack_b", (0.18, 0.21, 0.18), 1.0, 0.0),
@@ -68,10 +68,10 @@ PAINT = {
 	"bone_rust": ("limestone_c", (0.45, 0.35, 0.26), 0.6, 0.0),
 	"wool_rust": ("sack_b", (0.25, 0.14, 0.09), 0.9, 0.0),
 	"beard_brown": ("ropev_a", (0.28, 0.21, 0.14), 1.0, 0.0),
-	"bone_frost": ("limestone_b", (0.40, 0.46, 0.54), 0.55, 0.0),
+	"bone_frost": ("limestone_b", (0.52, 0.49, 0.43), 0.6, 0.0),  # (F1362 round 2, owner: the Lost Miners' bones ivory like the concept, a light frost on top)
 	"wool_frost": ("sack_b", (0.14, 0.17, 0.23), 0.9, 0.0),
 	"beard_frost": ("ropev_a", (0.46, 0.52, 0.58), 1.0, 0.0),
-	"bone_rime": ("limestone_b", (0.54, 0.55, 0.56), 0.55, 0.0),
+	"bone_rime": ("limestone_b", (0.56, 0.53, 0.47), 0.6, 0.0),
 	"wool_rime": ("sack_b", (0.20, 0.21, 0.23), 0.9, 0.0),
 	"beard_rime": ("ropev_a", (0.56, 0.57, 0.58), 1.0, 0.0),
 	"copper": ("copper_b", (0.51, 0.37, 0.27), 1.0, 0.0),
