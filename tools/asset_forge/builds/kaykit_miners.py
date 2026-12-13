@@ -1616,10 +1616,10 @@ def _arms_in(arm, deg):
 
 # the Foreman's two-handed carry, from the middle of his shoulders: the right hand's spot (ahead, up, to his left) and
 # the way the handle points (ahead, up, to his left)
-HOLD_2H = tuple(float(v) for v in os.environ.get("HOLD_2H", "0.2,-0.25,-0.08,0.8,0.25,0.5").split(","))
+HOLD_2H = tuple(float(v) for v in os.environ.get("HOLD_2H", "0.24,-0.25,-0.14,0.45,0.35,0.82").split(","))
 
 
-def _left_hand_on_haft(arm, names, y_grip=0.56, y_low=0.17):
+def _left_hand_on_haft(arm, names, y_grip=0.42):
 	"""F1362, the Foreman (owner: "he's not holding the pickaxe with his left hand whenever he's doing any kind of
 	attacks"): the pack's two-handed moves were made for a narrow body and a sword; on his wide ribs the left hand
 	swung through the air 0.3-1.4 m from the haft (in the spin the pack lets go with it). In every frame of the moves
@@ -1633,7 +1633,12 @@ def _left_hand_on_haft(arm, names, y_grip=0.56, y_low=0.17):
 	round the wood. The hand may sit anywhere round the handle: each frame takes the turn that bends the wrist least.
 	(owner, same round: "when he's done the whirl attack, his right arm is bent and under his armpit": that was the
 	right hand being pulled in up to 0.7 m.) Now the left hand first SLIDES down the handle toward the right hand
-	(from `y_grip` to `y_low`) when it can't reach; only what is still missing is taken by pulling the right hand in."""
+	(from `y_grip` to `y_low`) when it can't reach; only what is still missing is taken by pulling the right hand in.
+	Round 4 (owner: "he's grabbing it from the top, he needs to grab it from the bottom with his left hand... his
+	left arm is sliding towards his right arm when it shouldn't, on every hit... his right arm is weird when he
+	spins"): the left palm now faces the OPPOSITE way to the right palm (right hand over the handle, left hand under
+	it); the left hand stays on ONE spot of the handle (no sliding; the right hand comes in where needed); and in the
+	whirl's two-handed carry the right elbow is told where to point (down and out), not left where the solver put it."""
 	ad = arm.animation_data or arm.animation_data_create()
 	nla_was, act_was = ad.use_nla, ad.action
 	ad.use_nla = False
@@ -1648,7 +1653,14 @@ def _left_hand_on_haft(arm, names, y_grip=0.56, y_low=0.17):
 		mir = Matrix.Diagonal((-1.0, 1.0, 1.0, 1.0))
 		slot_l_rest = mir @ arm.data.bones["handslot.r"].matrix_local @ mir
 	slot_l = arm.data.bones["hand.l"].matrix_local.inverted() @ slot_l_rest
-	grip_y = float(os.environ.get("GRIP_FLIP", -1))  # -1: measured, the wrist bends 6-56 degrees (the other way round: 47-91)
+	def palm(slot):  # in the hand's own axes: from the hand's bone line toward the grip hollow = the way the palm faces
+		v = slot.translation.copy()
+		v.y = 0.0
+		return v.normalized()
+	palm_r, palm_l = palm(slot_in_hand), palm(slot_l)
+	print("GRIP palm offsets", slot_in_hand.translation[:], slot_l.translation[:])
+	same = float(os.environ.get("GRIP_SAME", -1))  # -1: the palms face opposite ways
+	grip_y = float(os.environ.get("GRIP_FLIP", 1))  # with the palms opposite the thumbs point opposite ways too (measured: the other way bends the wrist 89-178 degrees)
 
 	def about(p, R):
 		return Matrix.Translation(p) @ R.to_matrix().to_4x4() @ Matrix.Translation(-p)
@@ -1689,7 +1701,7 @@ def _left_hand_on_haft(arm, names, y_grip=0.56, y_low=0.17):
 			S = pbs["hand.r"].matrix @ slot_in_hand
 			a_l = pbs["upperarm.l"].head
 			L = (pbs["lowerarm.l"].head - a_l).length + (pbs["hand.l"].head - pbs["lowerarm.l"].head).length - 0.03
-			cand = [y_low + (y_grip - y_low) * k / 13.0 for k in range(14)]
+			cand = [y_grip]
 			y = min(cand, key=lambda y_: (round(max(0.0, (S @ Vector((0.0, y_, 0.0)) - a_l).length - L), 3), -y_))
 			ys.append(y)
 			ex.append(max(0.0, (S @ Vector((0.0, y, 0.0)) - a_l).length - L))
@@ -1738,6 +1750,16 @@ def _left_hand_on_haft(arm, names, y_grip=0.56, y_low=0.17):
 				Mw = S @ slot_in_hand.inverted() @ Kr.inverted()
 				Mu, Ml, w1 = reach("r", wr.head.copy(), Mw.translation.copy())
 				Mw.translation = w1
+				if ws[fi] > 0.001:  # the right elbow: down, out to his right and a little back
+					axr = (w1 - a_r).normalized()
+					e = Ml.translation - a_r
+					e = e - axr * e.dot(axr)
+					pole = -up * 1.0 - x * 0.7 - fwd * 0.3
+					pole = pole - axr * pole.dot(axr)
+					if e.length > 1e-4 and pole.length > 1e-4:
+						ang = e.angle(pole) * (1.0 if e.cross(pole).dot(axr) > 0 else -1.0)
+						Rp = about(a_r, Quaternion(axr, ang * ws[fi]))
+						Mu, Ml = Rp @ Mu, Rp @ Ml
 				S = Mw @ Kr @ slot_in_hand
 				q["upperarm.r"] = ((pbs["upperarm.r"].parent.matrix @ rel["upperarm.r"]).inverted() @ Mu).to_quaternion()
 				q["lowerarm.r"] = ((Mu @ rel["lowerarm.r"]).inverted() @ Ml).to_quaternion()
@@ -1746,25 +1768,42 @@ def _left_hand_on_haft(arm, names, y_grip=0.56, y_low=0.17):
 				for bn in ("upperarm.r", "lowerarm.r", "wrist.r"):
 					q[bn] = pbs[bn].rotation_quaternion.copy()
 			pulls.append((S.translation - p0).length)
-			best = None
-			for k in range(60):
-				phi = math.radians(k * 6.0)
-				G = Matrix.Rotation(phi, 4, "Y")
+			ax = (S.to_3x3() @ Vector((0.0, 1.0, 0.0))).normalized()
+			nr = (S @ slot_in_hand.inverted()).to_3x3() @ palm_r
+			nr = (nr - ax * nr.dot(ax)).normalized()
+			def hand_at(deg):
+				G = Matrix.Rotation(math.radians(deg), 4, "Y")
 				if grip_y < 0:
 					G = Matrix.Rotation(math.pi, 4, "X") @ G
-				H = S @ Matrix.Translation((0.0, y_grip, 0.0)) @ G @ slot_l.inverted()
+				return S @ Matrix.Translation((0.0, y_grip, 0.0)) @ G @ slot_l.inverted()
+			best = None
+			for k in range(120):  # the turn round the handle that sets the left palm dead against the right one
+				nl = hand_at(k * 3.0).to_3x3() @ palm_l
+				nl = (nl - ax * nl.dot(ax)).normalized()
+				if best is None or same * nl.dot(nr) > best[0]:
+					best = (same * nl.dot(nr), k * 3.0)
+			deg0 = best[1]
+			best = None
+			for dk in range(-5, 6):  # up to 50 degrees either side of that, and the elbow swung round, to where the
+				H = hand_at(deg0 + dk * 10.0)  # wrist bends least (a twist of the forearm is free)
 				Mu0, Ml0, c2 = reach("l", c_l, H.translation)
-				turn = 0.0 if phi_was is None else abs((phi - phi_was + math.pi) % (2 * math.pi) - math.pi)
-				for psi in (-0.9, -0.6, -0.3, 0.0, 0.3, 0.6, 0.9):  # the elbow may swing round a little too
+				for k in range(-10, 11):
+					psi = k * 0.15
 					Rp = about(a_l, Quaternion((c2 - a_l).normalized(), psi))
 					Mu, Ml = Rp @ Mu0, Rp @ Ml0
 					qh = ((Ml @ K @ rel["hand.l"]).inverted() @ H).to_quaternion()
-					bend = 2.0 * math.acos(min(1.0, abs(qh.w)))
-					score = (bend + 20.0 * (c2 - H.translation).length + 0.35 * turn + 0.2 * abs(psi)
-						+ (0.0 if psi_was is None else 0.4 * abs(psi - psi_was)))
+					tw = Quaternion((qh.w, 0.0, qh.y, 0.0))
+					if tw.magnitude > 1e-6:
+						tw.normalize()
+						sw = qh @ tw.inverted()
+					else:
+						sw = qh
+					bend = 2.0 * math.acos(min(1.0, abs(sw.w)))
+					score = (bend + 20.0 * (c2 - H.translation).length + 0.15 * abs(psi) + 0.004 * abs(dk * 10.0)
+						+ (0.0 if psi_was is None else 0.5 * abs(psi - psi_was) + 0.01 * abs(dk * 10.0 - phi_was)))
 					if best is None or score < best[0]:
-						best = (score, phi, psi, Mu, Ml, qh, bend)
-			_s, phi_was, psi_was, Mu, Ml, q["hand.l"], bend = best
+						best = (score, psi, Mu, Ml, qh, bend, dk * 10.0)
+			_s, psi_was, Mu, Ml, q["hand.l"], bend, phi_was = best
 			bends.append(math.degrees(bend))
 			q["upperarm.l"] = ((pbs["upperarm.l"].parent.matrix @ rel["upperarm.l"]).inverted() @ Mu).to_quaternion()
 			q["lowerarm.l"] = ((Mu @ rel["lowerarm.l"]).inverted() @ Ml).to_quaternion()
