@@ -1601,6 +1601,10 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 		return
 	ad = arm.animation_data or arm.animation_data_create()
 	ad.action = act
+	# (round 6) the pack's moves also sit in NLA tracks: played together they blended into every frame_set here, so the
+	# lantern hold and the step read a mixed pose (they did nothing); only this move plays while it's rebuilt
+	nla_was = ad.use_nla
+	ad.use_nla = False
 	sc = bpy.context.scene
 	fps = float(sc.render.fps)
 	f_end = float(act.frame_range[1])
@@ -1623,19 +1627,33 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 	pt_local = R0.transposed() @ mv
 	pt_local.y = 0.0  # (square to the handle)
 	pt_local.normalize()
-	# the hand's path (body space: front -Y, his left +X), with the times
-	# F1362 round 5: round 4's wind-up spot (0.12, -0.10, 1.42) was INSIDE his head (head middle ~(0, -0.18, 1.35)) and
-	# the next one on his face: the hand now rises in front of his chest, winds up in front of his face over his left
-	# shoulder, and every spot keeps 20+ cm from the head's middle
+	# F1362 round 6 (owner: "he's just doing some V shape in front of his body... he should hit with the actual pickaxe
+	# point"): round 5's hand went up-left, down, up-right in front of his chest with the handle sticking straight
+	# forward, so the point faced sideways. Now a real overhead chop: the arm and the handle stay in one line out from
+	# the shoulder and travel round it on ONE big arc (its plane leans 20 degrees, so it comes from high behind his right
+	# shoulder, over the top, down across his front); the point faces the way it moves, so the point lands first, level
+	# with the player's head, then follows through low and stays there a moment.
+	SH = Vector((-0.23, -0.12, 1.08))  # his right shoulder (body space: front -Y, his left +X)
+	d_ = Vector((0.09, -1.0, 0.0)).normalized()  # forward, a little in toward his middle
+	u_ = Vector((-math.sin(math.radians(20)), 0.0, math.cos(math.radians(20))))
+	u_ = (u_ - d_ * u_.dot(d_)).normalized()
+	ARC_R = 0.56
+
+	def on_arc(deg):
+		a_ = math.radians(deg)
+		return SH + (d_ * math.cos(a_) + u_ * math.sin(a_)) * ARC_R
+	f_up, f_go = f_hit * 0.55, f_hit * 0.74  # wound up; then a slow creep further back before the fast chop
 	keys = [(0.0, S0.translation, None),
-		(f_hit * 0.30, Vector((-0.18, -0.44, 1.06)), None),  # rising in front of his chest
-		(f_hit * 0.62, Vector((0.10, -0.44, 1.46)), None),  # wound up over his left shoulder, in front of the face
-		(f_hit * 0.85, Vector((0.0, -0.54, 1.40)), None),
-		(f_hit, Vector((-0.12, -0.55, 1.18)), None),  # the hit: in front, at head height
-		(f_hit + 2.6, Vector((-0.38, -0.42, 1.25)), None),
-		(f_hit + 5.0, Vector((-0.55, -0.20, 1.34)), None),  # out high on his right
+		(f_hit * 0.27, Vector((-0.66, -0.02, 1.02)), None),  # lifted out to his right side
+		(f_up, on_arc(122), None),  # high, behind his right shoulder
+		(f_go, on_arc(134), None)]
+	for t_ in (0.3, 0.55, 0.75, 0.9, 1.0):  # the chop speeds up all the way down
+		keys.append((f_go + (f_hit - f_go) * t_, on_arc(134 - 130 * t_ * t_), None))
+	keys += [(f_hit + 1.3, on_arc(-22), None),
+		(f_hit + 3.0, on_arc(-40), None),  # followed through low in front
+		(f_hit + 6.5, on_arc(-44), None),  # (held: the pick bit in)
 		(f_end, S1.translation, None)]
-	centre = Vector((-0.16, -0.02, 1.22))  # the arc's middle: the pick sticks out from it
+	centre = SH  # the handle points straight out from the shoulder, along the arm
 
 	def pos(f):
 		ts = [k[0] for k in keys]
@@ -1646,7 +1664,7 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 		t2, t3 = t * t, t * t * t  # Catmull-Rom through the keys
 		return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
 
-	strike_axis = (pos(f_hit - 1.0) - centre).cross(pos(f_hit + 1.0) - centre).normalized()
+	strike_axis = u_.cross(d_)  # (strike_axis x handle = the way down the arc: the point leads the chop)
 
 	def orient(f):
 		p = pos(f)
@@ -1674,11 +1692,60 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 
 	# the chest's twist: toward his left winding up, toward his right after the hit
 	def twist(f):
-		up = smooth(min(1.0, f / (f_hit * 0.62))) * (1 - smooth((f - f_hit * 0.62) / (f_hit * 0.38)))
-		down = smooth((f - f_hit) / 5.0) * (1 - smooth((f - f_hit - 5.0) / (f_end - f_hit - 5.0)))
-		return math.radians(26) * up - math.radians(30) * down
+		up = smooth(min(1.0, f / (f_hit * 0.74))) * (1 - smooth((f - f_hit * 0.74) / (f_hit * 0.26)))
+		down = smooth((f - f_hit + 1.0) / 4.0) * (1 - smooth((f - f_hit - 6.5) / (f_end - f_hit - 6.5)))
+		return -math.radians(22) * up + math.radians(16) * down  # (round 6: cocked to his right, then into the chop)
+
+	# (round 6, owner: "when he's attacking he should move forward a little"): he leans back a touch winding up, then
+	# throws his body forward into the chop and steps 10 cm in, back to his place by the move's end
+	def into(f):
+		return smooth((f - f_hit * 0.7) / (f_hit * 0.3 + 1.0)) * (1 - smooth((f - f_hit - 6.5) / (f_end - f_hit - 6.5)))
+
+	def lean(f):
+		back = smooth(min(1.0, f / (f_hit * 0.6))) * (1 - smooth((f - f_hit * 0.6) / (f_hit * 0.4)))
+		return -math.radians(6) * back + math.radians(14) * into(f)
 
 	frames = [float(f) for f in range(int(f_end) + 1)] + ([f_end] if f_end % 1 else [])
+	hip_path = 'pose.bones["hips"].location'
+	hfc = {fc.array_index: fc for fc in _action_fcurves(act) if fc.data_path == hip_path}
+	if len(hfc) == 3:
+		# (forward in the room turned into the hips' own axes)
+		Mh = (arm.matrix_world.to_3x3().normalized() @ arm.data.bones["hips"].matrix_local.to_3x3()).inverted()
+		hv = [(f, [hfc[i].evaluate(f) for i in range(3)]) for f in frames]
+		for fc in hfc.values():  # (round 6: REPLACE only hit keys exactly on a whole frame, the pack's sit a hair off: nothing was written)
+			fc.keyframe_points.clear()
+		for f, v in hv:
+			off = Mh @ Vector((0.0, -0.10, -0.03)) * into(f)
+			for i in range(3):
+				hfc[i].keyframe_points.insert(f, v[i] + off[i], options={"FAST"})
+		for fc in hfc.values():
+			fc.update()
+		act.update_tag()
+	else:
+		print("CHOP no hips location keys: no step forward")
+	# (round 6, owner: "his left arm shouldn't jiggle"): the lantern arm keeps the move's first pose, with only 15% of the
+	# old chop's swinging left in it
+	for bn in ("upperarm.l", "lowerarm.l", "wrist.l", "hand.l"):
+		fcs = _quat_keys(act, bn)
+		if not fcs:
+			continue
+		q0 = Quaternion([fc.evaluate(0.0) for fc in fcs])
+		vals = []
+		for f in frames:
+			q = Quaternion([fc.evaluate(f) for fc in fcs])
+			if q.dot(q0) < 0:
+				q = -q
+			w = 0.85 * smooth(min(1.0, f / 3.0)) * smooth(min(1.0, (f_end - f) / 3.0))
+			q = q.slerp(q0, w)
+			vals.append(q)
+		for fc in fcs:  # (round 6: REPLACE only hit keys exactly on a whole frame, the pack's sit a hair off: nothing was written)
+			fc.keyframe_points.clear()
+		for f, q in zip(frames, vals):
+			for i, fc in enumerate(fcs):
+				fc.keyframe_points.insert(f, q[i], options={"FAST"})
+		for fc in fcs:
+			fc.update()
+	act.update_tag()
 	for bn, share in (("spine", 0.4), ("chest", 0.6)):
 		fcs = _quat_keys(act, bn)
 		if not fcs:
@@ -1686,23 +1753,57 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 		M = arm.data.bones[bn].matrix_local.to_3x3()
 		vals = []
 		for f in frames:
-			L = (M.inverted() @ Matrix.Rotation(twist(f) * share, 3, "Z") @ M).to_quaternion()
+			L = (M.inverted() @ Matrix.Rotation(twist(f) * share, 3, "Z") @ Matrix.Rotation(lean(f) * share, 3, "X") @ M).to_quaternion()
 			vals.append(L @ Quaternion([fc.evaluate(f) for fc in fcs]))
+		for fc in fcs:  # (round 6: REPLACE only hit keys exactly on a whole frame, the pack's sit a hair off: nothing was written)
+			fc.keyframe_points.clear()
 		for f, q in zip(frames, vals):
 			for i, fc in enumerate(fcs):
-				fc.keyframe_points.insert(f, q[i], options={"REPLACE", "FAST"})
+				fc.keyframe_points.insert(f, q[i], options={"FAST"})
 		for fc in fcs:
 			fc.update()
+	act.update_tag()
+	# (round 6) the lantern arm hangs still in the room: the upper arm keeps its first-frame direction in body space
+	# whatever the chest and hips do (turning with them swung the lantern back 25 cm at the hit)
+	fcs = _quat_keys(act, "upperarm.l")
+	if fcs:
+		ub = pbs["upperarm.l"]
+		rr = ub.parent.bone.matrix_local.inverted() @ ub.bone.matrix_local
+		sc.frame_set(0)
+		R0 = ub.matrix.to_3x3().copy()
+		vals = []
+		for f in frames:
+			sc.frame_set(int(f), subframe=f - int(f))
+			q = ub.rotation_quaternion.copy()
+			qs = ((ub.parent.matrix @ rr).to_3x3().inverted() @ R0).to_quaternion()
+			if qs.dot(q) < 0:
+				qs = -qs
+			vals.append(q.slerp(qs, 0.85 * smooth(min(1.0, f / 3.0)) * smooth(min(1.0, (f_end - f) / 3.0))))
+		for fc in fcs:  # (round 6: REPLACE only hit keys exactly on a whole frame, the pack's sit a hair off: nothing was written)
+			fc.keyframe_points.clear()
+		for f, q in zip(frames, vals):
+			for i, fc in enumerate(fcs):
+				fc.keyframe_points.insert(f, q[i], options={"FAST"})
+		for fc in fcs:
+			fc.update()
+		act.update_tag()
+		worst, hips_go = 0.0, []
+		for f in frames:
+			sc.frame_set(int(f), subframe=f - int(f))
+			worst = max(worst, math.degrees(R0.to_quaternion().rotation_difference(ub.matrix.to_3x3().to_quaternion()).angle))
+			hips_go.append(round(pbs["hips"].head.y, 2))
+		print("CHOP lantern upper arm turns at most %.0f deg in the room, hips go forward at most %.2f m" % (worst, -min(hips_go)))
 	# a small solver of our own (Blender's IK slid the pack's loose shoulder 30 cm): turn the upper arm and the forearm
 	# step by step until the hand's root is on its spot, swing the elbow down and out, then give the hand its exact turn
 	rest_rel = {bn: pbs[bn].parent.bone.matrix_local.inverted() @ pbs[bn].bone.matrix_local for bn in chain}
 	hand_of_slot = slot_in_hand.inverted()
-	pole_out = Vector((-0.6, 0.35, -0.75)).normalized()  # the elbow at the hit and after: out to his right, a little back, down
-	pole_front = Vector((-0.25, -0.75, -0.6)).normalized()  # winding up: forward and down, so the forearm stays off his chest
+	pole_out = Vector((-0.7, 0.2, -0.7)).normalized()  # (round 6) the elbow out to his right and down all through the chop
+
+	pole_lift = Vector((-0.5, 0.75, -0.45)).normalized()  # lifting it: the elbow back (pointing down-out flipped it at frame 2)
 
 	def pole_at(f):
-		w = smooth(min(1.0, f / (f_hit * 0.5))) * (1 - smooth((f - f_hit * 0.85) / (f_hit * 0.15 + 2.6)))
-		return pole_out.lerp(pole_front, w).normalized()
+		w = smooth((f - f_up) / (f_go - f_up + 1.5))  # (turns out slowly while he holds the wind-up)
+		return pole_lift.lerp(pole_out, w).normalized()
 	baked = {bn: [] for bn in chain}
 
 	def fk(C, basis):
@@ -1786,6 +1887,8 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 		for bn in chain:
 			baked[bn].append(basis[bn].to_quaternion())
 	print("CHOP biggest turn in one frame: %.0f deg, elbow/forearm closest to the body's middle: %.2f m, arm closest to the skull's middle: %.2f m" % (dbg["turn"], dbg["clear"], dbg["head"]))
+	Mh = slot_target(f_hit).to_3x3()
+	print("CHOP at the hit: point faces (%.2f,%.2f,%.2f), handle (%.2f,%.2f,%.2f), hand at height %.2f" % (*(Mh @ pt_local), *Mh.col[1], pos(f_hit).z))
 	for bn in chain:
 		fcs = _quat_keys(act, bn)
 		if not fcs:
@@ -1803,6 +1906,7 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 			fc.update()
 	act.update_tag()
 	sc.frame_set(0)
+	ad.use_nla = nla_was
 
 
 def smooth(t):
