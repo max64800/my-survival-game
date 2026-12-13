@@ -1637,8 +1637,8 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 	# middle line (the hit), and ends low in front of his left leg. The pick keeps one fixed angle to the arm all the
 	# way (handle leaning back from the arm, in the same flat circle), so the point always leads and nothing twists.
 	SH = Vector((-0.23, -0.12, 1.08))  # his right shoulder (body space: front -Y, his left +X)
-	e1 = Vector((-0.40, 0.10, 0.91)).normalized()  # the top: high, out to his right, a touch back
-	e2 = Vector((0.25, -1.0, 0.0)).normalized()  # the hit: straight ahead, in toward his middle line
+	e1 = Vector((-0.55, 0.10, 0.83)).normalized()  # the top: high, out to his right, a touch back
+	e2 = Vector((0.40, -1.0, 0.0)).normalized()  # the hit: straight ahead, in toward his middle line
 	e2 = (e2 - e1 * e2.dot(e1)).normalized()
 	ARC_R = 0.60  # (the arm's full reach is 0.66: all but straight)
 	COCK = math.radians(35)  # the handle leans this far back from the arm, the whole swing
@@ -1649,7 +1649,7 @@ def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
 
 	def on_arc(deg):
 		return SH + arc_dir(deg) * ARC_R
-	TH_TOP, TH_BACK, TH_HIT, TH_END = -4.0, -14.0, 92.0, 150.0
+	TH_TOP, TH_BACK, TH_HIT, TH_END = -4.0, -14.0, 92.0, 165.0  # (round 9, owner: "even more past his left leg, even more diagonally")
 	f_up, f_go = f_hit * 0.55, f_hit * 0.74  # wound up; then a slow creep further back before the fast chop
 
 	def theta(f):  # where on the circle the arm is
