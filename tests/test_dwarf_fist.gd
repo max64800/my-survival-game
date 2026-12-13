@@ -317,3 +317,29 @@ func test_whirl_turns_the_legs_too() -> void:
 	check(seen > 5, "the whirl played (%d frames)" % seen)
 	check(absf(worst) < 40.0, "walking, hips and chest turn round together in the whirl (worst %.0f degrees apart)" % worst)
 	m.queue_free()
+
+
+## F1377 (owner, Dec 13, Brass Vault: "the new sword pokes into his head while running"): running, the sword isn't
+## on his shoulder: in his right hand, the blade about level, pointing back along his right side, far from his head.
+func test_running_sword_is_held_low_and_level() -> void:
+	var m := DwarfModel.new()
+	tree.root.add_child(m)
+	var rig := m.dwarf_rig
+	m.set_held("sword_copper")
+	var sk := rig.skeleton
+	for f in 60:
+		rig.set_motion(6.5, true, false)
+		await frames(1)
+		if f < 30:
+			continue
+		var g := rig.grip.global_transform
+		var blade := g.basis.y.normalized()
+		var back := m.global_basis.z.normalized()
+		var tip := g * Vector3(0, 0.55, 0)
+		var head := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head")).origin
+		if f % 10 == 0:
+			check(absf(blade.y) < 0.35, "the blade about level (slope %.2f)" % blade.y)
+			check(blade.dot(back) > 0.8, "pointing back (%.2f)" % blade.dot(back))
+			check(tip.distance_to(head) > 0.6, "far from his head (%.2f m)" % tip.distance_to(head))
+			check(rig.grip.global_position.x > m.global_position.x, "in his right hand, on his right side")
+	m.queue_free()

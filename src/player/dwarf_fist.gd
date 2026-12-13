@@ -259,7 +259,7 @@ func _hold(sk: Skeleton3D) -> void:
 	if made.w < 0.0:
 		made = -made  # (the short way round)
 	wrist_turn = rad_to_deg(made.get_angle())
-	var most := lerpf(WRIST_MAX, 180.0, maxf(rig._spear_aim, _one_w))  # (the thrust: the spear points straight ahead, whatever it takes)
+	var most := lerpf(WRIST_MAX, 180.0, maxf(maxf(rig._spear_aim, _one_w), rig.low_carry()))  # (the spear thrust and the sword run (F1377): whatever it takes)
 	if wrist_turn > most:
 		g.basis = Basis(Quaternion.IDENTITY.slerp(made, most / wrist_turn) * made.inverse()) * g.basis
 		_set_turn(sk, hand, g)

@@ -848,6 +848,15 @@ func _watch_feet() -> void:
 const CARRY_DIR := Vector3(0.3, -0.3, 1.0)  ## out to his right, a little down, back (he faces -Z)
 const SHOULDER_DIR := Vector3(0.55, 0.32, 1.0)  ## back, up and out over the shoulder: the head clear of his big hair (F1209)
 const CARRY_ANIM := "x/Carry_Shoulder"
+## F1377 (owner, Dec 13, Brass Vault: "the new sword pokes into his head while running"): the sword isn't carried on
+## the shoulder. The arm stays down and swings, the blade lies level along his right side, pointing back.
+const LOW_CARRY := ["sword"]
+const SIDE_DIR := Vector3(0.12, 0.0, 1.0)  ## back along his right side, a touch out from his leg, level
+## How far the sword's low carry is on (0..1): DwarfFist lets the wrist turn as far as it takes then.
+func low_carry() -> float:
+	return _carry if tool_look in LOW_CARRY and not _roll_on() else 0.0
+
+
 func hold_turn(tool: Basis) -> Quaternion:
 	var q := Quaternion.IDENTITY
 	# The spear's thrust (owner, Nov 17: "looks a little odd", it sloped down to the floor): the spear points straight
@@ -866,7 +875,7 @@ func hold_turn(tool: Basis) -> Quaternion:
 		var want := (global_basis * CARRY_DIR).normalized()
 		turn = Quaternion(up, want).slerp(Quaternion.IDENTITY, 1.0 - _carry)
 	else:
-		var y := (global_basis * SHOULDER_DIR).normalized()
+		var y := (global_basis * (SIDE_DIR if tool_look in LOW_CARRY else SHOULDER_DIR)).normalized()
 		var x := (global_basis.y - global_basis.y.dot(y) * y).normalized()  # the head's points up and down
 		var want := Basis(x, y, x.cross(y))
 		var now := tool.orthonormalized()
@@ -1082,7 +1091,7 @@ func set_motion(speed: float, on_floor: bool, rolling: bool, roll_duration: floa
 	if tree.get("parameters/upper/active") or _hold != "":
 		_carry = 0.0
 	# the right arm lifts into the shoulder carry while running (not in a roll)
-	_carry_arm = move_toward(_carry_arm, 0.0 if _roll_on() else _carry, dt * 8.0)
+	_carry_arm = move_toward(_carry_arm, 0.0 if _roll_on() or tool_look in LOW_CARRY else _carry, dt * 8.0)
 	tree.set("parameters/carry/blend_amount", _carry_arm)
 	_air = move_toward(_air, 0.0 if on_floor else 1.0, dt * 6.0)
 	if jump_duration > 0.0 and tree.has_animation(ANIMS.air):
