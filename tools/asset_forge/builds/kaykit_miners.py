@@ -18,6 +18,7 @@
 # "tool" (the game can drop the tool on death). Animations: the KEEP list below (the pack's names).
 import colorsys
 import math
+import os
 import random
 import sys
 from pathlib import Path
@@ -25,7 +26,7 @@ from pathlib import Path
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Euler, Matrix, Vector
+from mathutils import Euler, Matrix, Quaternion, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import kit  # noqa: E402
@@ -50,17 +51,19 @@ KEEP = ["Idle", "Idle_Combat", "Walking_A", "Walking_D_Skeletons", "Running_A", 
 # (round 3, owner Nov 21: every tint darkened, 'they're too cheerful')
 PAINT = {
 	"bone": ("limestone_b", (0.51, 0.46, 0.37), 0.55, 0.0),
-	"bone_ghost": ("limestone_b", (0.50, 0.49, 0.41), 0.6, 0.0),
+	"bone_ghost": ("limestone_b", (0.44, 0.43, 0.37), 0.6, 0.0),
 	"bone_grime": ("limestone_c", (0.41, 0.38, 0.32), 0.55, 0.0),
 	"wool": ("sack_b", (0.23, 0.20, 0.15), 1.0, 0.0),
-	"wool_ghost": ("sack_b", (0.18, 0.21, 0.18), 1.0, 0.0),
+	"wool_ghost": ("sack_b", (0.13, 0.14, 0.12), 1.0, 0.0),
 	"wool_dark": ("sack_b", (0.15, 0.14, 0.12), 0.9, 0.0),
 	"iron": ("iron_b", (0.30, 0.28, 0.26), 0.6, 0.0),
 	"leather": ("leather_dark", (0.28, 0.20, 0.14), 0.7, 0.0),
 	"beard": ("ropev_a", (0.37, 0.36, 0.34), 1.0, 0.0),
-	"beard_ghost": ("ropev_a", (0.39, 0.46, 0.43), 1.0, 0.0),
+	"beard_ghost": ("ropev_a", (0.33, 0.35, 0.32), 1.0, 0.0),
 	"beard_red": ("ropev_a", (0.33, 0.18, 0.10), 1.0, 0.0),
 	"wood": ("wood_b", (0.28, 0.21, 0.14), 1.0, 0.0),
+	# (F1362 round 4, owner Dec 13: the Lost Miner's bone_/wool_/leather_/beard_ ghost, frost and rime paints made darker and
+	# much less blue: slate-grey cloaks, brown leather, grey beards)
 	# looks (owner, Nov 20: colour variety for the Rat and the Lost Miner; the Lost Miner gives you frost)
 	"bone_soot": ("limestone_c", (0.30, 0.28, 0.26), 0.6, 0.0),
 	"wool_soot": ("sack_b", (0.11, 0.10, 0.10), 0.9, 0.0),
@@ -68,12 +71,12 @@ PAINT = {
 	"bone_rust": ("limestone_c", (0.45, 0.35, 0.26), 0.6, 0.0),
 	"wool_rust": ("sack_b", (0.25, 0.14, 0.09), 0.9, 0.0),
 	"beard_brown": ("ropev_a", (0.28, 0.21, 0.14), 1.0, 0.0),
-	"bone_frost": ("limestone_b", (0.52, 0.49, 0.43), 0.6, 0.0),  # (F1362 round 2, owner: the Lost Miners' bones ivory like the concept, a light frost on top)
+	"bone_frost": ("limestone_b", (0.45, 0.42, 0.36), 0.6, 0.0),  # (F1362 round 2, owner: the Lost Miners' bones ivory like the concept, a light frost on top)
 	"wool_frost": ("sack_b", (0.14, 0.17, 0.23), 0.9, 0.0),
-	"beard_frost": ("ropev_a", (0.46, 0.52, 0.58), 1.0, 0.0),
-	"bone_rime": ("limestone_b", (0.56, 0.53, 0.47), 0.6, 0.0),
+	"beard_frost": ("ropev_a", (0.38, 0.38, 0.37), 1.0, 0.0),
+	"bone_rime": ("limestone_b", (0.48, 0.45, 0.39), 0.6, 0.0),
 	"wool_rime": ("sack_b", (0.20, 0.21, 0.23), 0.9, 0.0),
-	"beard_rime": ("ropev_a", (0.56, 0.57, 0.58), 1.0, 0.0),
+	"beard_rime": ("ropev_a", (0.44, 0.43, 0.41), 1.0, 0.0),
 	"copper": ("copper_b", (0.51, 0.37, 0.27), 1.0, 0.0),
 	# owner, Nov 21 (F527 round 2): every look its own clothes (the brown shirt was on all of them)
 	"shirt_moss": ("sack_b", (0.17, 0.19, 0.11), 0.9, 0.0),
@@ -81,12 +84,12 @@ PAINT = {
 	"shirt_rust": ("sack_b", (0.29, 0.12, 0.06), 0.9, 0.0),
 	"leather_soot": ("leather_dark", (0.11, 0.10, 0.09), 0.7, 0.0),
 	"leather_tan": ("leather_dark", (0.31, 0.24, 0.17), 0.7, 0.0),
-	"leather_ghost": ("leather_dark", (0.14, 0.19, 0.16), 0.7, 0.0),
-	"leather_frost": ("leather_dark", (0.11, 0.15, 0.23), 0.7, 0.0),
-	"leather_rime": ("leather_dark", (0.28, 0.29, 0.30), 0.7, 0.0),
+	"leather_ghost": ("leather_dark", (0.14, 0.12, 0.09), 0.7, 0.0),
+	"leather_frost": ("leather_dark", (0.17, 0.12, 0.08), 0.7, 0.0),
+	"leather_rime": ("leather_dark", (0.20, 0.15, 0.11), 0.7, 0.0),
 	"wool_moss": ("sack_b", (0.20, 0.18, 0.12), 0.9, 0.0),
-	"wool_frost2": ("sack_b", (0.28, 0.33, 0.39), 0.9, 0.0),
-	"wool_rime2": ("sack_b", (0.35, 0.35, 0.36), 0.9, 0.0),
+	"wool_frost2": ("sack_b", (0.15, 0.16, 0.17), 0.9, 0.0),
+	"wool_rime2": ("sack_b", (0.20, 0.19, 0.18), 0.9, 0.0),
 	# round 3: pitch-black iron for the helmets and the tools' heads
 	"iron_black": ("iron_b", (0.07, 0.07, 0.06), 0.7, 0.0),
 	# the Prop Warden (Mossprop Workings' boss, F468): moss-stained bone, rotten grey-green timber, a mossy beard
@@ -147,7 +150,7 @@ CREATURES = {
 		paint={"bone": "bone_ghost", "cloth": "wool_ghost", "metal": "iron", "leather": "leather_ghost", "shirt": "leather_ghost"},
 		eyes=(0.45, 1.0, 0.75), eye_glow=2.6, beard="beard_ghost", beard_len=0.70, beard_w=0.50, ghost=0.05,
 		pose={"spine": (10, 0, 0), "chest": (6, 0, 0), "head": (-12, 0, 0)}, chest_scale=(1.15, 1.0, 1.1),
-		helmet="miner", tool="pickaxe", new_beard=True, new_body=True,
+		helmet="miner", tool="pickaxe", new_beard=True, new_body=True, arms_in=16, diagonal_chop=True,
 		looks={"frost": dict(paint={"bone": "bone_frost", "cloth": "wool_frost2", "leather": "leather_frost", "shirt": "leather_frost"}, beard="beard_frost", eyes=(0.5, 0.82, 1.0)),
 			"rime": dict(paint={"bone": "bone_rime", "cloth": "wool_rime2", "leather": "leather_rime", "shirt": "leather_rime"}, beard="beard_rime", eyes=(0.35, 0.95, 1.0)),
 			"ghost": dict(eyes=(0.55, 0.9, 1.0))}),
@@ -917,7 +920,7 @@ CRACKS = {
 }
 
 
-def crack_skull(head, eyes, cfg, name, brim_z):
+def crack_skull(head, eyes, cfg, name, brim_z, extra=()):
 	from mathutils.bvhtree import BVHTree
 	me = head.data
 	bone_key = cfg["paint"]["bone"]
@@ -996,7 +999,18 @@ def crack_skull(head, eyes, cfg, name, brim_z):
 		pic[ya:yb, xa:xb, :3] = pic[ya:yb, xa:xb, :3] * (1 - a) + col * a
 	r2 = random.Random(sum(map(ord, name)) + 7)
 	lines = []  # (kind, points, width): the cracks, each with a hairline branch or two
-	for kind, a0, u0, a1, u1, wid in CRACKS[name]:
+	for kind, a0, u0, a1, u1, wid in list(CRACKS[name]) + list(extra):
+		if kind == "e":  # (F1362 round 4) a dark splat round an eye: a filled blot, jagged rays out of it
+			for k in range(5):
+				du = (k - 2) * 0.16 * wid
+				lines.append(("e", [(a0 - 15 * wid, u0 + du - 0.08), (a0, u0 + du), (a0 + 15 * wid, u0 + du + 0.08)], wid * 1.1))
+			for k in range(9):
+				ph = 2 * math.pi * (k + r2.uniform(-0.25, 0.25)) / 9
+				ln = r2.uniform(0.6, 1.15)
+				end = (a0 + math.cos(ph) * 34 * wid * ln, u0 + math.sin(ph) * 0.9 * wid * ln)
+				bend = (a0 + math.cos(ph + r2.uniform(-0.2, 0.2)) * 20 * wid * ln, u0 + math.sin(ph) * 0.55 * wid * ln)
+				lines.append(("r", [(a0, u0), bend, end], wid * 0.55))
+			continue
 		n = 14 if kind == "c" else 3
 		key = []
 		for i in range(n + 1):
@@ -1017,14 +1031,17 @@ def crack_skull(head, eyes, cfg, name, brim_z):
 	for kind, key, wid in lines:
 		pts = [surf(a, u) for a, u in key]
 		width0 = 0.1 * size * wid * px_per_m  # (round 2: owner wanted them a lot bigger)
-		layers = ((rim, 0.25), (mid, 0.0), (dark, -0.4)) if kind != "s" else ((rim, 0.18), (mid, 0.05), (dark, -0.25))
+		layers = ((rim, 0.25), (mid, 0.0), (dark, -0.4)) if kind not in "ser" else ((rim, 0.18), (mid, 0.05), (dark, -0.25)) if kind == "s" else \
+			((mid, 0.12), (dark, 0.0))
 		for col, extra in layers:
 			for i in range(len(pts) - 1):
 				(p0, n0), (p1, n1) = pts[i], pts[i + 1]
 				if p0 is None or p1 is None:
 					continue
 				t = i / max(1, len(pts) - 1)
-				w = width0 * ((1.0 - 0.7 * t) if kind != "s" else (0.6 + 0.6 * math.sin(math.pi * t)))
+				w = width0 * ((1.0 - 0.7 * t) if kind not in "se" else 1.0 if kind == "e" else (0.6 + 0.6 * math.sin(math.pi * t)))
+				if kind == "r":  # (rays: thick at the blot, sharp at the tip)
+					w = width0 * (1.0 - 0.85 * (i + 0.5) / (len(pts) - 1))
 				w = max(2.0, w * (1 + extra))
 				for k in range(6):  # into every square whose side faces the crack's spot
 					a = k // 2
@@ -1545,6 +1562,208 @@ def _blend_walk_into_spin():
 		s_fc.update()
 
 
+def _quat_keys(action, bone):
+	"""The 4 rotation_quaternion FCurves of a bone in an action (None if it has none)."""
+	path = f'pose.bones["{bone}"].rotation_quaternion'
+	fcs = {fc.array_index: fc for fc in _action_fcurves(action) if fc.data_path == path}
+	return [fcs.get(i) for i in range(4)] if len(fcs) == 4 else None
+
+
+def _arms_in(arm, deg):
+	"""F1362 round 4 (owner: "arms closer to the body"): every move's upper arms turned `deg` toward the sides, about
+	the body's front-back line, as if the shoulder joint sat a little lower."""
+	for side, sg in (("l", 1), ("r", -1)):
+		M = arm.data.bones["upperarm." + side].matrix_local.to_3x3()
+		L = (M.inverted() @ Matrix.Rotation(math.radians(deg * sg), 3, "Y") @ M).to_quaternion()
+		for act in bpy.data.actions:
+			fcs = _quat_keys(act, "upperarm." + side)
+			if not fcs:
+				continue
+			frames = sorted({kp.co[0] for fc in fcs for kp in fc.keyframe_points})
+			vals = []
+			for f in frames:
+				q = Quaternion([fc.evaluate(f) for fc in fcs])
+				vals.append(L @ q)
+			for f, q in zip(frames, vals):
+				for i, fc in enumerate(fcs):
+					fc.keyframe_points.insert(f, q[i], options={"REPLACE", "FAST"})
+			for fc in fcs:
+				fc.update()
+
+
+def _diagonal_chop(arm, name="1H_Melee_Attack_Chop", impact=0.57):
+	"""F1362 round 4 (owner: "a bigger swing, diagonal from top-left to top-right, aimed at my head, not off to his
+	right side"): the right arm is led by a hand target along a big arc: wound up over his LEFT shoulder, across his
+	front at the player's head height at the hit (impact s, creature_rig.gd), out high to his right, back to the move's
+	last pose; the chest twists with it. Solved with a temporary IK, baked into the arm's keys, the IK thrown away."""
+	act = bpy.data.actions.get(name)
+	if not act:
+		return
+	ad = arm.animation_data or arm.animation_data_create()
+	ad.action = act
+	sc = bpy.context.scene
+	fps = float(sc.render.fps)
+	f_end = float(act.frame_range[1])
+	f_hit = impact * fps
+	pbs = arm.pose.bones
+	chain = ["upperarm.r", "lowerarm.r", "wrist.r", "hand.r"]
+	hb, sb = arm.data.bones["hand.r"], arm.data.bones["handslot.r"]
+	slot_in_hand = hb.matrix_local.inverted() @ sb.matrix_local
+
+	def slot_at(f):
+		sc.frame_set(int(f), subframe=f - int(f))
+		return (pbs["hand.r"].matrix @ slot_in_hand).copy()
+	S0, S1 = slot_at(0.0), slot_at(f_end)
+	# which way the pick's point faces, in the slot's own axes: the way the hand moves at the old chop's hit
+	a, b = slot_at(f_hit - 1.5), slot_at(f_hit + 1.5)
+	mv = (b.translation - a.translation).normalized()
+	R0 = a.to_3x3()
+	pt_local = R0.transposed() @ mv
+	pt_local.y = 0.0  # (square to the handle)
+	pt_local.normalize()
+	# the hand's path (body space: front -Y, his left +X), with the times
+	keys = [(0.0, S0.translation, None),
+		(f_hit * 0.62, Vector((0.12, -0.10, 1.42)), None),  # wound up over his left shoulder
+		(f_hit * 0.85, Vector((0.02, -0.36, 1.38)), None),
+		(f_hit, Vector((-0.12, -0.50, 1.20)), None),  # the hit: in front, at head height
+		(f_hit + 2.6, Vector((-0.38, -0.42, 1.25)), None),
+		(f_hit + 5.0, Vector((-0.55, -0.20, 1.34)), None),  # out high on his right
+		(f_end, S1.translation, None)]
+	centre = Vector((-0.16, -0.02, 1.22))  # the arc's middle: the pick sticks out from it
+
+	def pos(f):
+		ts = [k[0] for k in keys]
+		i = max(0, min(len(keys) - 2, next((j for j in range(len(ts) - 1) if ts[j] <= f <= ts[j + 1]), len(ts) - 2)))
+		p0, p1 = keys[max(0, i - 1)][1], keys[i][1]
+		p2, p3 = keys[i + 1][1], keys[min(len(keys) - 1, i + 2)][1]
+		t = (f - ts[i]) / max(1e-6, ts[i + 1] - ts[i])
+		t2, t3 = t * t, t * t * t  # Catmull-Rom through the keys
+		return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+
+	def orient(f):
+		p = pos(f)
+		h = (p - centre).normalized()  # the handle points away from the arc's middle
+		v = (pos(f + 0.5) - pos(f - 0.5))
+		v = (v - h * v.dot(h)).normalized()  # the point leads the swing
+		pl = pt_local
+		# slot axes in body space: Y = h; the local point axis (pl.x, 0, pl.z) must map to v
+		zb = v.cross(h)  # completes a right-handed frame with (v, h)
+		# local x axis = pl.x * v' ... solve: point = pl.x * X + pl.z * Z, with X, Z square to h
+		Xs = v * pl.x - zb * pl.z
+		Zs = v * pl.z + zb * pl.x
+		return Matrix((Xs, h, Zs)).transposed()
+
+	# blend: designed orientation in the middle, the move's own at both ends
+	def slot_target(f):
+		w = smooth(min(1.0, f / (f_hit * 0.55))) * smooth(min(1.0, (f_end - f) / (f_end - f_hit - 5.0)))
+		q0 = (S0 if f < f_hit else S1).to_quaternion()
+		qd = orient(f).to_quaternion()
+		q = q0.slerp(qd, w)
+		pp = pos(f)
+		return Matrix.Translation(pp) @ q.to_matrix().to_4x4()
+
+	# the chest's twist: toward his left winding up, toward his right after the hit
+	def twist(f):
+		up = smooth(min(1.0, f / (f_hit * 0.62))) * (1 - smooth((f - f_hit * 0.62) / (f_hit * 0.38)))
+		down = smooth((f - f_hit) / 5.0) * (1 - smooth((f - f_hit - 5.0) / (f_end - f_hit - 5.0)))
+		return math.radians(26) * up - math.radians(30) * down
+
+	frames = [float(f) for f in range(int(f_end) + 1)] + ([f_end] if f_end % 1 else [])
+	for bn, share in (("spine", 0.4), ("chest", 0.6)):
+		fcs = _quat_keys(act, bn)
+		if not fcs:
+			continue
+		M = arm.data.bones[bn].matrix_local.to_3x3()
+		vals = []
+		for f in frames:
+			L = (M.inverted() @ Matrix.Rotation(twist(f) * share, 3, "Z") @ M).to_quaternion()
+			vals.append(L @ Quaternion([fc.evaluate(f) for fc in fcs]))
+		for f, q in zip(frames, vals):
+			for i, fc in enumerate(fcs):
+				fc.keyframe_points.insert(f, q[i], options={"REPLACE", "FAST"})
+		for fc in fcs:
+			fc.update()
+	# a small solver of our own (Blender's IK slid the pack's loose shoulder 30 cm): turn the upper arm and the forearm
+	# step by step until the hand's root is on its spot, swing the elbow down and out, then give the hand its exact turn
+	rest_rel = {bn: pbs[bn].parent.bone.matrix_local.inverted() @ pbs[bn].bone.matrix_local for bn in chain}
+	hand_of_slot = slot_in_hand.inverted()
+	pole = Vector((-0.6, 0.35, -0.75)).normalized()  # the elbow: out to his right, a little back, down
+	baked = {bn: [] for bn in chain}
+
+	def fk(C, basis):
+		out, par = {}, C
+		for bn in chain:
+			par = par @ rest_rel[bn] @ basis[bn]
+			out[bn] = par
+		return out
+
+	def rot_basis(basis, bn, par_pose, R):  # turn bone bn by R (body space) about its own root
+		cur = fk_par[bn] @ rest_rel[bn] @ basis[bn]
+		new_rot = R @ cur.to_3x3()
+		local = (fk_par[bn] @ rest_rel[bn]).to_3x3().inverted() @ new_rot
+		basis[bn] = Matrix.Translation(basis[bn].to_translation()) @ local.to_4x4()
+
+	for f in frames:
+		sc.frame_set(int(f), subframe=f - int(f))
+		C = pbs["chest"].matrix.copy()
+		basis = {bn: Matrix.Translation(pbs[bn].location) @ pbs[bn].rotation_quaternion.to_matrix().to_4x4() for bn in chain}
+		Hm = slot_target(f) @ hand_of_slot
+		goal = Hm.translation
+		for _ in range(40):
+			for bn in ("lowerarm.r", "upperarm.r"):
+				P = fk(C, basis)
+				fk_par = {"upperarm.r": C, "lowerarm.r": P["upperarm.r"], "wrist.r": P["lowerarm.r"], "hand.r": P["wrist.r"]}
+				piv = P[bn].translation
+				e = P["hand.r"].translation - piv
+				g = goal - piv
+				if e.length < 1e-6 or g.length < 1e-6:
+					continue
+				rot_basis(basis, bn, None, e.rotation_difference(g).to_matrix())
+		# the elbow: turn the whole arm round the shoulder-hand line toward the pole
+		P = fk(C, basis)
+		sh, el, hd = P["upperarm.r"].translation, P["lowerarm.r"].translation, P["hand.r"].translation
+		ax = (hd - sh).normalized()
+		ce = (el - sh) - ax * (el - sh).dot(ax)
+		cp = pole - ax * pole.dot(ax)
+		if ce.length > 1e-4 and cp.length > 1e-4:
+			ang = ce.angle(cp)
+			if ce.cross(cp).dot(ax) < 0:
+				ang = -ang
+			fk_par = {"upperarm.r": C}
+			rot_basis(basis, "upperarm.r", None, Matrix.Rotation(ang, 3, ax))
+		# the hand's own turn, exactly
+		P = fk(C, basis)
+		par = P["wrist.r"] @ rest_rel["hand.r"]
+		local = par.to_3x3().inverted() @ Hm.to_3x3()
+		basis["hand.r"] = Matrix.Translation(basis["hand.r"].to_translation()) @ local.to_4x4()
+		for bn in chain:
+			baked[bn].append(basis[bn].to_quaternion())
+	if os.environ.get("CHOP_DEBUG"):
+		print("CHOPDBG", [round(v, 2) for v in (fk(C, basis)["hand.r"].translation - goal)])
+	for bn in chain:
+		fcs = _quat_keys(act, bn)
+		if not fcs:
+			continue
+		for fc in fcs:
+			fc.keyframe_points.clear()
+		prev = None
+		for f, q in zip(frames, baked[bn]):
+			if prev is not None and q.dot(prev) < 0:
+				q = -q
+			prev = q
+			for i, fc in enumerate(fcs):
+				fc.keyframe_points.insert(f, q[i], options={"FAST"})
+		for fc in fcs:
+			fc.update()
+	act.update_tag()
+	sc.frame_set(0)
+
+
+def smooth(t):
+	t = max(0.0, min(1.0, t))
+	return t * t * (3 - 2 * t)
+
+
 def _old_body(arm, meshes, cfg, name):
 	"""the pack body repainted, with the old head, beard and helmet (kinds not rebuilt yet)"""
 	for o in meshes:
@@ -1588,9 +1807,13 @@ def build(name, look):
 			unparent_bone(o, arm)
 	reshape(arm, meshes, cfg)
 	slim(arm, meshes)
+	if cfg.get("arms_in"):  # F1362 round 4: arms closer to the body, a big diagonal chop (before the body: the lantern hangs from the new Idle)
+		_arms_in(arm, cfg["arms_in"])
+	if cfg.get("diagonal_chop"):
+		_diagonal_chop(arm)
 	if cfg.get("new_body"):  # F1362: the whole body hand-built bone by bone (skeleton_body.py)
 		import skeleton_body
-		skeleton_body.build(arm, meshes, cfg, sys.modules[__name__])
+		skeleton_body.build(arm, meshes, cfg, sys.modules[__name__], name)
 	else:
 		_old_body(arm, meshes, cfg, name)
 	t = tool(cfg["tool"])
