@@ -1600,7 +1600,7 @@ func _move_crusher(id: int, now: float, auth: GameAuthority) -> void:
 		var at: Vector3 = (th.xform as Transform3D).origin
 		var me := auth.get_player(auth.local_peer_id()) if auth else null
 		if me and me.node and me.node.global_position.distance_to(at) < 14.0:  # (owner, Nov 20: only close by, in its room)
-			Sfx.play("thud", at + Vector3.UP * 0.3, -3.0, 0.7, 14.0)
+			Sfx.play("crusher_slam", at + Vector3.UP * 0.3, -2.0, 1.0, 16.0)  # F1381: its own iron slam ("thud" was cut in F1329)
 			Fx.burst(get_parent(), at + Vector3.UP * 0.1, STONE, 10, 2.0)
 	th.down = down
 	if auth == null or not auth.is_host() or not crushing(t) or not crushers_awake(th.d):

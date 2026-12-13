@@ -49566,7 +49566,7 @@
 "pos":[
 60.0,
 0.25,
-87.6
+83.0
 ],
 "yaw":180.0,
 "scale":1.0,
@@ -49696,9 +49696,9 @@
 "kind":"lost_miner",
 "model":"creatures/lost_miner_frost.glb",
 "pos":[
-104.0,
+106.0,
 0.25,
-74.6
+74.25
 ],
 "yaw":30.0,
 "scale":1.0,
@@ -49780,9 +49780,9 @@
 "kind":"chain_warden",
 "model":"creatures/foreman.glb",
 "pos":[
-86.6,
+83.0,
 10.25,
-31.4
+35.0
 ],
 "yaw":315.0,
 "scale":1.0,

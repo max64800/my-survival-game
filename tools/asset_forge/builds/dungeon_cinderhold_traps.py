@@ -266,6 +266,15 @@ def trap_ash_fold():
 SPIKE_HOLE = 0.042   # = dungeon_mine.SPIKE_HOLE
 
 
+def poison_point(r, x, y0, z, metal):
+	"""F1386 (owner, Dec 13): a spike's 0.62 m point, forged iron with its last 12 cm smeared green (the same poison as
+	the spear walls, F1232): two cones end to end with one outline, so nothing sticks out."""
+	rm = r + (0.003 - r) * (0.50 / 0.62)
+	kit.cone(r, rm, 0.50, K.G((x, y0 + 0.25, z)), metal, verts=10, bevel=0.0)
+	kit.cone(rm, 0.003, 0.12, K.G((x, y0 + 0.56, z)), kit.mat("poison", 0.0, rough=0.45, glow=0.35), verts=10, bevel=0.0)
+
+
+
 def trap_chest_spikes_brick():
 	floor0 = meshes()
 	chest_sq = []
@@ -292,7 +301,7 @@ def trap_chest_spikes_brick():
 	before = meshes()
 	for hx, hz in holes:  # rusty spikes, up (tip 0.62 m over the floor); hidden, their tips wait just under the rings
 		kit.cylinder(SPIKE_HOLE - 0.006, 0.3, K.G((hx, -0.15, hz)), T("rust", "dark"), verts=10, bevel=0.003)
-		kit.cone(SPIKE_HOLE - 0.006, 0.003, 0.62, K.G((hx, 0.31 - 0.002, hz)), T("iron", "a"), verts=10, bevel=0.0)
+		poison_point(SPIKE_HOLE - 0.006, hx, -0.002, hz, T("iron", "a"))
 	spikes = meshes() - before
 	return {"floor": floor, "spikes": spikes}
 

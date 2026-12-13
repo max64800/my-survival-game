@@ -62,6 +62,15 @@ LEVER_PIVOT = (0.0, 1.05, 0.13)   # = dungeon_rootwood.LEVER_PIVOT = the game's 
 SPIKE_HOLE = 0.042                # = dungeon_mine.SPIKE_HOLE
 
 
+def poison_point(r, x, y0, z, metal):
+	"""F1386 (owner, Dec 13): a spike's 0.62 m point, forged iron with its last 12 cm smeared green (the same poison as
+	the spear walls, F1232): two cones end to end with one outline, so nothing sticks out."""
+	rm = r + (0.003 - r) * (0.50 / 0.62)
+	kit.cone(r, rm, 0.50, K.G((x, y0 + 0.25, z)), metal, verts=10, bevel=0.0)
+	kit.cone(rm, 0.003, 0.12, K.G((x, y0 + 0.56, z)), kit.mat("poison", 0.0, rough=0.45, glow=0.35), verts=10, bevel=0.0)
+
+
+
 def meshes():
 	return {o.name for o in bpy.data.objects if o.type == "MESH"}
 
@@ -316,7 +325,7 @@ def trap_chest_spikes_stone():
 	for zc, holes in ((-1.0, chest_sq), (1.0, stand_sq)):
 		for hx, hz in holes:  # iron spikes, up (tip 0.6 m above the floor); each shaft just fills its hole
 			kit.cylinder(SPIKE_HOLE - 0.003, 0.3, K.G((hx, 0.1, zc + hz)), iron(), verts=10, bevel=0.003)
-			kit.cone(SPIKE_HOLE - 0.003, 0.003, 0.62, K.G((hx, 0.25 + 0.31 - 0.002, zc + hz)), iron("a"), verts=10, bevel=0.0)
+			poison_point(SPIKE_HOLE - 0.003, hx, 0.248, zc + hz, iron("a"))
 	spikes = meshes() - before
 	return {"floor": floor, "spikes": spikes}
 
@@ -585,7 +594,7 @@ def trap_floor_spikes_stone():
 	before = meshes()
 	for hx, hz in holes:   # the same spikes as trap_chest_spikes_stone (tip 0.6 m above the floor when up)
 		kit.cylinder(SPIKE_HOLE - 0.003, 0.3, K.G((hx, 0.1, hz)), iron(), verts=10, bevel=0.003)
-		kit.cone(SPIKE_HOLE - 0.003, 0.003, 0.62, K.G((hx, 0.25 + 0.31 - 0.002, hz)), iron("a"), verts=10, bevel=0.0)
+		poison_point(SPIKE_HOLE - 0.003, hx, 0.248, hz, iron("a"))
 	return {"floor": floor, "spikes": meshes() - before}
 
 

@@ -23940,9 +23940,9 @@
 "kind":"cave_spider",
 "model":"monsters/cave_spider_v0.glb",
 "pos":[
-52.5,
+55.0,
 0.25,
-38.0
+39.25
 ],
 "yaw":270.0,
 "scale":1.0
@@ -23995,9 +23995,9 @@
 "kind":"rock_beetle",
 "model":"creatures/rock_beetle_mossy.glb",
 "pos":[
-26.5,
+27.0,
 0.25,
-23.0
+24.25
 ],
 "yaw":20.0,
 "scale":1.0
@@ -24006,9 +24006,9 @@
 "kind":"rock_beetle",
 "model":"creatures/rock_beetle_mossy.glb",
 "pos":[
-31.0,
+32.25,
 0.25,
-28.0
+23.0
 ],
 "yaw":100.0,
 "scale":1.0
@@ -24030,7 +24030,7 @@
 "pos":[
 35.0,
 0.25,
-28.6
+23.0
 ],
 "yaw":260.0,
 "scale":1.0

@@ -125,6 +125,8 @@ def top_at(key):
 # grooved floor under the coin presses (the crushers) in the Workers' Hall.
 SPECIAL_FLOOR = {(54, 48, 1): "floor_loose_flagstone"}
 GROOVED = {(56, 18, 2), (58, 18, 2)}
+# F1382: the five presses added Dec 13 (their grooves turn with them: yaw 90 under a press at yaw 0).
+GROOVED_MORE = {(60, 20, 2): 90.0, (54, 16, 2): 0.0, (54, 14, 2): 0.0, (56, 14, 2): 90.0, (58, 14, 2): 90.0}
 # The Coin Chute's north half is open: the chute the coins slid down, 4 m onto spikes (falling in kills).
 CHUTE = {(x, 14, 2) for x in (44, 46, 48)}
 holes = set()   # the cells whose ceiling fell in
@@ -138,6 +140,8 @@ for key, g in cells.items():
 		piece("stairs", cx, bottom, cz, rot)
 	elif key in CHUTE:
 		pass
+	elif key in GROOVED_MORE:
+		prop("dungeon/floor_grooved.glb", cx, fy, cz, GROOVED_MORE[key], role="trap")
 	elif key in GROOVED:
 		prop("dungeon/floor_grooved.glb", cx, fy, cz, 90.0, role="trap", label="Grooves (the coin presses land here)" if x == 56 else "")
 	elif key in SPECIAL_FLOOR:
@@ -375,8 +379,14 @@ chest("chest_small", 63.0, 39.0, 270.0, "Mint chest", y=G)
 # went up and down through its floor (the press is 8 m tall). Now they hang 2 m further south (z 19), where no room is
 # built above (test_brassgate_crushers_under_no_room). (Not in the Coin Chute's doorway: creatures never step under a
 # crusher, so chasers could never follow you through.)
-for i, x in enumerate((57.2, 59.22)):
-	prop("dungeon/trap_crusher.glb", x, D + 1.25, 19.0, 0.0, role="trap", floor=D,
+# F1382 (owner, Dec 13: "the crushers are not a threat to me whatsoever"): five more, seven in all. Two side by side
+# right in front of the Coin Chute doorway (one is always up: run under the one that rises), one beside the Old Mint
+# doorway (none can stand in front of it: the Clerks' hoard is above), and two across the middle. Each group leaves a
+# side lane, so creatures (who never step under one) can still follow you round. Neighbours run half a turn apart
+# (the order below). Nothing above any of them (test_brassgate_crushers_under_no_room).
+for i, (x, z, yaw) in enumerate([(57.2, 19.0, 0.0), (59.22, 19.0, 0.0), (61.0, 21.0, 0.0), (55.0, 17.0, 90.0),
+		(55.0, 15.0, 90.0), (57.0, 15.0, 0.0), (59.0, 15.0, 0.0)]):
+	prop("dungeon/trap_crusher.glb", x, D + 1.25, z, yaw, role="trap", floor=D,
 		label="Coin presses (watch their rhythm)" if i == 0 else "")
 for x, z, yaw in [(55.0, 14.6, 60.0), (62.0, 15.0, 300.0)]:
 	creature("ghost_c", x, z, yaw, floor=D)
@@ -578,7 +588,7 @@ POLISH = [
 	("bv_strongbox_looted", "captains_quarters", decor.corner(_M("bv_strongbox_looted"), "s", 22, "e", 40)),
 	_w("bv_key_rack", "captains_quarters", "w", 32, 18.5), _w("bv_halberd_rack", "captains_quarters", "s", 22, 35.0),
 	("bv_minting_block", "workers_hall", decor.mid(_M("bv_minting_block"), 61.5, 18.5, 15.0)),
-	("bv_minting_block", "workers_hall", decor.mid(_M("bv_minting_block"), 62.0, 21.5, 40.0)),
+	("bv_minting_block", "workers_hall", decor.mid(_M("bv_minting_block"), 63.0, 16.6, 100.0)),
 	_w("bv_coin_cart", "workers_hall", "w", 52, 21.0),
 	_w("bv_assay_furnace", "old_mint", "e", 64, 31.0), _w("bv_assay_furnace", "old_mint", "e", 64, 33.5),
 	_w("bv_assay_bench", "old_mint", "e", 64, 36.0),

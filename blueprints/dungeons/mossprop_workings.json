@@ -11415,9 +11415,9 @@
    "kind": "tunnel_rat",
    "model": "creatures/tunnel_rat_rust.glb",
    "pos": [
-    15.0,
+    15.5,
     10.25,
-    16.0
+    16.5
    ],
    "yaw": 90,
    "scale": 1.0,
