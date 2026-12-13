@@ -23,6 +23,7 @@ from mathutils.bvhtree import BVHTree
 import skeleton_gear as G
 
 K = None  # (kaykit_miners itself, set in build())
+BT = 1.55  # (round 2, owner: "way too thin"): every long bone this much thicker, like the concept's chunky bones
 MIN_T = G.MIN_T
 
 # our own paints (picture, tint, keep contrast, glow), added to kaykit_miners' PAINT
@@ -237,7 +238,8 @@ class Skull:
 	"""The skull as a stack of rings round the head: a superellipse dome on top; below the middle the face stays flat
 	and forward (cheekbones, upper teeth) while the back of the head rounds in to the neck. Pits pushed in for the eyes
 	and the nose (painted black inside)."""
-	NZ, NA = 30, 46
+	NZ, NA = 40, 60
+	EYE_TH, EYE_T = 0.47, -0.16  # each eye hole's middle (angle, height)
 
 	def __init__(self, C, rx, ry, H):
 		self.C, self.rx, self.ry, self.H = _v(C), rx, ry, H
@@ -256,31 +258,47 @@ class Skull:
 		th = (th + math.pi) % (2 * math.pi) - math.pi  # (round 2: angles past pi missed the left eye, brow and cheek)
 		d = 0.0
 		for sd in (-1, 1):
-			q = ((th - sd * 0.52) / 0.33) ** 2 + ((t + 0.12) / 0.27) ** 2
+			# (round 2, owner: "his face looks just like a sphere with two other spheres") deep, rounded-square eye holes
+			q = abs((th - sd * self.EYE_TH) / 0.34) ** 3 + abs((t - self.EYE_T) / 0.3) ** 3
 			if q < 1:
-				d -= 0.042 * (1 - q) ** 0.7
-			q = ((th - sd * 0.5) / 0.42) ** 2 + ((t - 0.2) / 0.1) ** 2  # the brow ridge over each eye
+				d -= 0.062 * (1 - q) ** 0.55
+			q = ((th - sd * 1.0) / 0.32) ** 2 + ((t + 0.5) / 0.2) ** 2  # cheeks swelling under the cheekbones
 			if q < 1:
-				d += 0.007 * (1 - q)
-			q = ((th - sd * 1.0) / 0.3) ** 2 + ((t + 0.48) / 0.16) ** 2  # cheekbones
-			if q < 1:
-				d += 0.011 * (1 - q)
+				d += 0.012 * (1 - q)
 			q = ((th - sd * 1.42) / 0.3) ** 2 + ((t + 0.05) / 0.3) ** 2  # temples
 			if q < 1:
-				d -= 0.007 * (1 - q)
-		hw = 0.04 + 0.12 * smooth((-0.3 - t) / 0.35)  # the nose hole: a pear, wide at the bottom
-		if -0.72 < t < -0.28 and abs(th) < hw:
-			d -= 0.032 * (1 - (abs(th) / hw) ** 2) * math.sin(math.pi * (t + 0.72) / 0.44) ** 0.6
+				d -= 0.012 * (1 - q)
+		# the nose hole: an upside-down heart, wide at the bottom with a notch at the top
+		hw = 0.05 + 0.12 * smooth((-0.36 - t) / 0.3)
+		ath = abs(th)
+		if -0.8 < t < -0.34 and ath < hw:
+			k = 1 - (ath / hw) ** 2
+			if t > -0.5:  # the notch: the two lobes part at the top
+				k *= smooth(abs(th) / 0.03) * 0.5 + 0.5
+			d -= 0.04 * k * math.sin(math.pi * (t + 0.8) / 0.46) ** 0.5
 		return d
 
-	def point(self, th, t):
+	def base(self, th, t):
+		"""The skull's surface before its pits and bumps: (point, way out)."""
 		m = self.m(th, t)
 		wf = max(0.0, math.cos(th)) * max(0.0, -t)
 		rx = self.rx * (1 - 0.22 * wf)  # the face is narrower than the brain case
-		x, y = rx * m * math.sin(th), -self.ry * m * math.cos(th)
+		s, c = math.sin(th), math.cos(th)
+		e = 2.7  # (round 2: a squarish skull, not a ball)
+		sx, cy = math.copysign(abs(s) ** (2 / e), s), math.copysign(abs(c) ** (2 / e), c)
+		x, y = rx * m * sx, -self.ry * m * cy
 		p = self.C + _v((x, y, t * self.H))
 		nrm = _n((x / max(rx, 1e-6) ** 2, y / self.ry ** 2, 0.0))
+		return p, nrm
+
+	def point(self, th, t):
+		p, nrm = self.base(th, t)
 		return p + nrm * self.bump(th, t)
+
+	def out(self, th, t, h):
+		"""A point h off the skull's plain surface (for the brow ridges and cheekbones laid over it)."""
+		p, nrm = self.base(th, t)
+		return p + nrm * h
 
 	def build(self, bone_mat, socket_mat):
 		ts = np.linspace(-1.0, 0.985, self.NZ)
@@ -295,7 +313,7 @@ class Skull:
 				f = bm.faces.new((vs[i][k], vs[i][k2], vs[i + 1][k2], vs[i + 1][k]))
 				th = 2 * math.pi * (k + 0.5) / self.NA
 				th = th - 2 * math.pi if th > math.pi else th
-				f.material_index = 1 if self.bump(th, (ts[i] + ts[i + 1]) / 2) < -0.016 and abs(th) < 0.3 else 0  # (only the nose hole: round 2 eye holes were jagged black steps)
+				f.material_index = 1 if self.bump(th, (ts[i] + ts[i + 1]) / 2) < -0.018 and abs(th) < 0.2 else 0  # (only the nose hole: round 2 eye holes were jagged black steps)
 				f.smooth = True
 				for lp, (kk, ii) in zip(f.loops, ((k, i), (k + 1, i), (k + 1, i + 1), (k, i + 1))):
 					lp[uv].uv = (kk / self.NA * us, ts[ii] * self.H / 0.7)
@@ -332,10 +350,10 @@ def hand(arm, side, bone_mat, curl, seed):
 	e1 = _n(e1 - A * np.dot(e1, A))  # from the handle toward the knuckles
 	out = _v((sx, 0, 0))
 	e2 = _n(out - A * np.dot(out, A) - e1 * np.dot(out, e1))  # the way the fingers first curl (outward)
-	rh = 0.045 if curl > 3.5 else 0.052  # finger line round the handle
-	k0 = 0.06
+	rh = 0.05 if curl > 3.5 else 0.058  # finger line round the handle
+	k0 = 0.068  # (round 2, owner: "way too thin": big fists like the concept's)
 	rng = random.Random(seed)
-	offs = [-0.028, -0.009, 0.010, 0.028]
+	offs = [-0.039, -0.013, 0.013, 0.039]
 	for fi, o in enumerate(offs):
 		ln = curl * (0.95 if fi in (0, 3) else 1.0) * rng.uniform(0.96, 1.03)
 		P, R = [], []
@@ -343,24 +361,24 @@ def hand(arm, side, bone_mat, curl, seed):
 			a = ln * s
 			r = k0 + (rh - k0) * smooth(s * 3)
 			P.append(O + o * A * (1 - 0.15 * s) + r * (math.cos(a) * e1 + math.sin(a) * e2))
-			w = 0.0095 * (1 - 0.35 * s) * (1 + 0.22 * (math.exp(-((s - 0.36) / 0.05) ** 2) + math.exp(-((s - 0.68) / 0.05) ** 2)))
+			w = 0.0148 * (1 - 0.3 * s) * (1 + 0.22 * (math.exp(-((s - 0.36) / 0.05) ** 2) + math.exp(-((s - 0.68) / 0.05) ** 2)))
 			R.append((w, w * 0.85))
 		R[0] = (R[0][0] * 1.25, R[0][1] * 1.25)  # the knuckle
 		R[-1] = (R[-1][0] * 0.5, R[-1][1] * 0.5)
-		parts.append(path_tube("finger", P, R, A, bone_mat, n=6, ex=2.2, seed=seed + fi))
+		parts.append(path_tube("finger", P, R, A, bone_mat, n=7, ex=2.4, seed=seed + fi))
 		# its metacarpal: wrist to knuckle
 		kp = P[0]
-		parts.append(long_bone("metacarpal", wrist + A * o * 0.35 + e1 * 0.012, kp, 0.0075, bone_mat, knob=(1.4, 1.5),
+		parts.append(long_bone("metacarpal", wrist + A * o * 0.35 + e1 * 0.012, kp, 0.0115, bone_mat, knob=(1.4, 1.5),
 			up=e1, n=6, seed=seed + 10 + fi, extra=0.3))
 	# the thumb: from the wrist's inner side, round the other way over the fingers
 	P, R = [], []
 	t0 = wrist + A * -0.03 + e1 * 0.01
 	for s in np.linspace(0, 1, 11):
 		a = -0.6 * curl / 4.2 * s * 2.2
-		r = 0.055 + (rh - 0.055) * s
+		r = 0.062 + (rh - 0.062) * s
 		w = smooth(s * 2.5)
 		P.append(t0 * (1 - w) + (O + A * (-0.045 + 0.025 * s) + r * (math.cos(a) * e1 + math.sin(a) * e2)) * w)
-		w = 0.0105 * (1 - 0.4 * s) * (1 + 0.2 * math.exp(-((s - 0.5) / 0.06) ** 2))
+		w = 0.016 * (1 - 0.35 * s) * (1 + 0.2 * math.exp(-((s - 0.5) / 0.06) ** 2))
 		R.append((w, w * 0.85))
 	R[-1] = (R[-1][0] * 0.5, R[-1][1] * 0.5)
 	parts.append(path_tube("thumb", P, R, A, bone_mat, n=8, ex=2.2, seed=seed + 30))
@@ -402,13 +420,13 @@ def build(arm, meshes, cfg, kmod):
 
 	# ---- the spine: lower back on the spine bone, the back on the chest, the neck blending from chest to head
 	add(knobby("lumbar", [sp.P(0, -0.04, -0.055), sp.P(0, 0.2, -0.055), sp.P(0, np.linalg.norm(sp.t - sp.h) + 0.02, -0.06)],
-		0.021, bone, bumps=5, depth=0.3, seed=1), "spine")
+		0.021 * BT, bone, bumps=5, depth=0.3, seed=1), "spine")
 	col_lo, col_hi = -0.12, 0.22
-	add(knobby("thoracic", [ch.P(0, col_lo, -0.07), ch.P(0, col_hi, -0.07)], 0.017, bone, bumps=9, depth=0.32, seed=2), "chest")
+	add(knobby("thoracic", [ch.P(0, col_lo, -0.07), ch.P(0, col_hi, -0.07)], 0.017 * BT, bone, bumps=9, depth=0.32, seed=2), "chest")
 	for k in range(9):  # the spikes down the back
 		u = col_lo + (col_hi - col_lo) * (k + 0.5) / 9
-		add(path_tube("spike", [ch.P(0, u, -0.075), ch.P(0, u - 0.016, -0.102), ch.P(0, u - 0.03, -0.112)],
-			[(0.006, 0.009), (0.0045, 0.007), (MIN_T, MIN_T * 2)], ch.U, bone, n=6), "chest")
+		add(path_tube("spike", [ch.P(0, u, -0.075), ch.P(0, u - 0.016, -0.108), ch.P(0, u - 0.03, -0.12)],
+			[(0.008, 0.012), (0.006, 0.009), (MIN_T, MIN_T * 2)], ch.U, bone, n=6), "chest")
 	# the skull: big (a dwarf's head), pushed forward over the ribs so the beard falls from the jaw (round 1: it floated)
 	SK = 1.25
 	rib_front = ch.P(0, 0.035, 0.012 + 0.097)[1]
@@ -416,7 +434,7 @@ def build(arm, meshes, cfg, kmod):
 	skull = Skull(C, 0.104 * SK, 0.122 * SK, 0.122 * SK)
 	neck_top = C + _v((0, 0.035, -0.075))
 	neck_lo = ch.P(0, 0.2, -0.065)
-	add(knobby("neck", [neck_lo, (neck_lo + neck_top) / 2 + _v((0, 0.01, 0)), neck_top], 0.016, bone, bumps=5, depth=0.35, seed=3),
+	add(knobby("neck", [neck_lo, (neck_lo + neck_top) / 2 + _v((0, 0.01, 0)), neck_top], 0.016 * BT, bone, bumps=5, depth=0.35, seed=3),
 		lambda p: {"head": smooth((p[2] - (neck_lo[2] + 0.02)) / max(neck_top[2] - neck_lo[2] - 0.03, 0.01)),
 			"chest": 1 - smooth((p[2] - (neck_lo[2] + 0.02)) / max(neck_top[2] - neck_lo[2] - 0.03, 0.01))})
 
@@ -434,14 +452,14 @@ def build(arm, meshes, cfg, kmod):
 				u = u0 - drop * ((ph - ph0) / (math.pi - ph0)) ** 1.6
 				P.append(ch.P(sx * W * math.sin(ph), u, f0 - D * math.cos(ph)))
 				w = 1.0 - 0.35 * (s > 0.93) - 0.25 * (s < 0.04)
-				R.append((0.0068 * w, 0.0115 * w * (1.05 - 0.15 * s)))
+				R.append((0.0105 * w, 0.0155 * w * (1.05 - 0.15 * s)))
 			add(path_tube("rib", P, R, ch.U, bone, n=6, ex=2.6, jit=0.0005, seed=ri * 2 + (sx > 0)), "chest")
 		if ri < 4:
 			ph = ph1
 			stern.append(ch.P(0, u0 - drop * ((ph - ph0) / (math.pi - ph0)) ** 1.6, f0 + D * 0.99 + 0.006))
 	top, bot = stern[0], stern[-1]
 	stern = [top + ch.U * 0.022] + stern + [bot - ch.U * 0.03]
-	add(path_tube("sternum", stern, [(0.012, 0.006), (0.017, 0.0075), (0.016, 0.0075), (0.015, 0.0075), (0.012, 0.007), (0.005, 0.004)],
+	add(path_tube("sternum", stern, [(0.016, 0.008), (0.022, 0.01), (0.021, 0.01), (0.02, 0.01), (0.016, 0.009), (0.007, 0.005)],
 		ch.F, bone, n=8, ex=2.6, seed=7), "chest")
 	chest_front = min(p[1] for p in stern)
 	# collarbones (from the top of the breastbone to the shoulder) and shoulder blades (on the back of the ribs)
@@ -450,14 +468,14 @@ def build(arm, meshes, cfg, kmod):
 		a = top + ch.U * 0.012 + ch.X * sx * 0.012
 		add(path_tube("collarbone", [a, a + ch.X * sx * 0.06 + ch.U * 0.012 + ch.F * -0.004,
 			sh + ch.X * -sx * 0.07 + ch.U * 0.03 + ch.F * 0.03, sh + ch.U * 0.025 + ch.F * 0.01],
-			[(0.009, 0.009), (0.0095, 0.008), (0.009, 0.0085), (0.012, 0.011)], ch.U, bone, n=8, seed=20 + sx), "chest")
+			[(0.013, 0.013), (0.0135, 0.0115), (0.013, 0.012), (0.017, 0.015)], ch.U, bone, n=8, seed=20 + sx), "chest")
 		P, R = [], []
 		for s in np.linspace(0, 1, 9):
 			x = 0.065 + 0.125 * s
 			W, D = 0.142, 0.097
 			fb = f0 - D * math.sqrt(max(0.0, 1 - (min(x, W * 0.97) / W) ** 2)) - 0.009
 			P.append(ch.P(sx * x, 0.09 - 0.03 * s + 0.035 * s * s, fb))
-			R.append((0.0055, (0.055 * (1 - s) ** 0.8 + 0.016 * s) * (0.6 + 0.4 * math.sin(math.pi * min(1, s * 1.6 + 0.15)))))
+			R.append((0.008, (0.055 * (1 - s) ** 0.8 + 0.016 * s) * (0.6 + 0.4 * math.sin(math.pi * min(1, s * 1.6 + 0.15)))))
 		add(path_tube("shoulderblade", P, R, ch.U, bone, n=8, ex=2.8, jit=0.0008, seed=24 + sx), "chest")
 
 	# ---- the pelvis on the hips bone
@@ -465,16 +483,16 @@ def build(arm, meshes, cfg, kmod):
 		lx = arm.data.bones["upperleg." + ("l" if sx > 0 else "r")].head_local
 		sk = _v((sx * 0.128, lx[1] - 0.004, lx[2] + 0.02))  # the hip socket
 		add(path_tube("hipbone", [sk, sk + _v((sx * 0.022, 0.006, 0.05)), sk + _v((sx * 0.04, 0.008, 0.085)), sk + _v((sx * 0.046, 0.012, 0.112))],
-			[(0.024, 0.026), (0.012, 0.042), (0.011, 0.055), (0.008, 0.04)], (0, 1, 0), bone, n=10, ex=2.4, jit=0.001, seed=30 + sx), "hips")
+			[(0.03, 0.032), (0.017, 0.046), (0.016, 0.058), (0.012, 0.043)], (0, 1, 0), bone, n=10, ex=2.4, jit=0.001, seed=30 + sx), "hips")
 		add(path_tube("hipback", [sk + _v((sx * 0.03, 0.05, 0.11)), _v((sx * 0.06, 0.085, sk[2] + 0.1)), _v((sx * 0.02, 0.08, sk[2] + 0.085))],
-			[(0.014, 0.02), (0.013, 0.02), (0.012, 0.018)], (0, 0, 1), bone, n=8, seed=32 + sx), "hips")
+			[(0.019, 0.025), (0.018, 0.025), (0.016, 0.022)], (0, 0, 1), bone, n=8, seed=32 + sx), "hips")
 		add(path_tube("pubis", [sk + _v((0, -0.012, -0.01)), _v((sx * 0.1, 0.035, sk[2] - 0.07)), _v((sx * 0.06, 0.03, sk[2] - 0.1)),
 			_v((sx * 0.035, -0.035, sk[2] - 0.085)), _v((sx * 0.009, -0.055, sk[2] - 0.055))],
-			[(0.02, 0.02), (0.014, 0.014), (0.013, 0.013), (0.012, 0.012), (0.011, 0.011)], (0, 0, 1), bone, n=8, seed=34 + sx), "hips")
-		add(dome("socketrim", sk + _v((sx * -0.004, 0, 0)), (sx, 0, 0), [(-0.01, 0.026), (0.004, 0.034), (0.014, 0.03), (0.02, 0.018)], bone, n=10), "hips")
+			[(0.026, 0.026), (0.02, 0.02), (0.018, 0.018), (0.017, 0.017), (0.016, 0.016)], (0, 0, 1), bone, n=8, seed=34 + sx), "hips")
+		add(dome("socketrim", sk + _v((sx * -0.004, 0, 0)), (sx, 0, 0), [(-0.01, 0.034), (0.004, 0.044), (0.016, 0.04), (0.024, 0.024)], bone, n=10), "hips")
 	sym_z = arm.data.bones["upperleg.l"].head_local[2] + 0.02 - 0.055
 	add(path_tube("symphysis", [(0, -0.05, sym_z + 0.018), (0, -0.056, sym_z), (0, -0.052, sym_z - 0.02)],
-		[(0.014, 0.012), (0.017, 0.013), (0.012, 0.01)], (0, 1, 0), bone, n=8), "hips")
+		[(0.019, 0.016), (0.022, 0.017), (0.016, 0.013)], (0, 1, 0), bone, n=8), "hips")
 	sz = arm.data.bones["upperleg.l"].head_local[2]
 	add(path_tube("sacrum", [(0, 0.06, sz + 0.13), (0, 0.075, sz + 0.07), (0, 0.072, sz + 0.0), (0, 0.055, sz - 0.05)],
 		[(0.05, 0.02), (0.045, 0.019), (0.03, 0.016), (0.01, 0.008)], (0, 1, 0), bone, n=10, ex=2.6, seed=36), "hips")
@@ -482,13 +500,13 @@ def build(arm, meshes, cfg, kmod):
 	# ---- arms
 	for side, sx in (("l", 1), ("r", -1)):
 		ua, la, wr = (arm.data.bones[f"{b}.{side}"] for b in ("upperarm", "lowerarm", "wrist"))
-		add(long_bone("humerus", ua.head_local, ua.tail_local, 0.019, bone, knob=(1.85, 1.7), up=(0, 0, 1), seed=40 + sx), "upperarm." + side)
+		add(long_bone("humerus", ua.head_local, ua.tail_local, 0.019 * BT, bone, knob=(1.85, 1.7), up=(0, 0, 1), seed=40 + sx), "upperarm." + side)
 		h, t = _v(la.head_local), _v(la.tail_local)
-		for k, (off, r) in enumerate((((0, -0.008, 0.007), 0.0105), ((0, 0.008, -0.006), 0.0115))):
+		for k, (off, r) in enumerate((((0, -0.012, 0.01), 0.0105 * BT), ((0, 0.012, -0.009), 0.0115 * BT))):
 			add(long_bone("forearm", h + _v(off), t + _v(off), r, bone, knob=(1.6 - 0.2 * k, 1.4 + 0.25 * k), seed=42 + k + sx), "lowerarm." + side)
 		add(path_tube("carpals", [_v(wr.head_local) - _v((sx * 0.01, 0, 0)), (_v(wr.head_local) + _v(wr.tail_local)) / 2, _v(wr.tail_local) + _v((sx * 0.008, 0, 0))],
-			[(0.016, 0.02), (0.019, 0.024), (0.015, 0.02)], (0, 1, 0), bone, n=8, ex=2.6, jit=0.0015, seed=46 + sx), "wrist." + side)
-		for o in hand(arm, side, bone, 4.2 if side == "r" else 1.8, 50 + 20 * (sx > 0)):
+			[(0.022, 0.028), (0.026, 0.033), (0.021, 0.028)], (0, 1, 0), bone, n=8, ex=2.6, jit=0.0015, seed=46 + sx), "wrist." + side)
+		for o in hand(arm, side, bone, 4.2, 50 + 20 * (sx > 0)):
 			add(o, "hand." + side)
 		# cloth wraps round the forearm: a strip wound from the elbow to the wrist, a loose end hanging off
 		L = np.linalg.norm(t - h)
@@ -499,10 +517,10 @@ def build(arm, meshes, cfg, kmod):
 		pitch = L * 0.68 / turns
 		for s in np.linspace(0, 1, 120):
 			ang = 2 * math.pi * turns * s
-			rr = 0.027 * (1.0 - 0.12 * s) + 0.0025 * math.sin(7 * ang / turns)
+			rr = 0.041 * (1.0 - 0.12 * s) + 0.0025 * math.sin(7 * ang / turns)
 			P.append(h + d * L * (0.2 + 0.68 * s) + rr * (math.cos(ang) * e1 + math.sin(ang) * e2))
 		ends = [min(1, i / 5, (len(P) - 1 - i) / 5) for i in range(len(P))]
-		add(path_tube("wrap", P, [(0.0032 * (0.5 + 0.5 * e), pitch * 0.46 * (0.5 + 0.5 * e)) for e in ends], d, wrapm, n=5, ex=3.0, tile=0.3), "lowerarm." + side)
+		add(path_tube("wrap", P, [(0.0055 * (0.5 + 0.5 * e), pitch * 0.46 * (0.5 + 0.5 * e)) for e in ends], d, wrapm, n=5, ex=3.0, tile=0.3), "lowerarm." + side)
 		tail0 = P[-1]
 		add(path_tube("wraptail", [tail0, tail0 + _v((0, -0.004, -0.03)), tail0 + _v((0, 0.002, -0.06)), tail0 + _v((0, -0.003, -0.085))],
 			[(0.0025, 0.009), (0.0022, 0.0085), (0.002, 0.007), (MIN_T, 0.004)], d, wrapm, n=6, ex=3.0, tile=0.3), "lowerarm." + side)
@@ -514,34 +532,46 @@ def build(arm, meshes, cfg, kmod):
 		ball = _v((sx * 0.138, h[1] - 0.004, h[2] + 0.02))
 		troch = h + _v((sx * 0.022, 0.004, -0.012))
 		P = [ball, (ball + troch) / 2, troch, h + (t - h) * 0.25, h + (t - h) * 0.55, h + (t - h) * 0.85, t + _v((0, 0.003, -0.012))]
-		R = [(0.024, 0.024), (0.015, 0.014), (0.026, 0.022), (0.019, 0.017), (0.0175, 0.016), (0.024, 0.02), (0.032, 0.024)]
+		R = [(r * BT, q * BT) for r, q in ((0.024, 0.024), (0.015, 0.014), (0.026, 0.022), (0.019, 0.017), (0.0175, 0.016), (0.024, 0.02), (0.032, 0.024))]
 		add(path_tube("femur", P, R, (0, -1, 0), bone, n=10, ex=2.2, jit=0.0008, seed=60 + sx), "upperleg." + side)
 		h2, t2 = _v(ll.head_local), _v(ll.tail_local)
-		add(long_bone("tibia", h2 + _v((0, -0.004, 0)), t2, 0.019, bone, knob=(1.65, 1.35), up=(0, -1, 0), seed=62 + sx), "lowerleg." + side)
-		add(long_bone("fibula", h2 + _v((sx * 0.02, 0.012, -0.02)), t2 + _v((sx * 0.02, 0.008, 0)), 0.0085, bone, knob=(1.5, 1.6), up=(0, -1, 0), seed=64 + sx), "lowerleg." + side)
-		add(path_tube("kneecap", [h2 + _v((0, -0.032, 0.022)), h2 + _v((0, -0.036, 0.0)), h2 + _v((0, -0.032, -0.02))],
-			[(0.014, 0.008), (0.017, 0.01), (0.011, 0.006)], (0, -1, 0), bone, n=8), "lowerleg." + side)
+		add(long_bone("tibia", h2 + _v((0, -0.004, 0)), t2, 0.019 * BT, bone, knob=(1.65, 1.35), up=(0, -1, 0), seed=62 + sx), "lowerleg." + side)
+		add(long_bone("fibula", h2 + _v((sx * 0.03, 0.016, -0.02)), t2 + _v((sx * 0.03, 0.012, 0)), 0.0085 * BT, bone, knob=(1.5, 1.6), up=(0, -1, 0), seed=64 + sx), "lowerleg." + side)
+		add(path_tube("kneecap", [h2 + _v((0, -0.044, 0.026)), h2 + _v((0, -0.05, 0.0)), h2 + _v((0, -0.044, -0.024))],
+			[(0.02, 0.011), (0.024, 0.014), (0.016, 0.009)], (0, -1, 0), bone, n=8), "lowerleg." + side)
 
 	# ---- the skull, jaw, teeth and eyes (head)
 	add(skull.build(bone, sock), "head")
 	pupil = bpy.data.materials.get("pupil_light") or K.glow_mat("pupil_light", cfg["eyes"], cfg.get("eye_glow", 2.6) * 1.3)
 	for sx in (-1, 1):
-		th, t = sx * 0.52, -0.12
+		th, t = sx * skull.EYE_TH, skull.EYE_T
 		p_out = skull.point(th, t)
 		inward = _n(skull.C + _v((0, 0, t * skull.H)) - p_out)
-		# a black egg sunk in the eye hole: where it rises out of the bone its edge is a smooth oval (round 2)
-		depth_pt = p_out - inward * 0.02
-		add(G.lathe("socket", [(-0.026, MIN_T), (-0.018, 0.03), (-0.004, 0.04), (0.01, 0.036), (0.018, 0.022), (0.022, MIN_T)],
+		# a black egg filling the deep eye hole, its front well under the rim so the bone's edge reads (round 2)
+		depth_pt = p_out - inward * 0.008
+		add(G.lathe("socket", [(-0.026, MIN_T), (-0.018, 0.032), (-0.004, 0.041), (0.01, 0.037), (0.018, 0.024), (0.024, MIN_T)],
 			depth_pt, tuple(-inward), [sock], n=16), "head")
-		c = depth_pt - inward * 0.025  # the light floats just in front of the black
-		add(G.lathe("pupil", [(-0.006, MIN_T), (-0.004, 0.006), (0.0, 0.0075), (0.004, 0.006), (0.006, MIN_T)], c, (0, 1, 0), [pupil], n=8), "head")
+		# (round 2: the big white dots looked like toy eyes) a small cold light deep in the black
+		c = depth_pt - inward * 0.0255
+		add(G.lathe("pupil", [(-0.004, MIN_T), (-0.003, 0.0045), (0.0, 0.0056), (0.003, 0.0045), (0.004, MIN_T)], c, (0, 1, 0), [pupil], n=8), "head")
+		# a heavy brow ridge over the eye, sloping down to the middle (an angry frown, like the concept)
+		P = [skull.out(sx * a_, t_, h_) for a_, t_, h_ in ((1.05, -0.01, -0.004), (0.85, 0.08, 0.006), (0.5, 0.09, 0.01),
+			(0.25, 0.02, 0.01), (0.1, -0.06, 0.005))]
+		add(path_tube("brow", P, [(0.013, 0.012), (0.02, 0.016), (0.024, 0.018), (0.02, 0.016), (0.013, 0.012)], (0, 0, 1), bone,
+			n=8, ex=2.4, jit=0.0012, seed=72 + sx), "head")
+		# a cheekbone: from under the eye's outer corner, round the side to the ear hole
+		P = [skull.out(sx * a_, t_, h_) for a_, t_, h_ in ((0.4, -0.48, -0.004), (0.72, -0.47, 0.012), (1.08, -0.4, 0.014),
+			(1.45, -0.3, 0.008), (1.72, -0.24, -0.006))]
+		add(path_tube("cheekbone", P, [(0.013, 0.014), (0.021, 0.019), (0.02, 0.017), (0.016, 0.014), (0.011, 0.01)], (0, 0, 1),
+			bone, n=8, ex=2.4, jit=0.001, seed=74 + sx), "head")
 	zb = skull.C[2] - skull.H  # the skull's bottom (upper teeth)
-	for i in range(8):  # upper teeth
-		th = -0.62 + 1.24 * i / 7
+	for i in range(7):  # upper teeth: big, square, a little uneven (round 2: they were pegs)
+		th = -0.58 + 1.16 * i / 6
 		p = skull.point(th, -1.0)
 		q = skull.C + (p - skull.C) * 0.9
-		q[2] = zb
-		add(G.lathe("tooth", [(0.004, 0.0062), (-0.006, 0.0058), (-0.013, 0.004), (-0.016, MIN_T)], q, (0, 0, 1), [bone], n=6, up=(0, 1, 0)), "head")
+		q[2] = zb + rng.uniform(-0.002, 0.002)
+		add(G.lathe("tooth", [(0.006, 0.009), (-0.006, 0.0095), (-0.016, 0.0085), (-0.022, 0.005), (-0.024, MIN_T)], q, (0, 0, 1),
+			[bone], n=6, up=(0, 1, 0), jit=0.0008, seed=90 + i), "head")
 	def jxy(th):
 		p = skull.point(th, -0.85)
 		return skull.C + (p - skull.C) * _v((0.95, 0.95, 0.0))
@@ -556,13 +586,13 @@ def build(arm, meshes, cfg, kmod):
 		if abs(s) > 0.85:  # rising to the skull below the ears
 			q[2] += (abs(s) - 0.85) / 0.15 * 0.07
 		P.append(q)
-		R.append((0.0085 + 0.003 * chin, 0.017 + 0.004 * chin))
+		R.append((0.013 + 0.004 * chin, 0.022 + 0.005 * chin))
 	jaw = add(path_tube("jaw", P, R, (0, 0, 1), bone, n=8, ex=2.6, jit=0.0008, seed=70), "head")
 	for i in range(8):
 		th = -0.6 + 1.2 * i / 7
 		q = skull.C + (jxy(th) - skull.C) * _v((0.95, 0.95, 0.0))
 		q[2] = zb - 0.026 - 0.03 * (1 - abs(th / 1.5) ** 1.6) + 0.02
-		add(G.lathe("tooth", [(-0.003, 0.006), (0.005, 0.0056), (0.009, 0.0035), (0.0115, MIN_T)], q, (0, 0, 1), [bone], n=6, up=(0, 1, 0)), "head")
+		add(G.lathe("tooth", [(-0.004, 0.0085), (0.006, 0.008), (0.012, 0.005), (0.015, MIN_T)], q, (0, 0, 1), [bone], n=6, up=(0, 1, 0)), "head")
 
 	# ---- boots: a leather shaft round the shin, the shoe on the foot, the toe cap on the toes, a thick sole, a strap
 	for side, sx in (("l", 1), ("r", -1)):
@@ -786,8 +816,17 @@ def build(arm, meshes, cfg, kmod):
 	# ---- the rusty helmet with its lamp (head)
 	hm = helmet(skull, cfg, rust, brass, iron, worn)
 	K.skin_to(hm, arm, "head")
-	# ---- the beard (skeleton_gear's, F1343) under the new jaw
-	b = K.beard(jaw_lo, jaw_hi, chest_front, cfg)
+	# ---- the beard (skeleton_gear's, F1343). Round 2 (owner: "his beard should be further up, near his nose"): the
+	# moustache starts right under the nose hole and covers the mouth, like the concept's
+	k = K.HK
+	width = cfg["beard_w"] * (0.5 + 0.5 * k)
+	nose_z = skull.C[2] - 0.8 * skull.H
+	face_y = skull.point(0.0, -0.85)[1]
+	top = nose_z - 0.008 - 0.05 * width
+	front = face_y - 0.006 + 0.03 * width
+	jl = jaw_lo.copy()
+	jl.z, jl.y = top - 0.14 * k, front - 0.06 * k
+	b = K.beard(jl, jaw_hi, min(chest_front, front + 0.03), cfg)
 	K.skin_to(b, arm, "head")
 	return body, hm, b
 
@@ -797,8 +836,8 @@ def helmet(skull, cfg, rust, brass, iron, worn):
 	and a lamp on the front (a brass housing, dead cracked glass on the Lost Miner)."""
 	parts = []
 	H, C = skull.H, skull.C
-	t0 = 0.22
-	ts = np.concatenate([[t0 - 0.11], np.linspace(t0 - 0.03, 0.985, 11)])
+	t0 = 0.12  # (round 2: down on the brow like the concept's, so the face isn't a ball under a hat)
+	ts = np.linspace(t0 - 0.005, 0.985, 12)
 	P, R = [], []
 	for t in ts:
 		m = skull.m(0.0, max(t, 0.0)) if t > 0 else 1.0
