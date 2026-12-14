@@ -27231,3 +27231,10 @@ The owner authorized pushing the local project to origin/main for the move from 
 Removed the three idle Dec 10 Claude worktrees after confirming main contained their commits, their tracked files were clean and no process had a file open there. Kept their branches. Archived unique local files and editor state beside the project and verified the archive against SHA-256 hashes before removal. Excluded regenerable Godot imports. Finder recreated .DS_Store in two otherwise empty folders; removed those after inspecting them.
 
 Measured 10.8 GB free before removal and 29.6 GB after. The main project now measures 13.7 GB. Main, F311 and F736 remain registered. No game test was needed for this storage cleanup.
+
+
+# F1321 · Dwarf model teardown after creature warmup
+
+The quick suite reported 35 failures, including renderer errors when tests freed dressed dwarf models after creature look warmup. The same boss bar test passed alone. An isolated sequence ran the real warmup, two boss bar cases, the ghost model and captain armour cases. It produced 18 engine errors and zero assertion failures before the fix.
+
+Clearing overlays and material overrides in dwarf model teardown cut the errors from 18 to six. Detaching each mesh before clearing those materials brought the same five-case sequence to zero engine errors and zero assertion failures on Godot 4.7.2 with the dummy renderer and an isolated test profile. The change runs only when the model is freed. The quick suite still needs a fresh run after the remaining F1321 fixes.
