@@ -20,7 +20,7 @@ extends RefCounted
 ##   1 = the first caves: 400 m areas (Mossy x -200…200, Jungle x 220…620), squashed balls and tubes.
 ##   2 = real-shaped caves: 800 m areas (Mossy x -400…400, Jungle x 420…1220), about 4x the rooms,
 ##       passages and halls shaped the way water shapes real caves (see "layout 2" below).
-const LAYOUT_LATEST := 29
+const LAYOUT_LATEST := 30
 ## What brand-new worlds get. Layout 2: the real-shaped caves (F211 step 1, OK'd by the owner Nov 17). Layout 3: the
 ## same plus tall/wide/joined caverns and cliff exits with ledge paths (F230, F231). Old saves keep the layout they were
 ## made with; robots can try older caves with "-- layout=1" or "-- layout=2". Layout 4: the same plus a huge first
@@ -75,7 +75,8 @@ const LAYOUT_LATEST := 29
 ## Layout 29: the Great Hall behind the Kingdom Door (owner, Dec 10, F1131): an entry through the door's wall, a big
 ## domed hall level with the door's landing, the sealed stairs down at its far end, wherever the rock behind the door
 ## is free (an older world with the door gets it too).
-const LAYOUT_DEFAULT := 29
+const SMALL_ROOT_CAVES := 30  ## F1322: new worlds can look farther for a small Root Tree in open caves
+const LAYOUT_DEFAULT := SMALL_ROOT_CAVES
 const ALL_DUNGEONS := 28  ## from this layout on, every dungeon must find its spot
 const ZONE1_ONLY := 27  ## from this layout on, only zone 1 is built (has_zone2)
 ## The dungeon test world (owner, Nov 20: "do not build any caves at all, the way in should be a small cave like where

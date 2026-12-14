@@ -107,7 +107,13 @@ static func _plan_fresh(maker: CaveMaker) -> Array[Dictionary]:
 			out.append({top = top + Vector3.UP * 0.3, bottom = bottom - Vector3.UP * 0.3, width = width, model = model, spin = spin})
 			placed += 1
 	# (after the big ones, with their own dice: the big trees' ids, and so every save's chop counts, stay the same)
-	out.append_array(_plan_small(maker, out))
+	var small := _plan_small(maker, out)
+	if small.is_empty() and maker.made_layout >= CaveMaker.SMALL_ROOT_CAVES \
+			and maker.made_layout < CaveMaker.DUNGEON_ONLY and RuinTests.of_layout(maker.made_layout).is_empty():
+		var fallback := _find_one_small_tree(maker, out)
+		if not fallback.is_empty():
+			small.append(fallback)
+	out.append_array(small)
 	return out
 
 
@@ -161,34 +167,67 @@ static func _plan_small(maker: CaveMaker, taken: Array[Dictionary]) -> Array[Dic
 			var spin := rng.randf_range(0.0, TAU)
 			var model := rng.randi_range(0, MODELS.size() - 1)
 			var at := Vector3(c.x + cos(a) * r.x * d, c.y, c.z + sin(a) * r.z * d)
-			if maker.sdf_at(at) <= 0.5:
+			var tree := _fit_small_tree(maker, at, rng, taken, out)
+			if tree.is_empty():
 				continue
-			var top := GlowPlacer._march(maker, at, Vector3.UP, 12.0)
-			var bottom := GlowPlacer._march(maker, at, Vector3.DOWN, 12.0)
-			if top == Vector3.INF or bottom == Vector3.INF or top.y - bottom.y > SMALL_H.y + 1.0:
-				continue
-			var width := _small_width(top.y - bottom.y, rng)
-			var near: Array[Dictionary] = taken + out
-			if not _clear(maker, at, width * 0.45, near):
-				continue  # F1146: before the slow foot search (no dice after this point, so the same trees)
-			for _i in 3:
-				var low := _lowest_foot(maker, bottom, width)
-				if low == Vector3.INF or low.y > bottom.y - 0.05:
-					bottom = low if low == Vector3.INF else bottom
-					break
-				bottom = low
-			if bottom == Vector3.INF:
-				continue
-			var h := top.y - bottom.y
-			if h < SMALL_H.x or h > SMALL_H.y:
-				continue
-			if maker.on_bridge(top, 2.0) or maker.on_bridge(bottom, 2.0) or not _trunk_free(maker, bottom, top, width):
-				continue
-			if maker.on_trail(bottom, width * 0.45 + 2.0):
-				continue
-			out.append({top = top + Vector3.UP * 0.3, bottom = bottom - Vector3.UP * 0.3, width = width, model = model, spin = spin, small = true})
+			tree.model = model
+			tree.spin = spin
+			tree.small = true
+			out.append(tree)
 			placed += 1
 	return out
+
+
+## F1322: when the usual sparse search finds none, look for one low pocket in the remaining open caves.
+static func _find_one_small_tree(maker: CaveMaker, taken: Array[Dictionary]) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	for ri in range(1, maker.rooms.size()):
+		var room: Dictionary = maker.rooms[ri]
+		if room.get("sealed", false):
+			continue
+		rng.seed = maker.seed + ri * 9467
+		var c: Vector3 = room.center
+		var r: Vector3 = room.radii
+		for attempt in 120:
+			var a := rng.randf_range(0.0, TAU)
+			var d := rng.randf_range(0.2, 0.97)
+			var at := c + Vector3(cos(a) * r.x * d, 0.0, sin(a) * r.z * d)
+			var tree := _fit_small_tree(maker, at, rng, taken)
+			if tree.is_empty() or not _clear(maker, tree.bottom + Vector3.UP * 1.3, float(tree.width) * 0.45, taken):
+				continue
+			tree.model = rng.randi_range(0, MODELS.size() - 1)
+			tree.spin = rng.randf_range(0.0, TAU)
+			tree.small = true
+			return tree
+	return {}
+
+
+static func _fit_small_tree(maker: CaveMaker, at: Vector3, rng: RandomNumberGenerator, taken: Array[Dictionary],
+		placed: Array[Dictionary] = []) -> Dictionary:
+	if maker.sdf_at(at) <= 0.5:
+		return {}
+	var top := GlowPlacer._march(maker, at, Vector3.UP, 12.0)
+	var bottom := GlowPlacer._march(maker, at, Vector3.DOWN, 12.0)
+	if top == Vector3.INF or bottom == Vector3.INF or top.y - bottom.y > SMALL_H.y + 1.0:
+		return {}
+	var width := _small_width(top.y - bottom.y, rng)
+	if not _clear(maker, at, width * 0.45, taken + placed):
+		return {}  # F1146: skip reserved ground before the slower foot search
+	for _i in 3:
+		var low := _lowest_foot(maker, bottom, width)
+		if low == Vector3.INF:
+			return {}
+		if low.y > bottom.y - 0.05:
+			break
+		bottom = low
+	var h := top.y - bottom.y
+	if h < SMALL_H.x or h > SMALL_H.y:
+		return {}
+	if maker.on_bridge(top, 2.0) or maker.on_bridge(bottom, 2.0) or not _trunk_free(maker, bottom, top, width):
+		return {}
+	if maker.on_trail(bottom, width * 0.45 + 2.0):
+		return {}
+	return {top = top + Vector3.UP * 0.3, bottom = bottom - Vector3.UP * 0.3, width = width}
 
 
 ## How much wood tree `id` gives before it cracks (the small ones half).
