@@ -27356,3 +27356,10 @@ Two isolated layout 31 runs passed the ladder, timber-frame, dungeon fire, bread
 The first layout 30 compatibility probe had a GDScript type inference error in the temporary harness. The second cave batch initially picked up temporary tower tracing with a wrong look argument. Corrected the scripts and isolated the tracing project. The clean second cave run used the normal Builder source. The tower timing test ran on its own in layout 30 and reported 232 ms at worst, of which about 230 ms was inside the call that adds the piece. The original quick suite passed that check. The 80 ms limit stays in place and the finer trace is pending.
 
 The card-compression settings test passed. The bulk Mac texture conversion is paused around 29%. Another chat took the only active Godot slot for the full suite at about 03:43 Dubai time from its own snapshot. The Mac was still unplugged with under an hour estimated. No complete suite summary was available. Preserved the verified commits and updated the handover before stopping my waiting scripts. The other chat's run and import were left alone. No real saves were used.
+
+
+# F1321 · Hammerfall wall fixtures
+
+The full suite snapshot is ae6da87a. The early run found four mossy Hammerfall pieces within the generator's clearance around props after room shapes were restored. Three were close to torches and one to a floor prop. Returned only those four wall finishes to plain brick. Positions, rotations, material family, and every prop match the previous plan.
+
+The brick aging generator now also restores plain brick when an existing aged wall is too close to a prop. A local comparison validated the four-field change, the clearance across all four brick dungeons and idempotence. The original full-suite snapshot continues to run. Its brick test must be replayed on this change.
