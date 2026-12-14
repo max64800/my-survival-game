@@ -1,5 +1,0 @@
-﻿# Dwarves V3 shoulder fit and clan details
-
-The old wind formula removed shoulder clearance as the torso pitched forward. In tools/dwarf_v3, viewer now passes animated harness straps to tailor. The cape follows both rear straps and clears a sampled envelope of shirt and leather along their moving normal. Free cloth keeps its delayed waves. Added four embroidered symbols, distinct hems and individual stone brooches. Rebuilt Dwarves V3.html. No game files or source animations changed.
-
-Ran check_motion.mjs for 16 loops and sampled cape geometry using build/cape-check.mjs at 30 Hz across all clips. Finite coordinates, lowest hem .008, sampled corners within .013 of pins. This is an upper back approximation, not full cloth collision detection. Chrome stalled at startup in sandbox twice. Isolated offline Chrome succeeded outside with no page errors or external requests. Inspected rear lineup at rest and run, Elder side sprint, front lineup with clasps. No Godot suite for standalone HTML. No commit.

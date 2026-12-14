@@ -26679,3 +26679,520 @@ The page source in the repo was put back to the version without the pictures (th
   Loop made longer (45 s), state prints added, walk recording now preempts and retries if too short.
 - Lesson again: the page viewer only plays what is baked in the `.glb`; game-code posing is invisible there.
   The owner now expects the page to show the real moves. Whoever finishes it (ChatGPT): see handover 8.3.
+
+
+# December 14 • Codex project setup
+
+Mapped the game systems, verified Claude's creature handover against git history, and added AGENTS.md and docs/CODEX-START.md. Picked Sol for routine work and Astra for animation. Added short-chat reminders and a copyable handoff convention. Installed four pinned GodotPrompter reference skills locally with the MIT license.
+
+The sandbox blocked the manual download, so used approved network access. Windows refused a PowerShell script, so replaced it with Python. The test wrapper needed an absolute batch path on Windows. Verified Godot 4.7.2 and Blender 5.3 discovery, refreshed the code map and passed the focused sword run-to-walk test. The sandbox reported Godot log and certificate warnings. No gameplay edits in this setup pass.
+
+
+## Dec 14: Codex project orientation and technical audit
+
+- Checked the project rules, startup guide, handovers, roadmap, feedback files, recent history and selected code and tests. Local and remote main matched at 08e52e0d. The creature handover was the newest found.
+- The Captain preview had already advanced beyond the handover. F1325 was closed despite the older F1321 list. Recheck F1321 and F1177 before judging the remaining failures, then benchmark F1320 on a quiet PC.
+- Corrected Windows wildcard searches by naming the files explicitly. No Godot runs, code map regeneration, gameplay edits or changes to existing work.
+
+
+## Dec 14: Zone 1 experience verification
+
+- Started from `08e52e0d`, which matched the local `origin/main` ref. Read the project rules, startup guide, both feedback files and the Dec 14 creature handover. Ran `python tools/codex_start.py --map` once and preserved the existing code-map edits. Left the other working changes and audit journal entry in place. No commits or push.
+- Used official Godot 4.7.2 with the project extensions, Dummy audio and a temporary application-data profile. The rendered runs used the PC's RTX 3060 Ti and seed 42. The existing Godot instance was left alone.
+- Fixed the host's Kingdom Door reach check. Before the fix, an authority regression reproduced a distant player starting the quest and consuming their key. The host now checks distance to the gate and stairs. The new regression passed after the fix. A separate Godot ENet loopback check confirmed that a guest can start the shared quest, receive the drop, pick up the key and open the door on both peers.
+- The original intro robot left each freshly pulled root before the wood had time to settle and fly into the bag. It collected one wood on the first pass and could not craft the pickaxe. Updated the robot to wait for pickup before moving on. The first journey harness also stood outside the crosshair's reach at the door and left the expedition scroll open. The repeat steps closer and dismisses the scroll with the normal interaction input.
+- The existing `perfcheck zone withmonsters` tour built all 12 dungeons and recorded monster spawns. Cold start took 335.6 s, including 243.4 s in the loading helper and 60.6 s waiting for the rock and scene setup. The log recorded a 10.3 s frame during setup and a 6.4 s frame dominated by renderer handoff. Start cavern 196 FPS average / 133 FPS 1% low. Dungeon entrances 59–169 FPS average / 30–85 FPS 1% low, with the worst arrival at Emberdeep (151 ms). The Iron King fight measured 55 FPS average / 31 FPS 1% low / 49 ms worst frame. This was an uncapped source-project robot run with background activity and other tests, with a fixed touring camera.
+- Seed 42 placed the 11 side ruins and the Watchtower. Its plan had 10 carved shrines (4 grotto, 3 spring, 3 ledge) and zero Small Root Trees. The older shrine counts differ from this run. The rendered journey registered 12 ruins for preloading.
+- The old dungeon pack/loot-door crash did not reproduce (1/1). Iron King fight checks passed 9/9, King's pages passed 6/6, and aim camera passed 2/2. The loading suite passed 1/2. The helper test measured a 371 ms frame against its 250 ms budget under concurrent load and logged headless dummy-renderer texture errors.
+- The first full-suite process was stopped when system RAM reached 98% during the rendered journey. It had passed three checks and was generating the first cave. The quick run was seeded with the committed timing file and continued.
+- The repeat collected wood from all three roots, crafted the stone pickaxe, collected the lantern and dug the plug. The robot still caught on the opening. After reloading the same isolated world, one additional Stone Pickaxe dig cleared it and the dwarf walked the tunnel to the first cavern. The first reload harness had a type inference error on the ray start. Adding its `Vector3` type fixed the harness.
+- The repeat used E at the Kingdom Door to start the quest. The robot moved between fights and ran the boss defeat callbacks for Hald, the Barrow Keeper, the Vault Captain and the Iron King. It read the three pages from their stands, used the King's Seal at Cinderhold, picked up the King's Key and returned to the landing. E on the crosshair opened the wheel and showed the completion title. The Iron King and open Great Hall were visible in the game captures. Placement and combat outcomes were checked in the game, with gear progression, route finding and manual combat still awaiting a playthrough.
+- The saved quest reloaded as `done`, both doors stayed open and the consumed King's Key stayed out of the bag. The dedicated save suite passed 5/5. Four focused door checks passed after the fix, including first touch, key use, host validation and wheel pose.
+- Seeds 42, 7, 1 and 2024 each planned all 12 dungeons and all 12 ruins. Carved shrine counts were 10, 9, 6 and 8 respectively. The quick test also flagged ledge steps of about 0.55 m for seed 42 and 0.78 m for seed 7. Small Root Tree counts were 0, 1, 0 and 0. The F1322 test seeds 42, 7 and 2024 yielded one tree against the expected minimum of two. The renderer emitted null-material errors during the tours, and the second rendered journey dropped into the low teens under heavy GPU contention.
+- The repeat built seven ruins and wrote the save with five still pending. The Godot `continue nowarm ruinstime` check loaded that same world and finished Twin Gate, Smeltery Terraces, Pillar Spiral, Cliff Galleries and Prow Hall. All 12 ruins had built by the end of the two runs. The rendered boss capture showed the wake and combat HUD, and the final door capture showed the open Great Hall and completion title.
+- Stopped the quick suite after about 30 minutes with 265 passes and three failures logged. It was still preparing caves for the early cave-maker tests and had no final summary. The failures were `test_builder.test_dev_fill_builders_chest` (dummy-renderer texture error), `test_builder.test_floor_levels_the_ground_under_it` (a 0.63 m bump remained), and `test_carved_shrines.test_walk_in_to_the_rune` (ledge step checks for seeds 42 and 7). The full run used `full=1 verbose=1`; the quick run used `verbose=1` with the committed timings copied into a temporary profile. Both used the Godot test runner after the project import for the quick run.
+- Focused runner filters were `only=test_dungeon fn=killing_the_pack_opens_the_loot_door`, `only=iron_king_fight`, `only=kings_pages`, `only=load_freeze`, `only=test_aim_camera`, `only=test_save`, and `only=test_kingdom_door` with each of `fn=touch_starts`, `fn=the_key_opens`, `fn=host_requires`, and `fn=door_pose`. Repeated the host validation check through `python tools/codex_start.py --test only=kingdom_door fn=host_requires verbose=1` and it passed.
+- No current export was benchmarked. Priorities are to profile a cold load and the Iron King in a fresh export on a quiet PC, fix shrine access and placement, and get a practical full-suite run. Real saves were untouched. Closed my game and test processes and removed only this run's temporary test saves. Source edits and the journal entry are uncommitted.
+
+
+# December 14 • Project review
+
+Read the creature handover, compared the roadmap, owner feedback, code, exports and recent work. Wrote docs/PROJECT-REVIEW-2026-12-14.md. No gameplay changes.
+
+The default suite ran for an hour before I stopped it. Its wrapper hid part of the output. File restrictions affected the first pass, and concurrent work changed the working tree. With normal file access all fourteen selected camera, settings, save and demo checks passed. A separate tower run reproduced F557 on seed 42, 136 planks and 12 ropes against the 85-plank ceiling. Earlier owner play estimated 100–120 planks from the first cave. Check the current supply and preserve full wall repairs. Root tree and worn-floor results need follow-up. No claim of a complete test pass.
+
+
+## Zone 1 world creation speed, Dec 14
+
+- Started F1320 by cutting work from cave sampling, with room preparation still in its existing place. The terrain index maps dungeon bounds to the same 16 m cells used for cave lookups. Each rock sample checks only the dungeons in its cell. The cave query also avoids a second world-border calculation when no dungeon changes the answer. Existing layouts retain their dungeon placement rules and exact rock calculations.
+- Added a focused test against the old full search with overlapping cells, a rotated dungeon and negative coordinates. Ran `python tools/codex_start.py --test only=cave_maker fn=dungeon_grid verbose=1` in an isolated profile. It passed 1/1. Ran the code map helper and preserved the existing code-map edits. The first temporary parity harness failed type inference, which was fixed by giving the result a `bool` type.
+- Started an isolated seed 42 `perfcheck zone withmonsters` run with Godot 4.7.2 and Dummy audio. The floor and shaft check went from 86.0 s in the earlier run to 73.0 s here. The whole cave plan went from 190.5 s to 174.1 s, and the loading helper went from 243.4 s to 225.6 s. These were separate runs with different background load. The new run had significant GPU contention during model warm-up and rendering.
+- Compared exact saved repair pieces for seeds 42, 7, 1 and 2024. All four matched, including seed 42's fallback variant. Each plan had 12 dungeons and the same count of 11 reserved side-ruin rooms. Seed 42's comparison used the plans generated by the rendered run.
+- The rendered tour finished all 12 dungeon entrances and the Iron King fight. Ready-to-play time was 380.4 s, against 335.6 s in the prior run. Dungeon model preparation rose from 9.2 s to 50.5 s, and the GPU was shared with another app. Current entrance averages were 19–34 FPS and arrival frames 67–250 ms. The Iron King averaged 22 FPS with a 13 FPS 1% low. The runs cannot establish an FPS change caused by the patch.
+- Ran the separate `dungeontest dungeon11 perfcheck rooms withmonsters` check across 77 Hammerfall spaces. The worst frames were 1,071 ms at the tool-room door and 889 ms in the tool room. Drawing occupied 992 ms and 879 ms of those frames, with zero terrain jobs and zero model reads. The next performance pass should isolate rendering stalls there under a quiet GPU before moving any preparation into gameplay.
+- The focused dungeon approach suite passed 3/3 and the focused aim camera rerun passed 2/2. Started the quick suite (`verbose=1`, committed timings) and full suite (`full=1 verbose=1`) and stopped both after about eight minutes. Quick logged 117 passes and no failures. Full logged 77 passes and two failures, an aim camera check that logged a null material and the known missing Small Root Tree fixture. Neither suite reached a full summary. Changes are uncommitted and real saves were untouched.
+
+
+## Dec 14 • First tower and in-game FPS (F557, F1365, F1320)
+
+In progress. This session owns the starter repair price, builder and rendering during play, plus focused checks. Other session owns startup and world planning. Leaving cave_maker.gd, game_authority.gd, startcheck.gd, kingdom_door.gd and their tests alone. Avoid measuring concurrent GPU runs as a clean baseline.
+
+Completed first tower pass. World planning remains with the other session. No direct chat channel.
+F557/F1365 seed 42 wood repairs 77 planks + 12 ropes (was 136 + 12). Restored the existing <=85 test target by changing the wooden tower plank share only. Full wall repairs remain required.
+F1320 removed 162 invisible copies, indexed floors, reused wall bounds and cached remaining cost until a piece completes. Inventory stays live. Fixed eager fallback exposed by the new progress test. Dwarf fist axis uses only two points where no center is needed.
+Single headless comparison start 66 -> 25 ms, 180 steps total 583 -> 360 ms, p95 14.8 -> 9.6 ms. Original temporary harness crashed on exit after reporting completion. Replacement run and standard tower check passed. Five wall checks, cached progress and 14 fist tests passed. Quick and full suites outstanding.
+tools/tower_fps.gd isolated 720p 2400 frames, 32 alternating blocks, panel median 238 -> 82 us. Recount 226.2 vs cache 235.7 FPS, p95 8.91 vs 8.79 ms. Earlier longer blocks gave 301 vs 293 FPS. Shared GPU, no claim of full game FPS gain. Next measure real zone and combat on quiet hardware. Broken stone door fallback warning in fixture.
+
+
+﻿# 2026-12-14 Dwarves V2 review
+
+- Reviewed the four current player GLBs, the approved F737 face concepts, the existing dwarf animation viewer, and the F1362 skeleton turntable. Kept the four identities and made the Topknot broader, the Elder narrower, Ginger stout, and Blond a little taller. Added work boots, shaped sleeve layers, hand-modeled hardware, stitched leather, an Elder hood, and Blond's back harness.
+- Built all four from scratch in Blender with painted mesh colors, tapered hair locks, three woven strands in each braid, and articulated limbs. The web preview poses the limbs and applies delayed, limited flex to each groom and the pouch. The movements are authored loops for model review.
+- Fixed reversed winding on swept hair and edge details, intersections at the bracers and braid clasps, a bare patch in Ginger's back hair, and lineup camera clipping. The first offline bundle resolved the CommonJS edition of Three.js, which needed Node globals. Pointed the bundle at the browser ES module and verified it from a local file.
+- Verified all four exports in Blender, checked mesh positions, color attributes, joints, and flex group metadata. Isolated Chrome passed offline loading with network requests blocked, the four-dwarf lineup, camera presets and orbit, hop scrubbing and frame stepping, walk playback, reduced motion, and the narrow mobile layout. Inspected front and back lineups and side views during motion. Preview only, so the Godot game suite and in-game rig checks were outside this pass.
+
+To rebuild the standalone page from the repository root, use Blender 5.3 and the existing Node modules in video/editor/motion.
+
+    python tools/quiet_run.py <blender-executable> -b -t 4 --python-exit-code 1 --python tools/dwarf_v2/build_models.py -- tools/dwarf_v2/build
+    node tools/dwarf_v2/build.cjs
+
+
+## Hammerfall tool-room render stall, Dec 14
+
+- Followed up on F1320 and the Hammerfall room tour. Checked both feedback files and recent commits. Rebuilt the code map with the project helper and restored the owner's existing map edits.
+- Extended `perfcheck rooms` with an optional comma-separated `roomfilter`, a worst-frame and graphics compilation count for each room visit, and support for `nomonsters`. The five-space tour ran twice per test with isolated profiles and Dummy audio. It goes through the entry, works gate, yard, tool-room door and tool room.
+- The baseline first tool-room visit hit a 1,119.5 ms frame and compiled 9 surface and 8 special graphics programs during the visit. The second visit peaked at 61.6 ms. The two longest first-visit frames spent 1,071 and 921 ms in drawing, with no terrain jobs or models read in either frame. Another app used roughly 40% of the GPU.
+- Tried retaining the actual creature samples through warm-up and using the full mesh format for samples. This increased samples from 34 to 53. The targeted body tests passed 4/4 on the experiment, but the first tool-room visit still hit 1,023.9 ms with the same 9 surface and 8 special graphics programs. Reverted the experiment and its test.
+- Tried drawing the actual door and tool room from a temporary camera behind the loading screen. The extra views took 551 ms. The first tool-room visit still hit 1,199.0 ms and the next large frame took 1,110 ms. Reverted this experiment too. Only the diagnostic tool remains changed by this task.
+- Started the same route with `nomonsters`. Dungeon setup had an 88 s frame and startup showed another app using 92% of the graphics card. Stopped my test with system RAM at 97%, before it reached the room tour. Whether the stall needs enemies is still open. No new room warm-up or gameplay work was kept.
+- Next run on a quiet PC with Godot 4.7.2, Dummy audio, an isolated profile and `-- dungeontest dungeon11 perfcheck rooms twice nomonsters seed=42 claude=hammerfall-empty roomfilter=entry,works_gate,yard,tool_door,toolroom`. Compare with `withmonsters` in a separate equally cold profile. The debug output now names the parts of the game that created nodes on a long frame, even when fewer than 20 appeared. Check the first shader compilations and those node names before choosing another fix. Raw logs are under the temp directory `dnf-hammerfall-1214`.
+- The final `python tools/codex_start.py --test only=perfcheck verbose=1` passed all four tests. The game-side experiments had been reverted before that check. The quick and full suites were not run in this pass. After closing the last game, the Windows GPU counter still showed one other process using about 97% of the 3D engine. All of my processes are closed and real saves were untouched.
+
+
+## F1320 • Dungeon, ruin and mine rendering
+
+This session owns dungeon_build.gd batching, ruin_junk.gd and mineshaft_field.gd drawing, tests/test_render_cells.gd and tools/dungeon_fps.gd. Leaving perfcheck.gd and the world loader to the other session. Hammerfall room tour results after 15:45 may include the new grouping. Do not compare concurrent GPU runs as a clean baseline.
+
+The fixed dungeon plans at origin (3,-25,7) turn 0 used 5934 groups before and 5687 after. The test checks every transform, multiplicity and original entrance visibility class. Ruins and mine shafts now use local groups so distant repeated decorations and timber can be skipped independently. No map, save or collision edits.
+RTX 3060 Ti at 1080p static Hammerfall, only the dungeon meshes, lamp and room lights. Tool door 119 draws both, median 5.22 to 5.01 ms. Toolroom 420 to 406 draws, 1123112 to 1089678 primitives, median 12.71 to 12.70 ms, p99 14.34 to 14.47 ms. Extra experiment splitting dense groups raised draws to 449 and primitives to 1318748. Reverted it. Concurrent GPU activity. No proof of 60 FPS in live play.
+Ruin junk 6/7. test_ruin_junk_keeps_off_the_ruin flags Pillar Spiral layout overlaps, independent of drawing. No unrelated layout edits. Loader note from headless mineshaft test on busy machine seed 42, _reserve_tower 51.5 and 60.4 s, _plan_walkfix 96.1 s. Low memory during tests.
+Stopped only our headless mineshafts run as free RAM fell to 499 MB on the second seed. Seed 42 produced 15 of 54 tunnels. Two render cell checks passed before adding the shaft test and benchmark room arguments and budget counters. These additions, quick, full and live game FPS checks remain unverified.
+
+
+﻿# Dwarves V3 — game-mesh comparison
+
+Owner feedback on V2 was that the shapes felt too blocky and polished. Rebuilt the review from all four original body meshes and recorded Godot 4.7.2 idle, walk, run and sprint with the existing rig and hair tracks. The viewer keeps camera and time when switching between Original and Revised. V3 is a standalone art proposal.
+
+Blender adds a reversible position morph for beard length and volume, back hair, shoulder and waist contours, shirt folds, lower legs and feet. The viewer varies the overall dimensions and adds dirt near hems and feet. After the first comparison I eased the shoulder width, compensated around the eyes and widened the lower legs. These are the game's recorded movements, with the same skin weights and no new collision solve.
+
+Rebuild from the root with python tools/dwarf_v3/export.py, then python tools/quiet_run.py <Blender 5.3 executable> -b -t 4 --python-exit-code 1 --python tools/dwarf_v3/sculpt.py, then node tools/dwarf_v3/build.cjs. The Godot exporter initially logged restricted user log and certificate store access. All GLBs exported with err=0. The rebuild script sets a workspace log. Fixed the reader to support interleaved vertex data and resampled overly dense exported animation keys at 30 fps.
+
+Checked both lineup modes, back, face, side sprint and walking in isolated Chrome, plus stepping, playback, offline loading and runtime errors. No game integration, armor fit pass or gameplay suite. Existing local changes in other systems left alone.
+
+
+﻿# Dwarves V3 — correct motion timing and dress the four existing models
+
+The owner saw shivering at idle, running that looked reversed, and too little change to clothes. I had resampled the headless export by elapsed wall time. The exporter advances fixed 30 Hz poses in this run but writes wall-clock keys outside review mode. The earlier sampling skipped many steps between frames. I measured the repeating pose periods in the raw game exports and used consecutive keys after settling, closed at the source period divided by the game grip rate. Each clip now contains one cycle with the same first and last pose. The viewer blends movement changes over 180 ms.
+
+The preview uses original game geometry with a reversible Blender sculpt. Tailored fabric maps, leather straps and belt art, edge stitching, repaired patches, skin variation, individual palettes and cape designs are generated locally. Shirt and braid tips deform with the pose. The cape attaches to sampled skinned shoulder vertices and follows a fixed-length drape with delayed waves based on stride speed. It is procedural, with no gameplay collision solver. Corrected shorts peeking through the tunic and added cape clearance at the shoulder blades.
+
+Checks used the existing four full-resolution raw game exports because memory was above the project launch limit. Blender 5.3 rebuild, node tools/dwarf_v3/build.cjs and node tools/dwarf_v3/check_motion.mjs. The first stance test confused a low returning ankle with a planted foot. The regression check measures the signed area of both ankle paths over a full cycle, checks all seams, and bounds idle head movement. All 16 passed, with peak idle head displacement around 2.1 mm per frame. Chrome offline preview exercised both versions, lineup, front/back, face, cape switch, walking, running, sprinting, pausing and stepping. Viewer-only changes. No new game launch, gameplay suite, or armor and environment collision checks.
+
+
+Saved the owner's master list display preference in AGENTS.md. Read 78 unchecked FEEDBACK.md entries. Review status before scheduling older dungeon entries, since the current project already contains all 12 dungeon plans.
+
+
+﻿# V3 higher capes and fitted leather
+
+Raised the cape anchors to the collar slope and lengthened each cape by roughly 30 cm in viewer units. Added floor drag, side-to-side movement, independently phased corners, and waves that travel diagonally down the mesh. Each of the four capes has its own timing. The cape is still a procedural preview. It handles a flat floor and has approximate clearance around the back.
+
+Replaced the painted harness with separate leather strips with beveled edges, procedural stitched leather, metal rivets and buckles. Each edge tracks skinned shirt triangles sampled in bind space. Averaging across neighboring points keeps the stiffer material from buckling around fine wrinkles. The first browser pass showed shirt intersections through the raised collar and clipped front straps. Added more room over the shoulder blades, smoothed strap paths, and lifted the back hair when wearing the cape. Fixed a redeclaration in the temporary frame capture script that kept later seeks on frame zero.
+
+Rebuilt the standalone Dwarves V3.html with node tools/dwarf_v3/build.cjs. All 16 game animation regressions passed with check_motion.mjs. Fixed-shoulder cloth checks at 61 samples per loop covered 4 variants and 4 speeds, finite positions, ground clearance, repeated endpoints, and hem movement. Checked front, back and side views in isolated Chrome with networking blocked. Preview only. No Godot gameplay changes or armor tests.
+
+
+## Faster Zone 1 limits and hidden cave lookups, F1320 and F1146
+
+- The Hammerfall comparison was blocked by sustained external graphics use near 100% and high RAM. No new renderer warm-up or delayed room loading. The previous tool-room stall remains open. I worked on CPU planning instead.
+- In src/world/cave_maker.gd, remember the single Zone 1 box at creation, keeping the old path for gates and multi-zone worlds. Index hidden cave bounds with the dungeon grid helper, keeping carving order and the exact bounds checks. Only clip to the border again if a hidden cave added air. Added a seed 7 reference check in tests/test_cave_maker.gd.
+- Isolated Godot 4.7.2 headless runs, Dummy audio, tools/quiet_run.py, separate cold profiles under %TEMP%/dnf-region-1214. bench.gd runs CaveMaker.new(7) at the latest layout. Before and after took 194.659 and 160.635 seconds, including ruin placement 68.9 and 63.4, walk repairs 101.3 and 79.7. This is cave planning only. The background load varied, and an earlier baseline on this seed even took 152.3 seconds. Do not promise a 34-second load saving.
+- Both runs had all 12 dungeons and 11 side-ruin reservations. The four repair pieces matched the earlier saved reference exactly. micro.gd compared the cave placement cache excluding the script fingerprint key, with exact equality. The prior limit formula and new method matched at 50,000 random positions. Two 500,000-query runs per formula took 1145 and 1377 ms before, 116 and 124 ms after. The old formula was in the benchmark script, accessing the maker from outside. This measures the individual calculation, not world or frame time.
+- Windows denied the CIM memory query, so I used GlobalMemoryStatusEx. The isolated runs logged a Windows certificate-store warning. No real saves, commits or pushes.
+- Focused Godot tests via tests/run_tests.gd with only=cave_maker and fn=zone1_border, then fn=dungeon_grid, passed 1/1 each. git diff --check passed on both edited code files. The preflight blocked quick at 93% and full=1 at 96% RAM before launch. RAM peaked at 98% with no Godot process. Retry both suites on a quieter PC, then compare the Hammerfall route with and without enemies as described in the 1543 entry. No full startup time or room FPS measured this pass.
+
+
+## Priorities 2 through 5
+
+- F1320. Built a host-side XZ lookup for the falling rocks and weak floor tiles. Retained trigger tests, height checks, timers, broken state and placement order. In the rotated synthetic 12-plan fixture there were 529 objects, 119 of these traps and at most 16 nearby candidates at sampled points. This measures work, not FPS.
+- Mossgate dungeon pack test passed once (48 s) before the new guard. Trap deaths now resolve each creature against the current roster and skip detached, queued or freed nodes. Stale references tested separately. No reproduction or proof of root cause. Co-op rejoin slot test passed. No network protocol changes.
+- DwarfFist now has a safe tangent for vertical and straight-back poses when both preferred axes are parallel. F1388 centred Prop Warden and Sergeant Halfhelm shields while retaining the original weapon arm, block rules and recovery. First attempt left the Warden's shield off centre during a spin. Followed the torso through the spin and tested offsets in the turning chest frame. 121 samples per tested attack. Closest forward offsets 0.264 and 0.554 model units.
+- Regenerated Pillar Spiral decoration from the current plan. The first generation lost the camp. Added a hint and local yard search with existing placement tests. Final 150 pieces instead of 163, including the camp. Does not migrate existing saved decorations.
+- 32 distinct targeted checks passed across render_cells (5), ruin_junk (7), dwarf_fist (15), guard_pose (1), ghost_friends (2), rejoin (1) and Mossgate pack (1). Headless certificate store warnings. GPU occupied by other software and low available RAM. No live game, export, full or quick suite, network session or visual review in this pass. No commits or loading edits.
+
+
+﻿# Dwarves V3 belt fit
+
+Rebuilt the standalone review belt in tools/dwarf_v3/harness.js. The old band followed wrinkles independently at both edges, and rays from inside the shirt sometimes picked the lining. Replaced that with 32 outer-surface samples, one waist orientation and a continuous oval leather band cut for each dwarf. Added a raised chamfered clasp with colored inlay, leather keepers and rivets. Fitted the strap ends behind the band. The revised shader in tailor.js gathers the cloth underneath the belt after skinning. Original mode still uses the exported game materials.
+
+The first oval was too tight and some strap ends disappeared early. Corrected the sampling and adjusted the cut. A temporary Node geometry check sampled all four dwarves at roughly 30 Hz across all 16 loops. Checking vertices alone missed long triangle edges near the armholes in Sprint, so the check also intersects every shirt triangle with both belt-edge planes. Extended the upper gathering zone and left the lower hem looser. Final maximum normalized radius inside the band was 0.980 (1.0 is its inner surface). The diagnostic uses the shader equations on the CPU. It covers individual movement loops, not every blend or unrelated equipment.
+
+Rebuilt Dwarves V3.html with node tools/dwarf_v3/build.cjs. All 16 check_motion.mjs cases passed. Reviewed the lineup, cape-off and side views in an isolated browser. No changes to gameplay or game saves.
+
+
+## F1320 and F1146, fewer floor checks during placement
+
+- Full suite (full=1) did not launch. The initial check found another active Godot run and subsequent retries showed memory rising to 98% even with zero Godot processes. Retry quick and full on a quiet machine.
+
+- The owner is playing another game. Used low-priority headless Godot 4.7.2 with Dummy audio, quiet_run.py and an isolated floor7 profile under %TEMP%/dnf-region-1214. No room loads deferred, no graphical runs, no real saves, no commits or pushes. Other Godot sessions and ongoing work on ruin junk were left alone.
+- Five pickers (Brickcrown, Cliff Galleries, Minehead, Pillar Spiral, Smeltery) reuse center and edge heights for identical coordinates within one room of one pick. CaveMaker.RuinFloors is released between rooms so a removed column cannot leave stale values. Skip rotations whose penalty alone equals or exceeds the best score. Kept the original sample spacing and drop cutoff. The first edit script stopped before writing on an overly broad word count. I corrected it to check specific calls.
+- Cold seed 7 bench.gd, floor7.log. Ruin placement took 56.0 seconds compared with 63.4 seconds before this change. Overall cave planning took 162.364 seconds compared with 160.635. External load varied. No demonstrated total speedup. All 12 dungeons, 11 reserved side-ruin rooms and four identical repair pieces. Placement files matched byte for byte except their script fingerprint (3964 bytes checked). After the quick run added a second cache file, I repeated the comparison with the original seed 7 file.
+- The new test initially failed to compile because two loop values needed explicit float types. Fixed both. only=cave_maker fn=ruin_floors passed 1/1. git diff --check passed for the touched files. Quick reached three passes and no failures before memory hit 93%. Stopped only the identified floorquick Godot process. Hammerfall first-entry FPS still needs a quiet GPU.
+
+
+﻿# Dwarves V3 shoulder fit and clan details
+
+The old wind formula removed shoulder clearance as the torso pitched forward. In tools/dwarf_v3, viewer now passes animated harness straps to tailor. The cape follows both rear straps and clears a sampled envelope of shirt and leather along their moving normal. Free cloth keeps its delayed waves. Added four embroidered symbols, distinct hems and individual stone brooches. Rebuilt Dwarves V3.html. No game files or source animations changed.
+
+Ran check_motion.mjs for 16 loops and sampled cape geometry using build/cape-check.mjs at 30 Hz across all clips. Finite coordinates, lowest hem .008, sampled corners within .013 of pins. This is an upper back approximation, not full cloth collision detection. Chrome stalled at startup in sandbox twice. Isolated offline Chrome succeeded outside with no page errors or external requests. Inspected rear lineup at rest and run, Elder side sprint, front lineup with clasps. No Godot suite for standalone HTML. No commit.
+
+
+﻿# Higher cape collars
+
+Raised the top of all four capes in tools/dwarf_v3/tailor.js by adding four rows following the straps up over the shoulders. Previous attachment was low at the back. Kept the previous moving panel and hem positions. The new top corners stand slightly proud of the straps at rest. Rebuilt Dwarves V3.html. Sampled all 16 loops in build/high-check.mjs, verifying the collar midpoint remained above the old seam. Checked rear idle and run lineup and side sprint in offline Chrome. Playback passed without runtime errors. Preview only, no Godot changes or game runs.
+
+
+## F1320 • Live Hammerfall and Cinderhold
+
+Godot 4.7.2 on RTX 3060 Ti, muted and isolated, 1920x1080 seed 42 with monsters. No saved graphics changes. GPU load from other apps was initially near 100%, then dropped before the rendered runs. Other work was ongoing. These are test worlds, not exported builds.
+
+- Indexed MineTraps movers, host triggers, press, dart wall and chest floor IDs. tools/trap_bench.gd on 529 interactives, 12 creature queries plus one chest query, median 1524 to 11 microseconds, p95 2259 to 12. Script work only. 102 host trigger candidates. Reuse the swing transform and numeric cooldown IDs. All 6000 sampled contacts matched the old calculation. Protect against a departing player during the 120 ms spike delay and stale monsters during damage.
+- perfcheck rooms now uncaps after settings load, repeats the camera arc by time, and reports 1% lows and budget misses. The first pass had been capped near 60. Use rooms why for script breakdown. The same entry, works_gate, yard route repeatedly stalled 112–128 ms on first knockdown, including 100 ms under DwarfModel. BodyFloor now takes numeric snapshots on player creation and calculates support points on a worker. Results published on main thread, with explicit cleanup when leaving. Same route worst yard frame 27.6 then 23.4 ms, still over 16.67. Last High averages / 1% lows entry 88.7/29.5, works gate 88.7/50.5, yard 66.0/47.3, tool door 127.5/42.3, toolroom 73.1/49.1. The toolroom showed 33 ms under Authority in one frame.
+- Iron King fight High runs 58/39, 61/46 and 59/49. First run leaked rendering objects and logged 84 material errors on exit. Releasing unclaimed bodies removed leak warnings but left errors. Clearing overrides on teardown and releasing held references yielded clean shutdown. Final High start cave 116/64, Cinderhold entry 80/63, seated King 71/59, fight worst 37 ms and GPU 16.1 ms. Arrival stalls still present. No claim of 60 FPS everywhere.
+- Repeated with perfcheck zone perfpreset=medium (temporary, no saved graphics changes). 1080p, 77% internal scale. Start cave 157/78, Cinderhold 106/79, seated 92/67, fight 83/60 and worst 30 ms. No shutdown errors. High still needs GPU work.
+- 23 distinct focused checks passed. Trap queries 4, floor contacts 2, Hammerfall press 3, Brassgate treasury and tripwire 3, render cells 5, PerfCheck 4, dwarf stun 1, Mossgate pack kill and loot door 1. Original crash not reproduced. Headless system certificate warning. No full/quick suite, exported build or multiplayer session in this pass. No real saves or commits.
+
+
+﻿# Personality details for Dwarves V3
+
+Rebuilt offline Dwarves V3.html from tools/dwarf_v3/harness.js and viewer.js. Added asymmetric shoulder pieces and stride-responsive belt gear. Ginger carries a pouch and wears sheepskin, Topknot has dark layered metal and apron plates, Elder has leaf scales and bottles, Blond has a star and compass. All geometry generated here. No gameplay roles or stats. Preserved cape settings and animation clips.
+
+First pass followed strap tangents and swung across chest. Changed to upper arm position with shoulder and spine axes. Adjusted shell clearance after sleeves showed through. Instanced fur and leaves. Ran check_motion.mjs and build/gear-check.mjs across 16 loops including finite gear transforms and raised collar checks. Offline Chrome kit-test.cjs passed playback and version switch, checked front idle, running lineup and sprint side. Visual sampling only, no exhaustive collision test. Preview only, no Godot run or commit.
+
+
+## Sound timing and balance
+
+- Reviewed both feedback files and Sfx. F1371, F1373, F1374, F1375 and F1341 already have changes waiting for play feedback. Kept these and the F1328/F1329 cuts. No new sources or gameplay code.
+- Scanned 161 Ogg recordings. Edited 12 previously clean assets with soundfile and NumPy from their Git originals. Trimmed land_0 by 311 ms, jump_1 by 123 ms, block_thud_0 by 395 ms with short fades. The first block draft retained a slow peak at 151 ms, so tightened it to 60 ms. Lowered block by 1.5 dB, hurt takes 2/3 by 5.5/1.5, shell_clank and shell_clunk take 0 by 4.5, chest_close takes 0/2/3 by 4.5/6.5/3 and chest_open 0/1 by 3.5/3.6. The hot chest file peaks were in the decoded source. Actual in-game clipping was not established.
+- python tools/art/check_sfx_mix.py passed. Landing first reached 10% of peak in 15 ms vs 326, jump take 1 in 18 vs 141, normal block in 3 vs 205. Chest closing has 1.9 dB spread for its loudest 80 ms. Sound Check.html is a standalone comparison. Verified all 17 embedded pairs against Git and workspace files, and 10 buttons with 32 scheduled starts in mock Web Audio. No browser listening or live gameplay audio check.
+- Godot 4.7.2 headless Dummy via quiet_run.py in an isolated profile under %TEMP%/dnf-sound-1214. Import confirmed all 12 source hashes. Windows certificate error and unrelated bed.wav music import error (video files), no changes to these. tests/run_tests.gd only=sfx verbose=1 passed 9/9. Cold sound reads sometimes took over 20 ms under heavy system load. No quick or full runs for this audio-only change. No real saves, commits or pushes.
+
+
+﻿# Dwarves V3 forearm and tunic correction
+
+Removed shoulderDress entirely from tools/dwarf_v3/harness.js. Kept the small clasps and swinging belt kits. The belt shader in tailor.js admitted lower arm vertices when their rest heights fell below .75 and they crossed the posed waist plane. Sampled peak unwanted displacement of .213 on Blond sprint. Added a rest space arm exclusion, tapered revised torso morph near elbows by up to 21% with a blend to untouched cuffs, and added fine ink bands. Wove four different sleeve patterns, tunic laces, stitched lower edges and braided cape borders with inset corners. Rebuilt Dwarves V3.html.
+
+Checked 16 loops via check_motion.mjs and local arm-final.mjs simulation at 30Hz. Zero sampled belt movement on forearms after fix. Checked shirt fit and isolated offline browser playback, version toggle, paused front and side views. No owner screenshot received for comparison. Preview only, Godot not run. No commit.
+
+
+﻿# Topknot owner screenshot comparison
+
+Owner supplied a front walk frame from the shoulder pad version with red marks above both wrist bands. Compared against current revised Dwarves V3.html using isolated offline Chrome. Paused Topknot at idle and walk frames 8 and 11. Frame 11 closely matches the stance. Both cuffs remain visible and the inward bulges marked in the older image are gone. Captures in tools/dwarf_v3/build/top-mid.jpg and top-step.jpg. No further model changes. Playback/version check passed.
+
+
+﻿# Cape contact at collar and back
+
+Compared owner side and rear Blond screenshots against offline Dwarves V3 viewer. Updated cape only in tools/dwarf_v3/tailor.js and rebuilt Dwarves V3.html. Pinned both ends into frame 26 strap leather, reduced collar arch, blended shoulder tangent into rear clearance as gravity takes over. First closer pass exposed a belt through the star. Added rounded clearance from animated belt geometry. Chrome rear and profile captures now show contact and intact star, checked lineup. build/drape-check.mjs sampled 16 clips at 30Hz, zero pin drift to three decimals, minimum height .008, finite geometry. Isolated Chrome playback and version switch passed. No Godot changes or run. No commit.
+
+
+## Combat sound pass, Dec 14
+
+- Owner asked for more detail in swings, hitting enemies and taking damage. Checked the current playback routes and both feedback files. Preserved F1328/F1329 cuts (no hit_1, hit_blunt, thud or long parry ring), the F1341 spin choice, F1371 parry and F1373/F1375 ghost roles. No new downloads. Updated the audio credits without disturbing other work.
+- tools/art/mix_combat.py reads CC0 sources from 08e52e0d and writes to a scratch directory. Rendered 61 mono clips, 35 replacements and 26 new takes. The fourth ghost cloth hit remains intact. No live effect processing, new network events, damage changes or animation edits. src/sfx.gd avoids immediate repeats for multi-take combat sounds. src/main.gd loads the bank during startup. Fresh Godot process with filesystem cache warm measured 4.1 ms for both swing sets, 36.0 ms more for the rest, 0.011 ms repeated. Cold drive cost not measured.
+- Listened to the arranged crypt sequence and isolated hits. First mix was too dry and axe/sword sounded too similar. Added filtered early reflections, a distinct chop, clearer creature reactions and stronger bat, ghost and heavy-hit detail. Combat Sound Check.html includes 22 standalone WAV comparisons. Checked all 44 buttons and WAV headers with mock Audio in Node. Auditioned rendered samples here, not a live in-game fight. Previous Sound Check.html is a snapshot of the earlier timing pass.
+- Python tools/art/check_sfx_mix.py decoded all 187 game Ogg files. All 61 edited recordings matched the final renderer by decoded samples and their Godot imports by source hash. Highest peak -4.82 dBFS. git diff --check passed on the tracked code and credits.
+- Official Godot 4.7.2 with Dummy audio, isolated profiles and tools/quiet_run.py under %TEMP%/dnf-combat-1214. Headless import and tests/run_tests.gd only=sfx 10/10, only=hurt_sound 1/1, only=sound_settings 7/7 passed twice, including the final mix. Added a regression for take counts and repeats. A separate muted playback smoke test started 62 recordings, seven spatial and four interface cues, no players left over. Same Windows root certificate and video bed.wav import errors as before. No real saves, commits or pushes.
+- Quick suite started before the final audio refinements and stopped at 245 passes and 2 failures after RAM reached 88% and stayed near 85% with concurrent work. Verified my process by the log path and test tag before stopping it. test_builder.test_floor_levels_the_ground_under_it and test_carved_shrines.test_walk_in_to_the_rune also failed in the earlier Zone 1 log. No full suite for this audio change.
+
+
+﻿# Dwarves V3 armor preview
+
+Updated the standalone Dwarves V3.html with the game's armor_hide, armor_copper_plate, armor_bronze_plate, matching metal legs and footwear, and per-face fitted helmet hair. No gameplay, Godot asset or save changes. Sources are existing project GLBs, with procedural shader work and new skinned clasps. To build after the normal body export/sculpt, run python tools/dwarf_v3/pack_armor.py then node tools/dwarf_v3/build.cjs. Viewer uses Armor, Helmet and Cape plus the Original/Revised switch. File about 154 MB, suits lazy loaded with one cached.
+
+Checked Godot instances and RAM, muted isolated Godot exports through quiet_run. Six diagnostic exports succeeded with a certificate warning. The memory guard ended further exports. Used direct game GLB extraction with joint layout checks for the final build. During integration I accidentally replaced viewer.js with a copy of build.cjs. The bundle failed before writing the HTML. Restored the viewer functions from the previous embedded app and earlier source reads. Verified browser startup, camera presets, playback, frame step, version, armor, helmet and tunic switching. Corrected the 91 vs 105 joint mapping for Elder and Blond, missing vertex colors, shirt breakthrough and Ginger's old mismatched helmet UVs. First crown compression distorted his eyebrows, adjusted the falloff and rechecked all three helmets. Reused base shape of existing plate shoulders. No new separate shoulder pads.
+
+Chrome offline isolated checks in build/helm-test.cjs passed without runtime or external request errors. Looked at lineup, running and close-ups. Local build/verify-suits.mjs sampled skinning positions across all 48 face/set/clip combinations at 30Hz. Not exhaustive clipping tests. Main game suite not run for preview-only work. No commit.
+
+
+﻿# Player dwarf visual guide
+
+Consolidated December 14 V2 and V3 feedback in docs/art/DWARF-VISUAL-GUIDE.md. Linked it from the existing AGENTS.md so future work reads and updates the decisions. Distinguished explicit owner preferences from preview choices, technical results and pending feedback. Recorded the camera views that exposed the arm and cape issues, why the shoulder experiments were dropped, build recovery and the limits of local tests. Verified eight document links and the AGENTS pointer. Documentation only. No model changes, game runs or commit.
+
+
+# Dwarves V3 armor refit
+
+The owner wanted less shine, matching pants, fitted headwear and rings, clear capes, protected underarms and a distinct bronze shape. Updated docs/art/DWARF-VISUAL-GUIDE.md with feedback and repeat checks. Owner review pending.
+
+- Updated tools/dwarf_v3/armor.js and tailor.js and rebuilt Dwarves V3.html. Offline Revised preview only. Existing game assets and saves remain unchanged.
+- Reduced leather reflections and added grain, seams and dyed knee panels on existing leg meshes. Tightened cuffs at the boot tops. The first shader used the reserved word `patch` and limbs disappeared. Renamed it to `kneePanel` and checked all four bodies in Chrome.
+- Adjusted Ginger's crown and Blond's nape. Matched braid bands to moving hair and removed the covered rear tie. Shirt clearance left holes over backplates. Sampled moving armor surfaces for cape clearance.
+- Fitted glove hardware to the liner, added mail under both metal suits and gave bronze a raised crest and layered waist plates weighted to the belt.
+- Local build checks verify-suits.mjs and armor-motion.mjs each sampled 48 fits. check_motion.mjs produced 16 results. Headless armor-review.cjs exercised playback and version switching offline with no runtime errors. Reviewed leather lineup, copper sprint and bronze rear run. Samples cannot guarantee clearance in every frame. No Godot changes or game tests.
+
+
+# Dwarves V3 collar and leather shoulder fit
+
+The owner likes bronze, especially the little mohawk. Kept that silhouette. Leather needed fuller shoulders, seated braids and a cape emerging under the tunic. Both metal collars flickered. Updated docs/art/DWARF-VISUAL-GUIDE.md.
+
+- tools/dwarf_v3/armor.js raises the leather crown and hardware together and adds a dark double stitched panel. Fit the cape after selecting the fitted mesh.
+- tools/dwarf_v3/tailor.js binds the seam to fixed samples of the moving suit. Blend toward the existing collision response below. The first pass still showed the shirt cuff and a hovering braid tip in profile. Tucked the sleeve before skinning and curved the tip and band toward the cape. Reduced hair exposure under metal helmets.
+- Rebuilt Dwarves V3.html. Local seam-review.cjs checked offline Chrome, stepping, playback and version changes without runtime errors. Reviewed the lineup, Topknot's profile and copper at idle and walk. Local seam-motion.mjs sampled 48 animated fits. The maximum sampled frame change in the first three rows' span reached 0.0105 model units in leather sprint. Both metals stayed below 0.008. This measures stretch, not full collision clearance.
+- Viewer only. No game edits or Godot tests. Owner review pending.
+
+
+# Leather shoulders viewed from above
+
+The owner's Ginger screenshot showed holes and leather over the beard. My previous pass raised the front collar with the rear and tucked too much of the shirt away. Added the overhead check to docs/art/DWARF-VISUAL-GUIDE.md.
+
+In tools/dwarf_v3/armor.js lowered and recessed the front while keeping the cape seat high. In tailor.js shaped the continuous shirt mesh as a stitched leather layer, turning in only the cuff. First render exposed skin at the front on Elder and Blond. Refit the chest beneath the neckline and raised the rear lining. Also tucked Blond's hair through the top of the cap back inside.
+
+Rebuilt Dwarves V3.html. Inspected Ginger and Blond from above and the four front views. The large openings and collar across the beard were gone in those views. Local yoke-review.cjs passed offline browser playback and switching. armor-motion.mjs sampled 48 fits. No exhaustive clipping test. Preview only, no Godot changes.
+
+
+# Ginger leather beard clearance
+
+The owner showed leather crossing Ginger's beard from the front. The rebuilt idle close-up did not reproduce the full obstruction. A depth check found 241 samples behind the coat on Run frame 6. The initial report rounded six on Walk frame 15 down to zero percent. Switched to raw counts and adjusted the walking blend.
+
+In tools/dwarf_v3/armor.js added a paired hair and band shape for Ginger with the leather helmet. viewer.js blends it with effort and supports #leather for a paused face close-up. Rebuilt Dwarves V3.html. Documented the regression in the visual guide.
+
+New check_beard.mjs passed 177 frames with zero flagged samples after the walking change. It compares selected front vertices in a 1 cm grid. It cannot prove clearance at every triangle, lining, angle or transition. Reviewed idle and running frames in Chrome. Checked switching to copper and back. No game changes or Godot tests.
+
+
+# Leather armor redesign
+
+The owner found plain brown starter armor too dull. Tried individual cape colors and a shared angular border. The first prototype had too much bright color across the boots and shoulders. Deepened the dyes, added saddle straps and restored russet on the lower boots. The new design awaits owner feedback.
+
+- tools/dwarf_v3/armor.js adds skinned bracers, a raised brass cap seal, a buckle tab with twin peaks and dyed panels with tooled borders. Tucked hair under the leather cap on the other two non-Ginger heads after spotting hair through Topknot's crown. Retained the existing Ginger fit and metal designs.
+- tools/dwarf_v3/tailor.js coordinates the shoulder lining and knee panels. Rebuilt Dwarves V3.html and updated the visual guide. No external assets.
+- Inspected the lineup, Ginger close-up and side sprint in the local browser. guild-review.cjs checked playback, frame stepping, bronze and leather switching and reported no runtime errors or external requests. check_beard.mjs passed 177 sampled frames and armor-motion.mjs sampled 48 animated fits. No exhaustive intersection test or Godot run. Offline preview only.
+
+
+# Leather shoulder coverage on all four dwarves
+
+Owner likes the dyed leather but flagged incomplete coverage at the top. Rear run showed neck exposure. Kept the chosen colors and added one continuous skinned leather yoke in tools/dwarf_v3/armor.js. Turned the edges into the lining, with a higher nape and a low front for beard clearance. The first pass pulled the straps outward. Measured the coat weights and kept most of the strap movement on the collarbone.
+
+Rebuilt Dwarves V3.html. Reviewed the lineup from above, behind and mid-run. Updated the visual guide. Extended tools/dwarf_v3/check_beard.mjs to check the shoulder joints on all four and include the new surface in Ginger's 177 sampled frames. It passed, along with 48 sampled fits in the local armor-motion check. Sampling cannot prove every angle is free of clipping. Preview only, no Godot changes.
+
+
+# Leather shoulder surface
+
+The owner circled the area from shoulder to shoulder on Blond. Interpreted this as a distinct top layer with interrupted straps. My initial close-up showed a smaller mismatch than the screenshot. The shirt lining, coat and yoke had separate grain and stitching. Matching their patterns and adjusting the overlap shadow alone left a dark band.
+
+Shared shoulderLeather and blendShoulderLight in tools/dwarf_v3/armor.js and tailor.js. Applied a common curved normal in chest space and blended the upper panels to one matte finish using the preview light directions. Retained the collar geometry, dyes, beard fit and sleeve trim. Revisit that finish if preview lighting changes. Rebuilt Dwarves V3.html. Updated the visual guide.
+
+Compared Blond at a high front angle in offline Chrome. Local armor-motion sampled 48 fits and check_beard.mjs passed 177 frames during iteration. Those checks measure motion and clearance, not surface appearance. No game integration or Godot tests.
+
+
+# Leather shoulder fit
+
+The owner marked the raised edge and split straps on Ginger from the front and above the side. My earlier full-width yoke still looked like added shoulder pads. Matching the shaders alone failed because the geometry overlapped and the straps followed different joints.
+
+Narrowed the mesh to a stand collar in tools/dwarf_v3/armor.js. The fitted coat and lining cover the sleeves. Both use the same moving collarbone and arm frame for the strap path and stitch spacing in armor.js and tailor.js. Kept the dyes, beard fit and cape anchors. Updated docs/art/DWARF-VISUAL-GUIDE.md and rebuilt Dwarves V3.html.
+
+Extended check_beard.mjs to check all four collar widths against the strap in the rest pose. It passed along with 177 sampled Ginger frames. Local armor-motion sampled 48 fits. Offline Chrome checked the marked angles, lineup and movement with frame stepping and playback. This is sampled viewer verification, not a full collision test or a Godot change.
+
+
+# December 14, 2026 — Playable V3 dwarves
+
+The owner wanted today's four dwarf designs and three armor sets in the game. Keep the original animated characters, rugged clothing, varied dyes, fitted beard ties and bronze crest. Avoid blocky replacements, plastic hide, bolted-on leather shoulders, floating straps, uncovered shirt patches and idle shake. Details and rebuild instructions live in docs/art/DWARF-VISUAL-GUIDE.md.
+
+- Added tools/dwarf_v3/bake_game.mjs, game_textures.cjs and convert_game.gd to convert the project's review meshes, fitted armor, painted maps and sampled cape motion into 164 native resources in assets/characters/dwarf/v3. No new outside art. The offline viewer stays separate.
+- Connected DwarfModel and DwarfRig to src/player/dwarf_outfit.gd and the outfit and cape shaders. The gameplay animation tree, springs, slots and network payload are unchanged. The four enemy uses explicitly disable player_motion. The gear uses the existing holder cleanup path. The leather trousers take the place of fallback thigh tubes.
+- Corrected pink textures by saving mipmapped images. Added the explicit skeleton path to detached mesh details. Mixed rigs in chest extras had different bone tables, which broke bounds on Elder and Blond. Remapping by name fixed the Forward+ errors. Painted both leather shoulder layers with the same moving strap. Reverted the extra viewer scale on the rig when a hand socket test failed.
+- tools/dwarf_v3/check_game.gd rendered all four models through cloth, leather, copper, bronze and removal. Front idle, rear sprint, side walk with a held tool and elevated transition views ran under Godot 4.7.2 Forward+ at fixed 30 fps. The final render log was clean. Captures stay local under tools/dwarf_v3/build.
+- tests/test_dwarf_outfit.gd passed both the full and mixed wardrobe checks and the real inventory to remote appearance handler check. Three focused visual tests passed. The initial dwarf suite reported 3 failures out of 67. The forearm check passed after the scale fix. Face persistence passed with writable isolated test settings. The rock camera test also failed with a shapes-only control that never loads V3. CameraRoom F766 deliberately looks through walls. No camera changes.
+- Remaining visual limits include sampled cape motion, no wall or player cloth collisions, and pose differences between viewer and game. No live two-client session or full saved world playthrough. Keep the concurrent edits in the rig, model and other gameplay files separate. Work remains uncommitted.
+- Final dwarf rerun with writable test settings passed 67 of 68 in 332 seconds. Only the wall camera expectation failed. Both outfit tests, the hand socket, the foot checks and braid motion passed. The earlier project-wide quick suite launched before the scale correction and was stopped after about 55 minutes without a final count. Partial failures included a small root tree, loot, dart plate and headless null material errors. One flagged rune bolt check passed alone on the final version. No unrelated fixes attempted. All my test processes have exited.
+
+
+Status review only. Checked the working tree and today's FPS, tower, cave, ruin and Zone 1 logs. The dwarf completion estimate did not cover these systems. Focused gains were recorded, but no confirmed end-to-end loading improvement or post-V3 performance run. No gameplay edits or new benchmarks.
+
+
+## F1320 and F1146 — V3 loading, December 14
+
+Preserved the shared dirty tree, including V3, audio and earlier optimizations. F1146 is unchecked in FEEDBACK-done.md. F557 concerns tower materials, F1365 the rebuilt wall variants. Neither calls for changing tower content here. Only the F1320 claim was committed initially. No push. Used Godot 4.7.2 official, Dummy audio, quiet_run.py, claude=fast1419, isolated APPDATA/LOCALAPPDATA under the temporary directory dnf-speed-1419. No production saves. One benchmark at a time. Another game used 3% to 77% GPU in loading logs. Total GPU sometimes 100%, VRAM sampled up to 7695 MiB and system RAM up to 88% during baseline. CPU monitored by process and thread time. Windows denied CIM and Python lacked psutil, so used ComputerInfo, Get-Process, nvidia-smi. Headless system certificate warning. These observations do not control for other applications, shader caches or file caches.
+
+### Baseline
+
+High 1600×900 scale 1, seed 42, post-V3. before.log with dungeontest dungeon11 perfcheck rooms twice why withmonsters roomfilter=entry,works_gate,yard,tool_door,toolroom. First averages / percentile lows 114.4/38.8, 99/58.9, 77/36.3, 153.8/54, 48.3/47.6. First yard 87.2 ms. Tool room 1153.7 ms including 1107 drawing, 25.8 scripts and 1 physics, zero terrain jobs or model reads, then 961 ms. Ten new surface and seven specialization pipelines over the room. Second tool room 86/55.8 worst 26.8. The percentile metric can hide a single freeze.
+
+### Cold profiles
+
+coldA and coldB logs used seed=42 perfcheck zone withmonsters perfpreset=high. No manual click. B logged from _with_loading to physics enabled and loading overlay hidden. Launch-to-ready from the same robot in both. Times in seconds.
+
+| Step | A | B |
+|---|---:|---:|
+| Launch to robot ready | 335.9 | 308.8 |
+| Load request to controls | uninstrumented | 303.309 |
+| Cave | 152.0 | 153.5 |
+| Two ruin searches | 26.4 + 33.0 | 27.3 + 36.1 |
+| Two dungeon searches | 4.6 + 1.8 | 5.0 + 1.7 |
+| Trail | 4.8 | 4.7 |
+| Walk repairs | 73.2 | 70.6 |
+| Crystals | 36.5 | 36.6 |
+| Plants | 4.8 | 5.8 |
+| Water | 1.3 | 1.4 |
+| Mineshafts | 0.3 | 0.3 |
+| 563 models | 4.2 | 6.2 |
+| Main-thread looks | 39.6 | 48.7 |
+| Combined helper and looks | 238.7 | 208.7 |
+| Dungeon build | 6.8 | 6.4 |
+| Rock and decoration wait | 58.1 | 62.0 |
+| Rendering warm-up | 16.1 | 20.0 |
+
+B publishes model arrays with a semaphore before decoration planning, warms them concurrently on the main thread and joins before building. The 30 s saving in this phase came from overlap. Shared identical scaled static dungeon box resources within each shell. Preserved separate nodes, surfaces, transforms, movable objects and stairs. Cached inverse bind poses and five cloth bone IDs, preserving the multiplication order. Bounded rejected ruin probes and pruned non-winning height ranges without changing tie order. Parallel floor batches on read-only rock, followed by original DFS in cached columns. Block rock keeps its serial corner cache. No convincing timing win for ruins or cave total. A and B matched SHA256 for both ruin files after excluding only the fingerprint, and exactly for trail, repairs, boulders, plants, clutter, curtains, glow and mushroom grass.
+
+The first edit helper stopped on Windows text encoding. Reapplied from the pre-edit snapshots as UTF-8. First focused run failed on type inference for tower penalty and caused downstream empty-room errors. Explicit float fixed it. New floor and box checks passed 2/2, V3 outfit and remote player checks 2/2. Floor samples used the small dungeon fixture for four seeds.
+
+Later changes outside the A/B pair include sorted occupied rows in repair searches, folding material overrides into the fade mesh copy and planning clutter alongside crystals after the root plan.
+
+### Rendered tours
+
+Each row shows arrival worst ms, average FPS, 1% low, worst measured ms, GPU ms and draws. A and B had very different external GPU loads. Do not read these as code deltas. Both emitted 56 null material dependency errors in the Emberdeep/Hammerfall transition. The second combat sample recovered while the earlier rooms ran slowly.
+
+| Place | A | B |
+|---|---|---|
+| start cave | 0 / 118 / 71 / 16 / 6.5 / 587 | 0 / 16 / 14 / 70 / 59.9 / 588 |
+| mossgate | 142 / 79 / 53 / 20 / 9.2 / 1169 | 222 / 13 / 10 / 97 / 76.9 / 1186 |
+| lampwick | 95 / 102 / 62 / 18 / 7.4 / 569 | 95 / 13 / 9 / 113 / 76.1 / 526 |
+| pell | 81 / 82 / 38 / 31 / 9.9 / 712 | 152 / 13 / 11 / 88 / 73.4 / 706 |
+| mossprop | 54 / 71 / 41 / 30 / 11.1 / 592 | 119 / 15 / 8 / 119 / 61.9 / 555 |
+| hald | 176 / 26 / 19 / 54 / 37.4 / 1158 | 228 / 10 / 9 / 117 / 102.8 / 1167 |
+| barrows | 115 / 50 / 23 / 65 / 12.5 / 514 | 329 / 11 / 7 / 137 / 89.9 / 662 |
+| brassgate | 38 / 100 / 56 / 20 / 7.6 / 441 | 134 / 15 / 12 / 85 / 64.8 / 468 |
+| shieldbearers | 69 / 71 / 36 / 29 / 11.0 / 701 | 136 / 16 / 12 / 87 / 63.5 / 681 |
+| orrin | 97 / 56 / 39 / 27 / 16.1 / 1001 | 143 / 14 / 12 / 80 / 69.3 / 1025 |
+| emberdeep | 233 / 64 / 44 / 29 / 8.8 / 1145 | 235 / 16 / 14 / 73 / 62.9 / 1092 |
+| hammerfall | 58 / 78 / 49 / 22 / 11.0 / 618 | 116 / 16 / 13 / 74 / 62.7 / 654 |
+| cinderhold | 87 / 84 / 52 / 47 / 9.1 / 586 | 126 / 16 / 7 / 152 / 60.8 / 585 |
+| Iron King seated | 144 / 39 / 26 / 39 / 23.7 / 834 | 245 / 52 / 18 / 61 / 15.7 / 826 |
+| Iron King fight | 0 / 37 / 18 / 55 / 25.4 / 764 | 0 / 64 / 39 / 29 / 8.6 / 761 |
+
+### Hammerfall fix
+
+after.log reproduced a 963.8 ms frame with 2 surface and 2 specialized pipelines at the exact moment AilmentLooks/Frost, flakes and a badge appeared. The next large frame had 6 surface and 3 specialized pipelines. Trace added to perfcheck, then LookWarmup rendered the real chill effect on a temporary box under the loading cover. No player changes. Same High seed 42 robot, fresh profiles. First visits in ice and ice2 logs took 53.7 and 49.8 ms worst, average 95.3/91.1 and lows 59.0/59.5, 5 frames over budget each. Dungeon request to controls 16.861 s before, 18.287 and 20.020 after. Entry still 37.9 ms, yard 85.9 ms on the repeat. Tool room pass two 23.7 and 54.2 ms worst. The shader work now happens during load.
+
+### Building and V3
+
+dungeontest dungeon11 perfcheck seed=42 at=dungeon:hammerfall base v3gear. Stamped 4904 pieces with the benchmark batch, including a 5 s synchronous construction frame. Not interactive building speed. First gear.log attempt was discarded because normal inventory sync reset the body. gear2 populated the actual isolated inventory and verified the equipped look. gear3 repeated after keeping source scenes alive within a single gear change. Leather 127.5 to 81.1 ms, copper 247 to 163.3, bronze 269.2 to 191.0. Removing gear 19.5 to 25.8 ms. Before average/low leather 66/46 copper 69/50 bronze 66/45 cloth 71/54. After 63/41, 64/42, 64/43, 64/42. 1931, 1938, 1956, 1918 draws. No isolated cape cost or steady FPS gain established.
+
+### Follow-up
+
+Expanded the movement timer to invoke the menu button using the normal spawn, ruins and quests with robot input. The empty profile already showed the form so the first attempt closed it. Corrected that. menu2 227.142 s to controls, 139.2 s cave, 63.1 walk, 35.0 clutter alongside crystals, 9.3 model looks, 2.4 dungeons. 12 ruins scheduled. No movement from an input action in the unfocused test. Changed the robot to startcheck-style simulated focus and bot_move. New menu runs cannot be compared directly with the zone route.
+
+
+### Final Create and Play runs
+
+menu3.log, isolated new world, normal spawn and quests, High 1600x900 seed 42. Automated button signal to controls 232.076 s, to first horizontal movement over 1 cm 232.100 s. Loading wrapper 232.036 s. Simulated focus and robot movement. Same seed after relaunch with plan caches in warm.log 38.797 s to controls, 38.820 to movement, wrapper 38.764. Cache hit 83.3% shorter. Neither a save load nor a matched before-edit menu comparison. Cold goal missed. Previously deferred distant ruins still exist. No new gameplay deferral.
+
+menu3 stage observations vs coldA on a different route, with changing external GPU use. Cave 152.0 to 141.0 s, walk repair 73.2 to 63.3, looks 39.6 to 9.2, clutter 36.9 alongside crystals 42, dungeons 6.8 to 3.0. Treat as leads only.
+
+### Seed checks
+
+seeds.log. Each had 12 dungeons, 11 ruins and zero rooms lost on round trip. Times in ms.
+
+Seed | Variant | Plan | Repairs | Reached | Round trip
+---|---|---|---|---|---
+42 (cached) | 1 | 9210 | 9 | 40181 | 32717
+7 | 0 | 104436 | 4 | 39009 | 30091
+1 | 0 | 142856 | 12 | 39971 | 26283
+2024 | 0 | 106874 | 11 | 38177 | 24385
+
+Seed 42 ten cache comparisons matched after excluding script fingerprints where applicable. Seed 7 walk fix SHA and ruin data excluding script fingerprint matched earlier floor7. No equivalent old placement comparison for 1 or 2024. Room reachability alone does not cover shrine steps.
+
+### Regression work
+
+Initial load_freeze had dummy texture errors. Serializing headless helper reads passed both checks with 73.5 s helper work and 7 ms longest frame. Focused passes including that run 32 (loading_work 3, dungeon_approach 3, rejoin 1, save 6 including fake old saves, backups and isolation, dwarf_outfit 2 including remote, camera_rock 6, render_cells 5, perfcheck 4, load_freeze 2). Separate dungeon_keys 8 and ghost 21 passed but five null material errors after ghost summary. No two-machine test, export or rendered save timing.
+
+Quick 1820.5 s, 1440 passed, 35 failed, 222 skipped. Replayed the 35 failures against isolated pre-edit sources. 16 also failed there. The other 19 passed in isolation, so attribution remains open. Exclude an additional new loading_work compile failure on the old API.
+
+Full started 21:00:47 with two extra experiments for dummy scene requests and dwarf model cleanup. Stopped only our test at 22:34 with 98% RAM and 99% GPU. 727 passed, 30 failed so far including 17 material failures. Both cave_walk cases and generated_block_matches_queries passed. Reverted both experiments as material errors persisted. SHA256 verified both files against their local backups. No final full verdict. RAM still 94%, GPU 99% after shutdown. No further launch. No other game closed. git diff --check clean except line ending notices. Follow-up and code remain local in shared dirty tree.
+
+### Failure log
+
+First diagnostic per check. Old means reproduced on pre-edit sources in isolation. A dash means no reproduction established.
+
+#### Quick
+
+- Old test_builder.test_floor_levels_the_ground_under_it the bump was cut down (ground 0.63 m above the bottom)
+- Old test_carved_shrines.test_walk_in_to_the_rune seed 42: every carved shrine walks in, rune on its floor ["ledge at (-261.0, -13.0, 186.0): step 0.55, floor -0.08 off, front air 0.93"]
+- — test_dungeon_keys.test_a_boss_has_no_head_bar script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_dungeon_keys.test_mini_bosses_get_the_big_bar script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- Old test_dungeon_shapes.test_every_dungeon_has_its_shaped_rooms hammerfall has 4 shaped rooms
+- Old test_dungeon_shapes.test_things_in_shaped_rooms_stand_inside_the_walls pell pells_hut: decor/op_pipe_rack.glb at (32.246, 46.55) stands inside the walls (-0.02 m in)
+- Old test_dwarf.test_camera_slides_in_for_rock_and_glides_back_out camera stays in front of the rock (z 3.00, rock at 1.4)
+- Old test_emberdeep.test_the_forge_look the hood sits on the hearth at [9.75, 0.25, 80.742] (got 0, expected 1)
+- — test_ghost.test_ghosts_wear_a_ghost_body_on_the_dwarf_skeleton script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_the_ghost_swings_the_dwarf_mace_move script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_each_ghost_has_its_own_thin_mace script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_the_long_maces_stay_out_of_the_neck script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_the_ghosts_are_not_fat script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_hammer_lag.test_ghost_check_does_not_rerun_when_nothing_moved script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- Old test_hammerfall_bosses.test_jump_the_rolling_gear the Gearmaster stands 6 m away
+- — test_hit_feel_knockdown.test_a_finisher_on_a_stunned_creature_knocks_it_down_and_it_gets_up still down just before 2.5 s
+- — test_kings_captains.test_each_captain_wears_his_own_armour script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_kings_captains.test_charge_pose_shield_up_and_leaning script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- Old test_landmarks.test_breadcrumbs_point_the_way seed 7: breadcrumb 15's way to 12 is no shorter than a straight line
+- Old test_landmarks.test_dungeon_fire_stands_at_its_door Lamp Tunnel: its fire is 14.4 m from the door
+- Old test_mineshafts.test_ladder_shafts_fit_a_dwarf seed 42: 2-4 ladder shafts (got 1)
+- Old test_pell.test_the_dart_plate_fires_and_can_be_used_up stepping on the plate presses it
+- Old test_pois.test_ruin_and_camp_chests_have_loot one chest per ruin and camp (got 7, expected 6)
+- — test_ruin_spire.test_rebuild_the_spire_in_wood script error: Parameter "t" is null. (texture_storage.h:85 texture_2d_initialize)
+- — test_rune_bolt.test_a_shield_stops_it script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_rune_bolt.test_rock_stops_it script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_rune_bolt.test_no_bolt_from_a_stunned_keeper script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_rune_bolt.test_the_keeper_picks_and_throws_a_bolt script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_rune_bolt.test_slag_leaves_burning_embers script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_safety.test_a_stretched_aim_cant_dig_far_away script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- Old test_secret_caves.test_about_four_cracked_walls_per_world seed 42: 3-4 cracked walls (got 2)
+- Old test_small_root_trees.test_small_root_trees_grow_in_some_caves small trees in some caves (1 on 3 worlds)
+- — test_spiral_stairs.test_camera_stays_calm_on_the_climb r 1.45: the dwarf climbed (y 0.00)
+- Old test_worn_floors.test_tunnel_floors_are_worn enough tunnel floor walked (140 steps)
+- Old test_worn_floors.test_walls_stay_rough 2.6 m up a tunnel the rock is as rough as before (0.35)
+
+#### Partial full
+
+- — test_authority.test_small_root_tree_chops there's a small Root Tree
+- Old test_builder.test_floor_levels_the_ground_under_it the bump was cut down (ground 0.63 m above the bottom)
+- — test_carved_shrines.test_shrines_mix_all_three seed 42: at least 12 carved shrines ({ "grotto": 4, "spring": 3, "ledge": 3 })
+- Old test_carved_shrines.test_walk_in_to_the_rune seed 42: every carved shrine walks in, rune on its floor ["ledge at (-261.0, -13.0, 186.0): step 0.55, floor -0.08 off, front air 0.93"]
+- — test_cave_layout2.test_cavern_kinds_and_cliffs some tall caverns have a cliff exit (2)
+- — test_cave_layout2.test_new_caves_have_every_kind every room shape (got 3, expected 6)
+- — test_cave_layout2.test_high_holes_have_ramps a dwarf fits along the ramps (2 of 84 spots too tight)
+- — test_cave_maker.test_special_places_are_planned seed 1: ruins
+- — test_cave_maker.test_tin_in_mossy_walls seed 8: tin is a little rare (0.0018)
+- — test_dungeon_keys.test_a_boss_has_no_head_bar script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_dungeon_keys.test_mini_bosses_get_the_big_bar script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- Old test_dungeon_shapes.test_every_dungeon_has_its_shaped_rooms hammerfall has 4 shaped rooms
+- Old test_dungeon_shapes.test_things_in_shaped_rooms_stand_inside_the_walls pell pells_hut: decor/op_pipe_rack.glb at (32.246, 46.55) stands inside the walls (-0.02 m in)
+- Old test_dwarf.test_camera_slides_in_for_rock_and_glides_back_out camera stays in front of the rock (z 3.00, rock at 1.4)
+- Old test_emberdeep.test_the_forge_look the hood sits on the hearth at [9.75, 0.25, 80.742] (got 0, expected 1)
+- — test_ghost.test_ghosts_wear_a_ghost_body_on_the_dwarf_skeleton script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_the_ghost_swings_the_dwarf_mace_move script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_it_dies_into_mist_not_stone script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_each_ghost_has_its_own_thin_mace script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_the_long_maces_stay_out_of_the_neck script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_the_ghosts_are_not_fat script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_every_ghost_swing_shows_the_star_first script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_the_shield_brother_shows_and_drops_his_shield script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_a_parry_doesnt_stop_halds_combo script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_the_mace_eases_back_without_a_jump script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_the_blue_ghost_swings_when_right_next_to_you script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_no_blow_knocks_a_ghost_away script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_a_jump_it_couldnt_make_is_made_later script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_it_walks_round_a_tomb_and_never_swings_through_it script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+- — test_ghost.test_aiming_at_a_ghost_makes_it_blink_behind_you script error: Parameter "material" is null. (material_storage.cpp:264 material_get_instance_shader_parameters)
+
+
+﻿## MacBook transfer, December 14
+
+The owner authorized pushing the local project to origin/main for the move from PC to MacBook. Gathered shared game changes, new V3 assets, performance work, sound revisions, tools, tests and journal entries. Checked candidate paths and content for oversized files and common credential patterns. Root generated preview pages contain local paths, and Dwarves V3.html exceeds GitHub's regular file limit. Left those previews, test logs, installed skill copies and the regenerated code map local. Kept preview sources. Confirmed macOS extension binaries are tracked. No Mac launch or gameplay checks in this transfer. Real saves were untouched.
