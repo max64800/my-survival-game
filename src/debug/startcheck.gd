@@ -82,8 +82,16 @@ func _run() -> void:
 			continue
 		dwarf.global_position = Vector3(s.pos.x, st.floor_y + 1.0, s.pos.z) - u * 0.5
 		await _wait(0.3)
+		var before := ps.inventory.count_of("rootwood")
 		var r := auth.request_harvest(me, s.id)
-		roots += 1 if r.get("state", "") == "done" else 0
+		if r.get("state", "") != "done":
+			continue
+		roots += 1
+		# Give the falling wood time to settle and fly into the bag before moving to the next root.
+		for i in 12:
+			if ps.inventory.count_of("rootwood") > before:
+				break
+			await _wait(0.25)
 	await _wait(1.5)
 	_say("roots pulled: %d, rootwood %d" % [roots, ps.inventory.count_of("rootwood")])
 

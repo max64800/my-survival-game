@@ -4,12 +4,20 @@ extends Node
 ## Captain wakes, walks up, charges, chops and sweeps. A picture from the dwarf's camera (his front) as each move winds up,
 ## one while he walks, one during recovery. Every frame it checks that "blocked from the front"
 ## (MonsterManager._shield_blocks) only happens while the shield is really up, and prints how often it didn't.
-## Run: godot --audio-driver Dummy --path . -- dungeontest captaincheck claude=captain shots=<folder> [burst=1]
+## Run: godot --audio-driver Dummy --path . -- dungeontest captaincheck claude=captain shots=<folder> [burst=1] [bake=<file.json>]
 ## burst=1 (Dec 14): a run of pictures through each move (every 0.08 s) instead of one, for moving clips on the review page.
+## bake=<file.json> (Dec 14, owner: "I need the 3D model with the new animation"): records every bone's pose on every frame of each
+## move AS THE GAME POSES HIM (the ShieldArm code included, which the model file never has), so the review page's 3D viewer
+## can play the real in-game moves (tools/art/f1362_skeleton_page/web/index.html reads the file).
 
 var _main: Node
 var _shots := ""
 var _burst := false  ## many pictures per move (burst=1)
+var _bake := ""  ## write the in-game bone poses here (bake=<file.json>)
+var _rec := ""  ## the move being recorded right now ("" = none)
+var _rec_t0 := 0.0
+var _rec_limit := 0.0
+var _clips := {}  ## move name -> {t: [seconds], pos: [per bone: x y z per frame], rot: [per bone: x y z w per frame], scl: [...]}
 var _hold := Vector3.INF  ## the dwarf stands here (pinned)
 
 
@@ -26,6 +34,8 @@ func _ready() -> void:
 			_shots = a.trim_prefix("shots=")
 		if a == "burst=1":
 			_burst = true
+		if a.begins_with("bake="):
+			_bake = a.trim_prefix("bake=")
 	_run.call_deferred()
 
 
@@ -71,6 +81,70 @@ func _burst_shots(name: String, seconds: float, step: float) -> void:
 		left -= step
 
 
+func _start_rec(name: String, limit: float) -> void:
+	## Start recording a move (only once per name); the frames arrive in _on_bones.
+	if _bake == "" or _clips.has(name):
+		return
+	_stop_rec()
+	var sk: Skeleton3D = _m.rig.skel
+	var n := sk.get_bone_count()
+	var c := {"t": [], "pos": [], "rot": [], "scl": []}
+	for i in n:
+		c.pos.append([])
+		c.rot.append([])
+		c.scl.append([])
+	_clips[name] = c
+	_rec = name
+	_rec_t0 = -1.0
+	_rec_limit = limit
+	print("CAPTAINCHECK recording %s" % name)
+
+
+func _stop_rec() -> void:
+	if _rec != "":
+		print("CAPTAINCHECK recorded %s: %d frames" % [_rec, _clips[_rec].t.size()])
+	_rec = ""
+
+
+func _on_bones() -> void:
+	## Every finished skeleton frame (modifiers included): save every bone's local pose.
+	if _rec == "" or not is_instance_valid(_m) or not _m.rig:
+		return
+	var sk: Skeleton3D = _m.rig.skel
+	var now := Time.get_ticks_msec() / 1000.0
+	if _rec_t0 < 0.0:
+		_rec_t0 = now
+	var t := now - _rec_t0
+	if t > _rec_limit:
+		_stop_rec()
+		return
+	var c: Dictionary = _clips[_rec]
+	c.t.append(snappedf(t, 0.001))
+	for i in sk.get_bone_count():
+		var p := sk.get_bone_pose_position(i)
+		var q := sk.get_bone_pose_rotation(i)
+		var sc := sk.get_bone_pose_scale(i)
+		c.pos[i].append_array([snappedf(p.x, 0.0001), snappedf(p.y, 0.0001), snappedf(p.z, 0.0001)])
+		c.rot[i].append_array([snappedf(q.x, 0.0001), snappedf(q.y, 0.0001), snappedf(q.z, 0.0001), snappedf(q.w, 0.0001)])
+		c.scl[i].append_array([snappedf(sc.x, 0.0001), snappedf(sc.y, 0.0001), snappedf(sc.z, 0.0001)])
+
+
+func _write_bake() -> void:
+	if _bake == "" or not is_instance_valid(_m) or not _m.rig:
+		return
+	var sk: Skeleton3D = _m.rig.skel
+	var names := []
+	for i in sk.get_bone_count():
+		names.append(sk.get_bone_name(i))
+	var f := FileAccess.open(_bake, FileAccess.WRITE)
+	if f == null:
+		print("CAPTAINCHECK could not write ", _bake)
+		return
+	f.store_string(JSON.stringify({"bones": names, "clips": _clips}))
+	f.close()
+	print("CAPTAINCHECK baked %s moves to %s" % [_clips.size(), _bake])
+
+
 func _run() -> void:
 	var waited := 0.0
 	while not _main.is_ready_to_play() and waited < 180.0:
@@ -111,6 +185,8 @@ func _run() -> void:
 	var m: Monster = mgr.get_monster(uid)
 	_m = m
 	print("CAPTAINCHECK spawned: %s (shield: %s)" % [m, m.rig.shield if m and m.rig else null])
+	if _bake != "" and m.rig:
+		m.rig.skel.skeleton_updated.connect(_on_bones)
 	var lamp := OmniLight3D.new()  # (robot pictures only)
 	lamp.omni_range = 16.0
 	lamp.light_energy = 2.0
@@ -128,9 +204,13 @@ func _run() -> void:
 	var wrong_block := 0  ## "blocked" from the front while the shield was down
 	var wrong_open := 0  ## a hit through the raised shield
 	var low := {}  ## attack name -> lowest shield influence seen while it played
-	while t < 24.0 and is_instance_valid(m) and m.is_alive():
+	var last_state := -1
+	while t < (45.0 if _bake != "" else 24.0) and is_instance_valid(m) and m.is_alive():
 		await get_tree().process_frame
 		t += get_process_delta_time()
+		if m.state != last_state:
+			last_state = m.state
+			print("CAPTAINCHECK %.1f s: %s%s, %.1f m" % [t, Monster.State.keys()[m.state], " (lying)" if m.rig.lying else "", m.global_position.distance_to(dwarf.global_position)])
 		if ps:
 			ps.vitals.health = ps.vitals.max_health()
 		var facing := m.rig.shield.facing().normalized() if m.rig and m.rig.shield else -m.model.global_basis.z.normalized()
@@ -143,21 +223,36 @@ func _run() -> void:
 				wrong_block += 1
 			if not blocks and inf >= 0.95:
 				wrong_open += 1
+		if _rec != "" and _rec.begins_with("attack:") and m.state != Monster.State.ATTACK:
+			_stop_rec()
 		if m.state == Monster.State.ATTACK and m._attack:
 			var n := String(m._attack.get("name", ""))
 			low[n] = minf(float(low.get(n, 1.0)), inf)
+			if _rec == "" and not _clips.has("attack:" + n):
+				_start_rec("attack:" + n, 4.0)
 			if not seen.has(n) and m._timer < 0.35:
 				seen[n] = true
 				print("CAPTAINCHECK %s: shield %.2f, %.1f m" % [n, inf, m.global_position.distance_to(dwarf.global_position)])
 				await _burst_shots("attack_" + n.replace(" ", "_"), 1.7, 0.08)
-		if m.state == Monster.State.CHASE and not seen.has("walk") and m.global_position.distance_to(dwarf.global_position) < 6.0:
+		if _rec == "walk" and m.state != Monster.State.CHASE:
+			_stop_rec()
+			if _clips.walk.t.size() < 40:
+				_clips.erase("walk")  # (too short a walk: try the next one)
+		if m.state == Monster.State.CHASE and not _clips.has("walk") and _bake != "" and m.global_position.distance_to(dwarf.global_position) < 6.5:
+			_stop_rec()
+			_start_rec("walk", 1.5)
+		if m.state == Monster.State.CHASE and not seen.has("walk") and m.global_position.distance_to(dwarf.global_position) < 6.5:
 			seen.walk = true
 			print("CAPTAINCHECK walking: shield %.2f" % inf)
 			await _burst_shots("walk", 1.2, 0.1)
 		if m.state == Monster.State.RECOVER and not seen.has("rest") and m._timer < 1.0:
 			seen.rest = true
 			print("CAPTAINCHECK resting after a swing: shield %.2f, blocks from the front: %s" % [inf, mgr._shield_blocks(m, front, false)])
+			if _rec == "":
+				_start_rec("rest", 1.5)
 			await _shot("rest")
+	_stop_rec()
+	_write_bake()
 	print("CAPTAINCHECK ended at %.1f s: %s" % [t, Monster.State.keys()[m.state] if is_instance_valid(m) else "gone"])
 	print("CAPTAINCHECK lowest shield in each attack: %s" % low)
 	print("CAPTAINCHECK %d frames: blocked with the shield down %d, open with the shield up %d" % [frames, wrong_block, wrong_open])

@@ -173,3 +173,25 @@ func test_dec13_sounds() -> void:
 	check(mm.contains('Sfx.pick("parry_clash"'), "a parry plays the metal clash")
 	var traps := FileAccess.get_file_as_string("res://src/world/mine_traps.gd")
 	check(traps.contains('"trap_snap"'), "bear jaws play the metal snap")
+
+
+func test_combat_mix_loads_and_varies_repeated_hits() -> void:
+	Sfx.warm_up(Sfx.COMBAT)
+	for name: String in Sfx.COMBAT:
+		var takes := Sfx._variants(name)
+		var expected := 3
+		if name in ["hurt", "ghost_hit"]:
+			expected = 4
+		elif name == "ghost_strike":
+			expected = 2
+		elif name == "hit":
+			expected = 1  # the owner cut the second sword take
+		check_eq(takes.size(), expected, "%s recording count" % name)
+		if takes.is_empty():
+			continue
+		var last: AudioStream = null
+		for i in 24:
+			var take := Sfx._take(name, takes)
+			check(take != null and take in takes, "%s is playable" % name)
+			check(expected == 1 or take != last, "%s never repeats back to back" % name)
+			last = take

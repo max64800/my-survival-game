@@ -90,6 +90,7 @@ func _init() -> void:
 	name = "IronKing"
 	scale = Vector3.ONE * SIZE
 	dm = DwarfModel.new()
+	dm.player_motion = false
 	dm.name = "King"
 	add_child(dm)
 	dm.ready.connect(_dress, CONNECT_ONE_SHOT)

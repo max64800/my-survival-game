@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vault Captain rebuilt</title>
-<meta name="claude:search" content="A 3D review page for a game\'s skeleton knight boss, the Vault Captain, rebuilt bone by bone. See him standing, chopping with his battle axe, sweeping with his vault-door shield or charging; zoom to the head, the axe hand or the shield, drag to turn, pause the move, and write notes.">
+<meta name="claude:search" content="A 3D review page for a game\'s skeleton knight boss, the Vault Captain, rebuilt bone by bone. The "In the game" row plays moves recorded bone by bone in the real game, with the game code's arm posing (Dec 14). The "Move" row plays the raw model file: see him standing, chopping with his battle axe, sweeping with his vault-door shield or charging; zoom to the head, the axe hand or the shield, drag to turn, pause the move, and write notes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -56,6 +56,15 @@ textarea{width:100%;min-height:120px;font:16px/1.5 inherit;font-family:inherit;p
     <button data-a="Walking_A" aria-pressed="false">Walk</button>
     <button data-a="" aria-pressed="false">Freeze</button>
     <span class="hint">Drag to turn, scroll or pinch to zoom.</span>
+  </div>
+  <div class="row" role="group" aria-label="Move as in the game">
+    <span class="lab">In the game</span>
+    <button data-a="game:walk" aria-pressed="false">Walk</button>
+    <button data-a="game:attack:Shield Charge" aria-pressed="false">Shield Charge</button>
+    <button data-a="game:attack:Axe Chop" aria-pressed="false">Axe Chop</button>
+    <button data-a="game:attack:Shield Sweep" aria-pressed="false">Shield Sweep</button>
+    <button data-a="game:rest" aria-pressed="false">After a swing</button>
+    <span class="hint" id="gamehint">Recorded bone by bone in the real game (Astra's arm posing included). The "Move" row above plays the raw model file only.</span>
   </div>
   <div class="row" role="group" aria-label="Stop the move">
     <span class="lab">Stop</span>
@@ -109,6 +118,29 @@ async function load(name) {
   })();
   const g = await cache[name];
   return {scene: THREE.SkeletonUtils ? THREE.SkeletonUtils.clone(g.scene) : g.scene, clips: g.animations};
+}
+// (Dec 14, owner: "I need the 3D model with the new animation"): the game poses the Captain with code the model file
+// never has (ShieldArm). The robot (src/debug/captaincheck.gd bake=) writes every bone's pose per frame of each move to
+// game_<kind>.json; here each becomes a clip named "game:<move>" on the same bones.
+async function gameClips(root, k) {
+  let d;
+  try { const r = await fetch(`game_${k}.json`); if (!r.ok) return []; d = await r.json(); } catch (e) { return []; }
+  const clean = n => n.replace(/\s/g, "_").replace(/[\[\]\.:\/]/g, "");  // three's own node-name cleaning
+  const byName = {};
+  root.traverse(o => { if (o.isBone || !byName[o.name]) byName[o.name] = o; });
+  const out = [];
+  for (const [name, c] of Object.entries(d.clips)) {
+    const tracks = [];
+    d.bones.forEach((bn, i) => {
+      const b = byName[clean(bn)];
+      if (!b || c.t.length < 2) return;
+      tracks.push(new THREE.VectorKeyframeTrack(b.uuid + ".position", c.t, c.pos[i]));
+      tracks.push(new THREE.QuaternionKeyframeTrack(b.uuid + ".quaternion", c.t, c.rot[i]));
+      tracks.push(new THREE.VectorKeyframeTrack(b.uuid + ".scale", c.t, c.scl[i]));
+    });
+    if (tracks.length) out.push(new THREE.AnimationClip("game:" + name, -1, tracks));
+  }
+  return out;
 }
 
 function play() {
@@ -220,8 +252,13 @@ async function show(k) {
     tag.className = "tag " + AGES[i][0];
     tag.textContent = AGES[i][1];
     bench.append(tag);
-    return {holder, scene: p.scene, clips: p.clips, mixer: new THREE.AnimationMixer(p.scene), tag, age: AGES[i][0]};
+    return {holder, scene: p.scene, clips: p.clips.slice(), mixer: new THREE.AnimationMixer(p.scene), tag, age: AGES[i][0]};
   });
+  for (const u of units) u.clips.push(...await gameClips(u.scene, k));
+  if (k !== kind) return;
+  const have = units[0] ? units[0].clips.map(c => c.name) : [];
+  for (const b of document.querySelectorAll('button[data-a^="game:"]')) b.disabled = !have.includes(b.dataset.a);
+  if (!have.some(n => n.startsWith("game:"))) document.getElementById("gamehint").textContent = "No in-game recording for this one yet.";
   play();
   layout();
   wait.hidden = true;

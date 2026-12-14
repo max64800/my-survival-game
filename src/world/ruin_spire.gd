@@ -131,7 +131,7 @@ static func pick(maker: CaveMaker, plan: Dictionary) -> Dictionary:
 				var ok := true
 				for i in 12:
 					var a := i * TAU / 12.0
-					var q := maker.find_floor(p.x + cos(a) * rad, p.z + sin(a) * rad, mid.y + 3.0)
+					var q := maker.find_floor(p.x + cos(a) * rad, p.z + sin(a) * rad, mid.y + 3.0, mid.y - 2.5)
 					if q.y < mid.y - 2.5 or q.y > mid.y + 2.9:
 						ok = false  # a drop, a chasm or a lump of rock under the tower
 						break

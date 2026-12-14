@@ -49,6 +49,42 @@ func _tool_look(item: String) -> Node3D:
 	return t
 
 
+## review=1 tools=1 with --fixed-fps 30 records the playable weapon set for the offline viewer.
+var _review := false
+
+
+func _review_clips() -> Array:
+	var clips := []
+	for pair in [["Sword", "sword_copper"], ["Axe", "axe_copper"], ["Mace", "mace_copper"], ["Spear", "spear_copper"],
+			["Great axe", "axe_2h_copper"], ["Great maul", "mace_2h_copper"], ["Pickaxe", "pickaxe_copper"], ["Crossbow", "crossbow_copper"],
+			["Shield", "shield_copper"], ["Hammer", "build_hammer"], ["Shovel", "masons_shovel"]]:
+		var item: String = pair[1]
+		var weapon := _look_of(item)
+		var moves := [["Sprint", 1.0, "sprint"], ["Run", 1.0, "jog"], ["Walk", 1.0, "walk"], ["Idle", 1.4, "idle"]]
+		if weapon == "crossbow":
+			moves.append_array([["Aim", 1.0, "aim"], ["Shoot", 0.4, "shoot"], ["Reload", 3.0, "reload"]])
+		elif weapon == "shield":
+			moves.append_array([["Block", 1.0, "shield"], ["Bash", 0.6, "hit0"]])
+		elif weapon == "pickaxe":
+			moves.append(["Mine", 1.2, "dig"])
+		elif Combat.WEAPONS.has(weapon):
+			var wd: Dictionary = Combat.WEAPONS[weapon]
+			var sequence := 0.0
+			for step in wd.combo.size():
+				sequence += DwarfRig.attack_seconds(weapon, false, step, wd.light_speed)
+				moves.append(["Light %d" % (step + 1), DwarfRig.attack_seconds(weapon, false, step, wd.light_speed), "hit%d" % step])
+			if wd.combo.size() > 1:
+				moves.append(["Full combo", sequence + 0.35, "sequence"])
+			moves.append(["Heavy", DwarfRig.attack_seconds(weapon, true, 0, wd.heavy_speed), "power"])
+		if weapon == "sword":
+			moves.append(["Run to walk", 2.6, "slowdown"])
+		if weapon in ["shovel", "axe", "hammer"]:
+			moves.append(["Chop" if weapon == "axe" else "Work", 1.2, "chop" if weapon == "axe" else "dig"])
+		for mv in moves:
+			clips.append([pair[0] + "__" + mv[0], mv[1], mv[2], "sword_copper" if weapon == "shield" else item, item if weapon == "shield" else "", true])
+	return clips
+
+
 func _init() -> void:
 	var out: String = OS.get_cmdline_user_args()[0]
 	await process_frame
@@ -89,7 +125,10 @@ func _init() -> void:
 					moves.append(["swing", {"dig": 1.2, "chop": 1.4, "attack": 1.3, "mace": 1.6, "mace_2h": 1.6, "shield": 1.6}.get(t[2], 1.0), t[2]])
 				for mv in moves:
 					clips.append(["%s_%s %s" % [v, t[0], mv[0]], mv[1], mv[2], t[1], t[3], v == "After"])
-	if "tools=1" in OS.get_cmdline_user_args() or hands:
+	_review = "review=1" in OS.get_cmdline_user_args()
+	if _review:
+		clips = _review_clips()
+	if "tools=1" in OS.get_cmdline_user_args() or hands or _review:
 		_hand = rig.grip
 		rig.carrying = true
 		var all := clips.duplicate()
@@ -122,6 +161,8 @@ func _init() -> void:
 				# plays the loop (DwarfRig.loop_rate: feet that grip), or the clip ends mid-step and jumps)
 				var one: float = rig.tree.get_animation(src).length / DwarfRig.loop_rate(spd)
 				secs = one * (maxf(3.0, ceilf(4.0 / one)) if c[2] != "idle" else 1.0)  # (whole loops, 4 s or more)
+		if _review and c[2] in ["walk", "jog", "sprint"]:
+			secs = rig.tree.get_animation(DwarfRig.ANIMS[c[2]]).length / DwarfRig.loop_rate({"walk": 1.6, "jog": 3.0, "sprint": 5.2}[c[2]])
 		var anim := await _record(rig, c[0], secs, c[2])
 		lib.add_animation(c[0], anim)
 		print("RECORDED ", c[0], " ", anim.length, " s")
@@ -195,6 +236,8 @@ func _own(n: Node, owner_node: Node) -> void:
 ## running carry). t = seconds into the recording (< 0 while settling in).
 func _drive(rig: DwarfRig, what: String, t: float) -> void:
 	match what:
+		"slowdown":
+			rig.set_motion(lerpf(5.2, 1.6, smoothstep(0.65, 1.65, t)), true, false)
 		"walk":
 			rig.set_motion(1.6, true, false)
 		"jog":
@@ -212,6 +255,8 @@ func _drive(rig: DwarfRig, what: String, t: float) -> void:
 func _record(rig: DwarfRig, clip: String, seconds: float, what: String) -> Animation:
 	var sk := rig.skeleton
 	match what:
+		"aim", "shoot":
+			rig.set_hold("aim")
 		"shield":
 			rig.set_hold("shield")  # (as DwarfModel.set_pose with a shield: the shield guard, held)
 		"dig", "chop":
@@ -230,6 +275,11 @@ func _record(rig: DwarfRig, clip: String, seconds: float, what: String) -> Anima
 		rig.set_hold("shield")
 	elif what in ["dig", "chop"]:
 		rig.play_upper(what, seconds)
+	if _review:
+		if what.begins_with("hit") or what == "power":
+			rig.attack(seconds, what == "power", "shield" if clip.begins_with("Shield__") else rig.tool_look, int(what.trim_prefix("hit")) if what != "power" else 0)
+		elif what == "reload" or what == "shoot":
+			rig.play_upper("c/Reload" if what == "reload" else "c/Shoot", seconds)
 	var anim := Animation.new()
 	anim.length = seconds
 	anim.loop_mode = Animation.LOOP_LINEAR
@@ -256,15 +306,26 @@ func _record(rig: DwarfRig, clip: String, seconds: float, what: String) -> Anima
 	var calf := sk.find_bone("calf_l")
 	print("CHECK ", clip, " knee pose ", sk.get_bone_pose_position(calf), " human rest ", sk.get_bone_rest(calf).origin, " shaped ", rig.proportions._pos.get(calf))
 	var t := 0.0
+	var next_hit := 0.0
+	var step := 0
+	var frame := 0
 	var start := Time.get_ticks_usec()
 	while t <= seconds:
 		_drive(rig, what, t)
+		if what == "sequence" and frame / FPS >= next_hit:
+			var wd: Dictionary = Combat.WEAPONS[rig.tool_look]
+			if step < wd.combo.size():
+				var duration := DwarfRig.attack_seconds(rig.tool_look, false, step, wd.light_speed)
+				rig.attack(duration, false, rig.tool_look, step)
+				next_hit += duration
+				step += 1
 		var lift := sk.global_basis.inverse() * (rig.global_basis * Vector3(0, rig._roll_lift, 0))
 		if combo and t >= seconds / 2.0:
 			combo = false
 			rig.attack(seconds / 2.0, false, weapon, 1)  # the 2nd hit
 		await sk.skeleton_updated  # (the final pose, after every modifier: hair swing, dwarf shaping)
-		t = (Time.get_ticks_usec() - start) / 1000000.0
+		t = frame / FPS if _review else (Time.get_ticks_usec() - start) / 1000000.0
+		frame += 1
 		if t > seconds:
 			break
 		for i in sk.get_bone_count():

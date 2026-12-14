@@ -33,6 +33,7 @@ static func build_model(_kind: String, size: float) -> Node3D:
 func _init() -> void:
 	name = "ChainWarden"
 	dm = DwarfModel.new()
+	dm.player_motion = false
 	dm.name = "Warden"
 	add_child(dm)
 	dm.ready.connect(_dress, CONNECT_ONE_SHOT)

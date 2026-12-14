@@ -268,7 +268,7 @@ var _plate_cooling := {}  ## F618: host: plate/dart id -> unix time when it rear
 var _rumble := {}  ## cart/boulder id -> its rolling sound (faded out when it lands)
 var _cart_hit := {}   ## host: "cart id:peer" -> true (a cart hits you once)
 var _swing_hit := {}  ## host: peer -> _clock when a boulder last hit them
-var _swing_mon := {}  ## host: creature uid -> _clock when a boulder last threw it
+var _swing_mon := {}  ## host: trap key -> creature uid -> last knock time
 var _held := {}       ## host: jaws id -> {peer, until}
 var _on_spikes := {}  ## host: spike floor id -> seconds someone has stood on it
 var _spear_hit := {}  ## host: "wall id:peer" -> the stab that last hurt them (one hit per stab)
@@ -623,15 +623,45 @@ const CLOCK_MOVERS := ["swing", "flail", "spears", "spike_pop"]
 const STILL_FAR := 50.0
 var _ids: Array = []
 var _ids_of := -1
+const HOST_TRIGGERS := ["brazier", "topple", "cart", "jaws", "murder", "plate", "tripwire",
+	"push", "ash_fold", "drop_deck", "press", "chest_spikes"]
+var _host_ids: Array[int] = []
+var _press_ids: Array[int] = []
+var _spike_ids: Array[int] = []
+var _dart_ids: Array[int] = []
+
+
+## The builder appends props. Breaking one changes its state, never its kind
+## or id. Queries can run before the first physics step or between builds.
+func _ensure_ids() -> void:
+	if _ids_of == db.things.size():
+		return
+	_ids_of = db.things.size()
+	_ids.clear()
+	_host_ids.clear()
+	_press_ids.clear()
+	_spike_ids.clear()
+	_dart_ids.clear()
+	for id in db.things:
+		var kind := String(db.things[id].kind)
+		if kind in MOVERS:
+			_ids.append(id)
+		if kind in HOST_TRIGGERS:
+			_host_ids.append(id)
+		match kind:
+			"press":
+				_press_ids.append(id)
+			"chest_spikes":
+				_spike_ids.append(id)
+			"dart_wall":
+				_dart_ids.append(id)
 
 
 func step(delta: float) -> void:
 	_clock += delta
 	var now := Time.get_unix_time_from_system()
 	var auth := GameAuthority.instance
-	if db.things.size() != _ids_of:  # (only the things that move: not every dungeon's stalactites and doors, each step)
-		_ids_of = db.things.size()
-		_ids = db.things.keys().filter(func(i): return String(db.things[i].kind) in MOVERS)
+	_ensure_ids()
 	var dwarves: Array[Vector3] = []
 	if auth != null:
 		for pid in auth.players:
@@ -981,15 +1011,25 @@ func ball_at(th: Dictionary, deg: float) -> Vector3:
 
 ## Does the swinging thing at `deg` touch a body whose middle is at `mid` (world)? `extra` widens it (creatures).
 func swing_touches(th: Dictionary, deg: float, mid: Vector3, extra := 0.0) -> bool:
-	var sw: Dictionary = th.sw
-	if not sw.has("half"):
-		return mid.distance_to(ball_at(th, deg)) < float(sw.hit) + extra
-	# a wide blade: in its own frame (turned back to hanging straight down) it is a bar along x
-	var pivot: Vector3 = sw.pivot
-	var q := (th.xform as Transform3D).affine_inverse() * mid
-	q = pivot + Basis(Vector3.RIGHT, deg_to_rad(-deg)) * (q - pivot)
-	var off := q - (sw.ball as Vector3)
-	return absf(off.x) < float(sw.half) + extra and Vector2(off.y, off.z).length() < float(sw.hit) + extra
+	return _swing_contact(_swing_frame(th, deg), mid, float(th.sw.hit), float(th.sw.get("half", -1)), extra)
+
+
+## World offset for a ball, unrotated local offset for a wide blade.
+## Compute once for every body tested against the same swing this tick.
+func _swing_frame(th: Dictionary, deg: float) -> Transform3D:
+	if not th.sw.has("half"):
+		return Transform3D(Basis.IDENTITY, -ball_at(th, deg))
+	var pivot: Vector3 = th.sw.pivot
+	var undo := Basis(Vector3.RIGHT, deg_to_rad(-deg))
+	return Transform3D(undo, pivot - undo * pivot - (th.sw.ball as Vector3)) * (th.xform as Transform3D).affine_inverse()
+
+
+static func _swing_contact(frame: Transform3D, mid: Vector3, radius: float, half_width: float, extra: float) -> bool:
+	var off := frame * mid
+	var r := radius + extra
+	if half_width < 0.0:
+		return off.length_squared() < r * r
+	return absf(off.x) < half_width + extra and off.y * off.y + off.z * off.z < r * r
 
 
 func _move_swing(th: Dictionary, now: float, auth: GameAuthority) -> void:
@@ -998,19 +1038,23 @@ func _move_swing(th: Dictionary, now: float, auth: GameAuthority) -> void:
 	if auth == null or not auth.is_host():
 		return
 	var sw: Dictionary = th.sw
-	var push := ball_at(th, swing_angle_of(th, now + 0.05)) - ball_at(th, deg)
+	var frame := _swing_frame(th, deg)
+	var half_width := float(sw.get("half", -1))
+	var radius := float(sw.hit)
+	var center := -frame.origin if half_width < 0.0 else ball_at(th, deg)
+	var push := ball_at(th, swing_angle_of(th, now + 0.05)) - center
 	var throw := Vector3(push.x, 0.0, push.z).normalized() * float(sw.throw)
 	for pid in auth.players:
 		var node: Node3D = auth.players[pid].node
 		if node == null or _clock - float(_swing_hit.get(pid, -100.0)) < SWING_SPARE:
 			continue
-		if swing_touches(th, deg, node.global_position + Vector3.UP * 0.9):
+		if _swing_contact(frame, node.global_position + Vector3.UP * 0.9, radius, half_width, 0.0):
 			_swing_hit[pid] = _clock
 			print("MINE: player %d hit by %s" % [pid, String(th.model).get_file().get_basename()])
 			auth.hurt(pid, float(sw.damage))
 			if node.has_method("big_hit"):
 				node.big_hit(throw + Vector3.UP * 3.0)
-	_knock_creatures(auth, func(mon: Monster) -> bool: return not mon.data.get("ghost", false) and swing_touches(th, deg, mon.global_position + Vector3.UP * 0.8, 0.2),
+	_knock_creatures(auth, func(mon: Monster) -> bool: return not mon.data.get("ghost", false) and _swing_contact(frame, mon.global_position + Vector3.UP * 0.8, radius, half_width, 0.2),
 		throw.normalized() * 9.0, "")
 
 
@@ -1018,12 +1062,14 @@ func _move_swing(th: Dictionary, now: float, auth: GameAuthority) -> void:
 func _knock_creatures(auth: GameAuthority, touched: Callable, throw: Vector3, key: String) -> void:
 	if auth.monsters == null:
 		return
-	for m in auth.monsters.monsters.values():
-		var mon := m as Monster
-		if mon == null or not mon.is_alive() or _clock - float(_swing_mon.get(key + str(mon.uid), -100.0)) < 2.0:
+	var roster := auth.monsters.monsters
+	var hits: Dictionary = _swing_mon.get_or_add(key, {})
+	for uid in roster.keys():
+		var mon := trap_target(roster, uid)
+		if mon == null or _clock - float(hits.get(mon.uid, -100.0)) < 2.0:
 			continue
 		if touched.call(mon):
-			_swing_mon[key + str(mon.uid)] = _clock
+			hits[mon.uid] = _clock
 			mon.knock(throw)
 			mon.stun.stunned_left = maxf(mon.stun.stunned_left, SWING_DAZE)
 			mon.state = Monster.State.STUNNED
@@ -1416,7 +1462,8 @@ func _dart_of(wire_id: int) -> int:
 	var best := -1
 	# (F1089: a long wire's middle is far from its wall: the Hammerfall cellar's 9.7 m wire never found its dart wall)
 	var near := 4.5 + float(th.prop.get("stretch", 0.0)) * 0.5 if th.kind == "tripwire" else 6.0
-	for id in db.things:
+	_ensure_ids()
+	for id in _dart_ids:
 		var w: Dictionary = db.things[id]
 		var dd := (w.xform as Transform3D).origin.distance_to((th.xform as Transform3D).origin)
 		if w.kind == "dart_wall" and dd < near:
@@ -1520,13 +1567,21 @@ func _fire_spikes(id: int, auth: GameAuthority, opener := 0) -> void:
 		db._break(k)
 	print("MINE: the vault's spikes slam up (%d floor%s)" % [ids.size(), "" if ids.size() == 1 else "s"])
 	await db.get_tree().create_timer(0.12).timeout
+	# A disconnect or world change can occur between the cue and impact.
+	if not is_instance_valid(auth) or not auth.is_inside_tree() or auth.is_queued_for_deletion():
+		return
+	if not is_instance_valid(db) or not db.is_inside_tree() or db.is_queued_for_deletion():
+		return
 	var on_any := func(p: Vector3) -> bool:
 		for k in ids:
-			if on_spike_floor(db.things[k], p):
+			if db.things.has(k) and on_spike_floor(db.things[k], p):
 				return true
 		return false
-	for pid in auth.players:
-		var node: Node3D = auth.players[pid].node
+	for pid in auth.players.keys():
+		var ps := auth.get_player(pid)
+		if ps == null or not is_instance_valid(ps.node) or not ps.node.is_inside_tree() or ps.node.is_queued_for_deletion():
+			continue
+		var node: Node3D = ps.node
 		# (A lone floor also stabs its opener, wherever they reach from; a hallway of them only stabs who stands on
 		# them: F1217, owner Dec 8: "I get poisoned even though I'm not standing on spikes".)
 		if node and ((pid == opener and ids.size() == 1) or on_any.call(node.global_position)):
@@ -1536,14 +1591,25 @@ func _fire_spikes(id: int, auth: GameAuthority, opener := 0) -> void:
 	var mm := auth.monsters
 	if mm == null or ids.size() == 1:
 		return
-	for m in mm.monsters.values():
-		var mon := m as Monster
-		if mon == null or not mon.is_alive() or mon.data.get("ghost", false) or not on_any.call(mon.global_position):
+	for uid in mm.monsters.keys():
+		var mon := trap_target(mm.monsters, uid)
+		if mon == null or mon.data.get("ghost", false) or not on_any.call(mon.global_position):
 			continue
 		mon.add_buildup("poison", DART_POISON)
 		mon.hp -= SPIKE_DAMAGE
 		if mon.hp <= 0.0:
 			mm._kill(mon, 0)
+
+
+## Trap damage may immediately remove other creatures in the same encounter.
+static func trap_target(roster: Dictionary, uid: int) -> Monster:
+	var entry = roster.get(uid)
+	if not is_instance_valid(entry):
+		return null
+	var mon := entry as Monster
+	if mon == null or mon.is_queued_for_deletion() or not mon.is_inside_tree() or not mon.is_alive():
+		return null
+	return mon
 
 
 ## The spike floors that go off together with this one: the plan prop's "group" (F1217, owner Dec 8: Brassgate's
@@ -1553,7 +1619,8 @@ func spike_group(id: int) -> Array:
 	if g == "":
 		return [id]
 	var out := []
-	for k in db.things:
+	_ensure_ids()
+	for k in _spike_ids:
 		var t: Dictionary = db.things[k]
 		if t.kind == "chest_spikes" and String(t.get("prop", {}).get("group", "")) == g:
 			out.append(k)
@@ -1587,7 +1654,8 @@ func open_spikes_near(p: Vector3) -> int:
 
 ## The spike floor near a point (a bolt hit the vault's chest): its id, or -1.
 func spikes_near(p: Vector3) -> int:
-	for id in db.things:
+	_ensure_ids()
+	for id in _spike_ids:
 		var th: Dictionary = db.things[id]
 		if th.kind == "chest_spikes" and (th.centre as Vector3).distance_to(p) < 2.5:
 			return id
@@ -1797,7 +1865,8 @@ func request_use(peer_id: int, id: int) -> bool:
 
 ## Host, every trap tick: player `pid` at `p` (feet).
 func host_check(auth: GameAuthority, pid: int, p: Vector3, step: float) -> void:
-	for id in db.things:
+	_ensure_ids()
+	for id in _host_ids:
 		var th: Dictionary = db.things[id]
 		if th.kind == "brazier":  # (its spilled coals still burn after it has gone off)
 			_check_brazier(auth, id, th, pid, p)
@@ -2286,7 +2355,8 @@ func _move_press(id: int, th: Dictionary, auth: GameAuthority) -> void:
 
 ## Host: a creature at `at`. On the press's bed it baits it too; under it as it lands, it is squashed (true).
 func press_creature(at: Vector3) -> bool:
-	for id in db.things:
+	_ensure_ids()
+	for id in _press_ids:
 		var th: Dictionary = db.things[id]
 		if th.kind != "press":
 			continue

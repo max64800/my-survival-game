@@ -65,6 +65,25 @@ func _ready() -> void:
 	add_child(_root)
 
 
+func _exit_tree() -> void:
+	# Unclaimed boss bodies are detached nodes. Release them with the active
+	# world, while their rendering materials still exist.
+	if auth != null and auth == GameAuthority.instance and auth.monsters == self:
+		for body in LookWarmup.ready_bodies.values():
+			if is_instance_valid(body):
+				_release_overrides(body)
+		if is_instance_valid(_root):
+			_release_overrides(_root)
+		LookWarmup._forget_bodies()
+		LookWarmup.held.clear()
+
+
+static func _release_overrides(body: Node) -> void:
+	for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_overlay = null
+		mesh.material_override = null
+
+
 func player_node(peer: int) -> Node3D:
 	var ps := auth.get_player(peer)
 	return ps.node if ps else null

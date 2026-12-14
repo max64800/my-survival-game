@@ -40,6 +40,9 @@ func _check_grip(rig: DwarfRig, what: String) -> void:
 		var end: Vector3 = line[2]
 		var low := f.left_center if rig.tool_look in DwarfFist.TWO_HANDED else f.fist_center
 		var stub := (low - end).dot(line[1]) - f.fist_half
+		if rig.tool_look == "pickaxe" and rig.low_carry() > 0.95:
+			check(stub > 0.32 and stub < 0.42, "the pickaxe is held near its head while running")
+			return
 		check(stub > 0.03 and stub < 0.07, "%s: a small stub of handle below the fist (%.1f cm)" % [what, stub * 100.0])
 
 
@@ -56,7 +59,7 @@ func test_fist_closes_round_the_handle() -> void:
 	for f in 40:
 		rig.set_motion(4.0, true, false)
 		await frames(1)
-	await _check_grip(rig, "running (shoulder carry)")
+	await _check_grip(rig, "running (short pickaxe grip)")
 	rig.set_motion(0.0, true, false)
 	m.set_held("axe_copper")
 	rig.play_upper("chop", 1.4)
@@ -125,7 +128,8 @@ func test_two_handed_weapons_take_both_hands() -> void:
 			await rig.skeleton.skeleton_updated
 			var fs := rig.fist
 			if what != "standing":
-				check(fs.two_hand == 0.0, "%s %s: on his shoulder in one hand" % [item, what])
+				check(fs.two_hand == 1.0, "%s %s: keeps both hands on the handle" % [item, what])
+				check(_off_line(fs.left_center, _handle_line(rig)) < 0.015, "moving support hand stays on the handle")
 				continue
 			check(fs.two_hand >= 1.0, "%s %s: both hands on the handle" % [item, what])
 			var line := _handle_line(rig)
@@ -141,12 +145,12 @@ func test_two_handed_weapons_take_both_hands() -> void:
 	m.set_held("axe_2h_copper")
 	var seen := []
 	for heavy in [false, false, true]:
-		m.attack(0.6, heavy)
+		m.attack(0.6, heavy, seen.size())
 		await frames(2)
 		seen.append(rig._upper_clip)
 		for i in 45:
 			await frames(1)
-	check(seen == ["g/Chop", "g/Chop", "g/Spin"], "the great axe: light = chop, heavy = spin (%s)" % [seen])
+	check(seen == ["g/Chop", "g/Slice", "g/Spin"], "the great axe: light = chop, heavy = spin (%s)" % [seen])
 	m.queue_free()
 
 
@@ -343,3 +347,99 @@ func test_running_sword_is_held_low_and_level() -> void:
 			check(tip.distance_to(head) > 0.6, "far from his head (%.2f m)" % tip.distance_to(head))
 			check(rig.grip.global_position.x > m.global_position.x, "in his right hand, on his right side")
 	m.queue_free()
+
+func test_weapon_carries_clear_the_body() -> void:
+	var m := DwarfModel.new()
+	tree.root.add_child(m)
+	var rig := m.dwarf_rig
+	for item in ["sword", "axe", "mace", "spear", "pickaxe", "axe_2h", "mace_2h"]:
+		m.set_held(item + "_copper")
+		for f in 52:
+			rig.set_motion(6.5, true, false)
+			await rig.skeleton.skeleton_updated
+			if f < 32:
+				continue
+			var line := _handle_line(rig)
+			var axis: Vector3 = line[1]
+			check(_off_line(rig.fist.fist_center, line) < 0.005, "%s stays in the palm" % item)
+			check(rig.fist.wrist_turn <= 46.0, "%s keeps a relaxed wrist during the sprint" % item)
+			if item in ["axe", "mace", "spear"]:
+				check(axis.z < -0.55, "%s points ahead during the sprint" % item)
+			elif item == "sword":
+				check(axis.z > 0.8, "the sword trails behind")
+			elif item == "pickaxe":
+				check(axis.z > 0.75, "the pickaxe trails behind at hip level")
+			else:
+				check(rig.fist.two_hand == 1.0 and _off_line(rig.fist.left_center, line) < 0.015, "%s uses both hands" % item)
+	m.queue_free()
+
+
+func test_crossbow_motion_and_recovery() -> void:
+	var m := DwarfModel.new()
+	tree.root.add_child(m)
+	m.set_held("crossbow_copper")
+	var rig := m.dwarf_rig
+	var sk := rig.skeleton
+	var hand := sk.find_bone("hand_r")
+	var furthest := 0.0
+	var nearest := -1.0
+	for f in 200:
+		if f == 42:
+			m.set_pose(false, true, false)
+		if f == 68:
+			m.react("shoot")
+		if f == 100:
+			m.set_pose(false, false, false)
+			m.react("reload", 1.25)
+		rig.set_motion(6.5 if f < 42 else 0.0, true, false)
+		await sk.skeleton_updated
+		var tool := sk.global_transform * sk.get_bone_global_pose(hand) * rig.right_hand.transform * rig.grip.transform
+		var support := tool.affine_inverse() * rig.fist.left_center
+		if f in [22, 36, 61, 94]:
+			check(absf(support.x) < 0.06, "supporting hand stays on the stock")
+			check(tool.origin.distance_to(rig.fist.fist_center) < 0.03, "right hand stays on the grip")
+		if f == 61:
+			check(tool.basis.z.dot(Vector3.BACK) > 0.98, "aim faces forward")
+		if f > 105 and rig.tree.get("parameters/upper/active"):
+			furthest = minf(furthest, support.z)
+			nearest = maxf(nearest, support.z)
+	check(nearest - furthest > 0.11, "the support hand travels and returns during reload")
+	m.queue_free()
+
+
+func test_swing_tangent_handles_vertical_and_forward_poses() -> void:
+	for axis: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.FORWARD, Vector3.BACK, Vector3(0.0001, 1, 0).normalized()]:
+		for fallback: Vector3 in [axis, Vector3.ZERO, -axis]:
+			var edge := DwarfFist._swing_tangent(axis, -axis, fallback)
+			check(edge.is_normalized() and absf(edge.dot(axis)) < 0.0001, "valid wrist axes at " + str(axis))
+
+
+func test_combo_contact_and_arc() -> void:
+	for move in ["UalHit1", "UalHit2", "UalHit3", "UalHeavyHit", "UalMace1", "UalMace2", "UalMace3", "UalMace4"]:
+		var hit := DwarfOneSwing.HIT_AT
+		var original := DwarfOneSwing.swing(move, hit)
+		var revised := DwarfOneSwing.swing(move, hit, true)
+		check((original.handle as Vector3).angle_to(revised.handle) < 0.01, "%s preserves the contact pose" % move)
+		var last: Vector3 = DwarfOneSwing.swing(move, 0, true).handle
+		for i in range(1, 61):
+			var axis: Vector3 = DwarfOneSwing.swing(move, i / 60.0, true).handle
+			check(last.angle_to(axis) < deg_to_rad(40), "%s follows a continuous arc" % move)
+			last = axis
+
+
+func test_sword_run_to_walk_turns_smoothly() -> void:
+	var model := DwarfModel.new()
+	tree.root.add_child(model)
+	model.set_held("sword_copper")
+	var rig := model.dwarf_rig
+	var previous := Vector3.ZERO
+	var largest := 0.0
+	for frame in 95:
+		rig.set_motion(lerpf(5.2, 1.6, smoothstep(1.3, 2.3, frame / 30.0)), true, false)
+		await rig.skeleton.skeleton_updated
+		var axis: Vector3 = _handle_line(rig)[1]
+		if frame > 39:
+			largest = maxf(largest, rad_to_deg(previous.angle_to(axis)))
+		previous = axis
+	check(largest < 30.0, "No blade flip when slowing to a walk (largest turn %.1f degrees)" % largest)
+	model.queue_free()

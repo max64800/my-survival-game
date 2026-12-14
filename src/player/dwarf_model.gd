@@ -19,6 +19,7 @@ var tunic := TUNIC
 ## "quaternius" (an older CC0 test model from assets/art_candidates). Command line: -- art=shapes
 static var art := "dwarf"
 var dwarf_rig: DwarfRig
+var player_motion := true  # Shared enemy rigs keep their own timing and carry poses.
 var face := ""  ## (F737) which head this dwarf wears (DwarfFace); "" = the rig's own default (a test's face=)
 const RIG_PATH := "res://assets/art_candidates/quaternius_adventurer.glb"
 var rig: Node3D
@@ -429,11 +430,14 @@ func _process(delta: float) -> void:
 ## The real dwarf (see DwarfRig). Tools go in its right hand, the lantern in its left.
 func _build_dwarf_rig() -> void:
 	dwarf_rig = DwarfRig.new()
+	dwarf_rig.player_motion = player_motion
 	dwarf_rig.name = "Rig"
 	if face != "":
 		dwarf_rig.face = face
 	add_child(dwarf_rig)
 	dwarf_rig.build(tunic)
+	if player_motion and is_instance_valid(dwarf_rig._body_head):
+		dwarf_rig.outfit = preload("res://src/player/dwarf_outfit.gd").new(dwarf_rig)
 	_hand = dwarf_rig.grip  # (the rig turns it in the fist per tool and animation: DwarfRig.GRIPS)
 	left_hand = dwarf_rig.left_hand
 	hip = dwarf_rig.hip

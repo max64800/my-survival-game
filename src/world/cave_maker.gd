@@ -182,6 +182,8 @@ const SOLID_FILL := -6.0  ## SDF value used for blocks that are all rock
 
 var seed: int
 var made_layout := LAYOUT_DEFAULT  ## the layout this cave was made with (fixed when it's made)
+var _zone1_only := false
+var _zone1_half := 0.0
 ## Layout 2: which way the rock layers tilt (meters up per meter along x and z). Flat ceilings and
 ## the stacked ledges on walls follow it, like real bedding planes.
 var _dip := Vector2.ZERO
@@ -214,6 +216,10 @@ var _room_min := PackedVector3Array()
 var _room_max := PackedVector3Array()
 var _seg_a := PackedVector3Array()
 var _seg_b := PackedVector3Array()
+# Fixed until the next shape bake. Keep the scalar divisor at GDScript precision.
+var _seg_delta := PackedVector3Array()
+var _seg_len2 := PackedFloat64Array()
+var _seg_flat_len2 := PackedFloat64Array()
 var _seg_r := PackedFloat32Array()
 var _seg_min := PackedVector3Array()
 var _seg_max := PackedVector3Array()
@@ -265,6 +271,8 @@ const ROCKY_AMP := 2.8  ## how far sharp rock juts out or cuts in (meters)
 func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void:
 	seed = p_seed
 	made_layout = layout
+	_zone1_only = not has_zone2(made_layout)
+	_zone1_half = BIOMES[0].half
 	variant = _probe_variant
 	var remembered := false
 	if _probe_variant == 0 and made_layout >= ALL_DUNGEONS and made_layout < DUNGEON_ONLY:
@@ -428,21 +436,27 @@ func _tick(what: String) -> void:
 
 
 var secrets: Array[Dictionary] = []  ## layout 25 (F108): the cracked walls and their hidden caves (SecretCaves.plan)
+var _secret_grid := {}
 
 
 func _plan_secrets() -> void:
 	secrets = SecretCaves.plan(self)
+	_secret_grid.clear()
 	if secrets.is_empty():
 		return
 	for sc in secrets:
+		_index_bounds(_secret_grid, sc, sc.lo, sc.hi)
 		segments.append({a = sc.ta, b = sc.tb, r = SecretCaves.TUN_R, k = TUBE, h = 0.0, secret = true})
 		segments.append({a = sc.room_a, b = sc.room_b, r = SecretCaves.ROOM_R, k = TUBE, h = 0.0, secret = true})
 	_bake_shapes()
 
 
 ## The shape of the cracked walls' plugs and ways at p (`s` = the cave's own shape).
-func _with_secrets(p: Vector3, s: float) -> float:
-	for sc in secrets:
+func _with_secrets(p: Vector3, s: float, cell: Vector3i) -> float:
+	var nearby = _secret_grid.get(cell)
+	if nearby == null:
+		return s
+	for sc: Dictionary in nearby:
 		var lo: Vector3 = sc.lo
 		var hi: Vector3 = sc.hi
 		if p.x >= lo.x and p.y >= lo.y and p.z >= lo.z and p.x <= hi.x and p.y <= hi.y and p.z <= hi.z:
@@ -529,6 +543,25 @@ var cliff_galleries_spot := {}  ## where the Cliff Galleries go (F913; the same)
 var pillar_spiral_spot := {}  ## where the Pillar Spiral goes (F942; the same)
 var reserved: Array[Dictionary] = []  ## {pos, r, h}: a circle of ground (r wide), from pos.y up to pos.y + h
 var dungeons: Array[Dictionary] = []  ## layout 14: the dungeons dug into the rock (DungeonMap.place)
+var _dungeon_grid := {}  ## terrain grid cell -> dungeons whose bounds touch it
+
+
+func _add_dungeon(d: Dictionary) -> void:
+	dungeons.append(d)
+	_index_bounds(_dungeon_grid, d, d.wlo, d.whi)
+
+
+## Store candidates in carving order, including both faces at exact cell boundaries.
+func _index_bounds(index: Dictionary, item: Dictionary, lo: Vector3, hi: Vector3) -> void:
+	var first := Vector3i((lo / GRID).floor())
+	var last := Vector3i((hi / GRID).floor())
+	for x in range(first.x, last.x + 1):
+		for y in range(first.y, last.y + 1):
+			for z in range(first.z, last.z + 1):
+				var key := Vector3i(x, y, z)
+				if not index.has(key):
+					index[key] = []
+				index[key].append(item)
 
 
 ## Layout 14 (owner, Nov 19): the dungeons. Each picks its spot from the cave alone (same world number = same spot on
@@ -540,7 +573,7 @@ func _plan_dungeons() -> void:
 		var d := DungeonMap.find_spot(self, map)
 		if d.is_empty():
 			continue
-		dungeons.append(d)
+		_add_dungeon(d)
 		# The cave floor in front of its door is kept clear too (no rocks, plants or crystals in the doorway).
 		var door := DungeonMap.to_world(d, Vector3(map.mouth.x, 0.0, map.mouth.y + float(d.entry_out) + 1.0))
 		reserve(door, door_clear(map), 5.0)
@@ -561,7 +594,7 @@ func _make_dungeon_only(map_i := 0) -> void:
 	# 4 m into the cave.
 	var mouth := Vector3(0.0, roundf(fl.y), -18.0)
 	var d := DungeonMap.place(map, mouth, 0, -4.0 - mouth.z)
-	dungeons.append(d)
+	_add_dungeon(d)
 	reserve(DungeonMap.to_world(d, Vector3(map.mouth.x, 0.0, map.mouth.y + float(d.entry_out) + 1.0)), door_clear(map), 5.0)
 	_corner_cache.clear()
 
@@ -592,9 +625,12 @@ func _make_ruin_only(e: Dictionary) -> void:
 
 
 ## The most-open dungeon number at p (positive = in a dungeon room), or a big negative number.
-func _dungeon_sdf(p: Vector3) -> float:
+func _dungeon_sdf(p: Vector3, cell: Vector3i) -> float:
+	var candidates = _dungeon_grid.get(cell)
+	if candidates == null:
+		return -1e9
 	var best := -1e9
-	for d in dungeons:
+	for d: Dictionary in candidates:
 		best = maxf(best, DungeonMap.sdf(d, p))
 	return best
 
@@ -3256,8 +3292,8 @@ func _sdf_with_v2(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Ar
 		if _seg_k[i] == TUBE:
 			# (the round tube written out here: it's the most common piece and this runs for every voxel)
 			var a := _seg_a[i]
-			var ab := _seg_b[i] - a
-			var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+			var ab := _seg_delta[i]
+			var t := clampf((p - a).dot(ab) / _seg_len2[i], 0.0, 1.0)
 			var cp := a + ab * t
 			var r := _seg_r[i]
 			var td := maxf(p.distance_to(cp) - r, (cp.y - r * 0.6) - p.y)
@@ -3316,15 +3352,20 @@ func _floor_wear(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Arr
 	for i in room_ids:
 		var c := _room_c[i]
 		var r := _room_r[i]
+		var h := p.y - (c.y - r.y * 0.55)
+		if h > FLOOR_TOP + 1.5 or h < -FLOOR_DEEP - 1.5:
+			continue
 		var q := Vector2((p.x - c.x) / r.x, (p.z - c.z) / r.z).length()
-		w = maxf(w, _wear_at(p.y - (c.y - r.y * 0.55), q, 0.8, 1.0))
+		w = maxf(w, _wear_at(h, q, 0.8, 1.0))
+		if w >= 1.0:
+			return w
 	for i in seg_ids:
 		var k := _seg_k[i]
 		if k == SHAFT or k == MINE:
 			continue  # (already flat)
 		var a := _seg_a[i]
-		var ab := _seg_b[i] - a
-		var t := clampf(((p.x - a.x) * ab.x + (p.z - a.z) * ab.z) / maxf(ab.x * ab.x + ab.z * ab.z, 0.0001), 0.0, 1.0)
+		var ab := _seg_delta[i]
+		var t := clampf(((p.x - a.x) * ab.x + (p.z - a.z) * ab.z) / _seg_flat_len2[i], 0.0, 1.0)
 		var lat := Vector2(p.x - (a.x + ab.x * t), p.z - (a.z + ab.z * t)).length()
 		var r := _seg_r[i]
 		var half := r
@@ -3410,8 +3451,8 @@ func _seg_shape(p: Vector3, i: int) -> Vector2:
 	if k == SHAFT:
 		return Vector2(_shaft_dist(p, i), KIND_BUMPS[SHAFT])
 	var a := _seg_a[i]
-	var ab := _seg_b[i] - a
-	var t := clampf(((p.x - a.x) * ab.x + (p.z - a.z) * ab.z) / maxf(ab.x * ab.x + ab.z * ab.z, 0.0001), 0.0, 1.0)
+	var ab := _seg_delta[i]
+	var t := clampf(((p.x - a.x) * ab.x + (p.z - a.z) * ab.z) / _seg_flat_len2[i], 0.0, 1.0)
 	var lat := Vector2(p.x - (a.x + ab.x * t), p.z - (a.z + ab.z * t)).length()
 	var r := _seg_r[i]
 	var h := _seg_h[i]
@@ -3446,7 +3487,7 @@ func _seg_shape(p: Vector3, i: int) -> Vector2:
 
 func _bake_shapes() -> void:
 	_corner_cache.clear()  # the shapes change: remembered block corners are out of date
-	for arr in [_room_c, _room_r, _room_min, _room_max, _seg_a, _seg_b, _seg_r, _seg_min, _seg_max, _seg_k, _seg_h, _room_shape, _room_o, _room_f]:
+	for arr in [_room_c, _room_r, _room_min, _room_max, _seg_a, _seg_b, _seg_delta, _seg_len2, _seg_flat_len2, _seg_r, _seg_min, _seg_max, _seg_k, _seg_h, _room_shape, _room_o, _room_f]:
 		arr.clear()
 	var pad := Vector3.ONE * (WALL_NOISE_AMP + BLEND + 1.0)
 	for room in rooms:
@@ -3470,6 +3511,10 @@ func _bake_shapes() -> void:
 		var h := float(s.get("h", 0.0))
 		_seg_a.append(s.a)
 		_seg_b.append(s.b)
+		var delta: Vector3 = s.b - s.a
+		_seg_delta.append(delta)
+		_seg_len2.append(maxf(delta.length_squared(), 0.0001))
+		_seg_flat_len2.append(maxf(delta.x * delta.x + delta.z * delta.z, 0.0001))
 		_seg_r.append(s.r)
 		_seg_k.append(k)
 		_seg_h.append(h)
@@ -3530,14 +3575,45 @@ func _find_spawn() -> Vector3:
 
 
 ## Walks down from (x, y_start, z) until it hits rock. Returns the point just above the rock.
-func find_floor(x: float, z: float, y_start: float) -> Vector3:
+## A placement that rejects deep drops can stop at the first rejected sample.
+func find_floor(x: float, z: float, y_start: float, reject_below := -INF) -> Vector3:
 	var y := y_start
-	while y > Y_MIN and sdf_at(Vector3(x, y, z)) > 0.0:
+	while y > Y_MIN and y >= reject_below and sdf_at(Vector3(x, y, z)) > 0.0:
 		y -= 0.25
 	return Vector3(x, y, z)
 
 
 # ---------------------------------------------------------------- special places (POIs)
+
+## One ruin in one candidate room. Its four rotations share exact floor probes.
+## Discard before another pick can move columns or change the rock.
+class RuinFloors:
+	var _maker: CaveMaker
+	var _centers := {}
+	var _edges := {}
+
+	func _init(maker: CaveMaker) -> void:
+		_maker = maker
+
+	func center(p: Vector3) -> Vector3:
+		if not _centers.has(p):
+			_centers[p] = _maker.find_floor(p.x, p.z, p.y)
+		return _centers[p]
+
+	func edge(w: Vector3, base: float) -> Vector3:
+		var key := Vector3(w.x, base, w.z)
+		if _edges.has(key):
+			return _edges[key]
+		# Keep the original 75 cm search and 25 cm backtrack, including the drop cutoff.
+		var q := Vector3(w.x, base + 4.0, w.z)
+		while q.y > base - 3.25 and _maker.sdf_at(q) > 0.0:
+			q.y -= 0.75
+		if q.y > base - 3.25:
+			while q.y < base + 4.0 and _maker.sdf_at(q + Vector3(0, 0.25, 0)) <= 0.0:
+				q.y += 0.25
+		_edges[key] = q
+		return q
+
 
 ## Plans one biome's special places. r0..r1 = its rooms, s0..s1 = its tunnels, `spawn` = where
 ## players arrive (the start, or the gate), cx = the biome's center x.
@@ -3777,8 +3853,8 @@ func in_mineshaft(p: Vector3, margin := 0.0) -> bool:
 				return true
 			continue
 		var a := _seg_a[i]
-		var ab := _seg_b[i] - a
-		var t := clampf(((p.x - a.x) * ab.x + (p.z - a.z) * ab.z) / maxf(ab.x * ab.x + ab.z * ab.z, 0.0001), 0.0, 1.0)
+		var ab := _seg_delta[i]
+		var t := clampf(((p.x - a.x) * ab.x + (p.z - a.z) * ab.z) / _seg_flat_len2[i], 0.0, 1.0)
 		var lat := Vector2(p.x - (a.x + ab.x * t), p.z - (a.z + ab.z * t)).length()
 		var v := p.y - (a.y + ab.y * t - _seg_r[i] * 0.6)
 		if lat > MINE_HALF + margin or v < -1.0 - margin or v > MINE_CEIL + 1.0 + margin:
@@ -3795,8 +3871,8 @@ func in_mineshaft(p: Vector3, margin := 0.0) -> bool:
 ## Height of the mineshaft floor under p, or NAN when p is not over one (MineshaftField).
 func mine_floor(p: Vector3, i: int) -> float:
 	var a := _seg_a[i]
-	var ab := _seg_b[i] - a
-	var t := clampf(((p.x - a.x) * ab.x + (p.z - a.z) * ab.z) / maxf(ab.x * ab.x + ab.z * ab.z, 0.0001), 0.0, 1.0)
+	var ab := _seg_delta[i]
+	var t := clampf(((p.x - a.x) * ab.x + (p.z - a.z) * ab.z) / _seg_flat_len2[i], 0.0, 1.0)
 	return a.y + ab.y * t - _seg_r[i] * 0.6
 
 
@@ -4282,15 +4358,16 @@ func sdf_at(p: Vector3) -> float:
 
 ## The smooth shape before it's cut into blocks (positive = air).
 func _smooth_at(p: Vector3) -> float:
-	var cell = _grid.get(Vector3i((p / GRID).floor()))
+	var key := Vector3i((p / GRID).floor())
+	var cell = _grid.get(key)
 	if cell == null:
-		var s := minf(SOLID_FILL, _region_dist(p))  # no cave within 6 m: solid rock (like generate_block)
+		var s := SOLID_FILL  # no cave within 6 m: solid rock (like generate_block)
 		if _near_start(p):
-			s = minf(maxf(s, -_start_dist(p)), _region_dist(p))
+			s = maxf(s, -_start_dist(p))
 		if not dungeons.is_empty():
-			s = minf(maxf(s, _dungeon_sdf(p)), _region_dist(p))
-		return s
-	return _sdf_with(p, cell[0], cell[1])
+			s = maxf(s, _dungeon_sdf(p, key))
+		return minf(s, _region_dist(p))
+	return _sdf_with(p, cell[0], cell[1], key)
 
 
 ## What rock is at p (only meaningful inside rock).
@@ -4336,13 +4413,17 @@ func _wall_rock(p: Vector3) -> int:
 	return Mat.BORDER
 
 
-func _sdf_with(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Array) -> float:
+func _sdf_with(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Array, cell: Vector3i) -> float:
 	if made_layout >= 2:
 		var s2 := _sdf_with_v2(p, room_ids, seg_ids)
 		if not secrets.is_empty():
-			s2 = minf(_with_secrets(p, s2), _region_dist(p))
+			# The base cave is already clipped. Only newly opened air can cross the border.
+			var carved := _with_secrets(p, s2, cell)
+			s2 = minf(carved, _region_dist(p)) if carved > s2 else carved
 		if not dungeons.is_empty():
-			s2 = minf(maxf(s2, _dungeon_sdf(p)), _region_dist(p))
+			var dungeon := _dungeon_sdf(p, cell)
+			if dungeon > s2:
+				s2 = minf(dungeon, _region_dist(p))
 		return s2
 	var d := 1e9
 	for i in room_ids:
@@ -4460,8 +4541,8 @@ func _room_dist(p: Vector3, i: int) -> float:
 
 func _seg_dist(p: Vector3, i: int) -> float:
 	var a := _seg_a[i]
-	var ab := _seg_b[i] - a
-	var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+	var ab := _seg_delta[i]
+	var t := clampf((p - a).dot(ab) / _seg_len2[i], 0.0, 1.0)
 	var cp := a + ab * t
 	var r := _seg_r[i]
 	var d := p.distance_to(cp) - r
@@ -4471,6 +4552,9 @@ func _seg_dist(p: Vector3, i: int) -> float:
 ## How far inside the open part of the world p is: inside a biome box or a gate stub.
 ## Negative = in border or edge rock.
 func _region_dist(p: Vector3) -> float:
+	# Zone 1 has a single box centered at x = 0. Avoid scanning layout tables per sample.
+	if _zone1_only and _gate_min.is_empty():
+		return maxf(-1e9, minf(_zone1_half - maxf(absf(p.x), absf(p.z)), minf(p.y - Y_MIN, Y_MAX - p.y)))
 	var d := -1e9
 	for b in BIOMES:
 		if b.id == "fungal" and not has_zone2(made_layout):
@@ -4629,7 +4713,8 @@ func generate_block(buf: VoxelBuffer, origin: Vector3i) -> void:
 		# Shapes are listed nearby, but if the middle of the block is far inside rock, so is all of it:
 		# half the block's diagonal (13.9 m) + the most the wall noise and rock detail move a wall (~5 m)
 		# + the soft blend (3 m).
-		all_rock = _sdf_with(bmin + Vector3(size) * 0.5, room_ids, seg_ids) < -22.0
+		var center := bmin + Vector3(size) * 0.5
+		all_rock = _sdf_with(center, room_ids, seg_ids, Vector3i((center / GRID).floor())) < -22.0
 	if all_rock and one_biome and not near_start:
 		# Solid rock block: fast path.
 		buf.fill_f(SOLID_FILL, SDF)
@@ -4658,7 +4743,7 @@ func generate_block(buf: VoxelBuffer, origin: Vector3i) -> void:
 			for x in sx:
 				for y in sy + 2:
 					var p := Vector3(origin.x + x, origin.y + y, origin.z + z)
-					grid[gi] = _sdf_with(p, room_ids, seg_ids)
+					grid[gi] = _sdf_with(p, room_ids, seg_ids, Vector3i((p / GRID).floor()))
 					gi += 1
 	var col := sy + 2
 	gi = 0
@@ -4734,7 +4819,8 @@ func _coarse_sdf(grid: PackedFloat32Array, origin: Vector3i, size: Vector3i, roo
 	for k in nz:
 		for i in nx:
 			for j in ny:
-				net[(k * nx + i) * ny + j] = _sdf_with(o + Vector3(i * COARSE, j * COARSE, k * COARSE), room_ids, seg_ids)
+				var p := o + Vector3(i * COARSE, j * COARSE, k * COARSE)
+				net[(k * nx + i) * ny + j] = _sdf_with(p, room_ids, seg_ids, Vector3i((p / GRID).floor()))
 	var inv := 1.0 / float(COARSE)
 	for k in nz - 1:
 		for i in nx - 1:
@@ -4771,7 +4857,8 @@ func _coarse_sdf(grid: PackedFloat32Array, origin: Vector3i, size: Vector3i, roo
 								var b := lerpf(lerpf(c010, c110, fx), lerpf(c011, c111, fx), fz)
 								grid[base + y] = lerpf(a, b, fy)
 							else:
-								grid[base + y] = _sdf_with(o + Vector3(x, y, z), room_ids, seg_ids)
+								var p := o + Vector3(x, y, z)
+								grid[base + y] = _sdf_with(p, room_ids, seg_ids, Vector3i((p / GRID).floor()))
 
 
 func _block_inside_a_biome(bmin: Vector3, bmax: Vector3) -> bool:

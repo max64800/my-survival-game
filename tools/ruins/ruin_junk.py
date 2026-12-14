@@ -146,6 +146,7 @@ RUINS = {
 	},
 	"pillar_spiral_ruin": {
 		"seed": 942,
+		"camp_hint": (-12.12, 24.996, 19.2),  # keep the original camp in the narrow dug yard if still clear
 		"yard": False,
 		"props": True,
 		"out_reach": 30.0,
@@ -710,12 +711,18 @@ def make(name):
 
 	def try_camp():
 		"""The ruin camp: a campfire on bare ground outside, its bedroll and cook pot round it, all clear of the ruin."""
-		for _ in range(3000):
+		for attempt in range(3000):
 			ang, dist = rng.uniform(0, 2 * math.pi), rng.uniform(2.0, opt["camp_reach"])
 			fx, fz = math.cos(ang) * dist, math.sin(ang) * dist
+			hint = opt.get("camp_hint")
+			if hint and attempt == 0:
+				fx, fz = hint[:2]
+			elif hint:
+				x0, x1, z0, z1 = opt["out_box"][0]
+				fx, fz = rng.uniform(x0, x1), rng.uniform(z0, z1)
 			if in_yard(fx, fz):
 				continue
-			turn0 = rng.uniform(0, 360)
+			turn0 = hint[2] if hint and attempt == 0 else rng.uniform(0, 360)
 			got, outs = [], []
 			for (entry, d, a) in CAMP:
 				phi = math.radians(turn0 + a)

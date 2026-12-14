@@ -59,7 +59,9 @@ static func pick(maker: CaveMaker, height: float) -> Dictionary:
 				var turn := posmod(roundi(atan2(to.x, to.z) / (PI / 2.0)), 4)
 				var basis := Basis(Vector3.UP, turn * PI / 2.0)
 				var mid := maker.find_floor(p.x, p.z, rc.y)
-				var ys := []
+				var low := INF
+				var high := -INF
+				var penalty := Vector2(gx, gz).length() * 0.3
 				var ok := true
 				for sx in 13:
 					for sz in 7:
@@ -67,17 +69,21 @@ static func pick(maker: CaveMaker, height: float) -> Dictionary:
 						if maker._in_column(p + o, 1.5):
 							ok = false  # a stone column would stand in it (the placement rule)
 							break
-						var q := maker.find_floor(p.x + o.x, p.z + o.z, mid.y + 4.0)
+						var q := maker.find_floor(p.x + o.x, p.z + o.z, mid.y + 4.0, mid.y - 3.0)
 						if q.y < mid.y - 3.0:
 							ok = false  # a drop or a chasm under it
 							break
-						ys.append(q.y)
+						low = minf(low, q.y)
+						high = maxf(high, q.y)
+						# More probes can only widen this range or add rock.
+						if (high - low) * 4.0 + penalty >= best_score:
+							ok = false
+							break
 					if not ok:
 						break
 				if not ok:
 					continue
-				ys.sort()
-				var base: float = ys[0] - 0.05
+				var base: float = low - 0.05
 				var rock := 0
 				for h in [2.0, 5.0, 8.0, height]:
 					for sx in 5:
@@ -85,7 +91,7 @@ static func pick(maker: CaveMaker, height: float) -> Dictionary:
 							var o: Vector3 = basis * Vector3(lerpf(-HALF_X, HALF_X, sx / 4.0) * 0.85, h, lerpf(-BACK, FRONT - 2.0, sz / 2.0) * 0.85)
 							if maker.sdf_at(Vector3(p.x, base, p.z) + o) < 0.0:
 								rock += 1
-				var score: float = (ys[-1] - ys[0]) * 4.0 + rock * 1.0 + Vector2(gx, gz).length() * 0.3
+				var score: float = (high - low) * 4.0 + rock * 1.0 + penalty
 				if score < best_score:
 					best_score = score
 					best = {room = best_room, pos = Vector3(p.x, base, p.z), turn = turn}

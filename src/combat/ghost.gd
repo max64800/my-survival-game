@@ -48,6 +48,7 @@ static func build_model(kind: String, color: Color, size: float) -> Node3D:
 	holder.set_meta("eye_mat", StandardMaterial3D.new())  # (its eyes glow in its own shader: the tell flash has nothing to light)
 	holder.scale = Vector3.ONE * size
 	var dm := DwarfModel.new()
+	dm.player_motion = false
 	dm.name = "Ghost"
 	dm.position.y = HOVER
 	holder.add_child(dm)

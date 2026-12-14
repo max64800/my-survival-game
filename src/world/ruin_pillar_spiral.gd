@@ -275,6 +275,7 @@ static func pick(maker: CaveMaker, past_columns := false) -> Dictionary:
 	var pts := ground()
 	for best_room in rooms_to_try(maker).slice(0, TRIES):
 		var rc: Vector3 = maker.rooms[best_room].center
+		var floors := CaveMaker.RuinFloors.new(maker)
 		var fungal := FUNGAL_COST if maker.rooms[best_room].get("biome", "mossy") != "mossy" else 0.0
 		if fungal > 0.0 and not best.is_empty() and best_score[0] < FUNGAL_COST:
 			break  # (a Mossy spot fits: no need to look at the Fungal ones)
@@ -289,7 +290,7 @@ static func pick(maker: CaveMaker, past_columns := false) -> Dictionary:
 				var facing := posmod(roundi(atan2(to.x, to.z) / (PI / 2.0)), 4)
 				for t in 4:
 					var pen: float = [0, 5, 10, 5][posmod(t - facing, 4)] + Vector2(gx, gz).length() * 0.3 + fungal
-					var sc := _score(maker, p, t, pen, cols, pts, rc, past_columns, best_score[0])
+					var sc := _score(maker, p, t, pen, cols, pts, rc, floors, past_columns, best_score[0])
 					if sc < best_score[0]:
 						best_score[0] = sc
 						best = {room = best_room, pos = Vector3(p.x, _last_base, p.z), turn = t, ceil = _last_ceil}
@@ -302,14 +303,16 @@ static var _last_ceil := 25.0
 
 ## How bad a spot is (lower = better; INF = no good, or no better than `beat`).
 static func _score(maker: CaveMaker, p: Vector3, turn: int, pen: float, cols: Array, pts: Array, rc: Vector3,
-		past_columns: bool, beat: float) -> float:
+		floors: CaveMaker.RuinFloors, past_columns: bool, beat: float) -> float:
+	if pen >= beat:  # even a perfectly flat, clear site cannot win
+		return INF
 	var basis := Basis(Vector3.UP, turn * PI / 2.0)
 	var inv := basis.inverse()
 	if not past_columns:
 		for o in cols:
 			if _column_in(o, p, inv):
 				return INF  # a stone column would stand in it (the placement rule)
-	var mid := maker.find_floor(p.x, p.z, rc.y)
+	var mid := floors.center(Vector3(p.x, rc.y, p.z))
 	var ys := []
 	var lo := INF
 	var hi := -INF
@@ -320,12 +323,7 @@ static func _score(maker: CaveMaker, p: Vector3, turn: int, pen: float, cols: Ar
 			return INF  # another ruin's (or a dungeon's) ground
 		if absf(rise_at(g.x, g.y)) > 0.3:
 			continue  # (the shelf, the lump, the crack, the yard: grown or dug anyway)
-		var q := Vector3(w.x, mid.y + 4.0, w.z)
-		while q.y > mid.y - 3.25 and maker.sdf_at(q) > 0.0:
-			q.y -= 0.75
-		if q.y > mid.y - 3.25:
-			while maker.sdf_at(q + Vector3(0, 0.25, 0)) <= 0.0 and q.y < mid.y + 4.0:
-				q.y += 0.25
+		var q := floors.edge(w, mid.y)
 		if q.y < mid.y - 3.0:
 			return INF  # a drop or a chasm under it
 		ys.append(q.y)

@@ -9,9 +9,10 @@ var _main: Node
 
 func _ready() -> void:
 	_main = get_parent()
-	var spots := Array(OS.get_cmdline_user_args()).any(func(a): return str(a).begins_with("spots="))
-	if OS.get_cmdline_user_args().has("hitch") or OS.get_cmdline_user_args().has("rooms") or spots or Array(OS.get_cmdline_user_args()).any(func(a): return str(a).begins_with("approach")):
-		if OS.get_cmdline_user_args().has("monsters") or OS.get_cmdline_user_args().has("rooms"):
+	var args := OS.get_cmdline_user_args()
+	var spots := Array(args).any(func(a): return str(a).begins_with("spots="))
+	if args.has("hitch") or args.has("rooms") or spots or Array(args).any(func(a): return str(a).begins_with("approach")):
+		if not args.has("nomonsters") and (args.has("monsters") or args.has("rooms")):
 			_main._monsters = true
 		_hitch_start()
 	_run.call_deferred()
@@ -68,8 +69,55 @@ func _line(name: String, r: Dictionary, base: Dictionary = {}) -> void:
 		name, r.fps, r.ms, r.median, r.low1, r.worst, r.gpu, r.proc, r.phys, r.draws, gain])
 
 
+func _menu_bench() -> void:
+	await get_tree().process_frame
+	var menu: Node = _main._menu
+	var buttons := {}
+	for button: Button in menu.find_children("*", "Button", true, false):
+		buttons[button.text] = button
+	for label in ["New World", "Create and Play"]:
+		if not buttons.has(label) or not buttons[label].is_visible_in_tree() or buttons[label].disabled:
+			push_error("Menu benchmark could not press " + label)
+			return
+		if label == "New World":
+			if not menu._new_box.visible:
+				buttons[label].pressed.emit()
+				await get_tree().process_frame
+			menu._seed_edit.text = str(_main.seed)
+			continue
+		var started := Time.get_ticks_msec()
+		buttons[label].pressed.emit()
+		while not _main.is_ready_to_play() and Time.get_ticks_msec() - started < 900000:
+			await get_tree().process_frame
+		if not _main.is_ready_to_play():
+			push_error("Menu benchmark timed out")
+			return
+		var player: Dwarf = _main.dwarf
+		var origin := player.global_position
+		var enabled := Time.get_ticks_msec()
+		# Use the same simulated focus and steering as startcheck. The robot
+		# window never captures the owner's keyboard or mouse.
+		Controls.set_captured(true)
+		_main.hud.set_paused(false)
+		player.bot_move = Vector2.UP
+		for frame in 120:
+			await get_tree().physics_frame
+			var offset := player.global_position - origin
+			if Vector2(offset.x, offset.z).length() > 0.01:
+				print("MENU BENCH seed ", _main.seed, " ", GraphicsSettings.preset, " ", get_window().size,
+					" controls ms ", enabled - started, " first movement ms ", Time.get_ticks_msec() - started)
+				player.bot_move = Vector2.ZERO
+				return
+		player.bot_move = Vector2.ZERO
+		push_error("Player did not move after loading")
+
+
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	if args.has("menubench") and ClaudeTest.active():
+		await _menu_bench()
+		get_tree().quit()
+		return
 	var nofog := args.has("nofog")
 	while not _main.is_ready_to_play():
 		if nofog:  # from the very start, so the fog's drawing never warms up
@@ -102,10 +150,25 @@ func _run() -> void:
 		get_tree().quit()
 		return
 	if args.has("zone"):  # F1320
+		# Optional comparison for the same route, without writing settings.cfg.
+		for arg in args:
+			if arg.begins_with("perfpreset="):
+				var preset := arg.trim_prefix("perfpreset=")
+				if preset in GraphicsSettings.PRESETS:
+					GraphicsSettings.preset = preset
+					GraphicsSettings.v = GraphicsSettings.VALUES[preset].duplicate()
+					GraphicsSettings.apply()
+		print("ZONE DISPLAY ", get_window().size, " preset ", GraphicsSettings.preset, " scale ", get_viewport().scaling_3d_scale)
 		await _zone_tour()
 		get_tree().quit()
 		return
 	if args.has("rooms"):  # F1102
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		Engine.max_fps = 0
+		if args.has("why"):
+			_split_min = 20.0
+			_split_process()
+		print("ROOM DISPLAY ", get_window().size, " preset ", GraphicsSettings.preset, " scale ", get_viewport().scaling_3d_scale)
 		await _room_tour()
 		get_tree().quit()
 		return
@@ -151,6 +214,28 @@ func _run() -> void:
 	print("\n===== SPEED CHECK at %s (no frame cap) =====" % place)
 	var base := await _measure(4.0)
 	_line("everything on", base)
+	if args.has("v3gear"):
+		# Use the isolated robot's inventory so the normal look sync keeps the set on.
+		var inventory: Inventory = _main.authority.get_player(_main.authority.local_peer_id()).inventory
+		print("V3 DISPLAY ", get_window().size, " preset ", GraphicsSettings.preset, " scale ", get_viewport().scaling_3d_scale)
+		for tier in ["leather", "copper", "bronze", "cloth"]:
+			for slot in ["head", "chest", "legs", "feet"]:
+				inventory.slots[Inventory.equip_index(slot)] = {}
+			if tier != "cloth":
+				var parts := ["cap", "tunic", "trousers", "boots"] if tier == "leather" else ["helm", "mail", "greaves", "boots"]
+				for part in parts:
+					inventory.add(part + "_" + tier, 1)
+			var t := Time.get_ticks_usec()
+			dwarf.model.set_wear(dwarf._worn_items())
+			var swap_ms := (Time.get_ticks_usec() - t) * 0.001
+			var result := await _measure(4.0)
+			var outfit = dwarf.model.dwarf_rig.outfit
+			if outfit == null or not outfit.cape.is_visible_in_tree() or outfit.chest != ("" if tier == "cloth" else tier):
+				push_error("V3 gear did not stay equipped: %s" % tier)
+				continue
+			_line("V3 %s (swap %.1f ms)" % [tier, swap_ms], result, base)
+		get_tree().quit()
+		return
 	if args.has("presets"):  # F308 (Dec 7): every graphics preset at 1080p, for the Steam system requirements
 		await _preset_sweep()
 		get_tree().quit()
@@ -669,10 +754,12 @@ func _hitch_start() -> void:
 
 
 func _hitch_loop() -> void:
+	var previous_pipes := LookWarmup.pipes()
 	while true:
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
 		var frame := (now - _ph_last_proc) / 1000.0
+		var new_pipes := LookWarmup.pipes()
 		_ph_last_proc = now
 		var engine_after := (now - _ph_end) / 1000.0 if _ph_end > 0 else 0.0  # physics engine step after the scripts
 		for path: String in Look._loading.keys():  # (F417: which background model reads finished)
@@ -680,6 +767,8 @@ func _hitch_loop() -> void:
 				_read_seen[path] = true
 				_read_done.append(path.get_file().get_basename())
 		if frame > 100.0:
+			print("  HITCH pipelines mesh/surface/draw/special ", new_pipes - previous_pipes,
+				" recent nodes ", _tw_recent if _new_nodes > 0 else [])
 			print("  HITCH %6.1f s  frame %6.0f ms · process scripts (last frame) %6.1f ms · physics scripts %6.1f ms · engine after scripts %6.1f ms · new: %d nodes, %d bodies, %d shapes, %d mesh faces · doing %s" % [
 				(Time.get_ticks_msec() - _ph_t0) / 1000.0, frame, _pr_ms, _ph_scripts, engine_after,
 				_new_nodes, _new_bodies, _new_shapes, _new_faces, FreezeWatch.doing])
@@ -700,10 +789,11 @@ func _hitch_loop() -> void:
 				var vt: Dictionary = VoxelEngine.get_stats().tasks
 				var ts: Dictionary = _main.world.terrain.get_statistics() if _main.world and _main.world.terrain else {}
 				print("        rock engine: tasks %s · terrain %s" % [vt, ts])
-			if _new_nodes > 20:  # F417: which part of the world the new things are in
+		if _new_nodes > 20 or (frame > 500.0 and _new_nodes > 0):  # F417: which part of the world made the new things
 				var w := _new_where.keys()
 				w.sort_custom(func(a, b): return _new_where[a] > _new_where[b])
 				print("        new things in: ", ", ".join(w.slice(0, 4).map(func(k): return "%s %d" % [k, _new_where[k]])))
+		previous_pipes = new_pipes
 		_new_where.clear()
 		_gone_where.clear()
 		Clutter.last_hide_ms = 0.0
@@ -730,6 +820,10 @@ func _split_process() -> void:
 		for g in c.get_children():
 			if g.get_child_count() > 0 or g.is_processing():
 				targets.append(g)
+				if g is Dwarf:
+					for child in g.get_children():
+						if child.is_processing() or child.get_child_count() > 0:
+							targets.append(child)
 	_split_t.resize(targets.size() + 1)
 	var i := 0
 	for n in targets:
@@ -1000,6 +1094,8 @@ func _zone_arrive(dwarf: Dwarf, to: Vector3) -> Vector2:
 			break
 	dwarf.set_physics_process(true)
 	return Vector2(built if built >= 0.0 else 20.0, worst)
+
+## Add roomfilter=tool_door,toolroom to repeat selected spaces instead of the entire dungeon.
 func _room_tour() -> void:
 	var dwarf: Dwarf = _main.dwarf
 	var dungeons: Array = _main.world.maker.dungeons
@@ -1008,19 +1104,43 @@ func _room_tour() -> void:
 		return
 	var d: Dictionary = dungeons[0]
 	await _wait(3.0)
-	print("\n===== ROOM TOUR %s (%d spaces) =====" % [d.id, d.map.spaces.size()])
+	var selected := PackedStringArray()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("roomfilter="):
+			selected = arg.trim_prefix("roomfilter=").split(",", false)
+	var spaces: Array = d.map.spaces.filter(func(s: Array) -> bool: return selected.is_empty() or String(s[0]) in selected)
+	print("\n===== ROOM TOUR %s (%d spaces) =====" % [d.id, spaces.size()])
 	var rounds := 2 if OS.get_cmdline_user_args().has("twice") else 1
+	var start_yaw := dwarf._yaw
 	for r in rounds:
-		for s in d.map.spaces:
+		for s in spaces:
+			var pipes_before := LookWarmup.pipes()
+			var frames := PackedFloat32Array()
+			var over_budget := 0
+			var worst_ms := 0.0
+			var last_frame := Time.get_ticks_usec()
 			var local := Vector3((float(s[1]) + float(s[3])) * 0.5, float(s[5]) + 1.0, (float(s[2]) + float(s[4])) * 0.5)
 			dwarf.global_position = DungeonMap.to_world(d, local)
 			dwarf.velocity = Vector3.ZERO
+			dwarf._yaw = start_yaw
 			FreezeWatch.doing = "room %s" % s[0]
 			print("  %6.1f s  -> room %s" % [(Time.get_ticks_msec() - _ph_t0) / 1000.0, s[0]])
 			var t0 := Time.get_ticks_msec()
 			while Time.get_ticks_msec() - t0 < 5000:
-				await get_tree().physics_frame
-				dwarf._yaw += 0.01
+				await get_tree().process_frame
+				var now := Time.get_ticks_usec()
+				var elapsed := now - last_frame
+				frames.append(elapsed * 0.001)
+				if elapsed * 60 > 1000000:
+					over_budget += 1
+				worst_ms = maxf(worst_ms, elapsed * 0.001)
+				last_frame = now
+				dwarf._yaw = start_yaw + (Time.get_ticks_msec() - t0) * 0.0006
+			print("ROOM RESULT %s pass %d worst %.1f ms, new looks %s" % [s[0], r + 1, worst_ms, LookWarmup.pipes() - pipes_before])
+			var stats := frame_stats(frames)
+			print("ROOM FPS %s pass %d average %.1f low1 %.1f median %.2f ms over-budget %d/%d" % [
+				s[0], r + 1, frames.size() * 1000.0 / (Time.get_ticks_msec() - t0),
+				stats.low1, stats.median, over_budget, frames.size()])
 	print("======================================")
 
 

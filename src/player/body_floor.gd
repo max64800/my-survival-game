@@ -14,6 +14,42 @@ const SOFT := ["hair", "braid", "beard", "cloth"]  ## bones whose skin may squas
 const STEP := 3  ## look at every 3rd corner of the skin (plenty for the outermost points, 3x quicker)
 static var _memo := {}  ## mesh id -> {bone index: PackedVector3Array}
 static var _dirs: Array[Vector3] = []
+var _task := -1
+var _prepared := {}
+
+
+## Snapshot the visible skin on the main thread at player spawn. Only numeric
+## data goes to the worker. Publication and cache access stay on the main thread.
+func prepare(rig: DwarfRig) -> void:
+	if rig == null or rig.skeleton == null or _task >= 0:
+		return
+	var jobs := {}
+	for child in rig.skeleton.get_children():
+		var mi := child as MeshInstance3D
+		if mi == null or not mi.visible or mi.mesh == null or mi.skin == null:
+			continue
+		var key := mi.mesh.get_instance_id()
+		if not _memo.has(key) and not jobs.has(key):
+			jobs[key] = _snapshot(mi, rig.skeleton)
+	if not jobs.is_empty():
+		_task = WorkerThreadPool.add_task(_calculate.bind(jobs), false, "Dwarf floor contacts")
+
+
+func _calculate(jobs: Dictionary) -> void:
+	for key in jobs:
+		_prepared[key] = _extremes(jobs[key])
+
+
+func finish(wait := false) -> bool:
+	if _task == -1:
+		return true
+	if not wait and not WorkerThreadPool.is_task_completed(_task):
+		return false
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	_memo.merge(_prepared)
+	_prepared.clear()
+	return true
 
 
 ## The lowest point of the dwarf's skin, as a height above the floor under his feet (the rig's own height left out).
@@ -40,6 +76,11 @@ static func _points(mi: MeshInstance3D, sk: Skeleton3D) -> Dictionary:
 	var key := mi.mesh.get_instance_id()
 	if _memo.has(key):
 		return _memo[key]
+	_memo[key] = _extremes(_snapshot(mi, sk))
+	return _memo[key]
+
+
+static func _snapshot(mi: MeshInstance3D, sk: Skeleton3D) -> Dictionary:
 	if _dirs.is_empty():
 		for x in [-1, 0, 1]:
 			for y in [-1, 0, 1]:
@@ -50,14 +91,24 @@ static func _points(mi: MeshInstance3D, sk: Skeleton3D) -> Dictionary:
 	var bind_bone := PackedInt32Array()
 	var bind_pose: Array[Transform3D] = []
 	for i in skin.get_bind_count():
-		bind_bone.append(sk.find_bone(skin.get_bind_name(i)) if skin.get_bind_bone(i) < 0 else skin.get_bind_bone(i))
+		var b := sk.find_bone(skin.get_bind_name(i)) if skin.get_bind_bone(i) < 0 else skin.get_bind_bone(i)
+		bind_bone.append(-1 if b < 0 or b >= sk.get_bone_count() or _soft(sk.get_bone_name(b)) else b)
 		bind_pose.append(skin.get_bind_pose(i))
-	var best := {}  # bone -> [scores, points], one per direction
+	var surfaces := []
 	for s in mi.mesh.get_surface_count():
 		var arr := mi.mesh.surface_get_arrays(s)
-		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		var bones = arr[Mesh.ARRAY_BONES]
-		var weights = arr[Mesh.ARRAY_WEIGHTS]
+		surfaces.append([arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_BONES], arr[Mesh.ARRAY_WEIGHTS]])
+	return {surfaces = surfaces, bones = bind_bone, poses = bind_pose}
+
+
+static func _extremes(job: Dictionary) -> Dictionary:
+	var bind_bone: PackedInt32Array = job.bones
+	var bind_pose: Array[Transform3D] = job.poses
+	var best := {}
+	for arr in job.surfaces:
+		var verts: PackedVector3Array = arr[0]
+		var bones = arr[1]
+		var weights = arr[2]
 		if verts.is_empty() or bones == null or weights == null or bones.size() < verts.size():
 			continue
 		var per: int = bones.size() / verts.size()
@@ -71,8 +122,6 @@ static func _points(mi: MeshInstance3D, sk: Skeleton3D) -> Dictionary:
 			if top >= bind_bone.size() or bind_bone[top] < 0:
 				continue
 			var bone := bind_bone[top]
-			if _soft(sk.get_bone_name(bone)):
-				continue
 			var p: Vector3 = bind_pose[top] * verts[v]  # (where this corner sits in its bone's own space)
 			if not best.has(bone):
 				var sc := []
@@ -96,7 +145,6 @@ static func _points(mi: MeshInstance3D, sk: Skeleton3D) -> Dictionary:
 			if not keep.has(p):
 				keep.append(p)
 		out[bone] = keep
-	_memo[key] = out
 	return out
 
 

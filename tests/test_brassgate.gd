@@ -235,7 +235,7 @@ func test_the_captain_guards_through_recovery() -> void:
 	check(not m.rig.shield_lowered(), "a new swing lifts the shield at once, the sweep too (F1387)")
 	check(m.rig._guard_swing, "and it stays up through the sweep (F1387)")
 	var sk := m.rig.shield.get_skeleton()
-	for sample in [["Running_A", 0.15], ["1H_Melee_Attack_Chop", 0.35], ["1H_Melee_Attack_Chop", 0.57], ["2H_Melee_Attack_Spin", 0.75], ["2H_Melee_Attack_Spin", 1.05]]:
+	for sample in [["Walking_D_Skeletons", 0.26], ["Running_A", 0.15], ["1H_Melee_Attack_Chop", 0.35], ["1H_Melee_Attack_Chop", 0.57], ["2H_Melee_Attack_Spin", 0.50], ["2H_Melee_Attack_Spin", 0.75], ["2H_Melee_Attack_Spin", 1.05]]:
 		m.rig.ap.play(sample[0])
 		m.rig.ap.seek(sample[1], true)
 		m.rig.shield.brace = float(sample[0] == "Running_A")
@@ -252,10 +252,45 @@ func test_the_captain_guards_through_recovery() -> void:
 			var center := plank * Vector3(0.814, 1.277, -0.065)
 			var grip := sk.get_bone_global_pose(sk.find_bone("handslot.r")).origin
 			check(absf(center.x) < 0.2 and center.z > grip.z, "shield covers the torso and leads the charge")
+		var hand := sk.get_bone_global_pose(sk.find_bone("hand.l")).origin
+		var head := sk.get_bone_global_pose(sk.find_bone("head")).origin
+		check(hand.y < head.y, "shield hand stays below the face at %s" % [sample])
+		var slot := sk.find_bone("handslot.r")
+		var axe := sk.get_bone_global_pose(slot) * sk.get_bone_global_rest(slot).affine_inverse()
+		if sample[0] == "2H_Melee_Attack_Spin":
+			var wrist := sk.find_bone("wrist.r")
+			var rest := sk.get_bone_rest(wrist).basis.get_rotation_quaternion()
+			check(sk.get_bone_pose_rotation(wrist).angle_to(rest) < 0.01, "sweep keeps the wrist straight")
+			if sample[1] == 0.50:
+				var fist := sk.get_bone_global_pose(slot).origin
+				check(fist.x > 0.2 and fist.z > 0.3, "wind-up crosses in front of the shield")
+				check(axe.basis.z.x > 0.4 and axe.basis.z.z < -0.4, "axe reaches back on the shield side")
+			check(absf(axe.basis.z.y) < 0.1 and absf(axe.basis.y.y) < 0.1, "haft and cutting edge sweep horizontally")
 		if sample[0] == "1H_Melee_Attack_Chop" and sample[1] == 0.57:
-			var slot := sk.find_bone("handslot.r")
-			var axe := sk.get_bone_global_pose(slot) * sk.get_bone_global_rest(slot).affine_inverse()
+			var blade := axe * Vector3(-1.24, 1.425, 0.74)
+			check(absf(blade.x) < 0.08, "chop lands in the middle")
 			check(axe.basis.z.z > 0.8 and axe.basis.y.y < -0.8, "haft reaches forward and edge cuts down at contact")
+	# Check the transitions too. Neither the shield nor the elbow can reverse through the body.
+	m.rig.ap.play("2H_Melee_Attack_Spin")
+	var shoulder_id := sk.find_bone("upperarm.r")
+	var elbow_id := sk.find_bone("lowerarm.r")
+	var wrist_id := sk.find_bone("wrist.r")
+	var shield_id := sk.find_bone("lowerarm.l")
+	var hips_id := sk.find_bone("hips")
+	var min_clearance := INF
+	var min_bend := INF
+	for frame in range(174):
+		m.rig.ap.seek(m.rig.ap.current_animation_length * frame / 173.0, true)
+		m.rig.shield._guard_pose(sk)
+		var elbow_pos := sk.get_bone_global_pose(elbow_id).origin
+		var upper_arm := elbow_pos - sk.get_bone_global_pose(shoulder_id).origin
+		var forearm := sk.get_bone_global_pose(wrist_id).origin - elbow_pos
+		min_bend = minf(min_bend, upper_arm.normalized().cross(forearm.normalized()).y)
+		var shield_pose := sk.get_bone_global_pose(shield_id) * sk.get_bone_global_rest(shield_id).affine_inverse()
+		var offset := shield_pose * Vector3(0.814, 1.277, -0.065) - sk.get_bone_global_pose(hips_id).origin
+		min_clearance = minf(min_clearance, offset.dot(shield_pose.basis.y.normalized()))
+	check(min_bend > 0.1, "axe elbow bends inward through the sweep (minimum %f)" % min_bend)
+	check(min_clearance > 0.30, "shield stays ahead of the belt (minimum %f)" % min_clearance)
 	r.root.free()
 
 

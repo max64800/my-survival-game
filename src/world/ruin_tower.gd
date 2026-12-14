@@ -74,19 +74,25 @@ static func find_spot(maker: CaveMaker, radius: float, height: float) -> Diction
 			var mid := maker.find_floor(p.x, p.z, c.y + 6.0)
 			if absf(mid.y - c.y) > 5.0:
 				continue
-			var ys := [mid.y]
+			var low := mid.y
+			var high := mid.y
+			var penalty: float = r * 0.04
 			var ok := true
 			for i in 12:
 				var b := i * TAU / 12.0
-				var q := maker.find_floor(p.x + cos(b) * radius, p.z + sin(b) * radius, mid.y + 3.0)
+				var q := maker.find_floor(p.x + cos(b) * radius, p.z + sin(b) * radius, mid.y + 3.0, mid.y - 2.5)
 				if q.y < mid.y - 2.5:
 					ok = false  # a drop or a chasm under the tower
 					break
-				ys.append(q.y)
+				low = minf(low, q.y)
+				high = maxf(high, q.y)
+				# More probes can only widen this range or add rock.
+				if (high - low) * 4.0 + penalty >= best_score:
+					ok = false
+					break
 			if not ok:
 				continue
-			ys.sort()
-			var base: float = ys[0] - 0.05  # the lowest ground under it: the tower always stands on the floor (owner)
+			var base: float = low - 0.05  # the lowest ground under it: the tower always stands on the floor (owner)
 			var rock := 0
 			for h in [1.5, 3.5, 5.5, 7.5, height]:
 				for i in 7:
@@ -94,7 +100,7 @@ static func find_spot(maker: CaveMaker, radius: float, height: float) -> Diction
 					var rr := 0.0 if i == 6 else radius * 0.8
 					if maker.sdf_at(Vector3(p.x + cos(b) * rr, base + h, p.z + sin(b) * rr)) < 0.0:
 						rock += 1
-			var score: float = (ys[-1] - ys[0]) * 4.0 + rock * 0.6 + r * 0.04
+			var score: float = (high - low) * 4.0 + rock * 0.6 + penalty
 			if score < best_score:
 				best_score = score
 				# The door (local +z) faces back toward where you arrive, in quarter turns.

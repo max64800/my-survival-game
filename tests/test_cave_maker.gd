@@ -143,6 +143,83 @@ func test_copper_in_the_deeps_and_in_ordinary_walls() -> void:
 		check(far > 40.0, "seed %d: the Deeps are far from the start (%.0f m)" % [sd, far])
 
 
+func test_ruin_floors_reuse_only_identical_probes() -> void:
+	var previous := CaveMaker.layout
+	CaveMaker.use_layout(CaveMaker.DUNGEON_ONLY)
+	var c := CaveMaker.new(42)
+	var floors := CaveMaker.RuinFloors.new(c)
+	var origin: Vector3 = c.rooms[0].center
+	for offset: float in [0.0, 0.25, -8.0, 0.0]:
+		var p := origin + Vector3.UP * offset
+		var mid := c.find_floor(p.x, p.z, p.y)
+		check_eq(floors.center(p), mid, "same starting height for the center")
+		for x: float in [-12.0, -2.0, 0.0, 2.0, 12.0, -2.0]:
+			var w := origin + Vector3.RIGHT * x
+			var q := Vector3(w.x, mid.y + 4.0, w.z)
+			while q.y > mid.y - 3.25 and c.sdf_at(q) > 0.0:
+				q.y -= 0.75
+			if q.y > mid.y - 3.25:
+				while c.sdf_at(q + Vector3.UP * 0.25) <= 0.0 and q.y < mid.y + 4.0:
+					q.y += 0.25
+			check_eq(floors.edge(w, mid.y), q, "match the original floor search at %s" % w)
+	check_eq(floors._centers.size(), 3, "reuse one repeated center")
+	check_eq(CaveMaker.RuinFloors.new(c)._edges.size(), 0, "another room starts fresh")
+	CaveMaker.use_layout(previous)
+
+
+func test_zone1_border_and_hidden_caves_match_full_search() -> void:
+	var previous := CaveMaker.layout
+	CaveMaker.use_layout(CaveMaker.LAYOUT_LATEST)
+	var c := CaveMaker.new(7)
+	var half := CaveMaker.half_of("mossy")
+	CaveMaker.use_layout(previous)
+	check(not c.secrets.is_empty(), "sample actual hidden caves")
+	for x in [-half - 1, -half, 0.0, half, half + 1]:
+		for y in [-65, -64, -32, 16, 17]:
+			for z in [-half, 0.5, half + 3]:
+				var p := Vector3(x, y, z)
+				var expected := minf(minf(half - absf(p.x), half - absf(p.z)), minf(p.y - CaveMaker.Y_MIN, CaveMaker.Y_MAX - p.y))
+				check_eq(c._region_dist(p), expected, "world limit at %s" % p)
+	for sc in c.secrets:
+		var lo: Vector3 = sc.lo
+		var hi: Vector3 = sc.hi
+		for p: Vector3 in [lo, hi, sc.ta, sc.tb, sc.room_a, sc.room_b, sc.plug_c, lo - Vector3.ONE, hi + Vector3.ONE]:
+			var key := Vector3i((p / CaveMaker.GRID).floor())
+			for base in [-4.0, 3.0]:
+				var value: float = base
+				for other in c.secrets:
+					var a: Vector3 = other.lo
+					var b: Vector3 = other.hi
+					if p.x >= a.x and p.y >= a.y and p.z >= a.z and p.x <= b.x and p.y <= b.y and p.z <= b.z:
+						value = SecretCaves.shape(other, p, value)
+				check_eq(c._with_secrets(p, base, key), value, "hidden cave at %s" % p)
+
+
+func test_dungeon_grid_matches_the_full_dungeon_search() -> void:
+	var previous_layout := CaveMaker.layout
+	CaveMaker.use_layout(CaveMaker.DUNGEON_ONLY)
+	var c := CaveMaker.new(42)
+	CaveMaker.use_layout(previous_layout)
+	var map: Dictionary = DungeonMap.MAPS[0]
+	# Include rotated bounds, negative coordinates and cells shared with the original dungeon.
+	c._add_dungeon(DungeonMap.place(map, Vector3(-16, -16, -16), 1, 4.0))
+	var checked_inside := 0
+	for d: Dictionary in c.dungeons:
+		var lo: Vector3 = d.wlo
+		var hi: Vector3 = d.whi
+		for x in range(floori(lo.x) - 1, ceili(hi.x) + 2, 3):
+			for y in range(floori(lo.y) - 1, ceili(hi.y) + 2, 3):
+				for z in range(floori(lo.z) - 1, ceili(hi.z) + 2, 3):
+					var p := Vector3(x, y, z)
+					var expected := -1e9
+					for other: Dictionary in c.dungeons:
+						expected = maxf(expected, DungeonMap.sdf(other, p))
+					if expected > 0.0:
+						checked_inside += 1
+					check_eq(c._dungeon_sdf(p, Vector3i((p / CaveMaker.GRID).floor())), expected, "dungeon field at %s" % p)
+	check(checked_inside > 0, "sampled dungeon air")
+
+
 func test_generated_block_matches_queries() -> void:
 	var c := CaveMaker.new(99)
 	var room: Dictionary = c.rooms[0]

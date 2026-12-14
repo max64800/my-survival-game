@@ -49,7 +49,22 @@ func start(cam: Camera3D, amb: Ambience) -> void:
 	_run.call_deferred()
 
 
+# Hammerfall's first chill compiles a transparent ice surface, tint and particles.
+# Draw the real effect under the cover without touching a player or their stats.
+func _warm_frost() -> void:
+	var dummy := Node3D.new()
+	add_child(dummy)
+	dummy.global_transform = _cam.global_transform.translated_local(Vector3(0, 0, -1.1))
+	var sample := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.28, 0.4, 0.25)
+	sample.mesh = box
+	dummy.add_child(sample)
+	AilmentLooks.apply(dummy, {chill = 1})
+
+
 func _run() -> void:
+	_warm_frost()
 	await _warm_bodies()
 	var tc := Time.get_ticks_msec()  # F1139: every creature look's corners, so its hit bubbles fit without a stop
 	print("CORNER WARM-UP: %d meshes, %d ms" % [HitShapes.warm_corners(Look._forged.values()), Time.get_ticks_msec() - tc])

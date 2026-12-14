@@ -45,6 +45,7 @@ var _t := 0.0
 var _open_t := -1.0  ## -1 = shut; 0..OPEN_TIME = opening; past it = open
 var great_hall := false  ## (F1131) this world has the Great Hall behind the door: dress it
 var _seen_state := false  ## the first look at world_state: an already open door snaps open (a loaded world)
+var _gate_bounds := AABB()
 
 
 ## The door for this world's start hall, or null if this cave has none (older layouts, test worlds).
@@ -77,6 +78,9 @@ func _ready() -> void:
 	var body := _body(self, true)
 	if gate:
 		_add_trimesh(body, gate)
+		for mesh: MeshInstance3D in gate.find_children("*", "MeshInstance3D", true, false):
+			if mesh.mesh:
+				_gate_bounds = _gate_bounds.merge(DungeonBuild._rel_xform(self, mesh) * mesh.get_aabb())
 		for n: Node in gate.find_children("fire_spot_*", "", true, false):
 			if n is Node3D:
 				_add_fire(DungeonBuild._rel_xform(self, n as Node3D).origin)
@@ -103,6 +107,12 @@ func _ready() -> void:
 			_add_box(props, m, Vector3(3.0, 3.3, 1.9), Vector3(s.x, -SINK, s.y), s.z)
 	if great_hall:
 		_dress_great_hall(props)
+
+
+## The gate and stairs are one interaction target. Use their bounds so a dwarf at either side can reach it.
+func within_touch_range(chest: Vector3, reach: float) -> bool:
+	var at := to_local(chest)
+	return at.distance_to(at.clamp(_gate_bounds.position, _gate_bounds.end)) <= reach
 
 
 

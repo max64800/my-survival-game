@@ -1,0 +1,3 @@
+﻿## MacBook transfer, December 14
+
+The owner authorized pushing the local project to origin/main for the move from PC to MacBook. Gathered shared game changes, new V3 assets, performance work, sound revisions, tools, tests and journal entries. Checked candidate paths and content for oversized files and common credential patterns. Root generated preview pages contain local paths, and Dwarves V3.html exceeds GitHub's regular file limit. Left those previews, test logs, installed skill copies and the regenerated code map local. Kept preview sources. Confirmed macOS extension binaries are tracked. No Mac launch or gameplay checks in this transfer. Real saves were untouched.

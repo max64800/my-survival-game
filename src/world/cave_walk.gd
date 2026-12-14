@@ -84,6 +84,12 @@ func floors(c: Vector2i) -> PackedFloat32Array:
 	var got = _cols.get(c)
 	if got != null:
 		return got
+	var out := _scan_column(c)
+	_cols[c] = out
+	return out
+
+
+func _scan_column(c: Vector2i) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	var x := (c.x + 0.5) * CELL
 	var z := (c.y + 0.5) * CELL
@@ -111,8 +117,29 @@ func floors(c: Vector2i) -> PackedFloat32Array:
 					out.append(hi)
 			was_air = false
 			y -= clampf(-s * 0.9, 0.25, 4.0)
-	_cols[c] = out
 	return out
+
+
+# Sample one breadth of the search together. Workers only read the frozen cave,
+# each writes one preallocated slot. Only the caller touches the floor cache.
+func _scan_frontier(todo: Array[Vector3i], dirs: Array) -> void:
+	var missing := {}
+	for t in todo:
+		for d: Vector2i in dirs:
+			var c := Vector2i(t.x, t.z) + d
+			if not _cols.has(c) and _in_zone(c):
+				missing[c] = true
+	if missing.size() < 8:
+		return
+	var cells := missing.keys()
+	var results := []
+	results.resize(cells.size())
+	var scan := func(i: int) -> void:
+		results[i] = _scan_column(cells[i])
+	var group := WorkerThreadPool.add_group_task(scan, cells.size(), 4)
+	WorkerThreadPool.wait_for_group_task_completion(group)
+	for i in cells.size():
+		_cols[cells[i]] = results[i]
 
 
 func _index_shafts() -> void:
@@ -132,13 +159,18 @@ func _in_zone(c: Vector2i) -> bool:
 
 
 ## Every floor spot reachable from `start` (back = every spot that can reach it). Spots in `stop` are not walked past.
-func walk(start: Vector3i, back: bool, stop := {}) -> Dictionary:
+func walk(start: Vector3i, back: bool, stop := {}, prime := false) -> Dictionary:
 	var seen := {start: true}
 	if start.y < 0:
 		return {}
 	var todo: Array[Vector3i] = [start]
 	var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
-	while not todo.is_empty():
+	var next_layer: Array[Vector3i] = []
+	while not todo.is_empty() or not next_layer.is_empty():
+		if todo.is_empty():
+			todo = next_layer
+			next_layer = []
+			_scan_frontier(todo, dirs)
 		var t: Vector3i = todo.pop_back()
 		if stop.has(t):
 			continue
@@ -162,7 +194,10 @@ func walk(start: Vector3i, back: bool, stop := {}) -> Dictionary:
 					var key := Vector3i(n.x, i, n.y)
 					if not seen.has(key):
 						seen[key] = true
-						todo.append(key)
+						if prime:
+							next_layer.append(key)
+						else:
+							todo.append(key)
 	return seen
 
 
@@ -190,6 +225,10 @@ func pos(k: Vector3i) -> Vector3:
 func home() -> Dictionary:
 	_index_shafts()
 	var s := spot(m.cavern_spawn)
+	# Block rock mutates its corner cache, so keep that style on one thread.
+	# Replay the original depth-first walk over cached heights to preserve tie order.
+	if _cols.size() == 1 and CaveMaker._style != CaveMaker.BLOCKS and OS.get_processor_count() >= 4:
+		walk(s, false, {}, true)
 	var there := walk(s, false)
 	var back := walk(s, true)
 	var both := {}
@@ -245,6 +284,18 @@ static func room_reached(maker: CaveMaker, cols: Dictionary, i: int) -> bool:
 # ------------------------------------------------------------------ digging
 
 ## Digs one mineshaft for each cut-off group of caves. Returns the new pieces.
+# Preserve x then z traversal for ties, including the stride-two distant search.
+static func _floor_rows(columns: Dictionary) -> Dictionary:
+	var rows := {}
+	for c: Vector2i in columns:
+		if not rows.has(c.x):
+			rows[c.x] = []
+		rows[c.x].append(c.y)
+	for row: Array in rows.values():
+		row.sort()
+	return rows
+
+
 func _join(home: Dictionary, lost: Array[int], dug: Array) -> Array:
 	var added: Array = []
 	var home_cols := {}
@@ -253,6 +304,7 @@ func _join(home: Dictionary, lost: Array[int], dug: Array) -> Array:
 		if not home_cols.has(c):
 			home_cols[c] = []
 		home_cols[c].append(k)
+	var rows := _floor_rows(home_cols)
 	var covered := {}
 	for i in lost:
 		if covered.has(i) or added.size() >= PER_ROUND * 3:
@@ -276,9 +328,9 @@ func _join(home: Dictionary, lost: Array[int], dug: Array) -> Array:
 		var up := Vector3.UP * R * 0.6
 		if debug:
 			print("  cave %d: area %d spots" % [i, area.size()])
-		var lines := _best_path(area, home_cols, REACH, 2)
+		var lines := _best_path(area, home_cols, rows, REACH, 2)
 		if lines.is_empty():
-			lines = _best_path(area, home_cols, FAR_REACH, 8)  # (a cave far from the walked floor: a long mineshaft)
+			lines = _best_path(area, home_cols, rows, FAR_REACH, 8)  # (a cave far from the walked floor: a long mineshaft)
 		for line: Array in lines:
 			var pcs: Array = []
 			for n in range(1, line.size()):
@@ -292,7 +344,7 @@ func _join(home: Dictionary, lost: Array[int], dug: Array) -> Array:
 		if done:
 			continue
 		# Too steep for a ramp: a ladder shaft (owner, Dec 1: "I really like those").
-		for lad: Array in _best_ladder(area, home_cols):
+		for lad: Array in _best_ladder(area, home_cols, rows):
 			if _try(lad, (lad[0] as Array)[0] - up, (lad[2] as Array)[1] - up):
 				for pc in lad:
 					added.append(pc)
@@ -490,7 +542,7 @@ func _area_of(i: int, home: Dictionary) -> Dictionary:
 
 ## The best mineshafts from the cut-off area to the home floor, best first: [[a, b], ...] (a gentle straight slope
 ## through solid rock). Their two ends must be far enough apart for the height between them at SLOPE.
-func _best_path(area: Dictionary, home_cols: Dictionary, reach: int, stride: int) -> Array:
+func _best_path(area: Dictionary, home_cols: Dictionary, rows: Dictionary, reach: int, stride: int) -> Array:
 	var pairs: Array = []  # [length, area spot, home spot]
 	var n := 0
 	var every := stride if area.size() > 400 else 1  # (every other spot is plenty)
@@ -502,10 +554,16 @@ func _best_path(area: Dictionary, home_cols: Dictionary, reach: int, stride: int
 		var best := {}  # (the nearest home spot each of 8 ways: so a blocked way still leaves others to try)
 		var step := 1 if reach <= REACH else 2
 		for gx in range(-reach, reach + 1, step):
-			for gz in range(-reach, reach + 1, step):
-				var hc = home_cols.get(Vector2i(k.x + gx, k.z + gz))
-				if hc == null:
+			if not rows.has(k.x + gx):
+				continue
+			var row: Array = rows[k.x + gx]
+			for j in range(row.bsearch(k.z - reach), row.size()):
+				var gz: int = row[j] - k.z
+				if gz > reach:
+					break
+				if step == 2 and (gz + reach) % 2 != 0:
 					continue
+				var hc: Array = home_cols[Vector2i(k.x + gx, k.z + gz)]
 				var flat := Vector2(gx, gz).length() * CELL
 				var way := posmod(roundi(atan2(gz, gx) / (TAU / 8.0)), 8)
 				for o: Vector3i in hc:
@@ -562,7 +620,7 @@ func _best_path(area: Dictionary, home_cols: Dictionary, reach: int, stride: int
 
 ## A ladder shaft between the cut-off area and the home floor where they lie above each other (a short flat mineshaft
 ## from each into solid rock, the ladder between): up to 4 tries [[top stub, shaft, bottom stub], ...], best first.
-func _best_ladder(area: Dictionary, home_cols: Dictionary) -> Array:
+func _best_ladder(area: Dictionary, home_cols: Dictionary, rows: Dictionary) -> Array:
 	var pairs: Array = []  # [cost, area spot, home spot]
 	var n := 0
 	var max_dy := CaveMaker.SHAFT_DROP_V22.y if m.made_layout >= 22 else 24.0  # (F1121: "some go way too high")
@@ -574,10 +632,14 @@ func _best_ladder(area: Dictionary, home_cols: Dictionary) -> Array:
 		var best := INF
 		var bk := Vector3i.ZERO
 		for gx in range(-LADDER_REACH, LADDER_REACH + 1):
-			for gz in range(-LADDER_REACH, LADDER_REACH + 1):
-				var hc = home_cols.get(Vector2i(k.x + gx, k.z + gz))
-				if hc == null:
-					continue
+			if not rows.has(k.x + gx):
+				continue
+			var row: Array = rows[k.x + gx]
+			for j in range(row.bsearch(k.z - LADDER_REACH), row.size()):
+				var gz: int = row[j] - k.z
+				if gz > LADDER_REACH:
+					break
+				var hc: Array = home_cols[Vector2i(k.x + gx, k.z + gz)]
 				var flat := Vector2(gx, gz).length() * CELL
 				if flat < 9.0:
 					continue  # (the ladder stands halfway: 4.5 m or more of rock from each cave)

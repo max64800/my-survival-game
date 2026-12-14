@@ -85,6 +85,7 @@ func _init(which := 1, p_look := 0) -> void:
 	look = p_look if p_look in [5, 6] else guard
 	name = "KingsGuard%d" % look
 	dm = DwarfModel.new()
+	dm.player_motion = false
 	dm.name = "Guard"
 	add_child(dm)
 	dm.ready.connect(_dress, CONNECT_ONE_SHOT)

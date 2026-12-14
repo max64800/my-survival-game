@@ -298,22 +298,25 @@ func _draw(model: String, xforms: Array, body: StaticBody3D) -> void:
 	var inst := (load(path) as PackedScene).instantiate() as Node3D
 	var whole := AABB()
 	var first := true
+	var cells := DungeonBuild.batch_cells(xforms)
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		if m.mesh == null:
 			continue
 		var rel := DungeonBuild._rel_xform(inst, m)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = CameraFade.see_mesh(DungeonBuild._own_mesh(m), DungeonBuild.lies_low(model))
-		mm.instance_count = xforms.size()
-		for i in xforms.size():
-			mm.set_instance_transform(i, (xforms[i] as Transform3D) * rel)
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.visibility_range_end = SEE
-		mmi.visibility_range_end_margin = 8.0
-		add_child(mmi)
+		var look := CameraFade.see_mesh(m.mesh, DungeonBuild.lies_low(model), m)
+		for cell: Array in cells:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = look
+			mm.instance_count = cell.size()
+			for i in cell.size():
+				mm.set_instance_transform(i, (cell[i] as Transform3D) * rel)
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.visibility_range_end = SEE
+			mmi.visibility_range_end_margin = 8.0
+			add_child(mmi)
 		var box := rel * m.get_aabb()
 		whole = box if first else whole.merge(box)
 		first = false

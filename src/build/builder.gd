@@ -1038,7 +1038,7 @@ func request_place_blueprint(peer_id: int, json: String, origin: Vector3, rot: i
 	return ""
 
 
-## Everyone: a build site appeared. Shows its ghost (blue see-through pieces).
+## Everyone: reconstruct the same plan and progress from the shared blueprint.
 @rpc("authority", "call_local", "reliable")
 func _ev_site(box_id: int, json: String, origin: Vector3, rot: int, built: Array) -> void:
 	var r := Blueprint.from_json(json)
@@ -1050,7 +1050,7 @@ func _ev_site(box_id: int, json: String, origin: Vector3, rot: int, built: Array
 	var plan := bp.world_pieces(origin, rot)
 	var is_ruin := String(chest.get("kind", "")) == "rebuild"
 	if is_ruin:
-		ruin_share_costs(plan)  # (before sorting: the same sums as the chest's menu, ruin_needs)
+		ruin_share_costs(plan, bp.name == BlueprintLibrary.NAMES["wooden_watchtower"])  # (before sorting: the same sums as the chest's menu, ruin_needs)
 	plan.sort_custom(func(a, b):
 		if absf(a.pos.y - b.pos.y) > 0.01:
 			return a.pos.y < b.pos.y
@@ -1062,17 +1062,8 @@ func _ev_site(box_id: int, json: String, origin: Vector3, rot: int, built: Array
 	ghost_root.visible = false  # F567 (said 3×): no build site ever shows its blue plan, ruin or your own blueprint
 	for i in plan.size():
 		plan[i].built = built.has(i)
-		var g: PieceNode = PIECE_SCRIPT.new()
-		g.ghost = true
-		g.plan = true
-		g.piece = plan[i].piece
-		g.family = plan[i].family
-		ghost_root.add_child(g)
-		g.global_position = plan[i].pos
-		g.rotation.y = Pieces.yaw_of(plan[i].rot)
-		g.set_ghost_plan.call_deferred()
-		g.visible = false  # (the whole plan stays hidden anyway, F567)
-		plan[i].ghost = g
+	# F567: build sites never display the hologram. Keep the empty marker
+	# for site lifetime only. Placement previews are owned by BuildMode.
 	var carve := bp.carve_cells(origin, rot)
 	var ground := bp.ground_cells(origin, rot, 1)  # F159: its footprint and a 1 m walkway round it
 	for c in ground.ring:  # the walkway: cleared 2 m high (border rock stays)
@@ -1085,7 +1076,6 @@ func _ev_site(box_id: int, json: String, origin: Vector3, rot: int, built: Array
 	fill.sort_custom(func(a, b): return a.distance_to(chest_pos) < b.distance_to(chest_pos))
 	sites[box_id] = {json = json, origin = origin, rot = rot, plan = plan, carve = carve, fill = fill, ghosts = ghost_root,
 		status = "Starting…", leftovers = {}, name = bp.name}
-	_plan_step(sites[box_id])
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1094,18 +1084,7 @@ func _ev_site_piece(box_id: int, index: int) -> void:
 	if site.is_empty():
 		return
 	site.plan[index].built = true
-	site.plan[index].ghost.visible = false
-	_plan_step(site)
-
-
-## F567 (owner, Nov 21: "every piece turned blue; blue only while I hold the hammer") and F565 (10 FPS at the tower:
-## hundreds of see-through pieces on top of each other cost the graphics card ~60 ms a frame): a build site's blue
-## plan shows only while you hold the Build Hammer, and only the floor being built now.
-func _plan_step(site: Dictionary) -> void:
-	var steps := site_steps(site.plan)
-	for i in site.plan.size():
-		var p: Dictionary = site.plan[i]
-		p.ghost.visible = not p.built and steps.band_of[i] == steps.current
+	site.erase("remaining_cost")
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1277,41 +1256,65 @@ const STEP_HEIGHT := 2.0
 
 
 static func site_steps(plan: Array, blocked: Dictionary = {}) -> Dictionary:
+	return _current_step({plan = plan}, blocked)
+
+
+# Piece locations never change after the site is sorted. Keep the floor
+# index local to this site and read progress and obstructions live.
+static func _floor_index(site: Dictionary) -> Dictionary:
+	if site.has("floors"):
+		return site.floors
 	var base := INF
-	for p in plan:
+	for p in site.plan:
 		base = minf(base, p.pos.y)
 	var bands := {}
-	var current := 1 << 30
-	for i in plan.size():
-		var band := floori((plan[i].pos.y - base + 0.25) / STEP_HEIGHT)
+	var groups := {}
+	for i in site.plan.size():
+		var band := floori((site.plan[i].pos.y - base + 0.25) / STEP_HEIGHT)
 		bands[i] = band
-		if not plan[i].built and not blocked.has(i):  # something in the way doesn't hold up the next step
-			current = mini(current, band)
-	var all_bands := {}
-	for i in bands:
-		all_bands[bands[i]] = true
-	var order := all_bands.keys()
+		if not groups.has(band):
+			groups[band] = []
+		groups[band].append(i)
+	var order := groups.keys()
 	order.sort()
-	return {band_of = bands, current = current, count = order.size(), number = order.find(current) + 1}
+	site.floors = {base = base, bands = bands, groups = groups, order = order}
+	return site.floors
+
+
+static func _current_step(site: Dictionary, blocked: Dictionary = {}) -> Dictionary:
+	var floors := _floor_index(site)
+	var number := 0
+	for band in floors.order:
+		number += 1
+		for i in floors.groups[band]:
+			if not site.plan[i].built and not blocked.has(i):
+				return {band_of = floors.bands, current = band, count = floors.order.size(), number = number}
+	return {band_of = floors.bands, current = 1 << 30, count = floors.order.size(), number = 0}
 
 
 ## What a plan piece costs: its own price (a ruin's, see ruin_share_costs) or the normal one.
 static func plan_cost(p: Dictionary) -> Dictionary:
-	return p.get("cost", Pieces.cost(p.piece, p.family))
+	return p.cost if p.has("cost") else Pieces.cost(p.piece, p.family)
 
 
 ## F557 (owner, Nov 21, said 3×: "all the first cave's wood is about 100-120 planks, not enough"): rebuilding a ruin
 ## reuses most of its old stone and timber, so each piece costs only RUIN_SHARE of a new one. Shared out over the plan
 ## in order (so 0.3 of a 2-plank wall isn't rounded up to a whole plank on every piece): sets `cost` on every piece.
 const RUIN_SHARE := 0.3
-static func ruin_share_costs(plan: Array) -> void:
+# F557/F1365: salvage more timber at the starter tower so every damaged
+# wall can be replaced. Rope, stone and all other ruins keep the usual price.
+const TOWER_PLANK_SHARE := 0.17
+
+
+static func ruin_share_costs(plan: Array, starter_wood := false) -> void:
 	var sum := {}
 	for p in plan:
 		var cost := Pieces.cost(p.piece, p.family)
 		var mine := {}
 		for item in cost:
 			var before: float = sum.get(item, 0.0)
-			sum[item] = before + cost[item] * RUIN_SHARE
+			var share := TOWER_PLANK_SHARE if starter_wood and item == "plank_root" else RUIN_SHARE
+			sum[item] = before + cost[item] * share
 			var n := floori(sum[item] + 0.0001) - floori(before + 0.0001)
 			if n > 0:
 				mine[item] = n
@@ -1325,11 +1328,18 @@ func still_needed(box_id: int) -> Dictionary:
 	var chest: Dictionary = auth.storage.get_box(box_id)
 	if site.is_empty() or chest.is_empty():
 		return {}
-	var todo := []
-	for i in site.plan.size():
-		if not site.plan[i].built:
-			todo.append(i)
-	return missing_for(site.plan, todo, chest.inv)
+	# The chest refreshes every frame. Only a completed piece changes the
+	# plan total. Inventory changes still affect the displayed shortfall immediately.
+	if not site.has("remaining_cost"):
+		var total := {}
+		for p in site.plan:
+			if p.built:
+				continue
+			var cost := plan_cost(p)
+			for item in cost:
+				total[item] = total.get(item, 0) + cost[item]
+		site.remaining_cost = total
+	return _shortfall(site.remaining_cost, chest.inv)
 
 
 ## What's still missing (beyond what's in the chest) for these plan pieces: item -> count.
@@ -1340,6 +1350,10 @@ static func missing_for(plan: Array, which: Array, inv: Inventory) -> Dictionary
 		var cost := plan_cost(p)
 		for item in cost:
 			need[item] = need.get(item, 0) + cost[item]
+	return _shortfall(need, inv)
+
+
+static func _shortfall(need: Dictionary, inv: Inventory) -> Dictionary:
 	var out := {}
 	for item in need:
 		var short: int = need[item] - inv.count_of(item)
@@ -1372,7 +1386,7 @@ func _build_step(box_id: int, site: Dictionary, chest: Dictionary) -> void:
 	var placed := 0
 	var ts := Time.get_ticks_usec()
 	var in_the_way := _in_the_way(site)
-	var steps := site_steps(site.plan, in_the_way)
+	var steps := _current_step(site, in_the_way)
 	_prof("  what's in the way (floor being built)", ts)
 	ts = Time.get_ticks_usec()
 	for i in site.plan.size():
@@ -1455,21 +1469,14 @@ Whole building still needs: %s" % all_text))
 ## next (site_steps), so the steps are looked at bottom first, and only until one has a piece that can go up: F1176,
 ## looking at the whole plan every step took 8 ms at the tower (and grows with the building).
 func _in_the_way(site: Dictionary) -> Dictionary:
-	var by_band := {}
-	var steps := site_steps(site.plan)
-	for i in site.plan.size():
-		if not site.plan[i].built:
-			var band: int = steps.band_of[i]
-			if not by_band.has(band):
-				by_band[band] = []
-			by_band[band].append(i)
-	var bands := by_band.keys()
-	bands.sort()
+	var floors := _floor_index(site)
 	_refresh_site_cache(site)
 	var out := {}
-	for band in bands:
+	for band in floors.order:
 		var free := false
-		for i in by_band[band]:
+		for i in floors.groups[band]:
+			if site.plan[i].built:
+				continue
 			if not site.over.has(i):
 				var q: Dictionary = site.plan[i]
 				site.over[i] = structure.overlaps(q.piece, q.pos, q.rot)
@@ -1629,7 +1636,7 @@ func ruin_needs(key: String, r: Dictionary) -> Dictionary:
 	if bp == null:
 		return need
 	var plan := bp.world_pieces(r.origin, int(r.turn))
-	ruin_share_costs(plan)
+	ruin_share_costs(plan, key == "wooden_watchtower")
 	for p in plan:
 		if _ruin_same_here(p):
 			continue
@@ -1726,10 +1733,8 @@ func _ruin_same_here(p: Dictionary) -> bool:
 ## One clearing job per step: rubble on the floor being rebuilt, or a broken wall where the next piece goes.
 func _ruin_step(box_id: int, site: Dictionary) -> bool:
 	_refresh_site_cache(site)
-	var steps := site_steps(site.plan)
-	var base := INF
-	for p in site.plan:
-		base = minf(base, p.pos.y)
+	var steps := _current_step(site)
+	var base: float = site.floors.base
 	var origin: Vector3 = site.origin
 	var reach := _ruin_reach(box_id)
 	var rush := instant_ruins  # (a ruin test world: everything this floor needs cleared in one go)
@@ -1986,7 +1991,8 @@ func _refill_gaps(at: Vector3) -> void:
 
 func _refill_one(uid: int) -> void:
 	if nodes.has(uid) and structure.pieces.has(uid) and _stacks(structure.pieces[uid].piece):
-		(nodes[uid] as PieceNode).set_fills(gap_fill_for(structure, uid), seams_for(structure, uid))
+		var gap := gap_fill_for(structure, uid)
+		(nodes[uid] as PieceNode).set_fills(gap, _seams_with_gap(structure, uid, gap))
 
 
 const GAP_MAX := 0.3  ## a bigger gap between two stacked walls was left on purpose (or is something else)
@@ -2001,11 +2007,11 @@ static func gap_fill_for(st: Structure, uid: int) -> Vector3:
 	var back := Basis(Vector3.UP, -Pieces.yaw_of(low.rot))
 	var best := Vector3.ZERO
 	for q in st.near(AABB(Vector3(low.pos.x, top, low.pos.z) - Vector3(2.5, 0.0, 2.5), Vector3(5, GAP_MAX + 0.05, 5))):
-		if q == uid or not _stacks(st.pieces[q].piece):
+		if q == uid:
 			continue
 		var up: Dictionary = st.pieces[q]
 		var gap: float = (up.pos as Vector3).y - top
-		if gap < 0.02 or gap > GAP_MAX + 0.001:
+		if gap < 0.02 or gap > GAP_MAX + 0.001 or not _stacks(up.piece):
 			continue
 		if absf(sin(Pieces.yaw_of(up.rot) - Pieces.yaw_of(low.rot))) > 0.05:
 			continue  # not along the same line
@@ -2027,20 +2033,25 @@ static func gap_fill_for(st: Structure, uid: int) -> Vector3:
 ## neighbour, in this piece's own space; only the lower uid of each pair carries it (no two in the same place).
 ## Where both have a gap beam on top, the seam runs on up through it.
 static func seams_for(st: Structure, uid: int) -> Array:
+	return _seams_with_gap(st, uid, gap_fill_for(st, uid))
+
+
+static func _seams_with_gap(st: Structure, uid: int, my_gap: Vector3) -> Array:
 	var me: Dictionary = st.pieces[uid]
 	var ms: Vector3 = Pieces.LIST[me.piece].size
 	var back := Basis(Vector3.UP, -Pieces.yaw_of(me.rot))
-	var my_gap := gap_fill_for(st, uid)
 	var out := []
 	for q in st.near(AABB((me.pos as Vector3) - Vector3(2.5, 0.1, 2.5), Vector3(5, ms.y + 0.2, 5))):
-		if q <= uid or not _stacks(st.pieces[q].piece):
+		if q <= uid:
 			continue
 		var o: Dictionary = st.pieces[q]
-		if absf(sin(Pieces.yaw_of(o.rot) - Pieces.yaw_of(me.rot))) > 0.05:
+		var d: Vector3 = back * ((o.pos as Vector3) - (me.pos as Vector3))
+		if absf(d.z) > 0.05 or d.y > ms.y or not _stacks(o.piece):
 			continue
 		var os: Vector3 = Pieces.LIST[o.piece].size
-		var d: Vector3 = back * ((o.pos as Vector3) - (me.pos as Vector3))
-		if absf(d.z) > 0.05 or absf(absf(d.x) - (ms.x + os.x) * 0.5) > 0.05:
+		if absf(absf(d.x) - (ms.x + os.x) * 0.5) > 0.05:
+			continue
+		if absf(sin(Pieces.yaw_of(o.rot) - Pieces.yaw_of(me.rot))) > 0.05:
 			continue
 		var y0 := maxf(0.0, d.y)
 		var y1 := minf(ms.y, d.y + os.y)
@@ -2062,7 +2073,7 @@ static func _floor_fills(st: Structure, low: Dictionary, top: float, gap: float,
 			var o: Dictionary = st.pieces[q]
 			var info: Dictionary = Pieces.LIST[o.piece]
 			if (info.get("group", "") in ["floor", "foundation"] or info.get("place", "") == "ceiling") \
-					and Pieces.box(o.piece, o.pos, o.rot).has_point(spot):
+					and st.box_of(q).has_point(spot):
 				return true
 	return false
 

@@ -166,6 +166,7 @@ static func pick(maker: CaveMaker, past_columns := false) -> Dictionary:
 	var pts := ground()
 	for best_room in rooms_to_try(maker).slice(0, TRIES):
 		var rc: Vector3 = maker.rooms[best_room].center
+		var floors := CaveMaker.RuinFloors.new(maker)
 		var cols := []  # (only the columns near this cavern: quick)
 		for o in maker._cols:
 			if Vector2(o.x - rc.x, o.y - rc.z).length() < 80.0:
@@ -199,7 +200,7 @@ static func pick(maker: CaveMaker, past_columns := false) -> Dictionary:
 			var to: Vector3 = c0 - p  # its front (local +z) faces the way you come from, if it can
 			var facing := posmod(roundi(atan2(to.x, to.z) / (PI / 2.0)), 4)
 			var pen: float = [0, 5, 10, 5][posmod(int(tr[1]) - facing, 4)] + float(tr[2]) * 0.075
-			var sc := _score(maker, p, int(tr[1]), pen, cols, pts, rc, past_columns, best_score[0])
+			var sc := _score(maker, p, int(tr[1]), pen, cols, pts, rc, floors, past_columns, best_score[0])
 			if sc < best_score[0]:
 				best_score[0] = sc
 				best = {room = best_room, pos = Vector3(p.x, _last_base, p.z), turn = int(tr[1])}
@@ -211,14 +212,16 @@ static var _last_base := 0.0  ## where its ground line goes at the spot _score l
 
 ## How bad a spot is (lower = better; INF = no good, or no better than `beat`).
 static func _score(maker: CaveMaker, p: Vector3, turn: int, pen: float, cols: Array, pts: Array, rc: Vector3,
-		past_columns: bool, beat: float) -> float:
+		floors: CaveMaker.RuinFloors, past_columns: bool, beat: float) -> float:
+	if pen >= beat:  # even a perfectly flat, clear site cannot win
+		return INF
 	var basis := Basis(Vector3.UP, turn * PI / 2.0)
 	var inv := basis.inverse()
 	if not past_columns:  # (its second try: the columns in the way are taken out after, see columns_in)
 		for o in cols:
 			if _column_in(o, p, inv):
 				return INF  # a stone column would stand in it (the placement rule)
-	var mid := maker.find_floor(p.x, p.z, rc.y)
+	var mid := floors.center(Vector3(p.x, rc.y, p.z))
 	var ys := []
 	var lo := INF
 	var hi := -INF
@@ -227,12 +230,7 @@ static func _score(maker: CaveMaker, p: Vector3, turn: int, pen: float, cols: Ar
 		var w: Vector3 = p + basis * Vector3(g.x, 0, g.y)
 		if maker.is_reserved(Vector3(w.x, mid.y + 0.3, w.z), 2.0):
 			return INF  # another ruin's (or a dungeon's) ground
-		var q := Vector3(w.x, mid.y + 4.0, w.z)  # (its floor, looked for only 3 m below the middle's: quick)
-		while q.y > mid.y - 3.25 and maker.sdf_at(q) > 0.0:
-			q.y -= 0.75
-		if q.y > mid.y - 3.25:
-			while maker.sdf_at(q + Vector3(0, 0.25, 0)) <= 0.0 and q.y < mid.y + 4.0:
-				q.y += 0.25  # (back up to the floor's top, 0.25 m at a time)
+		var q := floors.edge(w, mid.y)
 		if q.y < mid.y - 3.0 and dip_at(g.x, g.y) > -0.5:
 			return INF  # a drop or a chasm under it
 		ys.append(q.y)

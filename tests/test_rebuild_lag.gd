@@ -90,3 +90,36 @@ func test_build_step_only_checks_the_floor_being_built() -> void:
 	check_eq(way.size(), 8, "1st floor all in the way: then the 2nd is looked at too, and the 3rd isn't")
 	check_eq(Builder.site_steps(plan, way).current, 2, "so the 3rd floor goes up")
 	tg.world.get_parent().queue_free()
+
+
+func test_cached_rebuild_progress() -> void:
+	var b := Builder.new()
+	var a := GameAuthority.new()
+	var storage := Storage.new()
+	var inv := Inventory.new()
+	a.storage = storage
+	b.auth = a
+	storage.boxes[1] = {inv = inv}
+	var plan := [
+		{pos = Vector3.UP * 4, built = false, cost = {"plank_root": 7}},
+		{pos = Vector3.ZERO, built = false, cost = {"plank_root": 3}},
+		{pos = Vector3.UP * 2, built = true, cost = {"plank_root": 9}},
+	]
+	var site := {plan = plan}
+	b.sites[1] = site
+	check_eq(b.still_needed(1), {"plank_root": 10}, "loaded pieces are already paid")
+	check_eq(Builder._current_step(site).number, 1, "lowest floor first")
+	check_eq(Builder._current_step(site, {1: true}).number, 3, "blocked floor skipped")
+	check_eq(Builder._current_step(site).number, 1, "unblocked floor becomes eligible again")
+	inv.add("plank_root", 4)
+	check_eq(b.still_needed(1), {"plank_root": 6}, "deposit reflected without rebuilding the plan")
+	inv.remove("plank_root", 3)
+	b._ev_site_piece(1, 1)
+	check_eq(b.still_needed(1), {"plank_root": 6}, "paid piece and remaining inventory agree")
+	check_eq(Builder._current_step(site).number, 3, "advance past completed floors")
+	b._ev_site_piece(1, 0)
+	check(b.still_needed(1).is_empty(), "nothing due at completion")
+	check_eq(Builder._current_step(site).number, 0, "no floor left")
+	b.free()
+	storage.free()
+	a.free()

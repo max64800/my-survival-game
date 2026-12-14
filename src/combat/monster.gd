@@ -166,6 +166,8 @@ func _ready() -> void:
 		rig.shield_always = data.get("shield_always", false)  # (F1357: up through his swings too)
 		if rig.shield and data.get("shield_front", false):
 			rig.shield.front_guard()  # (the Vault Captain: flat in front of his chest, not out at his side: F1387)
+		elif rig.shield and kind in ["prop_warden", "halfhelm"]:
+			rig.shield.front_guard(true)  # F1388: centre the shield, preserve their own recovery windows.
 		if data.get("shield_drops", false):
 			rig.shield_rest = float(data.get("recover", RECOVER_TIME))  # (the Vault Captain lowers it after each swing)
 	if rig and state == State.SLEEP and data.get("rises", false):

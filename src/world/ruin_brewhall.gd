@@ -55,28 +55,34 @@ static func pick(maker: CaveMaker, half: float, height: float) -> Dictionary:
 		for gz in range(-4, 5):
 			var p := rc + Vector3(gx * 3.0, 0, gz * 3.0)
 			var mid := maker.find_floor(p.x, p.z, rc.y)
-			var ys := []
+			var low := INF
+			var high := -INF
+			var penalty := Vector2(gx, gz).length() * 0.3
 			var ok := true
 			for sx in 5:
 				for sz in 5:
-					var q := maker.find_floor(p.x + (sx - 2) * half / 2.0, p.z + (sz - 2) * half / 2.0, mid.y + 4.0)
+					var q := maker.find_floor(p.x + (sx - 2) * half / 2.0, p.z + (sz - 2) * half / 2.0, mid.y + 4.0, mid.y - 2.5)
 					if q.y < mid.y - 2.5:
 						ok = false  # a drop or a chasm under it
 						break
-					ys.append(q.y)
+					low = minf(low, q.y)
+					high = maxf(high, q.y)
+					# More probes can only widen this range or add rock.
+					if (high - low) * 4.0 + penalty >= best_score:
+						ok = false
+						break
 				if not ok:
 					break
 			if not ok:
 				continue
-			ys.sort()
-			var base: float = ys[0] - 0.05
+			var base: float = low - 0.05
 			var rock := 0
 			for h in [1.5, 3.5, 5.5, height, height + 2.5]:
 				for sx in 4:
 					for sz in 4:
 						if maker.sdf_at(Vector3(p.x + (sx - 1.5) * half * 0.6, base + h, p.z + (sz - 1.5) * half * 0.6)) < 0.0:
 							rock += 1
-			var score: float = (ys[-1] - ys[0]) * 4.0 + rock * 2.0 + Vector2(gx, gz).length() * 0.3
+			var score: float = (high - low) * 4.0 + rock * 2.0 + penalty
 			if score < best_score:
 				best_score = score
 				var to: Vector3 = c0 - p  # the front door (local +z) faces the way you come from

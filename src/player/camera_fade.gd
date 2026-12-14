@@ -102,15 +102,20 @@ func world_faded() -> float:
 
 ## F766: a copy of `mesh` whose paints are always-on see-through paints (at 0 until a dungeon wall is in the way).
 ## `keep_low` = a floor: the part lower than his chest never fades.
-static func see_mesh(mesh: Mesh, keep_low := false) -> Mesh:
+static func see_mesh(mesh: Mesh, keep_low := false, instance: MeshInstance3D = null) -> Mesh:
 	if mesh == null:
 		return mesh
 	var mkey := [mesh, keep_low]
+	# Fold instance overrides into the fade copy. Duplicating the mesh once to
+	# apply overrides and again to fade it caused an extra renderer readback.
+	if instance:
+		for s in mesh.get_surface_count():
+			mkey.append(instance.get_active_material(s))
 	if _seen_meshes.has(mkey):
 		return _seen_meshes[mkey]
 	var out := mesh.duplicate() as Mesh
 	for s in out.get_surface_count():
-		var own := out.surface_get_material(s)
+		var own: Material = mkey[s + 2] if instance else out.surface_get_material(s)
 		var key := [own, keep_low]
 		if not _world_copies.has(key):
 			var base := _see_version(own)
@@ -123,6 +128,8 @@ static func see_mesh(mesh: Mesh, keep_low := false) -> Mesh:
 			_world_copies[key] = copy
 		if _world_copies[key]:
 			out.surface_set_material(s, _world_copies[key])
+		elif instance and own != out.surface_get_material(s):
+			out.surface_set_material(s, own)
 	var made := []
 	var joined := MergedLook.merge(out, made)  # F1320: its plain paints joined into one part (far fewer draw calls)
 	if joined:

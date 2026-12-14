@@ -118,7 +118,7 @@ const GRIP_SLIDE := -0.03
 const GRIPS := {
 	# Standing and walking (owner, Nov 17: "when I'm walking the pickaxe is backwards"): handle up, head on top with one
 	# point forward and a little down, the other back, like a miner carries it (measured standing and walking).
-	"pickaxe": {"": [Vector3(8, 96, 16), GRIP_SLIDE], "x/Pickaxe_Mine": [Vector3(0, 125, 0), GRIP_SLIDE]},
+	"pickaxe": {"": [Vector3(8, 96, 16), GRIP_SLIDE], "x/Pickaxe_Mine": [Vector3(0, 125, 0), GRIP_SLIDE], "x/Pickaxe_Strike": [Vector3(0, 125, 0), GRIP_SLIDE]},
 	"axe": {"": [Vector3(0, 90, 0), GRIP_SLIDE], "x/Axe_Chop": [Vector3(0, 125, 0), GRIP_SLIDE]},  # (the wrist turns in the chop too)
 	"axe_2h": {"": [Vector3(0, 90, 0), GRIP_SLIDE]},
 	"sword": {"": [Vector3(0, 90, 0), GRIP_SLIDE]},
@@ -180,6 +180,10 @@ const MADE := {
 	"Pickaxe_Mine": [
 		[0.0, "b/TreeChopping", 0.9], [0.38, "b/TreeChopping", 0.7], [0.55, "Sword_Attack", 0.36],
 		[0.7, "Sword_Attack", 0.5], [1.0, "b/TreeChopping", 0.9]],
+	# Use the mining motion at the combat hit time, leaving digging at 55%.
+	"Pickaxe_Strike": [
+		[0.0, "b/TreeChopping", 0.9], [0.25, "b/TreeChopping", 0.7], [0.40, "Sword_Attack", 0.36],
+		[0.62, "Sword_Attack", 0.5], [1.0, "b/TreeChopping", 0.9]],
 	# A wood chop (owner, Nov 17: the pack's tree chop held the axe up by his face with the arm bent): raise the axe
 	# over the shoulder, bring it down with the arm out in front, recover. The strike lands at 0.55 (DwarfModel.swing).
 	"Axe_Chop": [
@@ -236,7 +240,9 @@ var _hold_amount := 0.0
 ## then swung forward through his head (owner: "the pickaxe is the wrong way when I'm running"). So from a jog up
 ## the tool turns in the fist to trail back and a little down and out, away from the head. Set by DwarfModel.set_held.
 var carrying := false
+var player_motion := true
 var _carry := 0.0
+var outfit
 var move_speed := 0.0  ## m/s, as last given to set_motion (DwarfFist: the second hand lets go when running)
 ## The tool holder in the right fist (DwarfModel puts the tool model in it): its +Y is the handle, out of the thumb side
 ## of the fist, the way the pack's sword animations hold a sword. How the tool turns in the fist depends on the tool
@@ -249,6 +255,7 @@ var grip_local := Transform3D()
 var fist: DwarfFist  ## closes the fingers round the handle (after the dwarf shaping)
 var shield_grip: Node3D  ## the shield's holder on the left forearm (DwarfModel.set_shield): see SHIELD_GRIPS
 var tool_look := ""
+var upper_elapsed := 0.0
 var _upper_clip := ""  ## the upper-body one-shot playing now (for GRIPS)
 var _spear_aim := 0.0
 var _upper_start := 0.0  ## when the upper one-shot started (s) and how fast it plays (for the great swings)
@@ -275,7 +282,7 @@ var one: Dictionary = {}
 var one_weight := 0.0
 ## How a swing hands back to his own arms: over one_blend_out s, and with one_ease the weight eases in and out (a
 ## slow start and a soft landing) instead of a straight line. Ghosts (Ghost._dress, owner Nov 22: "the mace teleports a
-## little at the last second" on its way back): 0.6 s eased. The dwarf himself keeps DwarfOneSwing.BLEND_OUT, straight.
+## little at the last second" on its way back): 0.6 s eased. The player uses the shorter eased return.
 var one_blend_out := DwarfOneSwing.BLEND_OUT
 var one_ease := false
 var _one_lin := 0.0  ## (the straight-line weight one_weight is eased from)
@@ -794,6 +801,10 @@ func dwarf_rest_poses() -> Array:
 
 
 func _process(delta: float) -> void:
+	if outfit:
+		outfit.advance(delta)
+	if _upper_clip.begins_with("c/") and tree.get("parameters/upper/active"):
+		upper_elapsed += delta * swing_rate
 	for h in [right_hand, left_hand]:
 		var p := h.get_parent() as Node3D
 		h.scale = Vector3.ONE / p.global_transform.basis.get_scale()
@@ -850,11 +861,15 @@ const SHOULDER_DIR := Vector3(0.55, 0.32, 1.0)  ## back, up and out over the sho
 const CARRY_ANIM := "x/Carry_Shoulder"
 ## F1377 (owner, Dec 13, Brass Vault: "the new sword pokes into his head while running"): the sword isn't carried on
 ## the shoulder. The arm stays down and swings, the blade lies level along his right side, pointing back.
-const LOW_CARRY := ["sword"]
+const LOW_CARRY := ["pickaxe", "sword", "spear", "axe", "mace", "hammer", "shovel"]
 const SIDE_DIR := Vector3(0.12, 0.0, 1.0)  ## back along his right side, a touch out from his leg, level
-## How far the sword's low carry is on (0..1): DwarfFist lets the wrist turn as far as it takes then.
+## Blend amount for a low carry, excluding the roll.
 func low_carry() -> float:
-	return _carry if tool_look in LOW_CARRY and not _roll_on() else 0.0
+	return _carry if uses_low_carry() and not _roll_on() else 0.0
+
+
+func uses_low_carry() -> bool:
+	return tool_look == "sword" or (player_motion and tool_look in LOW_CARRY)
 
 
 func hold_turn(tool: Basis) -> Quaternion:
@@ -867,15 +882,24 @@ func hold_turn(tool: Basis) -> Quaternion:
 		var ahead := (global_basis * Vector3(0, -0.05, -1)).normalized()
 		q = Quaternion(point, ahead).slerp(Quaternion.IDENTITY, 1.0 - _spear_aim)
 		tool = Basis(q) * tool
-	if _carry <= 0.0:
+	if _carry <= 0.0 or tool_look == "crossbow":
 		return q
 	var turn: Quaternion
-	if _roll_on():
+	if player_motion and tool_look == "spear":
+		# The shaft is along -Z, unlike the +Y handles. Keep the point outboard.
+		var forward := global_basis * Vector3(0.10, 0.14, -1.0)
+		turn = Quaternion.IDENTITY.slerp(Quaternion(-tool.z.normalized(), forward.normalized()), _carry)
+	elif _roll_on():
 		var up := tool.y.normalized()
 		var want := (global_basis * CARRY_DIR).normalized()
 		turn = Quaternion(up, want).slerp(Quaternion.IDENTITY, 1.0 - _carry)
 	else:
-		var y := (global_basis * (SIDE_DIR if tool_look in LOW_CARRY else SHOULDER_DIR)).normalized()
+		var direction := SHOULDER_DIR
+		if tool_look == "sword" or (player_motion and tool_look == "pickaxe"):
+			direction = SIDE_DIR if tool_look == "sword" else Vector3(0.2, 0.21, 1.0)
+		elif uses_low_carry():
+			direction = Vector3(0.18, 0.55, -0.83)
+		var y := (global_basis * direction).normalized()
 		var x := (global_basis.y - global_basis.y.dot(y) * y).normalized()  # the head's points up and down
 		var want := Basis(x, y, x.cross(y))
 		var now := tool.orthonormalized()
@@ -915,8 +939,10 @@ func _update_grip(delta: float) -> void:
 
 
 const GREAT_WALK := 0.3  ## m/s: faster than this (and not swinging), the great weapon goes onto his shoulder
-## Both hands on the great weapon now (standing or swinging); else it rests on his shoulder (set_motion).
+## Players keep both hands on the shaft during locomotion, releasing it for full-body reactions.
 func great_two_hands() -> bool:
+	if player_motion:
+		return not tree.get("parameters/full/active")
 	return _carry < 0.5
 
 
@@ -939,8 +965,18 @@ func great_pose(delta: float) -> Dictionary:
 		great_move = clip.trim_prefix("g/")
 		great_t = clampf(t, 0.0, 1.0)
 		var k := smoothstep(0.0, DwarfGreatSwing.BLEND_IN, great_t)  # (eases in from wherever he was)
-		great = DwarfGreatSwing.blend(_great_from, DwarfGreatSwing.swing_quick(great_move, great_t) if quick_great
-				else DwarfGreatSwing.swing(great_move, great_t), k)
+		# Ease the fastest part of the heavy swings without shifting contact.
+		# The quick spin and the continuous whirl have their own timing.
+		var sample := great_t
+		if player_motion and not DwarfGreatSwing.QUICK.has(great_move) and not DwarfGreatSwing.LOOPS.has(great_move):
+			var hit := DwarfGreatSwing.HIT_AT
+			if sample < hit:
+				sample = hit * pow(sample / hit, 0.78)
+			else:
+				var u := (sample - hit) / (1.0 - hit)
+				sample = hit + (1.0 - hit) * u * (0.8 + 0.2 * u)
+		great = DwarfGreatSwing.blend(_great_from, DwarfGreatSwing.swing_quick(great_move, sample) if quick_great
+				else DwarfGreatSwing.swing(great_move, sample), k)
 	else:
 		great_move = ""
 		var st := DwarfGreatSwing.stance(_stance_clock) if great_stance.is_empty() else own_stance(great_stance, _stance_clock)
@@ -989,14 +1025,14 @@ func one_pose(delta: float) -> Dictionary:
 		if one_move.begins_with("Ual"):  # (chat 15: UAL 2's half-second hits eased in over 3 frames: a snap; owner: "he's losing his sword at the start")
 			blend_in = maxf(blend_in, UAL_BLEND_IN / maxf(tree.get_animation(clip).length / _upper_scale, 0.01))
 		var k := smoothstep(_one_skip_now, _one_skip_now + blend_in, one_t)
-		var now := DwarfOneSwing.swing(one_move, one_t)
+		var now := DwarfOneSwing.swing(one_move, one_t, player_motion)
 		one = DwarfGreatSwing.blend(_one_from, now, k) if _one_from_w > 0.0 else now
 		one_weight = lerpf(_one_from_w, 1.0, k)
 		_one_lin = one_weight
 	else:
 		one_move = ""
 		_one_lin = move_toward(_one_lin, 0.0, delta / maxf(one_blend_out, 0.01))
-		one_weight = smoothstep(0.0, 1.0, _one_lin) if one_ease else _one_lin
+		one_weight = smoothstep(0.0, 1.0, _one_lin) if one_ease or player_motion else _one_lin
 	return one
 
 
@@ -1076,12 +1112,14 @@ func set_motion(speed: float, on_floor: bool, rolling: bool, roll_duration: floa
 	var dt := get_process_delta_time()
 	# Walking keeps the tool as the fist holds it; from a jog up it trails behind (hold_turn). Never during a
 	# swing or a held pose: those animations aim the tool themselves.
-	var want := clampf((speed - 4.4) / 1.2, 0.0, 1.0) if carrying else 0.0  # (only when really running: F494)
+	var want := smoothstep(1.65, 3.8, speed) if carrying and tool_look in DwarfFist.HANDLE_LOOKS else 0.0
+	if not player_motion and carrying:
+		want = clampf((speed - 4.4) / 1.2, 0.0, 1.0)
 	# Great axe and great maul (F389): standing still, both hands in the Foreman's stance (DwarfGreatSwing); walking
 	# and running, it rests on his right shoulder in one hand (owner, round 3; Nov 20: "stays as it is").
 	var two_h := carrying and tool_look in DwarfFist.TWO_HANDED
 	if two_h:
-		want = 1.0 if speed > GREAT_WALK else 0.0
+		want = 1.0 if not player_motion and speed > GREAT_WALK else 0.0
 	move_speed = speed
 	if carrying and (rolling or _roll_on()) and not two_h:
 		want = 1.0  # rolling the arms fly about: the tool trails safely behind (owner: pick through his head)
@@ -1091,7 +1129,7 @@ func set_motion(speed: float, on_floor: bool, rolling: bool, roll_duration: floa
 	if tree.get("parameters/upper/active") or _hold != "":
 		_carry = 0.0
 	# the right arm lifts into the shoulder carry while running (not in a roll)
-	_carry_arm = move_toward(_carry_arm, 0.0 if _roll_on() or tool_look in LOW_CARRY else _carry, dt * 8.0)
+	_carry_arm = move_toward(_carry_arm, 0.0 if _roll_on() or uses_low_carry() else _carry, dt * 8.0)
 	tree.set("parameters/carry/blend_amount", _carry_arm)
 	_air = move_toward(_air, 0.0 if on_floor else 1.0, dt * 6.0)
 	if jump_duration > 0.0 and tree.has_animation(ANIMS.air):
@@ -1189,12 +1227,21 @@ static func attack_seconds(weapon: String, heavy: bool, step: int, fallback: flo
 	return DwarfOneSwing.clip_length(clip) * ual_slow(weapon) * third
 
 
+var axe_finisher := false
+
+
 func attack(duration: float, heavy: bool, weapon: String = "sword", step: int = -1) -> void:
 	var moves: Array = attacks.get(weapon, ATTACKS.get(weapon, ATTACKS[""]))
 	var light: Array = moves[0]
 	_attack_flip = not _attack_flip
 	var i := step if step >= 0 else (0 if _attack_flip else 1)
-	play_upper(moves[1] if heavy else light[i % light.size()], duration)
+	axe_finisher = player_motion and weapon == "axe_2h" and not heavy and i % 3 == 2
+	if player_motion and weapon == "pickaxe":
+		play_upper("x/Pickaxe_Strike", duration)
+	elif player_motion and weapon == "axe_2h" and not heavy and i % 3 == 1:
+		play_upper("great_slice", duration)
+	else:
+		play_upper(moves[1] if heavy else light[i % light.size()], duration)
 
 
 ## A spear thrust (owner, Nov 17: "spears should have a different attack animation, that he's actually spearing
@@ -1210,6 +1257,7 @@ func _play(layer: String, what: String, duration: float) -> void:
 	var node := (tree.tree_root as AnimationNodeBlendTree).get_node(layer + "_anim") as AnimationNodeAnimation
 	node.animation = anim_name
 	if layer == "upper":
+		upper_elapsed = 0.0
 		_upper_clip = anim_name
 		_upper_start = Time.get_ticks_msec() / 1000.0
 		_upper_scale = tree.get_animation(anim_name).length / duration if duration > 0.0 else 1.0
@@ -1419,6 +1467,9 @@ var _cap: Node3D  ## the starting iron cap (hidden under an armor helmet)
 
 
 func set_wear(ids: Array) -> void:
+	# Several slots come from the same large scene. Hold each source just for
+	# this change, even if the V3 meshes replace all references to the original.
+	var sources: Variant = null
 	for id in _worn.keys():
 		if id not in ids:
 			_worn[id].queue_free()
@@ -1427,9 +1478,13 @@ func set_wear(ids: Array) -> void:
 		if _worn.has(id):
 			continue
 		if String(id).begins_with("armor_"):
-			var made := _wear_armor(id)
+			if sources == null:
+				sources = {}
+			var made := _wear_armor(id, sources)
 			if made:
 				_worn[id] = made
+				if outfit:
+					outfit.equip(String(id), made)
 		elif has_method("_wear_" + id):
 			_worn[id] = call("_wear_" + id)
 	# An armor helmet replaces the starting iron cap; a hand-built one brings his hat hair (the head is swapped).
@@ -1461,6 +1516,8 @@ func set_wear(ids: Array) -> void:
 	if is_instance_valid(_body_root) and scale.y > 0.0:
 		_sole_y = sole / scale.y
 		_body_root.position.y = _sole_y + _roll_lift
+	if outfit:
+		outfit.change(_worn)
 
 
 ## Armor sets (docs/design/armor.md): colour + surface of each material.
@@ -1519,7 +1576,12 @@ const ARMOR_SOLE := 0.029
 
 ## Builds one armor piece from its id: armor_<head|chest|feet>_<material>. A hand-built set (ARMOR_FILES) when the
 ## hand-built body is worn; otherwise simple shapes on bones (sizes in each bone's own units, front toward +Z).
-func _wear_armor(id: String) -> Node3D:
+func _wear_armor(id: String, sources := {}) -> Node3D:
+	if outfit and id in ["armor_legs_leather", "armor_legs_hide"]:
+		# V3 fits the trousers directly to the leg mesh. Skip the old rigid thigh tubes.
+		var trousers := Node3D.new()
+		add_child(trousers)
+		return trousers
 	var parts := id.split("_")
 	if parts.size() < 3:
 		return null
@@ -1528,9 +1590,9 @@ func _wear_armor(id: String) -> Node3D:
 		var look_file: String = ARMOR_PLATES.get(parts[2], "") if armor_look == "plate" else ""
 		# (the Iron King's set also brings his own iron legs + boots: armor_legs_* / armor_feet_*, F981 Nov 28)
 		if look_file != "" and (parts[1] in ["head", "chest"] or parts[2] == "ironking") and ResourceLoader.exists(look_file):
-			made = _wear_built_armor(parts[1], look_file)  # (the chest brings its gauntlets: armor_chest_gauntlet_*, Nov 27)
+			made = _wear_built_armor(parts[1], look_file, sources)  # (the chest brings its gauntlets: armor_chest_gauntlet_*, Nov 27)
 		if not made:
-			made = _wear_built_armor(parts[1], ARMOR_FILES[parts[2]])
+			made = _wear_built_armor(parts[1], ARMOR_FILES[parts[2]], sources)
 		if made:
 			if parts[2] == "copper":
 				_dull_shine(made)
@@ -1592,8 +1654,10 @@ func _dull_shine(holder: Node3D) -> void:
 
 ## One piece of a hand-built set (slot: head, chest, feet): its meshes go onto the skeleton like the body's and are freed
 ## with the returned holder. Null when the file has no such piece (e.g. the legs slot: sets have 3 pieces).
-func _wear_built_armor(slot: String, path: String) -> Node3D:
-	var src: Node = (load(path) as PackedScene).instantiate()
+func _wear_built_armor(slot: String, path: String, sources := {}) -> Node3D:
+	if not sources.has(path):
+		sources[path] = load(path)
+	var src: Node = (sources[path] as PackedScene).instantiate()
 	var found := src.find_children("armor_%s_*" % slot, "MeshInstance3D", true, false)
 	if found.is_empty():
 		src.free()
@@ -1610,6 +1674,8 @@ func _wear_built_armor(slot: String, path: String) -> Node3D:
 				found.erase(mi)
 		found += own_hair.find_children("armor_head_hair*", "MeshInstance3D", true, false)
 	for mi: MeshInstance3D in found:
+		if outfit:
+			mi.set_meta("outfit_piece", String(mi.name))
 		var hair := String(mi.name).begins_with("armor_head_hair")
 		_bind_to_skeleton(mi)
 		if String(mi.name).contains("gauntlet"):

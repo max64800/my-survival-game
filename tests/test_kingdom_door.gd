@@ -4,6 +4,7 @@ extends TestCase
 
 var auth: GameAuthority
 var player: Node3D
+var door: KingdomDoor
 
 
 func _setup() -> void:
@@ -14,9 +15,12 @@ func _setup() -> void:
 	auth.add_player(1, player)
 	auth.drops_root = Node3D.new()  # (F1319: the King's Key falls as a drop)
 	auth.add_child(auth.drops_root)
+	door = KingdomDoor.new()
+	tree.root.add_child(door)
 
 
 func _teardown() -> void:
+	door.free()
 	auth.queue_free()
 	player.queue_free()
 
@@ -28,11 +32,9 @@ func test_touch_starts_the_quest_once() -> void:
 	check_eq(Quest.step_id(auth.world_state), "find_king", "first step: find the lost king")
 	check(not auth.request_touch_kingdom_door(1), "touching again only says it's sealed")
 	check(not auth.kingdom_door_open(), "still shut")
-	var d := KingdomDoor.new()
-	check(d.use_info().has("kingdom_door"), "shut: E on it touches it")
+	check(door.use_info().has("kingdom_door"), "shut: E on it touches it")
 	auth.open_kingdom_door()
-	check(d.use_info().is_empty(), "open: nothing to touch")
-	d.free()
+	check(door.use_info().is_empty(), "open: nothing to touch")
 	check(auth.kingdom_door_open(), "the host opened it (saved in world_state)")
 	check_eq(String(auth.world_state.get("kingdom_door", "")), "open", "saved for everyone")
 	_teardown()
@@ -94,6 +96,30 @@ func test_the_key_opens_the_door() -> void:
 	check(auth.kingdom_door_open(), "the key opened the door")
 	check_eq(ps.inventory.count_of(Quest.KEY_ITEM), 0, "the key stays in the door")
 	check_eq(Quest.step_id(auth.world_state), "done", "zone 1's quest is done")
+	_teardown()
+
+
+func test_host_requires_the_player_to_be_at_the_kingdom_door() -> void:
+	_setup()
+	door.position = Vector3(40, 2, 20)
+	door.rotation.y = PI / 2.0
+	var friend := Node3D.new()
+	tree.root.add_child(friend)
+	auth.add_player(2, friend)
+	var bag := auth.get_player(2).inventory
+	check(not auth.request_touch_kingdom_door(2), "a distant player cannot start the quest")
+	check(not Quest.started(auth.world_state), "the quest still waits for the first visit")
+	player.global_position = door.to_global(Vector3(0, 1.3, 3))
+	auth.request_touch_kingdom_door(1)
+	bag.add(Quest.KEY_ITEM, 1)
+	auth.request_touch_kingdom_door(2)
+	check(not auth.kingdom_door_open(), "the door stays shut while the key carrier is away")
+	check_eq(bag.count_of(Quest.KEY_ITEM), 1, "the distant player keeps the key")
+	friend.global_position = door.to_global(Vector3(6.5, 1.3, 2))
+	auth.request_touch_kingdom_door(2)
+	check(auth.kingdom_door_open(), "a friend at the gate can open the shared door")
+	check_eq(bag.count_of(Quest.KEY_ITEM), 0, "the key is consumed once")
+	friend.queue_free()
 	_teardown()
 
 

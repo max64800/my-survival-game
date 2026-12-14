@@ -10,6 +10,14 @@ const MAX_VARIANTS := 4
 ## Sounds the owner cut on the fight sound page (F1328/F1329, Dec 11): their files are gone, so every call to them
 ## plays nothing. Old calls can stay; the sound checks skip these names. Never add their files back.
 const CUT := ["thud", "hit_blunt"]
+## Pre-mixed recordings. One player per cue, even for layered impacts.
+const COMBAT := [
+	"swing_light", "swing_heavy", "hit", "hit_heavy", "hit_axe", "hit_axe_2h", "hit_spear",
+	"hit_mace", "hit_warhammer", "block_thud", "parry_clash", "hurt", "bones_hurt",
+	"bat_hit", "bat_hurt", "beetle_hurt", "snail_hurt", "spider_hurt", "shell_clank",
+	"ghost_hit", "ghost_strike",
+]
+static var _last_take := {}
 
 static var _streams := {}  ## name -> Array[AudioStream]
 static var muted := false  ## tests and the autopilot can turn sounds off
@@ -36,6 +44,18 @@ static func warm_up(names: Array) -> void:
 		_variants(n)
 
 
+## Draw uniformly from all takes except the one just heard, without retrying.
+static func _take(name: String, list: Array) -> AudioStream:
+	if list.size() < 2 or name not in COMBAT:
+		return list.pick_random()
+	var last: int = _last_take.get(name, -1)
+	var index := randi_range(0, list.size() - (2 if last >= 0 else 1))
+	if last >= 0 and index >= last:
+		index += 1
+	_last_take[name] = index
+	return list[index]
+
+
 ## A sound at a spot in the world (fades with distance).
 ## `reach`: metres away it can still be heard (owner, Nov 20: the crushers were heard all over the dungeon).
 static func play(name: String, at: Vector3, volume_db: float = 0.0, pitch: float = 1.0, reach: float = 45.0) -> AudioStreamPlayer3D:  ## (returned so a caller can stop it early)
@@ -44,7 +64,7 @@ static func play(name: String, at: Vector3, volume_db: float = 0.0, pitch: float
 	if muted or list.is_empty() or tree == null or tree.root == null:
 		return null
 	var p := AudioStreamPlayer3D.new()
-	p.stream = list.pick_random()
+	p.stream = _take(name, list)
 	p.volume_db = volume_db
 	p.pitch_scale = pitch * randf_range(0.92, 1.08)
 	p.bus = SoundSettings.EFFECTS_BUS
@@ -94,7 +114,7 @@ static func ui(name: String, volume_db: float = -4.0, pitch: float = 1.0) -> voi
 	if muted or list.is_empty() or tree == null or tree.root == null:
 		return
 	var p := AudioStreamPlayer.new()
-	p.stream = list.pick_random()
+	p.stream = _take(name, list)
 	p.volume_db = volume_db
 	p.pitch_scale = pitch * randf_range(0.95, 1.05)
 	p.bus = SoundSettings.EFFECTS_BUS

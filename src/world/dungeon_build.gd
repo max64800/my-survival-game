@@ -292,6 +292,8 @@ var mine: MineTraps  ## Lampwick Drift's traps and lamps
 const SYNCED := ["door", "hand_door", "seal", "gate", "portcullis", "lever"]  ## the kinds _sync_doors moves
 var _synced: Array = []
 var _synced_of := -1
+var _foot_traps := {}  # XZ cell -> ids, in original placement order
+const TRAP_CELL := 8.0
 var crushers: Array = []        ## thing ids of the crushers (each moves its weight every frame)
 var ladders: Array[Vector3] = []  ## the plans' ladder pieces, in the world (Old Pell's shafts)
 var ladder_tall: Array[float] = []  ## how tall each one is (a piece at scale 1.25 is 2.5 m: Mossprop's upper ladder)
@@ -575,17 +577,44 @@ const SEEN_MARGIN := 8.0
 const MOUTH_ALWAYS := 24.0
 
 
-static func batch_cells(xforms: Array) -> Array:
+static func batch_cells(xforms: Array, mouth := Vector3.INF, compact := true) -> Array:
 	var by := {}
 	for t: Transform3D in xforms:
 		var k := Vector3i((t.origin / CELL).floor())
 		if not by.has(k):
 			by[k] = []
 		(by[k] as Array).append(t)
+	# Join small groups split by a grid line only when they fit within half
+	# a cell. Keep the same floor and the original entrance visibility rule.
+	if not compact or by.size() < 2:
+		return by.values()
+	var nearby := [Vector3i.RIGHT, Vector3i.BACK, Vector3i(1, 0, 1), Vector3i(-1, 0, 1)]
+	for k: Vector3i in by.keys():
+		if not by.has(k):
+			continue
+		var a: Array = by[k]
+		if a.size() > 4:
+			continue
+		var entrance := (a[0] as Transform3D).origin.distance_to(mouth) <= MOUTH_ALWAYS
+		for offset: Vector3i in nearby:
+			var key := k + offset
+			if not by.has(key):
+				continue
+			var b: Array = by[key]
+			if a.size() + b.size() > 8 or entrance != ((b[0] as Transform3D).origin.distance_to(mouth) <= MOUTH_ALWAYS):
+				continue
+			var bounds := AABB((a[0] as Transform3D).origin, Vector3.ZERO)
+			for t: Transform3D in a:
+				bounds = bounds.expand(t.origin)
+			for t: Transform3D in b:
+				bounds = bounds.expand(t.origin)
+			if bounds.size.x <= 8 and bounds.size.z <= 8 and bounds.size.y <= 6:
+				a.append_array(b)
+				by.erase(key)
 	return by.values()
 
 
-func _build(d: Dictionary, plan: Dictionary) -> void:
+func _build(d: Dictionary, plan: Dictionary, compact := true) -> void:
 	var root := Node3D.new()
 	root.name = String(d.id)
 	var body := StaticBody3D.new()  # one body for every wall and floor: solid, and the pickaxe doesn't dig through it
@@ -593,6 +622,9 @@ func _build(d: Dictionary, plan: Dictionary) -> void:
 	body.collision_mask = 0
 	body.add_to_group(RuinKit.GROUP)
 	root.add_child(body)
+	# This static shell never resizes its collision shapes. Keep one per exact
+	# scaled size in this dungeon. Moving props and destructibles remain separate.
+	var shell_shapes := {}
 	var all := placements(d, plan, true)
 	for model in all:
 		var scene := _scene(String(model))
@@ -602,13 +634,13 @@ func _build(d: Dictionary, plan: Dictionary) -> void:
 		var inst := scene.instantiate() as Node3D
 		var whole := AABB()
 		var first := true
-		var cells := batch_cells(xforms)
+		var cells := batch_cells(xforms, d.mouth, compact)
 		for mi in inst.find_children("*", "MeshInstance3D", true, false):
 			var m := mi as MeshInstance3D
 			if m.mesh == null:
 				continue
 			var rel := _rel_xform(inst, m)
-			var look := CameraFade.see_mesh(_own_mesh(m), lies_low(String(model)))  # (F766: walls fade like buildings)
+			var look := CameraFade.see_mesh(m.mesh, lies_low(String(model)), m)  # (F766: walls fade like buildings)
 			for cell: Array in cells:
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -637,7 +669,7 @@ func _build(d: Dictionary, plan: Dictionary) -> void:
 		if String(model) in NO_BODY or _is_flat_junk(String(model)):
 			continue
 		for t in xforms:
-			_add_boxes(body, String(model), t as Transform3D, whole)
+			_add_boxes(body, String(model), t as Transform3D, whole, shell_shapes)
 	for p in plan.get("props", []):  # (owner, Nov 20: the recipe stand is solid; its Storage box only draws it)
 		if String(p.model).begins_with("dungeon/recipe_stand"):  # (Hald's is stone: recipe_stand_stone)
 			_add_boxes(body, String(p.model), _xform(d, p.pos, float(p.yaw), 1.0, 0.0), AABB())
@@ -780,7 +812,7 @@ static func warm_look(model: String, scene: PackedScene) -> void:
 		return
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		if (mi as MeshInstance3D).mesh:
-			CameraFade.see_mesh(_own_mesh(mi), lies_low(model))
+			CameraFade.see_mesh(mi.mesh, lies_low(model), mi)
 	inst.free()
 
 
@@ -789,7 +821,7 @@ static func add_boxes(body: StaticBody3D, model: String, t: Transform3D, whole: 
 	_add_boxes(body, model, t, whole)
 
 
-static func _add_boxes(body: StaticBody3D, model: String, t: Transform3D, whole: AABB) -> void:
+static func _add_boxes(body: StaticBody3D, model: String, t: Transform3D, whole: AABB, shapes := {}) -> void:
 	if model.get_file().begins_with("stairs__"):
 		# F847 (owner, Nov 25: "all of the stairs are broken"): a building kit stairs (Hald's stone stairs) got the box
 		# round the whole model: a 2 m block, you stood on air at its top and bumped its sides. Now the same slanted
@@ -810,15 +842,21 @@ static func _add_boxes(body: StaticBody3D, model: String, t: Transform3D, whole:
 		fs.set_meta("surface", "metal")
 		body.add_child(fs)
 		return
-	var boxes: Array = BOXES.get(model, [[whole.get_center(), whole.size]])
+	var boxes: Array = BOXES[model] if BOXES.has(model) else [[whole.get_center(), whole.size]]
+	var sc := t.basis.get_scale()
+	var orientation := t.basis.orthonormalized()
+	var surface := surface_of(model)
 	for bx in boxes:
 		var cs := CollisionShape3D.new()
-		var sh := BoxShape3D.new()
-		var sc := t.basis.get_scale()
-		sh.size = ((bx[1] as Vector3) * sc).abs()
+		var size := ((bx[1] as Vector3) * sc).abs()
+		var sh: BoxShape3D = shapes.get(size)
+		if sh == null:
+			sh = BoxShape3D.new()
+			sh.size = size
+			shapes[size] = sh
 		cs.shape = sh
-		cs.transform = Transform3D(t.basis.orthonormalized(), t * (bx[0] as Vector3))
-		cs.set_meta("surface", surface_of(model))  # (what a running dwarf kicks up here, F775)
+		cs.transform = Transform3D(orientation, t * (bx[0] as Vector3))
+		cs.set_meta("surface", surface)
 		body.add_child(cs)
 
 
@@ -1281,6 +1319,20 @@ static func _parts(body: Node) -> Array:
 
 # ================================================================== host: traps that watch where you stand
 
+func _index_foot_traps() -> void:
+	_foot_traps.clear()
+	for id in things:
+		var th: Dictionary = things[id]
+		if th.kind != "floor" and th.kind != "drip":
+			continue
+		# The floor trigger uses the plan origin, not the mesh's centre.
+		var at: Vector3 = th.centre if th.kind == "drip" else th.xform.origin
+		var reach := DRIP_REACH if th.kind == "drip" else 1.42 # half diagonal, including rotated tiles
+		for x in range(floori((at.x - reach) / TRAP_CELL), floori((at.x + reach) / TRAP_CELL) + 1):
+			for z in range(floori((at.z - reach) / TRAP_CELL), floori((at.z + reach) / TRAP_CELL) + 1):
+				(_foot_traps.get_or_add(Vector2i(x, z), []) as Array).append(id)
+
+
 func _physics_process(delta: float) -> void:
 	_clock += delta
 	if not hooked:
@@ -1296,6 +1348,7 @@ func _physics_process(delta: float) -> void:
 	if things.size() != _synced_of:  # (only the things _sync_doors moves: not every stalactite and floor tile, each step)
 		_synced_of = things.size()
 		_synced = things.keys().filter(func(i): return String(things[i].kind) in SYNCED)
+		_index_foot_traps()
 	for id in _synced:  # (a friend who joins gets the doors with the world state: show them as the host has them)
 		_sync_doors(id)
 	if auth == null or not auth.is_host():
@@ -1317,14 +1370,13 @@ func _physics_process(delta: float) -> void:
 		if not maker.dungeons.any(func(d): return DungeonMap.near_box(d, p, 12.0)):
 			continue  # (out in the cave: no trap or floor tile can reach you, skip walking every dungeon's things)
 		mine.host_check(auth, pid, p, step)
-		for id in things:
+		for id in _foot_traps.get(Vector2i(floori(p.x / TRAP_CELL), floori(p.z / TRAP_CELL)), []):
 			var th: Dictionary = things[id]
 			if th.get("gone", false) or is_broken(id):
 				continue
 			var c: Vector3 = th.centre
-			var flat := Vector2(p.x - c.x, p.z - c.z).length()
 			if th.kind == "drip" and p.y < c.y and p.y > float(th.landing) - 1.0:
-				if flat < DRIP_REACH:  # (right under it: owner, Nov 20)
+				if Vector2(p.x - c.x, p.z - c.z).length_squared() < DRIP_REACH * DRIP_REACH:
 					_fall(id)
 			elif th.kind == "floor":
 				var q := DungeonMap.to_local(th.d, p)
@@ -1350,9 +1402,11 @@ func _traps_hit_creatures(auth: GameAuthority) -> void:
 	var mm := auth.monsters
 	if mm == null:
 		return
-	for m in mm.monsters.values():
-		var mon := m as Monster
-		if mon == null or not mon.is_alive():
+	# A trap kill can synchronously remove members of this encounter. Resolve
+	# each id against the live roster before reading a physics transform.
+	for uid in mm.monsters.keys():
+		var mon := MineTraps.trap_target(mm.monsters, uid)
+		if mon == null:
 			continue
 		var at := mon.global_position
 		for d in maker.dungeons:

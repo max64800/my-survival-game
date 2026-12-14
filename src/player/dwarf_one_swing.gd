@@ -74,7 +74,7 @@ static func clip_length(clip: String) -> float:
 
 
 ## The swing `move` at `t` (0..1 of the swing): the clip's strike lands at HIT_AT.
-static func swing(move: String, t: float) -> Dictionary:
+static func swing(move: String, t: float, steady_arc := false) -> Dictionary:
 	_load()
 	if not _clips.has(move):
 		return {}
@@ -83,6 +83,34 @@ static func swing(move: String, t: float) -> Dictionary:
 	var sec := DwarfGreatSwing.rhythm_time(float(c[2]), length, t, HIT_AT)
 	var poses: Array = c[3]
 	var f := clampf(sec, 0.0, length) * float(c[1])
+	if steady_arc and move.begins_with("Ual"):
+		f = _arc_frame(move, poses, float(c[2]) * float(c[1]), t)
 	var i := clampi(int(floor(f)), 0, poses.size() - 1)
 	var j := mini(i + 1, poses.size() - 1)
 	return DwarfGreatSwing.blend(poses[i], poses[j], f - float(i))
+
+
+# The baked combo clips can rotate through most of a cut in two game frames.
+# Distribute the motion on either side of contact separately. A small time
+# component preserves anticipation even when the weapon barely moves.
+static var _arcs := {}
+
+
+static func _arc_frame(move: String, poses: Array, contact: float, t: float) -> float:
+	if not _arcs.has(move):
+		var cumulative := PackedFloat32Array([0.0])
+		for i in range(1, poses.size()):
+			var prev: Vector3 = poses[i - 1].handle
+			cumulative.append(cumulative[i - 1] + 0.06 + prev.angle_to(poses[i].handle))
+		_arcs[move] = cumulative
+	var arc: PackedFloat32Array = _arcs[move]
+	var hit := clampi(roundi(contact), 0, arc.size() - 1)
+	var distance: float
+	if t <= HIT_AT:
+		var wind := clampf(t / HIT_AT, 0.0, 1.0)
+		distance = arc[hit] * wind * (0.68 + 0.32 * wind)
+	else:
+		var settle := clampf((t - HIT_AT) / (1.0 - HIT_AT), 0.0, 1.0)
+		distance = lerpf(arc[hit], arc[-1], settle * (1.45 - 0.45 * settle))
+	var end := clampi(arc.bsearch(distance), 1, arc.size() - 1)
+	return end - 1 + inverse_lerp(arc[end - 1], arc[end], distance)

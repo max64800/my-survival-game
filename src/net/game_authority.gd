@@ -4248,12 +4248,15 @@ func _rpc_touch_kingdom_door() -> void:
 
 ## Host. Returns true if this touch started the quest.
 func request_touch_kingdom_door(peer_id: int) -> bool:
-	if not is_host() or get_player(peer_id) == null or kingdom_door_open():
+	var ps := get_player(peer_id)
+	var door := KingdomDoor.instance
+	if not is_host() or ps == null or not is_instance_valid(ps.node) or not is_instance_valid(door) or kingdom_door_open():
+		return false
+	if not door.within_touch_range(_chest(ps), REACH + 0.5):  # allow for the host's last player position update
 		return false
 	if not Quest.started(world_state):
 		quest_start()
 		return true
-	var ps := get_player(peer_id)
 	if ps.inventory.count_of(Quest.KEY_ITEM) > 0:  # F1319: whoever carries the King's Key opens it for everyone
 		ps.inventory.remove(Quest.KEY_ITEM, 1)
 		open_kingdom_door()

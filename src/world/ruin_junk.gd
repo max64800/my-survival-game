@@ -202,20 +202,23 @@ func _draw(ruins: Dictionary) -> void:
 		var inst := scene.instantiate() as Node3D
 		var whole := AABB()
 		var first := true
+		var cells := DungeonBuild.batch_cells(xforms)
 		for mi in inst.find_children("*", "MeshInstance3D", true, false):
 			var m := mi as MeshInstance3D
 			if m.mesh == null:
 				continue
 			var rel := DungeonBuild._rel_xform(inst, m)
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = DungeonBuild._own_mesh(m)
-			mm.instance_count = xforms.size()
-			for i in xforms.size():
-				mm.set_instance_transform(i, (xforms[i] as Transform3D) * rel)
-			var mmi := MultiMeshInstance3D.new()
-			mmi.multimesh = mm
-			_root.add_child(mmi)
+			var look := DungeonBuild._own_mesh(m)
+			for cell: Array in cells:
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = look
+				mm.instance_count = cell.size()
+				for i in cell.size():
+					mm.set_instance_transform(i, (cell[i] as Transform3D) * rel)
+				var mmi := MultiMeshInstance3D.new()
+				mmi.multimesh = mm
+				_root.add_child(mmi)
 			var b := rel * m.get_aabb()
 			whole = b if first else whole.merge(b)
 			first = false

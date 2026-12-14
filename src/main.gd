@@ -38,6 +38,7 @@ var free_cam: FreeCam  ## F4 in dev builds: fly the camera alone for screenshots
 var session: Session
 var players_root: Node3D
 var _ready_to_play := false
+var _load_started_ms := -1
 var _look_warmup: LookWarmup  ## F748: the last loading step (draws every look once)
 var _ruin_preload: RuinPreload  ## F748 part 2: builds a new world's ruins behind the loading screen
 var _away := false  ## Alt+Tabbed out with the mouse in the game (F228)
@@ -385,6 +386,10 @@ func _ready() -> void:
 			debug_script = "res://src/debug/savecheck.gd"
 	# (startcheck is a robot too, but it plays the real new-game start on purpose.)
 	_robot_run = (debug_script != "" and not debug_script.ends_with("startcheck.gd")) or _jungle_kit
+	if debug_script.ends_with("perfcheck.gd") and OS.get_cmdline_user_args().has("menubench") and ClaudeTest.active():
+		# Exercise the normal spawn, quests and ruins. Keep robot input and isolated saves.
+		mode = "menu"
+		_robot_run = false
 	# Every test robot (startcheck too) leaves the real mouse alone (F27), and its window
 	# never takes the keyboard/mouse focus from whatever the owner is doing.
 	Controls.robot = debug_script != ""
@@ -580,6 +585,7 @@ func _show_menu() -> void:
 ## `seed_hint`/`layout_hint`: the world about to be made. Its cave, crystals and plants are then worked out by a helper
 ## while this screen shows and its bar moves (owner, Nov 18: the game froze for ~30 s at "making the cave").
 func _with_loading(job: Callable, seed_hint := 0, layout_hint := 0) -> void:
+	_load_started_ms = Time.get_ticks_msec()
 	var layer := CanvasLayer.new()
 	layer.layer = 100
 	var screen := LoadingScreen.new("Making your world…")  # (the same pictures and tips as the cave cover, F1097)
@@ -591,12 +597,20 @@ func _with_loading(job: Callable, seed_hint := 0, layout_hint := 0) -> void:
 		CaveMaker.use_layout(layout_hint)
 		FreezeWatch.doing = "planning the cave (helper, screen moves)"
 		var th := Thread.new()
-		th.start(_prefetch.bind(seed_hint, layout_hint))
-		while th.is_alive():  # (the bar creeps on its own meanwhile)
-			await get_tree().process_frame
-		th.wait_to_finish()
-		FreezeWatch.doing = "readying the dungeons' looks (screen moves)"
-		await _warm_held_models()
+		var models_ready := Semaphore.new()
+		if th.start(_prefetch.bind(seed_hint, layout_hint, models_ready)) == OK:
+			# Publish both arrays once. Only the main thread touches the renderer.
+			while th.is_alive() and not models_ready.try_wait():
+				await get_tree().process_frame
+			FreezeWatch.doing = "readying dungeon looks alongside cave decorations"
+			await _warm_held_models()
+			FreezeWatch.doing = "finishing cave decorations"
+			while th.is_alive():
+				await get_tree().process_frame
+			th.wait_to_finish()
+		else:
+			_prefetch(seed_hint, layout_hint)
+			await _warm_held_models()
 	job.call()
 	held_models.clear()
 	held_names.clear()
@@ -610,7 +624,7 @@ func _plan_ahead_seed(sd: int) -> int:
 
 
 ## (helper thread) The slow planning for world `sd`, saved where start_game looks for it. (Static: a test times it.)
-static func _prefetch(sd: int, layout: int) -> void:
+static func _prefetch(sd: int, layout: int, models_ready: Semaphore = null) -> void:
 	var key := "%d:%d" % [sd, layout]
 	var t := [Time.get_ticks_msec()]  # (an array: a lambda can't change a plain number it captured)
 	var took := func(what: String) -> void:  # F1146: the log says which plan is slow ("PLAN cave: 12.3 s")
@@ -620,16 +634,8 @@ static func _prefetch(sd: int, layout: int) -> void:
 		World._planned[key] = CaveMaker.new(sd)
 	var maker: CaveMaker = World._planned[key]
 	took.call("cave")
-	var spots := GlowPlacer.place(maker)
-	took.call("crystals")
-	CaveLife.prefetched[key] = CaveLife.cached_plan(maker, spots)
-	took.call("plants")
-	CaveWater.plan(maker, spots)  # F1146: puddles and mist too (~7 s on the Mac)
-	took.call("puddles and mist")
 	MineshaftField.plan(maker)  # F1146: the old mineshafts too (5.4 s on the Mac)
 	took.call("mineshafts")
-	RootPillars.plan(maker)  # F1146: remembered for start_game (it froze the loading screen ~30 s on the Mac)
-	took.call("root pillars")
 	# F1146: the dungeons' and mineshafts' models read from the drive here, with their see-through copies; building
 	# them did both while the loading screen was stuck (the ~28 s "making the cave" freeze on the Mac). Held until
 	# start_game is done.
@@ -640,17 +646,48 @@ static func _prefetch(sd: int, layout: int) -> void:
 		models.merge(run)
 	# F1320: all requested at once, so the files are read side by side (one after the other took 100 s on the Mac)
 	var asked: Array[String] = []
+	# The dummy renderer can initialize the same RID twice when many imported
+	# scenes load concurrently. Keep its reads on this single loading helper.
+	var headless := DisplayServer.get_name() == "headless"
 	for m in models:
 		var path := "res://assets/models/" + String(m)
-		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path, "", true) == OK:
+		if ResourceLoader.exists(path) and (headless or ResourceLoader.load_threaded_request(path, "", true) == OK):
 			asked.append(String(m))
 	for m in asked:
-		var res := ResourceLoader.load_threaded_get("res://assets/models/" + m)
+		var path := "res://assets/models/" + m
+		var res := ResourceLoader.load(path) if headless else ResourceLoader.load_threaded_get(path)
 		if res:
 			held_models.append(res)
 			held_names.append(m)  # (their see-through copies are made by the main thread: _warm_held_models)
 	print("PLAN %d models" % asked.size())
 	took.call("dungeon and mineshaft models")
+	if models_ready:
+		models_ready.post()
+	# Both decorators use these same trees. Finish their shared input first.
+	RootPillars.plan(maker)
+	took.call("root pillars")
+	var clutter_job := Thread.new()
+	if models_ready and PlanCache.enabled and CaveMaker._style != CaveMaker.BLOCKS and OS.get_processor_count() >= 4:
+		clutter_job.start(_plan_clutter.bind(maker))
+	var spots := GlowPlacer.place(maker)
+	took.call("crystals")
+	CaveLife.prefetched[key] = CaveLife.cached_plan(maker, spots)
+	took.call("plants")
+	CaveWater.plan(maker, spots)  # F1146: puddles and mist too (~7 s on the Mac)
+	took.call("puddles and mist")
+	if clutter_job.is_started():
+		clutter_job.wait_to_finish()
+		took.call("remaining clutter wait")
+
+
+# No scene tree or rendering calls. The normal builder reads this same plan,
+# including the random state for hanging roots. A cache miss still builds normally.
+static func _plan_clutter(maker: CaveMaker) -> void:
+	var t := Time.get_ticks_msec()
+	var planner := Clutter.new()
+	planner._cached_plan(maker)
+	planner.free()
+	print("PLAN clutter (parallel): %.1f s" % ((Time.get_ticks_msec() - t) / 1000.0))
 
 
 ## F1146: models _prefetch read ahead, kept loaded until the game is built (then the built nodes hold what they use).
@@ -1399,11 +1436,17 @@ func _process(delta: float) -> void:
 		FreezeWatch.time_part("dust warm-up", t)
 		t = Time.get_ticks_usec()
 		DigCracks.warm_up()  # F337: the crack pictures took ~40 ms on your first rock hit
-		Sfx.warm_up(["dig_rock", "dig_soft", "dig_break", "swing", "swing_light", "swing_heavy", "pickup"])  # F337: same for dig sounds
+		Sfx.warm_up(["dig_rock", "dig_soft", "dig_break", "swing", "pickup"])  # F337
 		FreezeWatch.time_part("crack pictures", t)
+		t = Time.get_ticks_usec()
+		Sfx.warm_up(Sfx.COMBAT)
+		FreezeWatch.time_part("combat sounds", t)
 		t = Time.get_ticks_usec()
 		dwarf.set_physics_process(true)
 		hud.set_loading(false)
+		if _load_started_ms >= 0:
+			print("LOAD request to controls: %d ms" % (Time.get_ticks_msec() - _load_started_ms))
+			_load_started_ms = -1
 		($Music as Music).waiting = false
 		FreezeWatch.time_part("hiding the loading screen", t)
 		FreezeWatch.doing = "first 3 seconds of play"

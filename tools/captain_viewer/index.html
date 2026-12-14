@@ -1,0 +1,37 @@
+﻿<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vault Captain · Brassgate</title>
+<!-- THREE_LICENSE -->
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101316;color:#f5eee0;font:15px system-ui,sans-serif;--gold:#edbd73;--line:#ffffff1c}
+main{display:grid;grid-template-columns:1fr 260px;grid-template-rows:1fr auto;height:100dvh;min-height:530px}
+#stage{position:relative;min-width:0;overflow:hidden;background:radial-gradient(ellipse at 50% 43%,#445059 0,#293139 38%,#14191e 75%,#101418)}
+canvas{display:block;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
+header{position:absolute;top:28px;left:32px;pointer-events:none;text-shadow:0 2px 12px #111}
+small{display:block;font:bold 11px system-ui;letter-spacing:.18em;color:var(--gold);text-transform:uppercase}
+h1{font:normal clamp(24px,3vw,44px) Georgia;margin:6px 0}
+aside{grid-row:1/3;grid-column:2;padding:32px 20px;background:#191d21;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:16px;overflow:auto}
+button,select{background:#262c31;color:#ebeeef;border:1px solid var(--line);border-radius:7px;padding:10px 13px;font:500 14px system-ui;cursor:pointer;white-space:nowrap}
+button:hover,select:hover{border-color:var(--gold);color:var(--gold)}
+button.active,#play{background:var(--gold);color:#231d13;font-weight:650}
+#moves{display:grid;gap:7px}#moves button{text-align:left;padding:13px}b{font:12px monospace;opacity:.62;margin-right:14px}
+#angles{display:flex;gap:4px;position:absolute;bottom:20px;left:50%;transform:translateX(-50%)}
+#angles button{background:#161b20dd;font-size:13px}
+footer{padding:18px 28px 22px;border-top:1px solid var(--line);background:#15191d}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#read{margin-left:auto;color:#d7dcde;font:13px monospace}
+input{width:100%;accent-color:var(--gold);margin:0 0 14px;cursor:pointer}
+#help{margin-top:auto;color:#abb6bd;font-size:13px;line-height:1.75}
+#status{position:absolute;top:52%;width:100%;text-align:center;color:#fff}
+#note{color:var(--gold);font-size:12px;overflow-wrap:anywhere;user-select:all}
+#play{min-width:90px}#copy{border-color:#edbd7366;color:var(--gold)}
+@media(max-width:800px){main{grid-template-columns:1fr;grid-template-rows:1fr auto auto;min-height:610px}aside{grid-row:2;grid-column:1;padding:10px;display:block}#moves{grid-template-columns:repeat(3,1fr);gap:5px}#moves button{text-align:center;padding:9px 4px}aside small,b,#help{display:none}header{top:14px;left:16px}footer{padding:12px}#angles{bottom:8px}button,select,#angles button{font-size:12px;padding:8px}#copy{width:100%;margin-top:6px}#read{font-size:11px}#play{min-width:65px}.row{gap:4px}}
+</style>
+<main><section id="stage"><header><small>Brassgate &nbsp; / &nbsp; Animation review</small><h1>Vault Captain</h1></header>
+<div id="status">Loading the Captain…</div><div id="angles"><button>Front</button><button>Axe side</button><button>Shield side</button><button>Back</button><button>Reset</button></div></section>
+<aside><small>Moves</small><div id="moves"></div>
+<div id="help">Drag to orbit · Scroll to zoom<br>Right-drag to pan<br>Space to play or pause<br>← / → to step one frame<br>1–6 to switch moves</div>
+<button id="copy">Copy pose for feedback</button><div id="note" aria-live="polite"></div></aside>
+<footer><input id="seek" type="range" min="0" step="1" aria-label="Animation frame">
+<div class="row"><button id="play">Pause</button><button id="prev" aria-label="Previous frame">❮</button><button id="next" aria-label="Next frame">❯</button>
+<select id="speed" aria-label="Playback speed"><option value=".1">0.1×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
+<button id="impact">Impact</button><span id="read"></span></div></footer></main>
+<script>const poses=POSES_JSON,modelData='MODEL_DATA';</script><script>/*APP*/</script></html>

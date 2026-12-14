@@ -139,6 +139,15 @@ var _sent_look := []  ## what we last told friends we hold / how we stand
 var _look_timer := 0.0
 
 
+var _floor_contacts: BodyFloor
+
+
+func _exit_tree() -> void:
+	if _floor_contacts:
+		_floor_contacts.finish(true)
+		_floor_contacts = null
+
+
 func _ready() -> void:
 	collision_layer = BODY_LAYER
 	collision_mask = World.TERRAIN_LAYER | Monster.MONSTER_LAYER | PieceNode.PIECE_LAYER  # (owner, Nov 18: you could walk right through a beetle; F781: the spiral stairs' rails and post are on the piece layer only)
@@ -156,6 +165,8 @@ func _ready() -> void:
 	model.tunic = DwarfModel.TUNICS[color_index % DwarfModel.TUNICS.size()]
 	model.face = face
 	add_child(model)
+	_floor_contacts = BodyFloor.new()
+	_floor_contacts.prepare(model.dwarf_rig)
 	model.swing_impact.connect(_on_swing_impact)
 	model.reacted.connect(func(what: String, duration: float):
 		if is_local and _online():
@@ -594,6 +605,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if _floor_contacts and _floor_contacts.finish():
+		_floor_contacts = null
 	if _step_dy != 0.0 and model:
 		_step_dy = move_toward(_step_dy, 0.0, delta * maxf(1.5, absf(_step_dy) * 10.0))  # (F1155: a fixed 1.5 m/s fell behind on stairs, hit the limit and popped)
 		model.position.y = _step_dy
