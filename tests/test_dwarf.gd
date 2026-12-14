@@ -1153,14 +1153,17 @@ func test_camera_comes_in_looking_up_and_out_looking_down() -> void:
 	r[0].queue_free()
 
 
-func test_camera_slides_in_for_rock_and_glides_back_out() -> void:
-	var r: Array = await _robot_room([[Vector3(0, 1.5, 1.6), Vector3(6, 3, 0.4)]])  # a wall just behind him
+func test_camera_slides_in_for_ground_and_glides_back_out() -> void:
+	# F766 lets the camera pass through walls. A raised floor still stops it from looking up through the ground.
+	var r: Array = await _robot_room([[Vector3(0, 0.2, 3.0), Vector3(6, 0.4, 4.8)]])
 	var dwarf: Dwarf = r[1]
-	dwarf._pitch = 0.0
+	dwarf._pitch = 0.22
 	for i in 60:
 		await tree.physics_frame
-	check(dwarf.camera.global_position.z < 1.4, "camera stays in front of the rock (z %.2f, rock at 1.4)" % dwarf.camera.global_position.z)
-	dwarf.global_position = Vector3(0, 0.05, -6)  # step away from the wall
+	var blocked := dwarf.camera.position.z
+	check(blocked < Dwarf.CAMERA_DISTANCE - 0.4, "the raised ground pushes in the camera (%.2f m)" % blocked)
+	check(dwarf.camera.global_position.y > 0.4, "the camera stays above the raised ground")
+	dwarf.global_position = Vector3(0, 0.05, -6)  # step away from the raised floor
 	await tree.physics_frame
 	await tree.physics_frame
 	var right_after := dwarf.camera.position.z

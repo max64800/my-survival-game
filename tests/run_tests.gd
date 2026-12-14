@@ -99,6 +99,10 @@ func _run() -> void:
 				fail_names.append("%s.%s: %s" % [f.get_basename(), m.name, str(t.failures)])
 				for msg in t.failures:
 					print("        - ", msg)
+	if total == 0 and (only != "" or fn != ""):
+		printerr("  FAIL  No tests matched only='%s' fn='%s'" % [only, fn])
+		quit(1)
+		return
 	_save_times(times)
 	var ff := FileAccess.open(FAILS_PATH, FileAccess.WRITE)
 	if ff != null:

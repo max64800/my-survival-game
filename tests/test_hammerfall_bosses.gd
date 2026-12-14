@@ -25,6 +25,19 @@ func _setup() -> void:
 	world = World.new()
 	root.add_child(world)
 	world.setup(42)
+	_setup_authority(root, world.maker.cavern_spawn)
+	var viewer := VoxelViewer.new()
+	viewer.view_distance = 48
+	viewer.requires_visuals = false
+	player.add_child(viewer)
+	for i in 900:
+		if world.terrain.is_area_meshed(AABB(player.global_position - Vector3.ONE * 10, Vector3.ONE * 20)):
+			break
+		await tree.physics_frame
+	await tree.physics_frame
+
+
+func _setup_authority(root: Node3D, at: Vector3) -> void:
 	var drops := Node3D.new()
 	root.add_child(drops)
 	var stations := Node3D.new()
@@ -36,21 +49,41 @@ func _setup() -> void:
 	root.add_child(auth)
 	player = FakeDwarf.new()
 	root.add_child(player)
-	player.global_position = world.maker.cavern_spawn
-	var viewer := VoxelViewer.new()
-	viewer.view_distance = 48
-	viewer.requires_visuals = false
-	player.add_child(viewer)
+	player.global_position = at
 	ps = auth.add_player(1, player)
-	for i in 900:
-		if world.terrain.is_area_meshed(AABB(player.global_position - Vector3.ONE * 10, Vector3.ONE * 20)):
-			break
-		await tree.physics_frame
-	await tree.physics_frame
 
 
 func _teardown() -> void:
 	auth.get_parent().queue_free()
+
+
+func _terrain_box(root: Node3D, at: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = World.TERRAIN_LAYER
+	body.position = at
+	var collider := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collider.shape = shape
+	body.add_child(collider)
+	root.add_child(body)
+
+
+## An open lane with a small bump, so these tests exercise the real floor ray and projectile without depending
+## on whether the latest cave layout leaves enough level ground around its spawn.
+func _gearmaster_on_lane(dist: float) -> Monster:
+	var root := Node3D.new()
+	tree.root.add_child(root)
+	var at := Vector3(1200, 100, 1200)
+	_terrain_box(root, at - Vector3.UP * 0.5, Vector3(24, 1, 30))
+	_terrain_box(root, at + Vector3(0, 0.1, 3), Vector3(18, 0.2, 1))
+	_setup_authority(root, at)
+	auth.monsters.set_physics_process(false)
+	var uid: int = auth.monsters._next_uid
+	auth.monsters._ev_spawn(uid, "gearmaster", at + Vector3.BACK * dist, false, 0, "")
+	await tree.physics_frame
+	await tree.physics_frame
+	return auth.monsters.get_monster(uid)
 
 
 func _clear(a: Vector3, b: Vector3) -> bool:
@@ -60,7 +93,7 @@ func _clear(a: Vector3, b: Vector3) -> bool:
 
 ## A `kind` `dist` m away on open floor, with a clear line to the player at knee and head height (a few ways round).
 ## (Its thinking is paused: awake, he would throw his own gears at the test dwarf.)
-func _boss(kind: String, dist: float, low_line := false) -> Monster:
+func _boss(kind: String, dist: float) -> Monster:
 	auth.monsters.set_physics_process(false)
 	for k in 72:
 		var a := TAU * k / 24.0
@@ -133,8 +166,7 @@ func test_their_own_looks() -> void:
 
 
 func test_the_gear_fan_throws_three() -> void:
-	await _setup()
-	var m := _boss("gearmaster", 7.0)
+	var m := await _gearmaster_on_lane(7.0)
 	check(m != null, "the Gearmaster stands 7 m away")
 	if m == null:
 		_teardown()
@@ -151,11 +183,7 @@ func test_the_gear_fan_throws_three() -> void:
 
 
 func test_jump_the_rolling_gear() -> void:
-	await _setup()
-	# The stand-in dwarf never falls, and the spawn point floats ~0.7 m up here: a floating dwarf counts as jumping (F1316).
-	var g := player.global_position
-	player.global_position = world.maker.find_floor(g.x, g.z, g.y + 1.0)
-	var m := _boss("gearmaster", 6.0, true)
+	var m := await _gearmaster_on_lane(6.0)
 	check(m != null, "the Gearmaster stands 6 m away")
 	if m == null:
 		_teardown()
@@ -167,14 +195,14 @@ func test_jump_the_rolling_gear() -> void:
 	if bolts.is_empty():
 		_teardown()
 		return
-	check(absf(bolts[0].global_position.y - (m.global_position.y - 0.3 + RuneBolt.ROLL_HIGH)) < 0.5, "it starts on the floor")
+	check_near(bolts[0].global_position.y - player.global_position.y, RuneBolt.ROLL_HIGH, 0.01, "it starts at rolling height")
 	await _fly(bolts)
 	check_eq(ps.vitals.health, 100.0 - float(atk.damage), "standing still: it rolls over you")
 	ps.vitals.health = 100.0
 	var ground := player.global_position
 	auth.monsters.throw_bolt(m.uid, 1, float(atk.bolt), _hit(m, atk))
 	bolts = _bolts_of(m, "roller")
-	player.global_position = ground + Vector3.UP * 1.4  # the top of a jump (the dwarf's jump is ~1.5 m high; the test cave's floor is bumpy)
+	player.global_position = ground + Vector3.UP * 1.4  # the top of a dwarf's jump
 	await _fly(bolts)
 	check_eq(ps.vitals.health, 100.0, "jumping: it rolls under you")
 	_teardown()

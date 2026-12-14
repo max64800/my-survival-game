@@ -226,19 +226,32 @@ func test_only_the_spike_pit_kills() -> void:
 	check_eq(DungeonBuild.deadly_space(d, DungeonMap.space_floor(d, "spike_pit") + Vector3.UP * 0.3), "spike_pit", "the spike pit kills")
 
 
-func test_the_dart_plate_fires_and_can_be_used_up() -> void:
+func test_the_dart_plate_fires_and_rearms() -> void:
 	var r := _rig()
 	var db: DungeonBuild = r.db
 	var ps: GameAuthority.PlayerState = r.ps
 	var plate: int = _all(db, "plate")[0]
+	var dart := db.mine._dart_of(plate)
+	check(dart >= 0, "the plate has a dart wall")
+	if dart < 0:
+		r.root.free()
+		return
 	var at: Vector3 = (db.things[plate].xform as Transform3D).origin
 	var hp0: float = ps.vitals.health
 	(r.player as Node3D).global_position = at
+	var pressed_at := Time.get_unix_time_from_system()
 	db.mine.host_check(r.auth, 1, at, 0.1)
-	check(db.is_broken(plate), "stepping on the plate presses it")
-	var dart := db.mine._dart_of(plate)
-	check(dart >= 0 and db.is_broken(dart), "its dart wall fires")
 	check(ps.vitals.health < hp0, "the dart hits whoever stepped on it")
+	check(not db.is_broken(plate) and not db.is_broken(dart), "the plate and wall are reusable (F618)")
+	for id: int in [plate, dart]:
+		check(float(db.mine._plate_cooling.get(id, 0.0)) >= pressed_at + MineTraps.PLATE_COOLDOWN, "trap %d starts reloading" % id)
+	var hp_after_shot := ps.vitals.health
+	db.mine.host_check(r.auth, 1, at, 0.1)
+	check_eq(ps.vitals.health, hp_after_shot, "the plate cannot fire again during its cooldown")
+	for id: int in [plate, dart]:
+		db.mine._plate_cooling[id] = pressed_at - 1.0
+	db.mine.host_check(r.auth, 1, at, 0.1)
+	check(ps.vitals.health < hp_after_shot, "the plate fires again after reloading")
 	r.root.free()
 	var r2 := _rig()
 	var db2: DungeonBuild = r2.db
@@ -246,7 +259,7 @@ func test_the_dart_plate_fires_and_can_be_used_up() -> void:
 	(r2.player as Node3D).global_position = DungeonMap.space_floor(r2.d, "cave_in")
 	var hp1: float = (r2.ps as GameAuthority.PlayerState).vitals.health
 	db2.mine.on_hit(1, plate2, true)
-	check(db2.is_broken(plate2), "a bolt sets it off from afar")
+	check(float(db2.mine._plate_cooling.get(plate2, 0.0)) > Time.get_unix_time_from_system(), "a bolt sets it off from afar")
 	check_eq((r2.ps as GameAuthority.PlayerState).vitals.health, hp1, "nobody in the dart's line: nobody hurt")
 	r2.root.free()
 

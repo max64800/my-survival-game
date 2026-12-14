@@ -999,7 +999,14 @@ func test_dead_creature_turns_to_stone_and_is_mined() -> void:
 	for k in Monsters.LIST:
 		if Monsters.LIST[k].get("ghost", false):
 			continue  # (a ghost leaves no statue: it fades into mist, Ghost)
-		var want := 1 if k == "cave_bat" else (5 if Monsters.LIST[k].get("boss", false) else (3 if Monsters.LIST[k].get("mini_boss", false) else 2))
+		var want := 2
+		if k == "cave_bat":
+			want = 1
+		elif k == "forge_golem" or Monsters.LIST[k].get("boss", false):
+			# The owner confirmed five hits for the Forge Golem (F1323).
+			want = 5
+		elif Monsters.LIST[k].get("mini_boss", false):
+			want = 3
 		check_eq(int(Monsters.LIST[k].get("statue_hits", 2)), want, "%s: hits to mine its statue (F586)" % k)
 	auth.monsters.statues[id2].left = 0.01
 	for i in 3:
