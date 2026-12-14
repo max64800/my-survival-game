@@ -231,8 +231,46 @@ BRICK_HOLES = (   # (cx, cz, rx, rz, see-through R): every R sits between the jo
 )
 CHUNK_CUTS = (-0.33, 0.33)
 
+# One connected break per tile. It tears across the layers and snaps the joists it crosses.
+ORRIN_BRICK_OUTLINES = (
+	((-0.71, 0.11), (-0.52, 0.36), (-0.20, 0.42), (-0.29, 0.68), (0.06, 0.57),
+		(0.41, 0.71), (0.68, 0.48), (0.56, 0.21), (0.70, -0.08), (0.18, -0.21),
+		(0.05, -0.47), (-0.18, -0.25), (-0.49, -0.43), (-0.43, -0.11)),
+	((-0.70, 0.55), (-0.41, 0.67), (-0.34, 0.46), (-0.03, 0.60), (0.18, 0.31),
+		(0.56, 0.27), (0.64, 0.02), (0.36, -0.07), (0.47, -0.35), (0.21, -0.64),
+		(-0.04, -0.54), (-0.22, -0.28), (-0.47, -0.40), (-0.59, -0.16), (-0.48, 0.09)),
+	((-0.71, -0.08), (-0.59, 0.20), (-0.35, 0.15), (-0.29, 0.42), (0.08, 0.52),
+		(0.14, 0.24), (0.46, 0.32), (0.69, 0.11), (0.51, -0.23), (0.55, -0.54),
+		(0.30, -0.48), (0.14, -0.70), (-0.18, -0.59), (-0.43, -0.66), (-0.36, -0.34)),
+)
 
-def floor_crumbling_brick():
+
+def orrin_echo_floor(variant):
+	outline = ORRIN_BRICK_OUTLINES[variant]
+	x, z = zip(*outline)
+	a, b, c, d = min(x), max(x), min(z), max(z)
+	floor_crumbling_brick(
+		holes=[((a + b) / 2, (c + d) / 2, (b - a) / 2, (d - c) / 2, (a, b, c, d))],
+		scattered_bricks=0, outline=outline,
+	)
+
+
+def _tear_floor(outline, bounds):
+	parts = [o for o in meshes() if o.get("role") in ("brick", "mortar", "timber") and _hits(o, bounds)]
+	cutter = SV.slab_xz(outline, -0.15, 0.43, HB.m_mortar(), c=0.015)
+	for part in parts:
+		bpy.context.view_layer.objects.active = part
+		cut = part.modifiers.new("Break through floor", "BOOLEAN")
+		cut.operation = "DIFFERENCE"
+		cut.object = cutter
+		cut.solver = "EXACT"
+		bpy.ops.object.modifier_apply(modifier=cut.name)
+		if not part.data.polygons:
+			bpy.data.objects.remove(part, do_unlink=True)
+	bpy.data.objects.remove(cutter, do_unlink=True)
+
+
+def floor_crumbling_brick(holes=BRICK_HOLES, scattered_bricks=9, outline=None):
 	"""The brick floor piece (HB.floor: herringbone bricks on a mortar bed, a dark core, bricks again underneath on
 	joists at z -0.42 / 0 / 0.42), badly broken: four holes you see down through (between the joists), the bricks round
 	them gone, sunk, tipped and burnt dark, soil and crumbs, many cracks, and loose bricks gone all over (soil in their
@@ -241,28 +279,33 @@ def floor_crumbling_brick():
 	_flat()
 	r = K.rng
 	TOP = 0.244   # (HB.floor: the bricks' tops, h - E)
+	if outline:
+		_tear_floor(outline, holes[0][4])
 	bricks = [o for o in meshes() if o.get("role") == "brick"]
 	tops = [o for o in bricks if gbox(o)[2] > 0.18]
-	for o in bricks:
-		x0, x1, y0, y1, z0, z1 = gbox(o)
-		mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
-		for cx, cz, rx, rz, R in BRICK_HOLES:
-			d = math.hypot((mx - cx) / rx, (mz - cz) / rz)
-			if (o in tops and (d < 1.0 + r.uniform(-0.15, 0.15) or _hits(o, R))) or (o not in tops and _hits(o, R)):
-				if o in tops:
-					tops.remove(o)
-				bpy.data.objects.remove(o)
-				break
-	for cx, cz, rx, rz, R in BRICK_HOLES:
-		_cut_slabs((cx - rx * 0.85, cx + rx * 0.85, cz - rz * 0.85, cz + rz * 0.85), above=0.18)   # (the pale bed: back to the core)
-		_cut_slabs(R)
+	if not outline:
+		for o in bricks:
+			x0, x1, y0, y1, z0, z1 = gbox(o)
+			mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
+			for cx, cz, rx, rz, R in holes:
+				d = math.hypot((mx - cx) / rx, (mz - cz) / rz)
+				if (o in tops and (d < 1.0 + r.uniform(-0.15, 0.15) or _hits(o, R))) or (o not in tops and _hits(o, R)):
+					if o in tops:
+						tops.remove(o)
+					bpy.data.objects.remove(o)
+					break
+		for cx, cz, rx, rz, R in holes:
+			_cut_slabs((cx - rx * 0.85, cx + rx * 0.85, cz - rz * 0.85, cz + rz * 0.85), above=0.18)
+			_cut_slabs(R)
 	bed = max(gbox(o)[3] for o in meshes() if o.get("role") == "mortar" and gbox(o)[3] < TOP - 0.01)
 
 	def near_hole(mx, mz, f):
-		return min(math.hypot((mx - cx) / rx, (mz - cz) / rz) for cx, cz, rx, rz, R in BRICK_HOLES) < f
+		return min(math.hypot((mx - cx) / rx, (mz - cz) / rz) for cx, cz, rx, rz, R in holes) < f
 
 	far = []   # loose bricks gone all over (soil in their beds)
 	for o in sorted(tops, key=lambda o: r.random()):
+		if len(far) == scattered_bricks:
+			break
 		x0, x1, y0, y1, z0, z1 = gbox(o)
 		mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
 		if not near_hole(mx, mz, 1.5) and max(abs(mx), abs(mz)) < 0.65 and all(math.hypot(mx - a, mz - b) > 0.25 for a, b in far):
@@ -271,15 +314,13 @@ def floor_crumbling_brick():
 			bpy.data.objects.remove(o)
 			_soil(mx, mz, bed, 0.08, r)
 			_crumbs(mx, mz, bed + 0.02, r, 2, HB.m_brick())
-		if len(far) == 9:
-			break
-	for cx, cz, rx, rz, R in BRICK_HOLES:
+	for cx, cz, rx, rz, R in holes:
 		for path in _crack_paths(cx, cz, max(rx, rz) * 0.9, 5, 0.66, r):
 			_crack(tops, path, 0.009, bed + 0.001, R)
 	for o in tops:   # round the holes: sunk, tipped toward the nearest, burnt and grimy; the rest grimy here and there
 		x0, x1, y0, y1, z0, z1 = gbox(o)
 		mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
-		cx, cz, rx, rz, R = min(BRICK_HOLES, key=lambda h: math.hypot((mx - h[0]) / h[2], (mz - h[1]) / h[3]))
+		cx, cz, rx, rz, R = min(holes, key=lambda h: math.hypot((mx - h[0]) / h[2], (mz - h[1]) / h[3]))
 		d = math.hypot((mx - cx) / rx, (mz - cz) / rz)
 		if d < 1.8:
 			if r.random() < 0.75:
@@ -291,7 +332,7 @@ def floor_crumbling_brick():
 				_tip_toward(o, cx, cz, r.uniform(2, 5), r.uniform(0.003, 0.01), TOP)
 			if r.random() < 0.3:
 				o["dark"] = True
-	for cx, cz, rx, rz, R in BRICK_HOLES:   # soil and crumbs heaped round every hole's lip and on the ledge inside it
+	for cx, cz, rx, rz, R in holes:   # soil and crumbs heaped round every hole's lip and on the ledge inside it
 		n = 9 if rx > 0.25 else 6
 		for k in range(n):
 			a = 2 * math.pi * k / n + r.uniform(-0.2, 0.2)
@@ -939,9 +980,11 @@ MODELS = {"floor_crumbling_brick": floor_crumbling_brick, "floor_crumbling_flags
 	"orrin_rune_band": orrin_rune_band, "orrin_wall_bell": orrin_wall_bell, "orrin_robe_pegs": orrin_robe_pegs,
 	"orrin_candles_lit": orrin_candles_lit, "orrin_rune_circle": orrin_rune_circle,
 	"trap_push_wall_brick": trap_push_wall_brick}
-HEARTHBRICK = {"floor_crumbling_brick", "trap_topple_wall", "trap_push_wall_brick"}
+ECHO_FLOORS = {f"floor_orrin_echo_{n + 1}": (lambda variant=n: orrin_echo_floor(variant)) for n in range(3)}
+MODELS.update(ECHO_FLOORS)
+HEARTHBRICK = {"floor_crumbling_brick", "trap_topple_wall", "trap_push_wall_brick", *ECHO_FLOORS}
 TWO_PARTS = {"trap_push_wall_brick"}   # (saved as "frame" + "block")
-CHUNKED = {"floor_crumbling_brick", "floor_crumbling_flagstone", "floor_broken_flagstone"}   # (saved as "chunk_0".."chunk_8", F1044)
+CHUNKED = {"floor_crumbling_brick", "floor_crumbling_flagstone", "floor_broken_flagstone", *ECHO_FLOORS}   # (saved as "chunk_0".."chunk_8", F1044)
 
 if __name__ == "__main__":
 	args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []

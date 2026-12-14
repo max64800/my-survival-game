@@ -353,16 +353,18 @@ func test_spear_gates_and_bear_jaws() -> void:
 func test_the_new_traps_are_placed() -> void:
 	var props: Array = DungeonBuild.load_plan(ID).props
 	var of := func(model: String) -> Array: return props.filter(func(p): return String(p.model) == "dungeon/" + model + ".glb")
-	var bricks: Array = of.call("floor_crumbling_brick")
-	check_eq(bricks.size(), 16, "crumbling brick over the whole pit (4 x 4)")
-	for p: Dictionary in bricks:
+	var floors := props.filter(func(p): return String(p.model).begins_with("dungeon/floor_orrin_echo_"))
+	var variants := {}
+	var bridge_floors := 0
+	for p: Dictionary in floors:
+		variants[p.model] = true
+		if is_equal_approx(float(p.pos[1]), DungeonMap.BELL):
+			bridge_floors += 1
 		check_eq(String(p.role), "trap", "the brick gives way")
-		check_eq(DungeonBuild.thing_kind(p), "floor", "it is a fake floor")
-	var slabs: Array = of.call("floor_crumbling_flagstone")   # (F1036: they look broken now, not like every other slab)
-	check_eq(slabs.size(), 2, "the bridge keeps its 2 loose slabs, cracked and holed")
-	for p: Dictionary in slabs:
-		check_eq(String(p.role), "trap", "the cracked slab gives way")
-		check_eq(DungeonBuild.thing_kind(p), "floor", "it is a fake floor")
+		check_eq(DungeonBuild.thing_kind(p), "floor", "every variant is a fake floor")
+	check_eq(floors.size(), 18, "16 fake floors over the pit and two on the bridge")
+	check_eq(bridge_floors, 2, "bridge keeps its two fake floors in matching brick")
+	check_eq(variants.size(), 3, "three different holes across the brick floor")
 	check_eq(of.call("floor_loose_flagstone").filter(func(p): return String(p.role) == "trap").size(), 0, "no plain-looking slab gives way")
 	var bells: Array = of.call("trap_roll_bell")
 	check_eq(bells.size(), 1, "one bell")

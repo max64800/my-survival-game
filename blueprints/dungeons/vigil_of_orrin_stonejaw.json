@@ -19959,7 +19959,7 @@
 "label":"Loose stone"
 },
 {
-"model":"dungeon/floor_crumbling_brick.glb",
+"model":"dungeon/floor_orrin_echo_3.glb",
 "pos":[
 17.0,
 8.0,
@@ -19971,7 +19971,7 @@
 "label":"Crumbling brick floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_crumbling_brick.glb",
+"model":"dungeon/floor_orrin_echo_2.glb",
 "pos":[
 17.0,
 8.0,
@@ -19983,7 +19983,7 @@
 "label":"Crumbling brick floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_crumbling_brick.glb",
+"model":"dungeon/floor_orrin_echo_1.glb",
 "pos":[
 17.0,
 8.0,
@@ -19995,7 +19995,7 @@
 "label":"Crumbling brick floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_crumbling_brick.glb",
+"model":"dungeon/floor_orrin_echo_3.glb",
 "pos":[
 17.0,
 8.0,
@@ -20007,7 +20007,7 @@
 "label":"Crumbling brick floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_crumbling_brick.glb",
+"model":"dungeon/floor_orrin_echo_1.glb",
 "pos":[
 19.0,
 8.0,
@@ -20019,7 +20019,7 @@
 "label":"Crumbling brick floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_crumbling_brick.glb",
+"model":"dungeon/floor_orrin_echo_3.glb",
 "pos":[
 19.0,
 8.0,
@@ -20031,7 +20031,7 @@
 "label":"Crumbling brick floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_crumbling_brick.glb",
+"model":"dungeon/floor_orrin_echo_2.glb",
 "pos":[
 19.0,
 8.0,
@@ -20043,7 +20043,7 @@
 "label":"Crumbling brick floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_crumbling_brick.glb",
+"model":"dungeon/floor_orrin_echo_1.glb",
 "pos":[
 19.0,
 8.0,
@@ -20055,7 +20055,7 @@
 "label":"Crumbling brick floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_crumbling_brick.glb",
+"model":"dungeon/floor_orrin_echo_2.glb",
 "pos":[
 21.0,
 8.0,
@@ -20067,7 +20067,7 @@
 "label":"Crumbling brick floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_crumbling_brick.glb",
+"model":"dungeon/floor_orrin_echo_1.glb",
 "pos":[
 21.0,
 8.0,
@@ -20079,7 +20079,7 @@
 "label":"Crumbling brick floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_crumbling_brick.glb",
+"model":"dungeon/floor_orrin_echo_3.glb",
 "pos":[
 21.0,
 8.0,
@@ -20091,7 +20091,7 @@
 "label":"Crumbling brick floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_crumbling_brick.glb",
+"model":"dungeon/floor_orrin_echo_2.glb",
 "pos":[
 21.0,
 8.0,
@@ -20103,7 +20103,7 @@
 "label":"Crumbling brick floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_crumbling_brick.glb",
+"model":"dungeon/floor_orrin_echo_3.glb",
 "pos":[
 23.0,
 8.0,
@@ -20115,7 +20115,7 @@
 "label":"Crumbling brick floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_crumbling_brick.glb",
+"model":"dungeon/floor_orrin_echo_2.glb",
 "pos":[
 23.0,
 8.0,
@@ -20127,7 +20127,7 @@
 "label":"Crumbling brick floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_crumbling_brick.glb",
+"model":"dungeon/floor_orrin_echo_1.glb",
 "pos":[
 23.0,
 8.0,
@@ -20139,7 +20139,7 @@
 "label":"Crumbling brick floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_crumbling_brick.glb",
+"model":"dungeon/floor_orrin_echo_3.glb",
 "pos":[
 23.0,
 8.0,
@@ -20151,7 +20151,7 @@
 "label":"Crumbling brick floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_crumbling_flagstone.glb",
+"model":"dungeon/floor_orrin_echo_3.glb",
 "pos":[
 7.0,
 16.0,
@@ -20163,7 +20163,7 @@
 "label":"Fake floor (it gives way: spikes below)"
 },
 {
-"model":"dungeon/floor_crumbling_flagstone.glb",
+"model":"dungeon/floor_orrin_echo_2.glb",
 "pos":[
 9.0,
 16.0,

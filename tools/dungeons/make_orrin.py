@@ -156,9 +156,9 @@ CHASM = SP["chasm"]
 OPEN = {(x, z, 3) for z in range(int(CHASM[2]), int(CHASM[4]), 2) for x in (4, 10)}
 # Loose slabs that give way under you (instant death): two staggered ones on the bridge (a careful dwarf crosses on the
 # sound ones), and the middle of the Hall of Echoes over its spikes (keep to the solid edge along the walls). The tell:
-# the slab sits loose and odd among the others. Step 3 (F980): the Hall of Echoes' are crumbling brick (bricks fallen out
-# of it in patches: the tell), the bridge's stay loose stone.
+# the matching brick has torn through at the spike pit and the two loose bridge tiles (F1231).
 TRAP_RNG = random.Random(912)
+ECHO_FLOORS = tuple("dungeon/floor_orrin_echo_%d.glb" % n for n in (1, 2, 3))
 PIT = SP["echo_pit"]
 FAKE_FLOOR = {(6, 56, 3), (8, 60, 3)} | {(x, z, 2) for x in range(int(PIT[1]), int(PIT[3]), 2)
 	for z in range(int(PIT[2]), int(PIT[4]), 2)}
@@ -175,7 +175,7 @@ for key, g in cells.items():
 	elif key in OPEN:
 		pass   # (the chasm's open strips)
 	elif key in FAKE_FLOOR:
-		prop("dungeon/floor_crumbling_brick.glb" if lvl == 2 else "dungeon/floor_crumbling_flagstone.glb", cx, fy, cz,
+		prop(ECHO_FLOORS[(x // 2 + z) % len(ECHO_FLOORS)], cx, fy, cz,
 			TRAP_RNG.choice([0, 90, 180, 270]), role="trap",
 			label="Crumbling brick floor (it gives way: spikes below)" if lvl == 2 else "Fake floor (it gives way: spikes below)")
 	elif key in SPECIAL_FLOOR:
@@ -528,7 +528,7 @@ def _plvl_at(p):
 
 _plvl = _plvl_at
 _flatj = {"dungeon/wall_cracked_stone.glb", "dungeon/floor_loose_flagstone.glb", "dungeon/floor_crumbling_brick.glb",
-	"dungeon/floor_crumbling_flagstone.glb", "dungeon/orrin_bell_scrapes.glb"}
+	"dungeon/floor_crumbling_flagstone.glb", "dungeon/orrin_bell_scrapes.glb", *ECHO_FLOORS}
 _dxz = lambda p: (p["pos"][0], p["pos"][2])
 _cells_l = {l: {(k[0], k[1]): v for k, v in cells.items() if k[2] == l and k not in NO_PIECES} for l in LEVELS}
 _spaces_l = {l: [s for s in SPACES if s[0] not in NOT_ROOMS and level(s[0]) == l] for l in LEVELS}

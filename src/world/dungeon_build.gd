@@ -331,6 +331,10 @@ static func demo_seal(map_id: String) -> Dictionary:
 		scale = 1.5, role = "door", label = "Sealed: in the full game", opens = "seal", demo = true}
 
 
+static func _brick_trap_floor(model: String) -> bool:
+	return model == "dungeon/floor_crumbling_brick.glb" or model.begins_with("dungeon/floor_orrin_echo_")
+
+
 ## What a plan prop is: "smash", "rubble", "boulder", "drip", "floor" (breakable), "crusher", "door", "hand_door", "gate",
 ## "lever" (they move: built one by one) or "" (batched).
 static func thing_kind(p: Dictionary) -> String:
@@ -344,7 +348,7 @@ static func thing_kind(p: Dictionary) -> String:
 		return "smash"
 	if model in DRIPS:
 		return "drip"
-	if model == "dungeon/trap_floor_break.glb" or (model in ["dungeon/floor_loose_flagstone.glb", "dungeon/floor_crumbling_brick.glb", "dungeon/floor_crumbling_flagstone.glb", "dungeon/floor_broken_flagstone.glb", "dungeon/mould_lid_cracked.glb"] and p.get("role", "") == "trap"):
+	if model == "dungeon/trap_floor_break.glb" or ((model in ["dungeon/floor_loose_flagstone.glb", "dungeon/floor_crumbling_flagstone.glb", "dungeon/floor_broken_flagstone.glb", "dungeon/mould_lid_cracked.glb"] or _brick_trap_floor(model)) and p.get("role", "") == "trap"):
 		return "floor"  # (Hald's fake floor: a loose stone slab over a spike pit, owner Nov 25)
 	if model in ["dungeon/wall_broken.glb", "dungeon/wall_cracked.glb", "dungeon/wall_cracked_stone.glb"]:
 		return "rubble"  # (the cracked wall in front of the hidden vault breaks like the rubble: owner, Nov 20)
@@ -843,6 +847,9 @@ static func _add_boxes(body: StaticBody3D, model: String, t: Transform3D, whole:
 		body.add_child(fs)
 		return
 	var boxes: Array = BOXES[model] if BOXES.has(model) else [[whole.get_center(), whole.size]]
+	if model.begins_with("dungeon/floor_orrin_echo_"):
+		# The floor still supports a dwarf until the trap gives way, regardless of its visible holes.
+		boxes = [[Vector3(0, 0.12, 0), Vector3(2, 0.24, 2)]]
 	var sc := t.basis.get_scale()
 	var orientation := t.basis.orthonormalized()
 	var surface := surface_of(model)
@@ -1053,7 +1060,7 @@ func _ev_broke(id: int) -> void:
 			RockShatter.burst(get_parent(), th.centre, Vector3.UP, STONE, Mat.STONE)
 		"floor":  # (owner, Nov 20: "no break animation"): the boards snap and tumble down into the spike pit
 			var stone := String(th.prop.model) in ["dungeon/floor_loose_flagstone.glb", "dungeon/floor_crumbling_flagstone.glb", "dungeon/floor_broken_flagstone.glb"]  # (Hald's slab cracks like stone)
-			var brick := String(th.prop.model) == "dungeon/floor_crumbling_brick.glb"  # (Orrin's: brick dust, F980)
+			var brick := _brick_trap_floor(String(th.prop.model))
 			if String(th.prop.model) == "dungeon/mould_lid_cracked.glb":  # (Cinderhold's: the iron splits, sparks fly up)
 				Fx.burst(get_parent(), th.centre + Vector3(0, 0.2, 0), Color(1.0, 0.55, 0.15), 30, 4.0, Vector3.UP)
 				Sfx.play("shell_clank", th.centre, 4.0, 0.5)
