@@ -27208,3 +27208,11 @@ The owner authorized pushing the local project to origin/main for the move from 
 - Pell's old dart plate test assumed a single shot. F618 made the plate and wall reload. The updated test checks damage, cooldown, firing again and triggering it from afar. It passed. F1326 is still open for the other checks.
 - The runner now fails a focused filter that matches nothing. A deliberately unmatched filter exited with code 1 and the expected message. The quick and full suites are still pending.
 - The owner asked to label the first option in every multiple-choice question “Recommended.” Recorded this in `AGENTS.md` and committed it separately.
+
+
+## Dec 15, 2026 — F1324 Old Trail checks
+
+- The route test replanned after the beacons and wayposts were placed and the cave floor was worn. Fixed the fixture to repeat planning at the same stage. It now checks the starting cave and the outdoor locations it is meant to reach. The Great Hall's indoor floor and statue reservations are still protected from the trail.
+- My first clearance rerun still found 174, 136 and 158 off-floor samples on seeds 42, 7 and 1234. Those were points measured against the unprocessed floor height. A diagnostic found final ground for all but 4, 1 and 5 samples respectively. The updated test checks the original ground contact and verifies the finished road has solid, painted floor near the path. It kept the 2% floor tolerance.
+- The decor check found one real overlap on seed 42 near (245, -46, -38). A track piece reached into a fire bowl's reservation. Track placement now checks the current reservations and columns. This removed one overlapping piece from the 94-piece track plan.
+- All six `only=old_trail` checks passed in 538.1 seconds on isolated Godot 4.7.2. The cold cave cache and vegetation check accounted for most of that time. A source change invalidates the cave placement cache. Quick and full suites still need to run under F1321.
