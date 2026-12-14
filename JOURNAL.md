@@ -27333,3 +27333,10 @@ Measured on an Apple M3, Metal Forward+, High at 1600×900 and render scale 1.0.
 The separate arrival windows recorded 527 ms at the dock and 357 ms at the throne room. The terrain-ready wait reached its 20 s limit in both rooms, so the dungeon FPS figures are provisional. The dock’s largest frame registered no new shaders or nodes. The throne approach compiled two specialized shaders, and the fight logged another 238 ms compilation spike. The Metal viewport reported zero GPU timing, so there is no CPU/GPU comparison for the longest frames.
 
 The Mac had 10,890 uncompressed model textures according to its generated import settings. Restored those local settings. The full texture job was still progressing slowly and was paused so the final floor meshes, screenshots and game tests could use the shared slot. A repeat after the cache refresh is still open.
+
+
+# F1135 · New loading-screen photographs
+
+Replaced the seven 1280×720 loading pictures with 1920×1080 JPEGs captured in the running game. The new selection shows the current copper-armored dwarf, the cave ceiling, the watchtower, and the beetle and snail. Shot the creatures again above the cave floor after an earlier camera clipped the slope. The seven existing filenames and slideshow order stay the same.
+
+Decoded and verified all seven files. Godot imported all seven and the local artifacts match the JPEG source hashes. The loading-screen resource test is queued before the full suite.
