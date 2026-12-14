@@ -54,11 +54,13 @@ static func plan(maker: CaveMaker) -> Array[Dictionary]:
 		var kind := absf(float(hash(Vector3i(cell.x, maker.seed, cell.y)) % 1000)) / 1000.0
 		if kind < RAIL_SHARE:
 			# Old cart track: only where the path runs straight and level, a piece at most spots (the gaps between
-			# are where it rotted away), each a little crooked.
-			if h < 0.6 and i + 1 < pts.size() and (dirs[i + 1] as Vector3).dot(dir) > 0.95 and absf(pts[i + 1].y - p.y) < 0.5:
+			# are where it rotted away), each a little crooked. Markers added after the path can reserve ground.
+			var at := p - Vector3.UP * 0.03
+			if h < 0.6 and i + 1 < pts.size() and (dirs[i + 1] as Vector3).dot(dir) > 0.95 \
+					and absf(pts[i + 1].y - p.y) < 0.5 and not maker.is_reserved(at, 0.5) and not maker._in_column(at, 0.5):
 				var b := Basis(Vector3.UP, yaw + (_h(p, 2) - 0.5) * 0.16)
 				b = b * Basis(Vector3.FORWARD, (_h(p, 3) - 0.5) * 0.14) * Basis(Vector3.RIGHT, (_h(p, 4) - 0.5) * 0.1)
-				out.append({model = RAIL, xform = Transform3D(b, p + Vector3.UP * -0.03)})
+				out.append({model = RAIL, xform = Transform3D(b, at)})
 		elif kind < RAIL_SHARE + STONE_SHARE:
 			# Old stones, worn down into the dirt (about half the spots: some were lost).
 			if h < 0.55:

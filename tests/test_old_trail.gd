@@ -4,22 +4,46 @@ extends TestCase
 ## test_columns_keep_out_of_the_tower).
 
 
-func _maker(sd: int) -> CaveMaker:
+class TrailCave extends CaveMaker:
+	var structure_reservations: int
+	var repeated_path: Dictionary
+	var points_off_original_floor: int
+	var _compare: bool
+
+	func _init(sd: int, compare: bool) -> void:
+		_compare = compare
+		super(sd)
+
+	func _plan_trail() -> void:
+		structure_reservations = reserved.size()
+		# Replan with the same terrain and reservations as the normal planner. Later walk repairs and route
+		# markers change those inputs.
+		if _compare:
+			repeated_path = OldTrail.plan(self)
+		super._plan_trail()
+		for q in trail:
+			if sdf_at(q + Vector3.UP * 0.5) <= 0.0 or sdf_at(q - Vector3.UP * 0.6) > 0.0:
+				points_off_original_floor += 1
+
+
+func _maker(sd: int, compare := false) -> TrailCave:
 	CaveMaker.use_layout(CaveMaker.LAYOUT_LATEST)
-	return CaveMaker.new(sd)
+	return TrailCave.new(sd, compare)
 
 
 func test_trail_links_the_places() -> void:
 	var was := CaveMaker.layout
 	for sd in [42, 7]:
 		var t0 := Time.get_ticks_msec()
-		var m := _maker(sd)
+		var m := _maker(sd, true)
 		var t1 := Time.get_ticks_msec()
-		var again := OldTrail.plan(m)
-		print("TRAIL seed %d: %d spots, %d places, cave %d ms, path %d ms" % [sd, m.trail.size(), again.ends.size(), t1 - t0, Time.get_ticks_msec() - t1])
+		var again := m.repeated_path
+		print("TRAIL seed %d: %d spots, %d places, cave and path repeat %d ms" % [sd, m.trail.size(), again.ends.size(), t1 - t0])
 		check(m.trail.size() > 300, "seed %d: a long path (%d spots)" % [sd, m.trail.size()])
 		check_eq(again.points, m.trail, "seed %d: the same path every time (no dice)" % sd)
 		# Every ruin and place it leads to has path within 30 m of its edge.
+		m.reserved.resize(m.structure_reservations)
+		check(_path_near(m, m.cavern_spawn, 30.0, 12.0), "seed %d: the path reaches the starting cave" % sd)
 		var far := 0
 		for p: Dictionary in m.pois:
 			if not OldTrail.TO_TYPES.has(p.type) or m.rooms[int(p.room)].get("sealed", false):
@@ -29,7 +53,10 @@ func test_trail_links_the_places() -> void:
 			if not _path_near(m, p.pos, 30.0, 12.0):
 				far += 1
 				print("  no path near %s at %s" % [p.type, str(p.pos)])
-		for z: Dictionary in m.reserved:
+		# The earlier reservations mark the Great Hall's statues, columns and lower floors. The road starts in
+		# the cave outside that hall. Ruins, dungeon entrances and shafts still need a route nearby.
+		for i in range(m.ruins_from, m.reserved.size()):
+			var z := m.reserved[i]
 			if not _path_near(m, z.pos, float(z.r) + 12.0, 30.0):  # (ruins sit down in the cave's dips)
 				far += 1
 				print("  no path near built ground at %s (r %.1f)" % [str(z.pos), float(z.r)])
@@ -43,23 +70,37 @@ func test_trail_keeps_off_built_things() -> void:
 	var was := CaveMaker.layout
 	for sd in [42, 7, 1234]:
 		var m := _maker(sd)
+		# Beacons, wayposts and breadcrumbs are placed beside the finished road. Their keep-clear circles
+		# protect them from later clutter and can extend onto the road.
+		var all_reservations := m.reserved
+		m.reserved = all_reservations.slice(0, m.structure_reservations)
 		var bad := 0
-		var floating := 0
 		for q in m.trail:
 			if m.is_reserved(q, 1.0) or m._in_column(q, 1.0) or m.in_dungeon_stone(q):
 				bad += 1
-			if m.sdf_at(q + Vector3.UP * 0.5) <= 0.0 or m.sdf_at(q - Vector3.UP * 0.6) > 0.0:
-				floating += 1
-		check_eq(bad, 0, "seed %d: no path on built ground or in a column" % sd)
-		check(floating < m.trail.size() / 50, "seed %d: the path lies on the floor (%d of %d off)" % [sd, floating, m.trail.size()])
-		# Its floor is packed dirt.
+		m.reserved = all_reservations
+		var floating := 0
 		var dirt := 0
-		for i in range(0, m.trail.size(), 7):
-			var q: Vector3 = m.trail[i]
+		for i in m.trail.size():
+			var q := m.trail[i]
+			# Floor wear and walk repairs shift the surface after the planner records q. The path paints the
+			# terrain within 2.5 m vertically, so sample that final surface as well as the original points.
+			var upper := q + Vector3.UP * 2.5
+			var lower := q.y - 2.5
+			var floor_at := m.find_floor(q.x, q.z, upper.y, lower)
+			if m.sdf_at(upper) <= 0.0 or floor_at.y < lower or m.sdf_at(floor_at) > 0.0:
+				floating += 1
+				continue
+			if i % 7 != 0:
+				continue
 			for dy in [0, -1, 1]:
-				if m.material_at(Vector3i(floori(q.x), floori(q.y) - 1 + dy, floori(q.z))) == Mat.PATH:
+				var tile := Vector3i(floori(q.x), floori(floor_at.y) + dy, floori(q.z))
+				if m.sdf_at(Vector3(tile)) <= 0.0 and m.material_at(tile) == Mat.PATH:
 					dirt += 1
 					break
+		check_eq(bad, 0, "seed %d: no path on built ground or in a column" % sd)
+		check(m.points_off_original_floor < m.trail.size() / 50, "seed %d: planned points lie on the original floor (%d of %d off)" % [sd, m.points_off_original_floor, m.trail.size()])
+		check(floating < m.trail.size() / 50, "seed %d: the road has a final floor (%d of %d off)" % [sd, floating, m.trail.size()])
 		check(dirt > (m.trail.size() / 7) * 0.6, "seed %d: most of the path is packed dirt (%d of %d)" % [sd, dirt, m.trail.size() / 7])
 	CaveMaker.use_layout(was)
 
