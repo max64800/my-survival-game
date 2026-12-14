@@ -27308,3 +27308,12 @@ The corpse ray now uses the contact plane for wings and webs on a slope. The exi
 The regression fixture failed with the old code. The downhill wing tip floated 49 cm above the ramp and the uphill tip clipped 36 cm into it. The revised solver passed both tip contacts and surface clearance. The existing flat-ground bat and beetle death tests passed in the first focused group.
 
 The first grouped snail check reported four grazing points on a stalk tip. Kept the exact original arithmetic for non-wing parts and replayed the snail case on old and updated code. Both standalone checks passed. The test runner still reported its existing leaked-resource messages during teardown.
+
+
+# F1231 · Orrin's broken brick floors
+
+The first three variants read like grates in the Hall of Echoes. The final models use a single irregular tear through the Hearthbrick brick, bed and timbers, so the spike pit is visible. The upper bridge has the same brick family as the surrounding floor. All eighteen traps keep their prop IDs, transforms and trigger timing.
+
+All three final models built and loaded. The focused trap definitions check passed. Captured matching in-game views of the Hall of Echoes and the upper bridge with their old and final floor models. The host collapsed test tile 80001 when the dwarf stood on it. The dungeon-only launch stalled while loading, so the live replay used normal seed-42 world loading and walked the dwarf to the test tile. The focused importer produced cached mesh UID fallback warnings on this Mac. The final scene used the expected assets by path. Normal project imports regenerate those cache entries.
+
+A complete run of the Orrin generator surfaced existing drift in creature placements. Only the eighteen requested model fields were applied to the checked-in plan.
