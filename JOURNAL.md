@@ -27254,3 +27254,13 @@ The restored rooms were announced for playtest. The fresh quick and full suites 
 The quick suite's spike-delay case reported a chest menu error immediately after the rebuilding chest test. The panel could refresh while the current game authority had no storage. It now hides when the authority or storage is missing. Lid cleanup and the open path also handle that transition safely.
 
 The focused chest menu check still passed its existing empty and take-all cases. It now also reopens a real chest, removes the authority from the tree and verifies that the menu closes. The spike departure check passed on its own. A replay of the adjacent quick-suite cases is queued to check their interaction. All runs used Godot 4.7.2 and a separate scratch profile.
+
+
+# F745 · Boss party-size check
+
+Ran 96 modeled fights across twelve boss kinds, one to four players, and bronze sword or mace. Used the normal Monster setup, Combat damage and stun formulas, and the StunMeter. Each player landed one heavy hit per 1.5 seconds, staggered evenly. The model leaves out movement, boss attacks against the party, missed swings, perks, phases, and network play.
+
+- Bell-Ringer sword, one to four players: 27.0 to 18.8 seconds, first stun 15.0 to 3.75 seconds, total time stunned 3.0 to 5.6 seconds. His stun threshold stays 360 despite the extra attackers.
+- Iron King sword, one to four players: 64.5 to 43.1 seconds, first stun 21.0 to 14.25 seconds, two stuns in each case. His opening threshold scales from 480 to 1,344, but at four players the meter did not grow after either stun. Its growth cap still comes from the solo threshold, which is already below 1,344.
+- The Forge Golem stayed immune at all four sizes. Ghost bosses likewise never stunned during these checks.
+- The existing immunity gives bosses time to act between stuns. The next balance check should compare a party-scaled threshold and cap on a stun-vulnerable boss. Gameplay tuning was outside this overnight measurement pass.
