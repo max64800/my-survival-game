@@ -110,7 +110,12 @@ func test_things_in_shaped_rooms_stand_inside_the_walls() -> void:
 			var things := []
 			for p in plan.props:
 				if p.get("role", "") != "door" and not String(p.model) in WALL_PROPS + FLOOR_PROPS + DOOR_PROPS and not _in_wall(p) and _in_room(s, p.pos):
-					things.append([String(p.model), _xz(p.pos), 0.05])
+					var at := _xz(p.pos)
+					if p.has("hung") and p.has("foot") and p.has("mid"):
+						# F1339 seats wall-hung pieces against the wall. Their front must face into the room.
+						var yaw := deg_to_rad(float(p.yaw))
+						at = _xz(p.mid) + Vector2(sin(yaw), cos(yaw)) * float(p.foot[1]) * 0.5
+					things.append([String(p.model), at, 0.05])
 			for c in plan.creatures:
 				if _in_room(s, c.pos):
 					things.append([String(c.kind), _xz(c.pos), 0.4])

@@ -232,7 +232,10 @@ func test_new_caves_have_every_kind() -> void:
 	print("        (%d rooms, %d big, %d tunnel pieces %s)" % [c.rooms.size(), big, c.segments.size(), kinds])
 	check(c.rooms.size() >= 100, "at least 100 rooms (got %d)" % c.rooms.size())
 	check(big >= 10, "at least 10 big caverns (got %d)" % big)
-	check_eq(shapes.size(), CaveMaker.SHAPE_NAMES.size(), "every room shape")
+	# Carved shrine shapes arrived in layout 26. These older caves keep their three original shapes.
+	var room_shapes := shapes.keys()
+	room_shapes.sort()
+	check_eq(room_shapes, [CaveMaker.SHAPE_DOME, CaveMaker.SHAPE_FLAT, CaveMaker.SHAPE_FALLEN], "all three layout 2 room shapes")
 	for k in CaveMaker.MINE:  # (the natural kinds; mineshafts and ladder shafts are layout 20's, F983)
 		check(kinds.get(k, 0) >= 50, "plenty of %s passages (got %d)" % [CaveMaker.KIND_NAMES[k], kinds.get(k, 0)])
 

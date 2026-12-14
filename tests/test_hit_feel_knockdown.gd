@@ -37,6 +37,8 @@ func _setup() -> void:
 			break
 		await tree.physics_frame
 	await tree.physics_frame
+	# _run advances the host clock itself.
+	auth.monsters.set_physics_process(false)
 
 
 func _teardown() -> void:
@@ -49,6 +51,7 @@ func _spawn(kind: String, side := 0.0) -> Monster:
 	var uid: int = auth.monsters._next_uid
 	auth.monsters._ev_spawn(uid, kind, p + Vector3.UP * 0.3, false, 0, "")
 	var m := auth.monsters.get_monster(uid)
+	m.set_process(false)  # _run advances the look clock as well
 	m.dummy = true
 	m.state = Monster.State.CHASE  # (it saw us: no sneak bonus)
 	return m

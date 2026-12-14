@@ -20,12 +20,13 @@ class FakeDwarf extends Node3D:
 		return false
 
 
-func _setup() -> void:
+func _setup(with_cave := true) -> void:
 	var root := Node3D.new()
 	tree.root.add_child(root)
-	world = World.new()
-	root.add_child(world)
-	world.setup(42)
+	if with_cave:
+		world = World.new()
+		root.add_child(world)
+		world.setup(42)
 	var drops := Node3D.new()
 	root.add_child(drops)
 	var stations := Node3D.new()
@@ -37,12 +38,15 @@ func _setup() -> void:
 	root.add_child(auth)
 	player = FakeDwarf.new()
 	root.add_child(player)
-	player.global_position = world.maker.cavern_spawn
+	if with_cave:
+		player.global_position = world.maker.cavern_spawn
+	ps = auth.add_player(1, player)
+	if not with_cave:
+		return
 	var viewer := VoxelViewer.new()
 	viewer.view_distance = 48
 	viewer.requires_visuals = false
 	player.add_child(viewer)
-	ps = auth.add_player(1, player)
 	for i in 900:
 		if world.terrain.is_area_meshed(AABB(player.global_position - Vector3.ONE * 10, Vector3.ONE * 20)):
 			break
@@ -115,30 +119,24 @@ func test_charge_pose_shield_up_and_leaning() -> void:
 
 
 func test_a_charge_into_a_wall_leaves_him_dazed() -> void:
-	await _setup()
-	# A wall straight ahead, and a floor 4 m before it to start from.
-	var from := player.global_position + Vector3.UP * 1.0
-	var space := player.get_world_3d().direct_space_state
-	var start := Vector3.INF
-	var dir := Vector3.ZERO
-	for k in 48:
-		var a := TAU * k / 48.0
-		var d := Vector3(cos(a), 0.0, sin(a))
-		var q := PhysicsRayQueryParameters3D.create(from, from + d * 30.0, World.TERRAIN_LAYER)
-		var hit := space.intersect_ray(q)
-		if hit.is_empty() or (hit.normal as Vector3).dot(-d) < 0.85 or from.distance_to(hit.position) < 4.5:
-			continue
-		var p: Vector3 = hit.position - d * 4.0
-		var f := world.maker.find_floor(p.x, p.z, from.y + 1.0)
-		if absf(f.y - player.global_position.y) > 0.6:
-			continue
-		start = f
-		dir = d
-		break
-	check(start != Vector3.INF, "a wall near the spawn")
-	if start == Vector3.INF:
-		_teardown()
-		return
+	await _setup(false)
+	# Use a real physics wall four metres away, independent of where the cave has a flat approach.
+	var start := Vector3(1400, 100, 1400)
+	var dir := Vector3.RIGHT
+	player.global_position = start + Vector3.BACK * 3.0
+	var lane := StaticBody3D.new()
+	lane.collision_layer = World.TERRAIN_LAYER
+	lane.position = start
+	for box in [[Vector3(0, -0.5, 0), Vector3(16, 1, 10)], [Vector3(4.2, 1.5, 0), Vector3(0.4, 3, 8)]]:
+		var shape := BoxShape3D.new()
+		shape.size = box[1]
+		var collision := CollisionShape3D.new()
+		collision.shape = shape
+		collision.position = box[0]
+		lane.add_child(collision)
+	auth.get_parent().add_child(lane)
+	await tree.physics_frame
+	await tree.physics_frame
 	var m := _spawn("kings_captain_1", start)
 	check(m != null, "the Crucible Captain appears")
 	if m == null:

@@ -699,6 +699,20 @@ func test_the_spike_blocks() -> void:
 
 ## Step 4, the forge look: cold hearths, each with its copper hood sitting on it (both backs to the wall), anvils down the Hall of Anvils, and the
 ## rest of the Emberdeep decor set spread through the rooms (decor.check already keeps them off the paths).
+static func _hood_sits_on_hearth(hood: Dictionary, hearth: Dictionary) -> bool:
+	if absf(float(hood.pos[1]) - float(hearth.pos[1]) - 0.88) >= 0.01 or not is_equal_approx(float(hood.yaw), float(hearth.yaw)):
+		return false
+	var at := Vector2(hood.pos[0], hood.pos[2]) - Vector2(hearth.pos[0], hearth.pos[2])
+	if not hood.has("foot") or not hearth.has("foot"):
+		return at.length() < 0.01  # the hand-placed great furnace has no catalogue footprint
+	# F1339 seats the hood at the wall. Its back can overhang the hearth while the front is supported.
+	var hood_size := Vector2(hood.foot[0], hood.foot[1])
+	var hearth_size := Vector2(hearth.foot[0], hearth.foot[1])
+	var hood_rect := Rect2(at.rotated(deg_to_rad(float(hearth.yaw))) - hood_size * 0.5, hood_size)
+	var hearth_rect := Rect2(-hearth_size * 0.5, hearth_size)
+	return hood_rect.intersection(hearth_rect).get_area() > hood_rect.get_area() * 0.5
+
+
 func test_the_forge_look() -> void:
 	var props: Array = DungeonBuild.load_plan(ID).props
 	var of := func(name: String) -> Array: return props.filter(func(p): return String(p.model) == "decor/%s.glb" % name)
@@ -707,8 +721,7 @@ func test_the_forge_look() -> void:
 	check_eq(hearths.size(), 6, "six cold hearths (Hall of Anvils 2, Smithy, Furnace Gallery 2, the great furnace)")
 	check_eq(hoods.size(), hearths.size(), "a hood for every hearth")
 	for h in hearths:
-		var on_top := hoods.filter(func(o): return Vector2(o.pos[0], o.pos[2]).distance_to(Vector2(h.pos[0], h.pos[2])) < 0.3 \
-				and absf(float(o.pos[1]) - float(h.pos[1]) - 0.88) < 0.01)
+		var on_top := hoods.filter(func(o: Dictionary) -> bool: return _hood_sits_on_hearth(o, h))
 		check_eq(on_top.size(), 1, "the hood sits on the hearth at %s" % [h.pos])
 	check_eq(of.call("ef_blade_on_anvil").size(), 4, "four anvils with dropped blades")
 	var kinds := {}
