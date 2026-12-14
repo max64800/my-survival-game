@@ -27216,3 +27216,11 @@ The owner authorized pushing the local project to origin/main for the move from 
 - My first clearance rerun still found 174, 136 and 158 off-floor samples on seeds 42, 7 and 1234. Those were points measured against the unprocessed floor height. A diagnostic found final ground for all but 4, 1 and 5 samples respectively. The updated test checks the original ground contact and verifies the finished road has solid, painted floor near the path. It kept the 2% floor tolerance.
 - The decor check found one real overlap on seed 42 near (245, -46, -38). A track piece reached into a fire bowl's reservation. Track placement now checks the current reservations and columns. This removed one overlapping piece from the 94-piece track plan.
 - All six `only=old_trail` checks passed in 538.1 seconds on isolated Godot 4.7.2. The cold cave cache and vegetation check accounted for most of that time. A source change invalidates the cave placement cache. Quick and full suites still need to run under F1321.
+
+
+## Dec 15, 2026 — F1322 small Root Trees
+
+- Reproduced one small tree across seeds 42, 2024 and 7 on layout 29. The placement probe found two open rooms with suitable pockets in each of seeds 42 and 2024. Seed 7 already had one small tree.
+- New layout 30 keeps the original search and then tries a wider set of cave edges when that search finds none. It adds at most one fallback tree. The helper reuses the original height, width, trunk, footing, bridge and road checks. The fallback checks the space around the final foot too.
+- The isolated Mac run `only=small_root_trees` passed 4/4 in 356.4 seconds, including clearance, footing and wood/chop checks. A scratch probe compared the original and new planners for layout 29 seed 7. All nine trees, including the small tree, had identical data and order. The probe also confirmed **Go: Small Root Tree 1** exists on layout 30 seed 42. No real saves or playable worlds were opened by the tests. Awaiting the owner's visual playtest.
+- Started the quick suite after copying only the earlier test duration data into the scratch profile and merging the latest focused durations. The full suite and the remaining F1321 failures are still open.
