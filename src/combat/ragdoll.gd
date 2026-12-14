@@ -219,7 +219,7 @@ static func _dead_pose(mi: MeshInstance3D, centre_w: Vector3, up_w: Vector3, n: 
 ## far end not inside the body. A wing piece only turns about its own hinge (the way it flaps), so it can't twist;
 ## a round stalk may point any way (up to about 140 degrees from where it is). Small turns win a tie.
 static func _settle(mi: MeshInstance3D, floor_y: float, solid: Array, sheet: bool, grown_in: Dictionary,
-		samples: Array[Vector3]) -> int:  # samples: _sample_points (real points on its surface: box corners stick out past a wing's shape)
+		samples: Array[Vector3], slope := Plane()) -> int:  # samples: real surface points, unlike the box corners
 	var ab := mi.get_aabb()
 	var g := mi.global_transform
 	var hinge := g.origin
@@ -251,14 +251,17 @@ static func _settle(mi: MeshInstance3D, floor_y: float, solid: Array, sheet: boo
 	var best := Basis.IDENTITY
 	var best_score := INF
 	var best_bad := 0
+	var sloped := slope.normal != Vector3.ZERO
 	for r in tries:
 		var bad := 0  # (if no pose is fully allowed, the one with the fewest problems)
 		for p in pts:
 			var q := hinge + r * (p - hinge)
-			if q.y < floor_y - 0.01 or ((q - hinge).length() > 0.5 * reach and _in_solid(q, solid)):
+			var under_floor := slope.distance_to(q) < -0.01 if sloped else q.y < floor_y - 0.01
+			if under_floor or ((q - hinge).length() > 0.5 * reach and _in_solid(q, solid)):
 				bad += 1
 		var c := hinge + r * (centre - hinge)
-		var score := bad * 10.0 + (c.y - floor_y) + 0.12 * r.get_rotation_quaternion().get_angle()
+		var clearance := slope.distance_to(c) if sloped else c.y - floor_y
+		var score := bad * 10.0 + clearance + 0.12 * r.get_rotation_quaternion().get_angle()
 		if score < best_score:
 			best_score = score
 			best = r
@@ -345,11 +348,16 @@ static func _drape(rb: RigidBody3D) -> void:
 	if not is_instance_valid(rb) or not rb.is_inside_tree():
 		return
 	var floor_y := rb.global_position.y - 0.3
+	var slope := Plane()
 	var q := PhysicsRayQueryParameters3D.create(rb.global_position + Vector3.UP * 0.5, rb.global_position + Vector3.DOWN * 3.0,
 		World.TERRAIN_LAYER | PieceNode.PIECE_LAYER, [rb.get_rid()])
 	var hit := rb.get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
-		floor_y = (hit.position as Vector3).y
+		var contact: Vector3 = hit.position
+		floor_y = contact.y
+		var normal: Vector3 = hit.normal
+		if normal.y >= 0.5 and normal.y < 0.9999:
+			slope = Plane(normal, contact)
 	var chain: Array[MeshInstance3D] = []  # arms first, then their webs (each turned after the one it hangs on)
 	for w in rb.find_children("wing*", "MeshInstance3D", false, false):
 		chain.append(w)
@@ -382,7 +390,9 @@ static func _drape(rb: RigidBody3D) -> void:
 		grown[mi] = inside
 	var left_bad := {}  # piece -> how many of its points still poke into the floor or the body (the test reads it)
 	for mi in chain:
-		left_bad[String(mi.name)] = _settle(mi, floor_y, solid, String(mi.name).begins_with("wing") or String(mi.name).begins_with("web"), grown[mi], samples[mi])
+		var name_text := String(mi.name)
+		var wing := name_text.begins_with("wing") or name_text.begins_with("web")
+		left_bad[name_text] = _settle(mi, floor_y, solid, wing, grown[mi], samples[mi], slope if wing else Plane())
 	rb.set_meta("settle_bad", left_bad)
 	if chain.is_empty():
 		return  # (nothing to settle: a beetle has no wings or eye stalks)
