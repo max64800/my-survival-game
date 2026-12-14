@@ -27247,3 +27247,10 @@ The first Mac quick run passed 1,491 of 1,526 checks, with 35 failures and 171 s
 All five dungeon shape checks passed. Hammerfall's plan, stair walk and wrecked appearance checks passed in focused runs. The Pell pipe rack check now measures its front, because its mount puts the center at the wall line. The Ember Deep hood check now verifies vertical contact, yaw and supported overlap with the hearth after the wall-seating change. The historical cave shape test checks the three shapes used by its layout. Both tests passed. Captain wall charge passed against a fixed physical wall. The knockdown check passed with one clock driving each part of its fixture, including the original 2.5-second boundary.
 
 The restored rooms were announced for playtest. The fresh quick and full suites are still pending. All game checks used the scratch profile on Godot 4.7.2.
+
+
+# F1321 · Chest menu during world changes
+
+The quick suite's spike-delay case reported a chest menu error immediately after the rebuilding chest test. The panel could refresh while the current game authority had no storage. It now hides when the authority or storage is missing. Lid cleanup and the open path also handle that transition safely.
+
+The focused chest menu check still passed its existing empty and take-all cases. It now also reopens a real chest, removes the authority from the tree and verifies that the menu closes. The spike departure check passed on its own. A replay of the adjacent quick-suite cases is queued to check their interaction. All runs used Godot 4.7.2 and a separate scratch profile.
