@@ -2,7 +2,7 @@
 
 When the owner asks for the master to-do list, show the current open items from FEEDBACK.md directly in chat. Group them by recommended priority, keep the IDs, flag stale entries and items awaiting playtesting, and explain what to tackle first and why. A link or count alone is insufficient.
 
-Speak plainly and briefly. The owner judges the game by playing it and looking at it. Use clickable choices for questions where available, best option first. Keep one visual feedback round per request.
+Speak plainly and briefly. The owner judges the game by playing it and looking at it. Use clickable choices for questions where available. In every multiple-choice question, put your recommended option first and label it “Recommended.” Keep one visual feedback round per request.
 
 **Keep reports short and easy to scan.** Use bullets and plain words a fifth grader can follow. For game reviews, cover what worked, what didn’t, what to change first, and give a score out of 10. Keep detailed logs in the journal so the owner can read them if needed.
 
