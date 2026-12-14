@@ -27274,3 +27274,12 @@ The focused layout-30 check passed on seeds 42, 7 and 1 in a fresh isolated Mac 
 # F1368 · Copper shoulder and shield review
 
 Captured the actual Ginger player model in full copper armor with the copper sword and shield. The shield was up and down from three matched angles. The first probe passed inventory names to the visual model, which expects appearance IDs, and showed the bare tunic. Fixed the probe and verified that the copper outfit was loaded before recapturing. The hammered texture and the shoulder gap plate are visible. The six stills show clearance between the shoulders and the shield. This verifies these poses on one rig. A moving Quiet Graves playtest is still open.
+
+
+# F1321 · Beetle charge and cave pack tests
+
+The quick suite's beetle checks ran on uneven generated rock. The same attacks now run against a dwarf on a level physical lane. The tests still check launch direction, charge reach, damage, knockdown and the full recovery window. All three beetle charge checks passed, including the unchanged parry rule.
+
+The pack test now waits for the first room's spawn area to be loaded. It follows that room's own creatures, checks that no second pack is scheduled and counts each drawn frame until every creature appears. It passed on Godot 4.7.2. The first attempt was stopped when another Godot import started. The retry waited for the shared slot and used the same isolated test data.
+
+Both game-name checks passed after the isolated profile preserved the original save folder suffix. The canonical project setting was checked separately. No game or save path code was changed for these tests.
