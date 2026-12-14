@@ -27269,3 +27269,8 @@ Ran 96 modeled fights across twelve boss kinds, one to four players, and bronze 
 # F1177 · Fresh dungeon placement check
 
 The focused layout-30 check passed on seeds 42, 7 and 1 in a fresh isolated Mac profile. Each plan contained all twelve named dungeons and all eleven additional ruin spots listed by the test. The watchtower is separate from those eleven checks. The cold three-seed run took 394.3 s. This was cave plan generation. A live walk through the entrances still needs playtest confirmation.
+
+
+# F1368 · Copper shoulder and shield review
+
+Captured the actual Ginger player model in full copper armor with the copper sword and shield. The shield was up and down from three matched angles. The first probe passed inventory names to the visual model, which expects appearance IDs, and showed the bare tunic. Fixed the probe and verified that the copper outfit was loaded before recapturing. The hammered texture and the shoulder gap plate are visible. The six stills show clearance between the shoulders and the shield. This verifies these poses on one rig. A moving Quiet Graves playtest is still open.
