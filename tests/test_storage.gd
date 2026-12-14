@@ -243,8 +243,15 @@ func test_box_menu_closes_when_emptied() -> void:
 	panel.refresh()
 	await tree.process_frame
 	check_eq(closed[0], 1, "take all: the menu closes")
+	panel.open(id)
+	check(panel.visible, "the empty chest can be reopened")
+	var world_root := auth.get_parent()
+	world_root.remove_child(auth)
+	panel.refresh()
+	check(not panel.visible, "the chest closes when leaving the world")
 	panel.queue_free()
-	_teardown()
+	auth.queue_free()
+	world_root.queue_free()
 
 
 ## F886: a real mouse drag in the chest menu moves the stack to the slot you let go on; a plain click still takes it.

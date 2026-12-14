@@ -61,6 +61,8 @@ func open(id: int) -> void:
 	_had = false
 	Controls.set_captured(false)  # F633: the cursor sometimes stayed hidden when this opened
 	refresh()
+	if not visible:
+		return
 	var box := GameAuthority.instance.storage.get_box(box_id)
 	_had = not box.is_empty() and has_items(box.inv)
 
@@ -72,9 +74,10 @@ func _on_visibility() -> void:
 
 
 func _shut_lid() -> void:
-	if GameAuthority.instance == null or box_id < 0:
+	var auth := GameAuthority.instance
+	if auth == null or auth.storage == null or box_id < 0:
 		return
-	var box := GameAuthority.instance.storage.get_box(box_id)
+	var box := auth.storage.get_box(box_id)
 	if not box.is_empty() and is_instance_valid(box.node):
 		ChestOpen.close(box.node)
 
@@ -88,7 +91,11 @@ static func has_items(inv: Inventory) -> bool:
 
 
 func refresh() -> void:
-	var st := GameAuthority.instance.storage
+	var auth := GameAuthority.instance
+	if auth == null or auth.storage == null:
+		visible = false
+		return
+	var st := auth.storage
 	var box := st.get_box(box_id)
 	if box.is_empty():
 		visible = false
