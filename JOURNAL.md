@@ -27224,3 +27224,10 @@ The owner authorized pushing the local project to origin/main for the move from 
 - New layout 30 keeps the original search and then tries a wider set of cave edges when that search finds none. It adds at most one fallback tree. The helper reuses the original height, width, trunk, footing, bridge and road checks. The fallback checks the space around the final foot too.
 - The isolated Mac run `only=small_root_trees` passed 4/4 in 356.4 seconds, including clearance, footing and wood/chop checks. A scratch probe compared the original and new planners for layout 29 seed 7. All nine trees, including the small tree, had identical data and order. The probe also confirmed **Go: Small Root Tree 1** exists on layout 30 seed 42. No real saves or playable worlds were opened by the tests. Awaiting the owner's visual playtest.
 - Started the quick suite after copying only the earlier test duration data into the scratch profile and merging the latest focused durations. The full suite and the remaining F1321 failures are still open.
+
+
+# Dec 15 · Retired worktree cleanup
+
+Removed the three idle Dec 10 Claude worktrees after confirming main contained their commits, their tracked files were clean and no process had a file open there. Kept their branches. Archived unique local files and editor state beside the project and verified the archive against SHA-256 hashes before removal. Excluded regenerable Godot imports. Finder recreated .DS_Store in two otherwise empty folders; removed those after inspecting them.
+
+Measured 10.8 GB free before removal and 29.6 GB after. The main project now measures 13.7 GB. Main, F311 and F736 remain registered. No game test was needed for this storage cleanup.
