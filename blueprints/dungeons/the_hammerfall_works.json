@@ -24553,7 +24553,7 @@
 "rot":0
 },
 {
-"id":"wall_mossy",
+"id":"wall",
 "mat":"clay_brick",
 "pos":[
 71.0,
@@ -46558,7 +46558,7 @@
 "rot":0
 },
 {
-"id":"wall_mossy",
+"id":"wall",
 "mat":"clay_brick",
 "pos":[
 32.768,
@@ -47248,7 +47248,7 @@
 "rot":1
 },
 {
-"id":"wall_mossy",
+"id":"wall",
 "mat":"clay_brick",
 "pos":[
 70.268,
@@ -47298,7 +47298,7 @@
 "rot":1
 },
 {
-"id":"wall_mossy",
+"id":"wall",
 "mat":"clay_brick",
 "pos":[
 67.732,

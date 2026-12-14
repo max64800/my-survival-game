@@ -27,21 +27,24 @@ def _roll(pos, salt):
 
 
 def vary(pieces, props):
-	"""Turns plain clay-brick walls into mossy (in damp patches: F1280) or barred ones (in place). Returns how many of each."""
+	"""Age clear brick walls and keep plain brick behind attached props."""
 	spots = [p["pos"] for p in props]
 	count = {"wall_mossy": 0, "wall_barred": 0}
 	for p in pieces:
-		if p["id"] != "wall" or p["mat"] != "clay_brick":
+		if p["mat"] != "clay_brick" or (p["id"] != "wall" and p["id"] not in count):
 			continue
 		mid = (p["pos"][0], p["pos"][1] + 1.0, p["pos"][2])
+		if any(sum((a - b) ** 2 for a, b in zip(mid, s)) < CLEAR * CLEAR for s in spots):
+			p["id"] = "wall"
+			continue
+		if p["id"] != "wall":
+			continue
 		cell = tuple(float(int(c // CELL)) for c in p["pos"])
 		damp = _roll(cell, "f1280-damp") < DAMP
 		if damp:
 			if _roll(p["pos"], "f1280") >= DAMP_MOSSY + SHARE * (1.0 - MOSSY):
 				continue
 		elif _roll(p["pos"], "f1269") >= SHARE:
-			continue
-		if any(sum((a - b) ** 2 for a, b in zip(mid, s)) < CLEAR * CLEAR for s in spots):
 			continue
 		if damp:
 			p["id"] = "wall_mossy" if _roll(p["pos"], "f1280") < DAMP_MOSSY else "wall_barred"
