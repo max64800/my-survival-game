@@ -74,7 +74,6 @@ func test_tunnel_floors_are_worn() -> void:
 ## The walls keep their rough rock (F109: "the caves are too round"): 2.5 m above a tunnel's floor the wear is gone.
 func test_walls_stay_rough() -> void:
 	var m := _latest()
-	var segs := PackedInt32Array(range(m.segments.size()))
 	var none := PackedInt32Array()
 	var high := 0.0
 	var low := 0.0
@@ -85,8 +84,10 @@ func test_walls_stay_rough() -> void:
 			continue
 		var mid: Vector3 = (sg.a + sg.b) * 0.5
 		var fy := mid.y - float(sg.r) * 0.6
-		low += m._floor_wear(Vector3(mid.x, fy, mid.z), none, segs)
-		high += m._floor_wear(Vector3(mid.x, fy + 2.6, mid.z), none, segs)
+		# Test this tunnel's wear. At a crossing the same point can be on another tunnel's floor.
+		var seg := PackedInt32Array([i])
+		low += m._floor_wear(Vector3(mid.x, fy, mid.z), none, seg)
+		high += m._floor_wear(Vector3(mid.x, fy + 2.6, mid.z), none, seg)
 		n += 1
 	check(n > 50, "enough tunnels (%d)" % n)
 	check(low / n > 0.6, "the middle of tunnel floors is worn (%.2f)" % (low / n))

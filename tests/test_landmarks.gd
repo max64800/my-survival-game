@@ -293,20 +293,27 @@ func test_breadcrumbs_point_the_way() -> void:
 			return
 		var aimed := 0
 		var along := 0
-		var ids := {}
-		var slack := {}  # (F1138: a dungeon's fire stands at its door, up to ~8 m off the path's end)
+		var road: PackedVector3Array = Signposts.road_web(m.trail_roads,
+			func(a: Vector3, b: Vector3) -> bool: return m.sdf_at((a + b) * 0.5) > 0.3).pts
+		check(not road.is_empty(), "seed %d: the trail has a road graph" % sd)
+		if road.is_empty():
+			continue
+		var beacon_nodes := {}
 		for s in m.landmarks:
-			ids[int(s.id)] = s.pos
-			slack[int(s.id)] = 16.0 if s.kind == "dungeon" else 8.0
+			beacon_nodes[int(s.id)] = road[Signposts._nearest(road, s.pos)]
 		for c in m.breadcrumbs:
 			var ways: Array = c.get("ways", [])
 			if ways.is_empty():
 				continue
 			aimed += 1
+			var from := road[Signposts._nearest(road, c.path)]
 			for w: Array in ways:
-				check(ids.has(int(w[1])), "seed %d: breadcrumb %d leads to a real place" % [sd, c.id])
-				var straight: float = Vector2((ids[int(w[1])] as Vector3).x - c.path.x, (ids[int(w[1])] as Vector3).z - c.path.z).length()
-				check(float(w[0]) > straight - float(slack[int(w[1])]), "seed %d: breadcrumb %d's way to %d is no shorter than a straight line" % [sd, c.id, w[1]])
+				var id := int(w[1])
+				check(beacon_nodes.has(id), "seed %d: breadcrumb %d leads to a real place" % [sd, c.id])
+				if beacon_nodes.has(id):
+					# Reported distance covers the road between the snapped endpoints.
+					var straight := from.distance_to(beacon_nodes[id])
+					check(float(w[0]) >= straight - 0.001, "seed %d: breadcrumb %d's way to %d is no shorter than a straight line" % [sd, c.id, id])
 			for k in range(1, ways.size()):
 				check(float(ways[k][0]) >= float(ways[k - 1][0]), "seed %d: breadcrumb %d's places nearest first" % [sd, c.id])
 			# the arrow runs along the path there (not across it, not into the rock)

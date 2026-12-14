@@ -1145,6 +1145,13 @@ static func level_plan(piece: String, family: String, pos: Vector3, rot: int, sd
 			elif g < y0 - 0.2 and g > -INF and not legs:
 				out.fill.append(Vector3(x, y0, z))
 				out.fill_ground.append(g)
+	if nx > 1 and nz > 1:
+		# Four round cuts centered on the patches can leave a ridge where they meet.
+		var mid := b.get_center()
+		var rise := ground_height(sdf, mid.x, mid.z, y0) - y0
+		if rise > 0.2:
+			out.steep = out.steep or rise > LEVEL_MAX
+			out.cut.append(Vector3(mid.x, y0, mid.z))
 	return out
 
 

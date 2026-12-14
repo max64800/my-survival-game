@@ -49,20 +49,30 @@ func test_shrine_gives_one_rune() -> void:
 func test_ruin_and_camp_chests_have_loot() -> void:
 	await _setup()
 	auth.seed_poi_loot()
-	var expect := world.maker.pois_of("ruin").size() + world.maker.pois_of("camp").size()
-	check_eq(auth.storage.boxes.size(), expect, "one chest per ruin and camp")
+	var boxes := auth.storage.boxes.values()
+	var places := world.maker.pois_of("ruin") + world.maker.pois_of("camp")
+	var secret_chests := world.maker.secrets.filter(func(sc): return sc.reward == "chest").size()
+	check_eq(boxes.size(), places.size() + secret_chests, "one chest per ruin, camp and chest-reward secret")
 	# Mossy Hollows: rare finds only, no free building materials (owner, Nov 15, F102).
 	var pages := 0
 	var free_stuff := 0
-	for b in auth.storage.boxes.values():
+	var silver := 0
+	for place in places:
+		var spot := RuinTreasure.chest_spot(world.maker, place)
+		var kind := "chest_loot" if place.type == "ruin" else "chest_small"
+		var matches := boxes.filter(func(b): return b.kind == kind and b.node.global_position.is_equal_approx(spot))
+		check_eq(matches.size(), 1, "one %s chest at %s" % [place.type, spot])
+		if matches.size() != 1:
+			continue
+		var b: Dictionary = matches[0]
+		if place.get("biome", "mossy") == "fungal":
+			silver += b.inv.count_of("silver_ingot")
+			continue
 		pages += b.inv.count_of("blueprint_page") + b.inv.count_of("recipe_page")
 		for m in ["copper_ingot", "crystal_blue", "stone", "plank_root", "cut_stone", "clay_brick"]:
 			free_stuff += b.inv.count_of(m)
 	check(pages >= world.maker.pois_of("ruin", "mossy").size(), "Mossy ruins and camps hold old pages")
 	check_eq(free_stuff, 0, "no free copper, crystals or building materials in Mossy chests")
-	var silver := 0
-	for b in auth.storage.boxes.values():
-		silver += b.inv.count_of("silver_ingot")
 	check(silver >= world.maker.pois_of("ruin", "fungal").size(), "Jungle ruins hold silver ingots")
 	_teardown()
 

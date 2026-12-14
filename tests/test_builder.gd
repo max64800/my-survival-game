@@ -42,14 +42,15 @@ func _teardown() -> void:
 
 ## A spot on the floor a few meters from the player, snapped like the build ghost does it.
 ## A flat, open spot about `dx` m from the player for this piece (looks around if the first try is in rock).
-func _floor_spot(piece: String, dx: float) -> Dictionary:
+func _floor_spot(piece: String, dx: float, clear_of_builds := false) -> Dictionary:
 	var first := {}
 	for off in [Vector2(dx, 0), Vector2(-dx, 0), Vector2(0, dx), Vector2(0, -dx), Vector2(dx, dx), Vector2(-dx, -dx), Vector2(dx, -dx), Vector2(-dx, dx)]:
 		var p := world.maker.find_floor(player.global_position.x + off.x, player.global_position.z + off.y, player.global_position.y + 2.0)
 		var s := Pieces.snap(piece, p, Vector3.UP, 0.0, 0)
 		if first.is_empty():
 			first = s
-		if Pieces.rock_problem(piece, s.pos, s.rot, world.sdf_at) == "":
+		if Pieces.rock_problem(piece, s.pos, s.rot, world.sdf_at) == "" \
+				and (not clear_of_builds or not auth.builder.structure.overlaps(piece, s.pos, s.rot)):
 			return s
 	return first
 
@@ -508,7 +509,8 @@ func test_floor_levels_the_ground_under_it() -> void:
 	var g := Pieces.ground_height(world.sdf_smooth, b.pos.x, b.pos.z, b.pos.y)
 	check(g < b.pos.y + 0.45, "the bump was cut down (ground %.2f m above the bottom)" % (g - b.pos.y))
 	# A big bump: too steep.
-	var c := _floor_spot("floor", 7.5)  # (within building reach)
+	var c := _floor_spot("floor", -7.5, true)  # within reach, clear of the two floors already built
+	check(not auth.builder.structure.overlaps("floor", c.pos, c.rot), "the steepness check has its own building spot")
 	auth.host_fill(c.pos + Vector3.UP * 0.4, 1.6, Mat.STONE)
 	var why := auth.builder.problem(ps, "floor", "plank_root", c.pos, c.rot)
 	check(why.begins_with("Too steep"), "more than about 1 m: dig it first (%s)" % why)
