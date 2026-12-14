@@ -4,10 +4,12 @@ extends Node
 ## Captain wakes, walks up, charges, chops and sweeps. A picture from the dwarf's camera (his front) as each move winds up,
 ## one while he walks, one during recovery. Every frame it checks that "blocked from the front"
 ## (MonsterManager._shield_blocks) only happens while the shield is really up, and prints how often it didn't.
-## Run: godot --audio-driver Dummy --path . -- dungeontest captaincheck claude=captain shots=<folder>
+## Run: godot --audio-driver Dummy --path . -- dungeontest captaincheck claude=captain shots=<folder> [burst=1]
+## burst=1 (Dec 14): a run of pictures through each move (every 0.08 s) instead of one, for moving clips on the review page.
 
 var _main: Node
 var _shots := ""
+var _burst := false  ## many pictures per move (burst=1)
 var _hold := Vector3.INF  ## the dwarf stands here (pinned)
 
 
@@ -22,6 +24,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("shots="):
 			_shots = a.trim_prefix("shots=")
+		if a == "burst=1":
+			_burst = true
 	_run.call_deferred()
 
 
@@ -38,10 +42,10 @@ func _shot(name: String) -> void:
 			_cam = Camera3D.new()
 			_main.add_child(_cam)
 		var b := _m.model.global_transform.basis
-		var fwd := (-b.z * Vector3(1, 0, 1)).normalized()
+		var fwd := (b.z * Vector3(1, 0, 1)).normalized()  # (Dec 14: this rig's front is +z; -z put the camera behind his shield)
 		var left := fwd.cross(Vector3.UP).normalized() * -1.0
-		var c := _m.global_position + Vector3.UP * 1.3
-		_cam.global_position = c + (fwd + left * 0.8).normalized() * 4.5 + Vector3.UP * 0.4
+		var c := _m.global_position + Vector3.UP * 1.1
+		_cam.global_position = c + (fwd + left * 0.8).normalized() * 3.4 + Vector3.UP * 0.7
 		_cam.look_at(c, Vector3.UP)
 		_cam.make_current()
 	get_tree().paused = true
@@ -51,6 +55,20 @@ func _shot(name: String) -> void:
 	get_tree().paused = false
 	if old:
 		old.make_current()
+
+
+func _burst_shots(name: String, seconds: float, step: float) -> void:
+	## One picture, or with burst=1 a run of them `step` apart for `seconds` (named name_00, name_01, ...).
+	if not _burst:
+		await _shot(name)
+		return
+	var k := 0
+	var left := seconds
+	while left > 0.0 and is_instance_valid(_m) and _m.is_alive():
+		await _shot("%s_%02d" % [name, k])
+		k += 1
+		await get_tree().create_timer(step).timeout
+		left -= step
 
 
 func _run() -> void:
@@ -131,11 +149,11 @@ func _run() -> void:
 			if not seen.has(n) and m._timer < 0.35:
 				seen[n] = true
 				print("CAPTAINCHECK %s: shield %.2f, %.1f m" % [n, inf, m.global_position.distance_to(dwarf.global_position)])
-				await _shot("attack_" + n.replace(" ", "_"))
+				await _burst_shots("attack_" + n.replace(" ", "_"), 1.7, 0.08)
 		if m.state == Monster.State.CHASE and not seen.has("walk") and m.global_position.distance_to(dwarf.global_position) < 6.0:
 			seen.walk = true
 			print("CAPTAINCHECK walking: shield %.2f" % inf)
-			await _shot("walk")
+			await _burst_shots("walk", 1.2, 0.1)
 		if m.state == Monster.State.RECOVER and not seen.has("rest") and m._timer < 1.0:
 			seen.rest = true
 			print("CAPTAINCHECK resting after a swing: shield %.2f, blocks from the front: %s" % [inf, mgr._shield_blocks(m, front, false)])
