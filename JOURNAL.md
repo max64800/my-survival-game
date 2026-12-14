@@ -27299,3 +27299,12 @@ Replaying the rebuilding chest and spike tests in suite order produced no chest 
 The shared Mac texture cache was being rebuilt by another chat. The layout 31 cave tests and isolated tower timing check waited for that Godot process. The cave fixes remain uncommitted until their focused checks run. The previous checkpoint contains the confirmed floor, chest and creature fixes.
 
 While waiting, checked F1185 against the blueprint library and the design recipe. The library has 29 entries. Twenty-four require rebuilding a ruin. Five are regular plans, including the starter hut. The open work is to make larger regular plans using existing pieces. Recorded the catalog and test entry points in the handover. No blueprint code, assets or feedback status changed.
+
+
+# F1361 · Bat wings on sloped ground
+
+The corpse ray now uses the contact plane for wings and webs on a slope. The existing score measures distance to that surface. Flat ground and snail eye stalks use their original height comparisons.
+
+The regression fixture failed with the old code. The downhill wing tip floated 49 cm above the ramp and the uphill tip clipped 36 cm into it. The revised solver passed both tip contacts and surface clearance. The existing flat-ground bat and beetle death tests passed in the first focused group.
+
+The first grouped snail check reported four grazing points on a stalk tip. Kept the exact original arithmetic for non-wing parts and replayed the snail case on old and updated code. Both standalone checks passed. The test runner still reported its existing leaked-resource messages during teardown.
