@@ -27292,3 +27292,10 @@ The original floor test found a 0.62 m ridge where the four round digs met. An i
 The POI check now counts secret-cave chest rewards and verifies each ruin or camp's own chest and loot. The tunnel wall check measures each tunnel instead of counting floor wear from other tunnels crossing it. The breadcrumb test measures straight-line distance between the same snapped road endpoints as the route. These focused checks passed. Hammerfall's enemy placement check passed as part of the all-dungeon check.
 
 Replaying the rebuilding chest and spike tests in suite order produced no chest refresh error. The spike case passed. The related tower rebuild case reported a 263 ms step against its 80 ms limit in this run, after passing in the original quick suite. The timing check stays in place. All runs used isolated scratch data. A fresh quick and full suite are pending.
+
+
+# F1321 · Import wait and F1185 catalog audit
+
+The shared Mac texture cache was being rebuilt by another chat. The layout 31 cave tests and isolated tower timing check waited for that Godot process. The cave fixes remain uncommitted until their focused checks run. The previous checkpoint contains the confirmed floor, chest and creature fixes.
+
+While waiting, checked F1185 against the blueprint library and the design recipe. The library has 29 entries. Twenty-four require rebuilding a ruin. Five are regular plans, including the starter hut. The open work is to make larger regular plans using existing pieces. Recorded the catalog and test entry points in the handover. No blueprint code, assets or feedback status changed.
