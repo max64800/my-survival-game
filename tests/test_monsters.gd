@@ -34,12 +34,13 @@ class FakeModel extends Node3D:
 	var hit_shapes: HitShapes
 
 
-func _setup() -> void:
+func _setup(with_cave := true) -> void:
 	var root := Node3D.new()
 	tree.root.add_child(root)
-	world = World.new()
-	root.add_child(world)
-	world.setup(42)
+	if with_cave:
+		world = World.new()
+		root.add_child(world)
+		world.setup(42)
 	var drops := Node3D.new()
 	root.add_child(drops)
 	var stations := Node3D.new()
@@ -51,6 +52,9 @@ func _setup() -> void:
 	root.add_child(auth)
 	player = FakeDwarf.new()
 	root.add_child(player)
+	if not with_cave:
+		ps = auth.add_player(1, player)
+		return
 	player.global_position = world.maker.cavern_spawn
 	var viewer := VoxelViewer.new()
 	viewer.view_distance = 48
@@ -69,7 +73,9 @@ func _teardown() -> void:
 
 func _spawn(kind: String, offset: Vector3, leader := false, pack := 0) -> Monster:
 	var uid: int = auth.monsters._next_uid
-	var p := world.maker.find_floor(player.global_position.x + offset.x, player.global_position.z + offset.z, player.global_position.y + 2.0)
+	var p := player.global_position + offset
+	if world != null:
+		p = world.maker.find_floor(p.x, p.z, player.global_position.y + 2.0)
 	auth.monsters._ev_spawn(uid, kind, p + Vector3.UP * 0.3, leader, pack)
 	return auth.monsters.get_monster(uid)
 
@@ -407,18 +413,32 @@ func test_spawner_fills_nearby_caves() -> void:
 ## creatures wait in line and come one per step; the cave counts them as there from the start (no double pack).
 func test_a_pack_comes_one_per_step() -> void:
 	await _setup()
+	var first_room: Vector3 = world.maker.rooms[0].center
+	for i in 1500:
+		if world.is_ready_at(first_room, 4.0):
+			break
+		await tree.process_frame
+	check(world.is_ready_at(first_room, 4.0), "the first room's terrain is ready for spawning")
 	auth.monsters.enabled = true
 	auth.monsters._spawn_and_despawn()
 	var st: Dictionary = auth.monsters._rooms.get(0, {})
-	var want: int = st.get("alive", []).size()
+	var pack: Array = st.get("alive", []).duplicate()
+	var want := pack.size()
 	check(want > 0, "the first cave has its pack")
-	check(auth.monsters.monsters.size() < want, "not all made in the same frame (%d of %d)" % [auth.monsters.monsters.size(), want])
+	var made := func(): return pack.filter(func(u): return auth.monsters.monsters.has(u)).size()
+	var prev: int = made.call()
+	check(prev < want, "not all made in the same frame (%d of %d)" % [prev, want])
 	auth.monsters._spawn_and_despawn()  # the next check before they came: no second pack
-	check_eq(st.alive.size(), want, "they count as there while on their way")
-	for f in want + 30:
-		await tree.physics_frame
-	check(auth.monsters._pending.is_empty(), "all came within a few steps")
-	check_eq(st.alive.filter(func(u): return auth.monsters.monsters.has(u)).size(), want, "every one of them")
+	check_eq(st.get("alive", []), pack, "they count as there while on their way")
+	for f in want + 60:
+		await tree.process_frame
+		var count: int = made.call()
+		check(count - prev <= 1, "at most one pack creature materializes per frame")
+		prev = count
+		if prev == want:
+			break
+	check(pack.all(func(u): return not auth.monsters._pending.has(u)), "the pack stopped waiting")
+	check_eq(prev, want, "every one of them came within a few frames")
 	_teardown()
 
 
@@ -1570,11 +1590,29 @@ func test_bats_take_turns_diving() -> void:
 ## Owner F472 ("they charge only a couple of metres and stop, the big one most"): a charge launches at full speed in a
 ## straight line (no slow start, no standing to turn), so it covers its whole reach. Owner F471: after every charge it
 ## is dazed for a moment, with stars, like a parried bat.
+func _setup_charge_lane() -> void:
+	await _setup(false)
+	# Both charge tests need a level floor and an unobstructed run at the stand-in dwarf.
+	var at := Vector3(1000, 100, 1000)
+	player.global_position = at
+	var floor_body := StaticBody3D.new()
+	floor_body.collision_layer = World.TERRAIN_LAYER
+	floor_body.position = at - Vector3.UP * 0.5
+	var box := BoxShape3D.new()
+	box.size = Vector3(32, 1, 12)
+	var collision := CollisionShape3D.new()
+	collision.shape = box
+	floor_body.add_child(collision)
+	auth.get_parent().add_child(floor_body)
+	await tree.physics_frame
+	await tree.physics_frame
+
+
 func test_beetle_charge_runs_its_full_length_then_is_dazed() -> void:
 	var ahead := Vector3(0, 0, -1)
 	check(Monster.charge_line(ahead, Vector3(1.0, 0, -5.0)).angle_to(Vector3(1.0, 0, -5.0)) < 0.01, "a target nearly in front: straight at it")
 	check(Monster.charge_line(ahead, Vector3(5.0, 0, -1.0)).angle_to(ahead) < 0.01, "a target off to its side: straight ahead (dodged)")
-	await _setup()
+	await _setup_charge_lane()
 	for kind in ["rock_beetle", "great_rock_beetle"]:
 		var atk: Dictionary = {}
 		for a in Monsters.LIST[kind].attacks:
@@ -1605,7 +1643,7 @@ func test_beetle_charge_runs_its_full_length_then_is_dazed() -> void:
 ## Owner (PC, Nov 22 night): "beetles no longer ragdoll u, and don't dmg u." A beetle charging straight at a dwarf who
 ## stands still must hit him: damage and knocked down.
 func test_beetle_charge_hits_you_when_you_stand_still() -> void:
-	await _setup()
+	await _setup_charge_lane()
 	for kind in ["rock_beetle", "great_rock_beetle"]:
 		var atk: Dictionary = {}
 		for a in Monsters.LIST[kind].attacks:
