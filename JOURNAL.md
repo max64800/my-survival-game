@@ -27264,3 +27264,8 @@ Ran 96 modeled fights across twelve boss kinds, one to four players, and bronze 
 - Iron King sword, one to four players: 64.5 to 43.1 seconds, first stun 21.0 to 14.25 seconds, two stuns in each case. His opening threshold scales from 480 to 1,344, but at four players the meter did not grow after either stun. Its growth cap still comes from the solo threshold, which is already below 1,344.
 - The Forge Golem stayed immune at all four sizes. Ghost bosses likewise never stunned during these checks.
 - The existing immunity gives bosses time to act between stuns. The next balance check should compare a party-scaled threshold and cap on a stun-vulnerable boss. Gameplay tuning was outside this overnight measurement pass.
+
+
+# F1177 · Fresh dungeon placement check
+
+The focused layout-30 check passed on seeds 42, 7 and 1 in a fresh isolated Mac profile. Each plan contained all twelve named dungeons and all eleven additional ruin spots listed by the test. The watchtower is separate from those eleven checks. The cold three-seed run took 394.3 s. This was cave plan generation. A live walk through the entrances still needs playtest confirmation.
