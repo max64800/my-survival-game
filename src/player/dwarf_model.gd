@@ -50,6 +50,16 @@ static var hand_tool_rot := Vector3(PI / 2.0, 0, 0)  ## tool "up" = the hand bon
 static var hand_tool_pos := Vector3(0, 0.08, 0)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		# Detach geometry while its materials are still alive. Freeing a dressed model directly can
+		# otherwise leave the rendering server looking up a deleted surface or override material.
+		for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+			mesh.mesh = null
+			mesh.material_overlay = null
+			mesh.material_override = null
+
+
 func _ready() -> void:
 	if art == "dwarf":
 		_build_dwarf_rig()
