@@ -254,14 +254,9 @@ static var LIST := {
 		drops = []},
 	# The Brassgate Vault's boss (owner, Nov 28, F975: "a big armoured lost miner" with a big shield): the Prop Warden's
 	# moves, a quarter bigger and tougher, in his own brass look (kaykit_miners.py: brass helm, red coat, a tall
-	# brass-faced oak shield). His shield blocks from the front (front_shield) but he lowers it after every swing and
-	# after his charge (shield_drops: CreatureRig.lower_shield): hit him then, or from the side. No Rally Slam (the
-	# Vault's no_raising). He holds the Vault Key (DungeonKeys.KEYS.key_vault) to the Strongroom.
+	# brass-faced oak shield). Circle behind his shield, even during recovery.
 	"vault_captain": {name = "The Vault Captain", dungeon_only = true, rises = true, rise_near = 10.0, sleeps = true, no_variant = true, ragdoll = false, statue_hits = 5, boss = true,
-		# F1387 (owner, Dec 13: the shield "hangs beside him"): shield_front = held flat in front of his chest, up through
-		# his charge and every swing (shield_always); it only drops in his rest after a swing. F1384 (owner, Dec 13: "I
-		# defeated him with no problems"): +30% health (420 -> 546) and +30% damage on every move.
-		front_shield = true, shield_front = true, shield_always = true, shield_drops = true, no_push = true, spin_flat = true, key = "key_vault", size = 1.25, height = 2.35, hp = 546,
+		front_shield = true, shield_front = true, shield_always = true, no_push = true, key = "key_vault", size = 1.25, height = 2.35, hp = 546,
 		armor = 60, stun = 300, slash = 1.0, blunt = 1.25, pierce = 0.75,
 		fire = 1.0, frost = 0.5, poison = 1.0, walk = 1.3, run = 3.3, pack = [1, 1], xp = 100,
 		color = Color(0.72, 0.58, 0.3), shape = "foreman", recover = 1.6,

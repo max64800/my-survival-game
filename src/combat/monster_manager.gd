@@ -878,6 +878,9 @@ func request_attack(peer: int, uids: PackedInt32Array, heavy: bool, combo_step: 
 		n += 1
 		if n > max_targets:
 			break
+		if m.data.get("shield_front", false) and _shield_blocks(m, ps.node.global_position, heavy):
+			_ev_note.rpc(m.uid, "Blocked!")
+			continue
 		var sneak: bool = m.state in [Monster.State.IDLE, Monster.State.WANDER, Monster.State.SLEEP]
 		var was_stunned := m.stun.is_stunned()  # (F594 step 3: a heavy hit or finisher on a stunned one knocks it down)
 		var crush := (heavy or finisher) and m.stun.take_crush()  # (the combo finisher Crushes too: owner, chat 16)
@@ -948,21 +951,22 @@ const BASH_PUSH_LOW := 16.0  ## ... and when nearly dead: shove them further awa
 
 
 func _shield_blocks(m: Monster, from: Vector3, heavy: bool) -> bool:
-	if heavy or not m.data.get("front_shield", false) or m.stun.is_stunned() or m.model == null or not m.raising.is_empty():
+	if (heavy or m.stun.is_stunned()) and not m.data.get("shield_front", false):
+		return false
+	if not m.data.get("front_shield", false) or m.model == null or not m.raising.is_empty():
 		return false  # (during his Rally Slam the plank is up over his head: hit him now)
 	if m.data.get("ghost", false) and (m.state == Monster.State.RECOVER or (m.rig is GhostRig and m.rig.shield_open())):
 		return false  # F850: the Shield-Brother's shield drops after each swing and after his charge: hit him then
 	if m.data.get("shield_drops", false) and (m.state == Monster.State.RECOVER or (m.rig and m.rig.shield_lowered())):
-		return false  # F975: the Vault Captain lowers his shield after each swing and after his charge: hit him then
+		return false
 	var to_me := (from - m.global_position) * Vector3(1, 0, 1)
 	var ahead := -m.model.global_transform.basis.z * Vector3(1, 0, 1)
 	if m.data.get("shield_front", false):
-		# F1387 (owner, Dec 13: "blocked" some times, a hit other times, "no clear reason"): the Vault Captain blocks only
-		# while his shield is really up (not on its way down or up), and on the side its face really looks to (it swings
-		# round with him in his Shield Sweep).
 		if not (m.rig is CreatureRig) or m.rig.shield == null or m.rig.shield.influence < 0.5:
 			return false
+		# Match the rear opening to the backstab angle, following the shield through the spin.
 		ahead = m.rig.shield.facing()
+		return to_me.normalized().dot(ahead.normalized()) >= -0.25
 	if to_me.length() < 0.01 or ahead.length() < 0.01:
 		return false
 	return to_me.normalized().dot(ahead.normalized()) > 0.3
@@ -1178,6 +1182,9 @@ func request_shoot(peer: int, bolt: String, aimed: bool, uid: int, from: Vector3
 		near_line = (from + seg * t).distance_to(m.global_position + Vector3.UP * 0.5 * m.data.size) < 1.5 + m.data.size
 		# shortcut: no host-side rock check (the host may not have that rock loaded); add one if cheating shows up.
 	if m and m.is_alive() and near_line and m.global_position.distance_to(point) < 2.0 + m.data.size * 1.5:
+		if m.data.get("shield_front", false) and _shield_blocks(m, from, aimed):
+			_ev_note.rpc(m.uid, "Blocked!")
+			return 0
 		var tier := maxi(Items.tier(ps.selected_item()), 0)
 		var gb := Gems.bonus(ps.inventory.get_slot(ps.hand_slot()))  # crossbow gems ride on every bolt
 		var elem := {}

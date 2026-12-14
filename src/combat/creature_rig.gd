@@ -48,7 +48,7 @@ var shield: ShieldArm    ## the Prop Warden's raised shield arm (F548), or null
 var _guard_swing := true  ## the swing playing now keeps the shield up (not his two-handed moves)
 var shield_always := false  ## F1357: the shield stays up in front through every swing, two-handed ones too
 const SHIELD_FADE := 6.0  ## how fast the shield comes up / goes down (whole way in 1/6 s)
-var shield_rest := 0.0  ## the Vault Captain (F975): seconds his shield hangs down after each swing (0 = never)
+var shield_rest := 0.0  ## seconds his shield hangs down after each swing (0 = never)
 var _lowered := 0.0  ## seconds left with the shield down
 
 
@@ -115,7 +115,7 @@ func flat_spin() -> void:
 		skel.add_child(grip)
 
 
-## The host: his shield hangs down for `seconds` (the Vault Captain, after a swing or a charge: F975).
+## The host: his shield hangs down for `seconds` (after a swing or a charge: F975).
 func lower_shield(seconds: float) -> void:
 	if shield_rest > 0.0:
 		_lowered = maxf(_lowered, seconds)
@@ -162,6 +162,8 @@ func attack(clip: String, tell: float, red := false, again := false) -> void:
 	_guard_swing = shield_always or not clip.begins_with("2H_")  # (his two-handed moves need the shield arm: the sweep, the Rally Slam)
 	if shield_always:
 		_lowered = 0.0  # (F1387: the Vault Captain's shield comes up with every new swing and charge, not after it)
+	if shield and shield.is_front_guard():
+		shield.charge_time = tell if clip in LOOPS else 0.0
 	if clip in LOOPS:
 		# A charge (the Prop Warden's Shield Charge): no swing to play, he runs (step() matches the run to his speed)
 		# behind his raised shield; only the spark before it lands.
@@ -400,6 +402,11 @@ func step(delta: float, speed: float, run: float, alert: bool, frozen: bool) -> 
 	if shield:
 		_lowered = maxf(0.0, _lowered - delta)
 		var up := alert and not lying and _lowered <= 0.0 and (_busy <= 0.0 or _busy_kind == "hit" or (_busy_kind == "attack" and _guard_swing))
+		if shield.is_front_guard():
+			up = not lying and not knocked_down and not (_busy_kind == "rise" and _busy > 0.0)
+			shield.charge_time = maxf(0.0, shield.charge_time - delta)
+			var drive := 1.0 if shield.charge_time > 0.0 else smoothstep(0.3, 1.0, speed / maxf(run, 0.01))
+			shield.brace = move_toward(shield.brace, drive, delta * 5.0)
 		shield.influence = move_toward(shield.influence, 1.0 if up else 0.0, delta * SHIELD_FADE)
 	ap.speed_scale = 0.0 if frozen else 1.0
 	if frozen:
@@ -424,7 +431,7 @@ func step(delta: float, speed: float, run: float, alert: bool, frozen: bool) -> 
 	if _busy > 0.0:
 		_busy -= delta
 		if _busy <= 0.0 and _busy_kind == "attack":
-			_lowered = shield_rest  # (the Vault Captain lowers his shield after the swing: hit him now)
+			_lowered = shield_rest  # (the guard lowers his shield after the swing: hit him now)
 		return
 	var clip := "Idle_Combat" if alert else "Idle"
 	if speed > 0.25:

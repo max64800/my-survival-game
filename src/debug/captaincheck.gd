@@ -2,7 +2,7 @@ extends Node
 ## Robot (Dec 13, F1387): the Vault Captain's shield in the real game. In the dungeon test world, on the cave floor in
 ## front of the first dungeon's door, only the Captain is spawned 9 m out; the dwarf stands still (kept alive) and the
 ## Captain wakes, walks up, charges, chops and sweeps. A picture from the dwarf's camera (his front) as each move winds up,
-## one while he walks, one while his shield is down after a swing. Every frame it checks that "blocked from the front"
+## one while he walks, one during recovery. Every frame it checks that "blocked from the front"
 ## (MonsterManager._shield_blocks) only happens while the shield is really up, and prints how often it didn't.
 ## Run: godot --audio-driver Dummy --path . -- dungeontest captaincheck claude=captain shots=<folder>
 
@@ -108,21 +108,22 @@ func _run() -> void:
 	var seen := {}
 	var frames := 0
 	var wrong_block := 0  ## "blocked" from the front while the shield was down
-	var wrong_open := 0  ## a front hit let through while the shield was up and he wasn't resting
+	var wrong_open := 0  ## a hit through the raised shield
 	var low := {}  ## attack name -> lowest shield influence seen while it played
 	while t < 24.0 and is_instance_valid(m) and m.is_alive():
 		await get_tree().process_frame
 		t += get_process_delta_time()
 		if ps:
 			ps.vitals.health = ps.vitals.max_health()
-		var front := m.global_position - m.model.global_transform.basis.z * 3.0
+		var facing := m.rig.shield.facing().normalized() if m.rig and m.rig.shield else -m.model.global_basis.z.normalized()
+		var front := m.global_position + facing * 3.0
 		var inf: float = m.rig.shield.influence if m.rig and m.rig.shield else -1.0
 		if m.state != Monster.State.SLEEP and not m.rig.lying and m.rig._busy_kind != "rise":
 			frames += 1
 			var blocks := mgr._shield_blocks(m, front, false)
 			if blocks and inf < 0.5:
 				wrong_block += 1
-			if not blocks and inf >= 0.95 and m.state != Monster.State.RECOVER:
+			if not blocks and inf >= 0.95:
 				wrong_open += 1
 		if m.state == Monster.State.ATTACK and m._attack:
 			var n := String(m._attack.get("name", ""))

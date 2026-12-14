@@ -195,9 +195,7 @@ func test_a_ghost_follows_you_up_the_back_stair() -> void:
 	await _follows("ghost_c", Vector3(28.0, DungeonMap.MINT, 7.0), "back_foot", Vector3(28.0, 0.3, 22.0))
 
 
-## Step 2 (owner, F975): the Vault Captain's big shield blocks from the front; hit him from the side, or right after a
-## swing or a charge, when he lowers it. He wears his own brass look (not the Prop Warden's).
-func test_the_captain_lowers_his_shield() -> void:
+func test_the_captain_guards_through_recovery() -> void:
 	var r := _rig()
 	var mgr: MonsterManager = r.auth.monsters
 	await tree.physics_frame
@@ -225,18 +223,39 @@ func test_the_captain_lowers_his_shield() -> void:
 	check(m.rig.shield.facing().normalized().dot((-m.model.global_basis.z * Vector3(1, 0, 1)).normalized()) > 0.8,
 		"his shield's face looks where he looks, not out to his side (F1387)")
 	check(mgr._shield_blocks(m, front, false), "it blocks from the front")
-	check(not mgr._shield_blocks(m, side, false), "not from the side")
-	m.rig.lower_shield(1.0)
-	check(m.rig.shield_lowered(), "after a swing he lowers it")
-	check(not mgr._shield_blocks(m, front, false), "so a hit from the front gets through then")
-	await tree.create_timer(1.5).timeout
-	check(not m.rig.shield_lowered(), "and then he lifts it again")
+	var rear := m.global_position + m.model.global_basis.z * 2.0
+	check(mgr._shield_blocks(m, side, false), "circle behind him to bypass the guard")
+	check(mgr._shield_blocks(m, front, true), "heavy attacks cannot break his guard")
+	check(not mgr._shield_blocks(m, rear, false), "his back is exposed")
 	m.state = Monster.State.RECOVER
-	check(not mgr._shield_blocks(m, front, false), "it is down while he gets his breath back (the host's word)")
-	m.rig.lower_shield(5.0)
+	m.rig.lower_shield(1.0)
+	check(not m.rig.shield_lowered(), "he holds his shield up after a swing")
+	check(mgr._shield_blocks(m, front, false), "he guards during recovery")
 	m.rig.attack("2H_Melee_Attack_Spin", 0.97)
 	check(not m.rig.shield_lowered(), "a new swing lifts the shield at once, the sweep too (F1387)")
 	check(m.rig._guard_swing, "and it stays up through the sweep (F1387)")
+	var sk := m.rig.shield.get_skeleton()
+	for sample in [["Running_A", 0.15], ["1H_Melee_Attack_Chop", 0.35], ["1H_Melee_Attack_Chop", 0.57], ["2H_Melee_Attack_Spin", 0.75], ["2H_Melee_Attack_Spin", 1.05]]:
+		m.rig.ap.play(sample[0])
+		m.rig.ap.seek(sample[1], true)
+		m.rig.shield.brace = float(sample[0] == "Running_A")
+		m.rig.shield._guard_pose(sk)
+		var face := m.rig.shield.facing().normalized()
+		check(mgr._shield_blocks(m, m.global_position + face, true), "guard follows the shield at %s" % [sample])
+		check(not mgr._shield_blocks(m, m.global_position - face, false), "rear stays open at %s" % [sample])
+		var lower := sk.find_bone("lowerarm.l")
+		var plank := sk.get_bone_global_pose(lower) * sk.get_bone_global_rest(lower).affine_inverse()
+		var normal := (sk.global_basis * plank.basis.y).normalized()
+		check(normal.dot(face) > 0.98, "plank faces the protected direction at %s" % [sample])
+		if sample[0] == "Running_A":
+			# Centre of the round brass shield in skeleton bind space.
+			var center := plank * Vector3(0.814, 1.277, -0.065)
+			var grip := sk.get_bone_global_pose(sk.find_bone("handslot.r")).origin
+			check(absf(center.x) < 0.2 and center.z > grip.z, "shield covers the torso and leads the charge")
+		if sample[0] == "1H_Melee_Attack_Chop" and sample[1] == 0.57:
+			var slot := sk.find_bone("handslot.r")
+			var axe := sk.get_bone_global_pose(slot) * sk.get_bone_global_rest(slot).affine_inverse()
+			check(axe.basis.z.z > 0.8 and axe.basis.y.y < -0.8, "haft reaches forward and edge cuts down at contact")
 	r.root.free()
 
 

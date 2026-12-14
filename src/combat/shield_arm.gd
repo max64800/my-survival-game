@@ -15,21 +15,23 @@ const BONES := ["upperarm.l", "lowerarm.l", "wrist.l", "hand.l", "handslot.l"]
 var _pose := {}  ## bone index -> rotation from the Block move (the forearm, wrist and hand: in their own space)
 var _upper := -1  ## the upper arm: held at the Block move's direction in the body's space (Block also turns his
 var _upper_q := Quaternion.IDENTITY  ## chest; copying only the arm's own turn left the shield out at his side)
-## F1387 (owner, Dec 13: the Vault Captain's shield "hangs beside him"; the Block move held it out at his left side,
-## edge on). front_guard(): elbow forward, forearm straight up, the shield flat in front of his chest. Held in the
-## chest's own space (it follows his chest, so in the Shield Sweep it swings round with him), and facing() says where
-## its face points now, so "blocked" (MonsterManager._shield_blocks) is decided by where the shield really is.
+## The Captain's guard controls both arms. The combat check follows the shield through a sweep.
 var _front := false
 var _parent := -1  ## the bone above the upper arm (the chest)
 var _lower := -1
-var _upper_l := Quaternion.IDENTITY  ## front guard: the upper arm in the chest's space
-var _lower_l := Quaternion.IDENTITY  ## front guard: the forearm in the upper arm's space
-var _out := Vector3.BACK  ## from the forearm out through the shield's face, in the forearm's own space
+var _player: AnimationPlayer
+var charge_time := 0.0
+var brace := 0.0
+var _right: Array[int] = []
+var _rest: Array[Basis] = []
+var _shield_basis: Basis
+var _chest_rest: Basis
 var _face := Vector3.BACK  ## where the shield's face points now, in the skeleton's space (+Z = where he looks)
 
 
 ## Fixes the arm pose from the model's Block move. False when the model has no Block move or no left arm.
 func setup(ap: AnimationPlayer, sk: Skeleton3D) -> bool:
+	_player = ap
 	if not ap.has_animation(CLIP):
 		return false
 	var a := ap.get_animation(CLIP)
@@ -87,9 +89,7 @@ func _face_front(sk: Skeleton3D) -> void:
 	_pose[lower] = Quaternion(_pose[lower]) * Quaternion(Vector3.UP, now.signed_angle_to(want, axis))
 
 
-## The Vault Captain's guard (F1387): the shield held flat in front of his chest instead of the Block move's pose.
-## Worked out once from the rest pose and the shield mesh: the elbow goes forward and down from the shoulder, the
-## forearm stands straight up, and the shield's face looks straight ahead.
+## Cache the Captain's bind axes for both arms.
 func front_guard() -> bool:
 	var sk := get_skeleton() if is_inside_tree() else get_parent() as Skeleton3D
 	if sk == null or _upper < 0:
@@ -100,43 +100,20 @@ func front_guard() -> bool:
 	var mesh := sk.find_child("shield", false, false) as MeshInstance3D
 	if lower < 0 or wrist < 0 or parent < 0 or mesh == null or mesh.mesh == null:
 		return false
-	var mid := Vector3.ZERO  # the middle of the shield (bind space)
-	var verts: PackedVector3Array = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	for v in verts:
-		mid += v
-	mid /= maxf(verts.size(), 1)
-	var lr := sk.get_bone_global_rest(lower)
-	var ql := lr.basis.get_rotation_quaternion()
-	var along := ql.inverse() * (sk.get_bone_global_rest(wrist).origin - lr.origin)  # forearm -> wrist, its own space
-	var out := ql.inverse() * (mid - lr.origin)  # forearm -> shield middle
-	if along.length() < 0.001:
-		return false
-	along = along.normalized()
-	out -= along * out.dot(along)
-	if out.length() < 0.001:
-		return false
-	out = out.normalized()
-	# The upper arm: from the shoulder, forward and down, a little in toward his middle.
-	var ur := sk.get_bone_global_rest(_upper)
-	var qu := ur.basis.get_rotation_quaternion()
-	var inward := -signf(ur.origin.x) if absf(ur.origin.x) > 0.001 else 0.0
-	var elbow_dir := Vector3(inward * 0.3, -0.45, 0.85).normalized()
-	var now := (qu * sk.get_bone_rest(lower).origin).normalized()  # where the elbow is now, seen from the shoulder
-	var qu_want := (Quaternion(now, elbow_dir) * qu).normalized()
-	# The forearm: straight up, the shield's face looking straight ahead (+Z).
-	var src := Basis(along, out, along.cross(out))
-	var dst := Basis(Vector3.UP, Vector3.BACK, Vector3.UP.cross(Vector3.BACK))
-	var ql_want := Quaternion(dst * src.inverse()).normalized()
-	var qp := sk.get_bone_global_rest(parent).basis.get_rotation_quaternion()
-	_upper_l = (qp.inverse() * qu_want).normalized()
-	_lower_l = (qu_want.inverse() * ql_want).normalized()
+	# In the Captain's bind pose the plank lies across X/Z, brass facing +Y.
+	# The axe haft runs along +Z with its cutting edge on +Y.
+	for bone in ["upperarm.r", "lowerarm.r", "wrist.r", "hand.r", "handslot.r"]:
+		var index := sk.find_bone(bone)
+		if index < 0:
+			return false
+		_right.append(index)
+		_rest.append(sk.get_bone_global_rest(index).basis.orthonormalized())
 	_parent = parent
 	_lower = lower
-	_out = out
-	_face = Vector3.BACK
-	for i: int in _pose.keys():  # (the wrist and hand straight on from the forearm, no Block twist)
-		if i != lower:
-			_pose[i] = sk.get_bone_rest(i).basis.get_rotation_quaternion()
+	_chest_rest = sk.get_bone_global_rest(parent).basis.orthonormalized()
+	_shield_basis = sk.get_bone_global_rest(lower).basis.orthonormalized()
+	for i: int in _pose:
+		_pose[i] = sk.get_bone_rest(i).basis.get_rotation_quaternion()
 	_front = true
 	return true
 
@@ -154,16 +131,58 @@ func _process_modification_with_delta(_delta: float) -> void:
 	if sk == null or _upper < 0:
 		return
 	if _front:
-		var qp := sk.get_bone_global_pose(_parent).basis.get_rotation_quaternion()
-		sk.set_bone_pose_rotation(_upper, _upper_l)
-		sk.set_bone_pose_rotation(_lower, _lower_l)
-		for i: int in _pose:
-			if i != _lower:
-				sk.set_bone_pose_rotation(i, _pose[i])
-		_face = qp * _upper_l * _lower_l * _out
+		_guard_pose(sk)
 		return
 	var parent := sk.get_bone_parent(_upper)
 	var above := sk.get_bone_global_pose(parent).basis.get_rotation_quaternion() if parent >= 0 else Quaternion.IDENTITY
 	sk.set_bone_pose_rotation(_upper, above.inverse() * _upper_q)
 	for i: int in _pose:
 		sk.set_bone_pose_rotation(i, _pose[i])
+
+
+func is_front_guard() -> bool:
+	return _front
+
+
+func _guard_pose(sk: Skeleton3D) -> void:
+	var chest := sk.get_bone_global_pose(_parent).basis.orthonormalized()
+	var clip := _player.current_animation
+	var t := _player.current_animation_position if clip != "" else 0.0
+	var spin := clip == "2H_Melee_Attack_Spin"
+	var chop := clip == "1H_Melee_Attack_Chop"
+	# Only the sweep takes the guard around with the chest. Strip roll and pitch.
+	var turn := (chest * _chest_rest.inverse()).get_euler().y if spin else 0.0
+	var frame := Basis(Vector3.UP, turn)
+	_face = frame.z
+	var push := maxf(brace, smoothstep(0.35, 0.65, t) * (1.0 - smoothstep(1.18, 1.45, t)) if spin else 0.0)
+	var elbow := Vector3(-0.12, -0.48 + push * 0.25, 0.84).normalized()
+	var upper := frame * Basis(Quaternion(Vector3.UP, elbow))
+	# The left forearm crosses inward, with the flat of the shield square to the opponent.
+	var across := Vector3(-0.57 - 0.21 * push, 0.82 - 0.2 * push, 0).normalized()
+	var lower := frame * Basis(across, Vector3.BACK, across.cross(Vector3.BACK)) * _shield_basis
+	sk.set_bone_pose_rotation(_upper, (chest.inverse() * upper).get_rotation_quaternion())
+	sk.set_bone_pose_rotation(_lower, (upper.inverse() * lower).get_rotation_quaternion())
+	for i: int in _pose:
+		if i != _lower:
+			sk.set_bone_pose_rotation(i, _pose[i])
+
+	# Drive the elbow and forearm separately. The wrist stays in line with the fist.
+	var lift := 0.0
+	var strike := 0.0
+	if chop:
+		lift = smoothstep(0.0, 0.35, t) * (1.0 - smoothstep(0.39, 0.57, t))
+		strike = smoothstep(0.39, 0.58, t) * (1.0 - smoothstep(0.67, _player.get_animation(clip).length, t))
+	var arm_angle := -1.25 - 0.75 * push + 1.95 * lift + 1.17 * strike
+	var grip_angle := 0.17 + 0.61 * push + 1.13 * lift - 0.93 * strike
+	var arm := frame * Basis(Vector3.RIGHT, -arm_angle) * Basis(Vector3.UP, PI / 2.0 - 0.40) * _rest[0]
+	var grip := frame * Basis(Vector3.UP, -0.19) * Basis(Vector3.RIGHT, -grip_angle) * Basis(Vector3.UP, PI / 2.0) * Basis(Vector3.LEFT, PI / 2.0)
+	var forearm := grip * _rest[1]
+	sk.set_bone_pose_rotation(_right[0], (chest.inverse() * arm).get_rotation_quaternion())
+	sk.set_bone_pose_rotation(_right[1], (arm.inverse() * forearm).get_rotation_quaternion())
+	var flex := Basis(Vector3.DOWN, 0.44 * strike)  # local -Y points across the wrist
+	var hand := grip * flex * _rest[2]
+	sk.set_bone_pose_rotation(_right[2], (forearm.inverse() * hand).get_rotation_quaternion())
+	sk.set_bone_pose_rotation(_right[3], sk.get_bone_rest(_right[3]).basis.get_rotation_quaternion())
+	# Rotate just the slot around the haft so the edge leads without twisting the fist.
+	var axe := grip * flex * Basis(Vector3.BACK, PI / 2.0) * _rest[4]
+	sk.set_bone_pose_rotation(_right[4], ((grip * flex * _rest[3]).inverse() * axe).get_rotation_quaternion())
