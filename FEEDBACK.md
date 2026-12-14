@@ -239,7 +239,7 @@ Fixed items get ~~crossed out~~, never deleted, so we can see the whole history.
 
 - [ ] **F388. Later (not a priority): every crafting station shows the dwarf working at it** (stirring the cooking pot, hammering at the anvil, and so on). *From: you (PC, Nov 19, to-do review). Said: 1×*
 
-- [ ] **F1135. Loading screen pictures look low-detail (low poly, blurry).** The cave screenshots behind "Making your world…" (`assets/ui/loading/`, from the Steam page shots, F1097) look rough and blocky. Retake them sharper/closer to the finished look. *From: you (PC, Dec 4, screenshot). Said: 1×* 🛠 in progress (overnight checks, Dec 15)
+- [ ] **F1135. Loading screen pictures look low-detail (low poly, blurry).** The cave screenshots behind "Making your world…" (`assets/ui/loading/`, from the Steam page shots, F1097) look rough and blocky. Retake them sharper/closer to the finished look. *From: you (PC, Dec 4, screenshot). Said: 1×* **Built Dec 15:** seven new 1920×1080 in-game pictures of the current dwarf, watchtower, cave and creatures. They replace the 1280×720 set in the loading screen. Waiting for a playtest.
 
 **Claude noticed, waiting for your OK** (not fixed until you say so):
 - [ ] **F1388. The Prop Warden and the armoury shield boss may hold their shields out at their side too** (like the Vault Captain did before F1387); the new front-of-chest pose (`shield_front`) could be given to them. *From: Claude noticed (PC, Dec 13, Vault Captain chat), waiting for your OK. Said: 1×* **Dec 14:** Guard poses implemented for Prop Warden and Halfhelm. Sampled attack poses passed, including the turning sweep. Their own recovery rules remain. Visual playtest pending.
