@@ -27451,3 +27451,12 @@ Peak arrival was 172 ms at the dock and 378 ms at the throne, against 527 ms and
 The tower timing probe found the slow build tick blocked while a Rootwood Plank model was still loading. Plan sites now queue the exact look each piece will use and wait for its background file and model checks before charging the chest or placing the piece. The host keeps the existing placement and progress updates. The timing test drives its own site ticks and yields a frame when a model is loading, so each placement still counts against the same 80 ms limit.
 
 The isolated seed 42 tower rebuild passed on Godot 4.7.2 after the texture import, including the 80 ms check, payments, blueprint rewards, and cleanup of its loot props. The test source and three game scripts match the candidate byte for byte. Existing resource warnings remain in engine shutdown. The broader quick and full suites still need this change.
+
+
+# F1321 · Shrine and cave-route probes
+
+Replayed the four known cave-route failures in scratch. The shrine placement fallback tried both tunnel walls away from each midpoint with the existing clearance rules. It placed no additional shrines. Seeds 42 and 7 still had 10 and 9 carved shrines, with at least three of each kind. The test for decoration keeping clear passed. The trial did not go into the game.
+
+The first floor graph had no usable entry sample for either ledge shrine. Fixed the probe to scan for floors at multiple heights and seed it from an open part of the tunnel. With the original layout 30 terrain, the graph found a no-jump route in seed 42. Seed 7 still had no route to its rune. A live dwarf walk is still needed for both. The ledge and ramp probe found some samples where the route floor was higher than the test sampled and others with no valid nearby height. Widening the test world's grooves did not help seed 42. Its ledge misses rose from four to five and its two ramp misses stayed. Seed 42 generated two cliff exits and seed 7 generated four. No test limit was changed.
+
+Saved a second scratch experiment that reserves shrine sites before geodes and keeps continuous rock under the full stair and shelf. It uses a separate new layout and is queued for the focused shrine tests after the full suite. The full run started on AC with the snapshot at 07e40ed2, including the verified tower model-loading fix. The raw logs and both isolated patches are in the ignored F1321 scratch directory. No player saves were used.
