@@ -27410,3 +27410,12 @@ The previous full Mac run stopped on low battery at 308 passes and five failures
 All eight checks passed in the isolated narrow candidate. The batch covered shaft fit, ladder placement, timber frame clearance, dungeon fires, breadcrumbs, small Root Trees and the texture settings check. The two patched scripts matched the isolated candidate byte for byte. The focused run used the scratch snapshot from before the unrelated Orrin floor trap handling update. The layout 30 comparison used the current game source plus the candidate.
 
 The layout 30 probe matched the old shaft endpoints, directions, segment IDs and order for seeds 42 and 7. The seed 42 Lamp Tunnel fire distance and both ledge shrine floor rises matched the old readings. The longer shaft search and extra fire placement options apply in layout 31. The isolated probe needed explicit GDScript types after the prior scratch parser error. A first launch attempt yielded the Godot slot to the other chat's seed 2 timing run and texture import. The logs are in scratch. No player saves were used.
+
+
+# F1321 · Layout 30 tower piece-add recheck
+
+The tower's isolated seed 42 rebuild repeated the timing failure. The worst step took 200.145 ms against the 80 ms limit. Adding the piece took up to 198.057 ms. The readiness callback reached 194.989 ms. Neighbours and legs peaked at 3.543 ms, sound at 0.829 ms, and structure insertion at 0.384 ms. The wall, door and triangular floor used Rootwood Plank models. Each logged a threaded load still in progress just before the node was added. No engine error occurred during the test assertions. The teardown printed object and resource leak diagnostics.
+
+The test drives the build steps in a tight loop. Normal play spaces the building actions one second apart. This trace establishes the cold wait under the test's schedule. A normal game timing run would be needed to measure the same delay in play. The profiling changes are scratch-only. The raw result is `continuation-tower.log`.
+
+The fast suite started at 11:16 Dubai time from the source snapshot matching `96781e61`, with separate scratch saves and the prior test-duration table for the quick filter. The Mac switched to battery during the other chat's import. Its process is paused. The quick suite started at 53% charge, and the full run waits for AC. The Astra handover includes a fresh windowed test runner for the two ledges and a separate scratch profile. The standalone parser accepted the runner. Its first in-game walk is pending.
