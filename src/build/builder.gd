@@ -1420,7 +1420,7 @@ func _build_step(box_id: int, site: Dictionary, chest: Dictionary) -> void:
 		if blocked:
 			_set_status(box_id, "Waiting: someone is in the way")
 			return
-		if not PieceNode.prepare_for_site(p.piece, p.family, Pieces.look_at(p.piece, p.pos).x):
+		if site.has("ruin") and not PieceNode.prepare_for_site(p.piece, p.family, Pieces.look_at(p.piece, p.pos).x):
 			_set_status(box_id, "Loading the next piece…")
 			return
 		for item in cost:
