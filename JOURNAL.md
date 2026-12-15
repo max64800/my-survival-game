@@ -27419,3 +27419,12 @@ The tower's isolated seed 42 rebuild repeated the timing failure. The worst step
 The test drives the build steps in a tight loop. Normal play spaces the building actions one second apart. This trace establishes the cold wait under the test's schedule. A normal game timing run would be needed to measure the same delay in play. The profiling changes are scratch-only. The raw result is `continuation-tower.log`.
 
 The fast suite started at 11:16 Dubai time from the source snapshot matching `96781e61`, with separate scratch saves and the prior test-duration table for the quick filter. The Mac switched to battery during the other chat's import. Its process is paused. The quick suite started at 53% charge, and the full run waits for AC. The Astra handover includes a fresh windowed test runner for the two ledges and a separate scratch profile. The standalone parser accepted the runner. Its first in-game walk is pending.
+
+
+# F1321 · Quick suite and scratch setup replays
+
+The isolated Godot 4.7.2 quick run of the layout 31 snapshot finished in 1,631.5 seconds. It passed 1,420 of 1,437 checks and skipped 261 slow checks. The previously failing ghost appearance checks, hammer check, builder floor bump and Hammerfall wall fixture checks passed in suite order. Godot reported leaks on shutdown.
+
+All 17 failures came from the scratch setup. I had omitted the export preset file from the source snapshot. The demo check passed after adding the committed file. The shared imported models referenced two Orrin floor texture IDs that were absent from the UID cache. Added only those verified records from the targeted import to an isolated copy of the cache. The Orrin replay passed all 29 checks in 72.6 seconds, including each of the 16 failures from the quick run.
+
+I edited the scratch launch wrapper while the quick run was active. Its epilogue failed after Godot had already printed its final summary. The complete engine log was preserved and I rebuilt the failure list from it. Later wrapper updates used atomic replacement. The logs are `continuation-quick.log`, `continuation-demo-replay.log` and `continuation-orrin-replay.log`. AC was restored during the run. The full suite remains queued until the other chat's import frees the Godot slot.
