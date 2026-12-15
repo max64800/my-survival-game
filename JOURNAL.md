@@ -27392,3 +27392,12 @@ Ran Godot 4.7.2 on an Apple M3 with a fresh isolated layout 30 profile. The worl
 Prow Hall took 14.8 s and Twin Gate took 14.2 s. Those two searches accounted for 43% of the ruin phase. The walking repair spent 43.1 s in the reachability scans from the starting cave and 14.4 s scanning areas cut off from it. Route candidate scoring took only a few seconds. The repair added nine pieces over four rounds. The probe was isolated from game saves and left the source tree untouched. The raw trace and an unverified optimization patch are in the ignored F1321 scratch folder.
 
 The texture audit found 7,674 model JPG imports still pointing to a general texture and 4,402 compressed JPG imports with usable artifacts. Resumed the full import on AC power. The same High 1600×900 Cinderhold and Iron King robot remains queued after import.
+
+
+# F1320 and F1321 · Mac power checkpoint
+
+The eight shaft and lantern candidate checks passed in their isolated project. The Hammerfall wall replay was already green. The full-suite rerun and four shrine and cave-route fixes remain open. A separate isolated compatibility probe was still running, and the actual dwarf walk through the two shrine approaches was prepared.
+
+The normal bulk texture run repeatedly encoded identical model JPGs. The cache held 7,674 pending model paths with 1,091 distinct source-byte and import-settings combinations. Switched to a scratch import with one representative per combination and ten independent duplicate pairs for comparison. The queued installer checks identical input and options, validates the generated checksums, and backs up remaps before writing. A normal full Godot import and cache audit follow it, then the layout 30 Cinderhold robot at High 1600×900. The installer has not run yet.
+
+At 11:09 Dubai time the Mac dropped to battery at 58%. Paused only our importer at 54% with 605 generated artifacts. The Mac was still on battery at the checkpoint. A watcher can resume that process on AC when the shared Godot slot is clear. The seed 2 trace is complete and saved in the ignored scratch directory. The Cinderhold repeat and full suite have no new final results. Preserved the existing working changes and used isolated saves. No F1362 work started.
