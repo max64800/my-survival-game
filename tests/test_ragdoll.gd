@@ -25,11 +25,16 @@ func test_big_hit_tumbles_and_gets_up() -> void:
 	dwarf.global_position = Vector3(0, 0.05, 0)
 	for i in 30:
 		await tree.physics_frame
-	var sk := dwarf.model.dwarf_rig.skeleton
+	var rig := dwarf.model.dwarf_rig
+	var sk := rig.skeleton
 	var pelvis := sk.find_bone("pelvis")
 	var standing := sk.get_bone_pose_rotation(pelvis)
 	dwarf.big_hit(Vector3(8, 0, 0))
 	check(dwarf.ragdoll != null and dwarf.ragdoll.down(), "a big hit makes him floppy")
+	var recovery := {lowest = INF}
+	sk.skeleton_updated.connect(func() -> void:
+		if rig._full_clip == DwarfRig.ANIMS.wake and rig.tree.get("parameters/full/active"):
+			recovery.lowest = minf(recovery.lowest, BodyFloor.lowest(rig) + rig.position.y))
 	var lowest := INF
 	var turned := 0.0
 	for i in 60:
@@ -47,6 +52,8 @@ func test_big_hit_tumbles_and_gets_up() -> void:
 		await tree.physics_frame
 	check(not dwarf.ragdoll.down(), "gets back up")
 	check(absf(dwarf.global_position.y) < 0.3, "back on the floor (y %.2f)" % dwarf.global_position.y)
+	check(recovery.lowest < INF and recovery.lowest > -0.09,
+		"the final get-up pose stays above the floor (lowest %.2f m)" % recovery.lowest)
 	var z := dwarf.global_position.z
 	for i in 120:
 		await tree.physics_frame

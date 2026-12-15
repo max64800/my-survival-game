@@ -976,6 +976,35 @@ func test_your_own_stun_meter() -> void:
 	root.queue_free()
 
 
+## F1204: a blocked hit can fill the stun meter and break your guard on the same frame.
+func test_stun_fall_survives_guard_break_and_landing() -> void:
+	Controls.setup()
+	var root := _room([])
+	var auth := GameAuthority.new()
+	auth.drops_root = root
+	root.add_child(auth)
+	var dwarf := _dwarf_in(root)
+	auth.add_player(1, dwarf)
+	for i in 10:
+		await tree.physics_frame
+	var rig := dwarf.model.dwarf_rig
+	dwarf.fight._dodge_t = 0.0
+	dwarf.fight.take_stun(DwarfFight.STUN_MAX)
+	check(not dwarf.fight.dodging(), "an interrupted dodge won't resume after the stun")
+	var stun_lock := dwarf.fight.stagger
+	dwarf.guard_break()
+	check(rig._full_clip == DwarfRig.ANIMS.knock, "a shield break on the same hit doesn't replace the stun fall")
+	check(dwarf.fight.stagger == stun_lock, "the stun still controls when you can move again")
+	rig._air_time = 0.5
+	rig.set_motion(0.0, true, false)
+	check(rig._full_clip == DwarfRig.ANIMS.knock, "touching down doesn't replace a knockdown with an ordinary landing")
+	await tree.process_frame
+	# Check the live clip as well as a clip just requested on the hit frame.
+	rig.set_motion(0.0, true, true)
+	check(rig._full_clip == DwarfRig.ANIMS.knock, "a roll request can't replace the fall")
+	root.queue_free()
+
+
 ## F1133 (owner, Dec 2: "it teleports you, then you fall over ... you cannot control your character ... no warning"):
 ## the fall blends in, you get up exactly when control comes back, tapping gets you up sooner, and it warns you first.
 func test_stun_falls_smoothly_taps_shake_it_off_and_warns() -> void:
@@ -1010,8 +1039,12 @@ func test_stun_falls_smoothly_taps_shake_it_off_and_warns() -> void:
 	check(fight.stun_left < untapped - 0.4 and fight.stun_wake >= 0.4, "4 taps fill the get-up circle (%.2f s -> %.2f s)" % [untapped, fight.stun_left])
 	var t := 0.0
 	var rose_at := -1.0
-	var lowest := INF
-	var settled := INF
+	var ground := {lowest = INF, settled = INF}
+	var rig := dwarf.model.dwarf_rig
+	rig.skeleton.skeleton_updated.connect(func() -> void:
+		if fight.stun_phase == "lie":
+			ground.settled = BodyFloor.lowest(rig) + rig.position.y
+			ground.lowest = minf(ground.lowest, ground.settled))
 	var taps_counted := 0
 	var tapped := 0
 	while fight.is_stunned() and t < 6.0:
@@ -1020,17 +1053,14 @@ func test_stun_falls_smoothly_taps_shake_it_off_and_warns() -> void:
 		if rose_at < 0.0 and "get_up" in said:
 			rose_at = t
 		if fight.stun_phase == "lie":
-			# (round 1: one fixed 33 cm lift; his legs still went through the floor)
-			lowest = minf(lowest, BodyFloor.lowest(dwarf.model.dwarf_rig) + dwarf.model.dwarf_rig.position.y)
-			settled = BodyFloor.lowest(dwarf.model.dwarf_rig) + dwarf.model.dwarf_rig.position.y
 			if int(t * 60.0) % 8 == 0:  # (round 2, owner: "I can only tap the space once")
 				var before := fight.stun_wake
 				fight.stun_tap()
 				tapped += 1
 				taps_counted += 1 if fight.stun_wake >= minf(1.0, before + DwarfFight.STUN_TAP * 0.99) else 0
-	check(lowest > -0.09, "lying, he sinks into the floor only a little (lowest %.2f m)" % lowest)
+	check(ground.lowest > -0.09, "lying, he sinks into the floor only a little (lowest %.2f m)" % ground.lowest)
 	# (round 3, owner: "now he's floating a little bit above the ground": his hair was holding him up)
-	check(settled < 0.0, "lying, he rests on the floor, not floating above it (%.2f m)" % settled)
+	check(ground.settled < 0.0, "lying, he rests on the floor, not floating above it (%.2f m)" % ground.settled)
 	check(tapped >= 1 and taps_counted == tapped, "every tap while he lies counts (%d of %d)" % [taps_counted, tapped])
 	check(absf(dwarf.model.dwarf_rig.position.y) < 0.03, "and back to his normal height once up (%.3f)" % dwarf.model.dwarf_rig.position.y)
 	check(rose_at > 0.0 and absf((t - rose_at) - DwarfFight.STUN_RISE) < 0.1,

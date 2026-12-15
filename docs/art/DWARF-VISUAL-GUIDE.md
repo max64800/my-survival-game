@@ -20,6 +20,8 @@ The owner liked the V3 direction and found copper a good starting point. The fir
 
 ## What is in the game
 
+The dwarf should start falling as soon as a hit stuns or knocks him down. Check the fall, floor contact and get-up from the side and the game camera, including with a two-handed weapon. For F1204, the body sank into the floor when the game checked its height before the dwarf's final pose. Measure contact after the skeleton modifiers run.
+
 [Dwarves V3](../../Dwarves%20V3.html) remains the orbit viewer. The playable player models now use the V3 shapes, clothing and armor through [DwarfOutfit](../../src/player/dwarf_outfit.gd). [V2](../../Dwarves%20V2.html) remains a historical comparison for beard and silhouette experiments.
 
 The local player and remote players both use DwarfModel and the existing equipment messages. Leave enemy rigs alone. Preserve the game's walking, hand sockets and hair springs. The game uses its own shaders and samples the viewer's cape motion at 16 points each for idle, walk, run and sprint. The cape follows the chest and blends as speed changes. It has a floor limit and no collision solver for walls or other players. Check crouching, rolls and steep hills separately.

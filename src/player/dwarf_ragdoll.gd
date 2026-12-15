@@ -183,7 +183,7 @@ func _physics_process(delta: float) -> void:
 			dwarf.global_position = spot
 			dwarf._safe_spot = spot
 			dwarf._in_rock = 0.0
-		dwarf.model.dwarf_rig.play_full("wake", 1.1)
+		dwarf.model.get_up(1.1, DwarfRig.FULL_FADE_IN)
 	var k := clampf((_t - DOWN_TIME) / BLEND_TIME, 0.0, 1.0)
 	influence = 1.0 - k
 	if k >= 1.0:
@@ -266,7 +266,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 	# The skeleton's base goes wherever puts the hips on their piece (the fall move would drag it off).
 	sk.set_bone_pose_rotation(_root, _hold_root)
 	sk.set_bone_pose_position(_pelvis, _hold_pelvis)
-	var hips := sk.global_transform.affine_inverse() * (_bodies[_pelvis].global_position as Vector3)
+	var hips_world: Vector3 = _bodies[_pelvis].global_position
+	if dwarf and _t >= DOWN_TIME:
+		# The floor lift moves the whole rendered pose as he gets up. Apply it to the blend's physics end too.
+		hips_world += dwarf.model.global_basis * dwarf.model.dwarf_rig.position
+	var hips := sk.global_transform.affine_inverse() * hips_world
 	var base := sk.get_bone_parent(_root)
 	var above := sk.get_bone_global_pose(base) if base >= 0 else Transform3D()
 	sk.set_bone_pose_position(_root, above.affine_inverse() * hips - sk.get_bone_pose(_root).basis * (_hold_pelvis - (_shaper._drop if _shaper else Vector3.ZERO)))

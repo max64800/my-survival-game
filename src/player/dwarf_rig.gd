@@ -1141,7 +1141,7 @@ func set_motion(speed: float, on_floor: bool, rolling: bool, roll_duration: floa
 		weight.on_floor = on_floor
 		weight.rolling = rolling
 	if on_floor:
-		if _air_time > 0.45 and not rolling:
+		if _air_time > 0.45 and not rolling and not _down_reaction_on():
 			play_full("Jump_Land", 0.35)  # a real fall, not a bump: bend the knees on landing
 		if weight and _air_time > 0.2:
 			weight.land(_air_time)  # the heavy squash (a step down a stair edge doesn't count)
@@ -1152,7 +1152,7 @@ func set_motion(speed: float, on_floor: bool, rolling: bool, roll_duration: floa
 		_air_time += dt
 	tree.set("parameters/air/blend_amount", _air)
 	if rolling:
-		if not _rolling:
+		if not _rolling and not _down_reaction_on():
 			play_full("roll", roll_duration)
 		elif not is_equal_approx(_full_length, roll_duration):
 			# Still rolling and the expected duration moved (held longer, or just let go): stretch the
@@ -1426,6 +1426,13 @@ func _arm_filter(node: AnimationNode, side: String) -> void:
 ## True while the dodge roll plays.
 func _roll_on() -> bool:
 	return _full_clip == ANIMS.roll and tree != null and bool(tree.get("parameters/full/active"))
+
+
+## Keep a fall or get-up when movement asks for another whole-body animation, even on the hit frame.
+func _down_reaction_on() -> bool:
+	return _full_clip in [ANIMS.knock, ANIMS.die, ANIMS.wake] and (
+		tree.get("parameters/full/active") or
+		tree.get("parameters/full/request") == AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 ## Let a blend node only touch the spine and everything above it (arms, head).

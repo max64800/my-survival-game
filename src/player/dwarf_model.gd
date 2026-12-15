@@ -372,13 +372,14 @@ var stun_hold := STUN_HOLD_MAX
 
 
 func react(what: String, duration := -1.0) -> void:
+	# A hit or a shield break can arrive on the same frame as the fall. Keep the fall on co-op screens too.
+	if _down_left > 0.0 and what in ["hit", "stunned"]:
+		return
 	reacted.emit(what, duration)
 	if dwarf_rig == null:
 		return
 	match what:
 		"hit":
-			if _down_left > 0.0:
-				return  # F1204 (owner, Dec 8 🔁 F663): the flinch came right after the charge's fall and replaced it, so he stood frozen, then "fell" into the get-up
 			dwarf_rig.play_full("hit", 0.45)
 		"knock":  # (F1133: blends in over 0.25 s, so he tips back instead of popping into the clip's first pose)
 			dwarf_rig.play_full("knock", 0.9, KNOCK_FADE_IN)
@@ -401,8 +402,7 @@ func react(what: String, duration := -1.0) -> void:
 			dwarf_rig.play_full("wake", 1.6)
 			_down_left = 0.0  # (F1133: never left lifted after a death or stun, or he'd float after coming back)
 		"get_up":  # after a knock-down (F234): the waking-up move, a bit quicker
-			dwarf_rig.play_full("wake", duration if duration > 0.0 else 1.1, 0.2)
-			_down_left = duration if duration > 0.0 else 1.1  # (kept off the floor until he's up)
+			get_up(duration if duration > 0.0 else 1.1)
 		"shoot":
 			dwarf_rig.play_upper("c/Shoot", 0.4)
 		"reload":
@@ -416,6 +416,12 @@ func react(what: String, duration := -1.0) -> void:
 			var tw := dwarf_rig.create_tween()
 			tw.tween_property(dwarf_rig, "rotation:y", TAU, WHIRL_TIME).from(0.0).set_trans(Tween.TRANS_SINE)
 			tw.tween_callback(func(): dwarf_rig.rotation.y = 0.0)
+
+
+## Ragdoll recovery starts on each peer locally, so it uses this without sending another reaction.
+func get_up(duration: float, fade_in := 0.2) -> void:
+	dwarf_rig.play_full("wake", duration, fade_in)
+	_down_left = duration
 
 
 ## F1133: the pack's fall was made for a thinner body: lying, our chunky dwarf's back, seat and legs sank into the
@@ -432,9 +438,23 @@ func _process(delta: float) -> void:
 	if dwarf_rig == null or (_down_left <= 0.0 and dwarf_rig.position.y == 0.0):
 		return
 	_down_left -= delta
+	if player_motion and _down_left > 0.0:
+		return  # the player's final pose is only available during skeleton_updated
+	_apply_floor_lift(delta)
+
+
+func _keep_final_pose_above_floor() -> void:
+	if _down_left > 0.0:
+		_apply_floor_lift(get_process_delta_time())
+
+
+func _apply_floor_lift(delta: float) -> void:
 	lift_need = maxf(0.0, FLOOR_GAP - BodyFloor.lowest(dwarf_rig)) if _down_left > 0.0 else 0.0
 	var y := dwarf_rig.position.y
-	dwarf_rig.position.y = move_toward(y, lift_need, delta * (LIFT_UP if lift_need > y else LIFT_DOWN))
+	if player_motion:
+		dwarf_rig.position.y = maxf(lift_need, y - delta * LIFT_DOWN)
+	else:
+		dwarf_rig.position.y = move_toward(y, lift_need, delta * (LIFT_UP if lift_need > y else LIFT_DOWN))
 
 
 ## The real dwarf (see DwarfRig). Tools go in its right hand, the lantern in its left.
@@ -446,6 +466,8 @@ func _build_dwarf_rig() -> void:
 		dwarf_rig.face = face
 	add_child(dwarf_rig)
 	dwarf_rig.build(tunic)
+	if player_motion:
+		dwarf_rig.skeleton.skeleton_updated.connect(_keep_final_pose_above_floor)
 	if player_motion and is_instance_valid(dwarf_rig._body_head):
 		dwarf_rig.outfit = preload("res://src/player/dwarf_outfit.gd").new(dwarf_rig)
 	_hand = dwarf_rig.grip  # (the rig turns it in the fist per tool and animation: DwarfRig.GRIPS)

@@ -222,6 +222,7 @@ func take_stun(amount: float) -> void:
 
 func _start_stun() -> void:
 	stagger = 0.0
+	_dodge_t = -1.0
 	dwarf.model.react("stun_fall", STUN_FALL)
 	stun_phase = "fall"
 	_stun_phase_left = STUN_FALL
@@ -285,7 +286,8 @@ func _stun_step(delta: float) -> void:
 
 func guard_break() -> void:
 	dwarf.model.react("stunned", 1.2)  # (UAL 2's Shield broken, owner chat 15)
-	stagger = 1.2
+	if not is_stunned():
+		stagger = maxf(stagger, 1.2)
 	message.emit("Guard broken!", Color(1.0, 0.4, 0.3))
 
 
@@ -296,10 +298,11 @@ func knock_down() -> void:
 		return  # (already down)
 	if clock < _heavy_until and weapon() == "mace_2h" and _ps() and _ps().progress.has_star("warhammer", 25):
 		return  # Warhammer ★25: heavy swings can't be interrupted
+	_dodge_t = -1.0
 	dwarf.model.react("knock")
 	stagger = KNOCK_DOWN_TIME
 	dwarf.get_tree().create_timer(0.85).timeout.connect(func() -> void:
-		if is_instance_valid(dwarf) and stagger > 0.0:
+		if is_instance_valid(dwarf) and stagger > 0.0 and not is_stunned():
 			dwarf.model.react("get_up"))
 	message.emit("Knocked down!", Color(1.0, 0.4, 0.3))
 
