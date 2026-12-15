@@ -27401,3 +27401,12 @@ The eight shaft and lantern candidate checks passed in their isolated project. T
 The normal bulk texture run repeatedly encoded identical model JPGs. The cache held 7,674 pending model paths with 1,091 distinct source-byte and import-settings combinations. Switched to a scratch import with one representative per combination and ten independent duplicate pairs for comparison. The queued installer checks identical input and options, validates the generated checksums, and backs up remaps before writing. A normal full Godot import and cache audit follow it, then the layout 30 Cinderhold robot at High 1600×900. The installer has not run yet.
 
 At 11:09 Dubai time the Mac dropped to battery at 58%. Paused only our importer at 54% with 605 generated artifacts. The Mac was still on battery at the checkpoint. A watcher can resume that process on AC when the shared Godot slot is clear. The seed 2 trace is complete and saved in the ignored scratch directory. The Cinderhold repeat and full suite have no new final results. Preserved the existing working changes and used isolated saves. No F1362 work started.
+
+
+# F1321 · Layout 31 ladders and dungeon fires
+
+The previous full Mac run stopped on low battery at 308 passes and five failures. The Hammerfall brick fixtures had already been fixed and replayed. The two shrine checks and two cliff or ramp checks were still open.
+
+All eight checks passed in the isolated narrow candidate. The batch covered shaft fit, ladder placement, timber frame clearance, dungeon fires, breadcrumbs, small Root Trees and the texture settings check. The two patched scripts matched the isolated candidate byte for byte. The focused run used the scratch snapshot from before the unrelated Orrin floor trap handling update. The layout 30 comparison used the current game source plus the candidate.
+
+The layout 30 probe matched the old shaft endpoints, directions, segment IDs and order for seeds 42 and 7. The seed 42 Lamp Tunnel fire distance and both ledge shrine floor rises matched the old readings. The longer shaft search and extra fire placement options apply in layout 31. The isolated probe needed explicit GDScript types after the prior scratch parser error. A first launch attempt yielded the Godot slot to the other chat's seed 2 timing run and texture import. The logs are in scratch. No player saves were used.
