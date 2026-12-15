@@ -27469,3 +27469,14 @@ Paused the full suite on request at 308 passes and five failures. The paused God
 The five failures were the lodge test, shrine count, shrine access, cliff ledge fit, and ramp fit. The lodge's 120 simulated ticks ran out while the new model wait held a normal blueprint. Restricted that wait to ruin rebuilds. The lodge and tower replays of that final change are pending. The prior focused tower pass met its original 80 ms limit.
 
 The new shrine shape and placement experiment and the cave obstruction probe remain in scratch. Paused the queued follow-ups along with the suite. F1320's Mac texture import, Cinderhold measurement, and seed 2 investigation are complete. F1362 has not started.
+
+
+### Dec 15, 2026 · F1204 dwarf fall timing
+
+- Owner reported again that the dwarf loses control before he appears to fall. The Dec 8 flinch guard was already in place.
+- Reproduced two remaining overrides in Godot before fixing them. A shield break on the stun hit replaced the fall. A landing on that frame did the same. The regression failed on both before the fix.
+- The side and rear frames exposed a second fault. The character mostly disappeared below the floor while lying and during ragdoll recovery. At 0.8 s into a stun, the old floor estimate put the lowest point at −0.11 m before the lift. The rendered skeleton put it at −0.60 m. The old system only lifted 0.07 m there. Taking the measurement after the skeleton modifiers gave a 0.56 m lift, leaving the intended 4 cm of floor overlap.
+- Keep the full fall and get-up through shield break, flinch, landing and roll requests. A hit interrupts a dodge for good, and a previous knockdown's timer leaves a newer stun alone. Apply the floor adjustment to final player poses and use it for ragdoll recovery without moving the physics bodies or sending a second co-op animation.
+- Official Godot 4.7.2. All eight focused checks passed across player stun, charge knockdown and ragdoll. The first attempt at a wide dwarf-file run was stopped once the targeted checks were identified. The first window capture stalled waiting for frames. A SubViewport and explicit draw captured the final animation from the side and the rear, with the two-handed copper maul. The Root Mine encounter and live co-op still need playtesting.
+- The quick suite completed 1,425 checks and skipped 274 slow ones. 1,424 passed on its first run. The one failure was the Demo export test because the scratch project lacked the root export settings file. The isolated rerun passed after linking that file.
+- The real Prop Warden Shield Charge versus the normal player dwarf started the fall on the frame damage landed, with both an empty and a 95% full stun meter. This ran on a flat test floor using the regular monster attack path. The first probe failed to parse due to an inferred type and passed after declaring it.
