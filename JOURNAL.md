@@ -27444,3 +27444,10 @@ Replayed seed 42, layout 30, Metal Forward+, High 1600×900, render scale 1.0, w
 | Iron King fight | 10 | 14 | 4 | 8 | 251 ms | 218 ms |
 
 Peak arrival was 172 ms at the dock and 378 ms at the throne, against 527 ms and 357 ms previously. Both dungeon stops hit the 20 s terrain wait limit again. The figures are provisional and remain below the 60 FPS goal. Metal's viewport reported zero GPU time, and Godot repeated the three particle shader cleanup errors on shutdown. Raw logs are in the ignored F1321 scratch folder. The import, Cinderhold repeat, and cold seed 2 profile are complete. F1320 stays open for live performance and the 60 FPS target.
+
+
+# F1321 · Tower rebuild waits for model work
+
+The tower timing probe found the slow build tick blocked while a Rootwood Plank model was still loading. Plan sites now queue the exact look each piece will use and wait for its background file and model checks before charging the chest or placing the piece. The host keeps the existing placement and progress updates. The timing test drives its own site ticks and yields a frame when a model is loading, so each placement still counts against the same 80 ms limit.
+
+The isolated seed 42 tower rebuild passed on Godot 4.7.2 after the texture import, including the 80 ms check, payments, blueprint rewards, and cleanup of its loot props. The test source and three game scripts match the candidate byte for byte. Existing resource warnings remain in engine shutdown. The broader quick and full suites still need this change.
