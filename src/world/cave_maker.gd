@@ -20,7 +20,7 @@ extends RefCounted
 ##   1 = the first caves: 400 m areas (Mossy x -200…200, Jungle x 220…620), squashed balls and tubes.
 ##   2 = real-shaped caves: 800 m areas (Mossy x -400…400, Jungle x 420…1220), about 4x the rooms,
 ##       passages and halls shaped the way water shapes real caves (see "layout 2" below).
-const LAYOUT_LATEST := 30
+const LAYOUT_LATEST := 31
 ## What brand-new worlds get. Layout 2: the real-shaped caves (F211 step 1, OK'd by the owner Nov 17). Layout 3: the
 ## same plus tall/wide/joined caverns and cliff exits with ledge paths (F230, F231). Old saves keep the layout they were
 ## made with; robots can try older caves with "-- layout=1" or "-- layout=2". Layout 4: the same plus a huge first
@@ -76,7 +76,8 @@ const LAYOUT_LATEST := 30
 ## domed hall level with the door's landing, the sealed stairs down at its far end, wherever the rock behind the door
 ## is free (an older world with the door gets it too).
 const SMALL_ROOT_CAVES := 30  ## F1322: new worlds can look farther for a small Root Tree in open caves
-const LAYOUT_DEFAULT := SMALL_ROOT_CAVES
+const CAVE_APPROACH_FIXES := 31  ## F1326: nearby dungeon fires and a fallback shaft search
+const LAYOUT_DEFAULT := CAVE_APPROACH_FIXES
 const ALL_DUNGEONS := 28  ## from this layout on, every dungeon must find its spot
 const ZONE1_ONLY := 27  ## from this layout on, only zone 1 is built (has_zone2)
 ## The dungeon test world (owner, Nov 20: "do not build any caves at all, the way in should be a small cave like where
@@ -3711,7 +3712,6 @@ func _plan_shafts() -> void:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed + 9831
-	var per_biome := {}
 	var tops: Array[int] = []
 	for run in mine_runs:
 		for k in range(run.x, run.y):
@@ -3723,10 +3723,23 @@ func _plan_shafts() -> void:
 		tops[n] = tops[m]
 		tops[m] = t
 	var nat := segments.size()
-	var added := false
+	var per_biome := {}
+	var per := SHAFTS_PER_BIOME_V21 if made_layout >= 21 else SHAFTS_PER_BIOME
+	_add_shafts(tops, per_biome, nat, per, per * 2, 16.0)
+	if not shafts.is_empty():
+		_bake_shapes()
+	if made_layout >= CAVE_APPROACH_FIXES and shafts.size() < 2:
+		# Keep the short connectors first. Search farther only if two shafts could not be placed.
+		var before := shafts.size()
+		_add_shafts(tops, per_biome, nat, per, 2, 22.0)
+		if shafts.size() > before:
+			_bake_shapes()
+	_index_mines()
+
+
+func _add_shafts(tops: Array[int], per_biome: Dictionary, nat: int, per: int, limit: int, max_span: float) -> void:
 	for k in tops:
-		var per := SHAFTS_PER_BIOME_V21 if made_layout >= 21 else SHAFTS_PER_BIOME
-		if shafts.size() >= per * 2:
+		if shafts.size() >= limit:
 			break
 		var sg: Dictionary = segments[k]
 		var u: Vector3 = (sg.a + sg.b) * 0.5
@@ -3746,8 +3759,10 @@ func _plan_shafts() -> void:
 			var l: Vector3 = (lo.a + lo.b) * 0.5
 			var flat := Vector2(l.x - u.x, l.z - u.z).length()
 			var drop := top_floor - (l.y - float(lo.r) * 0.6)
-			if flat < 7.0 or flat > 16.0 or drop < drop_lo or drop > drop_hi or biome_at(l) != biome:
+			if flat < 7.0 or flat > max_span or drop < drop_lo or drop > drop_hi or biome_at(l) != biome:
 				continue
+			if flat > 16.0 and near_shaft((u + l) * 0.5, SHAFT_APART):
+				continue  # the longer connector also puts its shaft farther from u
 			if _shaft_fits(u, top_floor, l, l.y - float(lo.r) * 0.6):
 				best = n
 				break
@@ -3776,10 +3791,6 @@ func _plan_shafts() -> void:
 		mine_rooms.append(Vector2i(-1, -1))
 		shafts.append({top = top, bottom = bottom, dir = dir, seg = s_first + 1})
 		per_biome[biome] = int(per_biome.get(biome, 0)) + 1
-		added = true
-	if added:
-		_bake_shapes()
-	_index_mines()
 
 
 ## Is there a ladder shaft within `apart` m (flat) of p? (Layout 22, F1121: never two side by side.)

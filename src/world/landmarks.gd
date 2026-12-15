@@ -206,6 +206,14 @@ static func _door_spot(maker: CaveMaker, d: Dictionary, taken: Array[Dictionary]
 	for t: Vector3 in tries:
 		if _fits(maker, door + t, door.y, taken, door):
 			return _floor_at(maker, door + t, door.y)
+	if maker.made_layout >= CaveMaker.CAVE_APPROACH_FIXES:
+		# A narrow porch can have a safe spot farther to the side at the same height as the door.
+		for off: float in [5.75, 6.25, 6.75, 7.25, 7.75]:
+			for forward: float in [0.0, 0.5, 1.5, 2.5, 3.5]:
+				for direction: float in [1.0, -1.0]:
+					var t := side * off * direction + out * forward
+					if t.length_squared() < 8.25 * 8.25 and _fits(maker, door + t, door.y, taken, door):
+						return _floor_at(maker, door + t, door.y)
 	return Vector3.INF
 
 
