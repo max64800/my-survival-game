@@ -108,6 +108,11 @@ static func start_loading(folder: String, id: String) -> void:
 		_loading[path] = true
 
 
+## True while this requested model is still being read on a helper thread.
+static func model_is_loading(path: String) -> bool:
+	return _loading.has(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS
+
+
 static func finish_preloading() -> void:
 	for path: String in _loading.keys():
 		_collect(path)

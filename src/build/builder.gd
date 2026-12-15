@@ -1056,7 +1056,7 @@ func _ev_site(box_id: int, json: String, origin: Vector3, rot: int, built: Array
 			return a.pos.y < b.pos.y
 		return a.pos.distance_to(chest_pos) < b.pos.distance_to(chest_pos))
 	for p in plan:
-		PieceNode.start_loading(p.piece, p.family)
+		PieceNode.start_loading(p.piece, p.family, Pieces.look_at(p.piece, p.pos).x)
 	var ghost_root := Node3D.new()
 	add_child(ghost_root)
 	ghost_root.visible = false  # F567 (said 3×): no build site ever shows its blue plan, ruin or your own blueprint
@@ -1419,6 +1419,9 @@ func _build_step(box_id: int, site: Dictionary, chest: Dictionary) -> void:
 				blocked = true
 		if blocked:
 			_set_status(box_id, "Waiting: someone is in the way")
+			return
+		if not PieceNode.prepare_for_site(p.piece, p.family, Pieces.look_at(p.piece, p.pos).x):
+			_set_status(box_id, "Loading the next piece…")
 			return
 		for item in cost:
 			inv.remove(item, cost[item])

@@ -109,6 +109,7 @@ func test_rebuilds_itself_no_hammer_no_blue_plan() -> void:
 	var carving := 0
 	var ghost_shown := false
 	check((b.sites[box].fill as Array).is_empty(), "a ruin levels no ground round it (F559)")
+	b.set_process(false)  # Run and time each site tick here, even while the model loaders work.
 	for k in 3000:
 		if not b.sites.has(box):
 			break
@@ -116,6 +117,10 @@ func test_rebuilds_itself_no_hammer_no_blue_plan() -> void:
 		var t := Time.get_ticks_usec()
 		b._tick_sites()
 		worst = maxi(worst, Time.get_ticks_usec() - t)
+		if b.site_status(box) == "Loading the next piece…":
+			# Give the helper threads a frame while the site is waiting for a model.
+			await tree.process_frame
+		if b.sites.has(box) and (b.sites[box].ghosts as Node3D).visible:		worst = maxi(worst, Time.get_ticks_usec() - t)
 		if b.sites.has(box) and (b.sites[box].ghosts as Node3D).visible:
 			ghost_shown = true
 		if "arving" in b.site_status(box):

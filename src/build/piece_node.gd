@@ -338,6 +338,20 @@ static func start_loading(p_piece: String, p_family: String, version := 0) -> vo
 	Look.start_loading(model.get_slice("/", 0), model.get_slice("/", 1))
 
 
+## Queues the exact look a plan piece will use and allows the site to retry while loading.
+static func prepare_for_site(p_piece: String, p_family: String, version: int) -> bool:
+	var key := model_key(p_piece, p_family, version)
+	if not use_models or _forged_meshes.has(key):
+		return true
+	var model: String = Pieces.LIST[p_piece].get("model", "build/" + key)
+	var path := "res://assets/models/%s.glb" % model
+	start_loading(p_piece, p_family, version)
+	if Look.model_is_loading(path):
+		return false
+	start_checking(p_piece, p_family, version)
+	return check_done(p_piece, p_family, version)
+
+
 ## F417: the "does a part float" check of a piece model (PieceMesh.islands, 20-50 ms a model) on a helper thread: the
 ## main thread only copies the model's points out. key -> [task id, result holder].
 static var _island_jobs := {}
