@@ -49,6 +49,18 @@ These are current design choices. The owner has not assigned gameplay roles or a
 | Elder, `oldsly` | Narrower, white hair, green cape with a tree and rounded hem | Green clasp and corked bottles |
 | Blond, `blond` | Taller, blond double braids, blue cape with a winged star and pointed hem | Blue clasp and brass compass |
 
+### Trailer direction
+
+Keep the four tough and fun, with dry reactions and recognizable faces. The owner wants dark, stylized 3D with visible magic. The first movie-style pass went too far toward realistic skin and hair, and the first stylized pass made the dwarves look too angry and childish.
+
+Use the owner-selected cavern and Rock Beetle board as the style reference. The owner rejected the first fortress and weapons board, particularly the unconvincing castle and the mace behind the dwarf. Block the fortress with the Stonehold kit, and check the mace and other weapon grips on the actual rigs.
+
+For the awakening, Ginger breaks his own stone shell, then kicks through the other dwarves' shells. At the final doors, the four have distinct weapons and a mix of current copper and bronze armor. Use the live player sets as reference. The doorway and dialogue keep the person beyond it a mystery. The draft uses fading light in the cracks to show the curse breaking.
+
+The owner wants Ginger coughing stone dust as he breaks free. Keep the other three fully petrified until their shells break. The stone follows their faces, hair and clothes, and each dwarf is frozen in a different interrupted pose. At the doors, shoot from behind the four. The golems start their charge after Ginger finishes the line.
+
+For the trailer, the four fights happen together in one dungeon. The camera moves among the fighters in one continuous shot. The owner rejected the still-board pan and stepped character poses. Preserve the painted character of the boards with fully animated acting, real depth and physical contact. See [the PC trailer brief](../../video/trailer/README.md).
+
 ### Armor
 
 In the viewer use **Armor** to choose Tunic, Leather, Copper or Bronze. Toggle Helmet and Cape separately. Original and Revised share the camera and animation time. In the game, equip the existing items. The chest determines the cape.
