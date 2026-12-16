@@ -27480,3 +27480,26 @@ The new shrine shape and placement experiment and the cave obstruction probe rem
 - Official Godot 4.7.2. All eight focused checks passed across player stun, charge knockdown and ragdoll. The first attempt at a wide dwarf-file run was stopped once the targeted checks were identified. The first window capture stalled waiting for frames. A SubViewport and explicit draw captured the final animation from the side and the rear, with the two-handed copper maul. The Root Mine encounter and live co-op still need playtesting.
 - The quick suite completed 1,425 checks and skipped 274 slow ones. 1,424 passed on its first run. The one failure was the Demo export test because the scratch project lacked the root export settings file. The isolated rerun passed after linking that file.
 - The real Prop Warden Shield Charge versus the normal player dwarf started the fall on the frame damage landed, with both an empty and a 95% full stun meter. This ran on a flat test floor using the regular monster attack path. The first probe failed to parse due to an inferred type and passed after declaring it.
+
+
+# First Light trailer • review pass
+
+Local files in video/out/FirstLight (ignored). First Light.mp4 and First Light.blend plus Deep.sl and Review.txt. No game files changed. Owner requested one visual round before polishing. 360 frames at 12 fps, 960 × 540. ffprobe verified 30.000 seconds on H.264 and AAC. Full decode with ffmpeg -xerror passed. Opened saved .blend in Blender 5.3, 13 timeline markers, 6 armatures, 372 images and packed temp mix, title font. Grade, bloom and vignette applied in ffmpeg. No game suite for this cinematic.
+
+Boards 01–07 present. Used video/out/trailer-storyboards/style-reference.png and the actual V3 resources for missing 08–10. Godot 4.7.2 headless muted export of V3 resources, Blender rebuilt skin bindings on game armatures, custom poses and approximate shader, drape and proportions. Used afc4d370 armor_chainwarden_plate.glb for the masked gear because HEAD contains a skull despite chain_warden.gd referencing ember mask slits. Game Stonehold cut stone pieces, creature GLBs, stock scale Forge Golems with hinge stride. Guide Daniel speech and game sfx are review only.
+
+Corrected imported quaternion rotations, stretched beard, floating mouth, gate leaf spacing, rig helper spheres made visible by collection move, a boot gap and rear sole heights. Inspected kick high and side, group rear plus side and front, sampled cough, dust fall, jump, miner recoil, locked camera, charge and title. Hand anchors fit to palm centres. Sole z at kick about -0.012 m, rear plates lowered 0.045 m. Fingers and moving contacts still approximate. No physics or navigation validation. Shell break uses mesh material swaps and debris, no full progressive fracture. Workbench lighting, simplified cavern, dust and facial acting need review. Keep project source and trailer independent.
+
+
+# Painted trailer • motion and transition test
+
+Owner wants the board look, no Blender rebuild. All four dwarves should fight at once in a common chamber in a single tracking shot. Use transitions between major beats. Preserve 30 seconds. This direction is for the trailer only.
+
+Local ignored video/out/Awakening contains Ginger.mp4 (4s), Transitions.mp4 (30s), generated Frames.png and Hall.png based on boards 01 and 04, scripts and shot direction. Built with included image generation, local C++ and ffmpeg. No external video credits used. Runway connection not confirmed. First Light supplied the temp mix and title. The 30s cut is a timing reference with still boards for kick, cavern, fortress and golems. The hall has three stepped poses per pair, timed separately under one sideways move. Continuous simultaneous acting remains to generate.
+
+Fixed non-divisible sprite sheet height, misplaced cough grit, C++ name collision and edge crop. Checked exported frames around each hit. Both H264/AAC files decoded cleanly at 1280x720 24fps, 96 and 720 frames. No game changes or game suite.
+
+
+# PC trailer handoff
+
+The owner rejected the slideshow motion and requested a PC handoff. The next deliverable is a five-second continuous dungeon fight. See video/trailer/README.md. Board 04 provides character designs, not a cut list. Found the missing armor captures in tools/dwarf_v3/build. Added those, the painted reference, original boards, masked Warden from afc4d370, old timing tests and guide files. The old Blender experiment stays local. No new PC render, game changes or gameplay suite. The handoff branch starts at origin/main to avoid publishing unrelated Mac work.
