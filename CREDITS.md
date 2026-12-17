@@ -326,3 +326,6 @@ Each one carries an "Image: Steam store" label on screen. Never copied into the 
 | Conan Exiles (Funcom) | classic 2018 store header (v4 uses it instead of the new update art) | Steam store page, saved by the Wayback Machine | Episode 1 let's play v4 |
 | The Lord of the Rings: Return to Moria (Free Range Games / North Beach Games) | store header | Steam store page | Episode 1 let's play |
 | The Elder Scrolls V: Skyrim Special Edition (Bethesda) | store header | Steam store page | Episode 2 let's play |
+
+## Ember, isolated seed 42 visual study
+The original creature meshes, masks, paper sketches and textures retain the credits above. The new reliefs and karst, bracken and hart's tongue, digitised trail mask, height data and fitted creature surfaces were made for this study from project assets and original procedural geometry. See tools/ember/forge.py, tools/ember/materials.py, tools/ember/roads.gd and tools/asset_forge/builds/understory.py. No assets were taken from the reference games.

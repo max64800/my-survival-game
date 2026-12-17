@@ -364,6 +364,11 @@ func _ready() -> void:
 			_monsters = false
 			if mode == "menu":
 				mode = "solo"
+		elif arg == "embercheck" and ClaudeTest.active():
+			debug_script = "res://src/debug/ember_check.gd"
+			_saving = false
+			_monsters = false
+			mode = "solo"
 		elif arg == "cavecheck":  # F404-F407 + F350: photos of the cave floor, Root Trees, Rebuilding Chest, swarm
 			debug_script = "res://src/debug/cavecheck.gd"
 			_saving = false
@@ -824,6 +829,9 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	_pillars.name = "RootPillars"
 	add_child(_pillars)
 	if not dungeon_test: _pillars.build(world.maker)
+	const Ember = preload("res://src/art/ember42.gd")
+	if not world.maker.rooms.is_empty() and Ember.accepts(seed, world.maker.made_layout, dungeon_test, world.maker.rooms[0].center):
+		Ember.new().setup(world, _pillars)
 	FreezeWatch.doing = "growing glow groves"
 	var groves := GlowGroves.new()
 	_groves = groves  # glowing forests in 1-2 big caverns per biome, their main light (owner, Nov 19)

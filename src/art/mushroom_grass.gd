@@ -17,6 +17,7 @@ const COVER := 0.78  ## of the spots get tufts ("most of the surfaces"; the rest
 const PATCH := 12.0  ## metres per drawn patch
 const VIEW := 26.0  ## patches further than this aren't drawn
 
+var ember: Node
 var _meshes: Array[Mesh] = []
 var _far_meshes: Array[Mesh] = []
 var _mats: Array[Material] = []
@@ -27,6 +28,7 @@ var _taken: Array = []  ## [center, radius] of chests and treasure put down befo
 
 
 func build(maker: CaveMaker, world: World, avoid: Callable = Callable()) -> void:
+	ember = world.get_node_or_null("Ember42")
 	for path in MODELS:
 		var far := load(path.replace(".glb", "_far.glb")) as PackedScene
 		if far:
@@ -214,6 +216,7 @@ func _draw(key: Vector2i) -> void:
 			for mm2: MultiMesh in pair:
 				for i in mini(list.size(), mm2.instance_count):
 					mm2.set_instance_transform(i, list[i]))
+	if is_instance_valid(ember): ember.undergrowth(pt, share)
 
 
 ## Colours in drifts (owner, Nov 19, round 2: "they're exactly the same... still white; I want them different

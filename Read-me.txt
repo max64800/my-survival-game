@@ -1,0 +1,14 @@
+Dwarves Never Fall     |     Seed 42     |     Windows x64 pilot
+
+Extract the entire folder to a short writable path. Use the official Godot 4.7.2 stable Windows x64 editor. The game project includes its Voxel Tools and GodotSteam extensions. Godot itself is separate.
+
+Double-click Play.cmd to play with the existing dwarf. Pick the Godot executable if prompted. The first launch imports the game assets and plans the cavern. Allow extra time and at least 12 GB of free space. The orange test banner and muted audio are intentional. This copy uses its own test profile.
+
+[  switches between original and Ember art
+]  saves two screenshots from your current view to Captures
+
+Double-click Compare.cmd for the automated comparison. Leave the game in the foreground until it closes. It cycles through 14 camera positions. The comparison will open locally in your browser with a draggable divider. The three enemies and the armor are staged, and the first view uses the normal player camera. Other views use matched cameras.
+
+Saved comparisons are under Comparisons. Each run has an engine log and frames.csv. The walk rows measure a short approach to the tower using movement input. The other rows measure paused camera views. Check sustained performance separately during longer play. A frame cap or VSync can conceal performance differences.
+
+This is a local source project for testing. No changes to your production checkout are required. Keep this archive private.

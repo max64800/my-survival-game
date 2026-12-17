@@ -19,6 +19,7 @@ uniform vec3 emission : source_color = vec3(0.0);
 uniform float emission_energy = 0.0;
 // F766 (Nov 23): dungeon floors share one paint for every tile, so "floors below his chest stay solid" is done here:
 // a floor's dots lower than his chest are never left out.
+#include "res://src/art/ember_stone.gdshaderinc"
 uniform bool keep_low = false;
 
 void vertex() {
@@ -39,6 +40,7 @@ void fragment() {
 	}
 	ALBEDO = c.rgb;
 	ROUGHNESS = roughness;
+	weather_keep(VERTEX, INV_VIEW_MATRIX, ALBEDO, NORMAL, ROUGHNESS);
 	METALLIC = metallic;
 	SPECULAR = specular;
 	EMISSION = emission * emission_energy;

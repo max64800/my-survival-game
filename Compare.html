@@ -1,0 +1,22 @@
+<!doctype html><html lang=en><meta charset=utf-8><title>Seed 42 · Dwarves Never Fall</title>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{background:#100f0e;color:#f6ebdb;font:16px system-ui;margin:auto;padding:2vw;max-width:1820px}h1{font:500 clamp(25px,3vw,46px) Georgia;margin:.2em 0}nav,header,footer{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem}header,footer{justify-content:space-between}header{margin-bottom:1em}a,label,small{color:#dbb789}button{font:inherit;background:#211d18;color:#d7c5b0;border:1px solid #44382b;padding:.45em .8em;border-radius:4px;cursor:pointer}button[aria-pressed=true]{background:#edc688;color:#241806}figure{margin:1.25em 0 1em;position:relative;aspect-ratio:16/9;touch-action:none;background:black}img{display:block;width:100%;position:absolute}#new{clip-path:inset(0 0 0 var(--cut))}#bar{position:absolute;height:100%;left:var(--cut);border-left:2px solid ivory}#bar:after{content:'↔';position:absolute;top:49%;transform:translateX(-50%);padding:.45em;background:#241d15;border:1px solid ivory;border-radius:50%}input{width:60%;accent-color:#efbe82}#err{color:#f4a375}
+</style>
+<header><div><small>DWARVES NEVER FALL &nbsp; / &nbsp; SEED 42</small><h1 id=title>First cavern</h1></div><a href=frames.csv>frames.csv</a></header>
+<nav></nav><figure style="--cut:50%"><img id=old alt="Original"><img id=new alt="Ember"><div id=bar></div></figure>
+<footer><button id=before>Original</button><input aria-label="Comparison divider" type=range min=0 max=100 value=50><button id=after>Ember</button></footer>
+<p id=err role=status></p><small>Drag across the image. Space switches views. Arrow keys change cameras. Enemies and clothing are staged in the game. The walk rows in frames.csv measure movement. Camera rows measure paused views.</small>
+<script>
+const $=s=>document.querySelector(s), keys='gameplay tower entry inside roots path cape dwarf leather bronze rock_beetle rock_snail cave_bat masonry'.split(' '), names='Player|Watchtower|Approach|Interior|Great root|Trail|Cape|Dwarf|Leather|Bronze|Beetle|Snail|Bat|Stonework'.split('|');
+let index=0;
+function cut(v){$('input').value=v;$('figure').style.setProperty('--cut',$('input').value+'%');$('#bar').hidden=v<=0||v>=100}
+function show(i){index=(i+keys.length)%keys.length;$('#title').textContent=names[index];$('#err').textContent='';for(const [el,suffix] of [['#old','before'],['#new','after']]){$(el).onerror=()=>$('#err').textContent='Missing screenshot. Check engine.log.';$(el).src=keys[index]+'-'+suffix+'.png'}document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',j===index))}
+names.forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.onclick=()=>show(i);$('nav').append(b)})
+function move(e){let r=$('figure').getBoundingClientRect();cut(100*(e.clientX-r.x)/r.width)}
+$('figure').onpointerdown=e=>{e.preventDefault();$('figure').setPointerCapture(e.pointerId);move(e)}
+$('figure').onpointermove=e=>{if($('figure').hasPointerCapture(e.pointerId))move(e)}
+$('input').oninput=e=>cut(e.target.value);$('#before').onclick=()=>cut(100);$('#after').onclick=()=>cut(0)
+document.onkeydown=e=>{if(e.target.tagName==='INPUT')return;if(e.code==='Space'){e.preventDefault();cut(+$('input').value>49?0:100)}if(e.key==='ArrowRight')show(index+1);if(e.key==='ArrowLeft')show(index-1)}
+show(0)
+</script></html>

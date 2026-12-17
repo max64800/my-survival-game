@@ -2,6 +2,7 @@
 // neighbouring phase samples first, then between adjacent movement cycles.
 shader_type spatial;
 render_mode cull_disabled;
+global uniform vec4 ember_keep;
 uniform sampler2D cloth : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D poses : filter_nearest, repeat_disable;
 uniform float cycle;
@@ -30,4 +31,16 @@ void vertex(){
 void fragment(){
 	ALBEDO=texture(cloth,UV).rgb*COLOR.rgb;
 	ROUGHNESS=.96;
+	if(ember_keep.w>.5){
+		float local=1.-smoothstep(.79,1.,length((NODE_POSITION_WORLD-ember_keep.xyz-vec3(0.,6.8,9.))/vec3(26.61,11.57,30.92)));
+		float hem=min(min(UV.x,1.-UV.x),1.-UV.y);
+		float seam=1.-smoothstep(.004,.009,abs(hem-.045));
+		float thread=.5+.5*cos((UV.x+UV.y)*275.);
+		float close=1.-smoothstep(.002,.012,length(fwidth(UV)));
+		float nap=sin(UV.x*334.)*sin(UV.y*417.)*close;
+		vec3 weave=ALBEDO*(.93+.14*nap+.07*cos(35.*UV.y+sin(19.*UV.x)));
+		weave=mix(weave,vec3(.39,.235,.086)*COLOR.rgb,seam*(.48+.43*thread*close));
+		ALBEDO=mix(ALBEDO,weave,local);
+		ROUGHNESS-=local*(.058+.17*seam);
+	}
 }

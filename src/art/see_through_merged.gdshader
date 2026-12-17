@@ -13,6 +13,7 @@ uniform vec4 albedo[16];  // linear colour
 uniform vec4 uvso[16];    // xy = uv scale, zw = uv offset
 uniform vec4 rmse[16];    // roughness, metallic, specular, emission energy
 uniform vec4 emis[16];    // xyz = linear emission colour, w = 1 picture + 2 vertex colour
+#include "res://src/art/ember_stone.gdshaderinc"
 uniform bool keep_low = false;
 
 varying flat int layer;
@@ -62,6 +63,7 @@ void fragment() {
 	vec4 p = rmse[l];
 	ALBEDO = c.rgb;
 	ROUGHNESS = p.x;
+	weather_keep(VERTEX, INV_VIEW_MATRIX, ALBEDO, NORMAL, ROUGHNESS);
 	METALLIC = p.y;
 	SPECULAR = p.z;
 	EMISSION = emis[l].xyz * p.w;

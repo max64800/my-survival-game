@@ -12,6 +12,10 @@ uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap_anisotrop
 uniform sampler2DArray normal_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 const float ORE_TILE = 1.5;  // copper / tin tiles are this much smaller than the rock's (F1151)
 const int LOOKS = 4;  // looks per material in the arrays: slice = material * 4 + look (bake_terrain_looks.py)
+uniform sampler2D ember_tracks : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D ember_beds : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 ember_center = vec3(0.0);
+uniform vec3 ember_extent = vec3(0.0);
 uniform float tex_scale = 0.33;  // one texture tile every ~3 m
 uniform float bump_strength = 1.0;
 uniform float flat_shading = 0.0;  // 1 = old low-poly facets
@@ -233,6 +237,8 @@ void fragment() {
 	vec3 nrm = vec3(0.0);
 	float rough = 0.0;
 	float metal = 0.0;
+	float road_weight = 0.0;
+	float earth_weight = 0.0;
 	float ore = 0.0;  // how much copper / tin vein is here (for the glints)
 	float ore_tin = 0.0;
 	float ore_vein = 0.0;  // ... and how much of it is the shiny vein / flakes
@@ -267,6 +273,7 @@ void fragment() {
 			a.rgb *= vec3(0.62, 0.6, 0.6);
 		}
 		if (id == 7) {
+			road_weight += ws[k];
 			// The old road (F940, owner Nov 27: "a sand road", was grey bricks F900, dirt before that): packed pale sand
 			// over the earth, fine grain, faint wind ripples and a few dark pebbles, a little darker where feet wore it
 			// down the middle. On the floor only (the sides of a bump stay earth).
@@ -283,6 +290,7 @@ void fragment() {
 			vec3 sn = normalize(wn + vec3(vnoise(v_world * 23.0) - 0.5, 0.0, vnoise(v_world * 23.0 + 7.0) - 0.5) * 0.25);
 			n = normalize(mix(n, sn, up));
 		}
+		if (id <= 2 || id == 4 || id == 5) { earth_weight += ws[k]; }
 		col += a.rgb * ws[k];
 		emit += GLOW[id] * a.a * ws[k];
 		nrm += n * ws[k];
@@ -338,6 +346,54 @@ void fragment() {
 	float streak = smoothstep(0.68, 0.85, vnoise(vec3(v_world.x * 1.6, v_world.y * 0.15, v_world.z * 1.6) + vec3(0.0, 9.0, 4.0)));
 	streak *= smoothstep(0.45, 0.6, vnoise(v_world * 0.12 + vec3(20.0)));  // only in some places
 	col = mix(col, col * vec3(1.35, 0.8, 0.45) + vec3(0.06, 0.02, 0.0), streak * side * 0.7);
+	// Seed 42. Follow the existing normal maps and carved slopes, including after mining.
+	if (ember_extent.x > 0.0 && distance(ember_center,v_world)<34.0) {
+		float reach = length((v_world - ember_center) / ember_extent);
+		float local_mask = (1.0-smoothstep(0.84,1.03,reach)) * clamp(earth_weight,0.0,1.0);
+		float pocket = vnoise(v_world * vec3(0.53,0.32,0.53));
+		float silt = vnoise(v_world * vec3(2.7,1.3,2.7) + vec3(pocket*2.3));
+		float basin = smoothstep(0.42,0.72,pocket*0.67 + silt*0.33) * up;
+		float wet = basin * local_mask;
+		col *= mix(vec3(1.0), vec3(0.53,0.61,0.55), wet);
+		rough = mix(rough,0.36,wet*0.84);
+		// Ochre sediment and thin dark seams, warped around existing rock faces.
+		float bed = v_world.y + 0.16*v_world.x + 0.08*v_world.z + 1.5*pocket + 0.16*silt;
+		float layer = vnoise(vec3(bed*3.6,pocket,silt*0.36));
+		float seam = smoothstep(0.59,0.82,layer);
+		float wall = side * local_mask;
+		col *= mix(vec3(1.0), mix(vec3(1.24,1.095,0.91),vec3(0.56,0.52,0.49),seam),wall);
+		col *= 1.0 + local_mask*up*(silt-0.5)*0.52;
+		nrm += (nrm - wn*dot(nrm,wn)) * local_mask * (0.31 + 0.32*seam);
+		// Beds and loose aggregate share a mip chain. Filtering keeps the ground quiet in motion.
+		vec3 address = v_world*vec3(.213,.276,.213);
+		vec4 bank = texture(ember_beds,address.zy)*bw.x + texture(ember_beds,address.xz)*bw.y + texture(ember_beds,address.xy)*bw.z;
+		vec4 grit = texture(ember_beds,address.xz*2.63+vec2(.36,.71));
+		float in_cave = 1.-smoothstep(.84,1.03,reach);
+		float road = in_cave * clamp(road_weight,0.,1.) * up;
+		float scale_height = mix(bank.x,bank.a,up);
+		float loose = smoothstep(.36,.77,grit.a+.12*silt);
+		float sediment = smoothstep(.37,.8,bank.b+.13*pocket);
+		float shell = local_mask*(.7+.3*up);
+		col *= mix(vec3(1.),mix(vec3(.51,.459,.394),vec3(1.39,1.31,1.19),scale_height),shell);
+		col *= mix(vec3(1.),vec3(1.16,.87,.638),sediment*wall);
+		col *= mix(vec3(1.),vec3(.74,.79,.57),basin*loose*up*local_mask);
+		// Pale sand survives in the wheel ruts. In cut banks, darker stone starts to show.
+		vec2 trail_uv=(v_world.xz-ember_center.xz+vec2(bank.g-.5,grit.g-.5)*.066)/64.+.5;
+		vec4 traces=texture(ember_tracks,trail_uv);
+		float wear=traces.r*(.52+.48*silt);
+		float edging=traces.g*smoothstep(.28,.65,silt+.13*bank.r)*road;
+		vec3 old_stone=mix(vec3(.083,.058,.043),vec3(.391,.295,.17),bank.r);
+		col*=mix(vec3(1.),mix(vec3(.61,.52,.394),vec3(1.15,1.02,.85),.62*bank.a+.38*loose)*(.99-.29*wear+.064*traces.b),road);
+		col=mix(col,old_stone,edging*.84);
+		float height=.073*scale_height+.013*bank.g+up*(.017*grit.g+.022*loose-.029*wear+.041*edging);
+		vec3 rx=dFdx(v_world), ry=dFdy(v_world);
+		vec3 s1=cross(ry,wn), s2=cross(wn,rx);
+		float area=dot(rx,s1);
+		vec3 slope=sign(area)*(s1*dFdx(height)+s2*dFdy(height))/max(.0000001,abs(area));
+		nrm-=slope*min(1.,local_mask+road)/(1.+1.65*length(slope));
+		rough += (bank.g-.5)*.23*shell-.14*road*wear;
+
+	}
 	// Glow-worm stars on the ceilings (owner F217/F232, picked look: "star dots"): tiny soft teal-blue dots, denser in
 	// some patches, none in others, each twinkling slowly. Part of the rock's own paint, so it always sits on the rock.
 	float ceiling = smoothstep(0.45, 0.8, -wn.y);
