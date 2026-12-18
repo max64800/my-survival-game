@@ -28,6 +28,37 @@ var _tool: VoxelTool
 static var _planned := {}
 
 
+## Visual boundary of the first natural cavern only. Leave the separate wake-up hall,
+## old layouts with their own moonlight, and isolated dungeon/ruin previews alone.
+static func opening_cavern(maker: CaveMaker) -> Dictionary:
+	if maker == null or maker.made_layout < 23 or maker.made_layout > CaveMaker.LAYOUT_LATEST or maker.rooms.is_empty():
+		return {}
+	return maker.rooms[0]
+
+
+## Blend out at the lip of the tunnels. Keep in sync with terrain.gdshader.
+static func opening_weight(room: Dictionary, at: Vector3) -> float:
+	if room.is_empty():
+		return 0.0
+	var local := (at - Vector3(room.center)) / Vector3(room.radii)
+	return 1.0 - smoothstep(0.84, 1.12, maxf(Vector2(local.x, local.z).length(), absf(local.y)))
+
+
+## Match only the watchtower's original sockets, including on reload and peers.
+## The first ruin reservation is the tower base. No light remains if a torch goes.
+func tower_socket(pos: Vector3, yaw: float) -> bool:
+	if opening_cavern(maker).is_empty() or maker.ruins_from >= maker.reserved.size():
+		return false
+	var base: Vector3 = maker.reserved[maker.ruins_from].pos
+	if pos.distance_squared_to(base) > 64.0:
+		return false
+	var local := (pos - base).rotated(Vector3.UP, -yaw)
+	for t in RuinTower.load_plan().get("torches", []):
+		if local.distance_squared_to(Vector3(t[0], t[1], t[2])) < 0.0025:
+			return true
+	return false
+
+
 func setup(seed: int) -> void:
 	var key := "%d:%d" % [seed, CaveMaker.layout]  # the same seed makes different caves in each layout (F211)
 	if not _planned.has(key):
@@ -52,6 +83,7 @@ func setup(seed: int) -> void:
 	terrain.bounds = AABB(Vector3(lo), Vector3(hi - lo))
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://src/world/terrain.gdshader")
+	mat.set_shader_parameter("ore_relief",preload("res://assets/textures/terrain/ore_relief.res"))
 	mat.set_shader_parameter("albedo_tex", preload("res://assets/textures/terrain/terrain_albedo.png"))
 	mat.set_shader_parameter("normal_tex", preload("res://assets/textures/terrain/terrain_normal.png"))
 	mat.set_shader_parameter("flat_shading", 1.0 if CaveMaker.rock_style == "blocks" else 0.0)  # soft light, like before (owner)
@@ -66,6 +98,12 @@ func setup(seed: int) -> void:
 	if not quiet.is_empty():
 		mat.set_shader_parameter("quiet_center", quiet.center)
 		mat.set_shader_parameter("quiet_radius", quiet.radius)
+	var opening := opening_cavern(maker)
+	if get_parent() and get_parent().get("world") == self:
+		RenderingServer.global_shader_parameter_set("cavern_origin", opening.get("center", Vector3.ZERO))
+		RenderingServer.global_shader_parameter_set("cavern_extent", opening.get("radii", Vector3.ZERO))
+		tree_exiting.connect(func() -> void:
+			RenderingServer.global_shader_parameter_set("cavern_extent", Vector3.ZERO), CONNECT_ONE_SHOT)
 	terrain.material_override = mat
 	add_child(terrain)
 	_tool = terrain.get_voxel_tool()

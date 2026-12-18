@@ -36,6 +36,8 @@ var boosted := false  ## a living pack leader is near
 var data: Dictionary
 var model: Node3D
 var hit_shapes: HitShapes  ## hurt bubbles + what it hits with (HitShapes)
+const Relics = preload("res://src/art/enemy_relics.gd")
+var relics: Relics
 var rig: CreatureRig  ## only looks: a creature that moves by a skeleton (null: one that moves by named parts)
 var _rise_pending := false  ## host: it started getting up; tell everyone (think)
 var _timer := 0.0
@@ -159,8 +161,6 @@ func _ready() -> void:
 	add_child(model)
 	rig = CreatureRig.find(model)  # (a skeleton creature: it plays its model's own moves)
 	hit_shapes = HitShapes.for_monster(model, kind, data)  # hurt bubbles + what it hits with (F9 shows them)
-	if rig and data.get("spin_flat", false):
-		rig.flat_spin()  # (the Bell-Ringer: his hammer out flat while he whirls, not up over his head: F1233)
 	if rig and data.get("front_shield", false):
 		rig.hold_shield()  # (the Prop Warden: his plank shield up in front while he comes at you, F548)
 		rig.shield_always = data.get("shield_always", false)  # (F1357: up through his swings too)
@@ -170,6 +170,13 @@ func _ready() -> void:
 			rig.shield.front_guard(true)  # F1388: centre the shield, preserve their own recovery windows.
 		if data.get("shield_drops", false):
 			rig.shield_rest = float(data.get("recover", RECOVER_TIME))  # (the Vault Captain lowers it after each swing)
+	if Relics.supports(kind):
+		relics = Relics.new()
+		relics.fit(model, kind, data, rig)
+		if relics.motion and relics.motion.kind != "":
+			rig.trail_axis = relics.motion.axis
+	elif rig and data.get("spin_flat", false):
+		rig.flat_spin()
 	if rig and state == State.SLEEP and data.get("rises", false):
 		if not data.get("statue", false):  # (a King's Guard statue faces the way the dungeon set him up: its yaw)
 			model.rotation.y = fposmod(float(uid) * 2.39996, TAU)  # (each lies its own way: owner, Nov 20, "all the same direction")
@@ -252,6 +259,8 @@ func hit_flash() -> void:
 	if rig:
 		# A skeleton creature flinches with its own move (owner F464: the pack's flinch plus our white flash).
 		rig.hit()
+		if relics and rig._busy_kind == "hit":
+			relics.hurt_time = 0.0
 		var fade := create_tween()
 		fade.tween_property(glow, "albedo_color:a", 0.0, 0.16)
 		fade.tween_callback(func():
@@ -323,6 +332,7 @@ func wall_clearance(reach: float) -> Vector3:
 
 ## `statue` >= 0: it turns into that stone statue (owner, Nov 18: everything that dies turns to stone; mine it).
 func die_visual(statue := -1) -> void:
+	if relics: relics.stop_motion()
 	hp = minf(hp, 0.0)  # (dead is dead: the boss bar showed a sliver left after the kill, owner Dec 1)
 	_step_off_walls()
 	set_physics_process(false)
@@ -2046,10 +2056,8 @@ func puppet_step(delta: float) -> void:
 ## spin from its wind-up pose each turn: he stood there red while the turns still hit; now it spins on).
 func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null, again := false) -> void:
 	_flash = seconds
-	var atk: Dictionary = {}
-	for a: Dictionary in data.get("attacks", []):
-		if a.name == attack_name:
-			atk = a
+	# Use the same named follow-up as the referee for the opposite haymaker.
+	var atk := MonsterManager.golem_attack(self, attack_name) if data.get("golem", false) else MonsterManager.attack_named(self, attack_name)
 	tell_red = String(atk.get("parry", "any")) in ["shield", "none"]
 	if String(atk.get("parry", "any")) in ["shield", "none"]:  # ("none" = nothing parries it, F1190)
 		_red_outline(seconds)  # (owner, Nov 20: the Foreman's spin can't be parried with a weapon: a red outline says so)
@@ -2081,11 +2089,22 @@ func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null, aga
 		_charging = seconds + 0.6
 		_charge_len = seconds
 		MonsterModel.set_angry(model, true)
+	var clip := String(atk.get("anim", "1H_Melee_Attack_Chop"))
+	var playback := seconds
+	if relics:
+		if relics.motion and relics.motion.kind != "":
+			clip = relics.attack_clip(clip)
+			if not again:
+				playback = relics.playback_tell(clip, seconds)
+		relics.begin(attack_name, clip, seconds)
 	if rig:
-		rig.attack(String(atk.get("anim", "1H_Melee_Attack_Chop")), seconds, String(atk.get("parry", "")) in ["shield", "none"],
+		rig.attack(clip, playback, String(atk.get("parry", "")) in ["shield", "none"],
 			atk.has("whirl_speed") or again)  # its own swing; the blow lands with the hit (a whirl's next turns: no new wind-up)
 		return
-	if CritterMoves.has_moves(model) or CritterMoves.flaps(model):
+	if model.has_meta("snail_fringe"):
+		model.set_meta("snail_bite",_clock+uid*.37)
+		model.set_meta("snail_tell",seconds)
+	elif CritterMoves.has_moves(model) or CritterMoves.flaps(model):
 		_tell_at = _clock  # F1182: its own wind-up and strike with legs and jaws (CritterMoves.pose), not a squash
 		_tell_len = seconds
 	else:
@@ -2117,27 +2136,7 @@ func _spit_fx(aim: Node3D) -> void:
 	var to := mouth + fwd * 3.0 + Vector3.DOWN * 0.3
 	if aim and is_instance_valid(aim) and aim.global_position.distance_to(global_position) < 5.0:
 		to = aim.global_position + Vector3.UP * 0.9
-	var gob := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = 0.07
-	s.height = 0.12
-	gob.mesh = s
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.55, 0.62, 0.2)
-	m.roughness = 0.15  # wet
-	gob.material_override = m
-	gob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var world := get_parent()  # (the gob outlives the snail if it dies mid-spit)
-	world.add_child(gob)
-	gob.global_position = mouth
-	var t := gob.create_tween()
-	t.tween_method(func(k: float) -> void:
-		if is_instance_valid(gob):
-			gob.global_position = mouth.lerp(to, k) + Vector3.UP * sin(k * PI) * 0.25, 0.0, 1.0, 0.22)
-	t.tween_callback(func() -> void:
-		if is_instance_valid(world):
-			Fx.burst(world, to, Color(0.55, 0.62, 0.2), 8, 2.0)
-		gob.queue_free())
+	preload("res://src/art/snail_spit.gd").new().launch(get_parent(),mouth,to)
 
 
 ## A rune bolt's wind-up (the Barrow Keeper, F906): a rune glows in his throwing hand, growing until he throws, with
@@ -2424,7 +2423,52 @@ func _set_looks_every(n: int) -> void:
 		rig.ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if n > 1 			else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 
 
+## Only the three common cave creatures. Leave their own painted eyes, attack
+## tells, glow and leg joints alone. Restore the exact overrides on leaving.
+var _cavern_skins: Array[Dictionary] = []
+var _detailed := false
+
+
+func _cavern_detail(on: bool) -> void:
+	if on == _detailed:
+		return
+	_detailed = on
+	if on and _cavern_skins.is_empty():
+		var shared := {}
+		for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			if not part.mesh or part.material_override:
+				continue
+			for i in part.mesh.get_surface_count():
+				var m := part.get_active_material(i) as StandardMaterial3D
+				if not m or not m.albedo_texture or m.emission_enabled or m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+					continue
+				var key := m.resource_name.get_slice("_", 0)
+				# Per-creature stone tints may have an unnamed material copy.
+				if key.is_empty() and part.mesh.surface_get_material(i):
+					key = part.mesh.surface_get_material(i).resource_name.get_slice("_", 0)
+				if key not in ["stone", "bodychitin", "belly", "membrane", "cloak", "skin", "foot", "fur", "snout"]:
+					continue
+				if not shared.has(m):
+					var paint := ShaderMaterial.new()
+					paint.shader = preload("res://src/art/cavern_creature.gdshader")
+					paint.set_shader_parameter("painted", m.albedo_texture)
+					paint.set_shader_parameter("tint", m.albedo_color)
+					paint.set_shader_parameter("baked_normal", m.normal_texture)
+					paint.set_shader_parameter("normal_depth", m.normal_scale * 1.25 if m.normal_enabled else 0.0)
+					paint.set_shader_parameter("rough", m.roughness)
+					paint.set_shader_parameter("surface_grain", preload("res://assets/textures/props/prop_detail.png"))
+					paint.set_shader_parameter("surface_kind", 1.0 if key == "stone" else (3.0 if key in ["cloak", "membrane"] else 4.0))
+					shared[m] = paint
+				_cavern_skins.append({part = part, index = i, old = part.get_surface_override_material(i), paint = shared[m]})
+	for skin in _cavern_skins:
+		if is_instance_valid(skin.part):
+			skin.part.set_surface_override_material(skin.index, skin.paint if on else skin.old)
+
+
 func _process(delta: float) -> void:
+	if kind in MonsterModel.CREATURE_ART and _mgr and _mgr.auth and _mgr.auth.world and (_looks_n + uid) % 12 == 0:
+		var room := World.opening_cavern(_mgr.auth.world.maker)
+		_cavern_detail(World.opening_weight(room, global_position) > (0.15 if _detailed else 0.35))
 	# (Not only looks: a waking bat drops its body out of the ceiling. Every frame, so bolts always find it.)
 	model.set_meta("roosting", data.get("roosts", false) and state == State.SLEEP)
 	_hang_body(model.get_meta("roosting"))
@@ -2464,6 +2508,8 @@ func _process(delta: float) -> void:
 			elif not stun.is_stunned() and rig.knocked_down and _kd_daze <= 0.0 and _kd_looks <= 0.0 and is_alive():
 				rig.get_up()
 		rig.step(delta, _speed, float(data.run), _awake_looks(), _stop > 0.0)
+		if relics and _stop <= 0.0:
+			relics.live_step(model, rig, delta, _speed, _flinch)
 		_stop = maxf(0.0, _stop - delta)
 		if rig.ap and _looks_every > 1:
 			rig.ap.advance(delta)  # (slowed down: its bones move only now, by all the saved-up time)
@@ -2494,11 +2540,16 @@ func _process(delta: float) -> void:
 		MonsterModel.dazed_sway(model, daze_sway(_clock, model.has_meta("foot")))  # (a snail sways, its foot stays put)
 	elif wobbly():
 		MonsterModel.dazed_sway(model, daze_sway(_clock, model.has_meta("foot")) * 0.6)  # F594 step 2: nearly stunned
+	elif model.has_meta("bat_motion"):
+		pass # The flight rig banks with the turn.
 	elif model.has_meta("foot"):
 		MonsterModel.dazed_sway(model, 0.0)  # a snail hops, it doesn't waddle
 	else:
 		MonsterModel.dazed_sway(model, 0.0)  # (puts a swayed shell back once the daze is over)
-		model.rotation.z = sin(_clock * (5.0 + _speed * 2.5)) * 0.07 * clampf(_speed / 3.0, 0.0, 1.0)  # waddle
+		if not model.has_meta("beetle_motion"):
+			model.rotation.z = sin(_clock * (5.0 + _speed * 2.5)) * 0.07 * clampf(_speed / 3.0, 0.0, 1.0)  # waddle
+	if relics and not rig and _stop <= 0.0:
+		relics.live_step(model, rig, delta, _speed, _flinch)
 	_lie_on_back(delta)
 
 
@@ -2603,8 +2654,12 @@ func _creature_fx(delta: float) -> void:
 	model.set_meta("flinch_any", _flinch)  # (blink lids squeeze shut while it flinches: MonsterModel._blinks)
 	if rig == null:
 		var since := _clock - _tell_at
-		CritterMoves.pose(model, clampf(since / maxf(_tell_len, 0.01), 0.0, 1.0) if since < _tell_len else 0.0,
-			clampf(1.0 - (since - _tell_len) / CritterMoves.BITE_TIME, 0.0, 1.0) if since >= _tell_len else 0.0, _flinch)
+		var wind:=clampf(since / maxf(_tell_len, 0.01), 0.0, 1.0) if since < _tell_len else 0.0
+		var strike:=clampf(1.0 - (since - _tell_len) / CritterMoves.BITE_TIME, 0.0, 1.0) if since >= _tell_len else 0.0
+		if model.has_meta("bat_motion"):
+			model.get_meta("bat_motion").combat(wind,strike,_flinch)
+		elif not relics: # Spider and moth use the same pose curve as the Bestiary.
+			CritterMoves.pose(model,wind,strike,_flinch)
 
 
 func set_hp(value: float, stun_frac: float, stunned: bool) -> void:

@@ -19,6 +19,10 @@ var chest := "initial"
 var legs := "initial"
 var cycle := 0.0
 var stride := 0.0
+var _swing_lag:=0.
+var _swing_velocity:=0.
+var _cape_turn:=0.
+var _tuck:=0.
 var joints := {}
 const CLOTH_BONES := ["spine_03", "clavicle_l", "upperarm_l", "clavicle_r", "upperarm_r"]
 var _cloth_indices := PackedInt32Array()
@@ -221,6 +225,16 @@ func _pose() -> void:
 		return
 	cape.transform = _cloth_pose(0)
 	var t := rig.global_transform.affine_inverse()*cape.global_transform
+	if DwarfRig.iron_trial and rig.player_motion:
+		var local := rig.global_transform.affine_inverse()*skel.global_transform
+		var shoulder := local*skel.get_bone_global_pose(_cloth_indices[0]).origin
+		var waist := local*skel.get_bone_global_pose(skel.find_bone("spine_01")).origin
+		var chest_axes:=local.basis*skel.get_bone_global_pose(_cloth_indices[0]).basis*_inverse_rest[0].basis*rig._model_to_skel.basis
+		_cape_turn=clampf(chest_axes.orthonormalized().z.x,-.85,.85)
+		fabric.set_shader_parameter("back",Vector4(shoulder.z,waist.z,_swing_lag,0. if rig.tree.get("parameters/full/active") else 1.))
+		fabric.set_shader_parameter("to_body",t)
+		fabric.set_shader_parameter("to_cape",t.affine_inverse())
+		fabric.set_shader_parameter("rest_body",local*rig._model_to_skel)
 	fabric.set_shader_parameter("ground",Vector4(t.basis.x.y,t.basis.y.y,t.basis.z.y,t.origin.y))
 	fabric.set_shader_parameter("up",t.basis.inverse()*Vector3.UP)
 	if chest == "leather" and straps:
@@ -230,6 +244,12 @@ func _pose() -> void:
 func advance(delta: float) -> void:
 	if not cape.visible:
 		return
+	if DwarfRig.iron_trial and rig.player_motion:
+		var dt:=minf(delta,.033)
+		_swing_velocity+=((_cape_turn-_swing_lag)*72.-_swing_velocity*12.)*dt
+		_swing_lag+=_swing_velocity*dt
+		_tuck=move_toward(_tuck,1. if rig._roll_on() else 0.,dt*6.)
+		fabric.set_shader_parameter("tuck",_tuck)
 	var speed := rig.move_speed
 	var aim := speed/1.6 if speed<1.6 else 1.+(speed-1.6)/1.4 if speed<3. else 2.+(speed-3.)/2.2
 	stride = move_toward(stride,clampf(aim,0,3),delta*6.)

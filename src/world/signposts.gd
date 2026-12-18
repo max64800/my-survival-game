@@ -421,6 +421,7 @@ func build(maker: CaveMaker) -> void:
 		push_warning("Signposts: no model at " + MODEL)
 		return
 	var model := scene.instantiate() as Node3D
+	preload("res://src/art/hand_wear.gd").dress(model)
 	var post_mesh: MeshInstance3D = model.find_child("post", true, false) as MeshInstance3D
 	var arm_mesh: MeshInstance3D = model.find_child("arm", true, false) as MeshInstance3D
 	var body := StaticBody3D.new()

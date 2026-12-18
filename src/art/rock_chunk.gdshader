@@ -14,6 +14,7 @@ instance uniform float chunk_size = 0.3;  // the chunk's size (its mesh is 1 m):
 varying vec3 v_local;
 varying vec3 v_lnormal;
 
+#include "res://src/art/hand_wear.gdshaderinc"
 void vertex() {
 	v_local = VERTEX * chunk_size * tex_scale;
 	v_lnormal = NORMAL;
@@ -28,4 +29,5 @@ void fragment() {
 	ALBEDO = a * tint;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.3;
+	hand_wear(v_local,v_lnormal,VERTEX,4,.88,ALBEDO,ROUGHNESS,NORMAL);
 }

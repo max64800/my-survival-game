@@ -159,6 +159,8 @@ static func _paint(mats: Array[ShaderMaterial], two: bool) -> ShaderMaterial:
 			_f(m.get_shader_parameter("specular"), 0.5), _f(m.get_shader_parameter("emission_energy"), 0.0)))
 		var e: Color = _col(m.get_shader_parameter("emission"), Color.BLACK).srgb_to_linear()
 		var flags := (1 if has else 0) + (2 if _b(m.get_shader_parameter("use_color")) else 0)
+		# Low bits select the texture and vertex tint. Upper bits carry the workshop material.
+		flags |= int(_f(m.get_shader_parameter("wear_kind"),0.0)) << 2
 		emis.append(Vector4(e.r, e.g, e.b, flags))
 		keep_low = keep_low or _b(m.get_shader_parameter("keep_low"))
 	while texs.size() < MAX:

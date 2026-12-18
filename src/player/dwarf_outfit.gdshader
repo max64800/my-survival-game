@@ -1,6 +1,7 @@
 // CUSTOM0 keeps the V3 bind position and edge wear independent of the animated pose.
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
+global uniform vec4 ember_keep;
 uniform sampler2D paint : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
 uniform vec3 dye : source_color;
 uniform vec3 base : source_color = vec3(1.0);
@@ -12,7 +13,11 @@ uniform mat4 left_strap;
 uniform mat4 right_strap;
 varying vec4 rest;
 varying vec3 strap;
+#include "res://src/art/opening_region.gdshaderinc"
+varying float in_cavern;
+#include "res://src/art/hand_wear.gdshaderinc"
 void vertex(){
+	in_cavern=cavern_weight(MODEL_MATRIX[3].xyz);
 	rest=CUSTOM0;
 	if(piece==2){
 		vec4 p=vec4(VERTEX,1.);
@@ -118,7 +123,79 @@ void fragment(){
 			c=mix(c,brass,1.-smoothstep(.001,.003,cut));
 		}
 	}
+	if(in_cavern>0.){
+		float fine=1.-smoothstep(.003,.012,length(fwidth(q)));
+		float grit=sin(q.x*391.+q.y*275.)*sin(q.z*316.-q.y*256.);
+		float dust=(1.-smoothstep(.05,.41,q.y+.055*stain))*smoothstep(.22,.82,stain);
+		vec3 worked=mix(c,vec3(.19,.095,.04),dust*.38);
+		if(piece==1 || piece==2){
+			float hem=abs(q.y-.52+.022*cos(q.x*18.));
+			float stitches=(1.-smoothstep(.002,.005,abs(hem-.024)))*smoothstep(-.25,.2,sin((q.x+q.z)*192.));
+			worked=mix(worked,brass,stitches*.86);
+		}
+		// Raised double chevrons on both shoulder guards. Bind coordinates
+		// keep the tooling on the same leather/bronze as the arm turns.
+		if(piece==2 || piece==12){
+			float guard=smoothstep(.236,.283,ax)*smoothstep(.73,.8,q.y);
+			float strip=q.y+.39*ax-.985;
+			float point=abs(fract((q.x+q.z*.55)*10.)-.5)*.054;
+			float stamp=abs(strip-point);
+			float border=min(abs(strip+.014),abs(strip-.041));
+			float tool=1.-smoothstep(.002,.006+min(.008,fwidth(strip)),min(stamp,border));
+			vec3 ground=mix(vec3(.105,.024,.009),vec3(.034,.101,.08),float(piece==12));
+			float band=1.-smoothstep(.032,.043,abs(strip-.013));
+			worked=mix(worked,ground*(.68+.63*stain),guard*band*.94);
+			worked=mix(worked,brass*1.18,tool*guard);
+		}
+		if(piece>=10){
+			float score=abs(sin(q.x*53.+q.z*42.+q.y*94.+stain*2.));
+			float scratch=(1.-smoothstep(.012,.12,score))*smoothstep(.50,.78,stain);
+			worked+=vec3(.32,.19,.09)*scratch*fine;
+			ROUGHNESS=clamp(ROUGHNESS+in_cavern*(.18*stain-.15*scratch),.21,.96);
+		}
+		c=mix(c,worked*(1.+.105*fine*grit),in_cavern);
+	}
+	// Work in the original bind coordinates. Mip the weave analytically at gameplay distance.
+	float weight=ember_keep.w*(1.-smoothstep(.79,1.,length((NODE_POSITION_WORLD-ember_keep.xyz-vec3(0.,6.8,9.))/vec3(26.61,11.57,30.92))));
+	if(ember_keep.w>.5){
+		vec2 uvp=vec2(q.x+.67*q.z,q.y+.23*q.z);
+		float closeup=1.-smoothstep(.0011,.0048,length(fwidth(uvp)));
+		float ribs=sin(uvp.y*178.+sin(uvp.x*45.))*sin(uvp.x*182.+3.*uvp.y);
+		float weave=sin(uvp.x*785.)*sin(uvp.y*821.)*closeup;
+		float fold=.5+.5*cos(q.y*82.+sin(q.z*19.)*2.+q.x*23.);
+		float mud=(1.-smoothstep(.035,.37,q.y+.066*stain))*(.48+.48*stain);
+		float height=0.;
+		float polish=rough;
+		if(piece>=10){
+			float beat=.5+.5*sin(114.*q.y+sin(45.*q.z))*cos(93.*q.x+26.*q.z);
+			float worn=clamp(rest.w*.78+.14*beat,0.,1.);
+			float tarnish=(1.-worn)*smoothstep(.52,.84,stain+.23*beat);
+			vec3 oxide=bronze?vec3(.026,.115,.081):vec3(.085,.03,.009);
+			c=mix(c,mix(c*(.87+.23*beat),oxide,.49*tarnish)+vec3(.164,.092,.045)*worn,weight);
+			polish=clamp(.44+.24*tarnish-.23*worn+.09*(beat-.5),.22,.76);
+			height=.0016*beat+.0014*worn;
+		}else if(piece>=2 && piece<=7){
+			float edge=abs(abs(q.y-.481)-.032);
+			float welt=(1.-smoothstep(.001,.004,edge))*(piece==2?1.:0.);
+			float thread=welt*smoothstep(-.3,.2,sin(220.*uvp.x));
+			vec3 leather=c*(.84+.2*fold+.14*stain+.045*ribs);
+			leather=mix(leather,vec3(.41,.246,.112),thread*.75);
+			c=mix(c,mix(leather,vec3(.064,.037,.019),mud*.52),weight);
+			height=.0029*fold+.0012*welt+.00053*ribs;
+			polish=clamp(.78+.13*stain-.16*welt-.09*fold,.52,.96);
+		}else{
+			c*=1.+weight*(.105*weave+.16*(fold-.5)+.049*ribs);
+			height=.0022*fold+.00027*weave+.00054*ribs;
+		}
+		vec3 tx=dFdx(VERTEX), ty=dFdy(VERTEX);
+		vec3 t1=cross(ty,NORMAL), t2=cross(NORMAL,tx);
+		float ar=dot(tx,t1);
+		vec3 g=sign(ar)*(t1*dFdx(height)+t2*dFdy(height))/max(abs(ar),.00000001);
+		NORMAL=normalize(NORMAL-weight*g/(1.+3.*length(g)));
+		ROUGHNESS=mix(rough,polish,weight);
+	}
 	ALBEDO=c;
-	RIM=.26;
+	RIM=.26-.16*weight;
 	RIM_TINT=.6;
+	hand_wear(rest.xyz,vec3(0.,0.,1.),VERTEX,piece>=10?(bronze?3:2):(piece>=2 && piece<=7?5:6),.67,ALBEDO,ROUGHNESS,NORMAL);
 }

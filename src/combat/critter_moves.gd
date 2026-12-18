@@ -23,6 +23,13 @@ static func flaps(model: Node3D) -> bool:
 static func pose(model: Node3D, tell: float, bite: float, hurt: float) -> void:
 	if not model.has_meta("forged_root"):
 		return
+	if model.has_meta("bat_motion"):
+		model.get_meta("bat_motion").attack(tell,bite,hurt)
+		return
+	if model.has_meta("beetle_motion"):
+		model.set_meta("combat_pose",true)
+		model.get_meta("beetle_motion").pose(tell,bite,hurt,model.get_meta("angry",false))
+		return
 	var raise := smoothstep(0.0, 1.0, tell)
 	for wing in model.get_meta("wings", []):  # (a bat: wings up through the wind-up, slammed down at the bite, clap in when hit)
 		(wing[0] as MeshInstance3D).rotation.z += float(wing[2]) * (0.8 * raise - 1.1 * bite - 0.9 * hurt)

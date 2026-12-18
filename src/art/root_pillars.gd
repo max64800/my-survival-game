@@ -26,7 +26,11 @@ var _trees := {}  ## id -> {top, bottom, width, model, spin, body, used, stage, 
 var _cam_check := 0.0
 
 
+var _opening: Dictionary
+
+
 func build(maker: CaveMaker) -> void:
+	_opening = World.opening_cavern(maker)
 	var list := plan(maker)
 	for i in list.size():
 		_add_tree(i, list[i], "tree")
@@ -320,11 +324,14 @@ func _show(id: int, stage: String) -> void:
 				var scene := load(path) as PackedScene
 				if scene:
 					var m := scene.instantiate() as Node3D
+					preload("res://src/art/hand_wear.gd").dress(m)
 					m.basis = flip * Basis.from_scale(Vector3(t.width, h * k, t.width))
 					if path == STUMP:
 						m.position = Vector3.UP * h * (k - 1.0)  # the stump grows up from the floor (the crown down from the ceiling)
 					body.add_child(m)
 					_add_skin(body, m)  # solid all the way round its bark (owner, Nov 18: "I can walk fully inside")
+			if stage == "tree" and id < PLANTED_ID and World.opening_weight(_opening, top.lerp(t.bottom, 0.5)) > 0.15:
+				_old_growth(body, t, flip)
 		"seed", "sprout":
 			# planted: a seed in a little mound, then a waist-high young tree (the same tree, small, standing on the floor)
 			var bottom: Vector3 = t.bottom
@@ -332,6 +339,7 @@ func _show(id: int, stage: String) -> void:
 				var s := load(SEED_MODEL) as PackedScene
 				if s:
 					var m := s.instantiate() as Node3D
+					preload("res://src/art/hand_wear.gd").dress(m)
 					m.scale = Vector3.ONE * 3.0
 					body.add_child(m)
 					m.global_position = bottom + Vector3.UP * 0.25
@@ -339,10 +347,91 @@ func _show(id: int, stage: String) -> void:
 				var scene := load(MODELS[t.model]) as PackedScene
 				if scene:
 					var m := scene.instantiate() as Node3D
+					preload("res://src/art/hand_wear.gd").dress(m)
 					var sh := 1.3
 					m.basis = flip * Basis.from_scale(Vector3(1.1, sh, 1.1))
 					body.add_child(m)
 					m.global_position = bottom + Vector3.UP * (sh + 0.3)
+
+
+## Each carving follows its own source trunk's bends, taper and seed.
+const RIDGE_BARK := [
+	preload("res://assets/textures/kit/bark_tree_b.png"),
+	preload("res://assets/textures/kit/bark_tree_c.png"),
+	preload("res://assets/textures/kit/bark_tree_a.png"),
+]
+
+
+## Read only the current trunk's skin. A regrowing tree can still have the
+## old stump shapes queued for deletion. Skip open gaps in hollow trunks.
+static func _shelf_anchor(body: StaticBody3D, at: Vector3, face: Vector3, reach: float) -> Vector3:
+	var closest := -INF
+	for node in body.get_children():
+		if not node is CollisionShape3D or node.is_queued_for_deletion() or not node.shape is ConcavePolygonShape3D:
+			continue
+		var faces: PackedVector3Array = node.shape.get_faces()
+		for i in range(0, faces.size(), 3):
+			var a := faces[i]
+			var b := faces[i+1]
+			var c := faces[i+2]
+			if at.y < minf(a.y,minf(b.y,c.y)) or at.y > maxf(a.y,maxf(b.y,c.y)):
+				continue
+			var hit = Geometry3D.segment_intersects_triangle(at + face * reach, at - face * reach, a, b, c)
+			if hit != null:
+				closest = maxf(closest, (Vector3(hit) - at).dot(face))
+	return at + face * (closest - 0.05) if closest > -INF else Vector3.INF
+
+
+func _old_growth(body: StaticBody3D, t: Dictionary, flip: Basis) -> void:
+	var height: float = t.top.y - t.bottom.y
+	var foot := Vector3.DOWN * height
+	var shell := (load("res://assets/models/cave/hearth_root_%d.glb" % t.model) as PackedScene).instantiate() as Node3D
+	shell.basis = flip * Basis.from_scale(Vector3(t.width, height, t.width))
+	var bark := ShaderMaterial.new()
+	bark.shader = preload("res://src/art/hearth_bark.gdshader")
+	bark.set_shader_parameter("bark", RIDGE_BARK[t.model])
+	bark.set_shader_parameter("moss", preload("res://assets/textures/kit/bark_tree_moss.png"))
+	bark.set_shader_parameter("repeats", Vector2(maxf(1.0, roundf(t.width * 0.30)), height / 12.0))
+	for part: MeshInstance3D in shell.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = bark
+		part.visibility_range_end = 48.0
+	body.add_child(shell)
+	var side := (_opening.center - t.bottom) as Vector3
+	side.y = 0
+	side = side.normalized()
+	var light_at := Vector3.INF
+	for j in 6:
+		var angle := (j - 2.5) * 0.49
+		var face := side.rotated(Vector3.UP, angle)
+		var attach := _shelf_anchor(body, foot + Vector3.UP * (height * 0.21 + j * 0.42), face, t.width * 0.39)
+		if not attach.is_finite():
+			continue
+		var shelf := preload("res://assets/models/cave/gfungus_shelf.glb").instantiate() as Node3D
+		shelf.position = attach
+		shelf.rotation.y = atan2(face.x, face.z)
+		shelf.scale = Vector3.ONE * (0.55 + 0.13 * (j % 3))
+		for part: MeshInstance3D in shelf.find_children("*", "MeshInstance3D", true, false):
+			part.visibility_range_end = 34.0
+			var cap := part.get_active_material(0).duplicate() as BaseMaterial3D
+			cap.emission_enabled = true
+			cap.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			cap.emission_texture = cap.albedo_texture
+			cap.emission = Color("ff9237")
+			cap.emission_energy_multiplier = 0.74
+			part.material_override = cap
+		body.add_child(shelf)
+		if not light_at.is_finite() or j == 2:
+			light_at = attach + face * 1.4 + Vector3.UP * 0.34
+	if not light_at.is_finite():
+		return
+	var lamp := OmniLight3D.new()
+	GraphicsSettings.cheap_light(lamp, 34.0)
+	lamp.position = light_at
+	lamp.light_color = Color("ffa149")
+	lamp.light_energy = 1.46
+	lamp.omni_range = 6.3
+	lamp.light_volumetric_fog_energy = 0.24
+	body.add_child(lamp)
 
 
 ## The tree's own shape as its collision: every bark face is solid, so you walk round the trunk and over its feet.

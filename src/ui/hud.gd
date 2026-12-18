@@ -510,6 +510,9 @@ func _build() -> void:
 	var goal := GoalLine.new()  # F103: one short "Next:" goal under the compass for a new player
 	goal.hud = self
 	root.add_child(goal)
+	if "irontrial" in OS.get_cmdline_user_args():
+		goal.set_process(false)
+		goal.hide()
 
 	# (F870: the controls list lives only in the settings page now, SettingsPanel, where each key can be changed: F759)
 

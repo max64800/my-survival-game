@@ -1,11 +1,17 @@
 class_name PieceNode
 extends StaticBody3D
+
+const RuinFinish = preload("res://src/art/ruin_finish.gd")
+const Stonehold = preload("res://src/art/stonehold.gd")
+const Hearthbrick = preload("res://src/art/hearthbrick.gd")
+const Rootwood = preload("res://src/art/rootwood.gd")
 ## One built piece in the world: its look and its solid shape.
 ## Placeholder looks (boxes in the material's color) until the art pack arrives.
 
 const PIECE_LAYER := 32
 
 var uid := 0
+var hewn := false  ## weathering weight for the first cavern
 var piece := "wall"
 var family := "plank_root"
 var ghost := false  ## true = the see-through preview while placing
@@ -268,6 +274,27 @@ static func hide_when_far(gi: GeometryInstance3D) -> void:
 	gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 
 
+static func _finish(source: Mesh, id: String, material_id: String) -> Mesh:
+	if id in RuinFinish.DAMAGED and material_id in ["plank_root","cut_stone","clay_brick"]:
+		return RuinFinish.look(source)
+	# Stone furnishings have their own masonry and footprint. Wood trim does not fit them.
+	if material_id=="cut_stone" and id in ["bench","table","wall_sconce","beacon_bowl"]:
+		return Stonehold.look(source,id)
+	var group:String=Pieces.LIST.get(id,{}).get("group","")
+	if group in ["decor","furnish","living","kitchen","trophies","lights"] and not id.begins_with("column_") and not id.begins_with("cornice"):
+		return preload("res://src/art/workshop.gd").look(source,id)
+	if id in ["mine_prop","ceiling_panel","ladder"] and material_id=="plank_root":
+		return preload("res://src/art/workshop.gd").bind(Rootwood.look(source,id,material_id),id)
+	if preload("res://src/art/workshop.gd").INLAY.has(id):
+		var art:=Stonehold.look(source,id) if material_id=="cut_stone" else (Hearthbrick.look(source,id) if material_id=="clay_brick" else Rootwood.look(source,id,material_id))
+		return preload("res://src/art/workshop.gd").bind(art,id)
+	if material_id == "cut_stone":
+		return Stonehold.look(source,id)
+	if material_id == "clay_brick":
+		return Hearthbrick.look(source, id)
+	return Rootwood.look(source, id, material_id)
+
+
 static func _part_mesh(model: String) -> Mesh:
 	if not _forged_meshes.has(model):
 		var m: Mesh = null
@@ -277,7 +304,7 @@ static func _part_mesh(model: String) -> Mesh:
 			if not parts.is_empty():
 				m = (parts[0] as MeshInstance3D).mesh
 			scene.free()
-		_forged_meshes[model] = m
+		_forged_meshes[model] = _finish(m, model.get_slice("__", 0), model.get_slice("__", 1))
 	return _forged_meshes[model]
 
 
@@ -504,6 +531,27 @@ static func model_misfit(p_piece: String, box: AABB) -> String:
 	return ""
 
 
+## Share a decorated copy per material. Instance uniforms would allocate
+## renderer slots for every dungeon mesh that uses the same base shader.
+static var _masonry := {}
+static var _portals := {}
+
+
+static func _apply_masonry(mi: MeshInstance3D, portal := false) -> void:
+	var cache := _portals if portal else _masonry
+	for i in mi.mesh.get_surface_count():
+		var source := mi.mesh.surface_get_material(i)
+		if source == null:
+			continue
+		if not cache.has(source):
+			var paint := CameraFade._own_copy(source)
+			if paint:
+				paint.set_shader_parameter("hewn", 2.0 if portal else 1.0)
+			cache[source] = paint
+		if cache[source]:
+			mi.set_surface_override_material(i, cache[source])
+
+
 func _build() -> void:
 	var s: Vector3 = Pieces.LIST[piece].size
 	# The look: one shared, detailed shape per piece + material (PieceMesh, spec §6).
@@ -517,7 +565,9 @@ func _build() -> void:
 		made = stacked_mesh(family)
 	mi.mesh = made if made else PieceMesh.visual(piece, family)
 	if made and not ghost:
-		mi.mesh = CameraFade.piece_look(made)  # F1320: its picture sheets drawn as one part (one draw call, not 14)
+		mi.mesh = _finish(made, piece, family)  # F1320: its picture sheets drawn as one part (one draw call, not 14)
+		if hewn:
+			_apply_masonry(mi, piece == "doorway")
 	mi.material_override = _ghost_mat if ghost else (null if made else _mat(family))
 	if ghost:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -591,6 +641,8 @@ func _beam_in(holder: Node3D, box: Vector3, centre: Vector3, upright: bool) -> v
 	var mi := MeshInstance3D.new()
 	var made := forged_mesh("beam", family)
 	mi.mesh = made if made else PieceMesh.visual("beam", family)
+	if made and (family.begins_with("plank") or family in ["clay_brick","cut_stone"]):
+		mi.mesh = _finish(made, "beam", family)
 	if not made:
 		mi.material_override = _mat(family)
 	var aabb := mi.mesh.get_aabb()
@@ -936,11 +988,11 @@ static func _mat(fam: String) -> Material:
 			surface = "metal"
 		elif f.get("glow", false):
 			surface = "smooth"
-		var m := Look.mat(f.color, surface, 1.5 if f.get("glow", false) else 0.0)
+		var m: Material = Rootwood.fallback(f.color) if surface == "wood" else Look.mat(f.color, surface, 1.5 if f.get("glow", false) else 0.0)
 		# No rim light on building pieces (F58): Godot's rim brightens every surface seen edge-on, no
 		# matter where the light is. A stone wall is dozens of small blocks with gaps, so turning the
 		# camera made white streaks on all their edges. Props and monsters keep their rim.
-		if m is ShaderMaterial:
+		if surface != "wood" and m is ShaderMaterial:
 			m = m.duplicate()
 			(m as ShaderMaterial).set_shader_parameter("rim", 0.0)
 		_mats[fam] = m

@@ -39,7 +39,7 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = COLOR.rgb;
+	ALBEDO = COLOR.rgb*mix(.86,1.05,smoothstep(.04,.38,COLOR.r));
 	EMISSION = COLOR.rgb * (1.0 - COLOR.a) * 2.2;  // coloured strands (alpha below 1) glow softly, like crystals
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.2;

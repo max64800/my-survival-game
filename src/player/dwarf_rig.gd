@@ -241,6 +241,10 @@ var _hold_amount := 0.0
 ## the tool turns in the fist to trail back and a little down and out, away from the head. Set by DwarfModel.set_held.
 var carrying := false
 var player_motion := true
+static var iron_trial := "irontrial" in OS.get_cmdline_user_args()
+
+func free_swing(look: String) -> bool:
+	return iron_trial and player_motion and look in ["axe_2h","mace_2h","mace","sword","spear"]
 var _carry := 0.0
 var outfit
 var move_speed := 0.0  ## m/s, as last given to set_motion (DwarfFist: the second hand lets go when running)
@@ -897,6 +901,8 @@ func hold_turn(tool: Basis) -> Quaternion:
 		var direction := SHOULDER_DIR
 		if tool_look == "sword" or (player_motion and tool_look == "pickaxe"):
 			direction = SIDE_DIR if tool_look == "sword" else Vector3(0.2, 0.21, 1.0)
+			if iron_trial and player_motion:
+				direction = Vector3(.40,.31,-.84) if tool_look=="pickaxe" else Vector3(.32,.08,-.94)
 		elif uses_low_carry():
 			direction = Vector3(0.18, 0.55, -0.83)
 		var y := (global_basis * direction).normalized()
@@ -916,7 +922,7 @@ func _lift_roll(_delta: float) -> void:
 	_roll_lift = 0.0
 	if _full_clip == ANIMS.roll and tree.get("parameters/full/active") and _full_length > 0.0:
 		var k := clampf((Time.get_ticks_msec() / 1000.0 - _full_start) / _full_length, 0.0, 1.0)
-		_roll_lift = ROLL_LIFT * sin(PI * k) / scale.y
+		_roll_lift = 0. if iron_trial and player_motion else ROLL_LIFT * sin(PI * k) / scale.y
 	_body_root.position.y = _sole_y + _roll_lift
 
 
@@ -968,7 +974,9 @@ func great_pose(delta: float) -> Dictionary:
 		# Ease the fastest part of the heavy swings without shifting contact.
 		# The quick spin and the continuous whirl have their own timing.
 		var sample := great_t
-		if player_motion and not DwarfGreatSwing.QUICK.has(great_move) and not DwarfGreatSwing.LOOPS.has(great_move):
+		if player_motion and style.weight>0.:
+			sample=style.sample(great_t,DwarfGreatSwing.hit_share(great_move))
+		elif player_motion and not DwarfGreatSwing.QUICK.has(great_move) and not DwarfGreatSwing.LOOPS.has(great_move):
 			var hit := DwarfGreatSwing.HIT_AT
 			if sample < hit:
 				sample = hit * pow(sample / hit, 0.78)
@@ -1025,7 +1033,7 @@ func one_pose(delta: float) -> Dictionary:
 		if one_move.begins_with("Ual"):  # (chat 15: UAL 2's half-second hits eased in over 3 frames: a snap; owner: "he's losing his sword at the start")
 			blend_in = maxf(blend_in, UAL_BLEND_IN / maxf(tree.get_animation(clip).length / _upper_scale, 0.01))
 		var k := smoothstep(_one_skip_now, _one_skip_now + blend_in, one_t)
-		var now := DwarfOneSwing.swing(one_move, one_t, player_motion)
+		var now := DwarfOneSwing.swing(one_move, style.sample(one_t,DwarfOneSwing.HIT_AT) if player_motion else one_t, player_motion)
 		one = DwarfGreatSwing.blend(_one_from, now, k) if _one_from_w > 0.0 else now
 		one_weight = lerpf(_one_from_w, 1.0, k)
 		_one_lin = one_weight
@@ -1227,6 +1235,7 @@ static func attack_seconds(weapon: String, heavy: bool, step: int, fallback: flo
 	return DwarfOneSwing.clip_length(clip) * ual_slow(weapon) * third
 
 
+var style:=preload("res://src/player/delver_motion.gd").new()
 var axe_finisher := false
 
 
@@ -1236,12 +1245,20 @@ func attack(duration: float, heavy: bool, weapon: String = "sword", step: int = 
 	_attack_flip = not _attack_flip
 	var i := step if step >= 0 else (0 if _attack_flip else 1)
 	axe_finisher = player_motion and weapon == "axe_2h" and not heavy and i % 3 == 2
-	if player_motion and weapon == "pickaxe":
+	if free_swing(weapon):
+		stop_upper()
+		style.begin(weapon,heavy,i,duration)
+		return
+	if player_motion and weapon=="mace_2h" and not heavy:
+		play_upper("great_slice" if i%2==0 else "great_chop",duration)
+	elif player_motion and weapon == "pickaxe":
 		play_upper("x/Pickaxe_Strike", duration)
 	elif player_motion and weapon == "axe_2h" and not heavy and i % 3 == 1:
 		play_upper("great_slice", duration)
 	else:
 		play_upper(moves[1] if heavy else light[i % light.size()], duration)
+	if player_motion:
+		style.begin(weapon,heavy,i,duration)
 
 
 ## A spear thrust (owner, Nov 17: "spears should have a different attack animation, that he's actually spearing
@@ -1257,6 +1274,7 @@ func _play(layer: String, what: String, duration: float) -> void:
 	var node := (tree.tree_root as AnimationNodeBlendTree).get_node(layer + "_anim") as AnimationNodeAnimation
 	node.animation = anim_name
 	if layer == "upper":
+		style.stop()
 		upper_elapsed = 0.0
 		_upper_clip = anim_name
 		_upper_start = Time.get_ticks_msec() / 1000.0

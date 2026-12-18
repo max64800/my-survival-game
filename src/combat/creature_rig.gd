@@ -181,7 +181,7 @@ func attack(clip: String, tell: float, red := false, again := false) -> void:
 		_walk = ""
 		if hand != null and hand.is_inside_tree():
 			WeaponTrail.follow(hand, tell, TRAIL_BOSS if red else TRAIL, 0.25 / maxf(hand.global_basis.get_scale().y, 0.001),
-				TRAIL_LEN / maxf(hand.global_basis.get_scale().y, 0.001))
+				TRAIL_LEN / maxf(hand.global_basis.get_scale().y, 0.001), trail_axis)
 		return
 	var speed := clampf(float(IMPACT.get(clip, 0.5)) / maxf(tell, 0.05), 0.5, 2.5)
 	ap.play(clip, 0.12, speed)
@@ -207,6 +207,7 @@ static func glint_wait(tell: float) -> float:
 ## The tool's points in the hand socket's own space (owner, Nov 21: "make sure the star is on the tip"): measured from
 ## the "tool" mesh itself. A pick has two (the ends of its head), a shovel one (the top of its blade).
 var tips: Array[Vector3] = []
+var trail_axis := Vector3.UP
 
 
 static func tool_tips(skel: Skeleton3D, root: Node) -> Array[Vector3]:
@@ -302,7 +303,7 @@ func _swing_trail(clip: String, speed: float, red: bool) -> void:
 	timer.wait_time = maxf(from, 0.01)
 	hand.add_child(timer)
 	timer.timeout.connect(func() -> void:
-		WeaponTrail.follow(h, to - from, col, 0.25 / s, TRAIL_LEN / s)
+		WeaponTrail.follow(h, to - from, col, 0.25 / s, TRAIL_LEN / s, trail_axis)
 		timer.queue_free())
 	timer.start()
 

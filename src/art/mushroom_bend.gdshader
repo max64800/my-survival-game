@@ -24,6 +24,8 @@ void fragment() {
 	if (use_normal > 0.5) {
 		NORMAL_MAP = texture(normal_tex, UV).rgb;
 	}
-	ROUGHNESS = roughness;
+	float pigment=smoothstep(.08,.36,tex.r);
+	ALBEDO*=mix(.87,1.075,pigment);
+	ROUGHNESS = clamp(roughness+.075*(.5-pigment),.15,1.);
 	EMISSION = emission_color.rgb * tex * emission_energy;  // colour x picture, like the old material (not a white glow)
 }

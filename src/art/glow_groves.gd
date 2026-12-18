@@ -238,7 +238,7 @@ func _add_tree(gi: int, colour: Color, t: Dictionary) -> void:
 	var scene: PackedScene = load("res://assets/models/cave/%s.glb" % t.model)
 	if scene == null:
 		return
-	var m := scene.instantiate() as Node3D
+	var m := preload("res://src/art/hand_wear.gd").dress(scene.instantiate() as Node3D)
 	add_child(m)
 	m.global_position = t.pos
 	m.rotation.y = t.spin
@@ -308,7 +308,7 @@ func _add_dressing(d: Dictionary) -> Node3D:
 	var scene: PackedScene = load("res://assets/models/cave/%s.glb" % d.model)
 	if scene == null:
 		return null
-	var m := scene.instantiate() as Node3D
+	var m := preload("res://src/art/hand_wear.gd").dress(scene.instantiate() as Node3D)
 	add_child(m)
 	m.global_position = d.pos
 	m.rotation.y = d.spin
@@ -351,7 +351,8 @@ func _tinted(gi: int, mat: StandardMaterial3D, colour: Color) -> StandardMateria
 	var key := [gi, mat, colour]
 	if not _mats.has(key):
 		var m := mat.duplicate() as StandardMaterial3D
-		m.albedo_color = colour
+		m.albedo_color = colour * Color(.96,.93,.88)
+		m.roughness = .88 if mat.resource_name.begins_with("bark") else .76
 		m.emission = colour
 		_mats[key] = m
 	return _mats[key]

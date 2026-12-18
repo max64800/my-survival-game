@@ -29,7 +29,7 @@ static var WEAPONS := {
 const TIER_DAMAGE := [1.00, 1.30, 1.65, 2.05, 2.50]
 const TIER_STUN := [1.00, 1.10, 1.20, 1.30, 1.40]
 const SHIELD_BLOCK := [0.50, 0.60, 0.70, 0.80, 0.85]
-const RELOAD := [3.4, 3.0, 2.6, 2.2, 1.8]  ## crossbow reload seconds by tier (owner Nov 20: doubled, then 1 s shorter)
+const RELOAD := [2.35, 1.95, 1.65, 1.45, 1.25]  ## crossbow reload seconds by tier (owner Nov 20: doubled, then 1 s shorter)
 
 # --- Crossbow bolts (doc 3.6)
 const BOLT_RANGE := 40.0  ## full damage this far...

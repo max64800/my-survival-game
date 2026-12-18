@@ -118,6 +118,7 @@ func place(key: String, model: String, xform: Transform3D, label := "") -> void:
 	body.add_to_group(RuinKit.GROUP)  # (the pickaxe doesn't dig "through" it)
 	_root.add_child(body)
 	var inst := (load(path) as PackedScene).instantiate() as Node3D
+	preload("res://src/art/hand_wear.gd").dress(inst)
 	inst.transform = xform
 	body.add_child(inst)
 	var whole := AABB()
@@ -127,6 +128,7 @@ func place(key: String, model: String, xform: Transform3D, label := "") -> void:
 		whole = box if first else whole.merge(box)
 		first = false
 	DungeonBuild.add_boxes(body, model, xform, whole)
+	DungeonBuild._join_paints(inst,model)
 	var tall := (xform.basis * whole.size).abs().y
 	if tall < SMALL_HEIGHT and tall >= FLAT_HEIGHT:
 		body.set_meta("small_thing", true)  # F919: bump into it, don't stand on it (Dwarf.is_small_thing)
@@ -217,6 +219,8 @@ func _show_looted(key: String, live: bool) -> void:
 		push_warning("LootProps: no empty model %s" % empty)
 		return
 	var inst := (load(empty) as PackedScene).instantiate() as Node3D
+	preload("res://src/art/hand_wear.gd").dress(inst)
+	DungeonBuild._join_paints(inst,empty_model(String(pr.model)))
 	inst.transform = pr.xform
 	(pr.inst as Node).queue_free()
 	body.remove_child(pr.inst)

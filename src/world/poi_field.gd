@@ -133,7 +133,7 @@ func _decor(n: String) -> Node3D:
 func _decor_at(path: String) -> Node3D:
 	if not _decor_scenes.has(path):
 		_decor_scenes[path] = load(path)
-	return (_decor_scenes[path] as PackedScene).instantiate() as Node3D
+	return preload("res://src/art/hand_wear.gd").dress((_decor_scenes[path] as PackedScene).instantiate() as Node3D)
 
 
 static func poi_id_of(collider: Object) -> int:

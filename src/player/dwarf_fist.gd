@@ -137,6 +137,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var sk := get_skeleton()
 	if sk == null or rig == null or not is_instance_valid(rig.grip):
 		return
+	if DwarfRig.iron_trial and rig.player_motion and rig._roll_on():
+		_support_roll(sk)
 	var has_tool := rig.grip.get_child_count() > 0
 	if not use_fist:
 		holding = false
@@ -146,10 +148,24 @@ func _process_modification_with_delta(_delta: float) -> void:
 	if holding:
 		_close("_r", sk)
 	# the sword's and the mace's swings (DwarfOneSwing, F389 chat 12): the pack's move over his own arms, eased in and out
+	var two:=holding and rig.tool_look in TWO_HANDED
+	var live:bool=rig.player_motion and not rig.tree.get("parameters/full/active") and not _floppy(sk)
+	if rig.player_motion:
+		rig.style.advance(_delta*rig.swing_rate,live and (rig._upper_clip!="" or rig.free_swing(rig.style.weapon)),rig._hold in ["block","shield"],rig.move_speed)
 	_was_w = _one_w
 	_one_w = 0.0
 	if not rig.tool_look in TWO_HANDED:  # (standing, the legs and hips take the swing's moves; walking, they keep the walk)
 		_plant = move_toward(_plant, 1.0 if rig.move_speed < 0.3 else 0.0, _delta * 4.0)
+	_counter=0.
+	if not live or not rig.free_swing(rig.tool_look) or rig.style.weapon=="shield":
+		_exit_weapon=""
+	if live and holding and rig.free_swing(rig.tool_look) and rig.style.weapon in ["",rig.tool_look]:
+		two_hand = 0.
+		_free_swing(sk,two,_delta)
+		if rig.shield_grip.get_child_count()>0:
+			_close("_l",sk)
+			_wear_shield(sk)
+		return
 	if holding and rig.tool_look in ONE_HANDED:
 		var op := rig.one_pose(_delta)
 		if rig.one_weight > 0.0 and not op.is_empty():
@@ -164,6 +180,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 			_apply_pose(sk, op, _plant, _one_w)
 			for b: String in keep:
 				sk.set_bone_pose_rotation(sk.find_bone(b), keep[b])
+	if live and not two:
+		rig.style.body(sk,rig.global_basis.orthonormalized(),rig.move_speed,rig.tool_look)
 	if rig.shield_grip.get_child_count() > 0:
 		_close("_l", sk)
 		_wear_shield(sk)
@@ -194,6 +212,25 @@ func _process_modification_with_delta(_delta: float) -> void:
 
 var _ragdoll: DwarfRagdoll
 
+
+# The imported roll pivots around a human pelvis. Estimate floor support
+# from the posed dwarf's boots, back and helmet instead of a fixed sine lift.
+const ROLL_CONTACTS:={"foot_l":.07,"foot_r":.07,"ball_l":.042,"ball_r":.042,"pelvis":.205,
+	"spine_02":.24,"spine_03":.235,"upperarm_l":.145,"upperarm_r":.145}
+func _support_roll(sk:Skeleton3D) -> void:
+	var sw:=sk.global_transform
+	var floor_y:=rig.global_position.y
+	var low:=INF
+	for bone:String in ROLL_CONTACTS:
+		var joint:=sw*sk.get_bone_global_pose(sk.find_bone(bone)).origin
+		low=minf(low,joint.y-float(ROLL_CONTACTS[bone]))
+	var head:=sk.find_bone("Head")
+	var skull:Transform3D=sw*sk.get_bone_global_pose(head)*rig._bind_poses[head].affine_inverse()*rig._model_to_skel
+	low=minf(low,(skull*Vector3(0.,1.07,0.)).y-.208)
+	var hips:=sk.find_bone("pelvis")
+	var parent:=sw*sk.get_bone_global_pose(sk.get_bone_parent(hips))
+	var correction:=clampf(floor_y-low,-.22,.86)
+	sk.set_bone_pose_position(hips,sk.get_bone_pose_position(hips)+parent.basis.inverse()*Vector3.UP*correction)
 
 func _floppy(sk: Skeleton3D) -> bool:
 	if _ragdoll == null or not is_instance_valid(_ragdoll):
@@ -228,7 +265,14 @@ func _thrust_arm(sk: Skeleton3D) -> void:
 	var neutral := sk.get_bone_rest(hand).basis.get_rotation_quaternion()
 	sk.set_bone_pose_rotation(hand, sk.get_bone_pose_rotation(hand).slerp(neutral, rig._spear_aim))
 	var reach := clampf((shoulder - wrist).dot(axes.z) / grip_scale, 0.05, 0.25)
+	if rig.style.weapon=="spear" and not rig.style.spin:
+		var beat:float=rig.style.contact
+		var phase:float=rig.style.phase
+		var push:=smoothstep(beat*.48,beat,phase)*(1.-smoothstep(beat+.08,.89,phase))
+		reach=lerpf(reach,.08+.4*push,rig.style.weight)
 	var goal := shoulder + axes * Vector3(0.08, -0.18, -reach) * grip_scale
+	if rig.style.weapon=="spear":
+		goal+=axes.y*rig.style.direction.y*rig.style.weight*.31*grip_scale
 	var target := wrist.lerp(goal, rig._spear_aim)
 	var inv := world.affine_inverse()
 	_reach(sk, upper, lower, hand, inv * target, (inv.basis * axes * Vector3(0.6, -1.0, -0.5)).normalized())
@@ -271,7 +315,7 @@ func _crossbow_hold(sk: Skeleton3D, delta: float) -> void:
 	var recoil := 0.0
 	if clip == "c/Reload":
 		reload_pose = smoothstep(0.0, 0.19, phase) * (1.0 - smoothstep(0.82, 1.0, phase))
-		pull = smoothstep(0.36, 0.64, phase) * (1.0 - smoothstep(0.71, 0.88, phase))
+		pull = smoothstep(.21,.53,phase)*(1.-smoothstep(.59,.75,phase))
 	elif clip == "c/Shoot":
 		recoil = smoothstep(0.0, 0.14, phase) * (1.0 - smoothstep(0.14, 0.86, phase))
 	# Walking can interrupt a reload at any point. Blend out of the last pose.
@@ -297,9 +341,9 @@ func _crossbow_hold(sk: Skeleton3D, delta: float) -> void:
 	var run := smoothstep(1.6, 4.0, rig.move_speed)
 	var offset := Vector3(0.16, -0.125 + 0.035 * run, -0.405).lerp(Vector3(0.06, -0.015, -0.385), aim)
 	offset = offset.lerp(Vector3(0.19, -0.115, -0.415), reload_pose)
-	offset += Vector3(0, 0.018, 0.025) * recoil
+	offset+=Vector3(-.076,-.026,.075)*pull+Vector3(0,.034,.067)*recoil
 	var yaw := lerpf(1.05 + 0.12 * run, 0.0, aim) + 0.30 * reload_pose
-	var pitch := -0.24 * (1.0 - aim) + 0.31 * reload_pose + 0.12 * recoil
+	var pitch := -0.24 * (1.0 - aim) + .14*reload_pose+.27*pull+.21*recoil
 	var bow := axes * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 	_close("_r", sk)
 	var anchor := center + axes * offset * grip_scale
@@ -309,7 +353,7 @@ func _crossbow_hold(sk: Skeleton3D, delta: float) -> void:
 	var origin := fist_center + bow.y * 0.019 * grip_scale
 	if rig.shield_grip.get_child_count() == 0:
 		_close("_l", sk)
-		var support := Vector3(0, 0.036 + 0.06 * reload_pose, -0.235 + 0.12 * aim - 0.10 * reload_pose + 0.16 * pull)
+		var support := Vector3(0, .036+.073*reload_pose+.052*sin(PI*clampf((phase-.55)/.34,0.,1.))*reload_pose, -.235+.12*aim-.124*reload_pose+.195*pull)
 		var target := origin + bow * support * grip_scale
 		_reach_shoulder(sk, "_l", target)
 		_fist_to(sk, "_l", left, sk.find_bone("lowerarm_l"), _hands["_l"], target, -bow.z)
@@ -358,6 +402,13 @@ func _hold(sk: Skeleton3D) -> void:
 		var axes := rig.global_basis.orthonormalized()
 		var point := axes * Vector3(0.10, lerpf(0.14, -0.05, rig._spear_aim), -1.0).normalized()
 		want.basis = Basis(Quaternion(-want.basis.z, point)) * want.basis
+	if rig.player_motion and rig.style.weight>0. and not rig.style.spin and rig.style.weapon==rig.tool_look:
+		var axes:=rig.global_basis.orthonormalized()
+		var shaft:=(-want.basis.z if rig.tool_look=="spear" else want.basis.y).normalized()
+		var path:Vector3=axes*rig.style.direction
+		var factor:float=rig.style.weight*(.8 if rig.tool_look=="spear" else .89)
+		var aimed:=shaft.slerp(path,factor).normalized()
+		want.basis=Basis(Quaternion(shaft,aimed))*want.basis
 	var before := sk.get_bone_global_pose(hand).basis.get_rotation_quaternion()
 	var inv := sk_world.basis.inverse()  # (directions in skeleton space: the dwarf is a bit wider than tall)
 	var ax := Vector3.FORWARD if rig.tool_look == "spear" else Vector3.UP  # (the spear points along its holder's -Z)
@@ -365,13 +416,16 @@ func _hold(sk: Skeleton3D) -> void:
 	# instead of rotating the wrist half a turn to put the thumb behind him.
 	var carry := rig.low_carry() if rig.player_motion and rig.tool_look in ["sword", "pickaxe"] and _one_w <= 0.0 else 0.0
 	# Let the handle pivot across the palm while changing grips.
-	var grip_weight := smoothstep(0.0, 0.36, absf(carry - 0.5))
+	var fixed_grip := DwarfRig.iron_trial and rig.player_motion and not rig._roll_on()
+	var grip_weight := 1.0 if fixed_grip else smoothstep(0.0, 0.36, absf(carry - 0.5))
 	if carry > 0.0:
 		var end := Vector3(0.12, 0, 1) if rig.tool_look == "sword" else Vector3(0.2, 0.21, 1)
+		if fixed_grip:
+			end = Vector3(.40,.31,-.84) if rig.tool_look=="pickaxe" else Vector3(.32,.08,-.94)
 		var arc := Vector3(-0.28, 0.8, -0.52).normalized().slerp(end.normalized(), carry)
 		var path := want.basis.y.slerp((rig.global_basis * arc).normalized(), smoothstep(0.0, 0.25, carry))
 		want.basis = Basis(Quaternion(want.basis.y, path)) * want.basis
-	var reverse := carry > 0.5
+	var reverse := carry > 0.5 and not fixed_grip
 	var handle_dir := want.basis * ax * (-1.0 if reverse else 1.0)
 	if holding:
 		if rig.player_motion and not _floppy(sk) and not rig.tree.get("parameters/full/active"):
@@ -418,7 +472,18 @@ func _hold(sk: Skeleton3D) -> void:
 	if holding:
 		_measure(sk)
 		# what the wrist couldn't do, the tool does: it tilts into the fist
-		var aligned := handle_dir.normalized().slerp(fist_axis, smoothstep(0.3, 0.5, absf(carry - 0.5)))
+		if fixed_grip and carry>0. and rig.tool_look in ["pickaxe","sword"] and not rig.tree.get("parameters/full/active"):
+			var axes := rig.global_basis.orthonormalized()
+			var chest := sk_world*sk.get_bone_global_pose(sk.find_bone("spine_02")).origin
+			var bob := sin(rig.style.stride)
+			var target := chest+axes*Vector3(.39,-.19+.035*bob,-.21-.045*bob)*grip_scale
+			var amount := smoothstep(0.,.82,carry)
+			var shaft := fist_axis.slerp(handle_dir.normalized(),amount).normalized()
+			_fist_to(sk,"_r",sk.find_bone("upperarm_r"),sk.find_bone("lowerarm_r"),hand,fist_center.lerp(target,amount),shaft)
+			_measure(sk)
+			hand_world = sk_world*sk.get_bone_global_pose(hand)
+			socket.scale = Vector3.ONE/hand_world.basis.get_scale()
+		var aligned := fist_axis if fixed_grip else handle_dir.normalized().slerp(fist_axis, smoothstep(0.3, 0.5, absf(carry - 0.5)))
 		if rig.player_motion and _ual and _one_w > 0.0 and rig.tool_look in ["sword", "mace"]:
 			# The capped wrist can undo the clearance computed before the solve.
 			aligned = _clear_torso(sk, aligned)
@@ -433,7 +498,7 @@ func _hold(sk: Skeleton3D) -> void:
 		if rig.tool_look == "spear":  # (the spear is held a third of the way up its shaft: ToolModels)
 			at = fist_center - want.basis * off
 		else:  # the handle's end a small stub past the little finger
-			var slide := 0.32 * rig.low_carry() if rig.player_motion and rig.tool_look == "pickaxe" else 0.0
+			var slide := 0.32 * rig.low_carry() if not DwarfRig.iron_trial and rig.player_motion and rig.tool_look == "pickaxe" else 0.0
 			at = fist_center - (want.basis * ax) * (fist_half + (STUB + slide) * grip_scale + stub_more) - want.basis * (off + ax * float(handle[1]))
 	rig.grip.transform = (hand_world * socket.transform).affine_inverse() * Transform3D(want.basis, at)
 
@@ -497,6 +562,7 @@ func _great_hold(sk: Skeleton3D, delta: float) -> void:
 	if DwarfGreatSwing.LOOPS.has(rig.great_move):
 		_plant = 1.0
 	_apply_pose(sk, p, _plant)
+	if rig.player_motion:rig.style.body(sk,rig.global_basis.orthonormalized(),rig.move_speed,rig.tool_look)
 	var sk_world := sk.global_transform
 	var rb := rig.global_basis.orthonormalized()
 	var D := (sk_world.basis * (p.handle as Vector3)).normalized()
@@ -504,7 +570,10 @@ func _great_hold(sk: Skeleton3D, delta: float) -> void:
 	# clips untouched, including the quick spin and continuous whirl.
 	var draw := 0.0
 	var drive := 0.0
-	if rig.player_motion and rig.great_move in ["Slice", "Chop", "Stab"]:
+	if rig.player_motion and rig.style.weight>0. and not rig.style.spin:
+		D=D.slerp(rb*rig.style.direction,rig.style.weight*.94).normalized()
+		draw=rig.style.weight*maxf(0.,rig.style.direction.y)
+	elif rig.player_motion and rig.great_move in ["Slice", "Chop", "Stab"]:
 		var t := rig.great_t
 		draw = smoothstep(0.0, 0.22, t) * (1.0 - smoothstep(0.22, 0.4, t))
 		if rig.great_move == "Stab":
@@ -588,7 +657,10 @@ func _great_hold(sk: Skeleton3D, delta: float) -> void:
 	target_l = L
 	target_r = R
 	wrist_turn = 0.0
-	_lay_weapon(sk, sk_world.basis * (p.edge as Vector3), dir, fist_half + STUB * grip_scale, -rb.z)
+	var blade_edge:=sk_world.basis*(p.edge as Vector3)
+	if rig.player_motion and rig.style.weight>0. and not rig.style.spin:
+		blade_edge=blade_edge.normalized().slerp(rb*rig.style.edge,rig.style.weight)
+	_lay_weapon(sk, blade_edge, dir, fist_half + STUB * grip_scale, -rb.z)
 
 
 ## The move's bone turns (whole-skeleton space, parents first). `legs` 0..1: how much the legs and hips take theirs
@@ -657,9 +729,196 @@ func _reach_shoulder(sk: Skeleton3D, side: String, target: Vector3) -> void:
 	_set_turn(sk, cb, g)
 
 
-## The great weapon laid through both fists: the handle along `dir`, its end `back` below the left fist's middle,
-## the blade facing `E` (as near as it can, square to the handle; `fallback` if E runs along the handle).
-func _lay_weapon(sk: Skeleton3D, E: Vector3, dir: Vector3, back: float, fallback: Vector3) -> void:
+# Hold the exit guard briefly between cuts. The next windup begins at
+# that guard, including when the player is holding the attack button.
+func _step_base(sk:Skeleton3D,frame:Basis,axes:Basis,yaw:float,drive:float,plant:float,side:float,t:float,beat:float) -> void:
+	var hips:=sk.find_bone("pelvis")
+	var sw:=sk.global_transform
+	var feet:=[sk.find_bone("foot_l"),sk.find_bone("foot_r")]
+	var anchors:=[sk.get_bone_global_pose(feet[0]),sk.get_bone_global_pose(feet[1])]
+	var push:=smoothstep(beat*.36,beat+.08,t)
+	var recovery:=smoothstep(beat+.16,1.,t)
+	var weight:=side*(.05-.105*push)*(1.-recovery)*plant
+	var shift:=Vector3(weight,-.036*plant-.068*drive*plant,-.079*drive*plant)
+	var parent:=sw*sk.get_bone_global_pose(sk.get_bone_parent(hips))
+	sk.set_bone_pose_position(hips,sk.get_bone_pose_position(hips)+parent.basis.inverse()*axes*shift)
+	rig.style.turn(sk,"pelvis",frame,Vector3(0.,yaw,weight*-51.))
+	for i in 2:
+		var sign_x:=1. if i==1 else -1.
+		var lead:=sign_x==side
+		var step:=push if lead else recovery
+		var offset:=Vector3(sign_x*.052*plant,.073*sin(PI*step)*plant,(-.15 if lead else .085)*(push-recovery)*plant)
+		var goal:Transform3D=anchors[i]
+		goal.origin+=sw.basis.inverse()*axes*offset
+		var suffix:="_r" if i==1 else "_l"
+		var pole:=sw.basis.inverse()*axes*Vector3(sign_x*.48,0.,-1.)
+		_reach(sk,sk.find_bone("thigh"+suffix),sk.find_bone("calf"+suffix),feet[i],goal.origin,pole)
+		goal.basis=frame*Basis(Vector3.UP,deg_to_rad(yaw*(.34 if lead else .61)))*frame.inverse()*goal.basis
+		_set_turn(sk,feet[i],goal)
+
+var _exit_weapon := ""
+var _exit_age := 1.
+var _cut := Vector4.ZERO
+var _from_cut := Vector4.ZERO
+var _last_phase := 1.
+var _counter := 0.
+
+func _free_swing(sk: Skeleton3D, great: bool, delta:float) -> void:
+	var axes := rig.global_basis.orthonormalized()
+	var style := rig.style
+	var active := style.weapon == rig.tool_look
+	var power := active and style.heavy
+	var hammer := rig.tool_look == "mace_2h"
+	var sword := rig.tool_look == "sword"
+	var spear:=rig.tool_look=="spear"
+	var run := smoothstep(.3,4.6,rig.move_speed)
+	var sway := sin(style.stride)*run
+	var center_bone:=sk.find_bone("spine_02")
+	var center:=sk.global_transform*sk.get_bone_global_pose(center_bone).origin
+	var rest:=Vector3(.395,-.27+.025*sway,.12+.055*run) if great else Vector3(.36,-.19+.035*sway,-.19-.04*run)
+	var shaft:=(.99 if hammer else .91)*grip_scale
+	var drag:=-rad_to_deg(asin(clampf((center.y+rest.y*grip_scale-rig.global_position.y-.16)/shaft,0.,.90)))
+	# yaw, elevation, torso rotation and extension
+	var idle:=Vector4(155.+3.*sway,drag,-7.,0.) if great else Vector4(23.-run*8.,53.-run*37.,-4.,0.)
+	if sword:
+		rest=Vector3(.426,-.18+.024*sway,-.24-.04*run)
+		idle=Vector4(22.-run*10.,-18.+run*29.,-7.,0.)
+	if spear:
+		idle=Vector4(12.,13.-run*12.,-6.,0.)
+	idle=idle.lerp(Vector4(25.,68.,10.,.12),style.brace)
+	if _exit_weapon!=rig.tool_look:
+		_exit_weapon=rig.tool_look
+		_cut=idle
+		_last_phase=1.
+		_exit_age=1.
+	var t:=style.strike_phase() if active else 1.
+	var thrust:=active and style.point_attack and not great
+	var side:=1. if (style.step%2==0)!=style.mirror_cut else -1.
+	var drive:=0.
+	if active and not great:
+		if t<_last_phase:_from_cut=_cut
+		_exit_age=0.
+		_cut=style.keyed_cut(style.review_start if style.review_phase>=0. else _from_cut,side,t)
+		drive=smoothstep(style.contact*.48,style.contact,t)*(1.-smoothstep(style.contact+.04,.94,t))
+	elif active:
+		if t<_last_phase and style.review_phase<0.:
+			_from_cut=_cut
+		_exit_age=0.
+		# Great weapons keep their separate drag, cutting and braced poses.
+		var beat:=style.contact
+		var ready:=beat*.60
+		var through:=beat+.172
+		var arc:=126. if power else 116.
+		var high:float=32. if power else [8.,-21.,44.][style.step%3]
+		var low:float=-19. if power else [-16.,22.,-22.][style.step%3]
+		var twist:=56.
+		var contact_pitch:=-5.
+		if hammer:
+			arc=111. if style.step==0 else 98.
+			high=-18. if style.step==0 else 51.
+			low=26. if style.step==0 else -25.
+			twist=54.
+			contact_pitch=-8.
+			if power:
+				arc=22.
+				high=84.
+				low=-31.
+				contact_pitch=-29.
+				twist=20.
+		var wind:=Vector4(side*arc,high,(-twist if side>0. else twist*1.43),.95)
+		var finish:=Vector4(-side*arc,low,(twist*1.43 if side>0. else -twist),.95)
+		var guard:=Vector4(-side*70.,16.,side*24.,.69)
+		if hammer and power:guard=Vector4(32.,-15.,-6.,.52)
+		if t<ready:
+			_cut=_from_cut.lerp(wind,smoothstep(0.,ready,t))
+		elif t<through:
+			var u:=(t-beat)/(beat-ready if t<beat else through-beat)
+			var travel:=sin(u*PI*.5)
+			_cut=wind.lerp(finish,.5+.5*travel)
+			_cut.y=lerpf(contact_pitch,high if travel<0. else low,absf(travel))
+			_cut.z+=24.*(1.-travel*travel)
+			_cut.w=1.-.05*absf(travel)
+		else:
+			_cut=finish.lerp(guard,smoothstep(through+.035,1.,t))
+		drive=smoothstep(ready*.7,beat,t)*(1.-smoothstep(beat+.10,.94,t))
+	else:
+		if _last_phase<1.:_from_cut=_cut
+		_exit_age+=delta*(1.+run+style.brace*3.)
+		if _exit_age<.72:
+			var settle:=smoothstep(.18,.72,_exit_age)
+			_cut=_from_cut.lerp(idle,settle)
+			if great and _from_cut.x<0.:
+				_cut.y+=65.*sin(PI*settle)
+		else:
+			_cut=idle
+	_last_phase=t
+	var frame:=sk.global_basis.orthonormalized().inverse()*axes
+	# Feet carry the pelvis. Turn the chest about that moving base before
+	# calculating the arm. A center-relative fist target collapses on backhands.
+	var plant:=_cut.w*(1.-smoothstep(1.2,4.3,rig.move_speed))
+	var pelvis_yaw:=_cut.z*.30*plant
+	if plant>.001:
+		_step_base(sk,frame,axes,pelvis_yaw,drive,plant,side,t,style.contact)
+	var turn:=Vector3(-3.-drive*(19. if great else 14.)+6.*_cut.w,_cut.z-pelvis_yaw,clampf(_cut.z*.16,-9.,9.)-2.)
+	style.turn(sk,"spine_01",frame,turn*.48)
+	style.turn(sk,"spine_03",frame,turn*.52)
+	style.turn(sk,"neck_01",frame,-Vector3(turn.x*.62,_cut.z*.76,turn.z*.75))
+	center=sk.global_transform*sk.get_bone_global_pose(center_bone).origin
+	var yaw:=deg_to_rad(_cut.x)
+	var pitch:=deg_to_rad(_cut.y)
+	var lead:=clampf(yaw*.82-.19,-1.66,1.68)
+	var upper:=sk.find_bone("upperarm_r")
+	var origin:=sk.global_transform*sk.get_bone_global_pose(upper).origin
+	var reach:=axes.inverse()*(origin-center)/grip_scale
+	var lift:=.29*sin(pitch)+.012
+	if sword:lift+=.035
+	if thrust:
+		lead=-.21
+		lift=-.055
+	elif (hammer and power) or (not great and style.overhead):
+		lead=.12
+		lift=.37*sin(pitch)
+	var radius:=sqrt(maxf(.021,.445*.445-lift*lift))
+	var strike:=reach+Vector3(sin(lead)*radius,lift,-cos(lead)*radius)
+	# Sweep around the beard at the crossing, including during the return.
+	strike.z=minf(strike.z,-.20-.40*(1.-smoothstep(.08,.55,absf(strike.x))))
+	var target:=center+axes*rest.lerp(strike,_cut.w)*grip_scale
+	var dir:=axes*Vector3(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))
+	var edge:=axes*Vector3(-cos(yaw),0.,-sin(yaw))
+	if great and not hammer:
+		edge=edge.rotated(dir,lerpf(-1.13,0. if side>0. else -PI,_cut.w))
+	elif sword:
+		var bevel:=-1.45 if thrust or style.overhead else (.29 if side>0. else -.30)
+		edge=edge.rotated(dir,lerpf(-1.32,bevel,_cut.w))
+	_counter=clampf(_cut.z/43.,-1.,1.)*_cut.w
+	var brace_maul:=hammer and power
+	if (great or rig.shield_grip.get_child_count()==0) and not brace_maul:
+		var balance:=Vector3(-.37,-.21-.06*sway,-.16-.09*sway)
+		balance=balance.lerp(Vector3(-.51,.10+.10*_counter,.40*_counter-.055),_cut.w)
+		_fist_to(sk,"_l",sk.find_bone("upperarm_l"),sk.find_bone("lowerarm_l"),_hands["_l"],center+axes*balance*grip_scale,axes.y)
+	_reach_shoulder(sk,"_r",target)
+	_fist_to(sk,"_r",sk.find_bone("upperarm_r"),sk.find_bone("lowerarm_r"),_hands["_r"],target,dir)
+	_measure(sk)
+	if spear:
+		var palm:=sk.global_transform*sk.get_bone_global_pose(_hands["_r"])
+		rig.right_hand.scale=Vector3.ONE/palm.basis.get_scale()
+		var basis:=Basis.looking_at(dir,axes.y)
+		var offset:Vector3=_handle_of(rig.grip.get_child(-1),Vector3.FORWARD)[0]
+		rig.grip.transform=(palm*rig.right_hand.transform).affine_inverse()*Transform3D(basis,fist_center-basis*offset)
+		return
+	if brace_maul:
+		# Catch the haft above the grip to lever the head down. Release
+		# into the trailing carry once the blow has settled.
+		var catch_weight:=smoothstep(0.,.24,t)*(1.-smoothstep(.73,1.,t))
+		var offhand:=center+axes*Vector3(-.37,-.21,-.16)*grip_scale
+		var close:=fist_center+dir*.17*grip_scale
+		var goal:=offhand.lerp(close,catch_weight)
+		_reach_shoulder(sk,"_l",goal)
+		if catch_weight>.5:_close("_l",sk)
+		_fist_to(sk,"_l",sk.find_bone("upperarm_l"),sk.find_bone("lowerarm_l"),_hands["_l"],goal,dir)
+	_lay_weapon(sk,edge,dir,(.14 if great else .10)*grip_scale,axes.x,true)
+
+func _lay_weapon(sk: Skeleton3D, E: Vector3, dir: Vector3, back: float, fallback: Vector3, from_right := false) -> void:
 	var sk_world := sk.global_transform
 	var hand_world := sk_world * sk.get_bone_global_pose(_hands["_r"])
 	var socket: Node3D = rig.right_hand
@@ -675,7 +934,7 @@ func _lay_weapon(sk: Skeleton3D, E: Vector3, dir: Vector3, back: float, fallback
 	var wb := Basis(E, dir, E.cross(dir))
 	var B := wb * lb.inverse()
 	var off: Vector3 = handle[0]
-	var at := left_center - dir * back - B * (off + Vector3.UP * float(handle[1]))
+	var at := (fist_center if from_right else left_center) - dir * back - B * (off + Vector3.UP * float(handle[1]))
 	rig.grip.transform = (hand_world * socket.transform).affine_inverse() * Transform3D(B, at)
 	if measure_clearance:
 		_clearance(sk, left_center - dir * back, dir)
@@ -951,12 +1210,27 @@ func _fist_to(sk: Skeleton3D, side: String, up_b: int, low_b: int, hand_b: int, 
 	var line := (t_sk - A).normalized()
 	var own := sk.get_bone_global_pose(low_b).origin - A
 	own = own - own.dot(line) * line
-	if rig.player_motion and rig.tool_look == "crossbow":
+	if DwarfRig.iron_trial and rig.player_motion and side=="_l" and rig.shield_grip.get_child_count()>0:
+		pole=(to_sk.basis*(out*1.28-rb.y*.57+rb.z*.22)).normalized()
+	elif rig.player_motion and rig.tool_look == "crossbow":
 		pole = (to_sk.basis * (out * 0.88 - rb.y * 0.55 - rb.z * 0.26)).normalized()
 	elif own.length() > 1e-3:
 		pole = pole.lerp(own.normalized(), ELBOW_OWN).normalized()
 	for i in 8:
 		_turn_fist(sk, side, dir_sk)
+		if i>=2 and DwarfRig.iron_trial and rig.free_swing(rig.tool_look):
+			# Resolve the free rotation about the handle. A direction alone
+			# leaves palm roll undefined, particularly on the shield hand.
+			var wrist:=sk.get_bone_global_pose(hand_b)
+			var kn:Array=_knuckles[side]
+			var palm:Vector3=(sk.get_bone_global_pose(kn[0]).origin+sk.get_bone_global_pose(kn[1]).origin)*.5-wrist.origin
+			var reach:=wrist.origin-sk.get_bone_global_pose(low_b).origin
+			var a:=palm.slide(dir_sk)
+			var b:=reach.slide(dir_sk)
+			if a.length()>.001 and b.length()>.001 and (side=="_l" or b.length()>.35*reach.length()):
+				var turn:=a.signed_angle_to(b,dir_sk)
+				wrist.basis=Basis(dir_sk,turn*.65)*wrist.basis
+				_set_turn(sk,hand_b,wrist)
 		var hand_basis := sk.get_bone_global_pose(hand_b).basis
 		_measure(sk, side)
 		var c := left_center if side == "_l" else fist_center
@@ -1222,7 +1496,54 @@ var _hang := 0.0  ## 0 = the animation's arm (blocking, bashing), 1 = hanging st
 
 
 ## Puts the shield on: the left fist round its grip, its strap along the forearm, its face away from his body.
+var shield_elbow:=Vector3.ZERO
+
+func _braced_shield(sk: Skeleton3D, board: Node3D) -> void:
+	var axes := rig.global_basis.orthonormalized()
+	var root := sk.global_transform
+	var center := root*sk.get_bone_global_pose(sk.find_bone("spine_02")).origin
+	if rig._roll_on():
+		var spine:=sk.find_bone("spine_02")
+		var body:Transform3D=root*sk.get_bone_global_pose(spine)*rig._bind_poses[spine].affine_inverse()*rig._model_to_skel
+		axes=body.basis.orthonormalized()*Basis(Vector3.UP,PI)
+	var bash := 0.
+	if rig.style.weapon=="shield":
+		bash=smoothstep(.06,.34,rig.style.phase)*(1.-smoothstep(.45,.89,rig.style.phase))
+	var guard := maxf(rig.style.brace,bash)
+	# Reach from the moving shoulder. A chest-relative target can pass
+	# behind the elbow when the torso turns into a cross-body strike.
+	var upper:=sk.find_bone("upperarm_l")
+	var fore:=sk.find_bone("lowerarm_l")
+	var shoulder:=root*sk.get_bone_global_pose(upper).origin
+	var counter:=_counter*(1.-guard)
+	var arm:=Vector3(.161-.032*counter,-.108+.056*absf(counter),-.334+.078*counter)
+	var at:=axes.inverse()*(shoulder-center)+arm*grip_scale
+	at.x=minf(at.x,(-.145-.022*counter)*grip_scale)
+	var goal:=center+axes*at.lerp(Vector3(-.07,.018,-.49-.115*bash)*grip_scale,guard)
+	var up:=axes*Vector3(-.11,1.,.06).normalized()
+	_reach_shoulder(sk,"_l",goal)
+	_fist_to(sk,"_l",upper,fore,_hands["_l"],goal,up)
+	_measure(sk,"_l")
+	# Grip and elbow define the cuff axis. The hand supplies roll only.
+	var elbow:=root*sk.get_bone_global_pose(fore).origin
+	shield_elbow=elbow
+	var along:=(elbow-left_center).normalized()
+	var vertical:=left_axis.slide(along).normalized()
+	if vertical.dot(up)<0.:vertical=-vertical
+	if vertical.length_squared()<.01:vertical=up.slide(along).normalized()
+	var orient:=Basis(along,vertical,along.cross(vertical))
+	var model := board.get_child(0) as Node3D
+	var fit := Transform3D(orient*Basis.from_scale(model.scale),left_center)
+	fit.origin -= fit.basis*Vector3(-.126,.272,-.097)
+	var hand := root*sk.get_bone_global_pose(_hands["_l"])
+	rig.left_hand.scale=Vector3.ONE/hand.basis.get_scale()
+	rig.shield_grip.transform=(hand*rig.left_hand.transform).affine_inverse()*fit*(board.transform*model.transform).affine_inverse()
+
 func _wear_shield(sk: Skeleton3D) -> void:
+	var board := rig.shield_grip.get_child(-1) as Node3D
+	if board.has_meta("arm_strap"):
+		_braced_shield(sk,board)
+		return
 	# (a sword/mace swing's pose holds the shield in front of his chest: the owner's videos, F389 chat 13)
 	# (UAL 2's moves keep the standing shield, hanging at his side: the pack's own guard sank it into his belly and
 	# face; owner, chat 15: "the left one with the shield should not move at all")
@@ -1236,7 +1557,10 @@ func _wear_shield(sk: Skeleton3D) -> void:
 		var world := sk.global_transform
 		var axes := rig.global_basis.orthonormalized()
 		var center := world * sk.get_bone_global_pose(sk.find_bone("spine_02")).origin
-		var at := center + axes * Vector3(0.035, 0.02, -0.37)
+		var bash:=0.
+		if rig.style.weapon=="shield":
+			bash=smoothstep(.14,.34,rig.style.phase)*(1.-smoothstep(.45,.89,rig.style.phase))
+		var at := center + axes * Vector3(.035-.09*bash,.02+.055*bash,-.37-.21*bash)
 		_reach_shoulder(sk, "_l", at)
 		_fist_to(sk, "_l", sk.find_bone("upperarm_l"), sk.find_bone("lowerarm_l"), _hands["_l"], at, axes.y)
 	if _hang > 0.0:

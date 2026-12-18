@@ -217,7 +217,7 @@ func _build_panel() -> void:
 	body_note.modulate = Color(0.5, 0.85, 1.0)
 	list.add_child(body_note)
 
-	_hdr(list, "Dwarf Weapons  (arc 70°, sweep 160°, spear spin 360°)")
+	_hdr(list, "Dwarf Weapons  (arc 70°, sweep 160°, axe/hammer spin 360°)")
 	var wpn_note := Label.new()
 	wpn_note.text = "  eff = cur + 0.5  (shown at prog mult 1.0)"
 	wpn_note.add_theme_font_size_override("font_size", 9)

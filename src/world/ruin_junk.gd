@@ -200,6 +200,7 @@ func _draw(ruins: Dictionary) -> void:
 			continue
 		var xforms: Array = all[model]
 		var inst := scene.instantiate() as Node3D
+		preload("res://src/art/hand_wear.gd").dress(inst)
 		var whole := AABB()
 		var first := true
 		var cells := DungeonBuild.batch_cells(xforms)

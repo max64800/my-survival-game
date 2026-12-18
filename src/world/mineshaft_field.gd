@@ -304,8 +304,13 @@ func _draw(model: String, xforms: Array, body: StaticBody3D) -> void:
 		if m.mesh == null:
 			continue
 		var rel := DungeonBuild._rel_xform(inst, m)
-		var look := CameraFade.see_mesh(m.mesh, DungeonBuild.lies_low(model), m)
 		for cell: Array in cells:
+			# Keep one draw per cell and vary the wreckage without advancing world RNG.
+			var variant := 0
+			if model==FALLEN:
+				var pos := (cell[0] as Transform3D).origin
+				variant = hash(Vector3i(pos.round())) & 1
+			var look := DungeonBuild.shell_look(model,m,variant)
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = look

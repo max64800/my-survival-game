@@ -137,6 +137,7 @@ func _model(path: String, at: Vector3, turn: float, parent: Node3D = self) -> No
 		push_warning("KingdomDoor: missing model %s" % path)
 		return null
 	var m := (load(path) as PackedScene).instantiate() as Node3D
+	preload("res://src/art/hand_wear.gd").dress(m)
 	m.position = at
 	m.rotation.y = turn
 	parent.add_child(m)
@@ -274,6 +275,7 @@ func _make_key() -> Node3D:
 	if not ResourceLoader.exists(KEY_MODEL):
 		return null
 	var k := (load(KEY_MODEL) as PackedScene).instantiate() as Node3D
+	preload("res://src/art/hand_wear.gd").dress(k)
 	k.name = "Key"
 	k.visible = false
 	add_child(k)

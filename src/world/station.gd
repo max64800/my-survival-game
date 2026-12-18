@@ -9,6 +9,7 @@ const MAX_QUEUE := 20
 const LADDER_HEIGHT := 6.0
 
 var station_id := 0
+var tower_ember := false  ## visual only, derived from the original watchtower torch sockets
 var kind := "workbench"
 var jobs: Array[Dictionary] = []  ## {item, count, left (seconds)}
 ## Drip Buckets (doc 6.4): water collected so far, and how it fills.
@@ -391,6 +392,7 @@ func _build_look() -> void:
 		model.rotation.y = PI  # forged models face +Z; stations face -Z
 		model.scale = Vector3.ONE * scale_of(kind)
 		add_child(model)
+		preload("res://src/art/workshop_sculpt.gd").mount_heat(model,kind)
 		if kind == "campfire":
 			_add_fire()
 		if kind == "farm_plot":
@@ -460,7 +462,8 @@ func _build_look() -> void:
 			l.position = Vector3.UP * 1.2
 			add_child(l)
 		"crystal_torch":
-			# A simple stick with a blue crystal tied on top (owner F177: cheap light for exploring).
+			if tower_ember:
+				c = Color("ffad59")
 			_part(_cyl(0.035, 0.05, 0.9), Color(0.42, 0.3, 0.19), Vector3.UP * 0.45)
 			_part(_cyl(0.06, 0.06, 0.1), Color(0.55, 0.5, 0.35), Vector3.UP * 0.86)  # rope wrap
 			var gem := _part(_cyl(0.0, 0.08, 0.24), c, Vector3.UP * 1.0, true)
@@ -469,7 +472,7 @@ func _build_look() -> void:
 			GraphicsSettings.cheap_light(tl, 30.0)  # off smoothly when far away (owner, Nov 19)
 			tl.light_color = c
 			tl.omni_range = 7.0
-			tl.light_energy = 1.1
+			tl.light_energy = 2.25 if tower_ember else 1.1
 			Darkness.mark(tl)
 			tl.position = Vector3.UP * 1.05
 			add_child(tl)

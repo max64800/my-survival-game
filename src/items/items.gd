@@ -312,7 +312,10 @@ static var _icons := {}
 ## The item's picture, or null if it has none yet (then show color + short label instead).
 static func icon(id: String) -> Texture2D:
 	if not _icons.has(id):
-		var path := ICON_DIR + str(info(id).get("icon_of", id)) + ".png"  # (a dungeon page uses its kind's picture)
+		var key:=str(info(id).get("icon_of",id))
+		var path := ICON_DIR + key + ".png"  # (a dungeon page uses its kind's picture)
+		if preload("res://src/art/tier_gear.gd").includes(key):
+			path=ICON_DIR+"equipment/"+key+".res"
 		if not ResourceLoader.exists(path) and id.begins_with("rune_"):
 			path = ICON_DIR + "rune_" + id.split("_")[1] + ".png"  # all runes of one colour share a picture
 		_icons[id] = load(path) if ResourceLoader.exists(path) else null

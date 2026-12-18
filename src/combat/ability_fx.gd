@@ -11,6 +11,7 @@ const BANNER_COLOR := Color(0.95, 0.7, 0.3)
 ## The flask spins along the same arc as a thrown bomb, then bursts: red drops and a ring showing who it reaches.
 static func throw_flask(parent: Node, from: Vector3, to: Vector3, seconds: float, reach: float) -> void:
 	var flask: Node3D = load(FLASK).instantiate()
+	preload("res://src/art/hand_wear.gd").dress(flask)
 	parent.add_child(flask)
 	flask.global_position = from
 	var tw := flask.create_tween()
@@ -29,6 +30,7 @@ static func throw_flask(parent: Node, from: Vector3, to: Vector3, seconds: float
 ## floor shows the 10 m it protects.
 static func plant_banner(parent: Node, at: Vector3, yaw: float, seconds: float) -> void:
 	var banner: Node3D = load(BANNER).instantiate()
+	preload("res://src/art/hand_wear.gd").dress(banner)
 	parent.add_child(banner)
 	banner.global_position = at + Vector3.DOWN * 0.6
 	banner.rotation.y = yaw

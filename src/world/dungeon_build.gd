@@ -190,10 +190,10 @@ const NO_BODY := ["decor/furn_wall_torch_iron.glb", "dungeon/trap_dart_plate.glb
 	"decor/fossil_plaque.glb", "decor/rune_shield.glb",
 	"build/ruin_rubble__cut_stone.glb", "dungeon/recipe_stand.glb", "dungeon/recipe_stand_stone.glb", "dungeon/rail_wedge.glb",
 	"dungeon/rubble_ore.glb", "dungeon/lift_platform.glb", "dungeon/brace_old.glb",
-	"dungeon/barrow_groove.glb", "dungeon/barrow_groove_loose.glb", "dungeon/barrow_moss_bed.glb",
+	"dungeon/barrow_groove.glb", "dungeon/barrow_groove_loose.glb",
 	"dungeon/brass_door_ring.glb", "dungeon/brass_lock_face.glb", "dungeon/brass_wall_band.glb", "dungeon/coin_spill.glb",
 	"dungeon/coin_trail.glb", "dungeon/orrin_bell_scrapes.glb", "dungeon/trap_topple_wall.glb", "dungeon/orrin_rune_band.glb",
-	"dungeon/orrin_candles_lit.glb", "dungeon/orrin_rune_circle.glb"]  # (the Barrows' groove tiles and moss beds: walked over, F906. Brassgate's brass trim on doorways and walls, its coins on the floor, F975. Lampwick's low rubble: you walk over it to the healing basin, owner Nov 20)
+	"dungeon/orrin_candles_lit.glb", "dungeon/orrin_rune_circle.glb"]  # (the Barrows' groove tiles: walked over, F906. Brassgate's brass trim on doorways and walls, its coins on the floor, F975. Lampwick's low rubble: you walk over it to the healing basin, owner Nov 20)
 
 ## Furniture you can smash (owner, decisions round 2: "a little root wood + small finds").
 const SMASH := ["decor/crate_stack.glb", "decor/keg.glb", "props/barrel.glb", "decor/furn_barrel_rack.glb",
@@ -644,7 +644,7 @@ func _build(d: Dictionary, plan: Dictionary, compact := true) -> void:
 			if m.mesh == null:
 				continue
 			var rel := _rel_xform(inst, m)
-			var look := CameraFade.see_mesh(m.mesh, lies_low(String(model)), m)  # (F766: walls fade like buildings)
+			var look := shell_look(String(model), m)  # (F766: walls fade like buildings)
 			for cell: Array in cells:
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -733,13 +733,13 @@ func _build_things(di: int, d: Dictionary, plan: Dictionary) -> void:
 		var inst := scene.instantiate() as Node3D
 		inst.transform = t
 		body.add_child(inst)
-		_join_paints(inst)
 		var whole := AABB()
 		var first := true
 		for mi in inst.find_children("*", "MeshInstance3D", true, false):
 			var box := _rel_xform(inst, mi as Node3D) * (mi as MeshInstance3D).get_aabb()
 			whole = box if first else whole.merge(box)
 			first = false
+		_join_paints(inst,String(p.model))
 		if t.origin.distance_to(d.mouth) > MOUTH_ALWAYS:  # (F1320: like the wall blocks; drawing only)
 			for g: GeometryInstance3D in inst.find_children("*", "GeometryInstance3D", true, false):
 				g.visibility_range_end = SEEN_TO
@@ -808,6 +808,38 @@ static func _own_mesh(m: MeshInstance3D) -> Mesh:
 static var _own_meshes := {}
 
 
+static func _floor_family(model: String) -> String:
+	if _brick_trap_floor(model): return "clay_brick"
+	if model in ["dungeon/floor_loose_flagstone.glb","dungeon/floor_crumbling_flagstone.glb","dungeon/floor_broken_flagstone.glb"]: return "cut_stone"
+	return ""
+
+
+## Render only. The original instance still provides the collision bounds.
+const RuinDetails = preload("res://src/art/ruin_details.gd")
+static func shell_look(model: String, mi: MeshInstance3D, variant := 0) -> Mesh:
+	var name := model.get_file().get_basename()
+	var family := name.get_slice("__",1).get_slice("_v",0)
+	var low := lies_low(model)
+	var tile := _floor_family(model)
+	if tile!="":
+		return CameraFade.room_copy(PieceNode._finish(_own_mesh(mi),"floor",tile),low)
+	if model.begins_with("build/") and family in ["plank_root","clay_brick","cut_stone"]:
+		var finished := PieceNode._finish(_own_mesh(mi), name.get_slice("__",0), family)
+		return CameraFade.room_copy(finished,low)
+	if _weathered(model):
+		return CameraFade.room_copy(PieceNode.RuinFinish.look(RuinDetails.dress(model,_own_mesh(mi),mi.position,variant)),low)
+	return CameraFade.see_mesh(mi.mesh,low,mi)
+
+
+static func _weathered(model: String) -> bool:
+	if model.begins_with("decor/"): return true
+	if model.begins_with("build/ruin_rubble"): return true
+	if not model.begins_with("dungeon/"): return false
+	for prefix in ["trap_","tripwire","lever","molten","coin_","orrin_rune","floor_orrin","recipe_","gear_"]:
+		if model.get_file().begins_with(prefix): return false
+	return true
+
+
 ## F1146: (loading helper thread) makes a model's see-through copies ahead, exactly as _build will ask for them
 ## (both remember them), so building the dungeons no longer waits on the graphics card for each one.
 static func warm_look(model: String, scene: PackedScene) -> void:
@@ -816,7 +848,7 @@ static func warm_look(model: String, scene: PackedScene) -> void:
 		return
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		if (mi as MeshInstance3D).mesh:
-			CameraFade.see_mesh(mi.mesh, lies_low(model), mi)
+			shell_look(model,mi)
 	inst.free()
 
 
@@ -2360,14 +2392,19 @@ static func add_chests(auth: GameAuthority, p_maker: CaveMaker) -> void:
 ## F1320 (Dec 12): a thing's (barrel, crate, trap, door) plain paints joined into one part (CameraFade.piece_look):
 ## each paint was its own draw call, and Orrin has 527 things. Skips a model with bones or with paints set on the
 ## model instead of the mesh (the joined mesh numbers its parts differently).
-static func _join_paints(inst: Node) -> void:
+static func _join_paints(inst: Node, model: String) -> void:
+	var tile := _floor_family(model)
+	var worn := _weathered(model) or tile!=""
 	for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh == null or mi.mesh.get_surface_count() < 2 or mi.skin != null or mi.material_override != null:
+		if mi.mesh == null or (not worn and mi.mesh.get_surface_count() < 2) or mi.skin != null or mi.material_override != null:
 			continue
 		var own := false
 		for s in mi.mesh.get_surface_count():
 			own = own or mi.get_surface_override_material(s) != null
 		if not own and not mi.skeleton.is_empty() and mi.get_node_or_null(mi.skeleton) is Skeleton3D:
 			own = true
-		if not own:
-			mi.mesh = CameraFade.piece_look(mi.mesh)
+		if not own and tile!="":
+			mi.mesh = PieceNode._finish(mi.mesh,"floor",tile)
+		elif not own:
+			mi.mesh = PieceNode.RuinFinish.look(RuinDetails.dress(model,mi.mesh,mi.position)) if worn else CameraFade.piece_look(mi.mesh)
+	if inst is Node3D: preload("res://src/art/hand_wear.gd").dress(inst)

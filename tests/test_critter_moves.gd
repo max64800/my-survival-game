@@ -19,7 +19,7 @@ func test_beetle_opens_and_snaps_its_jaws() -> void:
 	var leg: MeshInstance3D = (m.get_meta("legs") as Array)[0][0]
 	var leg_rest := leg.rotation
 	MonsterModel.animate(m, 0.0, 1.0, 1.0)
-	CritterMoves.pose(m, 1.0, 0.0, 0.0)
+	CritterMoves.pose(m, 0.84, 0.0, 0.0)  # peak spread, before the closing stroke
 	check(absf(jaw.rotation.y - rest) > 0.5, "the wind-up opens the mandibles wide (%.2f)" % (jaw.rotation.y - rest))
 	check(leg.rotation.distance_to(leg_rest) > 0.1, "and moves the legs")
 	MonsterModel.animate(m, 0.0, 1.0, 1.0)

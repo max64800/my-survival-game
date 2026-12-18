@@ -19,6 +19,17 @@ var tunic := TUNIC
 ## "quaternius" (an older CC0 test model from assets/art_candidates). Command line: -- art=shapes
 static var art := "dwarf"
 var dwarf_rig: DwarfRig
+const CombatPose=preload("res://src/player/dwarf_combat_pose.gd")
+var combat_pose:CombatPose
+var _worn_visuals:Array=[]
+var _loaded_visual:=true
+
+func _prepare_pose() -> void:
+	if combat_pose:combat_pose.configure(_held,"" if _shield=="?" else _shield,_worn_visuals)
+
+func _trail_socket() -> Node3D:
+	return combat_pose.tool(_hand) if combat_pose else _hand
+
 var player_motion := true  # Shared enemy rigs keep their own timing and carry poses.
 var face := ""  ## (F737) which head this dwarf wears (DwarfFace); "" = the rig's own default (a test's face=)
 const RIG_PATH := "res://assets/art_candidates/quaternius_adventurer.glb"
@@ -117,6 +128,8 @@ func _ready() -> void:
 ## Where the Hip Lantern's belt loop sits (world space): the belt at the left-hand side, a little behind.
 func hip_point() -> Vector3:
 	var b := global_basis.orthonormalized()
+	if combat_pose and combat_pose.action!="":
+		return combat_pose.belt_mount.global_position+combat_pose.body.global_basis*Vector3(-HIP_OUT,0.,HIP_BACK)
 	var side := -1.0 if to_local(left_hand.global_position).x < 0.0 else 1.0
 	return hip.global_position + b * Vector3(side * HIP_OUT, 0.0, HIP_BACK)
 
@@ -136,11 +149,15 @@ func swing(duration: float) -> void:
 		return
 	swinging = true
 	if dwarf_rig:
+		_prepare_pose()
+		if combat_pose:combat_pose.play(dwarf_rig.tool_look,duration,.55)
 		# An axe chops (roots); everything else digs with a big overhead mining swing.
 		dwarf_rig.play_upper("chop" if Items.kind(_held) == "axe" else "dig", duration)
+		if player_motion and Items.kind(_held) in ["axe","pickaxe"]:
+			dwarf_rig.style.begin(Items.kind(_held),false,0,duration)
 		get_tree().create_timer(duration * 0.55).timeout.connect(func(): swing_impact.emit())
 		get_tree().create_timer(duration * 0.3).timeout.connect(func() -> void:  # a dusty swoosh as it comes down
-			WeaponTrail.follow(_hand, duration * 0.27, Color(0.95, 0.88, 0.75, 0.35)))
+			WeaponTrail.follow(_trail_socket(), duration * 0.27, Color(0.95, 0.88, 0.75, 0.35)))
 		get_tree().create_timer(duration).timeout.connect(func(): swinging = false)
 		return
 	if rig:
@@ -164,29 +181,44 @@ func attack(duration: float, heavy: bool, combo_step: int = -1, move: String = "
 	if dwarf_rig:
 		# Each weapon its own move (DwarfRig.ATTACKS): spear thrust, mace smash, shield bash, sword slash/chop.
 		var weapon := move if move != "" else Combat.weapon_of(_held)
-		dwarf_rig.attack(duration, heavy, weapon, combo_step)  # (hit 1, hit 2 of the combo take turns)
+		dwarf_rig.attack(duration, heavy, weapon, combo_step)
+		var beat:float=dwarf_rig.style.hit(weapon,heavy,combo_step) if player_motion else .4  # (hit 1, hit 2 of the combo take turns)
+		if combat_pose and weapon!="crossbow":
+			_prepare_pose()
+			combat_pose.play(weapon,duration,beat,heavy,combo_step)
 		if hit_shapes:  # the hit box lights up in F9 for the strike itself (the window the new check will use)
 			var part := "fists" if weapon == "fists" else ("shield" if weapon == "shield" else "weapon")
 			if part == "weapon":  # measured again now the weapon sits in the hand (the first box, made the moment
 				_fit_weapon_box(dwarf_rig.tool_look)  # it was picked up, sat beside the spear: owner, Nov 22)
-			hit_shapes.flash(part, duration * 0.25, duration * 0.3)
+			hit_shapes.flash(part,duration*(beat-.12),duration*.25)
 			if weapon == "mace_2h" and heavy:
-				hit_shapes.flash("slam", duration * 0.38, duration * 0.12)
+				hit_shapes.flash("slam",duration*(beat-.02), duration * 0.12)
 		# A pale swoosh behind the blade (brighter for a heavy blow). Not for a spear's thrust or a shield's push.
-		if weapon in DwarfFist.TWO_HANDED:  # (great weapons, F389: the strike starts after the slow wind-up and its
+		if dwarf_rig.free_swing(weapon):
+			# Restrict the trail to the cutting edge. The final spear thrust
+			# uses sound only and does not draw a sweeping ribbon.
+			get_tree().create_timer(duration*beat-.095).timeout.connect(func() -> void:
+				if not is_instance_valid(_hand) or dwarf_rig.tool_look!=weapon:return
+				var big:=weapon in DwarfFist.TWO_HANDED
+				Sfx.play("swing_heavy" if big else "swing_light",_hand.global_position,whoosh_db-4.,.86 if big else 1.)
+				if dwarf_rig.style.point_attack or (weapon=="spear" and _trail_socket()!=_hand):return
+				var axis:=Vector3.FORWARD if weapon=="spear" else Vector3.UP
+				var tip:=WeaponTrail._tool_length(_trail_socket(),axis)
+				WeaponTrail.follow(_trail_socket(),.20 if big else .17,Color(1.,.91,.75,.42 if big else .30),tip*.67,tip,axis))
+		elif weapon in DwarfFist.TWO_HANDED:  # (great weapons, F389: the strike starts after the slow wind-up and its
 			# hold, DwarfGreatSwing: from 0.31 to the hit at 0.40 and a little past; only the head end of the long handle)
-			get_tree().create_timer(duration * 0.30).timeout.connect(func() -> void:
+			get_tree().create_timer(duration * (beat-.11)).timeout.connect(func() -> void:
 				Sfx.play("swing_heavy", _hand.global_position, (-4.0 if heavy else -7.0) + whoosh_db)  # F707: the big slow whoosh (owner's pick, Nov 26)
-				var tip := WeaponTrail._tool_length(_hand)
-				WeaponTrail.follow(_hand, duration * 0.16, Color(1.0, 0.95, 0.85, 0.75 if heavy else 0.55), tip * 0.55, tip))
-		elif weapon not in ["spear", "shield"] or (weapon == "spear" and combo_step == DwarfFight.SPEAR_SPIN_STEP):
+				var tip := WeaponTrail._tool_length(_trail_socket())
+				WeaponTrail.follow(_trail_socket(), duration * 0.16, Color(1.0, 0.95, 0.85, 0.75 if heavy else 0.55), tip * 0.55, tip))
+		elif weapon not in ["spear", "shield","crossbow"] or (_trail_socket()==_hand and weapon == "spear" and combo_step == DwarfFight.SPEAR_SPIN_STEP):
 			# (during the strike itself, not the wind-up: owner, Nov 18, "juicy swipes"; the spear only in its spin)
 			var spin := weapon == "spear"
 			if weapon != "fists":
-				get_tree().create_timer(duration * 0.12).timeout.connect(func() -> void:  # F707: a quick swish (owner's pick, Nov 26)
+				get_tree().create_timer(duration * (beat-.15)).timeout.connect(func() -> void:  # F707: a quick swish (owner's pick, Nov 26)
 					Sfx.play("swing_light", _hand.global_position, (-6.0 if heavy else -9.0) + whoosh_db, randf_range(0.92, 1.08)))
-			get_tree().create_timer(duration * 0.12).timeout.connect(func() -> void:
-				WeaponTrail.follow(_hand, duration * 0.4, Color(1.0, 0.95, 0.85, 0.7 if (heavy or spin) else 0.5), -1.0, -1.0,
+			get_tree().create_timer(duration * (beat-.15)).timeout.connect(func() -> void:
+				WeaponTrail.follow(_trail_socket(), duration * 0.4, Color(1.0, 0.95, 0.85, 0.7 if (heavy or spin) else 0.5), -1.0, -1.0,
 					Vector3.FORWARD if spin else Vector3.UP))  # (the spear points along its holder's -Z)
 		get_tree().create_timer(duration).timeout.connect(func(): swinging = false)
 		return
@@ -202,12 +234,27 @@ func attack(duration: float, heavy: bool, combo_step: int = -1, move: String = "
 
 
 ## Shows the right thing in the hand: pickaxe, sword, mace… (models in src/art/tool_models.gd)
+var _bow_material:ShaderMaterial
+var _last_bow_state:=Vector2(0,1)
+
+func bow_pose(loaded:bool,left:float,total:float) -> void:
+	_loaded_visual=loaded
+	if not _bow_material:return
+	var t:=1.-left/maxf(.01,total) if left>=0. else 0.
+	var state:=Vector2(0,1) if loaded else Vector2(1.-smoothstep(.21,.53,t),smoothstep(.64,.84,t))
+	if state!=_last_bow_state:
+		_bow_material.set_shader_parameter("bow_state",state)
+		_last_bow_state=state
+
 func set_held(item: String) -> void:
 	if item == _held:
 		return
+	if combat_pose:combat_pose.stop()
 	_held = item
+	_bow_material=null
 	if dwarf_rig:
 		dwarf_rig.carrying = item != ""
+		dwarf_rig.style.stop()
 		dwarf_rig.tool_look = ""
 	for c in _hand.get_children():
 		c.queue_free()
@@ -219,7 +266,13 @@ func set_held(item: String) -> void:
 		dwarf_rig.carrying = false
 		return  # the shield goes on the left arm (set_shield), never in the right fist (owner, Nov 17)
 	var look := Combat.weapon_of(item) if kind in ["weapon", "shield", "axe"] else kind
-	_hand.add_child(ToolModels.build(look, col, VISUAL_LAYER, item))
+	var tool:=ToolModels.build(look,col,VISUAL_LAYER,item)
+	_hand.add_child(tool)
+	if look=="crossbow" and preload("res://src/art/tier_gear.gd").includes(item):
+		var bow:=tool.find_children("*","MeshInstance3D",true,false)[0] as MeshInstance3D
+		_bow_material=bow.get_active_material(0).duplicate()
+		_last_bow_state=Vector2(0,1)
+		bow.material_override=_bow_material
 	if dwarf_rig:
 		dwarf_rig.tool_look = look
 		dwarf_rig.snap_grip()
@@ -293,6 +346,7 @@ func _rig_play(name: String, duration: float = 0.0) -> void:
 ## jump_duration: how long this jump should hang in the air (F807, so a long running jump gets a longer jump clip).
 func set_motion(speed: float, on_floor: bool, rolling: bool, roll_duration: float = Combat.DODGE_TIME, jump_duration: float = 0.0) -> void:
 	if dwarf_rig:
+		if rolling and combat_pose:combat_pose.stop()
 		dwarf_rig.set_motion(speed, on_floor, rolling, roll_duration, jump_duration)
 		return
 	if rig == null or (swinging and not rolling):
@@ -313,12 +367,14 @@ func set_motion(speed: float, on_floor: bool, rolling: bool, roll_duration: floa
 ## On a rope ladder (DwarfRig plays the climbing loop).
 func set_climbing(on: bool, delta: float) -> void:
 	if dwarf_rig:
+		if on and combat_pose:combat_pose.stop()
 		dwarf_rig.set_climbing(on, delta)
 
 
 ## Seated on a chair, stool or bench (DwarfRig plays the sitting loop).
 func set_sitting(on: bool, delta: float) -> void:
 	if dwarf_rig:
+		if on and combat_pose:combat_pose.stop()
 		dwarf_rig.set_sitting(on, delta)
 
 
@@ -331,6 +387,7 @@ func set_tired(on: bool) -> void:
 ## Crouched (F735, DwarfRig plays the crouch loops).
 func set_crouching(on: bool, delta: float) -> void:
 	if dwarf_rig:
+		if on and combat_pose:combat_pose.stop()
 		dwarf_rig.set_crouching(on, delta)
 
 
@@ -338,6 +395,9 @@ func set_crouching(on: bool, delta: float) -> void:
 func set_wear(ids: Array) -> void:
 	if dwarf_rig:
 		dwarf_rig.set_wear(ids)
+		if combat_pose:
+			if _worn_visuals!=ids:_worn_visuals=ids.duplicate()
+			_prepare_pose()
 
 
 ## The shield on the left arm ("" = none): DwarfFight.shield_item. The rigged dwarf only (the weapon stays in the right hand).
@@ -345,11 +405,20 @@ var _shield := "?"
 func set_shield(item: String) -> void:
 	if item == _shield or dwarf_rig == null:
 		return
+	if combat_pose:combat_pose.stop()
 	_shield = item
 	for c in dwarf_rig.shield_grip.get_children():
 		c.queue_free()
 	if item != "":
-		dwarf_rig.shield_grip.add_child(ToolModels.build("shield", Items.color(item), VISUAL_LAYER, item))
+		var board := ToolModels.build("shield", Items.color(item), VISUAL_LAYER, item)
+		if DwarfRig.iron_trial and dwarf_rig.player_motion and preload("res://src/art/tier_gear.gd").includes(item):
+			board.set_meta("arm_strap",true)
+			var back:=load("res://assets/models/equipment/braced_"+item.get_slice("_",1)+".res") as ArrayMesh
+			var plate:=board.get_child(0).get_child(0) as MeshInstance3D
+			plate.material_override=plate.get_active_material(0)
+			plate.mesh=back
+			(board.get_child(0) as Node3D).scale *= 1.34
+		dwarf_rig.shield_grip.add_child(board)
 	if hit_shapes:
 		hit_shapes.remove("shield")
 		if item != "":
@@ -359,6 +428,11 @@ func set_shield(item: String) -> void:
 ## Held poses for the rigged dwarf: block (sword up), shield up (left arm), crossbow aim.
 func set_pose(blocking: bool, aiming: bool, shield: bool) -> void:
 	if dwarf_rig:
+		if combat_pose:
+			if blocking or (not aiming and combat_pose.action=="aim"):combat_pose.stop()
+			elif aiming and combat_pose.action=="" and dwarf_rig.tool_look=="crossbow" and _loaded_visual:
+				_prepare_pose()
+				combat_pose.play("crossbow",INF,.5,false,0,"aim")
 		dwarf_rig.set_hold("aim" if aiming else (("shield" if shield else "block") if blocking else ""))
 
 
@@ -378,6 +452,11 @@ func react(what: String, duration := -1.0) -> void:
 	reacted.emit(what, duration)
 	if dwarf_rig == null:
 		return
+	if combat_pose:
+		combat_pose.stop()
+		if what in ["shoot","reload"]:
+			_prepare_pose()
+			combat_pose.play("crossbow",.4 if what=="shoot" else (duration if duration>0. else 1.),.5,false,0,what)
 	match what:
 		"hit":
 			dwarf_rig.play_full("hit", 0.45)
@@ -435,6 +514,7 @@ var lift_need := 0.0  ## (for the tests) the lift the last frame asked for
 
 
 func _process(delta: float) -> void:
+	if combat_pose:combat_pose.advance(delta * dwarf_rig.swing_rate)
 	if dwarf_rig == null or (_down_left <= 0.0 and dwarf_rig.position.y == 0.0):
 		return
 	_down_left -= delta
@@ -470,6 +550,7 @@ func _build_dwarf_rig() -> void:
 		dwarf_rig.skeleton.skeleton_updated.connect(_keep_final_pose_above_floor)
 	if player_motion and is_instance_valid(dwarf_rig._body_head):
 		dwarf_rig.outfit = preload("res://src/player/dwarf_outfit.gd").new(dwarf_rig)
+		if not DwarfRig.iron_trial:combat_pose=CombatPose.new(dwarf_rig)
 	_hand = dwarf_rig.grip  # (the rig turns it in the fist per tool and animation: DwarfRig.GRIPS)
 	left_hand = dwarf_rig.left_hand
 	hip = dwarf_rig.hip

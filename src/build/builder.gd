@@ -394,6 +394,8 @@ func _ev_add_piece(uid: int, piece: String, family: String, pos: Vector3, rot: i
 	n.uid = uid
 	n.piece = piece
 	n.family = family
+	if family == "cut_stone" and auth and auth.world and (piece.contains("wall") or piece.contains("doorway")):
+		n.hewn = World.opening_weight(World.opening_cavern(auth.world.maker), pos) > 0.5
 	n.look = Pieces.look_at(piece, pos)  # F1229: broken walls differ along a wall (from the spot: same for everyone)
 	pieces_root.add_child(n)
 	n.global_position = pos

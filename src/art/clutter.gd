@@ -519,7 +519,7 @@ static func _model_mesh(path: String, glow := Color(0, 0, 0, 0)) -> Mesh:
 						sm.emission_texture = sm.albedo_texture
 						sm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 						sm.emission_energy_multiplier = 0.9
-				mesh.surface_set_material(mesh.get_surface_count() - 1, m)
+				mesh.surface_set_material(mesh.get_surface_count() - 1, preload("res://src/art/hand_wear.gd").paint(m))
 		inst.free()
 	_models[key] = mesh
 	return mesh

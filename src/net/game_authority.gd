@@ -3592,6 +3592,7 @@ func _ev_place_station(station_id: int, kind: String, pos: Vector3, yaw: float) 
 	var st: Station = STATION_SCRIPT.new()
 	st.station_id = station_id
 	st.kind = kind
+	st.tower_ember = kind == "crystal_torch" and world != null and world.tower_socket(pos, yaw)
 	stations_root.add_child(st)
 	st.global_position = pos
 	st.rotation.y = yaw

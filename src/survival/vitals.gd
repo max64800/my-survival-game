@@ -179,7 +179,11 @@ func tick(delta: float, resting: bool = false) -> void:
 
 ## Spends stamina for one action (a swing, a jump). False = too tired, don't do it.
 ## In the dark it costs 50% more (it still happens if you have the normal cost).
+var practice_stamina := false
+
 func use_stamina(amount: float) -> bool:
+	if practice_stamina:
+		return true
 	if stamina < amount:
 		return false
 	spend_stamina(amount * (Darkness.STAMINA_MULT if in_dark else 1.0))
@@ -188,6 +192,8 @@ func use_stamina(amount: float) -> bool:
 
 ## Takes stamina away (a swing, a block, a parry). Hitting empty makes you Exhausted (F1103).
 func spend_stamina(amount: float) -> void:
+	if practice_stamina:
+		return
 	if amount <= 0.0:
 		return
 	stamina = maxf(0.0, stamina - amount)

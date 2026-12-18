@@ -353,6 +353,7 @@ func _crystals(scene: PackedScene, at: Vector3, id: int) -> void:
 	var parts := [[0.55, Vector3(0, 0, 0)], [0.38, Vector3(0.45, 0, 0.1)], [0.3, Vector3(-0.35, 0, 0.5)]]
 	for k in parts.size():
 		var m := scene.instantiate() as Node3D
+		preload("res://src/art/hand_wear.gd").dress(m)
 		var s: float = parts[k][0]
 		var lean: Vector3 = parts[k][1]
 		m.scale = Vector3.ONE * s

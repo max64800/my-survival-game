@@ -547,7 +547,17 @@ func _physics_process(delta: float) -> void:
 		velocity.z += _shove.z
 	floor_max_angle = deg_to_rad(STAIRS_FLOOR_ANGLE if _on_stairs else 52.0)
 	var walk_v := Vector2(velocity.x, velocity.z)  # (F1155: kept to give back after stepping up a stair)
+	var drive := Vector3.ZERO
+	if DwarfRig.iron_trial and fight and held_left<=0. and on_floor and not ladder:
+		drive=fight.attack_velocity
+	var before_step:=global_position
+	velocity+=drive
 	move_and_slide()
+	var stride_speed:=0.
+	if not drive.is_zero_approx():
+		stride_speed=Vector2(global_position.x-before_step.x,global_position.z-before_step.z).length()/maxf(delta,.0001)
+		velocity.x=walk_v.x
+		velocity.z=walk_v.y
 	_on_stairs = on_steep_stairs(self)
 	_slide_off_small_things(delta)
 	_stepped_down = on_floor and not is_on_floor() and velocity.y <= 0.01 and not ladder and _try_step_down()
@@ -591,7 +601,7 @@ func _physics_process(delta: float) -> void:
 	_footsteps(delta, Vector2(velocity.x, velocity.z).length())
 	model.set_crouching(crouching, delta)
 	_update_tired()
-	model.set_motion(Vector2(velocity.x, velocity.z).length(), _grounded(), fight != null and fight.dodging(), fight.dodge_expected_duration() if fight else Combat.DODGE_TIME, _jump_air_expected)
+	model.set_motion(maxf(minf(stride_speed,2.65),Vector2(velocity.x, velocity.z).length()), _grounded(), fight != null and fight.dodging(), fight.dodge_expected_duration() if fight else Combat.DODGE_TIME, _jump_air_expected)
 	if playing and Input.is_action_pressed("dig") and not model.swinging and not _holding_hammer() and not fight.weapon_mode() and not fight.is_blocking() and _can_swing():  # (no digging behind a raised guard, F836)
 		var ps_here: GameAuthority.PlayerState = GameAuthority.instance.get_player(peer_id) if GameAuthority.instance else null
 		model.swing(SWING_TIME * (ps_here.progress.dig_swing_mult(Items.kind(ps_here.selected_item()) == "axe") if ps_here else 1.0))  # Mining / Woodcutting ★25
@@ -612,6 +622,7 @@ func _process(delta: float) -> void:
 		model.position.y = _step_dy
 	if is_local and fight:
 		model.set_held(fight.item())
+		if fight.is_crossbow():model.bow_pose(fight.loaded,fight.reload_left,fight.reload_total)
 		var shield := fight.shield_item()
 		model.set_shield(shield)  # (on the left arm, the weapon in the right hand)
 		model.set_pose(fight.is_blocking(), fight.aiming(), shield != "")

@@ -140,6 +140,24 @@ static func see_mesh(mesh: Mesh, keep_low := false, instance: MeshInstance3D = n
 	return out
 
 
+## Dungeon batches share their own fade values. Keep the joined paint and its
+## detail shader, but never change a player-built piece when the room fades.
+static var _finished_rooms := {}
+static func room_copy(mesh: Mesh, low: bool) -> Mesh:
+	var key := [mesh,low]
+	if _finished_rooms.has(key): return _finished_rooms[key]
+	var out := mesh.duplicate() as Mesh
+	for i in out.get_surface_count():
+		var m := _own_copy(out.surface_get_material(i))
+		if not m: continue
+		if "keep_low" in m.shader.code: m.set_shader_parameter("keep_low",low)
+		m.set_shader_parameter("see_amount",0.)
+		_world_paints.append(weakref(m))
+		out.surface_set_material(i,m)
+	_finished_rooms[key]=out
+	return out
+
+
 ## F1320 (Dec 12): a built piece's look with its plain paints joined into one part (MergedLook): a brick wall drew
 ## 14-24 times, once per picture sheet, so a ruin of 300 pieces made thousands of draw calls. Its paints are the shared
 ## see-through stand-ins at 0 (they look the same as the model's own); a piece in the way gets its own copy of the
@@ -304,6 +322,7 @@ static func _see_version(m: Material) -> Material:
 	var see := ShaderMaterial.new()
 	see.shader = _see_shader if s.cull_mode == BaseMaterial3D.CULL_DISABLED else _see_shader_one
 	see.set_shader_parameter("albedo", s.albedo_color)
+	see.set_shader_parameter("wear_kind", 0 if s.emission_enabled else preload("res://src/art/hand_wear.gd").medium(s.resource_name))
 	see.set_shader_parameter("has_tex", s.albedo_texture != null)
 	see.set_shader_parameter("albedo_tex", s.albedo_texture)
 	see.set_shader_parameter("use_color", s.vertex_color_use_as_albedo)

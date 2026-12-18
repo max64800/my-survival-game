@@ -60,6 +60,7 @@ var _task := -1  ## the background placing job (-1 = none)
 var _planned: Array[Dictionary] = []
 ## Plans worked out while the loading screen shows (main._with_loading): "seed:layout" -> plan(). Used once.
 static var prefetched := {}
+var _opening: Dictionary
 var _pending := []  ## rock changes that came in while placing: [center, radius]
 var _index := {}  ## plant id -> [cell, kind, i] (ids are the plan's order: the same on every computer)
 var _pending_breaks: Array[int] = []  ## plants broken (save, host) before the placing was done
@@ -70,6 +71,7 @@ static var _mats := {}  ## kind/surface -> Material
 ## background = place everything on a helper thread while the cave loads (~2 s of searching the rock); the plants
 ## appear when it's done (main waits for it before you can play).
 func build(maker: CaveMaker, spots: Array[Dictionary], world: World = null, background := false) -> void:
+	_opening = World.opening_cavern(maker)
 	if world:
 		world.changed.connect(_on_rock_changed)
 		world.ground_taken.connect(_on_rock_changed)  # a chest or a ruin's treasure put down: make room (owner, Nov 19)
@@ -671,11 +673,17 @@ func _make_set(kind: String, picks: Array) -> Dictionary:
 	var xforms := []
 	var ids := PackedInt32Array()
 	for i in picks.size():
-		mm.set_instance_transform(i, picks[i].xform)
+		var xf: Transform3D = picks[i].xform
+		var custom: Color = picks[i].custom
+		# Keep the original harvest IDs, anchor and bending. Only fan out the fronds.
+		if kind == "fern":
+			custom.b = World.opening_weight(_opening, xf.origin)
+			xf.basis = xf.basis.scaled(Vector3.ONE * (1.0 + 0.65 * custom.b))
+		mm.set_instance_transform(i, xf)
 		mm.set_instance_color(i, picks[i].color)
-		mm.set_instance_custom_data(i, picks[i].custom)
-		where.append(picks[i].xform.origin)
-		xforms.append(picks[i].xform)
+		mm.set_instance_custom_data(i, custom)
+		where.append(xf.origin)
+		xforms.append(xf)
 		ids.append(picks[i].get("id", -1))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
@@ -802,6 +810,7 @@ static func _material(kind: String, m: StandardMaterial3D) -> Material:
 		var t := m.duplicate() as StandardMaterial3D
 		t.vertex_color_use_as_albedo = true
 		out = t
+	if k.look != "bend": out=preload("res://src/art/hand_wear.gd").paint(out)
 	_mats[key] = out
 	return out
 

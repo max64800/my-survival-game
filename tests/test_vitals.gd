@@ -279,3 +279,16 @@ func test_exhausted_walks_slower() -> void:
 	v.use_stamina(100.0)
 	check(v.exhausted and v.exhausted_speed_mult() < 1.0 and v.exhausted_speed_mult() >= 0.8, "exhausted: a bit slower")
 	check(Vitals.EXHAUST_WEAK < 1.0 and Vitals.EXHAUST_WEAK >= 0.8, "and hits a bit weaker")
+
+
+func test_practice_stamina_is_local_to_the_trainee() -> void:
+	var trainee := Vitals.new()
+	var other := Vitals.new()
+	trainee.practice_stamina = true
+	var initial := trainee.stamina
+	check(trainee.use_stamina(initial + 1.), "even oversized swings work in the trial")
+	trainee.spend_stamina(50.)
+	trainee.drain_stamina(100., 30.)
+	check(trainee.stamina == initial and not trainee.exhausted, "continuous sprint and guard cost nothing")
+	other.spend_stamina(10.)
+	check(other.stamina == initial - 10., "regular stamina is unchanged")

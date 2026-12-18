@@ -328,7 +328,9 @@ func _cave_mesh(model: String) -> ArrayMesh:
 				var st := SurfaceTool.new()
 				st.append_from(mi.mesh, i, xf)
 				st.commit(mesh)
-				mesh.surface_set_material(mesh.get_surface_count() - 1, mi.mesh.surface_get_material(i))
+				var material:Material=mi.mesh.surface_get_material(i)
+				if model!="glowcap": material=preload("res://src/art/hand_wear.gd").paint(material)
+				mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 		inst.free()
 	_cave_meshes[model] = mesh
 	return mesh

@@ -218,6 +218,7 @@ func _make(i: int) -> void:
 	body.global_basis = tilt * Basis(Vector3.UP, r.spin)
 	if scene:
 		var m := scene.instantiate() as Node3D
+		preload("res://src/art/hand_wear.gd").dress(m)
 		m.scale = Vector3.ONE * r.scale
 		body.add_child(m)
 		var meshes := m.find_children("*", "MeshInstance3D", true, false)

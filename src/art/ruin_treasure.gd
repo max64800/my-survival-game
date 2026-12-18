@@ -81,6 +81,7 @@ static func dress(root: Node3D, p: Dictionary, on_floor: Callable) -> void:
 		if scene == null:
 			continue
 		var m := scene.instantiate() as Node3D
+		preload("res://src/art/hand_wear.gd").dress(m)
 		root.add_child(m)
 		m.position = _settle(on_floor.get_object().maker, p, on_floor.call(p, t.at))  # (offsets from the place's middle)
 		m.rotation.y = t.spin

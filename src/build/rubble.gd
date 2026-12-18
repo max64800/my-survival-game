@@ -28,7 +28,7 @@ func setup(p_id: int, p_piece: String, p_family: String, start: Transform3D, end
 	cs.position = Vector3.UP * s.y * 0.5
 	add_child(cs)
 	var mi := MeshInstance3D.new()
-	var made := PieceNode.forged_mesh(piece, family)
+	var made := fallen_look(piece, family)
 	mi.mesh = made if made else PieceMesh.visual(piece, family)
 	mi.material_override = null if made else PieceNode._mat(family)
 	PieceNode.hide_when_far(mi)  # (F748: like the pieces)
@@ -55,3 +55,60 @@ static func landing(piece_id: String, standing: Transform3D, floor_y: float, til
 	var origin := standing.origin
 	origin.y = floor_y + lift
 	return Transform3D(basis, origin)
+
+# These two intentionally scattered assets fail the standing-building validator.
+# Use them only on the rubble body, whose solid box was already set above.
+static var _fallen := {}
+static func fallen_look(id: String, mat: String) -> Mesh:
+	if not PieceNode.use_models: return null
+	if not ((id=="barrel_smashed" and mat=="plank_root") or (id=="door_broken" and mat=="cut_stone")):
+		var made := PieceNode.forged_mesh(id,mat)
+		if made and mat in ["cut_stone","clay_brick","plank_root"]:
+			return PieceNode._finish(made,id,mat)
+		return made
+	if _fallen.has(id): return _fallen[id]
+	var scene := Look.forged("build",PieceNode.model_key(id,mat))
+	if not scene: return null
+	var nodes := scene.find_children("*","MeshInstance3D",true,false)
+	var raw: Mesh = nodes[0].mesh if nodes.size()==1 else null
+	scene.free()
+	if not raw: return null
+	if id=="barrel_smashed": raw=_gather_staves(raw)
+	if not Pieces.box(id,Vector3.ZERO,0).grow(.002).encloses(raw.get_aabb()): return null
+	_fallen[id]=PieceNode.RuinFinish.look(raw)
+	return _fallen[id]
+
+
+# Preserve the shape of each splinter. Move only outlying fragments into the
+# original footprint. Weld by position to keep hard-normal and UV seams together.
+static func _gather_staves(raw: Mesh) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for surface in raw.get_surface_count():
+		var arrays := raw.surface_get_arrays(surface)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var parent := {}
+		var keys: Array[Vector3i] = []
+		for v in vertices:
+			var key := Vector3i((v*1000.).round())
+			keys.append(key)
+			parent[key]=key
+		for i in range(0,indices.size(),3):
+			var first := PieceMesh._root(parent,keys[indices[i]])
+			for j in [1,2]:
+				parent[PieceMesh._root(parent,keys[indices[i+j]])]=first
+		var boxes := {}
+		for i in vertices.size():
+			keys[i]=PieceMesh._root(parent,keys[i])
+			vertices[i]=vertices[i]*.93+Vector3(.11,.003,0)
+			var box: AABB=boxes.get(keys[i],AABB(vertices[i],Vector3.ZERO))
+			boxes[keys[i]]=box.expand(vertices[i])
+		for i in vertices.size():
+			var box: AABB=boxes[keys[i]]
+			var limit := Vector3(.495,.8,.495)-box.size*.5
+			var center := box.get_center()
+			vertices[i]+=center.clamp(-limit,limit)-center
+		arrays[Mesh.ARRAY_VERTEX]=vertices
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		out.surface_set_material(surface,raw.surface_get_material(surface))
+	return out

@@ -43,6 +43,7 @@ float vnoise(vec3 x) {
 				   mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
+#include "res://src/art/hand_wear.gdshaderinc"
 void vertex() {
 	if (wobble > 0.0) {
 		// Same position -> same push, so the faces of a box never crack apart.
@@ -83,4 +84,5 @@ void fragment() {
 	NORMAL = normalize(mat3(VIEW_MATRIX) * (MODEL_NORMAL_MATRIX * bent));
 	RIM = rim;
 	RIM_TINT = 0.5;
+	hand_wear(v_pos,v_n,VERTEX,layer==0.?4:(layer==1. || layer==6.?1:(layer==5.?2:(layer==3.?6:(layer==4.?5:(layer==2.?8:0))))),emission_energy>0.?0.:.91,ALBEDO,ROUGHNESS,NORMAL);
 }

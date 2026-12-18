@@ -55,6 +55,7 @@ func setup(p_world: World, p_glow: GlowField) -> void:
 func _model(id: String, parent: Node = null) -> Node3D:
 	var scene := load("res://assets/models/critters/%s.glb" % id) as PackedScene
 	var n: Node3D = scene.instantiate() if scene else Node3D.new()
+	preload("res://src/art/hand_wear.gd").dress(n)
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(parent if parent else self).add_child(n)

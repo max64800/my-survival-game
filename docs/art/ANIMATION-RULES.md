@@ -99,3 +99,45 @@ KayKit moves (owner OK'd); next job: sword and mace from the same pack.
   Dictionary is a copy (appending to it does nothing). Check-compile `dwarf_fist.gd` before every run: a parse error
   there breaks the game for every chat.
 - One shape per bone is far too fat for his body (the head bone carries the beard): use many small balls.
+
+## Hands and weapons in the isolated study
+
+1. Use one final grip transform for the visible digits and a fixed socket for a firmly held weapon. Check the full hand-relative transform against the first frame. A test of the shaft axis or grip position alone misses rotation inside the fist. Use local +Y toward the striking end. A sliding hand can change its axial position. Keep it on the same shaft and maintain finger order.
+2. Solve the shoulder, elbow and wrist first. Use an elbow direction that stays away from the reach axis, including the unloaded hand. Clamp unreachable targets before attaching geometry. Finish both hands after every override. In this study hand_r is the proximal guide and grip_r drives the sculpt and sword. Never rotate the sword alone at the end of apply().
+3. Separate bending at the elbow from twisting the bracer. The hinge follows half the upper-to-forearm bend. The radius carries part of the distal roll. A weighted blend between strongly opposed frames can collapse the sleeve. Inspect the bare tattoo, sleeve opening and metal cuff.
+4. Verify visible continuity. Transform the actual skinned vertices using each skin bind and bone pose. Check that the distal arm and palm both enter the wrist mesh. Sample both hands, outfit switches, loading, impact, recovery, reload, pause and the loop seam. An endpoint test alone cannot catch a short mesh or an invisible hand.
+5. Check each weapon's purpose. Measure the mace head moving down at each contact. Check the spear under the wrist and elbow. Use separate trigger and support orientations on a crossbow. Inspect the draw hand at release, the catch and the rail. Review the free arm on tools in profile.
+6. Run tests/test_sword_study.gd and render tools/capture_study_hands.gd in the isolated viewer. Compare both sides at normal speed and paused. Keep motion unapproved until owner review. The overlap test samples representative frames. It does not exclude clipping elsewhere.
+
+Rebuild the meshes in a scratch Godot study project. Run Blender in background with tools/asset_forge/builds/study_grip.py and pass the scratch project root after --. Run tools/bake_study_hands.gd there and copy only the five study_*.res assets from assets/models/equipment. Raw intermediate files stay outside the repository.
+
+References for the design
+
+- [Godot skeleton pose spaces](https://docs.godotengine.org/en/4.6/classes/class_skeleton3d.html) and [bone following](https://docs.godotengine.org/en/stable/classes/class_boneattachment3d.html)
+- [Godot elbow pole direction](https://docs.godotengine.org/en/stable/classes/class_twoboneik3d.html)
+- [Epic skeletal mesh sockets](https://dev.epicgames.com/documentation/unreal-engine/skeletal-mesh-sockets-in-unreal-engine) and [hand IK retargeting](https://dev.epicgames.com/documentation/en-us/unreal-engine/animation-blueprint-hand-ik-retargeting-in-unreal-engine)
+- [Kavan et al., Geometric Skinning with Approximate Dual Quaternion Blending](https://users.cs.utah.edu/~ladislav/kavan08geometric/kavan08geometric.pdf), figure 4. The study uses corrective bones.
+
+### Visible handedness and spear clearance
+
+Check thumb mesh chirality separately from the axis pointing to the weapon head. The thumb cap above local Y 54 mm sits toward +Z for the right mesh and -Z for the left. Sample those directions in actor space during overhead sword, mace, spear, pick and wood axe cycles. Allow the sword hand to rotate with the edge through diagonal cuts. Adjust elbow direction and palm roll together. Test the loose hand too.
+
+For underarm thrusts sample the actual shaft at elbow depth, including recovery. Require a rear segment under the elbow with less than 68 mm lateral error and more than 80 mm vertical clearance. The seat is 900 mm up this study spear. Check the fitted shield loop after scale. Run test_study_thumb_side_and_spear_seat alongside seam and wrist checks.
+
+### Combat study update, 18 December — elbow-length seat and turning attacks
+
+This replaces the 900 mm spear seat above. Place the butt one forearm plus palm length behind grip center (190 + 89 mm). Compare longitudinal reach when the forearm is level. Keep the shaft below the elbow throughout the three thrusts. Test the visible weapon vertices against the scaled shield bounds through recovery as well as contact.
+
+For the hammer and great axe combo, shift weight to the pivot foot, lift the free boot and rotate the assembly about the planted ankle. Land before contact. Verify foot position in world space, reset on equip and keep the separate heavy strike grounded. A study turn does not change gameplay hit volumes.
+
+### Strike paths and side view, 18 December
+
+Use the annotated green spear silhouette. At guard the upper arm hangs down and the forearm runs forward almost level. The previous minimum elbow height of 75 mm forced a steep bend. Check the elbow against the butt at shaft depth, with 30–65 mm vertical separation and under 5 mm lateral error. Keep the measured 279 mm seat.
+
+Test every mace load behind the chest and head travel beyond impact. Evaluate spinning finishers in world space including the foot pivot. The shaft stays level and the working face leads the head through the active sweep. Review the side and rear sheets using tools/capture_study_sweeps.gd.
+
+### Rear clearance and shovel grip, 18 December
+
+The spear butt now continues 155 mm past the elbow, half the center wrap. Preserve the hanging guard. The shovel has the right hand on the leather end and left hand forward on wood. Swap the elbow and palm roles together. The axe links a low cut into a rising back-edge return before gathering for the level spin.
+
+December 18 gameplay pass. One gameplay hit maps to one contact in the pose library. Retiming is split at the live hit frame. Keep the hammer turn on light hit two, the great axe turn on light hit three and every spear hit forward. Attack angle and target count are separate. Use tests/test_live_pose.gd for interruption, equipment and timing, and tools/capture_live_pose.gd for the armored model. Recheck world reach with enemies before changing the measured reach table.

@@ -73,13 +73,22 @@ static var _forged := {}
 
 
 static func forged(folder: String, id: String) -> Node3D:
+	const Gear=preload("res://src/art/tier_gear.gd")
+	if folder=="items" and Gear.includes(id):
+		return Gear.make(id)
 	var path := "res://assets/models/%s/%s.glb" % [folder, id]
 	if _loading.has(path):
 		_collect(path)
 	if not _forged.has(path):
 		_forged[path] = load(path) if ResourceLoader.exists(path) else null
 	var scene: PackedScene = _forged[path]
-	return scene.instantiate() as Node3D if scene else null
+	if not scene: return null
+	var instance:=scene.instantiate() as Node3D
+	if folder=="stations":
+		preload("res://src/art/workshop.gd").dress(instance,id)
+	elif folder in ["items","critters","treasure","abilities","cave","monsters","creatures"] and not id.begins_with("cave_bat") and not id.begins_with("rock_snail") and not id.begins_with("rock_beetle") and not "frost" in id:
+		preload("res://src/art/hand_wear.gd").dress(instance)
+	return instance
 
 
 ## F266/F417 (Nov 20): every creature look is a 4-5 MB file. Read from the drive the first time it showed up, it froze

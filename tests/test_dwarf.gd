@@ -521,7 +521,7 @@ func test_crossbow_reload_needs_standing_still() -> void:
 	var was_robot := Controls.robot
 	Controls.robot = true
 	Controls.set_captured(true)  # playing (the reload only runs while you play, not in a menu)
-	check_eq(Combat.RELOAD[1], 3.0, "a copper crossbow takes 3 s to reload (owner, Nov 20)")
+	check_eq(Combat.RELOAD[1], 1.95, "the new copper reload takes 1.95 seconds")
 	dwarf.fight.loaded = false
 	dwarf.fight.start_reload()
 	check(dwarf.fight.reload_left > 0.0, "reloading started")

@@ -366,4 +366,4 @@ static func _model(path: String) -> Node3D:
 	if not ResourceLoader.exists(path):
 		return null
 	var ps := load(path) as PackedScene
-	return ps.instantiate() as Node3D if ps else null
+	return preload("res://src/art/hand_wear.gd").dress(ps.instantiate() as Node3D) if ps else null

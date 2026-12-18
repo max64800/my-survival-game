@@ -98,6 +98,9 @@ func _run() -> void:
 	if amb:
 		amb.set_dev_bright(true)  # no cave dark or fog up here
 	_build_menu()
+	if "irontrial" in OS.get_cmdline_user_args():
+		_start_trial(ps)
+		return
 	reset_all()
 	_main.hud.show_toast("Monster Arena: F10 = menu · F11 = reset everyone.", 6.0)
 	print("MONSTER_ARENA ready: %d creatures" % _uids.size())
@@ -484,6 +487,11 @@ func _build_floor() -> void:
 	mat.albedo_color = Color(0.45, 0.45, 0.47)
 	mat.roughness = 1.0
 	mesh.material_override = mat
+	if "irontrial" in OS.get_cmdline_user_args():
+		var stone:=ShaderMaterial.new()
+		stone.shader=preload("res://src/debug/trial_floor.gdshader")
+		stone.set_shader_parameter("rock",preload("res://assets/textures/kit/greystone_b.png"))
+		mesh.material_override=stone
 	body.add_child(mesh)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-60.0, 20.0, 0.0)
@@ -608,13 +616,16 @@ In the menu you can also:
   · Teleport back to the start"
 	hv.add_child(tips)
 	layer.add_child(help)
+	help.visible=not ("irontrial" in OS.get_cmdline_user_args())
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _panel == null:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
-		if _solo != "":
+		if _trial:
+			_trial_reset()
+		elif _solo != "":
 			summon(_solo)
 			_main.hud.show_toast("%s is back: fight!" % Monsters.LIST[_solo].name, 2.0)
 		else:
@@ -705,6 +716,10 @@ func _spawn(kind: String, fights := false) -> void:
 	if m == null:
 		return
 	m.dummy = not (_fight_back or fights)
+	if _trial and m.dummy:
+		m.tough=m.tough.duplicate()
+		m.tough.hp=maxf(1.,900./m.max_hp())*float(m.tough.get("hp",1.))
+		m.hp=m.max_hp()
 	m.state = Monster.State.IDLE  # (not asleep or lying: they stand and wait)
 	if m.rig != null and m.data.get("rises", false):
 		m.rig.rise()  # (the skeletons start as a pile of bones: they stand up, then wait)
@@ -813,6 +828,9 @@ func _hold_health() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _trial and _panel!=null and not _panel.visible:
+		_trial_hint()
+		if _side_view and _side_view.current:_track_view()
 	if _panel != null and _panel.visible and Controls.captured():
 		Controls.set_captured(false)  # F1313: while the menu is open, the mouse pointer always shows
 	if _hp_lock != null and _hp_lock.button_pressed:
@@ -950,3 +968,297 @@ static func put_armour(inv: Inventory, pieces: Dictionary) -> void:
 	for part in ["head", "chest", "legs", "feet"]:
 		inv.slots[Inventory.equip_index(part)] = {id = pieces[part], count = 1} if pieces.has(part) else {}
 	inv.changed.emit()
+
+# Isolated "arenatest irontrial" session. No inventory or world writes outside it.
+var _trial:=false
+var _guide:Label
+var _side_view:Camera3D
+const TRIAL_BAR=["sword_bronze","mace_bronze","spear_bronze","axe_2h_silver","mace_2h_silver","crossbow_bronze","shield_bronze","axe_bronze","pickaxe_silver"]
+
+func _start_trial(ps:GameAuthority.PlayerState) -> void:
+	_trial=true
+	ps.vitals.practice_stamina=true
+	ps.vitals.exhausted=false
+	var inv:=ps.inventory
+	for slot in ["shield","weapon","pickaxe"]:
+		inv.slots[Inventory.equip_index(slot)]={}
+	for i in Inventory.HOTBAR_SIZE:
+		inv.slots[i]={id=TRIAL_BAR[i],count=1}
+	inv.set_worn(6,true)
+	inv.set_worn(8,true)
+	inv.set_worn(0,true)
+	ps.lantern_stowed=true
+	ps.hands_empty=false
+	ps.selected_slot=0
+	ps.weapon_drawn=false
+	inv.changed.emit()
+	var layer:=CanvasLayer.new()
+	layer.layer=6
+	add_child(layer)
+	_guide=Label.new()
+	layer.add_child(_guide)
+	_guide.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_guide.offset_top=123.
+	_guide.offset_bottom=181.
+	_guide.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	_guide.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_guide.add_theme_font_size_override("font_size",16)
+	_guide.add_theme_color_override("font_color",Color("f3d19b"))
+	_guide.add_theme_constant_override("outline_size",6)
+	for i in 8:
+		var lamp:=OmniLight3D.new()
+		lamp.position=ORIGIN+Vector3(0,2.8,4)+Vector3.RIGHT.rotated(Vector3.UP,TAU*(i+.5)/8.)*7.4
+		lamp.light_color=Color("ffb065") if i%2 else Color("90bbde")
+		lamp.light_energy=3.
+		lamp.omni_range=7.6
+		add_child(lamp)
+	_trial_reset()
+	var output:=OS.get_environment("STRIKE_CHECK")
+	if output.is_empty():
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS,false)
+		Controls.robot=false
+		get_window().grab_focus()
+	Controls.set_captured(true)
+	print("IRON_TRIAL_READY ",ps.selected_item(),"  bolts ",inv.count_of("bolt_metal"))
+	if not output.is_empty():
+		await _check_trial(ps,output)
+		get_tree().quit()
+
+func _input(event:InputEvent) -> void:
+	if not _trial or _panel.visible or not Controls.captured():return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F2:
+		_toggle_view()
+		get_viewport().set_input_as_handled()
+		return
+	for i in Inventory.HOTBAR_SIZE:
+		if event.is_action_pressed("hotbar_%d"%(i+1)):
+			var ps:GameAuthority.PlayerState=_main.authority.get_player(_main.authority.local_peer_id())
+			_select_trial(ps,i)
+			get_viewport().set_input_as_handled()
+			return
+
+func _toggle_view() -> void:
+	var unit:Dwarf=_main.dwarf
+	if not _side_view:
+		_side_view=Camera3D.new()
+		_side_view.fov=43.
+		_side_view.cull_mask=unit.camera.cull_mask
+		add_child(_side_view)
+	if _side_view.current:
+		unit.camera.make_current()
+	else:
+		_track_view()
+		_side_view.make_current()
+
+var _trial_camera:=Vector3(4.95,1.04,-1.67)
+
+func _track_view() -> void:
+	var unit:Dwarf=_main.dwarf
+	var center:=unit.global_position+Vector3.UP*.58
+	var frame:=Basis(Vector3.UP,unit._yaw)
+	_side_view.global_position=center+frame*_trial_camera
+	_side_view.look_at(center+frame*Vector3.FORWARD*.49)
+
+func _select_trial(ps:GameAuthority.PlayerState,i:int) -> void:
+	ps.inventory.set_worn(i,true)
+	ps.selected_slot=i
+	ps.hands_empty=false
+	ps.weapon_drawn=false
+
+func _trial_reset() -> void:
+	clear_all()
+	_solo=""
+	_fight_back=false
+	_update_fight_text()
+	to_start()
+	_main.dwarf._yaw=0.
+	_main.dwarf._pitch=-.24
+	_main.dwarf.model.rotation.y=0.
+	heal_me()
+	var ps:GameAuthority.PlayerState=_main.authority.get_player(_main.authority.local_peer_id())
+	ps.vitals.stamina=ps.vitals.max_stamina()
+	_spots={"rock_beetle":ORIGIN+Vector3(0,0,6.22),"rock_snail":ORIGIN+Vector3(-1.75,0,7.15),"cave_bat":ORIGIN+Vector3(4,0,1)}
+	for kind:String in _spots:
+		_spawn(kind)
+	_update_summon_text()
+
+func _trial_hint() -> void:
+	var f:DwarfFight=_main.dwarf.fight
+	var hint:="LMB  Combo     RMB  Guard / parry     Guard + LMB  Shield bash"
+	if f.is_crossbow():
+		hint="RMB  Aim     LMB  Fire     R  Reload while stationary"
+	elif f.has_heavy():
+		hint="LMB  Combo     RMB  Heavy     Middle mouse  Guard"
+	elif f.tool_blocks():
+		hint="LMB  Tool strike     RMB  Guard"
+	_guide.text=hint+"\nCtrl  Dodge     F2  Side view     F10  Enemies     F11  Reset     Unlimited stamina"
+
+func _check_trial(ps:GameAuthority.PlayerState,path:String) -> void:
+	DirAccess.make_dir_recursive_absolute(path)
+	await get_tree().create_timer(1.).timeout
+	var unit:Dwarf=_main.dwarf
+	var rig:DwarfRig=unit.model.dwarf_rig
+	_toggle_view()
+	if OS.get_environment("POSE_STUDY")=="1":
+		await _study_motion(ps,path)
+		return
+	for i in TRIAL_BAR.size():
+		_select_trial(ps,i)
+		await get_tree().create_timer(.26).timeout
+		var f:=unit.fight
+		print("CHECK ",i," ",f.item()," ",rig.tool_look)
+		if f.item()!=TRIAL_BAR[i]:push_error("Wrong trial weapon "+str(i))
+		if i in [0,1,3,4,8]:
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(path.path_join("rest%d.png"%i))
+		if i==5:
+			f.loaded=false
+			f.start_reload()
+		elif i>=7:unit.model.swing(.62)
+		elif i==6:f._shield_bash()
+		else:f._attack(false)
+		await get_tree().create_timer((f.reload_total if i==5 else rig.style.duration_sec)*.4).timeout
+		print("PHASE ",i," ",rig.style.weapon," ",rig.style.phase," ",rig.style.weight," reload ",f.reload_left)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(path.path_join(str(i)+".png"))
+		await get_tree().create_timer((f.reload_total if i==5 else rig.style.duration_sec)*.63+.15).timeout
+		if i==5 and not f.loaded: push_error("Crossbow reload failed")
+	clear_all()
+	for i in [0,1,2,3,4]:
+		to_start()
+		unit.global_position.x+=6.
+		_trial_camera=Vector3(-2.55,1.25,-3.75)
+		_select_trial(ps,i)
+		await get_tree().create_timer(.25).timeout
+		var f:=unit.fight
+		var total:=Combat.combo_hits(f.weapon(),f.tier())
+		var last_side:=0.
+		for j in total+(1 if f.has_heavy() or i==0 else 0):
+			assert(ps.vitals.stamina>=ps.vitals.max_stamina()-.01)
+			var before:=unit.global_position
+			f._attack(j==total and f.has_heavy())
+			var secs:=rig.style.duration_sec
+			var sample:bool=j<2 or i==2 or j>=total
+			if sample:
+				await get_tree().create_timer(secs*rig.style.contact*.57).timeout
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(path.path_join("load%d_%d.png"%[i,j]))
+			await get_tree().create_timer(secs*rig.style.contact*(.43 if sample else 1.)).timeout
+			print("CHAIN ",f.weapon()," ",j," ",rig.style.step," ",rig.style.phase," ",rig.style.heavy)
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(path.path_join("%d_%d.png"%[i,j]))
+			if sample:
+				await get_tree().create_timer(secs*.175).timeout
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(path.path_join("end%d_%d.png"%[i,j]))
+			await get_tree().create_timer(secs*(1.-rig.style.contact-(.175 if sample else 0.))+.05).timeout
+			var moved:=unit.global_position-before
+			print("STEP_DELTA ",i," ",j," ",moved)
+			if -moved.z<.2:push_error("Strike didn't step")
+			if i!=2 and last_side*moved.x>=0. and j>0:push_error("Repeated attack side")
+			last_side=moved.x
+	# Probe a grounded target outside the old frontal cone. The third
+	# spear attack must leave the same target unharmed behind the player.
+	for slot in [0,1,2]:
+		_trial_reset()
+		_select_trial(ps,slot)
+		await get_tree().create_timer(.38).timeout
+		var target:Monster=_mgr.monsters[_uids["rock_beetle"]]
+		var hp:=target.hp
+		var offset:=Vector3.RIGHT.rotated(Vector3.UP,deg_to_rad(19.))*1.37
+		target.global_position=unit.global_position+offset
+		unit.fight._impact(false,0,false)
+		print("FLANK ",slot," damage ",hp-target.hp)
+		if target.hp>=hp:push_error("No flank hit for slot "+str(slot))
+		if slot==2:
+			hp=target.hp
+			target.global_position=unit.global_position+Vector3.BACK*1.4
+			unit.fight._impact(false,2,false)
+			print("BEHIND spear damage ",hp-target.hp)
+			if target.hp<hp:push_error("Spear finisher hit behind")
+	_trial_reset()
+	_trial_camera=Vector3(-2.3,1.2,3.45)
+	_select_trial(ps,3)
+	await get_tree().create_timer(.4).timeout
+	var m:Monster=_mgr.monsters[_uids["rock_beetle"]]
+	var start:=m.global_position
+	unit.fight._attack(true)
+	for j in 8:
+		await get_tree().create_timer(rig.style.duration_sec*.12).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(path.path_join("rear%d.png"%j))
+	var pushed:=start.distance_to(m.global_position)
+	print("PUSH ",pushed," HP ",m.hp,"/",m.max_hp())
+	if pushed<.3:push_error("Sweep failed to move beetle")
+	clear_all()
+	for i in [0,8,3]:
+		to_start()
+		unit.global_position.x+=6.
+		_select_trial(ps,i)
+		_trial_camera=Vector3(3.8,.48,1.95)
+		await get_tree().create_timer(.35).timeout
+		unit.bot_move=Vector2.UP
+		for j in 7:
+			unit.bot_run=j>=2 and j<6
+			await get_tree().create_timer(.135).timeout
+			await RenderingServer.frame_post_draw
+			print("CARRY ",i," ",j," ",rig.move_speed," ",rig._carry," ",ps.vitals.stamina)
+			get_viewport().get_texture().get_image().save_png(path.path_join("run%d_%d.png"%[i,j]))
+		unit.bot_move=Vector2.ZERO
+		unit.bot_run=false
+		if i==0:
+			_trial_camera=Vector3(.25,.73,3.66)
+			unit.fight._attack(false)
+			await get_tree().create_timer(.25).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(path.path_join("sword_back.png"))
+			await get_tree().create_timer(.65).timeout
+	print("TRIAL_CHECK_OK")
+
+func _study_motion(ps:GameAuthority.PlayerState,path:String) -> void:
+	clear_all()
+	var unit:Dwarf=_main.dwarf
+	var rig:DwarfRig=unit.model.dwarf_rig
+	unit.global_position.x+=8.
+	_side_view.fov=42.
+	_select_trial(ps,0)
+	await get_tree().create_timer(.8).timeout
+	var sk:=rig.skeleton
+	var reference:=rig._model_to_skel.affine_inverse()
+	for bone in ["Head","spine_03","upperarm_l","lowerarm_l","hand_l","upperarm_r","lowerarm_r","hand_r"]:
+		var p:Vector3=reference*rig._bind_poses[sk.find_bone(bone)].origin
+		print("BIND ",bone," ",p)
+	for part in sk.find_children("*","MeshInstance3D",true,false):
+		if part.visible and ("head" in part.name or "torso" in part.name or "chest" in part.name):
+			print("SHAPE ",part.name," ",part.mesh.get_aabb())
+	var views:=[Vector3(3.25,.27,0.),Vector3(-3.,.46,-1.25),Vector3(.0,.30,-3.7),Vector3(1.86,.42,2.9),Vector3(0,.4,3.35)]
+	for i in views.size():
+		_trial_camera=views[i]
+		await get_tree().create_timer(.13).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(path.path_join("idle%d.png"%i))
+	_trial_camera=Vector3(-2.66,.81,-2.94)
+	for slot in [0,1,2]:
+		_select_trial(ps,slot)
+		await get_tree().create_timer(.38).timeout
+		for j in 3:
+			unit.fight._attack(false)
+			var seconds:=rig.style.duration_sec
+			for f in 6:
+				await get_tree().create_timer(seconds*.135).timeout
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(path.path_join("act%d_%d_%d.png"%[slot,j,f]))
+			await get_tree().create_timer(seconds*.20+.06).timeout
+	_select_trial(ps,0)
+	await get_tree().create_timer(.85).timeout
+	_trial_camera=Vector3(4.3,.28,.12)
+	var start:=unit.global_position
+	unit.bot_dodge=true
+	for i in 17:
+		await get_tree().create_timer(.046).timeout
+		await RenderingServer.frame_post_draw
+		print("TUMBLE ",i," ",unit.fight._dodge_t," travel ",start.distance_to(unit.global_position))
+		get_viewport().get_texture().get_image().save_png(path.path_join("roll%d.png"%i))
+	if absf(start.distance_to(unit.global_position)-3.)>.10:
+		push_error("Short roll travel outside tolerance")
+	print("STUDY_DONE")

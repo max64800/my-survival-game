@@ -14,6 +14,11 @@ var clock := 0.0
 var _busy := 0.0  ## seconds until we can attack again
 var _lock_off := 0.0  ## F790: how far (radians) this swing turns him away from where the camera looks, toward an enemy
 var _lock_until := 0.0  ## ... until this clock time (the end of the swing)
+const Motion=preload("res://src/player/delver_motion.gd")
+var _combo_weapon:=""
+var _queued_until:=-1.
+var _queued_heavy:=false
+var _swing_length:=0.
 var _combo_step := 0
 var _combo_until := 0.0
 var _block_pressed_at := -100.0
@@ -25,11 +30,23 @@ var _blink := false  ## this dodge is a Shiftstep blink (F1184)
 var _dodge_dir := Vector3.ZERO
 var _dodge_held_grace := 0.0  ## seconds of slack so one dropped input frame doesn't end a held dash early (F702)
 const DODGE_RELEASE_GRACE := 0.1
+const TRIAL_ROLL := .68
+const TRIAL_LONG := .87
+var _committed_dash:=false
+var _counter_until:=-1.
+var _dodge_delta:=1./60.
+
+# Shared early path, a push over the shoulder and a planted brake.
+static func roll_distance(t:float,extended:bool) -> float:
+	var base:=Combat.DODGE_DISTANCE*smoothstep(0.,TRIAL_ROLL,t)
+	if extended:
+		base+=2.*smoothstep(.26,TRIAL_LONG,t)
+	return base
 var stagger := 0.0  ## guard break / knockdown: can't act
 var _heavy_until := 0.0  ## a heavy swing is still going until this clock time
 var loaded := true  ## crossbow: a bolt is in it
 const WHIRL_WALK := 0.5  ## walking speed share during the great maul's whirl (owner, chat 17)
-const SPEAR_SPIN_STEP := 2  ## the spear's 3rd combo hit is a spin (owner, chat 16: "two hits and then a spin")
+const SPEAR_SPIN_STEP := 2  ## Legacy rig animation index only.
 const KNOCK_DOWN_TIME := 2.0  ## down 0.85 s, then 1.1 s getting up
 ## Your own stun meter (owner, chat 15: "you should have your own stun meter as well"): hits fill it, blocked hits a
 ## little; full = stunned (UAL 2's Shield broken move, no fighting or walking), then it can't fill for 2 s.
@@ -317,19 +334,59 @@ func got_parry() -> void:
 
 
 ## Called every physics frame by the dwarf. Returns a speed multiplier for walking.
+var _step_weapon := ""
+var _step_basis := Basis.IDENTITY
+var _step_power := false
+var _step_index := 0
+var _mirror_cut := false
+var _next_left := false
+var attack_velocity := Vector3.ZERO
+
+func _advance_step(delta:float,playing:bool) -> void:
+	attack_velocity=Vector3.ZERO
+	if _step_weapon.is_empty():return
+	if not playing or _swing_length<=0. or _busy<=0. or stagger>0. or is_stunned() or dodging() or not dwarf.is_on_floor():
+		_step_weapon=""
+		return
+	var t:=1.-_busy/_swing_length
+	var a:=Motion.footwork(_step_weapon,_step_power,_step_index,t,_mirror_cut)
+	var b:=Motion.footwork(_step_weapon,_step_power,_step_index,t+delta/_swing_length,_mirror_cut)
+	attack_velocity=_step_basis*Vector3(b.x-a.x,0.,a.y-b.y)/maxf(.0001,delta)
+
 func step(delta: float, playing: bool, move_dir: Vector3) -> float:
 	clock += delta
+	if item()!=_combo_weapon:
+		_combo_weapon=item()
+		_combo_until=0.
+		_queued_until=-1.
+		_swing_length=0.
+		if reload_left>=0.:
+			reload_left=-1.
+			dwarf.model.react("reload_stop")
 	if stun_phase != "":
 		_stun_step(delta)
 	stun_meter.tick(delta)
+	if DwarfRig.iron_trial:_advance_step(delta,playing)
 	_busy = maxf(0.0, _busy - delta)
 	if stun_phase != "":
 		return 0.0
 	if stagger > 0.0:
 		stagger -= delta
 		return 0.0
+	_dodge_delta=delta
 	if _dodge_t >= 0.0:
 		_dodge_t += delta
+		if DwarfRig.iron_trial and not _blink:
+			if _dodge_t>=.26 and Input.is_action_pressed("dodge"):_committed_dash=true
+			if _dodge_t>=(TRIAL_LONG if _committed_dash else TRIAL_ROLL):
+				_dodge_t=-1.
+				_busy=maxf(_busy,.055)
+				_counter_until=clock+.42
+				_combo_until=0.
+			elif _dodge_t>=(TRIAL_LONG if _committed_dash else TRIAL_ROLL)-.15 and Input.is_action_just_pressed("dig"):
+				_queued_heavy=false
+				_queued_until=clock+.26
+			return 0.
 		# Still holding the button past the usual roll keeps the dash going, up to DASH_HOLD_MAX (F702). A little
 		# grace so one dropped input frame on a real keyboard doesn't end the dash early (owner, PC, Nov 22: a held
 		# "big dodge" was cutting out partway, then just sprinting the rest of the way instead of dashing).
@@ -347,6 +404,7 @@ func step(delta: float, playing: bool, move_dir: Vector3) -> float:
 	if (Input.is_action_just_pressed("dodge") or dwarf.bot_dodge) and _busy <= 0.0 and not dwarf.is_overloaded() and _ps() and _ps().vitals.use_stamina(Combat.DODGE_STAMINA * _ps().progress.dodge_stamina_mult() + (Combat.BLINK_STAMINA if blink else 0.0)):
 		dwarf.bot_dodge = false
 		_blink = blink
+		_committed_dash=false
 		_dodge_t = 0.0
 		# No direction pressed = roll the way you're already facing (owner, PC, Nov 22: "I'm looking forward, I
 		# press Ctrl, I dash backwards" - this used to default to a backstep, which then flips which way is
@@ -379,15 +437,25 @@ func step(delta: float, playing: bool, move_dir: Vector3) -> float:
 	# Owner, chat 16: one-handed weapons have no heavy attack; right click blocks, and left click while blocking with
 	# a shield = a shield bash (sword, mace, spear, axe alike). Great weapons: right click = heavy (owner, chat 16:
 	# "the heavy spin should be the right mouse button"), their block moved to the middle click.
+	var power:=Input.is_action_just_pressed("use") and has_heavy()
+	if _busy>0. and _busy<.16 and (power or Input.is_action_just_pressed("dig")):
+		_queued_until=clock+.17
+		_queued_heavy=power
 	if is_blocking():
+		_queued_until=-1.
 		if Input.is_action_just_pressed("dig") and has_shield():
 			_shield_bash()
-	elif Input.is_action_just_pressed("use") and has_heavy():
+	elif power or (clock<_queued_until and _queued_heavy):
 		_attack(true)
-	elif Input.is_action_pressed("dig"):
+	elif Input.is_action_pressed("dig") or clock<_queued_until:
 		_attack(false)  # (does nothing while the last swing is still going: the next starts as soon as it ends)
+	if _step_weapon!="" and _busy>0.:
+		return lerpf(1.,.19,smoothstep(0.,.29,_busy/_swing_length))
 	if clock < _heavy_until and weapon() == "mace_2h":
-		return WHIRL_WALK  # (owner, chat 17: "you can still move a little bit slower" in the maul's whirl)
+		return WHIRL_WALK
+	if _busy>0. and _swing_length>0. and not is_blocking():
+		var plant:=smoothstep(0.,.4,_busy/_swing_length)
+		return lerpf(1.,.44 if weapon() in ["axe_2h","mace_2h"] else .74,plant)
 	return (_ps().progress.guard_walk_mult(false) if _ps() else 0.6) if is_blocking() else 1.0  # Shield ★25
 
 
@@ -409,11 +477,17 @@ func _shield_bash() -> void:
 	if _busy > 0.0 or ps == null or ps.vitals.stamina < 1.0:
 		return
 	ps.vitals.use_stamina(minf(wd.light_sta * ps.progress.attack_stamina_mult("shield"), ps.vitals.stamina))
-	var speed: float = wd.light_speed
+	var speed:=Motion.duration("shield",false,0,wd.light_speed)
+	_swing_length=speed
 	_busy = speed
 	_combo_until = 0.0  # a bash ends the combo
+	if DwarfRig.iron_trial and dwarf.is_on_floor():
+		_step_weapon="shield"
+		_step_index=0
+		_step_power=false
+		_step_basis=Basis(Vector3.UP,dwarf._yaw)
 	dwarf.model.attack(speed, false, 0, "shield")
-	dwarf.get_tree().create_timer(speed * 0.4).timeout.connect(func(): _impact(false, 0, false, false, true))
+	dwarf.get_tree().create_timer(speed*Motion.hit("shield",false,0)).timeout.connect(func(): _impact(false, 0, false, false, true))
 	dwarf.face_camera()
 
 
@@ -424,6 +498,9 @@ func _shield_bash() -> void:
 func dodge_velocity() -> Vector3:
 	if _blink:
 		return _dodge_dir * (Combat.BLINK_DISTANCE / Combat.BLINK_TIME)
+	if DwarfRig.iron_trial and _dodge_t>=0.:
+		var delta:=maxf(.0001,_dodge_delta)
+		return _dodge_dir*(roll_distance(_dodge_t+delta,_committed_dash)-roll_distance(_dodge_t,_committed_dash))/delta
 	return _dodge_dir * (Combat.DODGE_DISTANCE / Combat.DODGE_TIME)
 
 
@@ -431,6 +508,7 @@ func dodge_velocity() -> Vector3:
 ## match it instead of always playing the same length (F702). The usual tap: DODGE_TIME. Held past that: grows
 ## toward DASH_HOLD_MAX while the button's still down, then settles the moment you let go or hit the cap.
 func dodge_expected_duration() -> float:
+	if DwarfRig.iron_trial and not _blink:return TRIAL_LONG if _committed_dash else TRIAL_ROLL
 	if _dodge_t < 0.0:
 		return Combat.DODGE_TIME
 	if _blink:
@@ -458,8 +536,12 @@ func _attack(heavy: bool) -> void:
 		if ps.vitals.stamina < 1.0:
 			return
 		ps.vitals.use_stamina(minf(cost, ps.vitals.stamina))  # a light swing always happens
+	# Alternate independently of the damage combo, which may have an odd length.
+	if DwarfRig.iron_trial and clock>=_combo_until:_next_left=false
 	_combo_step = (_combo_step + 1) % Combat.combo_hits(weapon(), tier()) if clock < _combo_until else 0  # (stone: no finisher)
-	var speed: float = DwarfRig.attack_seconds(weapon(), heavy, _combo_step, wd.heavy_speed if heavy else wd.light_speed)
+	var speed:=Motion.duration(weapon(),heavy,_combo_step,wd.heavy_speed if heavy else wd.light_speed)
+	_swing_length=speed
+	_queued_until=-1.
 	_busy = speed
 	if heavy:
 		_heavy_until = clock + speed  # (Warhammer ★25: a heavy swing can't be knocked out of)
@@ -468,16 +550,31 @@ func _attack(heavy: bool) -> void:
 	_combo_until = clock + speed + Combat.COMBO_WINDOW
 	var step := _combo_step
 	var riposte := clock < _riposte_until
+	if DwarfRig.iron_trial:
+		_mirror_cut=(_combo_step%2==1)!=_next_left
+		_next_left=false if (weapon()=="sword" or weapon()=="spear") and step==2 else not _next_left
+		if dwarf.model.dwarf_rig:
+			dwarf.model.dwarf_rig.style.mirror_cut=_mirror_cut
+			dwarf.model.dwarf_rig.style.select_entry(weapon(),step,riposte,clock<_counter_until)
+		_counter_until=-1.
 	dwarf.model.attack(speed, heavy, step)  # (the combo's hits look different: DwarfRig.ATTACKS)
 	var airborne := not dwarf.is_on_floor()  # Jumping ★75: hits in the air
-	var hit_share := DwarfGreatSwing.hit_share("Spin") if heavy and weapon() == "axe_2h" else 0.4  # (F1353: the quick spin)
-	dwarf.get_tree().create_timer(speed * hit_share).timeout.connect(func(): _impact(heavy, step, riposte, airborne))
+	var hit_share:=Motion.hit(weapon(),heavy,step)
+	var striking_item:=item()
+	dwarf.get_tree().create_timer(speed * hit_share).timeout.connect(func():
+		if is_instance_valid(dwarf) and item()==striking_item and not is_stunned():
+			_impact(heavy,step,riposte,airborne))
 	dwarf.face_camera()
 	# F790 soft lock-on: lean the swing toward the best enemy in front. The dwarf's body turns there over the next
 	# blink (Dwarf: the swinging body follows swing_yaw), so the hit lands where the enemy really is.
 	var cam_yaw := dwarf.model.rotation.y
 	_lock_off = angle_difference(cam_yaw, soft_lock_yaw(dwarf.global_position, cam_yaw, _lock_targets()))
 	_lock_until = clock + speed
+	if DwarfRig.iron_trial and weapon() in Motion.STEP_LENGTH and not airborne:
+		_step_weapon=weapon()
+		_step_index=step
+		_step_power=heavy
+		_step_basis=Basis(Vector3.UP,cam_yaw+_lock_off)
 
 
 ## Which way the swinging dwarf should face (F790): where the camera looks, plus this swing's lock-on lean.
@@ -524,6 +621,15 @@ static func soft_lock_yaw(from: Vector3, yaw: float, targets: Array) -> float:
 	return yaw + clampf(best_turn, -most, most)
 
 
+static func strike_arc(w:String,heavy:bool,step:int) -> float:
+	# The third spear thrust stays forward. Only the rotating finishers
+	# sweep around the player. The separate trial still owns its own arcs.
+	if not DwarfRig.iron_trial and not heavy:
+		if (w=="axe_2h" and step==2) or (w=="mace_2h" and step==1):
+			return 360.
+	return 160. if Combat.WEAPONS[w].get("sweep",false) else 70.
+
+
 ## The swing lands: find monsters in front of us within reach.
 func _impact(heavy: bool, combo_step: int, riposte: bool, airborne: bool = false, bash: bool = false) -> void:
 	var auth := GameAuthority.instance
@@ -536,13 +642,26 @@ func _impact(heavy: bool, combo_step: int, riposte: bool, airborne: bool = false
 	# swings); before, it hit 1-1.5 m past the blade. Spear: +1.5% reach per 10 levels.
 	var fair := FairReach.dwarf_reach(w, heavy)
 	var reach: float = fair * prog.reach_mult(w) if fair > 0.0 else wd.reach * prog.reach_mult(w) + 0.5
-	var arc := 160.0 if wd.get("sweep", false) else 70.0
-	if w == "spear" and not heavy and combo_step == SPEAR_SPIN_STEP:
-		arc = 360.0  # the spear's spin (owner, chat 16) hits everything round him
+	var arc := strike_arc(w, heavy, combo_step)
 	if w == "mace_2h" and heavy:
 		arc = 360.0
 		reach = 2.5 * (1.25 if prog.has_star("warhammer", 50) else 1.0)  # Warhammer ★50: wider ground slam
+	if DwarfRig.iron_trial:
+		arc=Motion.trial_arc(w,combo_step,heavy,arc)
+		if dwarf.model.dwarf_rig and dwarf.model.dwarf_rig.style.weapon==w:
+			arc=dwarf.model.dwarf_rig.style.reach_arc(arc)
+		if w=="spear" and arc>90.:
+			reach*=.87
 	var fwd := Basis(Vector3.UP, dwarf.model.rotation.y) * Vector3.FORWARD
+	if DwarfRig.iron_trial and w=="mace_2h" and heavy and dwarf.is_on_floor():
+		var aim_floor:=dwarf.global_position+fwd*1.24
+		var ray:=PhysicsRayQueryParameters3D.create(aim_floor+Vector3.UP*.42,aim_floor-Vector3.UP*.5,1,[dwarf.get_rid()])
+		var floor_hit:=dwarf.get_world_3d().direct_space_state.intersect_ray(ray)
+		if not floor_hit.is_empty():
+			var point:Vector3=floor_hit.position+Vector3.UP*.05
+			Fx.dust(dwarf.get_parent(),point,Color("867765"),9,.30,Vector3(.16,.02,.16))
+			Sfx.play("thud",point,-3.,.72)
+			dwarf.add_shake(.19)
 	var found := []
 	for m: Monster in auth.monsters.monsters.values():
 		if not m.is_alive():
@@ -553,7 +672,7 @@ func _impact(heavy: bool, combo_step: int, riposte: bool, airborne: bool = false
 		var eff_reach: float = reach + FairReach.body(m.kind, m.data.size, m.leader) + (m.data.height * 0.5 if kd else 0.0)
 		if flat.length() > eff_reach or absf(to.y) > 2.0:
 			continue
-		if not kd and arc < 360.0 and flat.length() > 0.3 and rad_to_deg(fwd.angle_to(flat.normalized())) > arc * 0.5:
+		if (not kd or DwarfRig.iron_trial) and arc < 360.0 and flat.length() > 0.3 and rad_to_deg(fwd.angle_to(flat.normalized())) > arc * 0.5:
 			continue
 		found.append([flat.length(), m.uid])
 	found.sort()

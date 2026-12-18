@@ -888,6 +888,9 @@ func request_attack(peer: int, uids: PackedInt32Array, heavy: bool, combo_step: 
 	var total := 0
 	var n := 0
 	var max_targets := 99 if spin else max_targets_for(w) + ps.progress.extra_targets(w)  # Axe ★50, Spear ★50
+	var sweep := DwarfRig.iron_trial and w in ["axe_2h","mace_2h"]
+	if sweep:
+		max_targets = maxi(5,max_targets)
 	for uid in uids:
 		var m: Monster = monsters.get(uid)
 		if m == null or not m.is_alive():
@@ -939,6 +942,10 @@ func request_attack(peer: int, uids: PackedInt32Array, heavy: bool, combo_step: 
 				m.knock(away.normalized() * 3.0)  # Spear ★25: a poke pushes them back
 		_hurt_monster(m, peer, dmg, stun, Combat.effect(wd.type, m.stats()), crit, finisher)
 		var shove := (m.global_position - ps.node.global_position) * Vector3(1, 0, 1)
+		if sweep and m.can_knock_down() and not m.is_down() and not m.data.get("boss",false):
+			var impulse := (9.0 if heavy else 6.5) / maxf(1.,float(m.data.size))
+			if impulse > m._knock.length():
+				m.knock(shove.normalized()*impulse)
 		if bash and m.is_alive() and shove.length() > 0.01 and not m.data.get("boss", false):  # (after the hurt: its small push would replace this)
 			var low := 1.0 - clampf(ps.vitals.health / maxf(1.0, ps.vitals.max_health()), 0.0, 1.0)
 			m.knock(shove.normalized() * lerpf(BASH_PUSH, BASH_PUSH_LOW, low) / maxf(1.0, float(m.data.get("size", 1.0))))
@@ -3924,7 +3931,11 @@ func _ev_hit(uid: int, dmg: int, from := Vector3.ZERO, peer := 0, eff := 0, crit
 		if not feel.is_empty():
 			var me := player_node(peer)
 			if me and me.has_method("hit_stop"):
-				me.hit_stop(feel.stop)
+				if DwarfRig.iron_trial and me is Dwarf and me.model.dwarf_rig and me.model.dwarf_rig.free_swing(me.model.dwarf_rig.style.weapon):
+					var style=me.model.dwarf_rig.style
+					style.impact_hold=.063 if finisher or style.heavy else (.045 if style.weapon in ["mace","mace_2h","axe_2h"] else .029)
+				else:
+					me.hit_stop(feel.stop)
 				me.add_shake(0.55 if finisher else (0.45 if heavy else 0.25))
 				if me.has_method("fov_kick") and (heavy or crit or finisher or killed):  # F785: only the big ones
 					me.fov_kick(DwarfFeel.FOV_KICK_BIG if finisher or killed else DwarfFeel.FOV_KICK_HEAVY)
@@ -4030,6 +4041,8 @@ func _ev_king(uid: int, o: Dictionary) -> void:
 		k.hit.connect(_king_hit.bind(uid))
 		k.struck.connect(_king_struck.bind(uid))
 	k.play(o)
+	if m.relics and o.what in IronKingBrain.MOVES:
+		m.relics.begin(o.what, "", IronKingBrain.hit_time(o))
 
 
 ## Everyone: his weapon (or shield, or body in the charge) touched someone's hurt bubbles. Only our own dwarf counts

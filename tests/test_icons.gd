@@ -1,6 +1,6 @@
 extends TestCase
 ## Item pictures (F17): every item has one, and they load as small square pictures.
-## Pictures live in assets/icons/<id>.png and are made by tools/asset_forge/icons.py.
+## Forged metal icons use equipment/*.res. Other items use the PNG catalogue.
 
 
 func test_every_item_has_an_icon() -> void:
@@ -50,3 +50,25 @@ func test_every_recipe_scroll_has_its_own_picture() -> void:
 			check(not seen.has(key), "%s doesn't look the same as %s" % [id, seen.get(key, "")])
 			seen[key] = id
 	check(seen.size() >= 12, "found the recipe scrolls (%d)" % seen.size())
+
+
+func test_forged_equipment() -> void:
+	const Gear=preload("res://src/art/tier_gear.gd")
+	for kind:String in Gear.TYPES:
+		var seen:Dictionary={}
+		for metal:String in Gear.tiers(kind):
+			var id:=kind+"_"+metal
+			check(id in Items.ids(),id)
+			var icon:=Items.icon(id)
+			check(icon!=null and icon.get_width()==256,id+" baked icon")
+			if icon:
+				var img:=icon.get_image()
+				img.resize(58,58,Image.INTERPOLATE_LANCZOS)
+				var key:=hash(img.get_data())
+				check(not seen.has(key) and img.get_used_rect().has_area(),id+" hotbar")
+				seen[key]=true
+			var obj:=Look.forged("items",id)
+			check(obj!=null and obj.get_child_count()==1,id+" model")
+			if obj:
+				obj.free()
+	check(not Gear.includes("pickaxe_keeper") and not Gear.includes("mace_stone"),"other gear untouched")

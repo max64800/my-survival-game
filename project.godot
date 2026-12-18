@@ -52,6 +52,19 @@ occlusion_culling/use_occlusion_culling=true
 
 [shader_globals]
 
+cavern_origin={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+cavern_extent={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+ember_keep={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+
 see_target={
 "type": "vec3",
 "value": Vector3(0, 0, 0)

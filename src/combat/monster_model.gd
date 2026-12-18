@@ -71,6 +71,16 @@ static func build(shape: String, color: Color, size: float, leader: bool, kind: 
 			holder.set_meta("look", look_of(variant, seed if look_seed < 0 else look_seed))
 		_tag_forged(holder, forged, shape)
 		_vary_stone(forged, seed)
+		if kind=="cave_bat" and holder.has_meta("hang_feet"):
+			preload("res://src/art/bat.gd").apply_to(holder,forged)
+			holder.set_meta("bat_motion",preload("res://src/combat/bat_motion.gd").new(holder))
+		if kind=="rock_snail" and holder.has_meta("foot"):
+			preload("res://src/art/snail.gd").apply_to(holder,forged)
+		if kind in ["rock_beetle","great_rock_beetle"]:
+			preload("res://src/art/beetle_shell.gd").apply_to(holder,forged)
+			var beetle:=preload("res://src/combat/beetle_motion.gd").new(forged)
+			holder.set_meta("beetle_motion",beetle)
+			holder.set_meta("jaws",beetle.jaws)
 		return holder  # (a leader is just much bigger: Monsters.LEADER.size; the crown came off, owner Nov 19, F421)
 	var root := Node3D.new()
 	var body := _mat(color)
@@ -222,6 +232,8 @@ static func _forged_shell(model: Node3D, hidden: bool) -> void:
 		if String(mi.name) == "body":  # the shell: how high its bottom sits above the ground
 			drop = maxf(0.0, (mi.get_aabb().position.y + mi.position.y) - 0.04)
 	for mi: MeshInstance3D in parts:
+		if mi.has_meta("snail_detail") or (mi.get_parent() is MeshInstance3D and model.has_meta("snail_fringe")):
+			continue # nested lids, trims and stalk tips already move with their parent
 		if not mi.has_meta("out_pos"):
 			mi.set_meta("out_pos", mi.position)
 			mi.set_meta("out_scale", mi.scale)
@@ -471,6 +483,16 @@ static func animate(model: Node3D, speed: float, size: float, clock: float) -> v
 	for g: StandardMaterial3D in model.get_meta("glow_mats", []):
 		var crystal := String(g.resource_name).contains("crystal")
 		g.emission_energy_multiplier = float(g.get_meta("base_energy", 1.0)) * blaze * ((0.03 + 3.5 * cbreath * cbreath) if crystal else hum)
+	if model.has_meta("bat_motion"):
+		var asleep:bool=model.get_meta("roosting",false)
+		_blinks(model,clock,float(model.get_meta("flinch_any",0.)),asleep)
+		model.get_meta("bat_motion").advance(clock,speed,size,asleep)
+		return
+	if model.has_meta("beetle_motion"):
+		var gait= model.get_meta("beetle_motion")
+		gait.advance(clock,speed,size)
+		if not model.has_meta("combat_pose"): gait.pose(0.,0.,0.,model.get_meta("angry",false))
+		return
 	if model.has_meta("foot"):
 		_snail(model, speed, clock)
 		return
@@ -758,6 +780,20 @@ static func _snail(model: Node3D, speed: float, clock: float) -> void:
 	pitch -= 0.3 * flinch
 	surge -= 0.05 * flinch
 	var sway: float = model.get_meta("sway", 0.0)
+	if model.has_meta("snail_fringe"):
+		var fringe:MeshInstance3D=model.get_meta("snail_fringe")
+		var breath:=sin(clock*2.4)+.21*sin(clock*4.8)
+		var bite:=(clock-float(model.get_meta("snail_bite",-100.)))/maxf(.1,float(model.get_meta("snail_tell",.9)))
+		var brace:=smoothstep(0.,.82,bite)*(1.-smoothstep(.82,1.,bite))
+		var strike:=smoothstep(.82,1.,bite)*(1.-smoothstep(1.,1.36,bite))
+		var hop:=sin(TAU*phase)*go
+		var spit:=smoothstep(.74,1.,p)*(1.-smoothstep(1.,1.44,p))
+		pitch+=.014*breath-.036*hop-.09*brace+.115*strike
+		surge+=.112*strike-.038*brace
+		lift+=.032*brace
+		sway+=.035*hop+.009*sin(clock*1.54)
+		fringe.rotation=Vector3(.024*breath-.045*hop+.067*flinch+.05*strike+.065*spit,0.,.024*sin(clock*3.1))
+		fringe.scale=Vector3(1.+.086*spit+.09*strike,1.+.064*breath-.09*flat,1.)
 	var rest: Vector3 = model.get_meta("forged_rest")
 	forged.position = rest + Vector3(0, lift, -surge)  # (monsters face -Z)
 	forged.rotation = Vector3(pitch, forged.rotation.y, sway)
@@ -791,6 +827,9 @@ static func _blinks(model: Node3D, clock: float, flinch: float, asleep: bool) ->
 ## spiders) sways only its shell, head and feelers; the legs stay planted (owner, Nov 20). Others tip as a whole.
 ## Call it with 0 once the daze is over to put the shell back.
 static func dazed_sway(model: Node3D, angle: float) -> void:
+	if model.has_meta("beetle_motion"):
+		model.rotation.z=angle
+		return
 	if model.has_meta("foot"):
 		model.set_meta("sway", angle)
 		model.rotation.z = 0.0

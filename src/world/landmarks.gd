@@ -349,6 +349,7 @@ func build(maker: CaveMaker) -> void:
 			fire_at = Vector3(0, 0.2, 0)  # (in the shrine's nook: no bowl, nothing to bump into)
 		elif scene:
 			var m := scene.instantiate() as Node3D
+			preload("res://src/art/hand_wear.gd").dress(m)
 			holder.add_child(m)
 			for n: Node in m.find_children("fire_spot_*", "", true, false):
 				if n is Node3D:
@@ -393,6 +394,7 @@ func _build_mine_fires(maker: CaveMaker, body: StaticBody3D, scene: PackedScene)
 		var fire_at := Vector3(0, 1.65, 0)
 		if scene:
 			var m := scene.instantiate() as Node3D
+			preload("res://src/art/hand_wear.gd").dress(m)
 			holder.add_child(m)
 			for f: Node in m.find_children("fire_spot_*", "", true, false):
 				if f is Node3D:
