@@ -27480,3 +27480,9 @@ The new shrine shape and placement experiment and the cave obstruction probe rem
 - Official Godot 4.7.2. All eight focused checks passed across player stun, charge knockdown and ragdoll. The first attempt at a wide dwarf-file run was stopped once the targeted checks were identified. The first window capture stalled waiting for frames. A SubViewport and explicit draw captured the final animation from the side and the rear, with the two-handed copper maul. The Root Mine encounter and live co-op still need playtesting.
 - The quick suite completed 1,425 checks and skipped 274 slow ones. 1,424 passed on its first run. The one failure was the Demo export test because the scratch project lacked the root export settings file. The isolated rerun passed after linking that file.
 - The real Prop Warden Shield Charge versus the normal player dwarf started the fall on the frame damage landed, with both an empty and a 95% full stun meter. This ran on a flat test floor using the regular monster attack path. The first probe failed to parse due to an inferred type and passed after declaring it.
+
+
+## Dec 18 — Mac to PC game sync
+- Integrated desktop player combat, enemy motion, Bestiary, workshop finishes and opening cave art. Included shaders, models, import settings, generation scripts and tests. Keep the Ember pilot isolated behind claude=ember42. Fixed the Bestiary viewer's missing motion reference.
+- Verified 130 focused checks, 81 script loads, headless startup and selected Metal poses on the Mac. The longer suites stopped during cave planning. PC, co-op and dungeon play remain to check. Allow the initial Godot 4.7.2 asset import to finish before playing.
+- The Mac had unrelated local history. Prepared a game-only commit from the published main branch to avoid publishing unrelated notes.
