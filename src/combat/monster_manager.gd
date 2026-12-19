@@ -868,6 +868,8 @@ func _rpc_attack(uids: PackedInt32Array, heavy: bool, combo_step: int, riposte: 
 		request_attack(multiplayer.get_remote_sender_id(), unique, heavy, clampi(combo_step, 0, 9), riposte, false, airborne, bash)
 
 
+enum CutCue { DEFAULT, HIT, BLOCK }
+
 ## Host: works out the damage (doc 2.2) for each monster hit. Returns total damage dealt.
 ## spin = the Whirlwind perk: a heavy hit on everything around you, no target limit.
 ## bash = a shield bash while blocking (owner, chat 16): hits with the best shield carried, not the weapon in hand.
@@ -891,6 +893,7 @@ func request_attack(peer: int, uids: PackedInt32Array, heavy: bool, combo_step: 
 		heavy = false  # (one-handed and stone great weapons have none: owner, chat 16)
 	if not heavy and combo_step >= Combat.combo_hits(w, tier):
 		combo_step = 0  # (a stone sword, mace or spear has no finisher: owner, chat 16)
+	var opening := not DwarfRig.iron_trial and not heavy and not spin and not bash and combo_step == 0 and auth.sword_and_shield(ps)
 	var finisher := not heavy and not bash and Combat.is_finisher(w, tier, combo_step)
 	var gb := Gems.bonus(ps.inventory.get_slot(hand))
 	var elem := {}
@@ -898,6 +901,7 @@ func request_attack(peer: int, uids: PackedInt32Array, heavy: bool, combo_step: 
 		if gb.has(e):
 			elem[e] = gb[e]
 	var buff: float = gb.get("keen", 0.0) + (gb.get("bash", 0.0) if w == "shield" else 0.0)
+	var armor_weapon_mult := ps.armor_weapon_multiplier(item)
 	var total := 0
 	var n := 0
 	var max_targets := 99 if spin else max_targets_for(w) + ps.progress.extra_targets(w)  # Axe ★50, Spear ★50
@@ -913,7 +917,10 @@ func request_attack(peer: int, uids: PackedInt32Array, heavy: bool, combo_step: 
 		n += 1
 		if n > max_targets:
 			break
-		if m.data.get("shield_front", false) and _shield_blocks(m, ps.node.global_position, heavy):
+		var blocked := _shield_blocks(m, ps.node.global_position, heavy)
+		if m.data.get("shield_front", false) and blocked:
+			if opening:
+				_ev_shield_block.rpc(0, m.global_position, ps.node.global_position)
 			_ev_note.rpc(m.uid, "Blocked!")
 			continue
 		var sneak: bool = m.state in [Monster.State.IDLE, Monster.State.WANDER, Monster.State.SLEEP]
@@ -927,7 +934,7 @@ func request_attack(peer: int, uids: PackedInt32Array, heavy: bool, combo_step: 
 		var star: float = ps.progress.star_damage_bonus(w, {combo_step = combo_step, riposte = riposte, stunned = m.stun.is_stunned(),
 			shelled = float(m.stats().get("armor", 0.0)) >= 20.0, airborne = airborne,
 			tip = dist >= wd.reach * ps.progress.reach_mult(w) * 0.8})  # skills.md ★ perks
-		var dmg := roundi(Combat.damage(w, heavy, tier, _pierced(ps, m, w), combo_step, sit, Items.boost(item), Upgrades.bonus(ps.inventory.get_slot(hand)), buff + auth.damage_boost(ps, m.kind) + ps.progress.weapon_damage_bonus(w) + _perk_buff(ps, peer, m, w) + star, elem) * mult)
+		var dmg := roundi(Combat.damage(w, heavy, tier, _pierced(ps, m, w), combo_step, sit, Items.boost(item), Upgrades.bonus(ps.inventory.get_slot(hand)), buff + auth.damage_boost(ps, m.kind) + ps.progress.weapon_damage_bonus(w) + _perk_buff(ps, peer, m, w) + star, elem, armor_weapon_mult) * mult)
 		# Crits are earned, never luck (F594 step 4, owner): from behind, stunned or knocked down (the ×1.75 is in `sit`).
 		# The number itself shows it: bigger, red, with a "!" (F788).
 		var crit := earned
@@ -937,7 +944,7 @@ func request_attack(peer: int, uids: PackedInt32Array, heavy: bool, combo_step: 
 		if bash:  # F841 (owner, Nov 24): a bash barely hurts; it shoves them away, harder the lower your health
 			dmg = maxi(1, roundi(dmg * BASH_DAMAGE))
 			crit = false
-		if _shield_blocks(m, ps.node.global_position, heavy):
+		if blocked:
 			dmg = roundi(dmg * SHIELD_BLOCK)
 			_ev_note.rpc(m.uid, "Blocked!")
 		total += dmg
@@ -953,7 +960,10 @@ func request_attack(peer: int, uids: PackedInt32Array, heavy: bool, combo_step: 
 			var away := (m.global_position - ps.node.global_position) * Vector3(1, 0, 1)
 			if away.length() > 0.01:
 				m.knock(away.normalized() * 3.0)  # Spear ★25: a poke pushes them back
-		_hurt_monster(m, peer, dmg, stun, Combat.effect(wd.type, m.stats()), crit, finisher)
+		var cue := CutCue.DEFAULT
+		if opening:
+			cue = CutCue.BLOCK if blocked else CutCue.HIT
+		_hurt_monster(m, peer, dmg, stun, Combat.effect(wd.type, m.stats()), crit, finisher, cue)
 		var shove := (m.global_position - ps.node.global_position) * Vector3(1, 0, 1)
 		if sweep and m.can_knock_down() and not m.is_down() and not m.data.get("boss",false):
 			var impulse := (9.0 if heavy else 6.5) / maxf(1.,float(m.data.size))
@@ -1070,7 +1080,7 @@ func _gem_buildup(m: Monster, gb: Dictionary) -> void:
 
 ## Host: one hit lands on a monster (sword, bolt...).
 ## eff: how it takes this damage type (Combat.effect): the colour of the hit's number.
-func _hurt_monster(m: Monster, peer: int, dmg: int, stun_amount: float, eff := 0, crit := false, finisher := false) -> void:
+func _hurt_monster(m: Monster, peer: int, dmg: int, stun_amount: float, eff := 0, crit := false, finisher := false, cue := CutCue.DEFAULT) -> void:
 	# Rock Beetle: its back is soft (owner: charge, sidestep, hit it from behind).
 	var back: float = m.data.get("soft_back", 0.0)
 	var hitter: Node3D = player_node(peer)
@@ -1119,7 +1129,7 @@ func _hurt_monster(m: Monster, peer: int, dmg: int, stun_amount: float, eff := 0
 			# F594 step 2: every hit rocks it back a small step (~0.3 m); the combo's last blow shoves it hard (~1.5 m).
 			var push := FINISHER_PUSH if finisher and not m.data.get("boss", false) else clampf(FLINCH_PUSH + dmg * 0.05, FLINCH_PUSH, 5.0)
 			m.knock(away.normalized() * push / maxf(1.0, float(m.data.get("size", 1.0))))
-	_ev_hit.rpc(m.uid, dmg, from, peer, eff, crit, m.hp <= 0.0, finisher)  # (the host decides the kill: F800)
+	_ev_hit.rpc(m.uid, dmg, from, peer, eff, crit, m.hp <= 0.0, finisher, cue)  # (the host decides the kill: F800)
 	if m.hp <= 0.0:
 		_kill(m, peer)
 	else:
@@ -1161,19 +1171,20 @@ func request_hit_friend(peer: int, target: int, heavy: bool, bolt: String = "", 
 	if _clock < _ff_ready.get(peer, 0.0):
 		return 0  # faster than the weapon can swing: not a real hit
 	var gap := ps.node.global_position.distance_to(tp.node.global_position)
+	var armor_weapon_mult := ps.armor_weapon_multiplier(item)
 	var dmg := 0.0
 	var buildup := {}
 	if bolt != "":
 		if w != "crossbow" or not Combat.BOLTS.has(bolt) or gap > Combat.BOLT_MAX + 2.0:
 			return 0
 		_ff_ready[peer] = _clock + Combat.RELOAD[clampi(tier, 0, 4)] * 0.8  # one bolt per reload
-		dmg = Combat.shot_damage(heavy, tier, bolt, {armor = 0}, gap, 1.0, Items.boost(item))
+		dmg = Combat.shot_damage(heavy, tier, bolt, {armor = 0}, gap, 1.0, Items.boost(item), {}, armor_weapon_mult)
 		for k in BOLT_BUILDUP.get(bolt, {}):
 			buildup[k] = BOLT_BUILDUP[bolt][k] * Combat.FRIENDLY_FIRE
 	else:
 		if w == "crossbow" or gap > Combat.WEAPONS[w].reach + 1.5:
 			return 0
-		dmg = Combat.damage(w, heavy, tier, {armor = 0}, 0, 1.0, Items.boost(item))
+		dmg = Combat.damage(w, heavy, tier, {armor = 0}, 0, 1.0, Items.boost(item), 0.0, 0.0, {}, armor_weapon_mult)
 		_ff_ready[peer] = _clock + Combat.WEAPONS[w].light_speed * 0.8
 	var dealt := roundi(dmg * Combat.FRIENDLY_FIRE)
 	auth.hurt(target, dealt, buildup)
@@ -1234,7 +1245,9 @@ func request_shoot(peer: int, bolt: String, aimed: bool, uid: int, from: Vector3
 		var exposed := m.is_down() or m.is_behind(ps.node.global_position)  # (F594 step 4: an earned crit)
 		var crit := exposed or m.stun.is_stunned()
 		var sit := Combat.situation(sneak, m.stun.is_stunned(), false, false, exposed)
-		dealt = Combat.shot_damage(aimed, tier, bolt, _pierced(ps, m, "crossbow"), dist, sit, gb.get("keen", 0.0) + Items.boost(ps.selected_item()) + auth.damage_boost(ps, m.kind) + ps.progress.weapon_damage_bonus("crossbow") + _perk_buff(ps, peer, m, "crossbow"), elem)
+		var item := ps.selected_item()
+		var shot_bonus: float = gb.get("keen", 0.0) + Items.boost(item) + auth.damage_boost(ps, m.kind) + ps.progress.weapon_damage_bonus("crossbow") + _perk_buff(ps, peer, m, "crossbow")
+		dealt = Combat.shot_damage(aimed, tier, bolt, _pierced(ps, m, "crossbow"), dist, sit, shot_bonus, elem, ps.armor_weapon_multiplier(item))
 		var stun_amount: float = (Combat.stun_value("crossbow", aimed, tier) + b.get("stun", 0.0)) * (1.0 + gb.get("stun", 0.0))
 		if m.data.get("boss", false) and not aimed:
 			stun_amount = 0.0  # F594 step 5: only an aimed (heavy) shot stuns a boss
@@ -1677,7 +1690,11 @@ func _judge_incoming() -> void:
 				var sb := Gems.bonus(Gems.shield_slot(me.inventory)) if def.shield else {}
 				if def.shield:  # Shield skill: stronger, cheaper blocks
 					sb = sb.duplicate()
-					sb["block"] = sb.get("block", 0.0) + Combat.boost_block(Items.boost(Gems.shield_slot(me.inventory).get("id", "")))  # bronze
+					var shield_id: String = def.get("shield_id", "")
+					sb["shield_id"] = shield_id
+					sb["shield_projectile"] = hit.get("ranged", false) and not hit.get("wave", false) and not hit.get("king", false)
+					if not Combat.SHIELD_PROTECTION.has(shield_id):
+						sb["block"] = sb.get("block", 0.0) + Combat.boost_block(Items.boost(shield_id))
 					for k in me.progress.block_bonus():
 						sb[k] = sb.get(k, 0.0) + me.progress.block_bonus()[k]
 				else:
@@ -1687,7 +1704,7 @@ func _judge_incoming() -> void:
 				if result.result == "parry" and m and String(attack_named(m, String(hit.name)).get("parry", "")) == "none":
 					# F1190 (owner, Dec 8: "I can still parry the beetle's red charge"): nothing parries it, not even a
 					# shield; holding guard only blocks it (roll out of the way instead).
-					result = Combat.defend(attack_damage, -1.0, true, def.weapon, def.shield, def.tier, true, sb)
+					result = Combat.defend(attack_damage, -1.0, true, def.weapon, def.shield, def.tier, hit.crushing, sb)
 				if hit.get("wave", false):
 					result = {result = "hit", damage = attack_damage, stun = 0.0, stamina = 0.0}  # a bell's ring goes through any shield (F980)
 				if result.result == "hit" and dwarf.get("running") and me.progress.has_star("running", 75) and randf() < 0.2:
@@ -1697,9 +1714,8 @@ func _judge_incoming() -> void:
 					result.damage *= 1.0 - Gems.bonus(me.inventory.get_slot(me.selected_slot)).get("guard", 0.0)  # Bulwark gem
 				if result.result == "block" and def.shield and hit.get("shield_stops", false):
 					result.damage = 0.0  # spit: a shield stops it completely (owner, Nov 17)
-				elif result.result == "block" and def.shield and hit.get("ranged", false) and not hit.get("wave", false) and not hit.get("king", false):
-					result.damage = minf(result.damage, attack_damage * Combat.SHIELD_RANGED_SHARE)  # F1105: thrown things barely hurt through a shield
 				if result.result == "block":
+					result.sword_block = def.shield and def.weapon == "sword"
 					ask_blocked(hit.uid)  # the host wears the shield (and a Blight gem poisons the attacker)
 				result.damage *= 1.0 - me.vitals.buff_total("guard_" + Monsters.food_guard(m.kind))  # meat of its kind (food plan)
 				result.damage *= 1.0 - me.vitals.gear.get("guard_all", 0.0)  # Stone Amber armor
@@ -1744,7 +1760,11 @@ func _judge_incoming() -> void:
 			ask_hook(hit.uid)  # F1305: the Chain Warden's hook caught us: the host lets him drag us in
 		match result.result:
 			"parry": _parry_feel(m, dwarf)
-			"block": Sfx.ui("block_thud", -4.0)  # a normal block: a dull thud (F870); a perfect parry rings
+			"block":
+				if result.get("sword_block", false):
+					_shield_clang(dwarf.global_position, m.global_position)
+				else:
+					Sfx.ui("block_thud", -4.0)
 			"hit":
 				var charged: bool = hit.get("charge", false)
 				var snd := you_hit_sound(m.kind if m else "", result.damage, String(hit.name), charged)
@@ -3222,6 +3242,19 @@ func request_hit_back(uid: int, damage: float, peer: int) -> void:
 		_hurt_monster(m, peer, back, stun)
 
 
+@rpc("authority", "call_local", "reliable")
+func _ev_shield_block(peer: int, defender: Vector3, attacker: Vector3) -> void:
+	if peer != auth.local_peer_id():
+		_shield_clang(defender, attacker)
+
+
+func _shield_clang(defender: Vector3, attacker: Vector3) -> void:
+	var outward := ((attacker - defender) * Vector3(1, 0, 1)).normalized()
+	var at := defender + Vector3.UP * .85 + outward * .48
+	Fx.burst(_root, at, Color("ffcf75"), 7, 3.2, outward + Vector3.UP * .4, 38.)
+	Sfx.play("shell_clank", at, -4., 1.18)
+
+
 ## We blocked a hit with a Bog Jade shield: maybe poison the attacker (host).
 func ask_blocked(uid: int) -> void:
 	if auth.is_host():
@@ -3244,6 +3277,9 @@ func request_blocked(uid: int, peer: int) -> void:
 	var ps := auth.get_player(peer)
 	if m == null or ps == null or ps.node.global_position.distance_to(m.global_position) > 8.0:
 		return
+	# The defender already played this once, including for ranged blocks.
+	if auth.sword_and_shield(ps):
+		_ev_shield_block.rpc(peer, ps.node.global_position, m.global_position)
 	# A blocked hit wears what blocked it once: the shield if one is equipped, else the weapon in hand.
 	var shield_at := ps.inventory.worn_slot("shield")  # (-1 = none worn, F825)
 	auth.wear_slot(ps, shield_at if not ps.inventory.get_slot(shield_at).is_empty() else ps.hand_slot())
@@ -3942,7 +3978,7 @@ func _ev_note(uid: int, text: String) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _ev_hit(uid: int, dmg: int, from := Vector3.ZERO, peer := 0, eff := 0, crit := false, killed := false, finisher := false) -> void:
+func _ev_hit(uid: int, dmg: int, from := Vector3.ZERO, peer := 0, eff := 0, crit := false, killed := false, finisher := false, cue := CutCue.DEFAULT) -> void:
 	var m: Monster = monsters.get(uid)
 	if m:
 		# Juicy hits (owner, Nov 18): sparks spray AWAY from the hitter, both fighters freeze for a blink (a bigger hit, a
@@ -3956,7 +3992,9 @@ func _ev_hit(uid: int, dmg: int, from := Vector3.ZERO, peer := 0, eff := 0, crit
 		# down or dead lies low, so the bits come from just above the floor, further out toward the hitter.)
 		var lying: bool = m.rig != null and (m.rig.knocked_down or m.rig.dead or m.rig.lying)
 		var at := m.global_position + Vector3.UP * (float(m.data.get("height", 1.0)) * (0.12 if lying else 0.55)) 				+ side * float(m.data.get("size", 1.0)) * (0.6 if lying else 0.35)
-		if m.shell_shut:
+		if cue == CutCue.BLOCK:
+			_shield_clang(m.global_position, from)
+		elif m.shell_shut:
 			# Hitting a hidden snail: a hard stony clank and sparks (it's barely hurt).
 			Fx.burst(_root, m.global_position + Vector3.UP * 0.6, Color(1.0, 0.75, 0.35), 12, 4.5, dir, 40.0)
 			Sfx.play("shell_clank", m.global_position)
@@ -3965,7 +4003,9 @@ func _ev_hit(uid: int, dmg: int, from := Vector3.ZERO, peer := 0, eff := 0, crit
 			if m.data.get("ghost", false):
 				Sfx.play("ghost_hit", m.global_position, 0.0 if heavy else -3.0, 0.85 if heavy else 1.0)  # (F1373: the ghost cries out, its bones crack; 1 in 4 the old cloth take)
 			else:
-				if finisher:  # F594 step 2: the combo's last blow lands deeper: its own sound lower, a body thud under it
+				if cue == CutCue.HIT:
+					Sfx.play("sword_cut", at)
+				elif finisher:  # F594 step 2: the combo's last blow lands deeper: its own sound lower, a body thud under it
 					Sfx.play(hit_sound(peer, true), m.global_position, 1.5, 0.82)
 					Sfx.play("thud", m.global_position, -2.0, 0.8)
 				else:

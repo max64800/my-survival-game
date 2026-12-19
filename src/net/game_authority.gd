@@ -39,6 +39,7 @@ var world: World
 var glow: GlowField
 var drops_root: Node3D
 var players: Dictionary = {}  ## peer_id -> PlayerState
+var admitted_party_size := 1  ## guests receive this count from the host's player roster
 var edit_log: Array[Vector4] = []  ## every dig: center (xyz) + packed tier & size (w, see pack_dig), for late joiners
 var removed_glow: Array[int] = []
 var cave_life: CaveLife  ## grass, ferns, small roots... (only looks, but they break when hit: F197)
@@ -120,6 +121,7 @@ class PlayerState:
 	var node: Node3D
 	var inventory := Inventory.new(Inventory.PLAYER_SIZE)  ## with backpack + equipment slots (F23)
 	var selected_slot := 0
+	var next_cut_pose := 0.0  # host clock, cosmetic only
 	var weapon_drawn := false  ## F: fighting with the equipped weapon (+ shield)
 	var hands_empty := false  ## the picked hotbar number pressed again: tool put away (owner, Nov 17)
 	var last_pick_ms := -100000  ## own computer: when a hotbar number was last pressed (F1380: a fast double tap)
@@ -214,6 +216,10 @@ class PlayerState:
 			armor += int(Items.info(inventory.equipped(part)).get("armor", 0)) * (1.0 + Upgrades.bonus(worn))
 		return minf(0.6, armor * 0.02) + progress.armor_bonus()  # Stone Skin goes past the cap
 
+	func armor_weapon_multiplier(item: String) -> float:
+		var material := Combat.active_armor_set(Combat.armor_set_counts(inventory))
+		return 1.0 + Combat.armor_weapon_bonus(material, item)
+
 
 func _enter_tree() -> void:
 	instance = self
@@ -248,6 +254,62 @@ func _exit_tree() -> void:
 
 func is_host() -> bool:
 	return multiplayer.is_server()
+
+
+## Snapshot the gear on the host before durability changes or a weapon swap.
+func sword_and_shield(ps: PlayerState) -> bool:
+	if not is_host() or Combat.weapon_of(ps.selected_item()) != "sword" or not DwarfFight.off_hand_free(ps):
+		return false
+	var slot := ps.inventory.worn_slot("shield")
+	if Durability.broken(ps.inventory.get_slot(slot)):
+		return false
+	if slot >= 0:
+		return true
+	for i in Inventory.HOTBAR_SIZE:
+		if Items.kind(ps.inventory.get_slot(i).get("id", "")) == "shield":
+			return true
+	return false
+
+
+## The owner starts the pose immediately. Only the host relays it to
+## observers. This carries no target or damage, so misses still swing.
+func share_opening_cut() -> void:
+	if pose_peers.is_empty():
+		return
+	if is_host():
+		_relay_cut(local_peer_id())
+	else:
+		_ask_cut_pose.rpc_id(1)
+
+
+@rpc("any_peer", "reliable")
+func _ask_cut_pose() -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if is_host() and pose_peers.has(sender):
+		_relay_cut(sender)
+
+
+func _relay_cut(peer: int) -> void:
+	var ps := active_player(peer)
+	if not ps or ps.vitals.is_dead() or now() < ps.next_cut_pose or not sword_and_shield(ps):
+		return
+	var duration := DwarfFight.Motion.duration("sword", false, 0, Combat.WEAPONS.sword.light_speed)
+	ps.next_cut_pose = now() + duration * .8
+	if peer != local_peer_id():
+		_show_cut_pose(peer, duration)
+	for recipient in pose_peers:
+		if recipient != peer and recipient in multiplayer.get_peers():
+			_show_cut_pose.rpc_id(recipient, peer, duration)
+
+
+@rpc("authority", "reliable")
+func _show_cut_pose(peer: int, duration: float) -> void:
+	var ps := active_player(peer)
+	if peer == local_peer_id() or not ps or not ps.node is Dwarf:
+		return
+	var model := (ps.node as Dwarf).model
+	if model and Combat.weapon_of(model._held) == "sword":
+		model.attack(duration, false, 0)
 
 
 func local_peer_id() -> int:
@@ -365,6 +427,11 @@ func _ev_world_rules(data: Dictionary) -> void:
 
 func enemy_scale() -> float:
 	return WorldRules.ENEMY_SCALE[rules.difficulty]
+
+
+## Guests keep only their own PlayerState, so use the host's roster for their count.
+func party_size() -> int:
+	return clampi(players.size() if is_host() else admitted_party_size, 1, 4)
 
 
 func spawn_gathered(item: String, count: int, at: Vector3) -> void:

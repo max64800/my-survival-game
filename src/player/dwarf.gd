@@ -440,15 +440,17 @@ func _physics_process(delta: float) -> void:
 			running = false
 	# F775: one energy bar for sprint, dodge and attack, but sprinting never spends the last dodge.
 	if body:
-		var keep := minf(Combat.DODGE_STAMINA * (prog.dodge_stamina_mult() if prog else 1.0) * DwarfFeel.SPRINT_KEEPS_DODGES, body.max_stamina() * 0.5)
-		if body.stamina <= keep + RUN_STAMINA * delta * 2.0:  # (stop a step early: one more step would dip under it)
+		var stamina_scale := (fight.gear_stamina() if running and fight else 1.0) * body.action_stamina_scale
+		var run_cost := RUN_STAMINA * (prog.run_stamina_mult() if prog else 1.0) * stamina_scale
+		var keep := minf(Combat.DODGE_STAMINA * (prog.dodge_stamina_mult() if prog else 1.0) * stamina_scale * DwarfFeel.SPRINT_KEEPS_DODGES, body.max_stamina() * 0.5)
+		if body.stamina <= keep + run_cost * delta * 2.0:  # stop early so the last dodge is still available
 			_winded = true
 		elif body.stamina >= keep + DwarfFeel.SPRINT_CATCH_BREATH:
 			_winded = false
 		if _winded:
 			running = false
-	if running and body and not body.drain_stamina(RUN_STAMINA * (prog.run_stamina_mult() if prog else 1.0) * body.action_stamina_scale, delta):
-		running = false  # out of breath
+		if running and not body.drain_stamina(run_cost, delta):
+			running = false  # out of breath
 	if dir.length() > 0.1:
 		_move_dir_buffer = dir
 		_move_dir_buffer_age = 0.0

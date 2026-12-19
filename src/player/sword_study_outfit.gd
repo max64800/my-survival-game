@@ -78,6 +78,43 @@ func _init(rig:Skeleton3D) -> void:
 		actor.set_bone_parent(id,actor.find_bone("head"))
 		locks[label]=id
 
+# Reuse the travel cape's baked collar and hanging cloth shader. The
+# motion rig faces -Z, opposite the V3 bind pose.
+var cape:MeshInstance3D
+var fabric:ShaderMaterial
+var cape_set:=-1
+func sword_cape(active:bool,prior:PackedFloat64Array) -> void:
+	if not active or current<0 or current>=LOOKS.size():
+		if cape:cape.visible=false
+		return
+	if not cape:
+		cape=MeshInstance3D.new()
+		var grid:=PlaneMesh.new()
+		grid.orientation=PlaneMesh.FACE_Z
+		grid.subdivide_width=27
+		grid.subdivide_depth=24
+		cape.mesh=grid
+		cape.custom_aabb=AABB(Vector3(-1,-1,-1),Vector3(2,3,2))
+		fabric=ShaderMaterial.new()
+		fabric.shader=preload("res://src/player/dwarf_cape.gdshader")
+		fabric.set_shader_parameter("cloth",load(V3+"cape%d.res"%tunic_index))
+		cape.material_override=fabric
+		actor.add_child(cape)
+	if cape_set!=current:
+		cape_set=current
+		fabric.set_shader_parameter("poses",load(V3+face+"_"+LOOKS[current]+"_cape.res"))
+	cape.visible=true
+	var chest:Transform3D=actor.frames.chest
+	var hips:Vector3=actor.frames.pelvis.origin
+	var rest:=Transform3D(Basis(Vector3.UP,PI),Vector3(0,.10,.018))
+	var pin:=chest.translated_local(Vector3(0,-.965,0))*rest
+	fabric.set_shader_parameter("to_body",pin)
+	fabric.set_shader_parameter("rest_body",rest)
+	fabric.set_shader_parameter("to_cape",Transform3D.IDENTITY)
+	fabric.set_shader_parameter("back",Vector4(chest.origin.z,hips.z,sin(deg_to_rad(prior[0])),1.))
+	fabric.set_shader_parameter("ground",Vector4(0,1,0,0))
+	fabric.set_shader_parameter("up",Vector3.UP)
+
 func follow(now:PackedFloat64Array,prior:PackedFloat64Array,older:PackedFloat64Array,paired:=false) -> void:
 	var lag:=clampf(deg_to_rad((now[0]-prior[0])*.64-(prior[0]-older[0])*.12),-.44,.44)
 	var pitch:=clampf((now[4]-prior[4])*1.45-(prior[4]-older[4])*.8+deg_to_rad(now[1])*.31,-.035,.22)

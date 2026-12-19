@@ -20,7 +20,7 @@ extends RefCounted
 ##   1 = the first caves: 400 m areas (Mossy x -200…200, Jungle x 220…620), squashed balls and tubes.
 ##   2 = real-shaped caves: 800 m areas (Mossy x -400…400, Jungle x 420…1220), about 4x the rooms,
 ##       passages and halls shaped the way water shapes real caves (see "layout 2" below).
-const LAYOUT_LATEST := 33
+const LAYOUT_LATEST := 34
 ## What brand-new worlds get. Layout 2: the real-shaped caves (F211 step 1, OK'd by the owner Nov 17). Layout 3: the
 ## same plus tall/wide/joined caverns and cliff exits with ledge paths (F230, F231). Old saves keep the layout they were
 ## made with; robots can try older caves with "-- layout=1" or "-- layout=2". Layout 4: the same plus a huge first
@@ -79,7 +79,8 @@ const SMALL_ROOT_CAVES := 30  ## F1322: new worlds can look farther for a small 
 const CAVE_APPROACH_FIXES := 31  ## F1326: nearby dungeon fires and a fallback shaft search
 const SMOOTHER_TUNNELS := 32  ## F1120: reduce sharp noise along tunnel floors in new worlds
 const WALKABLE_LEDGES := 33
-const LAYOUT_DEFAULT := WALKABLE_LEDGES
+const WALKABLE_SHRINES := 34  ## F1186: try more wall sites and check each shrine entrance on the carved floor
+const LAYOUT_DEFAULT := WALKABLE_SHRINES
 const ALL_DUNGEONS := 28  ## from this layout on, every dungeon must find its spot
 const ZONE1_ONLY := 27  ## from this layout on, only zone 1 is built (has_zone2)
 ## The dungeon test world (owner, Nov 20: "do not build any caves at all, the way in should be a small cave like where
@@ -3594,7 +3595,7 @@ func _bake_shapes() -> void:
 		_seg_r.append(s.r)
 		_seg_k.append(k)
 		_seg_h.append(h)
-		_walkway_support.append(1 if made_layout == WALKABLE_LEDGES and (s.get("ledge", false) or s.get("ramp", false)) else 0)
+		_walkway_support.append(1 if made_layout in [WALKABLE_LEDGES, WALKABLE_SHRINES] and (s.get("ledge", false) or s.get("ramp", false)) else 0)
 		# How far the shape reaches from its centre line: sideways (x, z), down, up.
 		var r := float(s.r)
 		var side := r
@@ -4021,8 +4022,8 @@ func _plan_shrines(rng: RandomNumberGenerator, r0: int, r1: int, s0: int, s1: in
 	var more := 3 if made_layout >= 2 else 1  # (the same "add more", Nov 17)
 	var open_want := 5 * more if all_open else 3 * more  # (layout 20: the sealed ones are open too)
 	var sealed_want := 0 if all_open else 2 * more
-	# Geometry stays frozen until _bake_shapes below. New POIs can only rule out
-	# more sites. Remember rejected wall/style pairs without skipping any dice.
+	# Remember rejected wall/style pairs without skipping any dice. On new layouts
+	# a shrine that passes its entrance check becomes part of the terrain immediately.
 	var rejected := {}
 	for attempt in 800 * more:
 		if geodes >= 6 * more and shrines_open >= open_want and shrines_sealed >= sealed_want:
@@ -4041,7 +4042,8 @@ func _plan_shrines(rng: RandomNumberGenerator, r0: int, r1: int, s0: int, s1: in
 		if shrines_open < open_want and made_layout >= SHRINE_CARVED and made_layout < DUNGEON_ONLY:
 			var site := Vector3i(sgi, wall, shrines_open % SHRINE_STYLES.size())
 			if not rejected.has(site):
-				if _plan_carved_shrine(sg, side, shrines_open, biome):
+				var style: int = SHRINE_STYLES[(shrines_open + seed) % SHRINE_STYLES.size()]
+				if _try_shrine_wall(sg, side, style, biome):
 					shrines_open += 1
 					continue
 				rejected[site] = true
@@ -4066,9 +4068,42 @@ func _plan_shrines(rng: RandomNumberGenerator, r0: int, r1: int, s0: int, s1: in
 			rooms.append({center = c, radii = Vector3(2.8, 2.8, 2.8), big = false, kind = "shrine", sealed = true, biome = biome})
 			_add_poi("shrine", c, -side, rooms.size() - 1)
 			shrines_sealed += 1
+	if made_layout >= WALKABLE_SHRINES and made_layout < DUNGEON_ONLY and shrines_open < 12:
+		_fill_shrine_gaps(s0, s1, spawn, biome, shrines_open)
 	if made_layout >= 2:
 		_ramp_high_holes(r0, r1, cx)
 	_bake_shapes()
+
+
+## The rotating first pass can exhaust sites for one shape while others still fit.
+func _fill_shrine_gaps(s0: int, s1: int, spawn: Vector3, biome: String, count: int) -> void:
+	var rejected := {}
+	var counts := {}
+	for i in count:
+		var style: int = SHRINE_STYLES[(i + seed) % SHRINE_STYLES.size()]
+		counts[style] = counts.get(style, 0) + 1
+	for wanted in range(1, 5):
+		if SHRINE_STYLES.all(func(style: int) -> bool: return counts.get(style, 0) >= wanted):
+			continue
+		for i in range(s0, s1):
+			if count >= 12 and wanted == 4:
+				return
+			var sg: Dictionary = segments[i]
+			var mid: Vector3 = (sg.a + sg.b) * 0.5
+			if mid.distance_to(spawn) < 25.0 or not _clear_of_keep(mid, Vector3.ONE * 5.0):
+				continue
+			var side: Vector3 = (sg.b - sg.a).cross(Vector3.UP).normalized()
+			for wall: int in [-1, 1]:
+				for j in SHRINE_STYLES.size():
+					var style: int = SHRINE_STYLES[(j + seed) % SHRINE_STYLES.size()]
+					var site := Vector3i(i, wall, j)
+					if counts.get(style, 0) >= wanted or rejected.has(site):
+						continue
+					rejected[site] = true
+					if _try_shrine_wall(sg, side * wall, style, biome, true):
+						counts[style] = counts.get(style, 0) + 1
+						count += 1
+						break
 
 
 ## Layout 20 (F969): an open shrine at c beside tunnel piece sg is cut into the tunnel's own wall: the tunnel is not a
@@ -4166,9 +4201,19 @@ func _sh_arch(x: float, y: float, z: float, hw: float, ht: float, z_back: float)
 	return maxf(a, maxf(z - 0.5, z_back - z))
 
 
-## Plans a carved shrine on tunnel piece sg, on its `side` wall (the n-th one picks its style). False = no room here:
+func _try_shrine_wall(sg: Dictionary, side: Vector3, style: int, biome: String, filling := false) -> bool:
+	var fractions := [0.5, 0.25, 0.75] if made_layout >= WALKABLE_SHRINES else [0.5]
+	if filling:
+		fractions.append_array([0.125, 0.875])
+	for fraction: float in fractions:
+		if _plan_carved_shrine(sg, side, style, biome, fraction, filling):
+			return true
+	return false
+
+
+## Plans a carved shrine on tunnel piece sg, on its `side` wall. False = no room here:
 ## the tunnel is steep or not a plain tube, it's in a cavern's air, or the rock round the shrine isn't whole.
-func _plan_carved_shrine(sg: Dictionary, side: Vector3, n: int, biome: String) -> bool:
+func _plan_carved_shrine(sg: Dictionary, side: Vector3, style: int, biome: String, fraction: float, filling: bool) -> bool:
 	var k := int(sg.get("k", TUBE))
 	if sg.get("ramp", false) or sg.get("ledge", false) or k >= MINE:
 		return false
@@ -4186,10 +4231,9 @@ func _plan_carved_shrine(sg: Dictionary, side: Vector3, n: int, biome: String) -
 			half = 1.35
 		LOW:
 			half = float(sg.get("h", r))
-	var mid := (a + b) * 0.5
+	var mid := (a + b) * 0.5 if fraction == 0.5 else a.lerp(b, fraction)
 	var f := Vector3(side.x, 0.0, side.z).normalized()
 	var o := Vector3(mid.x, mid.y - r * 0.6, mid.z) + f * (half - 2.0)  # (the tunnel's wall at its floor: z = -2)
-	var style: int = SHRINE_STYLES[(n + seed) % SHRINE_STYLES.size()]
 	# The real floor in front of where you walk in (the soft joins between tunnel pieces dig it ~1 m below the planned
 	# one, and a tunnel may slope a little: the ledge's stair starts 5 m along, so it's measured there).
 	var probe := shrine_world(o, f, Vector3(-5.0 if style == SHAPE_LEDGE else 0.0, 1.5, 1.0))
@@ -4205,7 +4249,7 @@ func _plan_carved_shrine(sg: Dictionary, side: Vector3, n: int, biome: String) -
 	var m: Vector2 = st.mid
 	var c := shrine_world(o, f, Vector3(m.x, 1.8, m.y))
 	var rr := float(st.r)
-	if not _far_from_pois(c, 20.0) or not _clear_of_keep(c, Vector3(rr + 1.0, 5.0, rr + 1.0)):
+	if not _far_from_pois(c, 20.0, filling) or not _clear_of_keep(c, Vector3(rr + 1.0, 5.0, rr + 1.0)):
 		return false
 	for rm in rooms:
 		if rm.get("sealed", false) or rm.kind in ["shrine", "geode"]:
@@ -4225,10 +4269,45 @@ func _plan_carved_shrine(sg: Dictionary, side: Vector3, n: int, biome: String) -
 					return false
 	rooms.append({center = c, radii = Vector3(rr, 2.6, rr), big = false, kind = "shrine", sealed = false, biome = biome,
 		shape = style, shrine_o = o, shrine_f = f})
+	if made_layout >= WALKABLE_SHRINES:
+		_bake_shapes()
+		if not _shrine_approach_walkable(o, f, style):
+			rooms.pop_back()
+			_bake_shapes()
+			return false
 	_add_poi("shrine", shrine_world(o, f, st.rune), -f, rooms.size() - 1)
 	pois[-1].style = SHAPE_NAMES[style]
 	pois[-1].o = o
 	shrine_keep.append({o = o, f = f, x0 = st.x0, x1 = st.x1, z0 = st.z0})
+	return true
+
+
+## Check the actual blend of the tunnel and shrine before keeping the entrance.
+func _shrine_approach_walkable(o: Vector3, f: Vector3, style: int) -> bool:
+	var path: Array[Vector3]
+	match style:
+		SHAPE_GROTTO:
+			path = [Vector3(0.0, 0.0, 0.5), Vector3(0.0, 0.78, -6.6)]
+		SHAPE_SPRING:
+			path = [Vector3(0.3, 0.0, 0.5), Vector3(0.4, -0.15, -5.6)]
+		SHAPE_LEDGE:
+			path = [Vector3(-6.5, 0.0, -0.5), Vector3(-5.2, 0.0, -3.1), Vector3(0.6, 2.4, -3.1), Vector3(2.5, 2.45, -4.2)]
+	var previous := INF
+	for i in range(1, path.size()):
+		var steps := ceili(path[i - 1].distance_to(path[i]) / 0.5)
+		for j in steps + 1:
+			var at := shrine_world(o, f, path[i - 1].lerp(path[i], float(j) / steps))
+			var low := find_floor(at.x, at.z, at.y + 1.0, at.y - 1.5).y
+			var high := low + 0.25
+			for sample in 6:
+				var y := (low + high) * 0.5
+				if sdf_at(Vector3(at.x, y, at.z)) > 0.0:
+					high = y
+				else:
+					low = y
+			if low < at.y - 1.5 or low - previous > 0.55:
+				return false
+			previous = low
 	return true
 
 
@@ -4345,9 +4424,13 @@ func _add_poi(type: String, pos: Vector3, normal: Vector3, room: int) -> void:
 	pois.append({id = pois.size(), type = type, pos = pos, normal = normal, room = room, biome = _poi_biome})
 
 
-func _far_from_pois(p: Vector3, d: float) -> bool:
+func _far_from_pois(p: Vector3, d: float, filling_shrine_gaps := false) -> bool:
 	for q in pois:
-		if q.pos.distance_to(p) < d:
+		if filling_shrine_gaps and q.type == "shrine" and q.has("style"):
+			# Two carved rooms each reach about 5 m from their centre.
+			if (rooms[q.room].center as Vector3).distance_to(p) < 16.0:
+				return false
+		elif q.pos.distance_to(p) < d:
 			return false
 	for q in _old_spots:
 		if q.distance_to(p) < d:

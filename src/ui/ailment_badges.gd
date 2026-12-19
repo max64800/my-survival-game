@@ -11,6 +11,10 @@ const ICONS := {"burn": "burn", "chill": "chill", "poison": "poison", "frozen": 
 const RING := {"burn": Color(1.0, 0.6, 0.2), "chill": Color(0.6, 0.8, 1.0), "poison": Color(0.55, 0.95, 0.35), "frozen": Color(0.85, 0.97, 1.0)}
 
 const TIRED_RING := Color(1.0, 0.55, 0.2)  ## F1266: the Exhausted badge's orange
+const ROLL_MARKS := ["L", "M", "H"]
+const ARMOR_TILES := {leather = 3, copper = 4, bronze = 5}
+const ROLL_FEEL := ["Travels farthest and recovers fastest.", "Standard roll distance and recovery.",
+	"Travels the shortest distance and takes longest to recover."]
 
 var _badges := {}  ## effect -> Badge
 
@@ -79,6 +83,83 @@ func _extra(k: String, on: bool, ring_left: float, text: String) -> void:
 		_badges.erase(k)
 	if on:
 		_badges[k].set_state(clampf(ring_left, 0.0, 1.0), 0, text)
+
+
+static func roll_tip(roll: int, overloaded: bool, shiftstep: bool) -> String:
+	if overloaded:
+		return "Cannot roll while overloaded."
+	var extra := roundi((ItemWeights.COMBAT_STAMINA[roll] - 1.0) * 100.0)
+	var tip: String = "Dodge becomes a blink." if shiftstep else ROLL_FEEL[roll]
+	if extra > 0:
+		tip += "\n+%d%% stamina cost for attacks, sprints and dodges." % extra
+	return tip
+
+
+static func armor_tip(material: String) -> String:
+	var profile: Dictionary = Combat.ARMOR_SETS[material]
+	return "+%d%% physical damage with %s." % [roundi(Combat.ARMOR_SET_BONUS * 100.0), profile.description]
+
+
+func show_gear(material: String, weapon_matches: bool, roll: int, overloaded: bool, shiftstep: bool) -> void:
+	if roll >= 0:
+		_gear_badge("roll", roll, "×" if overloaded else ROLL_MARKS[roll], roll_tip(roll, overloaded, shiftstep), overloaded)
+	else:
+		_gear_badge("roll")
+	if material.is_empty():
+		_gear_badge("armor_set")
+		return
+	_gear_badge("armor_set", ARMOR_TILES[material], "",
+		armor_tip(material), not weapon_matches)
+
+
+func _gear_badge(key: String, tile := -1, mark := "", tip := "", dimmed := false) -> void:
+	var b: GearBadge = _badges.get(key)
+	if tip.is_empty():
+		if b:
+			b.hide()
+		return
+	if b == null:
+		b = GearBadge.new()
+		b.name = "RollBadge" if key == "roll" else "ArmorSetBadge"
+		b.custom_minimum_size = Vector2(SIZE, SIZE)
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		add_child(b)
+		_badges[key] = b
+	b.show()
+	var opacity := 0.60 if dimmed else 1.0
+	if b.tooltip_text != tip or b.mark != mark or b.tile != tile or not is_equal_approx(b.modulate.a, opacity):
+		b.tile = tile
+		b.mark = mark
+		b.tooltip_text = tip
+		b.modulate.a = opacity
+		b.queue_redraw()
+
+
+class GearBadge extends Control:
+	const ATLAS := preload("res://assets/icons/status/gear_badges.png")
+	const TILE_SIZE := 256
+	var tile := -1
+	var mark := ""
+
+	func _make_custom_tooltip(for_text: String) -> Object:
+		return ItemTipSlot.make_tip(for_text)
+
+	func _draw() -> void:
+		if tile < 0:
+			return
+		var unit := minf(size.x, size.y) / 44.0
+		draw_set_transform(size * 0.5, 0.0, Vector2.ONE * unit)
+		var origin := Vector2(tile % 3, floori(tile / 3.0)) * TILE_SIZE
+		var source := Rect2(origin, Vector2.ONE * TILE_SIZE)
+		draw_texture_rect_region(ATLAS, Rect2(-22.0, -22.0, 44.0, 44.0), source)
+		if mark.is_empty():
+			return
+		var pin := Vector2(13, 13)
+		draw_circle(pin, 8.0, Color("946a38"), true, -1.0, true)
+		draw_circle(pin, 6.8, Color("241a13"), true, -1.0, true)
+		var font := get_theme_default_font()
+		var width := font.get_string_size(mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		draw_string(font, pin + Vector2(-width * 0.5, 4.0), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("fff0cf"))
 
 
 class Badge:

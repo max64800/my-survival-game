@@ -143,7 +143,7 @@ static func _place(maker: CaveMaker) -> Array[Dictionary]:
 
 ## The first pass can lose all its low crystals to reserved areas and paths.
 static func _fill_low_crystal_gaps(maker: CaveMaker, spots: Array[Dictionary], taken: Array, trees: Array) -> void:
-	if maker.made_layout != CaveMaker.WALKABLE_LEDGES:
+	if maker.made_layout not in [CaveMaker.WALKABLE_LEDGES, CaveMaker.WALKABLE_SHRINES]:
 		return
 	var near := {}
 	var crystals: Array[Dictionary] = []

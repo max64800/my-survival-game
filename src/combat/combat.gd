@@ -8,6 +8,38 @@ class_name Combat
 ## Critical hits (F594 step 4, owner's pick: earned only, no luck; was a small random chance, F137): a hit from behind,
 ## on a stunned enemy or on a knocked-down one hits this much harder (red "!" number). See situation().
 const CRIT_MULT := 1.75
+const ARMOR_SET_PIECES := 3
+const ARMOR_SET_BONUS := 0.10
+const ARMOR_SETS := {
+	"leather": {weapons = ["spear", "crossbow"], description = "spear & crossbow"},
+	"copper": {weapons = ["sword", "axe", "mace", "spear"], description = "one-handed melee"},
+	"bronze": {weapons = ["axe_2h", "mace_2h"], description = "two-handed melee"},
+}
+
+
+static func armor_set_counts(inv: Inventory) -> Dictionary:
+	var counts := {leather = 0, copper = 0, bronze = 0}
+	for part in ["head", "chest", "legs", "feet"]:
+		var slot := inv.get_slot(inv.worn_slot(part))
+		if slot.is_empty() or Durability.broken(slot):
+			continue
+		var material: String = Items.info(slot.id).get("look", "")
+		if counts.has(material):
+			counts[material] += 1
+	return counts
+
+
+static func active_armor_set(counts: Dictionary) -> String:
+	for material: String in counts:
+		if counts[material] >= ARMOR_SET_PIECES:
+			return material
+	return ""
+
+
+static func armor_weapon_bonus(material: String, item: String) -> float:
+	if material.is_empty() or Items.kind(item) != "weapon":
+		return 0.0
+	return ARMOR_SET_BONUS if weapon_of(item) in ARMOR_SETS[material].weapons else 0.0
 
 
 static var WEAPONS := {
@@ -125,7 +157,7 @@ static func effect(type: String, target: Dictionary) -> int:
 ## w = weapon id, tier 0-4, quality/upgrade = bonus fractions (0.08 = +8%).
 ## target = {armor, slash, blunt, pierce (multipliers), fire/frost/poison (resist 0..1)}
 static func damage(w: String, heavy: bool, tier: int, target: Dictionary, combo_step: int = 0,
-		situation: float = 1.0, quality: float = 0.0, upgrade: float = 0.0, buff: float = 0.0, elemental := {}) -> int:
+		situation: float = 1.0, quality: float = 0.0, upgrade: float = 0.0, buff: float = 0.0, elemental := {}, weapon_mult := 1.0) -> int:
 	var wd: Dictionary = WEAPONS.get(w, WEAPONS.fists)
 	var base: float = wd.heavy if heavy else wd.light
 	var combo: Array = wd.combo
@@ -134,7 +166,7 @@ static func damage(w: String, heavy: bool, tier: int, target: Dictionary, combo_
 	phys *= target.get(wd.type, 1.0)
 	var armor: float = target.get("armor", 0.0) * (1.0 - wd.get("armor_break", 0.0))
 	phys *= 100.0 / (100.0 + armor)
-	phys *= situation
+	phys *= situation * weapon_mult
 	var elem := 0.0
 	for e in elemental:
 		elem += elemental[e] * (1.0 - minf(target.get(e, 0.0), 1.0))
@@ -162,13 +194,13 @@ static func boost_block(boost: float) -> float:
 
 
 ## A crossbow bolt's damage. `dist` fades it out past 40 m.
-static func shot_damage(aimed: bool, tier: int, bolt: String, target: Dictionary, dist: float, situation: float = 1.0, buff: float = 0.0, extra := {}) -> int:
+static func shot_damage(aimed: bool, tier: int, bolt: String, target: Dictionary, dist: float, situation: float = 1.0, buff: float = 0.0, extra := {}, weapon_mult := 1.0) -> int:
 	var b: Dictionary = BOLTS.get(bolt, BOLTS.bolt_stone)
 	var wd: Dictionary = WEAPONS.crossbow
 	var phys: float = (wd.heavy if aimed else wd.light) * TIER_DAMAGE[clampi(tier, 0, 4)] * b.mult
 	phys *= target.get(b.get("type", "pierce"), 1.0)
 	phys *= 100.0 / (100.0 + target.get("armor", 0.0) * (1.0 - maxf(b.get("armor_break", 0.0), wd.get("armor_break", 0.0))))  # (the crossbow pierces armor, F532)
-	phys *= situation * range_falloff(dist) * (1.0 + buff)
+	phys *= situation * range_falloff(dist) * (1.0 + buff) * weapon_mult
 	var elem := 0.0
 	var el: Dictionary = b.get("elemental", {}).duplicate()
 	for e in extra:  # gems in the crossbow
@@ -199,6 +231,16 @@ const PARRY_STAMINA_SHIELD := 10.0
 ## F1105 (owner, Dec 2): a bolt, slag lump or thrown thing caught on the shield does very little: this share of it.
 const SHIELD_RANGED_SHARE := 0.1
 
+# Damage stopped on ordinary and crushing hits, stamina spent per point of damage,
+# and the maximum share of an ordinary projectile that gets through.
+const SHIELD_PROTECTION := {
+	"shield_stone": {block = 0.25, crush = 0.15, stamina = 0.85, projectile = 0.40},
+	"shield_shell": {block = 0.50, crush = 0.30, stamina = 0.65, projectile = 0.06},
+	"shield_copper": {block = 0.60, crush = 0.45, stamina = 0.50, projectile = 0.10},
+	"shield_bronze": {block = 0.65, crush = 0.60, stamina = 0.42, projectile = 0.10},
+	"shield_silver": {block = 0.72, crush = 0.65, stamina = 0.35, projectile = 0.08},
+}
+
 
 ## Judging a defense at the moment a hit lands (doc 2.4).
 ## pressed_ago = seconds since block was pressed (-1 = not holding block).
@@ -217,8 +259,16 @@ static func defend(hit: float, pressed_ago: float, holding: bool, w: String, has
 			stun = STUN_SHIELD_PARRY if has_shield else STUN_WEAPON_PARRY}
 	if holding:
 		var reduction: float = SHIELD_BLOCK[clampi(tier, 0, 4)] if has_shield else WEAPONS.get(w, WEAPONS.fists).block
+		var stamina_share := 0.5 if has_shield else 1.0
+		var profile: Dictionary = SHIELD_PROTECTION.get(bonus.get("shield_id", ""), {}) if has_shield else {}
+		if not profile.is_empty():
+			reduction = profile.crush if crushing else profile.block
+			stamina_share = profile.stamina
 		reduction = minf(0.9, reduction + bonus.get("block", 0.0))  # block reduction caps at 90%
-		return {result = "block", damage = hit * (1.0 - reduction), stamina = hit * (0.5 if has_shield else 1.0) * (1.0 - bonus.get("block_stamina", 0.0)),
+		var damage := hit * (1.0 - reduction)
+		if has_shield and bonus.get("shield_projectile", false):
+			damage = minf(damage, hit * float(profile.get("projectile", SHIELD_RANGED_SHARE)))
+		return {result = "block", damage = damage, stamina = hit * stamina_share * (1.0 - bonus.get("block_stamina", 0.0)),
 			stun = STUN_SHIELD_BLOCK if has_shield else 0.0}
 	return {result = "hit", damage = hit, stamina = 0.0, stun = 0.0}
 

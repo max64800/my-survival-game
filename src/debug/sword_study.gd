@@ -92,7 +92,12 @@ func _ready() -> void:
 	path_preview.visible=false
 	add_child(path_preview)
 	_ui()
-	_choose(-1)
+	if "claude=sword-shield-polish" in OS.get_cmdline_user_args():
+		_dress(3)
+		actor.shield.visible=true
+		_choose(0)
+	else:
+		_choose(-1)
 	_camera()
 	print("SWORD_STUDY_READY")
 
@@ -330,7 +335,7 @@ func _blade_path() -> ImmediateMesh:
 	path.surface_begin(Mesh.PRIMITIVE_LINE_STRIP,mat)
 	for j in 121:
 		var t:=j/120.
-		actor.apply(Motion.sample(index,t))
+		actor.apply(Motion.sample(index,t,actor.shield.visible))
 		var dt:float=t-Motion.BEAT[index]
 		path.surface_set_color(Color("ffcc6c") if absf(dt)<.155 else Color("6995b2"))
 		path.surface_add_vertex(actor.sword.transform*(Vector3.UP*1.176))
@@ -365,6 +370,7 @@ func _update_target() -> void:
 
 func _shield() -> void:
 	actor.shield.visible=not actor.shield.visible
+	tip_paths.clear()
 
 func _choose(i:int) -> void:
 	if tour:tour.set_pressed_no_signal(false)
@@ -489,10 +495,11 @@ func _history(seconds:float) -> PackedFloat64Array:
 		if not loop_all:return Motion.recover(move,1.+time/RESET_TIME)
 		move=posmod(move-1,4)
 		time+=Motion.LENGTH[move]
-	return Motion.sample(move,time/Motion.LENGTH[move])
+	return Motion.sample(move,time/Motion.LENGTH[move],actor.shield.visible)
 
 func _process(dt:float) -> void:
 	if kit.kind:
+		if outfit.cape:outfit.cape.visible=false
 		_tool_frame(dt)
 		return
 	if playing:
@@ -513,11 +520,13 @@ func _process(dt:float) -> void:
 					connector=RESET_TIME
 					elapsed=0.
 			phase=elapsed/Motion.LENGTH[index]
-	pose=Motion.sample(0,0.) if idle else Motion.sample(index,phase)
+	pose=Motion.sample(0,0.) if idle else Motion.sample(index,phase,actor.shield.visible)
 	if connector>0.:
 		pose=Motion.recover(index,1.-connector/RESET_TIME)
 	actor.apply(pose)
-	outfit.follow(pose,_history(.085),_history(.17))
+	var prior:=_history(.085)
+	outfit.follow(pose,prior,_history(.17))
+	outfit.sword_cape(index==0 and actor.shield.visible,prior)
 	if target.visible:_update_target()
 	if path_preview.visible:
 		path_preview.mesh=null if idle or connector>0. else _blade_path()

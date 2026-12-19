@@ -214,7 +214,7 @@ func attack(duration: float, heavy: bool, combo_step: int = -1, move: String = "
 		elif weapon not in ["spear", "shield","crossbow"] or (_trail_socket()==_hand and weapon == "spear" and combo_step == DwarfFight.SPEAR_SPIN_STEP):
 			# (during the strike itself, not the wind-up: owner, Nov 18, "juicy swipes"; the spear only in its spin)
 			var spin := weapon == "spear"
-			if weapon != "fists":
+			if weapon != "fists" and not (combat_pose and combat_pose.opening_cut()):
 				get_tree().create_timer(duration * (beat-.15)).timeout.connect(func() -> void:  # F707: a quick swish (owner's pick, Nov 26)
 					Sfx.play("swing_light", _hand.global_position, (-6.0 if heavy else -9.0) + whoosh_db, randf_range(0.92, 1.08)))
 			get_tree().create_timer(duration * (beat-.15)).timeout.connect(func() -> void:
@@ -514,7 +514,14 @@ var lift_need := 0.0  ## (for the tests) the lift the last frame asked for
 
 
 func _process(delta: float) -> void:
-	if combat_pose:combat_pose.advance(delta * dwarf_rig.swing_rate)
+	if combat_pose:
+		var step:=delta*dwarf_rig.swing_rate
+		# One crossing per cut, even if hit stop pauses the animation.
+		if combat_pose.opening_cut():
+			var release:=combat_pose.length*combat_pose.beat*CombatPose.Motion.RELEASE/combat_pose.contact
+			if combat_pose.elapsed<release and combat_pose.elapsed+step>=release:
+				Sfx.play("swing_light",_trail_socket().global_position,whoosh_db-9.)
+		combat_pose.advance(step)
 	if dwarf_rig == null or (_down_left <= 0.0 and dwarf_rig.position.y == 0.0):
 		return
 	_down_left -= delta

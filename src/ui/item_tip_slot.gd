@@ -10,6 +10,10 @@ const FONT := 17
 
 func _make_custom_tooltip(for_text: String) -> Object:
 	var k := clampf(get_global_transform_with_canvas().get_scale().x, 1.0, 2.5)
+	return make_tip(for_text, k)
+
+
+static func make_tip(for_text: String, k := 1.0) -> Control:
 	var box := PanelContainer.new()
 	box.add_theme_stylebox_override("panel", _style(k))
 	var text := RichTextLabel.new()

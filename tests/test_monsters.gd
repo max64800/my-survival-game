@@ -116,6 +116,32 @@ func test_sword_damage_and_kill() -> void:
 	_teardown()
 
 
+func test_armor_set_bonus_changes_host_melee_and_bolt_damage() -> void:
+	await _setup(false)
+	var spear_slot := ps.inventory.add_worn("spear_copper")
+	ps.weapon_drawn = true
+	var melee := _spawn("cave_spider", Vector3.RIGHT * 1.3)
+	melee.state = Monster.State.CHASE
+	var base_hit := auth.monsters.request_attack(1, PackedInt32Array([melee.uid]), false, 0, false)
+	ps.inventory.add_worn("crossbow_copper")
+	ps.inventory.add("bolt_stone", 2)
+	var ranged := _spawn("cave_spider", Vector3.RIGHT * 4.0)
+	ranged.state = Monster.State.CHASE
+	var base_shot := auth.monsters.request_shoot(1, "bolt_stone", false, ranged.uid, player.global_position, ranged.global_position)
+	for id in ["cap_leather", "tunic_leather", "trousers_leather"]:
+		ps.inventory.slots[Inventory.equip_index(Inventory.equip_slot_for(id))] = {id = id, count = 1}
+	var target := _spawn("cave_spider", Vector3.RIGHT * 4.0)
+	target.state = Monster.State.CHASE
+	var set_shot := auth.monsters.request_shoot(1, "bolt_stone", false, target.uid, player.global_position, target.global_position)
+	ps.inventory.set_worn(spear_slot, true)
+	target = _spawn("cave_spider", Vector3.RIGHT * 1.3)
+	target.state = Monster.State.CHASE
+	var set_hit := auth.monsters.request_attack(1, PackedInt32Array([target.uid]), false, 0, false)
+	check(base_hit > 0 and set_hit > base_hit, "host increases matching melee damage")
+	check(base_shot > 0 and set_shot > base_shot, "host increases matching crossbow damage")
+	_teardown()
+
+
 ## Owner, chat 16: one-handed weapons have no heavy attack; left click while blocking = a shield bash.
 func test_shield_bash_hits_with_the_shield() -> void:
 	await _setup()

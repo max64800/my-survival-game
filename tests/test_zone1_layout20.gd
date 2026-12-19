@@ -152,9 +152,20 @@ func test_every_place_reachable_from_the_start() -> void:
 		for i in m.rooms.size():
 			if m.rooms[i].get("kind", "") == "shrine":
 				want[i] = "shrine"
+		var walker: CaveWalk
+		var lost: Array[int] = []
 		for i in want:
-			if _mossy(m, i) and m.rooms[i].get("kind", "") != "geode":  # (geodes are sealed crystal pockets you dig into)
-				check(got.has(i), "seed %d: room %d (%s) can be walked to from the start" % [sd, i, want[i]])
+			if not _mossy(m, i) or m.rooms[i].get("kind", "") == "geode":
+				continue  # geodes are sealed crystal pockets you dig into
+			var reached := got.has(i)
+			if not reached and m.made_layout >= CaveMaker.WALKABLE_SHRINES and m.rooms[i].has("shrine_o"):
+				# The coarse room ellipsoid can miss a shrine's carved doorway.
+				# Ground samples still have to connect it to the first cavern in both directions.
+				if walker == null:
+					walker = CaveWalk.new(m)
+					lost = walker.lost_rooms(walker.home())
+				reached = i not in lost
+			check(reached, "seed %d: room %d (%s) can be walked to from the start" % [sd, i, want[i]])
 
 
 const CELL := 8.0

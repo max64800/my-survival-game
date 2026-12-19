@@ -1,10 +1,10 @@
 class_name DwarfFight
 extends Node
 ## The dwarf's fighting controls (combat doc 1.5), used while a weapon or shield is in hand:
-##   Left click = light attack · click again or hold it = keep swinging (combo), each hit stronger than the last
+##   Left click = one light attack · click again for a follow-up near the end of recovery
 ##   Right click hold = block · tap right before a hit = PERFECT PARRY · left click while blocking (shield) = shield bash
 ##   Great axe / great maul: right click = heavy spin, middle click held = block (one-handed weapons have no heavy)
-##   Left Ctrl (+ direction) = dodge-roll (safe from 0.05 s to 0.30 s into the roll); hold it down for a longer dash (F702)
+##   Left Ctrl (+ direction) = dodge-roll; equipped combat gear sets the roll class
 ##   Crossbow: right click hold = aim (no spread, zoom) · left click = shoot · R = reload
 
 signal message(text: String, color: Color)
@@ -12,8 +12,9 @@ signal message(text: String, color: Color)
 var dwarf: Dwarf
 var clock := 0.0
 var _busy := 0.0  ## seconds until we can attack again
-var _lock_off := 0.0  ## F790: how far (radians) this swing turns him away from where the camera looks, toward an enemy
-var _lock_until := 0.0  ## ... until this clock time (the end of the swing)
+var _strike_yaw := 0.0
+var _strike_id := 0
+const ROLL_CANCEL_TAIL := 0.12
 const Motion=preload("res://src/player/delver_motion.gd")
 var _combo_weapon:=""
 var _queued_until:=-1.
@@ -28,6 +29,7 @@ var _lantern_hint_at := -100.0
 var _dodge_t := -1.0
 var _blink := false  ## this dodge is a Shiftstep blink (F1184)
 var _dodge_dir := Vector3.ZERO
+var _roll_class := ItemWeights.Roll.LIGHT
 var _dodge_held_grace := 0.0  ## seconds of slack so one dropped input frame doesn't end a held dash early (F702)
 const DODGE_RELEASE_GRACE := 0.1
 const TRIAL_ROLL := .68
@@ -187,8 +189,12 @@ func can_guard() -> bool:
 
 
 func is_blocking() -> bool:
-	return (weapon_mode() or tool_blocks()) and not is_crossbow() and stagger <= 0.0 and _dodge_t < 0.0 and Input.is_action_pressed(block_action()) \
-		and Controls.captured()
+	return _busy <= 0.0 and not is_stunned() and _guard_requested()
+
+
+func _guard_requested() -> bool:
+	return can_guard() and Input.is_action_pressed(block_action()) and Controls.captured()
+
 
 
 func dodging() -> bool:
@@ -209,14 +215,15 @@ func dodge_dir() -> Vector3:
 func invulnerable() -> bool:
 	if blinking():
 		return true
-	return _dodge_t >= Combat.DODGE_IFRAME.x and _dodge_t <= Combat.DODGE_IFRAME.y
+	var safe_until := 0.36 if not DwarfRig.iron_trial and _roll_class == ItemWeights.Roll.HEAVY else Combat.DODGE_IFRAME.y
+	return _dodge_t >= Combat.DODGE_IFRAME.x and _dodge_t <= safe_until
 
 
 ## For the monster manager: is the player blocking, and when did they press it?
 func defense_state() -> Dictionary:
 	var holding := is_blocking()
-	return {holding = holding, pressed_ago = (clock - _block_pressed_at) if holding and _busy <= 0.0 else -1.0,  # (F1340: no parry mid-swing)
-		weapon = weapon(), shield = has_shield(), tier = shield_tier() if has_shield() else tier()}
+	return {holding = holding, pressed_ago = clock - _block_pressed_at if holding and _block_pressed_at >= 0.0 else -1.0,
+		weapon = weapon(), shield = has_shield(), shield_id = shield_item(), tier = shield_tier() if has_shield() else tier()}
 
 
 ## Fills your stun meter; full: stunned — falls down and gets back up (owner, Nov 22: "just freezing" was wrong).
@@ -242,6 +249,8 @@ func take_stun(amount: float) -> void:
 
 
 func _start_stun() -> void:
+	_strike_id += 1
+	_queued_until = -1.0
 	stagger = 0.0
 	_dodge_t = -1.0
 	dwarf.model.react("stun_fall", STUN_FALL)
@@ -306,6 +315,8 @@ func _stun_step(delta: float) -> void:
 
 
 func guard_break() -> void:
+	_strike_id += 1
+	_queued_until = -1.0
 	dwarf.model.react("stunned", 1.2)  # (UAL 2's Shield broken, owner chat 15)
 	if not is_stunned():
 		stagger = maxf(stagger, 1.2)
@@ -319,6 +330,8 @@ func knock_down() -> void:
 		return  # (already down)
 	if clock < _heavy_until and weapon() == "mace_2h" and _ps() and _ps().progress.has_star("warhammer", 25):
 		return  # Warhammer ★25: heavy swings can't be interrupted
+	_strike_id += 1
+	_queued_until = -1.0
 	_dodge_t = -1.0
 	dwarf.model.react("knock")
 	stagger = KNOCK_DOWN_TIME
@@ -360,6 +373,7 @@ func _advance_step(delta:float,playing:bool) -> void:
 func step(delta: float, playing: bool, move_dir: Vector3) -> float:
 	clock += delta
 	if item()!=_combo_weapon:
+		_strike_id += 1
 		_combo_weapon=item()
 		_combo_until=0.
 		_queued_until=-1.
@@ -372,6 +386,8 @@ func step(delta: float, playing: bool, move_dir: Vector3) -> float:
 	stun_meter.tick(delta)
 	if DwarfRig.iron_trial:_advance_step(delta,playing)
 	_busy = maxf(0.0, _busy - delta)
+	if _busy <= 0.0:
+		_swing_length = 0.0
 	if stun_phase != "":
 		return 0.0
 	if stagger > 0.0:
@@ -395,26 +411,26 @@ func step(delta: float, playing: bool, move_dir: Vector3) -> float:
 		# grace so one dropped input frame on a real keyboard doesn't end the dash early (owner, PC, Nov 22: a held
 		# "big dodge" was cutting out partway, then just sprinting the rest of the way instead of dashing).
 		_dodge_held_grace = DODGE_RELEASE_GRACE if Input.is_action_pressed("dodge") else maxf(0.0, _dodge_held_grace - delta)
-		var still_held := _dodge_held_grace > 0.0 and _dodge_t < Combat.DASH_HOLD_MAX
+		var still_held := _dodge_held_grace > 0.0 and _dodge_t < _roll_hold_max()
 		if _blink and _dodge_t >= Combat.BLINK_TIME:
 			still_held = false  # a blink is one fixed jump, never a held dash
-		if _dodge_t >= (Combat.BLINK_TIME if _blink else Combat.DODGE_TIME) and not still_held:
+		if _dodge_t >= (Combat.BLINK_TIME if _blink else ItemWeights.ROLL_TIME[_roll_class]) and not still_held:
 			_dodge_t = -1.0
-			_busy = maxf(_busy, 0.15)  # recovery after a roll
+			_busy = maxf(_busy, ItemWeights.ROLL_RECOVERY[_roll_class] if not _blink else 0.15)
 		return 0.0
 	if not playing:
 		return 1.0
-	var blink: bool = _ps() != null and _ps().vitals.gear.get("shiftstep", 0.0) > 0.0
-	if (Input.is_action_just_pressed("dodge") or dwarf.bot_dodge) and _busy <= 0.0 and not dwarf.is_overloaded() and _ps() and _ps().vitals.use_stamina(Combat.DODGE_STAMINA * _ps().progress.dodge_stamina_mult() + (Combat.BLINK_STAMINA if blink else 0.0), true):
-		dwarf.bot_dodge = false
-		_blink = blink
-		_committed_dash=false
-		_dodge_t = 0.0
-		# No direction pressed = roll the way you're already facing (owner, PC, Nov 22: "I'm looking forward, I
-		# press Ctrl, I dash backwards" - this used to default to a backstep, which then flips which way is
-		# "backward" every time, since the roll ends by facing the way it just went).
-		_dodge_dir = move_dir.normalized() if move_dir.length() > 0.1 else Basis(Vector3.UP, dwarf.model.rotation.y) * Vector3.FORWARD
-		return 0.0
+	var ps := _ps()
+	var blink: bool = ps != null and ps.vitals.gear.get("shiftstep", 0.0) > 0.0
+	var can_roll := _busy <= 0.0 or (_swing_length > 0.0 and _busy <= ROLL_CANCEL_TAIL)
+	if (Input.is_action_just_pressed("dodge") or dwarf.bot_dodge) and can_roll and not dwarf.is_overloaded() and ps:
+		var gear_class := roll_class(ps)
+		var cost := Combat.DODGE_STAMINA * ps.progress.dodge_stamina_mult() * gear_stamina(ps)
+		if blink:
+			cost += Combat.BLINK_STAMINA
+		if ps.vitals.use_stamina(cost, true):
+			_start_dodge(blink, move_dir, gear_class)
+			return 0.0
 	if not weapon_mode():
 		if not tool_blocks():
 			return 1.0
@@ -429,30 +445,25 @@ func step(delta: float, playing: bool, move_dir: Vector3) -> float:
 	if Input.is_action_just_pressed("use") and clock - _lantern_hint_at > 4.0 and shield_blocked_by_lantern():
 		_lantern_hint_at = clock  # say why the shield isn't raised (owner, Nov 17: "I cannot use the shield")
 		message.emit("Your lantern is in your other hand: press L to put it away and raise the shield.", Color.WHITE)
-	# F1340 (owner, Dec 11: "you should not be able to parry while attacking"): a press during a swing opens no
-	# parry window (holding guard still blocks); press it again once the swing is over.
+	# F1340: a press during a swing opens no parry window. Held guard raises after recovery.
 	if Input.is_action_just_pressed(block_action()) and clock - _last_press >= Combat.PARRY_COOLDOWN and _busy <= 0.0:
 		_block_pressed_at = clock  # anti-spam: a new parry window only every 0.5 s
 		_last_press = clock
 	elif Input.is_action_just_pressed(block_action()):
 		_last_press = clock
-	# F430 (owner, Nov 20: "holding the mouse button keeps the pickaxe swinging; I want the same for weapons"):
-	# hold left click = light swings one after another (the combo keeps going).
-	# Owner, chat 16: one-handed weapons have no heavy attack; right click blocks, and left click while blocking with
-	# a shield = a shield bash (sword, mace, spear, axe alike). Great weapons: right click = heavy (owner, chat 16:
-	# "the heavy spin should be the right mouse button"), their block moved to the middle click.
+	var light := Input.is_action_just_pressed("dig")
 	var power:=Input.is_action_just_pressed("use") and has_heavy()
-	if _busy>0. and _busy<.16 and (power or Input.is_action_just_pressed("dig")):
+	if _busy>0. and _busy<.16 and (power or light):
 		_queued_until=clock+.17
 		_queued_heavy=power
-	if is_blocking():
+	if _guard_requested():
 		_queued_until=-1.
-		if Input.is_action_just_pressed("dig") and has_shield():
+		if light and is_blocking() and has_shield():
 			_shield_bash()
 	elif power or (clock<_queued_until and _queued_heavy):
 		_attack(true)
-	elif Input.is_action_pressed("dig") or clock<_queued_until:
-		_attack(false)  # (does nothing while the last swing is still going: the next starts as soon as it ends)
+	elif light or clock<_queued_until:
+		_attack(false)
 	if _step_weapon!="" and _busy>0.:
 		return lerpf(1.,.19,smoothstep(0.,.29,_busy/_swing_length))
 	if clock < _heavy_until and weapon() == "mace_2h":
@@ -473,14 +484,14 @@ static func weapon_has_heavy(w: String) -> bool:
 	return Combat.WEAPONS[w].hands == 2
 
 
-## Left click while blocking with a shield (owner, chat 16): a quick push with the shield, the guard stays up.
+## Left click while blocking with a shield (owner, chat 16): a quick push with the shield.
 ## Hits like the shield's own light attack (its stun, its tier).
 func _shield_bash() -> void:
 	var ps := _ps()
 	var wd: Dictionary = Combat.WEAPONS["shield"]
 	if _busy > 0.0 or ps == null or ps.vitals.stamina < 1.0:
 		return
-	ps.vitals.use_stamina(minf(wd.light_sta * ps.progress.attack_stamina_mult("shield"), ps.vitals.stamina), true)
+	ps.vitals.spend_stamina(wd.light_sta * ps.progress.attack_stamina_mult("shield") * gear_stamina(ps) * ps.vitals.action_stamina_scale)
 	var speed:=Motion.duration("shield",false,0,wd.light_speed)
 	_swing_length=speed
 	_busy = speed
@@ -491,8 +502,47 @@ func _shield_bash() -> void:
 		_step_power=false
 		_step_basis=Basis(Vector3.UP,dwarf._yaw)
 	dwarf.model.attack(speed, false, 0, "shield")
-	dwarf.get_tree().create_timer(speed*Motion.hit("shield",false,0)).timeout.connect(func(): _impact(false, 0, false, false, true))
 	dwarf.face_camera()
+	_strike_yaw = dwarf.model.rotation.y
+	_strike_id += 1
+	_block_pressed_at = -100.0
+	var strike := _strike_id
+	dwarf.get_tree().create_timer(speed*Motion.hit("shield",false,0)).timeout.connect(func():
+		if is_instance_valid(dwarf) and strike == _strike_id:
+			_impact(false, 0, false, false, true))
+
+
+func _start_dodge(blink: bool, move_dir: Vector3, gear_class: ItemWeights.Roll) -> void:
+	dwarf.bot_dodge = false
+	_blink = blink
+	_roll_class = gear_class
+	_committed_dash = false
+	_dodge_t = 0.0
+	_dodge_held_grace = 0.0
+	_strike_id += 1
+	_busy = 0.0
+	_swing_length = 0.0
+	_heavy_until = 0.0
+	_queued_until = -1.0
+	_combo_until = 0.0
+	_block_pressed_at = -100.0
+	_dodge_dir = move_dir.normalized() if move_dir.length() > 0.1 else Basis(Vector3.UP, dwarf.model.rotation.y) * Vector3.FORWARD
+
+
+func _roll_hold_max() -> float:
+	return Combat.DASH_HOLD_MAX + ItemWeights.ROLL_TIME[_roll_class] - Combat.DODGE_TIME
+
+
+func gear_stamina(ps: GameAuthority.PlayerState = null) -> float:
+	if ps == null:
+		ps = _ps()
+	if ps == null:
+		return 1.0
+	return ItemWeights.COMBAT_STAMINA[roll_class(ps)]
+
+
+func roll_class(ps: GameAuthority.PlayerState) -> ItemWeights.Roll:
+	return _roll_class if dodging() else ItemWeights.combat_roll(ps.inventory, item(), shield_item())
 
 
 ## Where a roll moves you this frame. Same speed the whole way, tap or held (owner, Nov 23: "the entire speed at
@@ -505,7 +555,7 @@ func dodge_velocity() -> Vector3:
 	if DwarfRig.iron_trial and _dodge_t>=0.:
 		var delta:=maxf(.0001,_dodge_delta)
 		return _dodge_dir*(roll_distance(_dodge_t+delta,_committed_dash)-roll_distance(_dodge_t,_committed_dash))/delta
-	return _dodge_dir * (Combat.DODGE_DISTANCE / Combat.DODGE_TIME)
+	return _dodge_dir * (ItemWeights.ROLL_DISTANCE[_roll_class] / ItemWeights.ROLL_TIME[_roll_class])
 
 
 ## How long the roll is on track to last (s), updated live so the roll animation can be stretched or shortened to
@@ -517,12 +567,13 @@ func dodge_expected_duration() -> float:
 		return Combat.DODGE_TIME
 	if _blink:
 		return Combat.BLINK_TIME
-	var still_held := _dodge_held_grace > 0.0 and _dodge_t < Combat.DASH_HOLD_MAX
+	var hold_max := _roll_hold_max()
+	var still_held := _dodge_held_grace > 0.0 and _dodge_t < hold_max
 	# A held dash is still actively moving right up to DASH_HOLD_MAX (F702), so the roll clip can't be done "stood
 	# up" by then like a tap roll is: give it its recovery tail on top, to play out after he's done moving instead
 	# of while he's still mid-dash (F798: "after my animation of the dodge is done, he propels me forward").
-	return (Combat.DASH_HOLD_MAX + Combat.DASH_RECOVERY_TAIL if still_held
-			else maxf(_dodge_t, Combat.DODGE_TIME))
+	return (hold_max + Combat.DASH_RECOVERY_TAIL if still_held
+			else maxf(_dodge_t, ItemWeights.ROLL_TIME[_roll_class]))
 
 
 func _attack(heavy: bool) -> void:
@@ -531,7 +582,7 @@ func _attack(heavy: bool) -> void:
 	var ps := _ps()
 	var wd: Dictionary = Combat.WEAPONS[weapon()]
 	var cost: float = (wd.heavy_sta if heavy else wd.light_sta) * (1.0 - Gems.bonus(ps.inventory.get_slot(ps.hand_slot())).get("stamina", 0.0)) \
-		* ps.progress.attack_stamina_mult(weapon())
+		* ps.progress.attack_stamina_mult(weapon()) * gear_stamina(ps)
 	if heavy:
 		if not ps.vitals.use_stamina(cost, true):
 			message.emit("Too tired for a heavy attack", Color(0.9, 0.9, 0.9))
@@ -539,7 +590,7 @@ func _attack(heavy: bool) -> void:
 	else:
 		if ps.vitals.stamina < 1.0:
 			return
-		ps.vitals.use_stamina(minf(cost, ps.vitals.stamina), true)  # a light swing always happens
+		ps.vitals.spend_stamina(cost * ps.vitals.action_stamina_scale)  # a light swing can use the last of the bar
 	# Alternate independently of the damage combo, which may have an odd length.
 	if DwarfRig.iron_trial and clock>=_combo_until:_next_left=false
 	_combo_step = (_combo_step + 1) % Combat.combo_hits(weapon(), tier()) if clock < _combo_until else 0  # (stone: no finisher)
@@ -562,28 +613,30 @@ func _attack(heavy: bool) -> void:
 			dwarf.model.dwarf_rig.style.select_entry(weapon(),step,riposte,clock<_counter_until)
 		_counter_until=-1.
 	dwarf.model.attack(speed, heavy, step)  # (the combo's hits look different: DwarfRig.ATTACKS)
+	if dwarf.model.combat_pose and dwarf.model.combat_pose.opening_cut():
+		GameAuthority.instance.share_opening_cut()
 	var airborne := not dwarf.is_on_floor()  # Jumping ★75: hits in the air
 	var hit_share:=Motion.hit(weapon(),heavy,step)
 	var striking_item:=item()
+	_strike_id += 1
+	var strike := _strike_id
+	_block_pressed_at = -100.0
 	dwarf.get_tree().create_timer(speed * hit_share).timeout.connect(func():
-		if is_instance_valid(dwarf) and item()==striking_item and not is_stunned():
+		if is_instance_valid(dwarf) and strike == _strike_id and item() == striking_item and not is_stunned() and stagger <= 0.0:
 			_impact(heavy,step,riposte,airborne))
 	dwarf.face_camera()
-	# F790 soft lock-on: lean the swing toward the best enemy in front. The dwarf's body turns there over the next
-	# blink (Dwarf: the swinging body follows swing_yaw), so the hit lands where the enemy really is.
 	var cam_yaw := dwarf.model.rotation.y
-	_lock_off = angle_difference(cam_yaw, soft_lock_yaw(dwarf.global_position, cam_yaw, _lock_targets()))
-	_lock_until = clock + speed
+	_strike_yaw = soft_lock_yaw(dwarf.global_position, cam_yaw, _lock_targets())
 	if DwarfRig.iron_trial and weapon() in Motion.STEP_LENGTH and not airborne:
 		_step_weapon=weapon()
 		_step_index=step
 		_step_power=heavy
-		_step_basis=Basis(Vector3.UP,cam_yaw+_lock_off)
+		_step_basis=Basis(Vector3.UP, _strike_yaw)
 
 
-## Which way the swinging dwarf should face (F790): where the camera looks, plus this swing's lock-on lean.
+## The camera sets the starting aim. The chosen swing direction stays fixed through recovery.
 func swing_yaw(cam_yaw: float) -> float:
-	return cam_yaw + (_lock_off if clock < _lock_until else 0.0)
+	return _strike_yaw if _busy > 0.0 and _swing_length > 0.0 else cam_yaw
 
 
 ## Living enemies near enough to lean toward: [position, how far it may be (m)] each.
@@ -656,7 +709,7 @@ func _impact(heavy: bool, combo_step: int, riposte: bool, airborne: bool = false
 			arc=dwarf.model.dwarf_rig.style.reach_arc(arc)
 		if w=="spear" and arc>90.:
 			reach*=.87
-	var fwd := Basis(Vector3.UP, dwarf.model.rotation.y) * Vector3.FORWARD
+	var fwd := Basis(Vector3.UP, swing_yaw(dwarf.model.rotation.y)) * Vector3.FORWARD
 	if DwarfRig.iron_trial and w=="mace_2h" and heavy and dwarf.is_on_floor():
 		var aim_floor:=dwarf.global_position+fwd*1.24
 		var ray:=PhysicsRayQueryParameters3D.create(aim_floor+Vector3.UP*.42,aim_floor-Vector3.UP*.5,1,[dwarf.get_rid()])
@@ -859,7 +912,7 @@ func _shoot(aimed: bool) -> void:
 	if ps == null or b == "":
 		message.emit("No bolts! Craft some at a Workbench.", Color(1.0, 0.6, 0.4))
 		return
-	ps.vitals.use_stamina(minf(Combat.WEAPONS.crossbow.light_sta, ps.vitals.stamina), true)
+	ps.vitals.spend_stamina(Combat.WEAPONS.crossbow.light_sta * gear_stamina(ps) * ps.vitals.action_stamina_scale)
 	loaded = false
 	Sfx.play("crossbow_shot", dwarf.global_position + Vector3.UP)
 	dwarf.model.react("shoot")

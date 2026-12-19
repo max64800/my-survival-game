@@ -5,6 +5,38 @@ extends TestCase
 const STONE_40 := {armor = 40, slash = 0.5, blunt = 1.5, pierce = 0.75, fire = 0.5, frost = 0.5, poison = 1.0}
 
 
+func test_equipped_combat_load_changes_roll_class() -> void:
+	var inv := Inventory.new(Inventory.PLAYER_SIZE)
+	for id in ["cap_leather", "tunic_leather", "trousers_leather", "boots_leather"]:
+		inv.slots[Inventory.equip_index(Inventory.equip_slot_for(id))] = {id = id, count = 1}
+	inv.add("copper_ore", 30)
+	check_eq(ItemWeights.combat_roll(inv, "spear_copper", ""), ItemWeights.Roll.LIGHT, "backpack ore leaves a leather spear load light")
+	check_eq(ItemWeights.combat_roll(inv, "spear_copper", "shield_stone"), ItemWeights.Roll.MEDIUM, "shield weight can raise the roll class")
+	for id in ["helm_copper", "mail_copper", "greaves_copper", "boots_copper"]:
+		inv.slots[Inventory.equip_index(Inventory.equip_slot_for(id))] = {id = id, count = 1}
+	check_eq(ItemWeights.combat_roll(inv, "sword_copper", "shield_copper"), ItemWeights.Roll.MEDIUM, "copper sword and shield load is medium")
+	for id in ["helm_bronze", "mail_bronze", "greaves_bronze", "boots_bronze"]:
+		inv.slots[Inventory.equip_index(Inventory.equip_slot_for(id))] = {id = id, count = 1}
+	check_eq(ItemWeights.combat_roll(inv, "", ""), ItemWeights.Roll.HEAVY, "a full bronze set stays heavy with the weapon stowed")
+	check_eq(ItemWeights.combat_roll(inv, "mace_2h_bronze", ""), ItemWeights.Roll.HEAVY, "bronze great weapon load is heavy")
+
+
+func test_armor_set_requires_three_working_worn_pieces_and_matching_weapon() -> void:
+	var ps := GameAuthority.PlayerState.new()
+	for id in ["cap_leather", "tunic_leather", "trousers_leather"]:
+		ps.inventory.slots[Inventory.equip_index(Inventory.equip_slot_for(id))] = {id = id, count = 1}
+	check_near(ps.armor_weapon_multiplier("crossbow_copper"), 1.10, 0.001, "three worn leather pieces boost crossbows")
+	check_near(ps.armor_weapon_multiplier("spear_copper"), 1.10, 0.001, "leather also boosts spears")
+	check_eq(ps.armor_weapon_multiplier("sword_copper"), 1.0, "other weapons miss the leather bonus")
+	ps.inventory.slots[Inventory.equip_index("chest")]["used"] = 100000
+	ps.inventory.slots[0] = {id = "boots_leather", count = 1}
+	check_eq(ps.armor_weapon_multiplier("crossbow_copper"), 1.0, "a broken chest and boots in the bag cannot complete the set")
+	check_near(Combat.armor_weapon_bonus("copper", "sword_copper"), 0.10, 0.001, "copper boosts one-handed melee")
+	check_eq(Combat.armor_weapon_bonus("copper", "axe_copper"), 0.0, "a woodcutting axe is a tool")
+	check_near(Combat.armor_weapon_bonus("bronze", "mace_2h_bronze"), 0.10, 0.001, "bronze boosts two-handed melee")
+	check_eq(Combat.armor_weapon_bonus("bronze", "crossbow_copper"), 0.0, "a crossbow is outside the bronze melee set")
+
+
 func test_doc_example_copper_mace_on_stone() -> void:
 	# Doc 2.2: Copper mace heavy on a 40-armor stone creature = 38; 35 since F532 (chat 16: armor piercing moved from
 	# the mace to the spear and crossbow).
@@ -139,6 +171,15 @@ func test_parry_block_hit() -> void:
 func test_crushing_needs_a_shield() -> void:
 	check_eq(Combat.defend(24, 0.05, true, "sword", false, 0, true).result, "block", "sword can't parry a crushing attack")
 	check_eq(Combat.defend(24, 0.05, true, "sword", true, 0, true).result, "parry", "shield can")
+
+
+func test_shield_material_changes_protection_and_stamina() -> void:
+	var wood := Combat.defend(20.0, -1.0, true, "sword", true, 0, true, {shield_id = "shield_stone"})
+	var bronze := Combat.defend(20.0, -1.0, true, "sword", true, 1, true, {shield_id = "shield_bronze"})
+	check_near(wood.damage, 17.0, 0.01, "wood lets most crushing damage through")
+	check(bronze.damage < wood.damage and bronze.stamina < wood.stamina, "bronze guards against hard hits more efficiently")
+	var shell := Combat.defend(20.0, -1.0, true, "sword", true, 1, false, {shield_id = "shield_shell", shield_projectile = true})
+	check_near(shell.damage, 1.2, 0.01, "shell is particularly good against projectiles")
 
 
 func test_stun_meter() -> void:

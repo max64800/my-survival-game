@@ -143,6 +143,9 @@ func play(weapon:String,seconds:float,impact:float,power:=false,step:=0,event:="
 	_mount(base.left_hand,hand_mount)
 	_mount(base.hip,belt_mount)
 
+func opening_cut() -> bool:
+	return action=="strike" and kit.kind==0 and move==0 and shield!=""
+
 func advance(delta:float) -> void:
 	if action=="":return
 	elapsed+=delta
@@ -151,11 +154,14 @@ func advance(delta:float) -> void:
 		return
 	var u:=elapsed/length
 	var t:=lerpf(start,contact,u/beat) if u<beat else lerpf(contact,end,(u-beat)/(1.-beat))
+	if clothes.cape:clothes.cape.visible=false
 	if kit.kind==0:
-		var p:=Motion.sample(move,t)
+		var p:=Motion.sample(move,t,body.shield.visible)
 		body.transform=Transform3D.IDENTITY
 		body.apply(p)
-		clothes.follow(p,Motion.sample(move,maxf(0.,t-.085/length)),Motion.sample(move,maxf(0.,t-.17/length)))
+		var prior:=Motion.sample(move,maxf(0.,t-.085/length),body.shield.visible)
+		clothes.follow(p,prior,Motion.sample(move,maxf(0.,t-.17/length),body.shield.visible))
+		clothes.sword_cape(opening_cut(),prior)
 	else:
 		var p:=kit.sample(t)
 		var lag:=(end-start)*.085/length

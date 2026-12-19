@@ -12,7 +12,7 @@ const MAX_VARIANTS := 4
 const CUT := ["thud", "hit_blunt"]
 ## Pre-mixed recordings. One player per cue, even for layered impacts.
 const COMBAT := [
-	"swing_light", "swing_heavy", "hit", "hit_heavy", "hit_axe", "hit_axe_2h", "hit_spear",
+	"swing_light", "swing_heavy", "sword_cut", "hit", "hit_heavy", "hit_axe", "hit_axe_2h", "hit_spear",
 	"hit_mace", "hit_warhammer", "block_thud", "parry_clash", "hurt", "bones_hurt",
 	"bat_hit", "bat_hurt", "beetle_hurt", "snail_hurt", "spider_hurt", "shell_clank",
 	"ghost_hit", "ghost_strike",

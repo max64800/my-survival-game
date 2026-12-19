@@ -653,7 +653,7 @@ static func party_share(id: String, leader: bool, variant: String = "") -> float
 ## How many players are in the world now (1 when there's no game running, e.g. in tests).
 static func party() -> int:
 	var auth := GameAuthority.instance
-	return clampi(auth.players.size(), 1, 4) if auth else 1
+	return auth.party_size() if auth else 1
 
 
 ## Which food guard protects you from this creature (food plan: eat its meat, fear it less). "" = none.

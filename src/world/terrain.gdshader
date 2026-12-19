@@ -498,6 +498,10 @@ void fragment() {
 		rock += vec3(0.16, 0.066, 0.019) * bed * lip * smoothstep(0.5, 0.68, macro);
 		col = mix(col, rock, paint);
 		nrm += (grain - wn) * paint * 0.9;
+		// Let some exposed bedding planes catch the light as distinct faces.
+		vec3 face_normal = normalize(cross(pdy, pdx));
+		float facets = smoothstep(0.42, 0.72, breakage) * paint * bed;
+		nrm += (face_normal - wn) * facets * 0.55;
 		rough = mix(rough, 0.84 - 0.35 * damp, paint * side);
 	}
 

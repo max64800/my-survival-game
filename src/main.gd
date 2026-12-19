@@ -654,18 +654,18 @@ static func _prefetch(sd: int, layout: int, models_ready: Semaphore = null, rule
 		models.merge(DungeonBuild.placements(d, DungeonBuild.load_plan(String(d.id))))
 	for run: Dictionary in MineshaftField.plan(maker).get("runs", []):
 		models.merge(run)
-	# F1320: all requested at once, so the files are read side by side (one after the other took 100 s on the Mac)
+	# F1320: request files in parallel when the renderer supports it reliably.
+	# Concurrent imports can deadlock the macOS release renderer and initialize
+	# the same RID twice on the dummy renderer. Keep those reads on this helper.
+	var serial_loads := OS.get_name() == "macOS" or DisplayServer.get_name() == "headless"
 	var asked: Array[String] = []
-	# The dummy renderer can initialize the same RID twice when many imported
-	# scenes load concurrently. Keep its reads on this single loading helper.
-	var headless := DisplayServer.get_name() == "headless"
 	for m in models:
 		var path := "res://assets/models/" + String(m)
-		if ResourceLoader.exists(path) and (headless or ResourceLoader.load_threaded_request(path, "", true) == OK):
+		if ResourceLoader.exists(path) and (serial_loads or ResourceLoader.load_threaded_request(path, "", true) == OK):
 			asked.append(String(m))
 	for m in asked:
 		var path := "res://assets/models/" + m
-		var res := ResourceLoader.load(path) if headless else ResourceLoader.load_threaded_get(path)
+		var res := ResourceLoader.load(path) if serial_loads else ResourceLoader.load_threaded_get(path)
 		if res:
 			held_models.append(res)
 			held_names.append(m)  # (their see-through copies are made by the main thread: _warm_held_models)
@@ -772,10 +772,9 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}, new_r
 		CaveMaker.use_layout(dungeon_test_layout if dungeon_test else _new_layout)  # (the dungeon test: no caves, owner Nov 20)
 	print("Cave seed: ", seed, " (cave layout ", CaveMaker.layout, ")")
 	FreezeWatch.doing = "making the cave"
-	# Direct dungeon tests bypass the world loader. On macOS the bulk model
-	# requests can stall alongside synchronous scene loads. Use Look's normal
-	# on-demand path here and keep the renderer warmup before play.
-	if not (dungeon_test and OS.get_name() == "macOS"):
+	# Bulk requests can block synchronous scene loads on macOS, even after
+	# the cave helper has finished. The renderer warmup still runs before play.
+	if OS.get_name() != "macOS":
 		Look.start_preloading(["creatures"])  # F266/F417: creature looks read on helper threads, no freeze when one appears
 		# F337: the things digging drops too (your first swing froze 10-25 ms reading the stone's model from the drive)
 		for id in Mat.DROP_ITEM.values() + GlowPlacer.KINDS.values().map(func(k): return k.item) + ["rootwood", CaveLife.FIBER_DROP]:
@@ -900,6 +899,7 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}, new_r
 
 	authority = GameAuthority.new()
 	authority.name = "Authority"
+	authority.admitted_party_size = player_slots.size()
 	authority.world = world
 	authority.rules = rules
 	authority.glow = glow
@@ -1302,6 +1302,8 @@ func _on_peer_disconnected(id: int) -> void:
 		hud.show_toast("%s left." % player_name(id))
 	player_slots.erase(id)
 	player_keys.erase(id)
+	if authority:
+		authority.admitted_party_size = player_slots.size()
 
 
 func _on_server_disconnected() -> void:
@@ -1387,6 +1389,8 @@ func _welcome(p_seed: int, snap: Dictionary, others: Array, slots: Dictionary) -
 @rpc("authority", "reliable")
 func _player_joined(id: int, pos: Vector3, slots: Dictionary, face: String) -> void:
 	player_slots = slots
+	if authority:
+		authority.admitted_party_size = slots.size()
 	player_faces[id] = DwarfFace.valid(face)
 	if id == multiplayer.get_unique_id() or players_root == null or players_root.has_node("Dwarf_%d" % id):
 		return

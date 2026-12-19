@@ -17,6 +17,7 @@ const DRAW=[-62, -5, 0.028, 0.078, -0.087, 137, -6, -5, 0, -14.478, -0.848, -142
 const POINT=[48, 9, 0.05, 0.043, 0.254, -4, -36, -5, 0, -10.18, 11.137, -142, -0.58, 31.0]
 const NAMES=["Crosscut","Rising return","Overhead","Thrust"]
 const LENGTH=[.96,.80,1.26,1.14]
+const RELEASE := .256 # End of the opening draw, in study phase.
 const BEAT=[.51,.39,.54,.48]
 # Roll through -120 degrees at the low seam. Continue to -207 for the
 # rising cut, then unwind from -211 to -31 before the overhead load.
@@ -82,8 +83,17 @@ static func boot(mark:Vector3,steps:Array,t:float) -> Array:
 static func slope(a:float,b:float) -> float:
 	return 2.*a*b/(a+b) if a*b>0. else 0.
 
-static func sample(move:int,phase:float) -> PackedFloat64Array:
+static func sample(move:int,phase:float,shield:=true) -> PackedFloat64Array:
 	var pose:=upper_body(move,phase)
+	# Load the supporting leg while the right boot moves. Let the hips
+	# absorb the cut after contact, then settle into the original combo seam.
+	if move==0 and shield:
+		var weight:=smoothstep(.052,RELEASE,phase)*(1.-smoothstep(RELEASE,.455,phase))
+		var settle:=smoothstep(.51,.69,phase)*(1.-smoothstep(.69,.96,phase))
+		pose[2]+=-.032*weight+.014*settle
+		pose[3]+=.022*weight+.021*settle
+		pose[4]+=-.018*weight+.024*settle
+		pose[13]+=-5.*weight+4.*settle
 	var t:=float(move)+phase
 	var right:=boot(R0,RIGHT_STEPS,t)
 	var left:=boot(L0,LEFT_STEPS,t)
@@ -99,6 +109,10 @@ static func sample(move:int,phase:float) -> PackedFloat64Array:
 	var rise:=smoothstep(1.04,1.32,t)*(1.-smoothstep(1.56,1.82,t))
 	pose.append(maxf(.93*cut,.61*rise))
 	pose.append(smoothstep(.34,.55,t)*(1.-smoothstep(1.31,1.54,t)))
+	# F1368: keep the elbow forward past contact so the shoulder spikes
+	# clear the board. Retract in time for the low reversal.
+	if move==0 and shield:
+		pose[26]-=.24*smoothstep(.33,.48,t)*(1.-smoothstep(.60,.79,t))
 	# Sweep the shield out of the sword lane during each drive.
 	var sweep:=smoothstep(.24,.49,t)*(1.-smoothstep(1.45,1.8,t))
 	var chop:=smoothstep(2.31,2.51,t)*(1.-smoothstep(2.72,2.99,t))

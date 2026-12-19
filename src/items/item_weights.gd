@@ -15,6 +15,15 @@ const DEEP_POCKETS_PER_RANK := 25.0  ## the Deep Pockets perk (3 ranks = +75)
 const PACK_BONUS := {"satchel": 60.0}
 
 enum Load { LIGHT, HEAVY, OVERLOADED }
+enum Roll { LIGHT, MEDIUM, HEAVY }
+
+const ROLL_TIME := [0.45, 0.45, 0.58]
+const ROLL_DISTANCE := [3.35, 3.0, 2.35]
+const ROLL_RECOVERY := [0.12, 0.15, 0.24]
+const COMBAT_STAMINA := [1.0, 1.10, 1.25]
+const LIGHT_ROLL_LIMIT := 20.0
+const HEAVY_ROLL_START := 34.0
+const BRONZE_COMBAT_WEIGHT_PER_PIECE := 3.25
 
 ## [weight, stack] per kind of item. A kind not listed uses UNKNOWN.
 const BY_KIND := {
@@ -108,6 +117,23 @@ static func total(inv: Inventory) -> float:
 			continue
 		t += weight(str(s.id)) * int(s.get("count", 1))
 	return t
+
+
+## Combat weight counts worn armor and the gear currently in use.
+static func combat_roll(inv: Inventory, hand: String, shield: String) -> Roll:
+	var equipped_weight := weight(hand) if Items.kind(hand) in ["weapon", "shield"] else 0.0
+	if not shield.is_empty() and shield != hand:
+		equipped_weight += weight(shield)
+	for part in ["head", "chest", "legs", "feet"]:
+		var id := inv.equipped(part)
+		if id.is_empty():
+			continue
+		equipped_weight += weight(id)
+		if Items.info(id).get("look", "") == "bronze":
+			equipped_weight += BRONZE_COMBAT_WEIGHT_PER_PIECE  # plate shares backpack weights with copper
+	if equipped_weight < LIGHT_ROLL_LIMIT:
+		return Roll.LIGHT
+	return Roll.MEDIUM if equipped_weight < HEAVY_ROLL_START else Roll.HEAVY
 
 
 ## How much more the limits go up: backpack, Deep Pockets perk, then food/drink "carry" buffs (+0.2 = +20%).

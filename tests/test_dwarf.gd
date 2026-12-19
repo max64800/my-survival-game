@@ -2,6 +2,46 @@ extends TestCase
 ## The dwarf standing in the real cave, with real physics.
 
 
+func test_melee_press_commits_until_recovery() -> void:
+	Controls.setup()
+	Controls.robot = true
+	Controls.set_captured(true)
+	var root := _room([])
+	var auth := GameAuthority.new()
+	auth.drops_root = root
+	root.add_child(auth)
+	var dwarf := _dwarf_in(root)
+	auth.add_player(1, dwarf)
+	var ps := auth.get_player(1)
+	ps.inventory.add_worn("sword_copper")
+	ps.weapon_drawn = true
+	await tree.physics_frame
+	await tree.physics_frame
+	Input.action_press("dig")
+	await tree.physics_frame
+	await tree.physics_frame
+	var strike := dwarf.fight._strike_id
+	check(dwarf.fight._busy > 0.0, "the first press starts a swing")
+	var aim := dwarf.fight.swing_yaw(dwarf._yaw)
+	check_near(dwarf.fight.swing_yaw(dwarf._yaw + 1.0), aim, 0.001, "camera turns cannot redirect the swing")
+	Input.action_press("use")
+	await tree.physics_frame
+	check(not dwarf.fight.is_blocking(), "guard stays down during the swing")
+	for i in 65:
+		await tree.physics_frame
+	check(dwarf.fight.is_blocking(), "held guard raises after recovery")
+	check(float(dwarf.fight.defense_state().pressed_ago) < 0.0, "a guard pressed during recovery never becomes a parry")
+	Input.action_release("use")
+	for i in 65:
+		await tree.physics_frame
+	check_eq(dwarf.fight._strike_id, strike, "holding attack never starts a new swing")
+	Input.action_release("dig")
+	Controls.set_captured(false)
+	Controls.robot = false
+	root.queue_free()
+	await tree.process_frame
+
+
 func test_dwarf_does_not_fall_through_floor() -> void:
 	Controls.setup()
 	var root := Node3D.new()

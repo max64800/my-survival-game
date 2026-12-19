@@ -32,6 +32,7 @@ var _pack_title: Label
 var _equip_title: Label
 var _gear_panel: PanelContainer  ## left of the bag: armour, lantern, backpack (owner F825)
 var _gear_names := {}  ## gear slot index -> the Label beside it ("Copper Helm" or "Head")
+var _equipment_badges: AilmentBadges
 const EQUIP_NAMES := ["Pick", "Lamp", "Weapon", "Shield", "Head", "Chest", "Legs", "Feet", "Pack"]
 var _parry_cue: Label
 var _lantern_out: PanelContainer  ## "Hold L to refill the lantern" while it's out (F870)
@@ -572,8 +573,28 @@ func _build_gear_panel(root: Control) -> void:
 			name_l.autowrap_mode = TextServer.AUTOWRAP_WORD
 			name_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			_gear_names[i] = name_l
+		if "feet" in group:
+			_equipment_badges = AilmentBadges.new()
+			_equipment_badges.name = "EquipmentBadges"
+			col.add_child(_equipment_badges)
 	UiKit.divider(box)
 	_equip_title = UiKit.label(box, "", 16)
+
+
+func _show_gear_status(ps: GameAuthority.PlayerState, dwarf: Dwarf) -> void:
+	if ps == null or dwarf == null or dwarf.fight == null:
+		_ailment_badges.show_gear("", false, -1, false, false)
+		_equipment_badges.show_gear("", false, -1, false, false)
+		return
+	var counts := Combat.armor_set_counts(ps.inventory)
+	var material := Combat.active_armor_set(counts)
+	var matching := Combat.armor_weapon_bonus(material, ps.selected_item()) > 0.0
+	var roll := dwarf.fight.roll_class(ps)
+	var overload := dwarf.is_overloaded()
+	var shiftstep: bool = ps.vitals.gear.get("shiftstep", 0.0) > 0.0
+	_ailment_badges.show_gear(material, matching, roll, overload, shiftstep)
+	if _gear_panel.visible:
+		_equipment_badges.show_gear(material, matching, roll, overload, shiftstep)
 
 
 ## F931: "Chest · E to open" -> ["Chest", "Open", true]: the name, what the key does, and whether to show the key cap.
@@ -1132,8 +1153,11 @@ func _layout_panels() -> void:
 		total += p.size.x + gap
 		tallest = maxf(tallest, p.size.y)
 	# Gear + bag + crafting fill the screen (owner F825, Nov 23: "this needs to be a lot bigger"): all three grow
-	# (or shrink on a small screen) the same, as wide as the screen and never down over the bars + hotbar.
-	var room_h := screen.y - (HOTBAR_SLOT + 18.0 + 14.0 + 60.0 + 10.0) - 30.0
+	# (or shrink on a small screen) the same, leaving the badges, bars and hotbar clear below them.
+	var free_bottom := screen.y - (HOTBAR_SLOT + 18.0 + 14.0 + 60.0 + 10.0)
+	if _ailment_badges:
+		free_bottom = minf(free_bottom, screen.y + _ailment_badges.offset_top - 8.0)
+	var room_h := free_bottom - 30.0
 	var k := minf((screen.x - 40.0) / maxf(total, 1.0), room_h / maxf(tallest, 1.0))
 	k = clampf(k, 0.5, 2.5)
 	total *= k
@@ -1141,8 +1165,6 @@ func _layout_panels() -> void:
 	gap *= k
 	var x := maxf(10.0, (screen.x - total) * 0.5)
 	var top := maxf(10.0, (screen.y - tallest) * 0.5 - 30.0)  # a little above the middle, clear of the hotbar
-	# The hotbar and body bars stay on screen under the bag (owner F241): never cover them.
-	var free_bottom := screen.y - (HOTBAR_SLOT + 18.0 + 14.0 + 60.0 + 10.0)
 	if top + tallest > free_bottom:
 		top = maxf(10.0, free_bottom - tallest)
 	for p in panels:
@@ -1506,8 +1528,9 @@ func _process(delta: float) -> void:
 		# F1103: Exhausted (ran dry): the bar goes a dull, slowly throbbing red-grey until it is back to Vitals.EXHAUST_UNTIL (F1267: 30%; F1266 badge too)
 		var tired_pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006)
 		_bars.stamina.self_modulate = Color(0.75, 0.42, 0.38).lerp(Color(0.5, 0.4, 0.4), tired_pulse) if v.exhausted else Color.WHITE
-		_show_carry(_local_dwarf())
 		var fighter := _local_dwarf()
+		_show_carry(fighter)
+		_show_gear_status(ps, fighter)
 		var sm: StunMeter = fighter.fight.stun_meter if fighter != null and fighter.fight != null else null
 		_bars.stun.get_parent().visible = false  # (F1008, Dec 1: the stun meter is a circle with the buffs now)
 		_bars.hunger.set_value(v.hunger)
