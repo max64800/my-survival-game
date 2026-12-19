@@ -31,18 +31,18 @@ func _floor(m: CaveMaker, x: float, z: float, from_y: float) -> float:
 	return NAN
 
 
-## Walks along the middle of tunnels' floors (every 2nd plain tunnel piece, 6 m each) and counts ledge steps.
+## Walks along the middle of tunnels' floors (all eligible plain pieces, 6 m each) and counts ledge steps.
 func _ledges(m: CaveMaker) -> Vector2i:
 	var steps := 0
 	var ledges := 0
-	for i in range(0, m.segments.size(), 2):
+	for i in range(m.segments.size()):
 		var sg: Dictionary = m.segments[i]
 		if m._seg_k[i] == CaveMaker.MINE or m._seg_k[i] == CaveMaker.SHAFT:
 			continue
 		var a: Vector3 = sg.a
 		var b: Vector3 = sg.b
 		var flat := Vector2(b.x - a.x, b.z - a.z)
-		if flat.length() < 8.0 or absf(b.y - a.y) / flat.length() > 0.3:
+		if flat.length() < 6.0 or absf(b.y - a.y) / flat.length() > 0.3:
 			continue  # (short or steep pieces: their floor is a slope by design)
 		var dir := Vector3(flat.x, 0.0, flat.y).normalized()
 		var mid := (a + b) * 0.5

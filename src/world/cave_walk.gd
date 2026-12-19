@@ -104,7 +104,8 @@ func _scan_column(c: Vector2i) -> PackedFloat32Array:
 			was_air = true
 			y -= clampf(s * 0.9, 0.25, 4.0)
 		else:
-			if was_air:
+			# Refinement can only raise the floor. A short gap cannot gain headroom.
+			if was_air and air_top - y >= HEAD:
 				var lo := y
 				var hi := y + 0.5
 				for k in 4:
@@ -159,7 +160,7 @@ func _in_zone(c: Vector2i) -> bool:
 
 
 ## Every floor spot reachable from `start` (back = every spot that can reach it). Spots in `stop` are not walked past.
-func walk(start: Vector3i, back: bool, stop := {}, prime := false) -> Dictionary:
+func walk(start: Vector3i, back: bool, stop := {}, prime := false, within := {}) -> Dictionary:
 	var seen := {start: true}
 	if start.y < 0:
 		return {}
@@ -192,7 +193,7 @@ func walk(start: Vector3i, back: bool, stop := {}, prime := false) -> Dictionary
 					up = 30.0  # (a ladder: up or down)
 				if dy <= up and dy >= -DOWN:
 					var key := Vector3i(n.x, i, n.y)
-					if not seen.has(key):
+					if not seen.has(key) and (within.is_empty() or within.has(key)):
 						seen[key] = true
 						if prime:
 							next_layer.append(key)
@@ -230,7 +231,9 @@ func home() -> Dictionary:
 	if _cols.size() == 1 and CaveMaker._style != CaveMaker.BLOCKS and OS.get_processor_count() >= 4:
 		walk(s, false, {}, true)
 	var there := walk(s, false)
-	var back := walk(s, true)
+	# Any return path from a reachable spot stays inside the forward search:
+	# the dwarf can get to each intermediate spot along that same path.
+	var back := walk(s, true, {}, false, there)
 	var both := {}
 	for k in there:
 		if back.has(k):
@@ -459,7 +462,8 @@ func _try(pieces: Array, a: Vector3, b: Vector3) -> bool:
 	var sh0 := m.shafts.size()
 	var r0 := m.mine_runs.size()
 	apply(m, pieces)
-	_forget(pieces)
+	var previous := {}
+	_forget(pieces, previous)
 	_index_shafts()
 	var lo := Vector2(minf(a.x, b.x), minf(a.z, b.z))
 	var hi := Vector2(maxf(a.x, b.x), maxf(a.z, b.z))
@@ -485,6 +489,7 @@ func _try(pieces: Array, a: Vector3, b: Vector3) -> bool:
 	m._index_mines()
 	m._corner_cache.clear()
 	_forget(pieces)
+	_cols.merge(previous)  # A rejected shaft restores the original geometry and floors.
 	_index_shafts()
 	return false
 
@@ -532,7 +537,7 @@ func _area_of(i: int, home: Dictionary) -> Dictionary:
 	if s.y < 0:
 		return {}
 	var there := walk(s, false, home)
-	var back := walk(s, true, home)
+	var back := walk(s, true, home, false, there)
 	var both := {}
 	for k in there:
 		if back.has(k) and not home.has(k):
@@ -761,10 +766,13 @@ func _built(q: Vector3, not_start: bool) -> bool:
 
 
 ## Forget the floors where new mineshafts were dug (they changed).
-func _forget(pieces: Array) -> void:
+func _forget(pieces: Array, previous: Variant = null) -> void:
 	for pc: Array in pieces:
 		var lo: Vector3 = (pc[0] as Vector3).min(pc[1]) - Vector3.ONE * 6.0
 		var hi: Vector3 = (pc[0] as Vector3).max(pc[1]) + Vector3.ONE * 6.0
 		for gx in range(floori(lo.x / CELL), floori(hi.x / CELL) + 1):
 			for gz in range(floori(lo.z / CELL), floori(hi.z / CELL) + 1):
-				_cols.erase(Vector2i(gx, gz))
+				var cell := Vector2i(gx, gz)
+				if previous != null and _cols.has(cell):
+					previous[cell] = _cols[cell]
+				_cols.erase(cell)

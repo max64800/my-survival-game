@@ -61,8 +61,6 @@ var _bar_fill: EnemyBar
 var _stars: Node3D            ## only looks: the stars that circle a dazed creature's head (owner F449)
 var _sweat: Node3D            ## only looks: the dizzy swirl over a nearly stunned (wobbly) creature's head (F1277)
 var _bars: Node3D
-var _flash := 0.0
-var tell_red := false  ## this wind-up can't be parried with a weapon (shield or nothing): the off-screen arrow goes red (HitArrows, F765)
 ## Rock Snail (data.shell_hide): seconds left hidden in the shell, and how many of its hiding marks (health) it has used.
 var shell_left := 0.0
 var shell_hits := 0
@@ -120,11 +118,17 @@ func setup(p_uid: int, p_kind: String, p_leader: bool, p_home: Vector3, p_varian
 	data = Monsters.info(kind)
 	variant = p_variant if Monsters.VARIANTS.has(p_variant) and not data.get("no_variant", false) else ""
 	hp = max_hp()  # (more players: more health, F532)
-	stun = StunMeter.new(data.stun * (Monsters.LEADER.stun if leader else 1.0) * (Monsters.VARIANT_STATS.stun if variant != "" else 1.0) 		* float(tough.get("stun", 1.0)), 3.0)
+	# F745: use the party at spawn for both the initial threshold and its growth cap.
+	var threshold := float(data.stun) * float(tough.get("stun", 1.0))
+	if leader:
+		threshold *= Monsters.LEADER.stun
+	if variant != "":
+		threshold *= Monsters.VARIANT_STATS.stun
+	if data.get("boss", false) and not data.get("no_stun", false):
+		threshold *= 1.0 + Monsters.party_share(kind, leader, variant) * (Monsters.party() - 1)
+	stun = StunMeter.new(threshold, 3.0)
 	stun.grow = STUN_GROW
-	stun.never = data.get("no_stun", false)  # (F1307: the Forge Golem)
-	if data.get("party_hp", -1.0) >= 0.0:  # (the Iron King: harder to stun with friends too, owner Dec 4)
-		stun.max_value *= 1.0 + float(data.party_hp) * (Monsters.party() - 1)
+	stun.never = data.get("no_stun", false)  # F1307: the Forge Golem
 	state = State.SLEEP if data.get("sleeps", false) else State.IDLE
 	_timer = randf_range(3.0, 8.0)
 	if data.get("ghost", false):
@@ -555,48 +559,6 @@ func is_behind(pos: Vector3) -> bool:
 	return from.length() > 0.01 and facing.dot(from.normalized()) < -0.25
 
 
-## Looks: a red outline round the whole creature while it winds up an attack no weapon parries (only a shield).
-## For the multi-spin chain: each follow turn calls _red_outline again; a generation counter stops the previous
-## timer clearing the outline early (F646).
-static var _outline_mat: StandardMaterial3D
-var _outline_gen := 0
-
-
-func _red_outline(seconds: float) -> void:
-	if _outline_mat == null:
-		_outline_mat = StandardMaterial3D.new()
-		_outline_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_outline_mat.albedo_color = Color(1.0, 0.08, 0.04)
-		_outline_mat.cull_mode = BaseMaterial3D.CULL_FRONT  # (only the grown back faces show: a rim round it)
-		_outline_mat.grow = true
-		_outline_mat.grow_amount = 0.05
-	_outline_gen += 1
-	var gen := _outline_gen
-	var meshes: Array = []
-	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		if mi.visible:
-			mi.material_overlay = _outline_mat  # apply or re-apply; keeps it on through follow turns
-			meshes.append(mi)
-	get_tree().create_timer(seconds + 0.1).timeout.connect(func() -> void:
-		if gen == _outline_gen:
-			_clear_outline(meshes))  # only clear when no newer call has taken over
-
-
-func _clear_outline(meshes: Array) -> void:
-	for mi in meshes:
-		if is_instance_valid(mi) and (mi as MeshInstance3D).material_overlay == _outline_mat:
-			(mi as MeshInstance3D).material_overlay = null
-
-
-func clear_red() -> void:
-	_outline_gen += 1  # any pending timer sees gen mismatch and skips its clear
-	if model == null or _outline_mat == null:
-		return
-	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		if mi.material_overlay == _outline_mat:
-			mi.material_overlay = null
-
-
 ## Looks: freeze for a blink (the hit "lands").
 func hit_stop(seconds: float) -> void:
 	_stop = maxf(_stop, seconds)
@@ -866,9 +828,12 @@ func think(delta: float, mgr: Node) -> void:
 				_move(delta, to.normalized(), speed)
 				_face(target)
 		State.ATTACK:
+			# F351: stop tracking for the last part of a heavy swing. The
+			# damage check uses the same facing for its existing attack arc.
+			var committed := _attack.has("commit") and _timer <= float(_attack.commit)
 			if _attack.get("dive", false):
 				_dive_step(delta)
-			elif _charge_dir == Vector3.ZERO and not _attack.has("pour"):
+			elif not committed and _charge_dir == Vector3.ZERO and not _attack.has("pour"):
 				_face(target)
 			if _timer <= 0.0 and _attack.has("cloud"):
 				var c: Dictionary = _attack.cloud
@@ -920,7 +885,7 @@ func think(delta: float, mgr: Node) -> void:
 				var after := target.global_position - global_position
 				after.y = 0
 				_move(delta, after.normalized() if after.length() > 0.8 else Vector3.ZERO, float(_attack.whirl_speed))
-			elif _attack.has("step_in") and target:
+			elif _attack.has("step_in") and target and not committed:
 				# The Barrow Keeper's combo (owner, Dec 1, F1017: "he just stands there and attacks"): he keeps stepping
 				# in after you between the swings, so backing off at a walk doesn't get you out of it.
 				var after := target.global_position - global_position
@@ -953,7 +918,7 @@ func think(delta: float, mgr: Node) -> void:
 					_start_attack(next, mgr)
 				else:
 					state = State.RECOVER
-					_timer = data.get("recover", RECOVER_TIME)
+					_timer = float(data.get("recover", RECOVER_TIME)) + float(_attack.get("recovery_extra", 0.0))
 					if rig and data.get("shield_drops", false):
 						rig.lower_shield(maxf(_timer, CHARGE_DAZE) if _attack.get("lunge", false) else _timer)
 					if _attack.get("lunge", false):
@@ -1324,8 +1289,6 @@ func _start_attack(atk: Dictionary, mgr: Node, in_string := false) -> void:
 	if not in_string:
 		_then = Array(atk.get("then", [])).duplicate()
 	if rig != null and (rig.knocked_down or (rig._busy_kind == "rise" and rig._busy > 0.0)):
-		if String(atk.get("parry", "")) in ["shield", "none"]:
-			clear_red()  # F680: abort clears red so the outline doesn't hang with no attack
 		return  # never attack while on the floor or still getting up
 	if not charge_faces_target(atk, mgr):
 		return  # F1192: turn round first (CHASE turns it at its own turn speed), then charge
@@ -2050,34 +2013,22 @@ func puppet_step(delta: float) -> void:
 	model.rotation.y = lerp_angle(model.rotation.y, _net_yaw, minf(1.0, delta * 12.0))
 
 
-## The warning before a hit: eyes flash and the body leans in. Each attack can name a sound
-## for the warning (warn_sound) and for the moment it lands (land_sound), in Monsters.LIST.
-## A beetle's charge also turns its eyes red and kicks up dust.
+## Play the attack movement without giving away the parry window.
 ## `again`: a whirl's next turn (F1094: the follow turns came by the first turn's name, so the body replayed the whole
 ## spin from its wind-up pose each turn: he stood there red while the turns still hit; now it spins on).
 func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null, again := false) -> void:
-	_flash = seconds
 	# Use the same named follow-up as the referee for the opposite haymaker.
 	var atk := MonsterManager.golem_attack(self, attack_name) if data.get("golem", false) else MonsterManager.attack_named(self, attack_name)
-	tell_red = String(atk.get("parry", "any")) in ["shield", "none"]
-	if String(atk.get("parry", "any")) in ["shield", "none"]:  # ("none" = nothing parries it, F1190)
-		_red_outline(seconds)  # (owner, Nov 20: the Foreman's spin can't be parried with a weapon: a red outline says so)
 	if atk.get("spit", false):
 		# The Rock Snail's spit (owner, Nov 17): he rears up, snaps forward and a gob flies 2-3 m (MonsterModel._snail).
 		model.set_meta("spit_t0", _clock + uid * 0.37)  # (the clock MonsterModel.animate gets)
 		model.set_meta("spit_len", seconds)
 		get_tree().create_timer(seconds).timeout.connect(_spit_fx.bind(aim))
 		return
-	if atk.has("warn_sound"):  # (it sat after the spit's return since Nov 17, so no monster warned: fixed Nov 30)
-		Sfx.play(atk.warn_sound, global_position, 0.0, _voice())
 	if atk.has("leap"):
-		_leap_look(seconds, float(atk.leap), float(atk.get("leap_high", LEAP_HIGH)))  # the clue: he crouches, his hammer glows, then the high leap
-	if atk.has("splash"):
-		_ladle_glow(seconds)  # the clue: the metal in his ladle glows brighter and brighter (MonsterManager.ladle_splash)
-	if atk.has("bolt"):
-		_bolt_glow(seconds, String(atk.get("bolt_look", bolt_look())))  # the clue: a rune lights and grows in his hand (MonsterManager.throw_bolt throws it at the end)
-	if atk.has("ring"):
-		_ring_warning(seconds, float(atk.ring))  # the clue: a faint bronze ring on the floor, as far as the wave will go
+		_leap_look(seconds, float(atk.leap), float(atk.get("leap_high", LEAP_HIGH)))  # crouch and leap
+	if atk.has("bolt") and String(atk.get("bolt_look", bolt_look())) == "slag":
+		tong_lump(true)  # The carried projectile still needs to be visible.
 	if atk.has("land_sound"):
 		get_tree().create_timer(seconds).timeout.connect(_land_sound.bind(atk.land_sound))
 	if atk.get("dive", false):
@@ -2085,11 +2036,9 @@ func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null, aga
 		if data.get("dive_blaze", false):  # F1305: the Soot Moth folds its wings back and its spots blaze until it's through
 			_blazing = seconds + 0.3
 			model.set_meta("dive_fold", true)
-			MonsterModel.set_angry(model, true)
 	if atk.get("lunge", false) and data.get("straight_charge", false):
 		_charging = seconds + 0.6
 		_charge_len = seconds
-		MonsterModel.set_angry(model, true)
 	var clip := String(atk.get("anim", "1H_Melee_Attack_Chop"))
 	var playback := seconds
 	if relics:
@@ -2140,54 +2089,6 @@ func _spit_fx(aim: Node3D) -> void:
 	preload("res://src/art/snail_spit.gd").new().launch(get_parent(),mouth,to)
 
 
-## A rune bolt's wind-up (the Barrow Keeper, F906): a rune glows in his throwing hand, growing until he throws, with
-## a ghostly wail. Only looks (the bolt itself: RuneBolt).
-func _bolt_glow(seconds: float, look: String = "") -> void:
-	if look == "":
-		look = bolt_look()
-	if look == "hook":
-		return  # (the Chain Warden, F1305: his chain whirls and glows instead, ChainWardenRig.attack)
-	if look in ["rune", ""]:
-		Sfx.play("warn_ghost", global_position, 0.0, _voice())
-	elif look == "slag":
-		Sfx.play("beetle_hiss", global_position, 0.0, _voice())
-		if tong_lump(true):  # (F1250: a fresh lump in his tongs, glowing hotter until he throws; no second one in his hand)
-			_ladle_glow(seconds, "glow_slag")
-			return
-	var hand: Node3D = null
-	if rig != null and rig.get("dm") != null and rig.dm.dwarf_rig != null:
-		hand = rig.dm.dwarf_rig.grip
-	# A skeleton (the Rune Callers, F980) has no dwarf rig: the rune glows at its right hand's bone instead.
-	var skel: Skeleton3D = null
-	var bone := -1
-	if hand == null and model != null:
-		var found := model.find_children("*", "Skeleton3D", true, false)
-		if not found.is_empty():
-			skel = found[0]
-			bone = skel.find_bone("handslot.r")
-	var glow := RuneBolt.new()  # (only its looks: no setup, so it never flies)
-	glow.color = bolt_color()
-	glow.look = look
-	glow.set_physics_process(false)
-	glow._build()
-	# Not a child of the hand (HitShapes would take it for part of the mace): it only follows the hand.
-	add_child(glow)
-	glow.top_level = true
-	var held: WeakRef = weakref(hand) if hand != null else null
-	var fallback := Vector3.UP * float(data.get("height", 1.6)) * 0.8
-	var t := glow.create_tween()
-	t.tween_method(func(k: float) -> void:
-		var h: Node3D = held.get_ref() as Node3D if held != null else null
-		if h != null and h.is_inside_tree():
-			glow.global_position = h.global_position
-		elif bone >= 0 and is_instance_valid(skel) and skel.is_inside_tree():
-			glow.global_position = skel.global_transform * skel.get_bone_global_pose(bone).origin
-		else:
-			glow.global_position = global_position + fallback
-		glow.scale = Vector3.ONE * lerpf(0.2, 1.2 if look != "roller" else 0.7, k), 0.0, 1.0, maxf(0.05, seconds))
-	t.tween_callback(glow.queue_free)
-
-
 ## The Slag Thrower's tongs hold a glowing lump (its own "glow_slag" material, F982). F1250 (owner, Dec 8: "the slag
 ## they throw follows them when they walk"): the lump stayed in the tongs after he threw it. Now it vanishes when he
 ## throws and comes back at his next wind-up. Returns false if this model has no lump.
@@ -2201,23 +2102,11 @@ func tong_lump(show: bool) -> bool:
 	return found
 
 
-## The Smeltwarden's Ladle Splash wind-up (F984 step 4): the molten metal in his ladle (its "glow_ladle" material)
-## glows brighter and brighter until he sweeps it out, then calms again.
-func _ladle_glow(seconds: float, prefix: String = "glow_ladle") -> void:
-	for g: StandardMaterial3D in (model.get_meta("glow_mats", []) if model != null else []):
-		if String(g.resource_name).begins_with(prefix):
-			var base := float(g.get_meta("base_energy", 1.0))
-			var t := create_tween()
-			t.tween_method(func(k: float) -> void: g.set_meta("base_energy", base * (1.0 + 4.0 * k * k)), 0.0, 1.0, maxf(0.05, seconds))
-			t.tween_callback(g.set_meta.bind("base_energy", base))
-
-
 const LEAP_HIGH := 3.0  ## m: how high the Master of the Works flies in his Hammerfall (his hall is 10 m tall)
 
-## Hammerfall's look on every computer (F984): the glow seam in his hammer burns brighter the whole wind-up, he sinks
+## Hammerfall's look on every computer (F984): he sinks
 ## into a crouch, then his body flies up in a high arc and comes down at the end (MonsterManager.hammer_land).
 func _leap_look(seconds: float, fly: float, high: float = LEAP_HIGH) -> void:
-	_ladle_glow(seconds, "glow_hammer")
 	if model == null:
 		return
 	var y0 := model.position.y
@@ -2231,74 +2120,6 @@ func _leap_look(seconds: float, fly: float, high: float = LEAP_HIGH) -> void:
 	t.tween_callback(func() -> void:
 		if is_instance_valid(model):
 			model.position.y = y0)
-
-
-## The Bell-Ringer's bell strike wind-up (F980): a faint bronze ring lights on the floor round him, exactly as far as the
-## wave will reach, brightening until the bell rings (MonsterManager.ring_wave). Only looks: get behind a pillar.
-func _ring_warning(seconds: float, radius: float) -> void:
-	var ring := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = radius - 0.12
-	tm.outer_radius = radius
-	tm.rings = 64
-	tm.ring_segments = 4
-	ring.mesh = tm
-	ring.scale = Vector3(1.0, 0.15, 1.0)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.albedo_color = Color(1.0, 0.72, 0.35, 0.0)
-	ring.material_override = mat
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ring)
-	ring.top_level = true
-	ring.global_position = global_position + Vector3.UP * 0.08
-	var secs := maxf(0.05, seconds)
-	mat.albedo_color.a = 0.18  # F1234: lit from the start, not only at the very end
-	var t := ring.create_tween()
-	t.tween_property(mat, "albedo_color:a", 0.6, secs).set_ease(Tween.EASE_IN)
-	t.tween_callback(ring.queue_free)
-	# F1234 (owner, Dec 8: "there's no wind up to this attack. Sometimes I stand very close to him and it just goes
-	# off"): up close the far ring is behind you and his swing looks like his Hammer Crack. Now the bell gathers: a
-	# bright bronze ring pulses at his feet, a warm light swells on him and you, sparks rise round him, and a low bell
-	# hum grows. All of it comes from him, so you see it however near you stand.
-	var feet := MeshInstance3D.new()
-	var fm := TorusMesh.new()
-	fm.inner_radius = 1.05
-	fm.outer_radius = 1.4
-	fm.rings = 40
-	fm.ring_segments = 4
-	feet.mesh = fm
-	feet.scale = Vector3(1.0, 0.12, 1.0)
-	var fmat := mat.duplicate() as StandardMaterial3D
-	fmat.albedo_color = Color(1.0, 0.8, 0.45, 0.25)
-	feet.material_override = fmat
-	feet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(feet)
-	feet.position = Vector3.UP * 0.1
-	var glow := OmniLight3D.new()
-	glow.light_color = Color(1.0, 0.72, 0.35)
-	glow.light_energy = 0.0
-	glow.omni_range = 4.5
-	add_child(glow)
-	glow.position = Vector3.UP * 1.0
-	var pulses := maxi(2, roundi(secs / 0.4))
-	var f := feet.create_tween()
-	for i in pulses:  # it beats faster and brighter, like a bell being swung harder
-		var k := float(i + 1) / pulses
-		f.tween_property(fmat, "albedo_color:a", 0.35 + 0.6 * k, secs / pulses * 0.5)
-		f.parallel().tween_property(feet, "scale", Vector3(1.0 - 0.25 * k, 0.12, 1.0 - 0.25 * k), secs / pulses * 0.5)
-		f.tween_property(fmat, "albedo_color:a", 0.2 + 0.3 * k, secs / pulses * 0.5)
-	f.tween_callback(feet.queue_free)
-	var gl := glow.create_tween()
-	gl.tween_property(glow, "light_energy", 3.0, secs).set_ease(Tween.EASE_IN)
-	gl.tween_callback(glow.queue_free)
-	for i in pulses:
-		get_tree().create_timer(secs * i / pulses, false).timeout.connect(func() -> void:
-			if is_inside_tree():
-				Fx.burst(get_parent(), global_position + Vector3.UP * 0.2, Color(1.0, 0.78, 0.4), 4, 1.6, Vector3.UP, 25.0, false, 0.5))
-	Sfx.play(Sfx.pick("bell_toll", "parry_ring"), global_position, -14.0, 0.5, 30.0)  # (a low hum before the boom)
 
 
 const STEP_IN_STOP := 1.6  ## m: a step_in attacker stops closing in this near (in mace reach, not on top of you)
@@ -2428,13 +2249,15 @@ func _set_looks_every(n: int) -> void:
 ## tells, glow and leg joints alone. Restore the exact overrides on leaving.
 var _cavern_skins: Array[Dictionary] = []
 var _detailed := false
+var _detail_scanned := false
 
 
 func _cavern_detail(on: bool) -> void:
 	if on == _detailed:
 		return
 	_detailed = on
-	if on and _cavern_skins.is_empty():
+	if on and not _detail_scanned:
+		_detail_scanned = true
 		var shared := {}
 		for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			if not part.mesh or part.material_override:
@@ -2467,7 +2290,7 @@ func _cavern_detail(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	if kind in MonsterModel.CREATURE_ART and _mgr and _mgr.auth and _mgr.auth.world and (_looks_n + uid) % 12 == 0:
+	if (_looks_n + uid) % 12 == 0 and (not _detail_scanned or not _cavern_skins.is_empty()) and kind in MonsterModel.CREATURE_ART and _mgr and _mgr.auth and _mgr.auth.world:
 		var room := World.opening_cavern(_mgr.auth.world.maker)
 		_cavern_detail(World.opening_weight(room, global_position) > (0.15 if _detailed else 0.35))
 	# (Not only looks: a waking bat drops its body out of the ceiling. Every frame, so bolts always find it.)
@@ -2519,11 +2342,9 @@ func _process(delta: float) -> void:
 		_clock -= delta  # (frozen: its moves wait)
 	else:
 		MonsterModel.animate(model, _speed, _size, _clock + uid * 0.37)
-	if _flash > 0.0:
-		_flash -= delta
-		MonsterModel.set_glow(model, 1.0 if _flash < 0.25 else 0.35)  # bright gleam in the last 250 ms
-	else:
-		MonsterModel.set_glow(model, 0.0)
+	if model.has_meta("beetle_motion"):
+		var sway := daze_sway(_clock, false)
+		MonsterModel.dazed_sway(model, sway if stun.is_stunned() else (sway * 0.6 if wobbly() else 0.0))
 	_creature_fx(delta)
 	_daze_stars()
 	if data.get("flies", false) and not model.get_meta("roosting", false):
@@ -2561,9 +2382,6 @@ func show_cling(pos: Vector3, n: Vector3, cue: String) -> void:
 	_net_pos = pos
 	apply_surface(n)
 	match cue:
-		"hiss":
-			_flash = HISS_TIME
-			Sfx.play("beetle_hiss", global_position, 2.0, 1.3 * _voice())  # (a sharper, higher hiss than its bite)
 		"on_back":
 			_on_back = FALL_DAZE
 			_back_len = FALL_DAZE

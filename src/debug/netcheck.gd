@@ -55,6 +55,7 @@ func _run() -> void:
 func _stress_client() -> void:
 	var auth: GameAuthority = _main.authority
 	var me := auth.get_player(auth.local_peer_id())
+	var knew_recipe := me.seen.has("tin_ore")
 	var came_with := me.vitals.health / me.vitals.max_health()  # F1147: a rejoin is no free heal
 	for t in 80:
 		if me.inventory.count_of("copper_ingot") > 0:
@@ -63,7 +64,8 @@ func _stress_client() -> void:
 	me.vitals.health = me.vitals.max_health() * 0.3  # hurt before leaving (the host gets it within 5 s)
 	await _wait(7.0)  # (and a late second gift would show up as a mismatch)
 	var report := {stone = me.inventory.count_of("copper_ingot"), slot = int(_main.player_slots.get(auth.local_peer_id(), -1)),
-		sees_host = _main.players_root.has_node("Dwarf_1"), came_with = came_with}
+		sees_host = _main.players_root.has_node("Dwarf_1"), came_with = came_with,
+		peer_ready = auth.pose_peers.has(1), knew_recipe = knew_recipe, mining = me.progress.skill_xp.get("mining", 0)}
 	print("NETSTRESS CLIENT: ", report)
 	_report.rpc_id(1, report)
 	await _wait(1.0)
@@ -81,6 +83,9 @@ func _stress_host() -> void:
 		var cid: int = multiplayer.get_peers()[0]
 		var ps := auth.get_player(cid)
 		ps.inventory.add("copper_ingot", 1)
+		ps.progress.add_xp(2, "mining")
+		auth._progress_dirty[cid] = true
+		ps.seen["tin_ore"] = true  # discovery remains even when the bag holds no ore
 		_client_report = {}
 		while _client_report.is_empty() and cid in multiplayer.get_peers():
 			await _wait(0.25)
@@ -89,6 +94,10 @@ func _stress_host() -> void:
 		if r.is_empty():
 			fails.append("round %d: the friend left without a report" % round)
 		else:
+			if not r.peer_ready or not auth.pose_peers.has(cid):
+				fails.append("round %d: pose exchange did not start" % round)
+			if int(r.mining) != 2 * round or (round > 1 and not r.knew_recipe):
+				fails.append("round %d: missing mining XP or previous item discovery" % round)
 			if int(r.stone) != round or host_stone != round:
 				fails.append("round %d: bag not back (copper ingots: friend %d, host %d, should be %d)" % [round, r.stone, host_stone, round])
 			if int(r.slot) != 1 or int(_main.player_slots.get(cid, -1)) != 1:
@@ -102,7 +111,7 @@ func _stress_host() -> void:
 		while cid in multiplayer.get_peers():
 			await _wait(0.25)
 		await _wait(1.0)
-		if auth.get_player(cid) != null or _main.players_root.has_node("Dwarf_%d" % cid) or _main.player_slots.has(cid):
+		if auth.pose_peers.has(cid) or auth.get_player(cid) != null or _main.players_root.has_node("Dwarf_%d" % cid) or _main.player_slots.has(cid):
 			fails.append("round %d: the friend's dwarf/slot stayed after they left" % round)
 		print("NETSTRESS round %d done (%d problems so far) %s" % [round, fails.size(), fails])
 	print("NETSTRESS PASS" if fails.is_empty() else "NETSTRESS FAIL: " + "; ".join(fails))

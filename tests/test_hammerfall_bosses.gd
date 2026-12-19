@@ -143,7 +143,7 @@ func test_their_moves() -> void:
 	check(not _attack("gearmaster", "Gear Staff Crack").is_empty(), "up close he still cracks his staff")
 	var splash := _attack("smeltwarden", "Ladle Splash")
 	check(float(splash.get("splash", 0.0)) >= 4.0, "the Smeltwarden's splash leaves puddles for a while (%.1f s)" % float(splash.get("splash", 0.0)))
-	check(float(splash.get("tell", 0.0)) >= 1.2, "a long wind-up to see the ladle glow and jump back (%.1f s)" % float(splash.get("tell", 0.0)))
+	check(float(splash.get("tell", 0.0)) >= 1.2, "a long wind-up to see the ladle move and jump back (%.1f s)" % float(splash.get("tell", 0.0)))
 	check(float(splash.get("reach", 0.0)) >= 4.0, "a wide sweep (%.1f m)" % float(splash.get("reach", 0.0)))
 	check(not _attack("smeltwarden", "Ladle Crack").is_empty(), "up close he still cracks his ladle")
 
@@ -162,7 +162,7 @@ func test_their_own_looks() -> void:
 			if mat != null and String(mat.resource_name).begins_with("glow_ladle"):
 				ladle = true
 	sw.free()
-	check(ladle, "his ladle holds glowing metal (glow_ladle) that can brighten in the wind-up")
+	check(ladle, "his ladle holds glowing metal (glow_ladle)")
 
 
 func test_the_gear_fan_throws_three() -> void:
@@ -243,7 +243,7 @@ func test_the_ladle_splash_leaves_burning_puddles() -> void:
 	_teardown()
 
 
-func test_the_ladle_glows_in_the_wind_up() -> void:
+func test_the_ladle_stays_steady_in_the_wind_up() -> void:
 	await _setup()
 	var m := _boss("smeltwarden", 3.0)
 	if m == null:
@@ -261,9 +261,9 @@ func test_the_ladle_glows_in_the_wind_up() -> void:
 	var base := float(ladle.get_meta("base_energy", 1.0))
 	m.show_tell(0.6, "Ladle Splash")
 	await tree.create_timer(0.5).timeout
-	check(float(ladle.get_meta("base_energy", 1.0)) > base * 2.0, "it brightens before the splash")
+	check_eq(float(ladle.get_meta("base_energy", 1.0)), base, "no flash before the splash")
 	await tree.create_timer(0.3).timeout
-	check_eq(float(ladle.get_meta("base_energy", 1.0)), base, "and calms after")
+	check_eq(float(ladle.get_meta("base_energy", 1.0)), base, "still steady after")
 	_teardown()
 
 
@@ -288,7 +288,7 @@ func test_hammerfall_and_his_look() -> void:
 			if mat != null and String(mat.resource_name).begins_with("glow_hammer"):
 				glow = true
 	body.free()
-	check(glow, "his hammer has a glowing seam (glow_hammer) for the wind-up")
+	check(glow, "his hammer has a glowing seam (glow_hammer)")
 	var at := Vector3(0, 5, 0)
 	check(MonsterManager.shock_catches(at, at + Vector3(4.1, 0, 0), true, 4.0), "the ring knocks feet on the floor at its edge")
 	check(not MonsterManager.shock_catches(at, at + Vector3(4.1, 0, 0), false, 4.0), "a jumping dwarf lets it pass under him")
@@ -437,5 +437,6 @@ func test_his_spin_keeps_spinning() -> void:
 	m.rig._busy_kind = ""
 	m.show_tell(0.9, "Hammer Sweep", player, true)
 	check(m.rig.ap.current_animation_position >= CreatureRig.WHIRL.x - 0.05, "a next turn starts in the spinning part (%.2f s in)" % m.rig.ap.current_animation_position)
-	m.clear_red()
+	for mesh in m.model.find_children("*", "MeshInstance3D", true, false):
+		check(mesh.material_overlay == null, "the spin has no red warning outline")
 	_teardown()

@@ -170,7 +170,8 @@ func _ready() -> void:
 	model.swing_impact.connect(_on_swing_impact)
 	model.reacted.connect(func(what: String, duration: float):
 		if is_local and _online():
-			_net_react.rpc(what, duration))
+			for recipient in GameAuthority.instance.pose_peers:
+				_net_react.rpc_id(recipient, what, duration))
 	lantern = Lantern.new()
 	lantern.peer_id = peer_id
 	model.left_hand.add_child(lantern)
@@ -613,7 +614,8 @@ func _physics_process(delta: float) -> void:
 		var ps_here: GameAuthority.PlayerState = GameAuthority.instance.get_player(peer_id) if GameAuthority.instance else null
 		model.swing(SWING_TIME * (ps_here.progress.dig_swing_mult(Items.kind(ps_here.selected_item()) == "axe") if ps_here else 1.0))  # Mining / Woodcutting ★25
 		if _online():
-			_net_swing.rpc()
+			for recipient in GameAuthority.instance.pose_peers:
+				_net_swing.rpc_id(recipient)
 
 	# Safety net: if we ever fall out of the cave, go back to the start.
 	if global_position.y < CaveMaker.Y_MIN - 30.0:
@@ -641,7 +643,8 @@ func _process(delta: float) -> void:
 		if (look != _sent_look or _look_timer <= 0.0) and _online():
 			_sent_look = look
 			_look_timer = 2.0  # also every 2 s, so friends who join late catch up
-			_net_look.rpc(look[0], look[1], look[2], look[3], look[4])
+			for recipient in GameAuthority.instance.pose_peers:
+				_net_look.rpc_id(recipient, look[0], look[1], look[2], look[3], look[4])
 	if not is_local:
 		if ragdoll and ragdoll.down():
 			return  # (the rag doll places a friend's dwarf, pulled toward where its owner has it)
@@ -660,7 +663,8 @@ func _process(delta: float) -> void:
 	_pose_timer -= delta
 	if _pose_timer <= 0.0 and _online():
 		_pose_timer = POSE_SEND_TIME
-		_net_pose.rpc(global_position, model.rotation.y)
+		for recipient in GameAuthority.instance.pose_peers:
+			_net_pose.rpc_id(recipient, global_position, model.rotation.y)
 	# The camera follows smoothly up and down, so stepping up a ledge doesn't jolt.
 	# Zoomed in, the camera looks at the dwarf itself (chest height, no shoulder offset); zoomed out, over the
 	# shoulder as before (owner, Nov 16: zooming went to the middle of the screen, not to the dwarf).
@@ -1310,7 +1314,10 @@ var ragdoll: DwarfRagdoll  ## made on the first big hit
 ## Damage is up to the caller.
 func big_hit(push: Vector3) -> void:
 	if multiplayer.is_server():
-		_net_big_hit.rpc(push)
+		_net_big_hit.rpc_id(1, push)  # host physics must run once, including solo
+		if _online():
+			for recipient in GameAuthority.instance.pose_peers:
+				_net_big_hit.rpc_id(recipient, push)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -1563,7 +1570,8 @@ func sit_on(chair: PieceNode) -> void:
 	_want_crouch = false
 	velocity = Vector3.ZERO
 	if _online():
-		_net_sit.rpc(true)
+		for recipient in GameAuthority.instance.pose_peers:
+			_net_sit.rpc_id(recipient, true)
 
 
 func stand_up() -> void:
@@ -1574,7 +1582,8 @@ func stand_up() -> void:
 		global_position = _seat.global_position + front * (float(Pieces.LIST[_seat.piece].size.z) * 0.5 + 0.45) + Vector3.UP * 0.05
 	_seat = null
 	if _online():
-		_net_sit.rpc(false)
+		for recipient in GameAuthority.instance.pose_peers:
+			_net_sit.rpc_id(recipient, false)
 
 
 func _sit_step(delta: float) -> void:
@@ -1618,7 +1627,8 @@ func _update_tired() -> void:
 	if on != _sent_tired:
 		_sent_tired = on
 		if _online():
-			_net_tired_rpc.rpc(on)
+			for recipient in GameAuthority.instance.pose_peers:
+				_net_tired_rpc.rpc_id(recipient, on)
 
 
 @rpc("authority", "reliable")
@@ -1640,7 +1650,8 @@ func _set_crouch(on: bool) -> void:
 	(_body_shape.shape as CapsuleShape3D).height = h
 	_body_shape.position = Vector3.UP * h * 0.5
 	if _online():
-		_net_crouch.rpc(on)
+		for recipient in GameAuthority.instance.pose_peers:
+			_net_crouch.rpc_id(recipient, on)
 
 
 ## Is there room over a crouched dwarf to stand up (no rock or built piece where his standing body would be)?
@@ -1664,7 +1675,7 @@ func _net_crouch(on: bool) -> void:
 # ---------------------------------------------------------------- network pose
 
 func _online() -> bool:
-	return not multiplayer.get_peers().is_empty()
+	return is_instance_valid(GameAuthority.instance) and not GameAuthority.instance.pose_peers.is_empty()
 
 
 @rpc("authority", "unreliable_ordered")

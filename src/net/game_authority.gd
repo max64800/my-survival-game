@@ -285,12 +285,48 @@ func add_player(peer_id: int, node: Node3D, give_start_items: bool = true) -> Pl
 	return ps
 
 
+## Pose packets are unreliable and can overtake the reliable welcome.
+## Only pair dwarves once both computers have built their player nodes.
+var pose_peers := {}
+
+
+@rpc("any_peer", "reliable")
+func scene_ready() -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if not is_host() or sender == 1 or active_player(sender) == null or pose_peers.has(sender):
+		return
+	_pose_ready.rpc_id(sender, 1)
+	for other in pose_peers:
+		if other in multiplayer.get_peers():
+			_pose_ready.rpc_id(other, sender)
+			_pose_ready.rpc_id(sender, other)
+	pose_peers[sender] = true
+
+
+@rpc("authority", "reliable")
+func _pose_ready(peer_id: int) -> void:
+	pose_peers[peer_id] = true
+
+
 func remove_player(peer_id: int) -> void:
+	pose_peers.erase(peer_id)
 	players.erase(peer_id)
+	_safe_spots.erase(peer_id)
+	_homing.erase(peer_id)
+	homing_peers.erase(peer_id)
+	_progress_dirty.erase(peer_id)
 
 
 func get_player(peer_id: int) -> PlayerState:
 	return players.get(peer_id)
+
+
+## Late interactions can arrive after the dwarf despawns but before remove_player.
+func active_player(peer_id: int) -> PlayerState:
+	var ps := get_player(peer_id)
+	if ps == null or not is_instance_valid(ps.node) or not ps.node.is_inside_tree() or ps.node.is_queued_for_deletion():
+		return null
+	return ps
 
 
 var _vitals_report := 0.0  ## F1147: seconds until this friend next sends their vitals to the host
@@ -340,7 +376,7 @@ func _process(delta: float) -> void:
 		var ps: PlayerState = players[id]
 		if rules.light_fuel and ps.fuel > 0.0 and Lantern.has_lantern(ps) and not ps.lantern_stowed:  # no lantern yet / put away = nothing burning
 			ps.fuel = maxf(0.0, ps.fuel - delta)
-	var me := get_player(local_peer_id())
+	var me := active_player(local_peer_id())
 	if me:
 		_tick_vitals(me, delta)
 		if not is_host():  # F1147: the host keeps a copy of a friend's health, hunger and thirst (for the save and a rejoin)
@@ -1112,8 +1148,8 @@ func _cancel_homing(peer_id: int, why: String) -> void:
 ## Host, every frame: moved = cancelled; time's up = home.
 func _tick_homing() -> void:
 	for pid in _homing.keys():
-		var ps := get_player(pid)
-		if ps == null or ps.node == null or ps.dying:
+		var ps := active_player(pid)
+		if ps == null or ps.dying:
 			_homing.erase(pid)
 			_ev_homing.rpc(pid, false)
 			continue
@@ -1156,12 +1192,12 @@ func _go_home_here(home: Vector3) -> void:
 ## Everyone: a player starts or stops glowing.
 @rpc("authority", "call_local", "reliable")
 func _ev_homing(peer_id: int, on: bool) -> void:
-	var ps := get_player(peer_id)
+	var ps := active_player(peer_id)
 	if on:
 		homing_peers[peer_id] = true
 	else:
 		homing_peers.erase(peer_id)
-	if ps == null or ps.node == null or not ps.node.is_inside_tree():
+	if ps == null:
 		return
 	HomingGlow.set_on(ps.node, on, HOMING_TIME)
 
@@ -1339,13 +1375,13 @@ func _ev_remove_station(station_id: int) -> void:
 # Each bed (a Bed station "s<id>", or bed furniture "p<piece uid>") can belong to one player: their wake-up spot.
 # One per person: a new bed (placed, or a plain bed you press E on) moves your wake-up spot there and your
 # old bed turns into a plain bed (still good for resting, and any player can claim it with E).
-# Owners are kept by player number (slot: 0 = host, 1-3 = friends), so they survive saving and rejoining.
+# Owners are kept by player number (slot: 0 = host, positive = friend), so they survive saving and rejoining.
 
 ## Bed key → owner's slot. On every computer (the "Your bed" label); only the host changes it; saved with the world.
 var bed_owners := {}
 
 
-## A player's number (0 = host, 1-3 = friends): the same each time they join this world.
+## A player's number (0 = host, positive = friend): the same each time they join this world.
 func slot_of(peer_id: int) -> int:
 	var m := get_parent()
 	if m and "player_slots" in m:
@@ -3215,7 +3251,7 @@ func _pull_for_craft(ps: PlayerState, recipe_id: String, st: Station) -> bool:
 
 
 func request_pickup(peer_id: int, drop_id: int) -> bool:
-	var ps := get_player(peer_id)
+	var ps := active_player(peer_id)
 	var d: Drop = _drops.get(drop_id)
 	if ps == null or d == null:
 		return false
@@ -4153,7 +4189,8 @@ func _banner_guard() -> void:
 	_banners = _banners.filter(func(b): return b.until > now())
 	for b in _banners:
 		for pid in players:
-			if players[pid].node.global_position.distance_to(b.at) <= BANNER_REACH:
+			var ps := active_player(pid)
+			if ps and ps.node.global_position.distance_to(b.at) <= BANNER_REACH:
 				send_effect(pid, "clan_banner", {resist_poison = 0.5, resist_burn = 0.5, resist_chill = 0.5}, 1.5)
 
 
@@ -4178,9 +4215,10 @@ func _track_safe_spots(delta: float) -> void:
 		return
 	_safe_tick = 0.25
 	for pid in players:
-		var node: Node3D = players[pid].node
-		if node == null or not node.is_inside_tree():
+		var ps := active_player(pid)
+		if ps == null:
 			continue
+		var node := ps.node
 		var p := node.global_position
 		var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.3, p + Vector3.DOWN * 0.4, World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
 		var grounded := not node.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
@@ -4363,9 +4401,9 @@ func _rpc_touch_kingdom_door() -> void:
 
 ## Host. Returns true if this touch started the quest.
 func request_touch_kingdom_door(peer_id: int) -> bool:
-	var ps := get_player(peer_id)
+	var ps := active_player(peer_id)
 	var door := KingdomDoor.instance
-	if not is_host() or ps == null or not is_instance_valid(ps.node) or not is_instance_valid(door) or kingdom_door_open():
+	if not is_host() or ps == null or not is_instance_valid(door) or kingdom_door_open():
 		return false
 	if not door.within_touch_range(_chest(ps), REACH + 0.5):  # allow for the host's last player position update
 		return false

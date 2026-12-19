@@ -349,3 +349,17 @@ func test_his_armour_pieces_share_their_skins() -> void:
 	check(binds < 1000, "the skeleton works out few bones a frame (%d)" % binds)
 	holder.queue_free()
 	await tree.process_frame
+
+
+func test_statue_cleanup_respects_a_reused_id() -> void:
+	var id := 90001234
+	var old := Node3D.new()
+	var fresh := Node3D.new()
+	tree.root.add_child(old)
+	tree.root.add_child(fresh)
+	Statue.claim(old, id)
+	Statue.claim(fresh, id)
+	old.free()
+	check(Statue.nodes.get(id) == fresh, "old world cannot release its replacement")
+	fresh.free()
+	check(not Statue.nodes.has(id), "unloading leaves no freed statue")

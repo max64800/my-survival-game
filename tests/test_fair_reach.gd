@@ -72,3 +72,35 @@ func test_unmeasured_attacks_keep_the_old_rule() -> void:
 	check(FairReach.enemy_reach("cave_spider", "Bite") < 0.0, "a spider's bite isn't judged by the table (no skeleton swing)")
 	var bite: Dictionary = Monsters.LIST.cave_spider.attacks[0]
 	check_near(FairReach.enemy_start("cave_spider", bite), float(bite.reach), 0.001, "so it starts where it always did")
+
+
+func test_ghost_contact_on_flat_ground_and_stairs() -> void:
+	var room := Node3D.new()
+	tree.root.add_child(room)
+	var mgr := MonsterManager.new()
+	mgr._root = room
+	var target := Node3D.new()
+	room.add_child(target)
+	for kind in Ghost.LOOKS:
+		var mob := Monster.new()
+		mob.setup(1, kind, false, Vector3.ZERO)
+		room.add_child(mob)
+		for atk in mob.data.attacks:
+			if atk.has("bolt"):
+				continue
+			var reach := MonsterManager.hit_reach(mob, atk)
+			var label := "%s %s" % [kind, atk.name]
+			if atk.get("lunge", false):
+				check(reach + 0.8 <= 1.37, "no extended charge hit " + label)
+				target.position = Vector3(1.2, 0, 0)
+				check(mgr._in_reach(mob, target, reach), "touches at lunge stop " + label)
+			else:
+				check_near(reach + 0.8, FairReach.enemy_reach(kind, atk.name), 0.001, "measured swing " + label)
+			target.position = Vector3(reach + 0.79, 0, 0)
+			check(mgr._in_reach(mob, target, reach), "inside " + label)
+			target.position.y = 0.8
+			check(not mgr._in_reach(mob, target, reach), "above " + label)
+			target.position = Vector3(reach + 0.81, 0, 0)
+			check(not mgr._in_reach(mob, target, reach), "outside " + label)
+	mgr.free()
+	room.free()

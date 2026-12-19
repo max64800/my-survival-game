@@ -460,11 +460,6 @@ func _process(dt:float) -> void:
 		rig.step(dt,speed,data.run,mode!=0 and not (custom and kind in ["tunnel_rat","lost_miner"] and mode==2 and rig._busy<=0.),false)
 		if custom:
 			dress.pose_attack(rig,dt,title if mode==2 else "",clip,t,tell,wind,hit,surge)
-			if mode==2 and kind in ["rune_caller","rune_elder"] and rig.hand and not rig.tips.is_empty():
-				if t>=tell-.135 and t< tell+.05 and not dress.motion.traced:
-					dress.motion.traced=true
-					var tip:=rig.lead_tip()
-					PickGlint.on(rig.hand,tip)
 			if t<0.:dress.motion.traced=false
 	else:
 		actor.set_meta("dive_fold",kind=="soot_moth" and draw>.38)

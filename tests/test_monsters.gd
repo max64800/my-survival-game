@@ -284,7 +284,7 @@ func test_beetle_charge_cant_be_parried() -> void:
 	for kind in ["rock_beetle", "great_rock_beetle"]:
 		for a: Dictionary in Monsters.LIST[kind].attacks:
 			if a.name == "Charge":
-				check_eq(String(a.parry), "none", "%s: its charge says no parry (red outline)" % kind)
+				check_eq(String(a.parry), "none", "%s: its charge says no parry" % kind)
 	await _setup()
 	var m := _spawn("rock_beetle", Vector3(1.0, 0, 0))
 	var fake := player as FakeDwarf
@@ -549,9 +549,10 @@ func test_creature_sounds_and_tells() -> void:
 	snail.show_shell(false)
 	check(not snail.shell_shut, "snail came out")
 	var beetle := _spawn("rock_beetle", Vector3(-2.5, 0, 0))
-	beetle.show_tell(1.1, "Charge")
 	var eye: StandardMaterial3D = beetle.model.get_meta("eye_mat")
-	check(eye.emission.g < 0.5, "charging beetle's eyes turn red")
+	var normal := eye.emission
+	beetle.show_tell(1.1, "Charge")
+	check_eq(eye.emission, normal, "no eye flash before a charge")
 	_teardown()
 
 
@@ -1398,7 +1399,7 @@ func test_no_bat_roost_by_the_start() -> void:
 	_teardown()
 
 
-## Owner F446: the beetle rears up while it winds up its charge, then runs flat out (not raised) with red eyes.
+## Owner F446: the beetle rears up while it winds up its charge, then runs flat out (not raised).
 func test_beetle_rears_up_then_charges_flat() -> void:
 	var tell: float = 1.1
 	var run_at := tell * (1.0 - Monster.CHARGE_RUN_PART)
@@ -1410,12 +1411,12 @@ func test_beetle_rears_up_then_charges_flat() -> void:
 	var m := _spawn("rock_beetle", Vector3(4.0, 0, 0))
 	m.set_physics_process(false)
 	m.show_tell(tell, "Charge")
-	for i in 30:  # 0.3 s: reared, angry
+	for i in 30:  # 0.3 s: reared
 		m._process(0.01)
-	check(m.model.get_meta("angry", false), "red eyes while winding up")
+	check(not m.model.get_meta("angry", false), "no flash while winding up")
 	for i in 40:  # 0.7 s: running now
 		m._process(0.01)
-	check(m.model.get_meta("angry", false), "still red eyes while it runs")
+	check(not m.model.get_meta("angry", false), "no flash while running")
 	check_near(Monster.charge_rear(m._charge_len + 0.6 - m._charging, m._charge_len), 0.0, 0.01, "not raised while running")
 	_teardown()
 
@@ -1502,7 +1503,7 @@ func test_dazed_shows_stars_and_sways() -> void:
 		m._process(0.02)
 		check(not m._stars.visible, "%s: stars gone when the daze is over" % kind)
 		if kind == "rock_beetle":
-			check(body.transform.is_equal_approx(body_rest), "the shell is back in its place")
+			check_near(float(m.model.get_meta("beetle_motion").shell_roll), 0.0, 0.001, "the daze roll is gone when the normal gait resumes")
 		m.queue_free()
 	_teardown()
 

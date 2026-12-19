@@ -22,7 +22,7 @@ const SHIELD_OUT := 0.12  ## how far (m) his shield sits out from his arm, clear
 ## Each ghost's mace: [how long, how thin the stick, how wide the head, how long the head] (x the silver mace).
 ## Owner, Nov 22: the Wrathful Shade's length is right but its stick thicker and its head bigger; the Bearded Shade and
 ## the boss get exactly the same mace.
-const MACE_SHAPE := {"a": [1.0, 0.62, 0.62, 1.0], "b": [1.6, 0.8, 1.35, 1.25], "c": [1.6, 0.8, 1.35, 1.25]}
+const MACE_SHAPE := {"a": [1.0, 0.62, 0.62, 1.0], "b": [1.6, 0.8, 1.16, 1.25], "c": [1.6, 0.8, 1.16, 1.25]}
 const SHAFT := [0.23, 0.33]  ## m up the silver mace (its own model): the bare shaft, from the top of the grip wrap to the fins under the head
 const RETURN_TIME := 0.6  ## s for the arms and the mace to ease back to rest after a swing
 const HOVER := 0.22  ## m: how high it floats above the floor
@@ -278,8 +278,7 @@ static func open_spot(m: Node3D, dungeon: Dictionary, player_pos: Vector3, at: V
 	return spot + Vector3.UP * 0.35  # (over the floor tiles: it settles onto them)
 
 
-## The swing it comes out of the mist with (F873, F849's idea): an overhead chop, its own blow's damage, the parry star
-## first (F851). Dodge (or parry) it the moment you see the dots gather behind you.
+## The swing it comes out of the mist with (F873, F849's idea): an overhead chop, its own blow's damage.
 static func ambush(data: Dictionary) -> Dictionary:
 	var first: Dictionary = data.attacks[0]
 	return {name = "Ambush Chop", anim = "Chop", warn_sound = "beetle_hiss", tell = AMBUSH_TELL, damage = first.damage,
@@ -302,7 +301,7 @@ static func ambush_due(m: Monster) -> bool:
 
 
 ## Everyone: it fades into mist, a trail of mist drifts to the new spot, it comes back there and rushes at you.
-## `quick` (F1369, aimed at): a blink, not a drift: gone in a flash, there behind you at once, with a sting.
+## `quick` (F1369, aimed at): a blink, not a drift: gone in a flash, there behind you at once.
 static func show_fade(m: Monster, to: Vector3, quick := false) -> void:
 	var from := m.global_position
 	var model := m.model
@@ -313,8 +312,6 @@ static func show_fade(m: Monster, to: Vector3, quick := false) -> void:
 	m.set_meta("ghost_rush", now + away + in_t + RUSH_TIME)
 	m.set_meta("ghost_hidden", now + away)
 	m.set_meta("ghost_ambush", now + away)  # (the host swings then: ambush_due)
-	if quick:
-		Sfx.play("warn_ghost_sting", to + Vector3.UP * 1.2, 4.0, 1.15, 30.0)  # (the jump scare: it's right behind you)
 	if model == null or not m.is_inside_tree():
 		m.global_position = to
 		return

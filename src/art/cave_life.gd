@@ -56,6 +56,7 @@ const FERN_TINTS := [Color(1.0, 1.0, 1.0), Color(0.86, 0.96, 0.9), Color(0.72, 0
 var walkers: Node3D  ## the node holding every dwarf (main's Players): grass and ferns lean away from them
 var _cells := {}  ## Vector3i -> {kind -> {mmi: MultiMeshInstance3D, where: PackedVector3Array, xforms: Array}}
 var _bend_mats: Array[ShaderMaterial] = []
+var _last_feet: Array[Vector4] = []
 var _task := -1  ## the background placing job (-1 = none)
 var _planned: Array[Dictionary] = []
 ## Plans worked out while the loading screen shows (main._with_loading): "seed:layout" -> plan(). Used once.
@@ -696,6 +697,7 @@ func _make_set(kind: String, picks: Array) -> Dictionary:
 			var m := mm.mesh.surface_get_material(i)
 			if m is ShaderMaterial and not _bend_mats.has(m):
 				_bend_mats.append(m)
+				_last_feet = []
 	add_child(mmi)
 	var set := {mmi = mmi, where = where, xforms = xforms, ids = ids}
 	GroundSnap.add_batch(mmi, set, 0.0)  # onto the real rock once it's built (owner, Nov 18: floating moss)
@@ -835,6 +837,10 @@ func _process(_delta: float) -> void:
 			var p := (d as Node3D).global_position
 			feet[i] = Vector4(p.x, p.y, p.z, 1.0)
 			i += 1
+	# Standing still leaves all four positions unchanged. Departures clear a slot.
+	if feet == _last_feet:
+		return
+	_last_feet = feet
 	for m in _bend_mats:
 		m.set_shader_parameter("pushers", feet)
 

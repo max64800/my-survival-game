@@ -301,13 +301,13 @@ func _haft_out(sk: Skeleton3D) -> void:
 	# 0.8 m forward, past its length. Now each fist leaves his chest by the SHORTER way: forward, or out to its own side.
 	# (A fist whose arm is already stretched can't go forward: then it goes out to its side the next round.)
 	var stuck := {}
-	for _round in 6:
+	for _round in 10:
 		var by := Vector3.ZERO
 		var was := {}
 		for s in ["l", "r"]:
 			var h := _world(sk, _bone(sk, "hand_" + s)).origin - sp
 			var sd := h.dot(side)
-			var w := clampf((CHEST_UP * k - h.y) / (FADE * k), 0.0, 1.0) * clampf((CHEST_DOWN * k + h.y) / (FADE * k), 0.0, 1.0)
+			var w := clampf(((CHEST_UP + FADE) * k - h.y) / (FADE * k), 0.0, 1.0) * clampf(((CHEST_DOWN + FADE) * k + h.y) / (FADE * k), 0.0, 1.0)
 			var ahead := HAFT_FRONT * k - h.dot(fwd)
 			var out := (CHEST_HALF + FADE) * k - absf(sd)
 			if w <= 0.0 or ahead <= 0.0 or out <= 0.0:
@@ -323,7 +323,7 @@ func _haft_out(sk: Skeleton3D) -> void:
 		for s in ["r", "l"]:  # (both fists the same way: the haft slides, it never bends)
 			_reach(sk, s, by)
 		var moved := _world(sk, _bone(sk, "hand_" + str(was.s))).origin - sp - Vector3(was.at)
-		if bool(was.fwd) and moved.dot(fwd) < by.length() * 0.6:
+		if bool(was.fwd) and moved.dot(fwd) < by.length() * 0.8:
 			stuck[was.s] = true
 	for i in 2:  # (the robots read where his fists ended up: side, up, ahead of his chest bone, dwarf sizes)
 		var h := _world(sk, _bone(sk, "hand_" + ["l", "r"][i])).origin - sp

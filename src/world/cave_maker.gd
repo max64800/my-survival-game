@@ -20,7 +20,7 @@ extends RefCounted
 ##   1 = the first caves: 400 m areas (Mossy x -200…200, Jungle x 220…620), squashed balls and tubes.
 ##   2 = real-shaped caves: 800 m areas (Mossy x -400…400, Jungle x 420…1220), about 4x the rooms,
 ##       passages and halls shaped the way water shapes real caves (see "layout 2" below).
-const LAYOUT_LATEST := 31
+const LAYOUT_LATEST := 33
 ## What brand-new worlds get. Layout 2: the real-shaped caves (F211 step 1, OK'd by the owner Nov 17). Layout 3: the
 ## same plus tall/wide/joined caverns and cliff exits with ledge paths (F230, F231). Old saves keep the layout they were
 ## made with; robots can try older caves with "-- layout=1" or "-- layout=2". Layout 4: the same plus a huge first
@@ -77,7 +77,9 @@ const LAYOUT_LATEST := 31
 ## is free (an older world with the door gets it too).
 const SMALL_ROOT_CAVES := 30  ## F1322: new worlds can look farther for a small Root Tree in open caves
 const CAVE_APPROACH_FIXES := 31  ## F1326: nearby dungeon fires and a fallback shaft search
-const LAYOUT_DEFAULT := CAVE_APPROACH_FIXES
+const SMOOTHER_TUNNELS := 32  ## F1120: reduce sharp noise along tunnel floors in new worlds
+const WALKABLE_LEDGES := 33
+const LAYOUT_DEFAULT := WALKABLE_LEDGES
 const ALL_DUNGEONS := 28  ## from this layout on, every dungeon must find its spot
 const ZONE1_ONLY := 27  ## from this layout on, only zone 1 is built (has_zone2)
 ## The dungeon test world (owner, Nov 20: "do not build any caves at all, the way in should be a small cave like where
@@ -229,6 +231,7 @@ var _seg_r := PackedFloat32Array()
 var _seg_min := PackedVector3Array()
 var _seg_max := PackedVector3Array()
 var _seg_k := PackedInt32Array()  ## passage kind (TUBE, CANYON, ...); layout 1 = all tubes
+var _walkway_support := PackedByteArray()
 var _seg_h := PackedFloat32Array()  ## the kind's size number (canyon height, low passage half-width...)
 var _room_shape := PackedInt32Array()  ## SHAPE_DOME, SHAPE_FLAT or SHAPE_FALLEN
 var _room_o := PackedVector3Array()  ## a carved shrine's spot on the tunnel floor (layout 26; others: their centre)
@@ -286,8 +289,10 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12, probe_v
 	if probe_variant == 0 and made_layout >= ALL_DUNGEONS and made_layout < DUNGEON_ONLY:
 		var mem := _variant_memory(big_caverns, small_rooms)
 		if mem != "" and FileAccess.file_exists(mem):
-			variant = int(FileAccess.get_file_as_string(mem))
-			remembered = true
+			var cached := _read_variant(mem)
+			if cached >= 0:
+				variant = cached
+				remembered = true
 	_start_away = Vector3.INF
 	_old_spots.clear()
 	_setup_noise()
@@ -371,9 +376,7 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12, probe_v
 		var mem := _variant_memory(big_caverns, small_rooms)
 		if mem != "" and not remembered:
 			DirAccess.make_dir_recursive_absolute(SPOT_CACHE)
-			var f := FileAccess.open(mem, FileAccess.WRITE)
-			if f:
-				f.store_string(str(variant))
+			_store_variant(mem, variant)
 	_fill_empty_v20()  # (layout 20: a cave left without its ruin or dungeon gets a camp)
 	_tick("_fill_empty_v20")
 	_plan_shafts()  # (layout 20, F983: after everything built is known, so they keep off it; own dice)
@@ -409,6 +412,26 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12, probe_v
 ## on that variant's plan and carries on. Every computer takes the same steps, so friends get the same caves.
 const MAX_VARIANTS := 12
 var variant := 0  ## 0 = the world number's own caves; 1+ = laid out anew because a dungeon didn't fit
+
+
+## A partial write must never look like a successful choice of variant zero.
+static func _read_variant(path: String) -> int:
+	var raw := FileAccess.get_file_as_string(path)
+	if not raw.is_valid_int():
+		return -1
+	var value := raw.to_int()
+	return value if value >= 0 and value <= MAX_VARIANTS and raw == str(value) else -1
+
+
+static func _store_variant(path: String, value: int) -> void:
+	var tmp := path + ".%d.tmp" % OS.get_thread_caller_id()
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if not f:
+		return
+	f.store_string(str(value))
+	f.close()
+	if _read_variant(tmp) != value or DirAccess.rename_absolute(tmp, path) != OK:
+		DirAccess.remove_absolute(tmp)
 
 
 func _try_variants(p_seed: int, big_caverns: int, small_rooms: int, rules: Dictionary) -> void:
@@ -661,17 +684,42 @@ func reserve(pos: Vector3, r: float, h: float) -> void:
 
 ## Is p on ground kept clear for something built (or within `margin` of it)?
 func is_reserved(p: Vector3, margin := 0.0) -> bool:
-	for z in reserved:
+	return reserved_in(p, margin, reserved, dungeons, shrine_keep)
+
+
+## F1320: a dungeon tests thousands of rock samples inside one known box.
+## Drop distant candidates once, then use the same precise checks for each point.
+func nearby_reservations(lo: Vector3, hi: Vector3, margin: float) -> Array:
+	var zones := []
+	var halls := []
+	var shrines := []
+	for zone in reserved:
+		var c: Vector3 = zone.pos
+		var r := float(zone.r) + margin
+		if c.x + r >= lo.x and c.x - r <= hi.x and c.z + r >= lo.z and c.z - r <= hi.z \
+				and c.y - 1.5 <= hi.y and c.y + float(zone.h) + 6.0 >= lo.y:
+			zones.append(zone)
+	for d in dungeons:
+		if AABB(d.wlo, d.whi - d.wlo).grow(margin).intersects(AABB(lo, hi - lo)):
+			halls.append(d)
+	for k in shrine_keep:
+		if k.o.y - 2.0 <= hi.y and k.o.y + 7.0 >= lo.y:
+			shrines.append(k)
+	return [zones, halls, shrines]
+
+
+func reserved_in(p: Vector3, margin: float, zones: Array, halls: Array, shrines: Array) -> bool:
+	for z in zones:
 		var c: Vector3 = z.pos
 		if p.y > c.y - 1.5 and p.y < c.y + float(z.h) + 6.0 				and Vector2(p.x - c.x, p.z - c.z).length() < float(z.r) + margin:
 			return true
-	for d in dungeons:
+	for d in halls:
 		if DungeonMap.covers(d, p, margin):
 			return true
 	for sc in secrets:  # (F108: the cracked walls' faces and ways)
 		if SecretCaves.keeps(sc, p, margin):
 			return true
-	for k in shrine_keep:  # (layout 26, F1122: the carved rune shrines; the placement rule)
+	for k in shrines:  # (layout 26, F1122: the carved rune shrines; the placement rule)
 		if _in_shrine(k, p, margin):
 			return true
 	return false
@@ -687,6 +735,7 @@ var trail_roads := PackedVector3Array()  ## the path's straight stretches, end t
 var _trail_grid := {}  ## Vector2i (4 m square) -> PackedInt32Array of spots
 const TRAIL_SMOOTH := 4.0  ## layout 21 (F990): within this far (flat) of the path, the floor's rock noise fades out...
 const FLOOR_KEEP := 0.25  ## layout 24 (F1120): how much step-making rock a worn floor keeps
+const TUNNEL_KEEP := 0.08
 const FLOOR_TOP := 1.0  ## m above a floor where the wear starts fading (gone 1.5 m higher: the walls stay rough)
 const FLOOR_DEEP := 2.5  ## m below a floor the wear still reaches (bumps can push the floor that far down)
 const TRAIL_CALM := 0.2  ## ...down to this much of it on the path itself
@@ -2978,7 +3027,7 @@ func _cliff_mouth(i: int, toward: Vector3) -> Vector3:
 func _dig_ledge(i: int, top: Vector3) -> void:
 	var pts := _ledge_path(i, top)
 	for k in range(1, pts.size()):
-		segments.append({a = pts[k - 1], b = pts[k], r = 2.0, k = LOW, h = 2.6, ledge = true})  # groove floor 1.2 m under
+		segments.append({a = pts[k - 1], b = pts[k], r = 2.0, k = LOW, h = 3.3 if made_layout >= WALKABLE_LEDGES else 2.6, ledge = true})  # groove floor 1.2 m under
 
 
 ## The points a ledge path follows, wound round the wall from the high hole down to the floor. Layout 20: it winds
@@ -3277,6 +3326,7 @@ func _assign_shapes(r0: int, r1: int) -> void:
 ## turned down near the floor of narrow passages so they stay open.
 func _sdf_with_v2(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Array) -> float:
 	var d := 1e9
+	var support := -INF
 	var dm := 1e9  # the mineshaft pieces here (joined crisply, then blended in as one)
 	var scale := 1.0  # how much wall noise is allowed here: a narrow passage within 3 m turns it down
 	for i in room_ids:
@@ -3289,6 +3339,17 @@ func _sdf_with_v2(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Ar
 			continue
 		d = _smin(d, _room_dist_v2(p, i), BLEND)
 	for i in seg_ids:
+		if _walkway_support[i] != 0:
+			# A carved path crossing a cavern needs floor where the
+			# room has already removed the rock beneath it.
+			var a := _seg_a[i]
+			var ab := _seg_delta[i]
+			var t := clampf(((p.x - a.x) * ab.x + (p.z - a.z) * ab.z) / _seg_flat_len2[i], 0.0, 1.0)
+			var c := a + ab * t
+			var y := p.y - c.y + _seg_r[i] * 0.6
+			if y > -2.0 and y < 0.0:
+				var side := 1.7 - Vector2(p.x - c.x, p.z - c.z).length()
+				support = maxf(support, minf(side, minf(-y, y + 2.0)))
 		var mn := _seg_min[i]
 		var mx := _seg_max[i]
 		var gap := Vector3(maxf(maxf(mn.x - p.x, p.x - mx.x), 0.0), maxf(maxf(mn.y - p.y, p.y - mx.y), 0.0), maxf(maxf(mn.z - p.z, p.z - mx.z), 0.0))
@@ -3337,7 +3398,12 @@ func _sdf_with_v2(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Ar
 		# jumping every few steps. Walls and ceilings from ~1 m up keep all their rough rock (F109).
 		var wear := 1.0
 		if made_layout >= 24 and _style != BLOCKS:
-			wear = lerpf(1.0, FLOOR_KEEP, _floor_wear(p, room_ids, seg_ids))
+			if made_layout >= SMOOTHER_TUNNELS and made_layout < DUNGEON_ONLY and not seg_ids.is_empty():
+				# Normalize room wear so only tunnel floors get the extra smoothing.
+				const ROOM_WEIGHT := (1.0 - FLOOR_KEEP) / (1.0 - TUNNEL_KEEP)
+				wear = lerpf(1.0, TUNNEL_KEEP, _floor_wear(p, room_ids, seg_ids, ROOM_WEIGHT))
+			else:
+				wear = lerpf(1.0, FLOOR_KEEP, _floor_wear(p, room_ids, seg_ids))
 		if floor_slope_scale != 1.0 and wear < 1.0 and scale > 0.8 and not _near_start(p) and not is_reserved(p, 2.0):
 			# Change natural walking floors. Paths, stairs and built sites keep their planned shape.
 			wear = clampf(wear + (floor_slope_scale - 1.0) * (1.0 - wear), 0.0, 1.0)
@@ -3349,6 +3415,7 @@ func _sdf_with_v2(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Ar
 			var rr := _room_r[i]
 			if maxf(rr.x, maxf(rr.y, rr.z)) < 4.0:
 				s = maxf(s, rr.x * 0.6 - p.distance_to(_room_c[i]))
+	s = minf(s, -support)
 	if _near_start(p):
 		s = maxf(s, -_start_dist(p))
 	return minf(s, _region_dist(p))
@@ -3356,7 +3423,7 @@ func _sdf_with_v2(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Ar
 
 ## Layout 24 (F1120): how much p is a walking floor (1 = the middle of a tunnel's or cavern's floor, 0 = a wall, a
 ## ceiling or deep rock). The highest of all the pieces here, so it never jumps where a tunnel meets a cavern.
-func _floor_wear(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Array) -> float:
+func _floor_wear(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Array, room_weight := 1.0) -> float:
 	var w := 0.0
 	for i in room_ids:
 		var c := _room_c[i]
@@ -3365,7 +3432,7 @@ func _floor_wear(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Arr
 		if h > FLOOR_TOP + 1.5 or h < -FLOOR_DEEP - 1.5:
 			continue
 		var q := Vector2((p.x - c.x) / r.x, (p.z - c.z) / r.z).length()
-		w = maxf(w, _wear_at(h, q, 0.8, 1.0))
+		w = maxf(w, room_weight * _wear_at(h, q, 0.8, 1.0))
 		if w >= 1.0:
 			return w
 	for i in seg_ids:
@@ -3496,7 +3563,7 @@ func _seg_shape(p: Vector3, i: int) -> Vector2:
 
 func _bake_shapes() -> void:
 	_corner_cache.clear()  # the shapes change: remembered block corners are out of date
-	for arr in [_room_c, _room_r, _room_min, _room_max, _seg_a, _seg_b, _seg_delta, _seg_len2, _seg_flat_len2, _seg_r, _seg_min, _seg_max, _seg_k, _seg_h, _room_shape, _room_o, _room_f]:
+	for arr in [_room_c, _room_r, _room_min, _room_max, _seg_a, _seg_b, _seg_delta, _seg_len2, _seg_flat_len2, _seg_r, _seg_min, _seg_max, _seg_k, _seg_h, _walkway_support, _room_shape, _room_o, _room_f]:
 		arr.clear()
 	var pad := Vector3.ONE * (WALL_NOISE_AMP + BLEND + 1.0)
 	for room in rooms:
@@ -3527,6 +3594,7 @@ func _bake_shapes() -> void:
 		_seg_r.append(s.r)
 		_seg_k.append(k)
 		_seg_h.append(h)
+		_walkway_support.append(1 if made_layout == WALKABLE_LEDGES and (s.get("ledge", false) or s.get("ramp", false)) else 0)
 		# How far the shape reaches from its centre line: sideways (x, z), down, up.
 		var r := float(s.r)
 		var side := r
@@ -3953,6 +4021,9 @@ func _plan_shrines(rng: RandomNumberGenerator, r0: int, r1: int, s0: int, s1: in
 	var more := 3 if made_layout >= 2 else 1  # (the same "add more", Nov 17)
 	var open_want := 5 * more if all_open else 3 * more  # (layout 20: the sealed ones are open too)
 	var sealed_want := 0 if all_open else 2 * more
+	# Geometry stays frozen until _bake_shapes below. New POIs can only rule out
+	# more sites. Remember rejected wall/style pairs without skipping any dice.
+	var rejected := {}
 	for attempt in 800 * more:
 		if geodes >= 6 * more and shrines_open >= open_want and shrines_sealed >= sealed_want:
 			break
@@ -3965,11 +4036,15 @@ func _plan_shrines(rng: RandomNumberGenerator, r0: int, r1: int, s0: int, s1: in
 		var side := along.cross(Vector3.UP).normalized()
 		if side.length() < 0.5:
 			continue
-		side *= -1.0 if rng.randf() < 0.5 else 1.0
+		var wall := -1 if rng.randf() < 0.5 else 1
+		side *= float(wall)
 		if shrines_open < open_want and made_layout >= SHRINE_CARVED and made_layout < DUNGEON_ONLY:
-			if _plan_carved_shrine(sg, side, shrines_open, biome):  # (F1122: cut into the tunnel's wall)
-				shrines_open += 1
-				continue
+			var site := Vector3i(sgi, wall, shrines_open % SHRINE_STYLES.size())
+			if not rejected.has(site):
+				if _plan_carved_shrine(sg, side, shrines_open, biome):
+					shrines_open += 1
+					continue
+				rejected[site] = true
 		elif shrines_open < open_want:
 			var c: Vector3 = mid + side * (sg.r + 1.2)
 			if _far_from_pois(c, 20.0) and (not all_open or _shrine_wall_ok(sg, c, side)):
@@ -4223,7 +4298,7 @@ func _dig_ramp(ri: int, e: Vector3, c: Vector3, rad: Vector3, floor_y: float, cx
 	for k in range(1, best.size()):
 		if made_layout >= 20:
 			# The ledges' calm groove: a round tube only 1.9 m wide got shut by the rocky wall bumps (up to 2.2 m).
-			segments.append({a = best[k - 1], b = best[k], r = 2.0, k = LOW, h = 2.6, ramp = true})
+			segments.append({a = best[k - 1], b = best[k], r = 2.0, k = LOW, h = 3.3 if made_layout >= WALKABLE_LEDGES else 2.6, ramp = true})
 		else:
 			segments.append({a = best[k - 1], b = best[k], r = RAMP_R, k = TUBE, h = 0.0, ramp = true})
 

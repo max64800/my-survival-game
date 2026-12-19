@@ -893,7 +893,7 @@ func _ramp_shape(s: Vector3) -> void:
 			part.shape = bs
 			part.position = b[0]
 			thin.add_child(part)
-		for pts: PackedVector3Array in PieceMesh.spiral_rail_parts(s, not capped):
+		for pts: PackedVector3Array in PieceMesh.spiral_rail_parts(s, not capped, true):
 			var part := CollisionShape3D.new()
 			var hull := ConvexPolygonShape3D.new()
 			hull.points = pts

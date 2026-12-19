@@ -51,8 +51,8 @@ func test_the_model_flies_and_folds_its_wings_to_dive() -> void:
 	check_eq(wings.size(), 2, "two flapping wing parts (fore and hind wing each side)")
 	check(not (m.model.get_meta("glow_mats", []) as Array).is_empty(), "glowing wing spots and embers")
 	m.show_tell(1.0, "Ember Dive")
-	check(m.model.get_meta("dive_fold", false), "the warning: wings folded back")
-	check(m.model.get_meta("angry", false), "the warning: its spots blaze")
+	check(m.model.get_meta("dive_fold", false), "wings folded back")
+	check(not m.model.get_meta("angry", false), "no warning flash on its wings")
 	MonsterModel.animate(m.model, 0.0, 1.0, 0.5)
 	if wings.size() == 2:
 		var w: MeshInstance3D = wings[0][0]
@@ -60,12 +60,12 @@ func test_the_model_flies_and_folds_its_wings_to_dive() -> void:
 		check(absf(w.rotation.y - rest.y) > 0.5, "the wing swept back along the body")
 	m._creature_fx(1.5)
 	check(not m.model.get_meta("dive_fold", false), "after the dive: flapping again")
-	check(not m.model.get_meta("angry", false), "after the dive: the glow calms")
+	check(not m.model.get_meta("angry", false), "after the dive: still no flash")
 	m.free()
 
 
-func test_in_a_dive_its_eyes_go_red_antennae_bend_and_claws_reach_out() -> void:
-	# (owner, Dec 9): more wing bones like the bat; red eyes, bent antennae and claws pointing at you in a dive
+func test_in_a_dive_its_eyes_stay_steady_antennae_bend_and_claws_reach_out() -> void:
+	# (owner, Dec 9): more wing bones like the bat; bent antennae and claws pointing at you in a dive
 	var m := Monster.new()
 	m.setup(1, "soot_moth", false, Vector3.ZERO)
 	tree.root.add_child(m)
@@ -76,12 +76,11 @@ func test_in_a_dive_its_eyes_go_red_antennae_bend_and_claws_reach_out() -> void:
 	check_eq(grabs.size(), 4, "two front legs, each with a claw hand")
 	var eyes: Array = m.model.get_meta("eye_mats", [])
 	check(not eyes.is_empty(), "it has eyes")
+	var before := eyes.map(func(eye): return eye.emission)
 	m.show_tell(1.0, "Ember Dive")
 	for i in 30:  # (the dive pose eases in over a quarter second)
 		MonsterModel.animate(m.model, 0.0, 1.0, 0.5 + i * 0.02)
-	if not eyes.is_empty():
-		var e: Color = (eyes[0] as StandardMaterial3D).emission
-		check(e.r > 0.8 and e.g < 0.3, "the eyes glow red (%s)" % e)
+	check_eq(eyes.map(func(eye): return eye.emission), before, "no timed change to eye colour")
 	for g in grabs:
 		if not g[2]:
 			check(absf((g[0] as Node3D).rotation.x - (g[1] as Vector3).x) > 1.2, "the leg swung forward at you")

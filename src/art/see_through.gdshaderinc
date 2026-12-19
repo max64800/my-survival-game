@@ -19,7 +19,9 @@ bool see_cut(vec3 vtx, mat4 view, mat4 proj, vec3 cam_world, vec2 frag) {
 	// F1370 (owner, Dec 13): the camera slips through a wall into the next room (or under a stair). The stones
 	// right beside it filled the screen's sides as big dark pillars (their unlit side). Those are always clear,
 	// even with nothing between the camera and him (see_amount 0).
-	float near = 1.0 - smoothstep(see_near.x, see_near.y, length(vtx));
+	// Use depth along the view axis. At wide angles a nearby doorway
+	// can be far from the lens radially but still fill the screen edge.
+	float near = 1.0 - smoothstep(see_near.x, see_near.y, -vtx.z);
 	if (see_amount <= 0.0 && near <= 0.0) {
 		return false;
 	}

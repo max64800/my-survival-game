@@ -115,8 +115,8 @@ const BODY_SHAPES := ["kings_guard", "ghost", "chain_warden", "iron_king"]
 ## F1320 part 2 (Dec 12, the Iron King's Throne Hall froze ~0.5 s as you walked in): even with his files read, making
 ## the King takes 0.15-0.4 s (a whole dwarf, then his plate armour), all in one step. Creatures that live only once in
 ## the world (the King, his captains, the tomb and barrow lords) keep the body warmed here: it stays out of the world
-## and the creature wears it when it first appears (MonsterModel.build -> take_body). More common ones (Chain Wardens,
-## shades) aren't kept: each kept body holds ~4 MB, plus ~10 MB on the graphics card.
+## and the creature wears it when it first appears (MonsterModel.build -> take_body).
+## Keep at most one Chain Warden as well, since his first spawn often shares a room transition with other guards.
 static var ready_bodies := {}  ## kind -> its warmed model (out of the tree), handed out once
 var _kept: Array[Node3D] = []
 
@@ -173,7 +173,7 @@ func _warm_bodies() -> void:
 		for i in 3:  # (dressed, armed, then his first swing pose fits the balls)
 			await get_tree().process_frame
 		_hold_files(m)
-		if kinds[k] == 1:
+		if kinds[k] == 1 or k == "chain_warden":
 			m.set_meta("warm_kind", k)
 			_kept.append(m)  # (stays in view through the looks' situations below: his paints get made too)
 		else:

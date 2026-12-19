@@ -958,3 +958,24 @@ func test_mossgate_big_chest_has_the_bronze_pickaxe_page() -> void:
 	check(helm_scroll, "the recipe stand holds Mossgate's scroll")
 	check_eq(String(Items.info("scroll_mossgate").get("teaches_recipe", "")), "helm_bronze", "which teaches the Bronze Helm")
 	r.root.free()
+
+
+func test_loot_door_close_and_teardown_during_swing() -> void:
+	var db := DungeonBuild.new()
+	var body := StaticBody3D.new()
+	tree.root.add_child(body)
+	var visual := Node3D.new()
+	body.add_child(visual)
+	db.things[1] = {node = body, inst = visual, xform = Transform3D.IDENTITY}
+	db._open_door(1, true)
+	var tween: Tween = db.things[1].swing
+	db._close_door(1)
+	check(not tween.is_valid(), "closing cancels the running swing")
+	db._open_door(1, true)
+	visual.free()
+	await tree.process_frame
+	db._close_door(1)
+	body.free()
+	db._open_door(1, true)
+	check(not db.things[1].open, "a late pack event ignores the unloaded door")
+	db.free()

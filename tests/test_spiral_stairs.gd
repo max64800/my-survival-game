@@ -158,7 +158,10 @@ func test_climbing_is_smooth() -> void:
 ## F781: the camera doesn't jump in and out while the real dwarf climbs (the rails and post no longer catch it).
 func test_camera_stays_calm_on_the_climb() -> void:
 	Controls.setup()
-	for r in [0.8, 1.1, 1.45]:
+	# Include a close trace along the outside rail. Cutting the corners by
+	# 30 cm can hide the snag at the first straight section.
+	for route in [[0.8, 0.3], [1.1, 0.3], [1.45, 0.3], [1.45, 0.08]]:
+		var r: float = route[0]
 		_ground()
 		_piece("stairs_spiral", "plank_root", Vector3.ZERO)
 		var dwarf := Dwarf.new()
@@ -167,7 +170,7 @@ func test_camera_stays_calm_on_the_climb() -> void:
 		for i in 20:
 			await tree.physics_frame
 		var log := []
-		await _drive(dwarf, _round(Vector3.ZERO, r, 10, 260), log)
+		await _drive(dwarf, _round(Vector3.ZERO, r, 10, 260), log, route[1])
 		var jumps := 0
 		var drop := 0.0
 		for i in range(1, log.size()):
@@ -180,14 +183,14 @@ func test_camera_stays_calm_on_the_climb() -> void:
 
 
 ## Drives the real Dwarf (its camera and animation too) along a path by steering its view. Logs each frame.
-func _drive(dwarf: Dwarf, path: Array, log: Array) -> void:
+func _drive(dwarf: Dwarf, path: Array, log: Array, tolerance: float) -> void:
 	var left := path.duplicate()
 	var goal: Vector3 = left.pop_front()
 	dwarf.bot_move = Vector2(0, -1)
 	for f in 900:
 		var to: Vector3 = goal - dwarf.global_position
 		to.y = 0.0
-		if to.length() < 0.3:
+		if to.length() < tolerance:
 			if left.is_empty():
 				break
 			goal = left.pop_front()

@@ -99,7 +99,7 @@ func attack(clip: String, tell: float, _red := false, _again := false) -> void:
 		return
 	if clip == "charge":
 		# The Crucible Captain's Shield Charge (owner, Dec 4): no swing, he crouches behind his shield, then leans in and
-		# runs at you. Its warning is the red outline (only a shield stops it).
+		# runs at you. Only a shield stops it.
 		_charging = tell + 0.3
 		_busy = tell
 		_busy_kind = "attack"
@@ -116,8 +116,6 @@ func attack(clip: String, tell: float, _red := false, _again := false) -> void:
 		dur = tell / maxf(DwarfOneSwing.HIT_AT - skip, 0.1)
 	_busy = tell + dur * (1.0 - DwarfOneSwing.HIT_AT)
 	_busy_kind = "attack"
-	if not _red:
-		_glint_later(glint_wait(tell))
 	var go := func() -> void:
 		if dead or knocked_down or not is_instance_valid(dm) or dm.dwarf_rig == null:
 			return
@@ -128,28 +126,6 @@ func attack(clip: String, tell: float, _red := false, _again := false) -> void:
 		go.call()
 	else:
 		dm.get_tree().create_timer(wait).timeout.connect(go)
-
-
-## The star + "clink" on his weapon a moment before the blow lands (like every other creature's).
-func _glint_later(wait: float) -> void:
-	var grip := dm.dwarf_rig.grip if dm and dm.dwarf_rig else null
-	if grip == null or not grip.is_inside_tree():
-		return
-	var held: WeakRef = weakref(grip)
-	var go := func() -> void:
-		var g: Node3D = held.get_ref() as Node3D
-		if g == null or not g.is_inside_tree() or dead or knocked_down:
-			return
-		# F1245 (owner, Dec 8: "the spear guard's star sits above his head"): on his own weapon's tip, measured: the spear
-		# points along the hand's -Z (as the dwarf's does), the mace, sword and axe up the grip (was a fixed 0.6 m up).
-		var axis := Vector3.FORWARD if guard == 4 else Vector3.UP
-		var tip := axis * WeaponTrail._tool_length(g, axis) * 0.92
-		PickGlint.on(g, tip)
-		Sfx.play("clink", g.global_transform * tip, -3.0, 0.9)
-	if wait <= 0.01:
-		go.call()
-		return
-	grip.get_tree().create_timer(wait).timeout.connect(go)
 
 
 func hit() -> void:

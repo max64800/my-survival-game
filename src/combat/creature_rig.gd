@@ -42,7 +42,6 @@ var _moving := 0.0       ## seconds a lying pile has been moving (a slide when i
 var hand: BoneAttachment3D  ## follows the weapon hand (the pick's swing trail: owner, Nov 20)
 const TRAIL_LEN := 0.95  ## m from the hand to the pick's head (the trail's far edge)
 const TRAIL := Color(0.95, 0.88, 0.75, 0.45)
-const TRAIL_BOSS := Color(1.0, 0.5, 0.38, 0.6)  ## the shield-only swings (the same red as their outline)
 var skel: Skeleton3D
 var shield: ShieldArm    ## the Prop Warden's raised shield arm (F548), or null
 var _guard_swing := true  ## the swing playing now keeps the shield up (not his two-handed moves)
@@ -168,8 +167,6 @@ func attack(clip: String, tell: float, red := false, again := false) -> void:
 		# A charge (the Prop Warden's Shield Charge): no swing to play, he runs (step() matches the run to his speed)
 		# behind his raised shield; only the spark before it lands.
 		_busy = 0.0
-		if not red:
-			_glint_later(glint_wait(tell))
 		return
 	if again and clip.contains("Spin"):
 		# The whirl's next turn (owner, Nov 21): straight back into the spinning part (WHIRL), no new wind-up or spark.
@@ -180,7 +177,7 @@ func attack(clip: String, tell: float, red := false, again := false) -> void:
 		_busy_kind = "attack"
 		_walk = ""
 		if hand != null and hand.is_inside_tree():
-			WeaponTrail.follow(hand, tell, TRAIL_BOSS if red else TRAIL, 0.25 / maxf(hand.global_basis.get_scale().y, 0.001),
+			WeaponTrail.follow(hand, tell, TRAIL, 0.25 / maxf(hand.global_basis.get_scale().y, 0.001),
 				TRAIL_LEN / maxf(hand.global_basis.get_scale().y, 0.001), trail_axis)
 		return
 	var speed := clampf(float(IMPACT.get(clip, 0.5)) / maxf(tell, 0.05), 0.5, 2.5)
@@ -188,20 +185,7 @@ func attack(clip: String, tell: float, red := false, again := false) -> void:
 	_busy = ap.get_animation(clip).length / speed
 	_busy_kind = "attack"
 	_walk = ""
-	_swing_trail(clip, speed, red)
-	if not red:
-		_glint_later(glint_wait(tell))
-
-
-## The star + "ting" on the pick a moment before the blow (owner, Nov 20: "I don't see when to parry"):
-## GLINT_LEAD seconds before it lands, or right away when the whole warning is shorter than that.
-## F1244 (owner, Dec 8: "the parry star shows too early, it should show when you need to parry"): a parry counts only
-## ~0.15 s before the blow (Combat parry_ms) and you react in ~0.2 s, so press when you see it: was 0.4 (too early).
-const GLINT_LEAD := 0.3
-
-
-static func glint_wait(tell: float) -> float:
-	return maxf(0.0, tell - GLINT_LEAD)
+	_swing_trail(clip, speed)
 
 
 ## The tool's points in the hand socket's own space (owner, Nov 21: "make sure the star is on the tip"): measured from
@@ -263,33 +247,9 @@ func lead_tip() -> Vector3:
 	return best
 
 
-func _glint_later(wait: float) -> void:
-	if hand == null or not hand.is_inside_tree():
-		return
-	var h := hand
-	var go := func() -> void:
-		if not is_instance_valid(h) or not h.is_inside_tree() or dead:
-			return
-		var tip := lead_tip()
-		var at := h.global_transform * tip
-		PickGlint.on(h, tip)
-		Sfx.play("clink", at, -3.0, 1.0)  # (a real metal clink at natural pitch: the attack warning)
-	if wait <= 0.01:
-		go.call()
-		return
-	var timer := Timer.new()  # (on the hand: if the creature goes away first, its timer goes with it)
-	timer.one_shot = true
-	timer.wait_time = wait
-	h.add_child(timer)
-	timer.timeout.connect(func() -> void:
-		go.call()
-		timer.queue_free())
-	timer.start()
-
-
 ## The pick's swoosh (owner, Nov 20: "trails from the enemies and bosses"): from a moment before the blow lands to
 ## just after it; the Spin's along its whole whirl (0.62-1.25 s of the move).
-func _swing_trail(clip: String, speed: float, red: bool) -> void:
+func _swing_trail(clip: String, speed: float) -> void:
 	if hand == null or not hand.is_inside_tree():
 		return
 	var impact := float(IMPACT.get(clip, 0.5))
@@ -297,7 +257,7 @@ func _swing_trail(clip: String, speed: float, red: bool) -> void:
 	var to := (1.28 if clip.contains("Spin") else impact + 0.08) / speed
 	var s := maxf(hand.global_basis.get_scale().y, 0.001)
 	var h := hand
-	var col := TRAIL_BOSS if red else TRAIL
+	var col := TRAIL
 	var timer := Timer.new()  # (on the hand: if the creature goes away first, its timer goes with it)
 	timer.one_shot = true
 	timer.wait_time = maxf(from, 0.01)

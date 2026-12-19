@@ -81,7 +81,12 @@ func down() -> bool:
 
 ## push: which way and how hard (m/s). Hit again while down: the new push adds on and the clock starts over.
 func start(push: Vector3) -> void:
-	var fling := push + Vector3.UP * push.length() * 0.35  # a little off the ground, so it tumbles
+	# Keep a horizontal impact from launching the dwarf high enough to
+	# rebound across the room. Preserve explicit launches and enemy deaths.
+	var lift := push.length() * 0.35
+	if dwarf != null and is_zero_approx(push.y):
+		lift = minf(lift, 3.0)
+	var fling := push + Vector3.UP * lift
 	if down():
 		_t = 0.0
 		influence = 1.0

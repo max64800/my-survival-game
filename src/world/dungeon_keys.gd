@@ -148,7 +148,7 @@ func _rpc_unlock(dungeon_id: String) -> void:
 
 ## Host: opens every lock of the door this player has the key for. Returns the line for their screen.
 func request_unlock(peer_id: int, dungeon_id: String) -> String:
-	var ps := auth.get_player(peer_id)
+	var ps := auth.active_player(peer_id)
 	if ps == null or not doors.has(dungeon_id) or keys_of(dungeon_id).is_empty():
 		return ""
 	if ps.node.global_position.distance_to(doors[dungeon_id]) > REACH + 1.0:
@@ -205,7 +205,7 @@ func _rpc_pull_lever(dungeon_id: String) -> void:
 
 ## Host: the lever opens the exit gate. Returns the line for their screen.
 func request_pull_lever(peer_id: int, dungeon_id: String) -> String:
-	var ps := auth.get_player(peer_id)
+	var ps := auth.active_player(peer_id)
 	if ps == null or not gates.has(dungeon_id):
 		return ""
 	if ps.node.global_position.distance_to(gates[dungeon_id]) > REACH + 1.0:
@@ -264,7 +264,7 @@ func _rpc_unseal(dungeon_id: String) -> void:
 
 ## Host: the item in the socket opens the seal for good. Returns the line for their screen.
 func request_unseal(peer_id: int, dungeon_id: String, test_switch := true) -> String:
-	var ps := auth.get_player(peer_id)
+	var ps := auth.active_player(peer_id)
 	if ps != null and Demo.dungeon_sealed(dungeon_id):  # F311: no item opens it in the demo
 		return "This dungeon waits in the full game of Dwarves Never Fall."
 	if ps == null or not seals.has(dungeon_id) or not SEALS.has(dungeon_id):
@@ -306,6 +306,8 @@ func tick() -> void:
 			_ev_gate.rpc(d, -1.0)
 	var out: Dictionary = auth.world_state.get("dungeon_keys", {})
 	for key in out.keys():
+		if not KEYS.has(key):
+			continue  # Preserve unfamiliar save entries without stopping other timers.
 		var d: String = KEYS[key].dungeon
 		if played - float(out[key]) < DungeonLoot.REFILL or (doors.has(d) and _someone_near(doors[d])):
 			continue
@@ -333,6 +335,7 @@ func _take_back(key: String) -> void:
 
 func _someone_near(p: Vector3) -> bool:
 	for pid in auth.players:
-		if auth.players[pid].node.global_position.distance_to(p) < KEEP_AWAY:
+		var ps := auth.active_player(pid)
+		if ps != null and ps.node.global_position.distance_to(p) < KEEP_AWAY:
 			return true
 	return false

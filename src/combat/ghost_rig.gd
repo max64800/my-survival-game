@@ -12,7 +12,6 @@ var guard := false  ## the Shield-Brother: his shield up in front of him (hold_s
 var _open := 0.0  ## s his shield still hangs down after a swing (F850: your chance to hit him)
 var _charging := 0.0  ## s his Shield Charge still runs (shield up, leaning in, no swing)
 var _sag := 0.0  ## 0..1: how far it sinks while dazed
-var stars := 0  ## how many parry stars it has shown (the tests count them; the test computer draws none)
 const THROW_AT := 0.45  ## how far into the dwarf's OverhandThrow clip the hand lets go (the rune bolt leaves then)
 const OPEN_AFTER := 1.7  ## s the shield stays down after his blow lands (his recover time, Monsters.LIST shield_brother)
 
@@ -73,8 +72,8 @@ func attack(clip: String, tell: float, _red := false, _again := false) -> void:
 	if dead or knocked_down or dm == null or dm.dwarf_rig == null:
 		return
 	if clip == "charge":
-		# The Shield-Brother's Shield Charge (F850): no swing, he leans in behind his shield and rushes you. Its warning
-		# is the red outline (only a shield stops it: sidestep and he runs on past, his back open).
+		# The Shield-Brother's Shield Charge (F850): no swing, he leans in behind his shield and rushes you.
+		# Only a shield stops it. Sidestep and he runs on past, his back open.
 		_charging = tell
 		_busy = tell
 		_busy_kind = "attack"
@@ -89,8 +88,6 @@ func attack(clip: String, tell: float, _red := false, _again := false) -> void:
 		return
 	var duration := maxf(tell, 0.1) / DwarfOneSwing.HIT_AT
 	_open = duration + OPEN_AFTER
-	if not _red:
-		_glint_later(glint_wait(tell))  # F851: the parry star on its mace head, like every other creature's (F743)
 	if clip.begins_with("mace_"):
 		dm.attack(duration, false, clampi(clip.trim_prefix("mace_").to_int() - 1, 0, 3), "mace")
 	else:
@@ -98,28 +95,6 @@ func attack(clip: String, tell: float, _red := false, _again := false) -> void:
 		dm.dwarf_rig.play_upper("o/" + clip, duration)  # (then the move itself in place of mace move 1)
 	_busy = duration
 	_busy_kind = "attack"
-
-
-## F851: the star + "clink" on the mace head a moment before the blow lands (CreatureRig._glint_later does the same on
-## a skeleton's pick; a ghost's mace sits in the dwarf rig's grip, not on a creature hand bone).
-func _glint_later(wait: float) -> void:
-	var grip := dm.dwarf_rig.grip if dm and dm.dwarf_rig else null
-	if grip == null or not grip.is_inside_tree():
-		return
-	var held: WeakRef = weakref(grip)  # (the lambda holds no node: the ghost may be gone when the timer rings)
-	var go := func() -> void:
-		var g: Node3D = held.get_ref() as Node3D
-		if g == null or not g.is_inside_tree() or dead or knocked_down:
-			return
-		var tip := mace_tip()
-		stars += 1
-		PickGlint.on(g, tip)
-		Sfx.play("clink", g.global_transform * tip, -3.0, 1.0)
-	if wait <= 0.01:
-		go.call()
-		return
-	# (a scene-tree timer, not a Timer node: anything hung on the grip is taken for the weapon by DwarfFist)
-	grip.get_tree().create_timer(wait).timeout.connect(go)
 
 
 ## The top of the mace head, in the grip's own space (the mace's handle points up its own +Y).

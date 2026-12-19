@@ -754,18 +754,28 @@ func send_tell(m: Monster, atk: Dictionary) -> void:
 			buildup[k] = buildup.get(k, 0.0) + v.buildup[k]
 	# Amber skin: its heaviest attack can only be parried with a shield (doc 7.1).
 	var crushing: bool = atk.parry in ["shield", "none"] or (m.variant == "amber" and atk.damage >= _heaviest(m))
-	# A charge reaches far while it winds up, but it only hits if the monster really gets to you
-	# (F111: it was hitting from 9 m away): at the end it counts as touching range.
-	var reach: float = atk.reach if not atk.get("lunge", false) else float(atk.get("lunge_reach", m.data.get("size", 1.0) * 0.6 + 0.8))
-	var fair := FairReach.enemy_reach(m.kind, atk.name, m.leader)  # F789: a swing lands 15 cm short of its weapon's look
-	if fair > 0.0 and not atk.get("lunge", false):
-		reach = fair - 0.8  # (_in_reach adds its 0.8 back)
+	var reach := hit_reach(m, atk)
 	if atk.has("leap"):  # the Master of the Works' Hammerfall (F984): the host picks the landing spot and the stones
 		_ev_hammerfall.rpc(m.uid, m.target_peer, atk.name, m._leap_to, stone_spots(m._leap_to, int(atk.get("stones", 0))), dmg)
 		return
 	_ev_tell.rpc(m.uid, m.target_peer, atk.tell, dmg, reach, crushing, atk.get("knockdown", false), atk.name, buildup,
 		is_charge(atk), atk.get("shield_stops", false), atk.get("knock", 1.5), float(atk.get("bolt", 0.0)), float(atk.get("ring", 0.0)),
 		float(atk.get("daze_after", 0.0)), float(atk.get("pour", 0.0)), float(atk.get("slam", 0.0)), atk.has("whirl_speed"))
+
+
+## Distance sent with a tell, before _in_reach adds the standard contact allowance.
+static func hit_reach(m: Monster, atk: Dictionary) -> float:
+	# A charge reaches far while it winds up, but it only hits if the monster really gets to you
+	# (F111: it was hitting from 9 m away): at the end it counts as touching range.
+	var reach: float = atk.reach if not atk.get("lunge", false) else float(atk.get("lunge_reach", m.data.get("size", 1.0) * 0.6 + 0.8))
+	var fair := FairReach.enemy_reach(m.kind, atk.name, m.leader)  # F789: a swing lands 15 cm short of its weapon's look
+	if fair > 0.0 and not atk.get("lunge", false):
+		reach = fair - 0.8  # (_in_reach adds its 0.8 back)
+	elif m.data.get("ghost", false) and atk.get("lunge", false):
+		# F1349: ghosts stop moving at 1.2 m. Leave a little room for contact
+		# there, without giving their mace the full charge allowance.
+		reach = maxf(1.3, reach + 0.36) - 0.8
+	return reach
 
 
 ## A charge (a beetle running into you) knocks you down and shoves you (F234). A spider's pounce is a lunge too, but
@@ -3399,7 +3409,9 @@ func _charge_ran_into(hit: Dictionary, dwarf: Node3D) -> bool:
 
 func _in_reach(m: Monster, dwarf: Node3D, reach: float) -> bool:
 	var d := m.global_position - dwarf.global_position
-	if Vector2(d.x, d.z).length() > reach + 0.8 or absf(d.y) >= 2.5:
+	# A ghost on the next stair must also cover the height difference.
+	var distance := d.length() if m.data.get("ghost", false) else Vector2(d.x, d.z).length()
+	if distance > reach + 0.8 or absf(d.y) >= 2.5:
 		return false
 	# Not through a wall (owner, Nov 19: a snail hit him through the tower's wall): rock or a built piece in between
 	# stops the hit.

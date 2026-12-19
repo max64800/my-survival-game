@@ -14,6 +14,7 @@ var running := 0.
 var last := -1.
 var cycle_rate := 0.
 var stride := 0.
+var shell_roll := 0.0
 
 
 func _init(root: Node3D) -> void:
@@ -72,7 +73,22 @@ static func click_weight(t:float) -> float:
 	return smoothstep(0.,.077,t)*(1.-smoothstep(.126,.296,t))
 
 
+func sway_shell(angle: float) -> void:
+	if is_equal_approx(angle, shell_roll):
+		return
+	var pivot := Vector3(0, 0.52, 0)
+	var tilt := Basis(Vector3.BACK, angle - shell_roll)
+	var shift := Transform3D(tilt, pivot - tilt * pivot)
+	body.transform = shift * body.transform
+	for part in jaws + feelers:
+		var node: Node3D = part[0]
+		node.transform = shift * node.transform
+	shell_roll = angle
+
+
 func pose(tell:float,bite:float,hurt:float,charging:bool,stagger:=0.) -> void:
+	if not is_zero_approx(shell_roll):
+		return  # Hold the planted stance while the shell sways.
 	var t:=clock
 	var wind:=smoothstep(0.,.84,tell)
 	var clamp_jaw:=smoothstep(.4,1.,bite)
@@ -100,7 +116,7 @@ func pose(tell:float,bite:float,hurt:float,charging:bool,stagger:=0.) -> void:
 	var pivot:=Vector3(0,.52,0)
 	var rot:=Basis.from_euler(Vector3(pitch,yaw,roll))
 	var frame:=Transform3D(rot,move+pivot-rot*pivot)
-	body.transform=frame
+	body.transform = frame
 	# Keep both tips level at contact. Suppress idle clicks during combat.
 	var beat:=fposmod(t,3.5)
 	var clicks:=click_weight(beat-.48)+click_weight(beat-.84)

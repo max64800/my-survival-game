@@ -195,10 +195,8 @@ func test_beaten_he_fades_and_the_heartstone_falls() -> void:
 	_teardown()
 
 
-## F1298 + F1301 (owner, Dec 8, Cinderhold): a blow you can parry flashes the star on his weapon before it lands (a
-## shield-only one doesn't), and winding up the greataxe his fists stay out of his chest (robots: the upper fist sat
-## 8-9 cm, dwarf size, behind his chest front all through the Chop's hold).
-func test_his_parry_star_and_his_fists_out_of_his_chest() -> void:
+## F1301: retain the clearance check while learning the swing from movement alone.
+func test_his_fists_stay_out_of_his_chest() -> void:
 	var root := Node3D.new()
 	tree.root.add_child(root)
 	var king := IronKing.new()
@@ -208,7 +206,6 @@ func test_his_parry_star_and_his_fists_out_of_his_chest() -> void:
 	var brain := IronKingBrain.new()
 	brain.phase = IronKingBrain.Phase.AXE
 	for what: String in ["chop", "spin"]:
-		var stars0 := king.stars
 		king.play(brain.order(what, king.global_position, king.global_position + Vector3(0, 0, -2.0)))
 		var worst := 0.0
 		var at := ""
@@ -224,8 +221,56 @@ func test_his_parry_star_and_his_fists_out_of_his_chest() -> void:
 							worst = dep
 							at = "fist %s, stage %d, %.2f s left" % [f, king.stage, king._left]
 		check(worst < 0.03, "%s: winding up, his fists stay out of his chest (worst %.1f cm in: %s)" % [what, worst * 100.0, at])
-		if what == "chop":
-			check(king.stars > stars0, "the Chop can be parried: its star flashes first")
-		else:
-			check_eq(king.stars, stars0, "the Spin only a shield stops: no star")
 	root.queue_free()
+
+
+## F745: the meter and its growth ceiling use the same party size at spawn.
+func test_party_boss_stun_growth() -> void:
+	var host := GameAuthority.new()
+	tree.root.add_child(host)
+	var counts := {}
+	for size in range(1, 5):
+		var body := Node3D.new()
+		host.add_child(body)
+		host.add_player(size, body)
+		var count := 0
+		for kind in Monsters.LIST:
+			var data := Monsters.info(kind)
+			if not data.get("boss", false):
+				continue
+			count += 1
+			var mob := Monster.new()
+			mob.setup(1, kind, false, Vector3.ZERO)
+			var label := "%s with %d players" % [kind, size]
+			if data.get("ghost", false) or data.get("no_stun", false):
+				check(not mob.stun.add(100000.0), "immune " + label)
+			else:
+				var share := 0.6 if kind == "iron_king" else 0.75
+				var base := float(data.stun) * (1.0 + share * (size - 1))
+				check_near(mob.stun.max_value, base, 0.01, "initial " + label)
+				for hit in 3:
+					check(mob.stun.add(mob.stun.max_value), "stun " + label)
+					mob.stun.tick(mob.stun.stun_time)
+					check(not mob.stun.add(base * 5.0), "no stun during recovery " + label)
+					mob.stun.tick(mob.stun.immune_time())
+				check_near(mob.stun.max_value, base * StunMeter.GROW_CAP, 0.01, "cap " + label)
+			mob.free()
+		counts[size] = count
+		check(count > 0, "checked bosses")
+	print("Bosses checked by party size: ", counts)
+	host.free()
+
+
+func test_king_uses_his_own_weapons_after_swaps() -> void:
+	var king := IronKing.new()
+	tree.root.add_child(king)
+	for phase in ["shield", "axe", "sword", "shield", "shield"]:
+		king.arm(phase)
+		await tree.process_frame
+		await tree.process_frame
+		var weapon := king.held_model()
+		check(weapon != null, "visible weapon for " + phase)
+		if weapon:
+			check(weapon.scene_file_path.ends_with("/%s.glb" % IronKing.ARMS[phase][2]), "correct weapon for " + phase)
+			check(king.dm.dwarf_rig.grip.is_ancestor_of(weapon), "weapon follows the hand")
+	king.queue_free()

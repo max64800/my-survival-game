@@ -69,7 +69,7 @@ func _run() -> void:
 	get_tree().quit()
 
 
-## F765: a Tunnel Rat behind the camera and a Foreman off to the right wind up; photograph the edge arrows (gold, red).
+## F765: a Tunnel Rat behind the camera and a Foreman off to the right wind up; verify the screen stays clear.
 func _arrows(dwarf: Dwarf, cam: Camera3D) -> void:
 	var mgr: MonsterManager = _main.authority.monsters
 	var back := cam.global_transform.basis.z * Vector3(1, 0, 1)
@@ -84,10 +84,9 @@ func _arrows(dwarf: Dwarf, cam: Camera3D) -> void:
 		if m:
 			m.set_physics_process(false)
 			m.show_tell(3.0, "")
-	made[1].tell_red = true  # (a shield-only blow, to show the red one)
 	_main.hud.set_loading(false)  # (the cave cover can still be up on a slow start)
 	await get_tree().create_timer(0.3).timeout
 	for m: Monster in made:
 		if m:
-			print("STUNCHECK %s behind=%s at=%s flash=%.2f" % [m.kind, cam.is_position_behind(m.global_position), cam.unproject_position(m.global_position), m._flash])
+			print("STUNCHECK %s behind=%s at=%s" % [m.kind, cam.is_position_behind(m.global_position), cam.unproject_position(m.global_position)])
 	await _photo("arrows")

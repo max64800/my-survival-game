@@ -25,6 +25,14 @@ static func id_of(collider: Object) -> int:
 static func claim(corpse: Node3D, id: int) -> void:
 	nodes[id] = corpse
 	corpse.set_meta("statue_pending", id)
+	# A world can unload before the statue crumbles. A replacement world
+	# may already have claimed the same number by the time this one exits.
+	var instance := corpse.get_instance_id()
+	corpse.tree_exiting.connect(func():
+		var current = nodes.get(id)
+		if is_instance_valid(current) and current.get_instance_id() == instance:
+			nodes.erase(id)
+	, CONNECT_ONE_SHOT)
 
 
 ## The body's meshes, with parts left lying beside it (the snail's foot).

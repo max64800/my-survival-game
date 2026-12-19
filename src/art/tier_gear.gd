@@ -23,6 +23,7 @@ static func make(id:String) -> Node3D:
 		mesh.surface_set_material(0,finish)
 		meshes[id]=mesh
 	var holder:=Node3D.new()
+	holder.set_meta("tier_item", id)
 	var mi:=MeshInstance3D.new()
 	mi.mesh=meshes[id]
 	holder.add_child(mi)

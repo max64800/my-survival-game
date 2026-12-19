@@ -1181,3 +1181,28 @@ func test_waiting_digs_are_cheap_and_keep_their_order() -> void:
 	check_eq(auth.pending_dig_count(), 6000, "the 2 near ones went once their rock loaded")
 	check(world.sdf_at(far) < 0.0, "dig, then fill: the spot is solid again (%.2f)" % world.sdf_at(far))
 	_teardown()
+
+
+func test_despawn_before_peer_removal_skips_body_updates() -> void:
+	var host := GameAuthority.new()
+	tree.root.add_child(host)
+	var pid := host.local_peer_id()
+	var body := Node3D.new()
+	host.add_child(body)
+	var state := host.add_player(pid, body)
+	host._safe_spots[pid] = [[0.0, Vector3.ONE]]
+	host._homing[pid] = {at = Vector3.ZERO, until = host.now() + 10.0}
+	host.homing_peers[pid] = true
+	body.queue_free()
+	host._process(0.3)
+	check(not host._homing.has(pid) and not host.homing_peers.has(pid), "cancel the old body's glow")
+	body.free()
+	host._process(0.3)
+	check(host.get_player(pid) == state, "inventory stays available for disconnect saving")
+	host.remove_player(pid)
+	check(not host._safe_spots.has(pid), "the next player cannot inherit a rescue point")
+	var replacement := Node3D.new()
+	host.add_child(replacement)
+	host.add_player(pid, replacement)
+	check(host.active_player(pid).node == replacement, "the new body is active")
+	host.free()

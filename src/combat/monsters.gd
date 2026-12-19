@@ -222,7 +222,7 @@ static var LIST := {
 		# Owner, Nov 21 ("when he spins he should move towards the player: you have to dodge that"): the whirl now
 		# goes on for 4 more turns (about 4 s in all), sliding after you at 2.6 m/s (you walk 3, run 5.2): every
 		# turn hits (12), the last one hardest (20) and it knocks you down. Each follow turn gives 0.9 s to dodge.
-		# Nov 22: tells raised from 0.5 to 0.9 s — was near-untelegraphed; now the glint shows 0.5 s before each blow.
+		# Nov 22: tells raised from 0.5 to 0.9 s to give time to read each swing.
 		# F1342 (owner, Dec 11: "I can still parry his first spin"): nothing parries the whirl now, not even a shield
 		# (it was "shield"); holding guard only blocks it. Roll out of it, like the Prop Warden's Plank Sweep (F1202).
 		attacks = [{name = "Pick Whirl", anim = "2H_Melee_Attack_Spin", warn_sound = "beetle_rumble", tell = 0.97, damage = 12, type = "blunt", reach = 1.8, rest = 9.0, parry = "none", knockdown = false, knock = 2.0,
@@ -289,7 +289,7 @@ static var LIST := {
 		drops = [["copper_scrap", 2, 1.0], ["copper_scrap", 1, 0.5]],
 		attacks = [{name = "Guard's Mace", step_in = 2.6, anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.0, damage = 13, type = "blunt", reach = 2.2, parry = "any", rest = 4.2,
 				follow = {anim = "kg_light_1", tell = 0.8, damage = 16, warn_sound = null}},
-			{name = "Guard's Smash", step_in = 2.6, anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.0, damage = 21, type = "blunt", reach = 2.3, parry = "any", knock = 2.5, rest = 6.0}]},
+			{name = "Guard's Smash", commit = 0.30, arc = 105.0, recovery_extra = 0.30, step_in = 2.6, anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.0, damage = 21, type = "blunt", reach = 2.3, parry = "any", knock = 2.5, rest = 6.0}]},
 	"kings_guard_2": {name = "King's Guard (sword)", guard = 2, hp = 250, dungeon_only = true, rises = true, sleeps = true, rise_near = 5.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
 		size = 1.0, height = 1.45, armor = 25, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
 		fire = 0.75, frost = 0.5, poison = 0.0, walk = 1.2, run = 2.8, pack = [1, 1], xp = 40,
@@ -297,7 +297,7 @@ static var LIST := {
 		drops = [["copper_scrap", 2, 1.0], ["copper_scrap", 1, 0.5]],
 		attacks = [{name = "Guard's Sword", step_in = 2.6, anim = "kg_light_0", warn_sound = "warn_bones", tell = 1.0, damage = 10, type = "slash", reach = 2.2, parry = "any", rest = 4.2,
 				follow = {anim = "kg_light_1", tell = 0.8, damage = 10, warn_sound = null, follow = {anim = "kg_light_2", tell = 0.85, damage = 16}}},
-			{name = "Guard's Cleave", step_in = 2.6, anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.0, damage = 21, type = "slash", reach = 2.3, parry = "any", rest = 6.0}]},
+			{name = "Guard's Cleave", commit = 0.30, arc = 145.0, recovery_extra = 0.30, step_in = 2.6, anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.0, damage = 21, type = "slash", reach = 2.3, parry = "any", rest = 6.0}]},
 	"kings_guard_3": {name = "King's Guard (great axe)", guard = 3, hp = 290, dungeon_only = true, rises = true, sleeps = true, rise_near = 5.0, statue = true, no_variant = true, ragdoll = false, no_push = true,
 		size = 1.0, height = 1.45, armor = 25, stun = 200, slash = 0.9, blunt = 1.25, pierce = 0.75,
 		fire = 0.75, frost = 0.5, poison = 0.0, walk = 1.2, run = 2.8, pack = [1, 1], xp = 40,
@@ -323,9 +323,9 @@ static var LIST := {
 		drops = [["gold_coin", 6, 1.0]],
 		attacks = [{name = "Captain's Mace", anim = "kg_light_0", warn_sound = "warn_bones", tell = 0.8, damage = 14, type = "blunt", reach = 2.6, parry = "any", rest = 3.0,
 				follow = {anim = "kg_light_1", tell = 0.6, damage = 16, warn_sound = null}},
-			{name = "Captain's Smash", anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.05, damage = 22, type = "blunt", reach = 2.8, parry = "any", knock = 3.0, rest = 6.0},
+			{name = "Captain's Smash", commit = 0.30, arc = 105.0, recovery_extra = 0.30, anim = "kg_heavy", warn_sound = "warn_bones", tell = 1.05, damage = 22, type = "blunt", reach = 2.8, parry = "any", knock = 3.0, rest = 6.0},
 			# His Shield Charge (owner, Dec 4): he crouches behind his shield and runs straight at you (only a shield stops
-			# it: the red outline). A hit knocks you flat; sidestep and he runs on, and if he hits a wall he crashes and is
+			# it). A hit knocks you flat; sidestep and he runs on, and if he hits a wall he crashes and is
 			# dazed (wall_crash: Monster._crash_into_wall): hit him then.
 			{name = "Shield Charge", anim = "charge", warn_sound = "beetle_rumble", tell = 1.2, damage = 20, type = "blunt", reach = 8.0, min_reach = 3.5, rest = 9.0, parry = "shield",
 				knockdown = true, knock = 3.5, lunge = true, straight = true, lunge_reach = 0.7, wall_crash = true}]},

@@ -628,22 +628,26 @@ static func spiral_slope_y(s: Vector3, a: float) -> float:
 
 ## The rails as solid panels (corner points: 4 at the bottom, then the same 4 at the top), for the code shape and
 ## the bumping: round the outside from the 45° corner to the landing, and along the landing's drop.
-static func spiral_rail_parts(s: Vector3, landing_rail := true) -> Array:
+static func spiral_rail_parts(s: Vector3, landing_rail := true, collision := false) -> Array:
+	# A 0.36 m capsule following the outside turn used to snag at radius 1.35.
+	# Keep the guard inside the tread edge, against the outer face of the rail.
+	var rail := SPIRAL_RAIL + (0.04 if collision else 0.0)
+	var thickness := 0.04 if collision else 0.10
 	var parts := []
 	var keys := [PI * 0.25, PI * 0.5, PI * 0.75, PI, PI * 1.25, PI * 1.5]
 	for k in keys.size() - 1:
-		var p0 := _sq(keys[k], SPIRAL_RAIL)
-		var p1 := _sq(keys[k + 1], SPIRAL_RAIL)
+		var p0 := _sq(keys[k], rail)
+		var p1 := _sq(keys[k + 1], rail)
 		var y0 := spiral_slope_y(s, keys[k])
 		var y1 := spiral_slope_y(s, keys[k + 1])
-		parts.append(_panel(p0, p1, y0 - 0.15, y1 - 0.15, y0 + SPIRAL_RAIL_H, y1 + SPIRAL_RAIL_H))
+		parts.append(_panel(p0, p1, y0 - 0.15, y1 - 0.15, y0 + SPIRAL_RAIL_H, y1 + SPIRAL_RAIL_H, thickness))
 	if landing_rail:  # (F780: left out when another flight sits on top: you walk on up that way)
 		parts.append(_panel(Vector2(SPIRAL_POST - 0.02, 0.08), Vector2(1.9, 0.08), s.y, s.y, s.y + 0.85, s.y + 0.85))
 	return parts
 
 
-static func _panel(p0: Vector2, p1: Vector2, b0: float, b1: float, t0: float, t1: float) -> PackedVector3Array:
-	var n := (p1 - p0).normalized().orthogonal() * 0.05
+static func _panel(p0: Vector2, p1: Vector2, b0: float, b1: float, t0: float, t1: float, thickness := 0.10) -> PackedVector3Array:
+	var n := (p1 - p0).normalized().orthogonal() * (thickness * 0.5)
 	var pts := PackedVector3Array()
 	for y in [[b0, b1], [t0, t1]]:
 		pts.append(Vector3(p0.x - n.x, y[0], p0.y - n.y))

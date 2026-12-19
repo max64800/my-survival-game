@@ -134,10 +134,65 @@ static func _place(maker: CaveMaker) -> Array[Dictionary]:
 	for s in spots:  # how far a drip's drops fall to the floor (owner F654: they vanished halfway down)
 		if s.kind == DRIP:
 			s.fall = drip_fall(maker, s.pos)
-	_ensure_first_drip(maker, spots, taken, trees)  # (last: older ids stay the same)
+	_ensure_first_drip(maker, spots, taken, trees)
+	_fill_low_crystal_gaps(maker, spots, taken, trees)  # Append without moving existing harvest IDs.
 	for i in spots.size():
 		spots[i].id = i
 	return spots
+
+
+## The first pass can lose all its low crystals to reserved areas and paths.
+static func _fill_low_crystal_gaps(maker: CaveMaker, spots: Array[Dictionary], taken: Array, trees: Array) -> void:
+	if maker.made_layout != CaveMaker.WALKABLE_LEDGES:
+		return
+	var near := {}
+	var crystals: Array[Dictionary] = []
+	for spot in spots:
+		if spot.get("hidden", false):
+			continue
+		_grid_put(near, spot.pos)
+		if String(spot.kind).begins_with("crystal"):
+			crystals.append(spot)
+	for room in maker.rooms:
+		if not room.big or room.get("sealed", false):
+			continue
+		var c: Vector3 = room.center
+		var r: Vector3 = room.radii
+		var needed := 3
+		for spot in crystals:
+			var pos: Vector3 = spot.pos
+			if pos.distance_to(c) > maxf(r.x, r.z) + 4.0:
+				continue
+			var nearby: Vector3 = pos + Vector3(spot.normal) * 0.8
+			var floor := maker.find_floor(nearby.x, nearby.z, pos.y + 0.5)
+			if floor != Vector3.INF and pos.y - floor.y < 2.4:
+				needed -= 1
+				if needed <= 0:
+					break
+		for i in range(120):
+			if needed <= 0:
+				break
+			var a := TAU * i / 24.0
+			var offset := Vector3(cos(a) * r.x, 0, sin(a) * r.z) * (0.38 + 0.15 * floorf(i / 24.0))
+			var top := c + offset
+			if maker.sdf_at(top) <= 0.0:
+				continue
+			var floor := _march(maker, top, Vector3.DOWN, r.y + 4.0)
+			if floor == Vector3.INF or not _spaced_grid(near, floor):
+				continue
+			if maker.is_reserved(floor, 0.8) or maker.in_mineshaft(floor, 0.8) or maker.on_bridge(floor, 0.5) or maker.on_trail(floor, 0.5):
+				continue
+			if taken.any(func(z): return floor.distance_to(z.pos) < float(z.r) + 0.5):
+				continue
+			if trees.any(func(t): return floor.y > t.bottom.y - 1.0 and floor.y < t.top.y + 1.0 and Vector2(floor.x - t.top.x, floor.z - t.top.z).length() < float(t.width)):
+				continue
+			var normal := normal_at(maker, floor)
+			if normal.y < 0.65 or maker.sdf_at(floor + Vector3.UP * 1.5) < 0.5:
+				continue
+			_add_spot(spots, floor, normal, CRYSTAL, 1.0, a, 0.0)
+			crystals.append(spots[-1])
+			_grid_put(near, floor)
+			needed -= 1
 
 
 ## F1174 (owner, Dec 6: "no dripstone in the first cave, I had to venture further"): _add_first_drip's drip could

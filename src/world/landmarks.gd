@@ -77,6 +77,7 @@ static func plan(maker: CaveMaker) -> Array[Dictionary]:
 		if room >= 0 and room < maker.rooms.size() and maker.rooms[room].get("sealed", false):
 			continue
 		places.append([String(p.type), p.pos, 3.0, p.get("normal", Vector3.UP)])
+	var missed_halls: Array[Vector3] = []
 	for pl: Array in places:
 		var at := _spot(maker, pl[1], float(pl[2]), out)
 		if maker.made_layout >= 21 and pl[0] == "ruin":
@@ -97,6 +98,16 @@ static func plan(maker: CaveMaker) -> Array[Dictionary]:
 			var n: Vector3 = pl[3]
 			n = Vector3(n.x, 0.0, n.z).normalized() if Vector2(n.x, n.z).length() > 0.2 else Vector3.ZERO
 			out.append({id = out.size(), kind = pl[0], pos = (pl[1] as Vector3) + n * WALL_OUT, place = pl[1], wall = true, name = place_name(maker, pl[0], pl[1])})
+		elif pl[0] == "great_hall" and maker.made_layout >= CaveMaker.WALKABLE_LEDGES:
+			missed_halls.append(pl[1])
+	# Add a fallback after the regular beacons so saved IDs stay stable.
+	for hall in missed_halls:
+		for i in 16:
+			var offset := Vector3(cos(i * TAU / 16.0), 0, sin(i * TAU / 16.0)) * 6.0
+			var floor := _floor_at(maker, hall + offset, hall.y)
+			if absf(floor.y - hall.y) <= 1.8 and _fits(maker, floor, floor.y, out):
+				out.append({id = out.size(), kind = "great_hall", pos = floor, place = hall, name = place_name(maker, "great_hall", hall)})
+				break
 	return out
 
 

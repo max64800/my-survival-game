@@ -145,3 +145,42 @@ func test_the_great_hall_behind_the_door() -> void:
 			check(m.is_reserved(m.hall_to_world(q)), "seed %d: %s kept clear" % [sd, q])
 		check(not m.is_reserved(m.start.spawn), "seed %d: still nothing reserved where you wake" % sd)
 	CaveMaker.use_layout(was)
+
+
+## Follow one shared quest through both doors, without the dungeon test switch.
+func test_foundry_to_kingdom_progression() -> void:
+	_setup()
+	auth.request_touch_kingdom_door(1)
+	var ps := auth.get_player(1)
+	var home := Quest.KING_HOME
+	auth.keys.add_seal(home, Vector3.ZERO)
+	auth.keys.add_door(home, Vector3.ZERO)
+	for dungeon in ["the_quiet_barrows", "brassgate_vault", "emberdeep_forge"]:
+		var loot := auth.quest_boss_beaten(dungeon)
+		check_eq(loot.size(), 1, "the boss supplies a page")
+		if not loot.is_empty():
+			auth.quest_read_page(1, Quest.page_of_item(loot[0][0]), Vector3.ZERO)
+	check_eq(Quest.step_id(auth.world_state), "open_foundry", "three pieces lead to the Foundry")
+	player.position = Vector3(100, 0, 0)
+	auth.keys.request_unseal(1, home, false)
+	check(not auth.keys.seal_open(home), "no remote unsealing")
+	check_eq(ps.inventory.count_of(Quest.SEAL_ITEM), 1, "rejection keeps the seal")
+	player.position = Vector3.ZERO
+	auth.keys.request_unseal(1, home, false)
+	check(auth.keys.seal_open(home), "seal opens the entrance")
+	check_eq(ps.inventory.count_of(Quest.SEAL_ITEM), 0, "the socket takes the seal")
+	check_eq(Quest.step_id(auth.world_state), "free_king", "the king is next")
+	ps.inventory.add("key_foundry", 1)
+	auth.keys.request_unlock(1, home)
+	check(not auth.keys.is_open(home), "one captain key cannot open both locks")
+	ps.inventory.add("key_crown", 1)
+	auth.keys.request_unlock(1, home)
+	check(auth.keys.is_open(home), "both captain keys open the throne room")
+	auth.king_freed(Vector3.ZERO)
+	for id in auth._drops.keys():
+		if auth._drops[id].item_id == Quest.KEY_ITEM:
+			auth.request_pickup(1, id)
+	auth.request_touch_kingdom_door(1)
+	check(auth.kingdom_door_open(), "the dropped key opens the Kingdom Door")
+	check_eq(Quest.step_id(auth.world_state), "done", "zone one complete")
+	_teardown()

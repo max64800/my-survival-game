@@ -29,8 +29,8 @@ vec3 hewn_color(vec3 paint, vec3 normal_world, out float copper) {
 		float gap = smoothstep(.44,.49,abs(arc));
 		float rivet = 1.-smoothstep(.019,.027,length(vec2(arc*.275, radius-.876)));
 		float rim = 1.-smoothstep(.006,.013,abs(dist-.061));
-		vec3 patina = mix(vec3(.32,.095,.027),vec3(.074,.146,.086),damp);
-		vec3 hammered = patina * (.76+.15*chisel) + paint*.33;
+		vec3 stone_patina = mix(vec3(.32,.095,.027),vec3(.074,.146,.086),damp);
+		vec3 hammered = stone_patina * (.76+.15*chisel) + paint*.33;
 		hammered = mix(hammered,vec3(.82,.46,.145),max(rim,rivet));
 		stone = mix(stone,hammered*(1.-.84*gap),ring);
 		copper = max(copper,ring*(1.-gap));

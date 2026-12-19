@@ -2,7 +2,7 @@ class_name GolemSlamFx
 extends RefCounted
 ## F1311 (owner Dec 9: "add the floor effects"): the Forge Golem's Two-Fist Slam as on his 3D page
 ## (journey/3d/forge_golem, `fx`): glowing cracks racing out over the floor, 16 floor slabs shoved up and tipped
-## outward, hot flying rocks, rolling dust, sparks and a flash; then quake zones that crack and glow as a warning and
+## outward, hot flying rocks, rolling dust, sparks and a flash; then quake zones that
 ## burst with rock spikes. Only looks: every computer plays them on the slam (MonsterManager.golem_quake), and each
 ## computer judges only its own dwarf in a bursting zone (the `burst` callback), like the shock rings.
 ## Cracks are Decals, so they lie on any cave floor and never on the golem or the players (cull_mask).
@@ -70,22 +70,16 @@ static func quake_zone(parent: Node, spot: Vector3, warn: float, burst: Callable
 	_load()
 	var d := _crack_decal(parent, spot, ZONE_R)
 	var life := warn + 1.6
-	d.scale = Vector3(0.35, 1.0, 0.35)
-	var hops := [0.0]
+	d.visible = false
 	var boomed := [false]
 	var tw := d.create_tween()
 	tw.tween_method(func(t: float) -> void:
 		if not is_instance_valid(d):
 			return
-		if t < warn:  # the warning: the crack spreads and its glow pulses faster
-			var w := t / warn
-			var s := 0.35 + 0.65 * w
-			d.scale = Vector3(s, 1.0, s)
-			d.emission_energy = 0.6 + 2.2 * w * (0.55 + 0.45 * sin(t * 28.0))
-			if t > hops[0]:
-				hops[0] = t + 0.12
-				Fx.burst(parent, spot + Vector3.UP * 0.05, ROCK_COL, 2, 1.6, Vector3.UP, 30.0, false, 0.6)
-		elif not boomed[0]:
+		if t < warn:
+			return
+		if not boomed[0]:
+			d.visible = true
 			boomed[0] = true
 			d.scale = Vector3.ONE
 			_zone_boom(parent, spot)

@@ -828,7 +828,7 @@ static func _blinks(model: Node3D, clock: float, flinch: float, asleep: bool) ->
 ## Call it with 0 once the daze is over to put the shell back.
 static func dazed_sway(model: Node3D, angle: float) -> void:
 	if model.has_meta("beetle_motion"):
-		model.rotation.z=angle
+		model.get_meta("beetle_motion").sway_shell(angle)
 		return
 	if model.has_meta("foot"):
 		model.set_meta("sway", angle)

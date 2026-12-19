@@ -78,7 +78,7 @@ func test_reachable_crystals_in_every_big_cavern() -> void:
 			continue
 		var low := 0
 		for s in spots:
-			if not String(s.kind).begins_with("crystal") or s.pos.distance_to(room.center) > maxf(room.radii.x, room.radii.z) + 4.0:
+			if s.get("hidden", false) or not String(s.kind).begins_with("crystal") or s.pos.distance_to(room.center) > maxf(room.radii.x, room.radii.z) + 4.0:
 				continue
 			var fl := c.find_floor(s.pos.x + s.normal.x * 0.8, s.pos.z + s.normal.z * 0.8, s.pos.y + 0.5)
 			if s.pos.y - fl.y < 2.4:

@@ -418,6 +418,7 @@ func _ready() -> void:
 			if p.get("role", "") == "heal":
 				heals.append(DungeonMap.to_world(d, Vector3(p.pos[0], p.pos[1], p.pos[2])))
 				heal_ds.append(d)
+	_shell_models.clear()  # Draw batches retain the shared resources.
 	_hook()
 
 
@@ -630,21 +631,15 @@ func _build(d: Dictionary, plan: Dictionary, compact := true) -> void:
 	# scaled size in this dungeon. Moving props and destructibles remain separate.
 	var shell_shapes := {}
 	var all := placements(d, plan, true)
-	for model in all:
-		var scene := _scene(String(model))
-		if scene == null:
+	for model: String in all:
+		var shell := _shell_model(model)
+		if shell.is_empty():
 			continue
 		var xforms: Array = all[model]
-		var inst := scene.instantiate() as Node3D
-		var whole := AABB()
-		var first := true
 		var cells := batch_cells(xforms, d.mouth, compact)
-		for mi in inst.find_children("*", "MeshInstance3D", true, false):
-			var m := mi as MeshInstance3D
-			if m.mesh == null:
-				continue
-			var rel := _rel_xform(inst, m)
-			var look := shell_look(String(model), m)  # (F766: walls fade like buildings)
+		for part in shell.parts:
+			var rel: Transform3D = part.rel
+			var look: Mesh = part.mesh
 			for cell: Array in cells:
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -662,10 +657,6 @@ func _build(d: Dictionary, plan: Dictionary, compact := true) -> void:
 					mmi.material_override = Lava.material()
 					mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				root.add_child(mmi)
-			var box := rel * m.get_aabb()
-			whole = box if first else whole.merge(box)
-			first = false
-		inst.free()
 		built += xforms.size()
 		if String(model) in Lava.MODELS:  # (sparks drifting up off every other tile)
 			for i in range(0, xforms.size(), 2):
@@ -673,7 +664,7 @@ func _build(d: Dictionary, plan: Dictionary, compact := true) -> void:
 		if String(model) in NO_BODY or _is_flat_junk(String(model)):
 			continue
 		for t in xforms:
-			_add_boxes(body, String(model), t as Transform3D, whole, shell_shapes)
+			_add_boxes(body, model, t as Transform3D, shell.bounds, shell_shapes)
 	for p in plan.get("props", []):  # (owner, Nov 20: the recipe stand is solid; its Storage box only draws it)
 		if String(p.model).begins_with("dungeon/recipe_stand"):  # (Hald's is stone: recipe_stand_stone)
 			_add_boxes(body, String(p.model), _xform(d, p.pos, float(p.yaw), 1.0, 0.0), AABB())
@@ -767,6 +758,34 @@ func _build_things(di: int, d: Dictionary, plan: Dictionary) -> void:
 		elif (kind == "door" and is_door_open(d)) or (kind == "seal" and is_seal_open(d)):
 			_open_door(id, false)
 	_apply_broken()
+
+
+# Several dungeons share the same stone and timber pieces. Keep their
+# finished meshes, model-space transforms and bounds for this world.
+var _shell_models := {}
+
+
+func _shell_model(model: String) -> Dictionary:
+	if _shell_models.has(model):
+		return _shell_models[model]
+	var scene := _scene(model)
+	if scene == null:
+		_shell_models[model] = {}
+		return {}
+	var inst := scene.instantiate() as Node3D
+	var parts := []
+	var bounds := AABB()
+	for m: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh == null:
+			continue
+		var rel := _rel_xform(inst, m)
+		var box := rel * m.get_aabb()
+		bounds = box if parts.is_empty() else bounds.merge(box)
+		parts.append({rel = rel, mesh = shell_look(model, m)})
+	inst.free()
+	var shell := {parts = parts, bounds = bounds}
+	_shell_models[model] = shell
+	return shell
 
 
 func _scene(model: String) -> PackedScene:
@@ -2244,11 +2263,18 @@ func _on_door_changed(dungeon_id: String, open: bool) -> void:
 				_close_door(id)
 
 
+func _door_ready(th: Dictionary) -> bool:
+	for part in [th.get("node"), th.get("inst")]:
+		if not is_instance_valid(part) or part.is_queued_for_deletion() or not part.is_inside_tree():
+			return false
+	return true
+
+
 ## A round door (or the gate) swings open on its left edge (its body goes; `slow` = with a creak, else at once).
 ## `way`: +1 swings it to its back, -1 to its front, 0 = the loot door's usual way (to its front).
 func _open_door(id: int, slow: bool, way := 0) -> void:
-	var th: Dictionary = things[id]
-	if th.get("open", false):
+	var th: Dictionary = things.get(id, {})
+	if th.get("open", false) or not _door_ready(th):
 		return
 	th.open = true
 	for c in (th.node as Node).get_children():
@@ -2259,20 +2285,29 @@ func _open_door(id: int, slow: bool, way := 0) -> void:
 	var shut := t
 	var angle := deg_to_rad(100.0) * (float(way) if way != 0 else -1.0)
 	var swing := func(f: float) -> void:
+		if not th.get("open", false) or not _door_ready(th):
+			return
 		var r := Basis(Vector3.UP, angle * f)
 		(th.inst as Node3D).transform = Transform3D(r * shut.basis, hinge + r * (shut.origin - hinge))
 	if slow:
 		Sfx.play("chop", hinge + Vector3.UP, 0.0, 0.4)
-		create_tween().tween_method(swing, 0.0, 1.0, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		var tween := (th.inst as Node3D).create_tween()
+		th.swing = tween
+		tween.tween_method(swing, 0.0, 1.0, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	else:
 		swing.call(1.0)
 
 
 func _close_door(id: int) -> void:
-	var th: Dictionary = things[id]
+	var th: Dictionary = things.get(id, {})
 	if not th.get("open", false):
 		return
+	if is_instance_valid(th.get("swing")):
+		th.swing.kill()
+		th.erase("swing")
 	th.open = false
+	if not _door_ready(th):
+		return
 	(th.inst as Node3D).transform = th.xform
 	for c in (th.node as Node).get_children():
 		if c is CollisionShape3D:

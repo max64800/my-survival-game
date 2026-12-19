@@ -225,6 +225,14 @@ func test_old_world_gets_its_rebuilding_chest() -> void:
 ## the tower in wood, piece by piece; broken walls and rubble go; at the end everyone knows the Wooden Watchtower,
 ## gets crafting experience, and the chest is gone.
 func test_rebuild_the_ruin_in_wood() -> void:
+	await _rebuild_tower("plank_root", "wooden_watchtower")
+
+
+func test_rebuild_the_ruin_in_stone() -> void:
+	await _rebuild_tower("cut_stone", "stone_watchtower")
+
+
+func _rebuild_tower(material: String, blueprint: String) -> void:
 	await _setup()
 	var job := RuinTower.new(auth)
 	auth.add_child(job)
@@ -238,10 +246,10 @@ func test_rebuild_the_ruin_in_wood() -> void:
 	if not auth.storage.boxes.has(box):
 		auth.get_parent().queue_free()
 		return
-	auth.storage.put(box, "plank_root", 5)
+	auth.storage.put(box, material, 5)
 	var b: Builder = auth.builder
-	check(b.sites.has(box), "planks in the chest start rebuilding")
-	check_eq(b.sites.get(box, {}).get("ruin", ""), "wooden_watchtower", "in wood")
+	check(b.sites.has(box), material + " starts rebuilding")
+	check_eq(b.sites.get(box, {}).get("ruin", ""), blueprint, "the chosen material selects the right plan")
 	var site: Dictionary = b.sites[box]
 	var plan: Array = site.plan.duplicate(true)
 	var already := 0

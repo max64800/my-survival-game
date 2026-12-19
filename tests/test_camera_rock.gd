@@ -158,7 +158,7 @@ func test_shots_start_in_front_of_the_wall_behind_him() -> void:
 func test_walls_right_beside_the_camera_are_clear() -> void:
 	check(ProjectSettings.has_setting("shader_globals/see_near"), "the shaders have the 'near the camera' setting")
 	var inc := FileAccess.get_file_as_string("res://src/art/see_through.gdshaderinc")
-	check("see_near" in inc and "see_amount <= 0.0 && near <= 0.0" in inc,
+	check("see_near.y, -vtx.z" in inc and "see_amount <= 0.0 && near <= 0.0" in inc,
 		"close to the camera counts even with the circle off")
 	check(DwarfFeel.CAM_NEAR_CLEAR < DwarfFeel.CAM_NEAR_SOLID and DwarfFeel.CAM_NEAR_SOLID < DwarfFeel.CAM_DISTANCE - 0.8,
 		"only the stones right by the camera clear, never the hallway round him")

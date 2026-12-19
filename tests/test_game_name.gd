@@ -9,5 +9,9 @@ func test_the_game_has_its_steam_name() -> void:
 
 
 func test_saves_stay_in_the_old_folder() -> void:
-	var dir := OS.get_user_data_dir().replace("\\", "/")
-	check(dir.ends_with("Godot/app_userdata/Dwarf Game"), "user:// is still the old Dwarf Game folder (%s)" % dir)
+	# The isolated runner overrides user://. Check the shipped settings directly.
+	var project := ConfigFile.new()
+	check_eq(project.load("res://project.godot"), OK, "read project defaults")
+	check(project.get_value("application", "config/use_custom_user_dir", false), "use the original custom directory")
+	var dir := str(project.get_value("application", "config/custom_user_dir_name", ""))
+	check(dir == "Godot/app_userdata/Dwarf Game", "user:// is still the old Dwarf Game folder (%s)" % dir)

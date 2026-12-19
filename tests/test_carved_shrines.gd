@@ -29,7 +29,7 @@ func test_shrines_mix_all_three() -> void:
 		for p in _carved(m):
 			kinds[p.style] = int(kinds.get(p.style, 0)) + 1
 		var open := m.pois.filter(func(p: Dictionary) -> bool: return p.type == "shrine" and not m.rooms[p.room].get("sealed", false))
-		check(_carved(m).size() >= 12, "seed %d: at least 12 carved shrines (%s)" % [sd, kinds])
+		check(_carved(m).size() >= 12, "seed %d: expected at least 12 carved shrines, found %d (%s)" % [sd, _carved(m).size(), kinds])
 		check_eq(_carved(m).size(), open.size(), "seed %d: every open shrine is a carved one" % sd)
 		for k in ["grotto", "spring", "ledge"]:
 			check(int(kinds.get(k, 0)) >= 3, "seed %d: at least 3 of the %s kind (%s)" % [sd, k, kinds])
@@ -55,6 +55,7 @@ func test_walk_in_to_the_rune() -> void:
 			var way: Array = ways[p.style]
 			var last := INF
 			var worst := 0.0
+			var step_at := Vector3.ZERO
 			for wi in way.size() - 1:
 				var a: Vector3 = way[wi]
 				var b: Vector3 = way[wi + 1]
@@ -62,14 +63,15 @@ func test_walk_in_to_the_rune() -> void:
 				for i in n + 1:
 					var w := CaveMaker.shrine_world(o, f, a.lerp(b, float(i) / n))
 					var fy := _floor(m, w)
-					if last != INF:
-						worst = maxf(worst, fy - last)
+					if last != INF and fy - last > worst:
+						worst = fy - last
+						step_at = Vector3(w.x, fy, w.z)
 					last = fy
 			var at: Vector3 = p.pos
 			var fy := _floor(m, at)  # (PoiField stands the shrine on it; the path's calm floor may be a bit lower)
 			var front := Vector3(at.x, fy, at.z) + (p.normal as Vector3) * 0.9 + Vector3.UP * 1.0
 			if worst > 0.55 or fy > at.y + 0.3 or fy < at.y - 1.5 or m.sdf_at(front) <= 0.2:
-				bad.append("%s at %s: step %.2f, floor %.2f off, front air %.2f" % [p.style, at.round(), worst, fy - at.y, m.sdf_at(front)])
+				bad.append("%s at %s: step %.4f at %s, floor %.2f off, front air %.2f" % [p.style, at.round(), worst, step_at, fy - at.y, m.sdf_at(front)])
 		check(bad.is_empty(), "seed %d: every carved shrine walks in, rune on its floor %s" % [sd, bad])
 
 

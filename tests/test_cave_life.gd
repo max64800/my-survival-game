@@ -13,7 +13,8 @@ func test_models_load_with_their_pictures() -> void:
 			var m := mesh.surface_get_material(i)
 			var tex: Texture2D = null
 			if m is ShaderMaterial:
-				tex = (m as ShaderMaterial).get_shader_parameter("albedo_tex")
+				var shader := m as ShaderMaterial
+				tex = shader.get_shader_parameter("paint_tex" if shader.get_shader_parameter("medium_id") != null else "albedo_tex")
 			elif m is StandardMaterial3D:
 				tex = (m as StandardMaterial3D).albedo_texture
 			check(tex != null, "%s part %d has its painted picture" % [kind, i])
@@ -142,3 +143,26 @@ func test_moths_fly_slow_and_turn_gently() -> void:
 	for w in m.wings:
 		w.free()
 	cc.free()
+
+
+func test_plants_follow_a_walker_and_clear_on_leave() -> void:
+	var plants := CaveLife.new()
+	tree.root.add_child(plants)
+	plants.walkers = Node3D.new()
+	plants.add_child(plants.walkers)
+	var fern := ShaderMaterial.new()
+	fern.shader = preload("res://src/art/plant_bend.gdshader")
+	plants._bend_mats.append(fern)
+	var dwarf := Node3D.new()
+	plants.walkers.add_child(dwarf)
+	dwarf.position = Vector3(2, 3, 4)
+	plants._process(0.016)
+	plants._process(0.016)
+	check_eq(fern.get_shader_parameter("pushers")[0], Vector4(2, 3, 4, 1), "standing position")
+	dwarf.position.x += 1.0
+	plants._process(0.016)
+	check_eq(fern.get_shader_parameter("pushers")[0], Vector4(3, 3, 4, 1), "moving position")
+	dwarf.free()
+	plants._process(0.016)
+	check_eq(fern.get_shader_parameter("pushers")[0], Vector4.ZERO, "removed dwarf releases the fern")
+	plants.queue_free()

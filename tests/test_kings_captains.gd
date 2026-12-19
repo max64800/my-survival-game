@@ -230,3 +230,29 @@ func test_his_charge_shoves_guards_aside_and_he_has_a_boss_bar() -> void:
 	var w := _spawn("kings_captain_2", at + Vector3(-4, 0, 3))
 	check(w != null and w.big_bar(), "the Watch Captain too")
 	_teardown()
+
+
+func test_heavy_smash_commits_and_leaves_time_to_counter() -> void:
+	await _setup(false)
+	var start := Vector3(1400, 100, 1400)
+	player.global_position = start + Vector3.BACK * 1.5
+	var m := _spawn("kings_captain_1", start)
+	m.rig.lying = false
+	m.target_peer = 1
+	m.model.rotation.y = 0.0
+	m._attack = _attack("kings_captain_1", "Captain's Smash")
+	m.state = Monster.State.ATTACK
+	m._timer = 0.25
+	m.think(0.1, auth.monsters)
+	check_near(m.model.rotation.y, 0.0, 0.001, "no turn to follow a last-second dodge")
+	check(not MonsterManager.in_front(m, player.global_position, m._attack.arc), "behind the smash is safe")
+	check(MonsterManager.in_front(m, start + Vector3.FORWARD, m._attack.arc), "standing in front is unsafe")
+	m.think(0.16, auth.monsters)
+	check_eq(m.state, Monster.State.RECOVER, "committed swing finishes")
+	check_near(m._timer, float(m.data.recover) + 0.30, 0.001, "extra time for a counter")
+	for kind in ["kings_guard_1", "kings_guard_2", "kings_captain_1"]:
+		var attacks: Array = Monsters.LIST[kind].attacks
+		check(not attacks[0].has("commit"), "light combo timing stays intact")
+		check(attacks[1].has("commit") and attacks[1].has("arc"), "heavy swing uses its final facing")
+	check(not _attack("kings_guard_3", "Guard's Spin").has("commit"), "the spin still turns")
+	_teardown()

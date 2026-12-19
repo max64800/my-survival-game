@@ -186,5 +186,5 @@ static func creature_lines(kind: String) -> Array[String]:
 	if float(d.get("soft_back", 0.0)) > 1.0:
 		out.append("Its back is soft: hit it from behind.")
 	if d.get("boss", false):
-		out.append("A boss: learn its warning sounds, then parry or dodge.")
+		out.append("Watch how the boss moves to time your parry or dodge.")
 	return out

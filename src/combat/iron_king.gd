@@ -4,18 +4,17 @@ extends Node3D
 ## "keep the moves, swap the body". He is a dwarf model (DwarfModel: the dwarf's own skeleton and the moves the owner
 ## already OK'd on it), twice the dwarf's size, wearing the plate armour painted dark iron as a STAND-IN for his own
 ## hand-built armour (next step: spiky crown, mist beard, cloak). The ghost shows through: his face and hands glow
-## pale green (the ghost shader), and every attack lights a green glow on the weapon during its wind-up (the warning).
+## pale green (the ghost shader).
 ##
 ## No retargeting anywhere (ANIMATION-RULES.md): every move here already plays on the dwarf's skeleton by the names
 ## the game uses (DwarfRig.ANIMS). His fight brain is IronKingBrain (host only): it hands every computer the same move
-## orders, and play() shows them (wind-up, hold, blow, recovery; the floor warnings are IronKingMarks).
+## orders, and play() shows them (wind-up, hold, blow, recovery).
 
 const SIZE := 2.0  ## x the dwarf (1.3 m with a helmet) = about 2.6 m (owner's pick)
 const AXE_ROOM := 0.5  ## m (dwarf size) more greataxe handle kept off him: DwarfFist.keep_room_more (King's Guard round 7)
 const WEAR := ["armor_head_ironking", "armor_chest_ironking", "armor_legs_ironking", "armor_feet_ironking"]
 const IRON := Color(0.42, 0.43, 0.46)  ## multiplies the bronze pictures: dark, cold iron
 const GLOW := Color(0.55, 1.0, 0.72)  ## his ghost light
-const UNBLOCKABLE_GLOW := Color(1.0, 0.18, 0.1)  ## the warning of a blow you can only roll out of
 const HAMMER := "mace_bronze"  ## (gives the moves their hand pose; his own models are swapped in: _iron_weapons)
 const SHIELD := "shield_bronze"
 const AXE := "axe_2h_bronze"
@@ -57,7 +56,6 @@ const BASE := 1.0
 const BASH_STEP_ON := 0.35  ## s into the recovery the Shield Bash's step still slides on (eases to a stop)
 const HOLD_CREEP := 0.015  ## how far the move still creeps on while he holds the wind-up (so it never looks frozen)
 const TREMBLE := 0.012  ## m (x his size) he shakes while he holds it: the weight of the blow to come
-const SHIELD_MOVES := ["bash", "charge"]  ## the shield glows for these, the weapon for the rest
 
 signal struck(order: Dictionary)  ## the blow of a move order lands now (the end of its swing)
 signal hit(order: Dictionary, who: HitShapes)  ## his weapon (shield, body) touched someone's hurt bubbles in this swing
@@ -70,15 +68,10 @@ var weapons := ""  ## "shield" (hammer + shield), "axe" (greataxe) or "sword" (p
 var busy := 0.0  ## s the move order still plays
 var stage := Stage.NONE
 var rage := false  ## phase 3: the ghost glow pours out of him
-var marks: IronKingMarks  ## his floor warnings (and phase 3's fire rings)
+var marks: IronKingMarks  ## phase 3's fire rings
 var _o := {}  ## the move order playing now (IronKingBrain.order)
 var _left := 0.0  ## s left in this stage
-var _glow: OmniLight3D  ## on the weapon
-var _shield_glow: OmniLight3D
 var _body_glow: OmniLight3D  ## phase 3
-var _lit: OmniLight3D  ## the one glowing for this attack
-var _glow_t := 0.0  ## s left of the warning glow
-var _glow_len := 0.0
 var _run_from := Vector3.ZERO  ## the Shield Charge's / the lunge's start
 var _blow := 0  ## which blow of the combo is swinging (0 = the first)
 var _judge := 0.0  ## s his weapon still hurts this swing
@@ -146,18 +139,12 @@ func _dress() -> void:
 			mi.set_meta("keep_skip", true)
 		elif nm.begins_with("armor_head_beard") and not nm.contains("ring"):
 			mi.material_override = _ghost_mat(0.45, 0.42)  # (the mist beard: pale green, see-through; round 2: 1.1 unshaded looked like paint)
-	# (the glows are his own children, moved to the hands every frame: a weapon swap frees what the hands hold)
-	_glow = OmniLight3D.new()
-	_glow.light_color = GLOW
-	_glow.omni_range = 1.6
-	_glow.light_energy = 0.0
-	_shield_glow = _glow.duplicate() as OmniLight3D
-	_shield_glow.omni_range = 2.0
-	_body_glow = _glow.duplicate() as OmniLight3D
+	_body_glow = OmniLight3D.new()
+	_body_glow.light_color = GLOW
+	_body_glow.light_energy = 0.0
 	_body_glow.omni_range = 3.0
 	_body_glow.position = Vector3(0, 0.8, 0)
-	for l: OmniLight3D in [_glow, _shield_glow, _body_glow]:
-		add_child.call_deferred(l)  # (he is still being set up)
+	add_child.call_deferred(_body_glow)
 	arm("shield")
 
 
@@ -272,6 +259,9 @@ static func _iron_of(m: StandardMaterial3D) -> StandardMaterial3D:
 
 ## Phase 1: hammer + shield. Phase 2: the greataxe (two hands, no shield). Phase 3: the sword (one hand, no shield).
 func arm(which: String) -> void:
+	if weapons == which and held_model() != null:
+		return
+	_held = null
 	weapons = which
 	if dm.dwarf_rig == null:
 		return
@@ -285,7 +275,12 @@ func arm(which: String) -> void:
 	_iron_weapons.call_deferred()
 
 
+var _held: Node3D
+
+
 func _iron_weapons() -> void:
+	if weapons.is_empty() or not is_inside_tree():
+		return
 	# The stand-in items give the moves their hand poses (mace, shield, great axe, sword); his own hand-built weapons
 	# (tools/asset_forge/builds/iron_king_weapons.py, same layout) are swapped in where their models sit.
 	_swap_model(dm.dwarf_rig.grip, ARMS[weapons][2])
@@ -304,8 +299,16 @@ func _iron_weapons() -> void:
 
 func _swap_model(g: Node3D, id: String) -> void:
 	for old: Node in g.find_children("*", "Node3D", true, false):
-		if not old.scene_file_path.ends_with(".glb") or old.has_meta("king_own") or not (old as Node3D).visible:
-			continue  # (the stand-in's model is the loaded .glb scene inside ToolModels' holder)
+		# Tier gear now uses a mesh holder. Older items are imported scenes.
+		if not old.has_meta("tier_item") and not old.scene_file_path.ends_with(".glb"):
+			continue
+		if old.has_meta("king_own") or not (old as Node3D).visible:
+			continue
+		var parent := old
+		while parent != g and not parent.is_queued_for_deletion():
+			parent = parent.get_parent()
+		if parent != g:
+			continue
 		var own := Look.forged("items", id)
 		if own == null:
 			break
@@ -314,6 +317,8 @@ func _swap_model(g: Node3D, id: String) -> void:
 			own.transform = (old as Node3D).transform * SHIELD_ON_GRIP * Transform3D(Basis(Vector3.UP, -SHIELD_TURN) * Basis(Vector3.RIGHT, -SHIELD_TILT), Vector3.ZERO)
 		own.set_meta("king_own", true)
 		old.get_parent().add_child(own)
+		if id != OWN_SHIELD:
+			_held = own
 		for mi: MeshInstance3D in own.find_children("*", "MeshInstance3D", true, false):
 			mi.layers = DwarfModel.VISUAL_LAYER
 		(old as Node3D).visible = false  # (hidden, not freed: freeing it mid-frame left the renderer null materials)
@@ -326,12 +331,8 @@ func _paint_iron_all(g: Node3D) -> void:
 		_paint_iron(mi)
 
 
-## Plays one move order from the host (IronKingBrain.order), the same on every computer. Owner, Nov 29: "because
-## he's big, I want his attacks to be telegraphed. And a little bit slower." So every attack:
-##   WINDUP  the dwarf's own move, played up to the top of its wind-up (a low warning sound, the weapon starts to glow,
-##           the blow's shape appears on the floor and fills up from him outward)
-##   HOLD    he holds it there, shaking with the weight (a sharp sting sound, the glow at its brightest)
-##   STRIKE  the blow (slower than a dwarf's), landing when the floor shape is full: `struck`
+## Plays one move order from the host (IronKingBrain.order), the same on every computer.
+## Read the wind-up, the hold and the strike from his movement alone.
 ##   RECOVER a long, heavy recovery: your chance to hit back
 ## (A Fade and Rush first breaks into ghost dots and gathers again near you: FADE.)
 func play(o: Dictionary) -> void:
@@ -349,9 +350,6 @@ func play(o: Dictionary) -> void:
 	if want != weapons:
 		arm(want)
 	_blow = 0
-	_lit = _shield_glow if o.what in SHIELD_MOVES else _glow
-	# (a blow you can't block glows RED instead of green: owner Nov 30, the floor's red mark is gone)
-	_lit.light_color = UNBLOCKABLE_GLOW if IronKingBrain.unblockable(o.what) else GLOW
 	if float(o.get("fade", 0.0)) > 0.0:
 		_begin(Stage.FADE, float(o.fade))
 		_fade_to(o.pos, float(o.fade))
@@ -369,14 +367,8 @@ func _begin(s: Stage, seconds: float) -> void:
 			dm.swinging = true
 			_start_move(String(m.anim))
 			_rate(float(m.peak), seconds)
-			var tell := IronKingBrain.tell(_o)  # (no floor shapes: owner Nov 30, "we can do without it")
-			_glow_t = tell + float(_o.strike)
-			_glow_len = _glow_t
-			_star_later(tell + float(_o.strike) - STAR_BEFORE)
-			Sfx.play("warn_ghost", global_position + Vector3.UP * 2.0, 2.0, 0.7)  # (lower: he is big)
 		Stage.HOLD:
 			_rate(HOLD_CREEP, seconds)
-			Sfx.play("warn_ghost_sting", global_position + Vector3.UP * 2.0, 0.0, 0.8)
 		Stage.STRIKE:
 			dm.position = Vector3(0.0, dm.position.y, 0.0)
 			_rate(IronKingBrain.hit_at(_o.what) - float(m.peak) - HOLD_CREEP, seconds)
@@ -393,10 +385,6 @@ func _begin(s: Stage, seconds: float) -> void:
 			_blow += 1
 			_start_move(String(m.anim))
 			_rate(float(m.peak) + HOLD_CREEP, seconds)
-			_glow_t = seconds + float(_o.strike)
-			_glow_len = _glow_t
-			_star_later(seconds + float(_o.strike) - STAR_BEFORE)
-			Sfx.play("warn_ghost_sting", global_position + Vector3.UP * 2.0, 0.0, 0.9)
 		Stage.RECOVER:
 			_rate(1.0 - IronKingBrain.hit_at(_o.what), seconds)
 		Stage.NONE:
@@ -405,38 +393,6 @@ func _begin(s: Stage, seconds: float) -> void:
 			dm.position = Vector3(0.0, dm.position.y, 0.0)
 
 
-const STAR_BEFORE := 0.4  ## s before the blow lands the parry star flashes (as on every other creature)
-var stars := 0  ## parry stars shown (the tests count them)
-
-
-## F1298 (owner, Dec 8: "the Iron King's attacks have no parry sign"): the star + "clink" on his weapon (or his
-## shield, for the Shield Bash) a moment before a blow you can parry lands, like every other creature's. Blows only a
-## shield stops (Slam, Spin) and the red one you must roll from (Charge) get none, as everywhere.
-func _star_later(wait: float) -> void:
-	var what := String(_o.get("what", ""))
-	if String(IronKingBrain.MOVES.get(what, {}).get("parry", "")) != "any":
-		return
-	var uid := int(_o.get("uid", 0))
-	var me: WeakRef = weakref(self)
-	var go := func() -> void:
-		var k: IronKing = me.get_ref() as IronKing
-		if k == null or not k.is_inside_tree() or int(k._o.get("uid", -1)) != uid or k.stage == Stage.NONE:
-			return
-		var rig := k.dm.dwarf_rig
-		var on: Node3D = rig.shield_grip if what in SHIELD_MOVES else rig.grip
-		if on == null or not on.is_inside_tree():
-			return
-		var tip := Vector3.ZERO if what in SHIELD_MOVES else Vector3.UP * WeaponTrail._tool_length(on, Vector3.UP) * 0.92
-		k.stars += 1
-		PickGlint.on(on, tip)
-		Sfx.play("clink", on.global_transform * tip, -2.0, 0.85)
-	if wait <= 0.01:
-		go.call()
-	else:
-		get_tree().create_timer(wait).timeout.connect(go)
-
-
-## The move's own clip (no new clips: the dwarf's moves the owner already OK'd).
 func _start_move(anim: String) -> void:
 	var rig := dm.dwarf_rig
 	match anim:
@@ -525,7 +481,6 @@ func revive() -> void:
 		_body_glow.light_energy = 0.0
 	_begin(Stage.NONE, 0.0)
 	busy = 0.0
-	weapons = ""
 	arm("shield")
 
 
@@ -535,17 +490,6 @@ func _process(delta: float) -> void:
 		_dip_axe()
 	_face_shield()
 	_keep_feet_up(delta)
-	if _glow and _glow.is_inside_tree() and dm.dwarf_rig:
-		_glow.global_position = dm.dwarf_rig.grip.global_transform * Vector3(0, 0.6, 0)
-		_shield_glow.global_position = dm.dwarf_rig.shield_grip.global_position
-	if _glow_t > 0.0 and _lit:  # brighter through the wind-up, flashes at the blow, then fades
-		_glow_t -= delta
-		var k := 1.0 - _glow_t / maxf(_glow_len, 0.01)
-		_lit.light_energy = lerpf(0.2, 2.2, k * k)  # (was 4.5: it washed out his hands and beard)
-	else:
-		for l: OmniLight3D in [_glow, _shield_glow]:
-			if l:
-				l.light_energy = move_toward(l.light_energy, 0.0, delta * 8.0)
 	if rage and _body_glow and stage != Stage.NONE:
 		_body_glow.light_energy = 1.8 + 0.4 * sin(Time.get_ticks_msec() * 0.006)
 	_step_legs(delta)  # (last frame's move: he steps the ground he really covered)
@@ -738,12 +682,7 @@ func _reach_probe() -> void:
 
 ## His own weapon model in his right hand (the stand-in is hidden).
 func held_model() -> Node3D:
-	if dm.dwarf_rig == null:
-		return null
-	for n: Node in dm.dwarf_rig.grip.find_children("*", "Node3D", true, false):
-		if n.has_meta("king_own") and (n as Node3D).visible:
-			return n
-	return null
+	return _held if is_instance_valid(_held) and _held.visible else null
 
 
 ## The Spin's follow-through (owner Nov 30: "at the very end of the spin, for a brief moment, his axe is facing the

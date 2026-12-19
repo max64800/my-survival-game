@@ -261,12 +261,12 @@ func _king(d: Dictionary) -> void:
 	await _wait(IronKingRig.DOWN)
 	await _shot("6_king_fights")
 	for i in 6:  # (F1297: how high his boots stand over the floor under him, measured)
-		await _king_feet()
+		await _king_feet(i)
 		await _wait(0.5)
 
 
 ## F1297: the Iron King's lowest boot point (his skinned meshes, measured) vs the floor right under him.
-func _king_feet() -> void:
+func _king_feet(sample_index: int) -> void:
 	var mgr: MonsterManager = _main.authority.monsters
 	for m in mgr.monsters.values():
 		if not (is_instance_valid(m) and m.get("kind") == "iron_king"):
@@ -277,33 +277,58 @@ func _king_feet() -> void:
 				king = c
 		if king == null:
 			return
-		var low := INF
+		# Rest boxes don't follow the animated foot. Compare the lowest visible
+		# armour vertex with the collision floor directly beneath that vertex.
+		var sole := Vector3(0.0, INF, 0.0)
 		for mi: MeshInstance3D in king.find_children("*", "MeshInstance3D", true, false):
-			if mi.visible and mi.mesh and (String(mi.name).contains("legs") or String(mi.name).contains("boot") or String(mi.name).contains("feet")):
-				var bb := mi.global_transform * mi.get_aabb()
-				low = minf(low, bb.position.y)
-		var ray := PhysicsRayQueryParameters3D.create(king.global_position + Vector3.UP * 1.0, king.global_position + Vector3.DOWN * 3.0)
+			var part := String(mi.name).to_lower()
+			if not mi.is_visible_in_tree() or not mi.mesh or not ("legs" in part or "boot" in part or "feet" in part):
+				continue
+			var mesh := mi.bake_mesh_from_current_skeleton_pose() if mi.skin != null else mi.mesh
+			if not mesh:
+				continue
+			var xf := mi.global_transform
+			for surface in mesh.get_surface_count():
+				for vertex: Vector3 in mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+					var point := xf * vertex
+					if point.y < sole.y:
+						sole = point
+		if not sole.is_finite():
+			push_error("CINDERCHECK: no posed boots found")
+			return
+		var ray := PhysicsRayQueryParameters3D.create(sole + Vector3.UP * 0.5, sole + Vector3.DOWN * 3.0, World.TERRAIN_LAYER | PieceNode.PIECE_LAYER)
 		var hit := king.get_world_3d().direct_space_state.intersect_ray(ray)
-		var fy: float = hit.position.y if hit else NAN
+		if not hit:
+			push_error("CINDERCHECK: no floor under boots")
+			return
+		var fy: float = hit.position.y
 		var lows := []
 		for b: String in ["shin_l", "shin_r"]:
 			var p := king.dm.hit_shapes.get_part(b) if king.dm.hit_shapes else null
 			if p and p.read:
 				lows.append(snappedf(p.pb.y - fy, 0.01))
-		print("CINDERCHECK king feet: king y %.2f body y %.2f floor %.2f boots-bottom %.2f (bbox) dm.y %.3f shins-over-floor %s stage %d" % [king.global_position.y, m.global_position.y, fy, low - fy, king.dm.position.y, lows, king.stage])
-		# (Dec 10: the visible floor's top under him: the floor pieces' boxes that cover his spot, near the collider's floor)
-		var tops := []
+		print("CINDERCHECK king feet: king y %.2f body y %.2f floor %.2f sole gap %.3f (posed) dm.y %.3f shins-over-floor %s stage %d" % [king.global_position.y, m.global_position.y, fy, sole.y - fy, king.dm.position.y, lows, king.stage])
+		# A MultiMesh bounding box can include the walls as well as the floor.
+		# Sample the triangles directly under the posed sole, including batched tiles.
+		var top := -INF
+		var start := Vector3(sole.x, fy + 0.5, sole.z)
 		for mi: GeometryInstance3D in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
 			if not mi.is_visible_in_tree() or king.is_ancestor_of(mi):
 				continue
 			var bb := mi.global_transform * mi.get_aabb()
-			var p := king.global_position
-			if p.x > bb.position.x and p.x < bb.end.x and p.z > bb.position.z and p.z < bb.end.z and bb.position.y - fy < 0.5 and bb.end.y - fy > -1.5:
-				tops.append("%s(%s) %.2f..%.2f" % [mi.name, mi.get_class(), bb.position.y - fy, bb.end.y - fy])
-		var maker: CaveMaker = _main.world.maker  # (the carved rock's surface right under him: where the voxel floor is drawn)
-		for dy in [0.4, 0.2, 0.1, 0.0, -0.1, -0.2, -0.4, -0.8]:
-			tops.append("rock sdf@%+.1f=%.2f" % [dy, maker.sdf_at(Vector3(king.global_position.x, fy + dy, king.global_position.z))])
-		print("CINDERCHECK floor meshes under him (top - collider): ", tops)
+			if bb.intersects_segment(start, start + Vector3.DOWN * 2.0) == null:
+				continue
+			if mi is MultiMeshInstance3D and mi.multimesh and mi.multimesh.mesh:
+				var batch: MultiMesh = mi.multimesh
+				var count := batch.visible_instance_count if batch.visible_instance_count >= 0 else batch.instance_count
+				for i in count:
+					top = maxf(top, _surface_y(batch.mesh, mi.global_transform * batch.get_instance_transform(i), start))
+			elif mi is MeshInstance3D and mi.mesh and not mi.skin:
+				top = maxf(top, _surface_y(mi.mesh, mi.global_transform, start))
+		if is_finite(top):
+			print("CINDERCHECK tile vs collider %.3f, sole vs tile %.3f" % [top - fy, sole.y - top])
+		else:
+			push_warning("CINDERCHECK: no mesh under boot")
 		var bones := []  # (his posed foot/toe bones over the floor; and the player's, to compare)
 		for who: Node3D in [king, _main.dwarf]:
 			for sk: Skeleton3D in who.find_children("*", "Skeleton3D", true, false):
@@ -317,10 +342,27 @@ func _king_feet() -> void:
 		feet.global_position = king.global_position + king.global_basis.x.normalized() * 3.0 + Vector3.UP * 0.4
 		feet.look_at(king.global_position + Vector3.UP * 0.3)
 		feet.current = true
+		var show_hud: bool = _main.hud.visible
+		_main.hud.visible = false
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
-		print("CINDERCHECK shot ", _main.take_screenshot(_shots.path_join("cinder_king_feet_side.png")))
+		print("CINDERCHECK shot ", _main.take_screenshot(_shots.path_join("cinder_king_feet_side_%d.png" % sample_index)))
+		_main.hud.visible = show_hud
 		feet.queue_free()
+
+
+func _surface_y(mesh: Mesh, xf: Transform3D, start: Vector3) -> float:
+	var end := start + Vector3.DOWN * 2.0
+	var bounds := xf * mesh.get_aabb()
+	if bounds.intersects_segment(start, end) == null:
+		return -INF
+	var faces := mesh.get_faces()
+	var highest := -INF
+	for i in range(0, faces.size(), 3):
+		var point = Geometry3D.segment_intersects_triangle(start, end, xf * faces[i], xf * faces[i + 1], xf * faces[i + 2])
+		if point != null:
+			highest = maxf(highest, point.y)
+	return highest
 
 
 ## F1289 (owner, Dec 8: "FPS drops to 30-40 whenever I fight King's Guards or the boss"): measure, don't guess. The

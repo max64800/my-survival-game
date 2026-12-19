@@ -264,3 +264,20 @@ func test_door_frames_cover_their_holes() -> void:
 				check(m.sdf_at(DungeonMap.to_world(d, q)) < 0.0, "seed %d %s: rock beside the door at %s" % [sd, d.map.get("id", "?"), q])
 			check(m.sdf_at(DungeonMap.to_world(d, Vector3(mx, 1.2, face + 0.5))) > 0.3, "seed %d %s: the door's hole is open" % [sd, d.map.get("id", "?")])
 			check(m.sdf_at(DungeonMap.to_world(d, Vector3(mx, 1.2, face - 1.0))) > 0.3, "seed %d %s: the corridor reaches the door" % [sd, d.map.get("id", "?")])
+
+
+func test_dungeon_sample_filter_agrees_with_full_search() -> void:
+	var m := _maker(42)
+	if m == null:
+		return
+	var samples := 0
+	for d in m.dungeons:
+		var pad := Vector3.ONE * 1.1
+		var near := m.nearby_reservations(d.wlo - pad, d.whi + pad, 4.0)
+		for x in 6:
+			for z in 6:
+				for y in 3:
+					var point := Vector3(d.wlo) - pad + (Vector3(d.whi) - Vector3(d.wlo) + 2.0 * pad) * Vector3(x / 5.0, y / 2.0, z / 5.0)
+					check_eq(m.reserved_in(point, 4.0, near[0], near[1], near[2]), m.is_reserved(point, 4.0), "same keep-out decision at %s" % point)
+					samples += 1
+	check(samples > 0, "sampled the dungeon boxes")

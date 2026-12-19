@@ -45,8 +45,8 @@ var _away := false  ## Alt+Tabbed out with the mouse in the game (F228)
 var _menu: Node
 var world_file := ""  ## the save file of the world being played (F87)
 var world_name := ""
-var player_slots := {1: 0}
-var player_keys := {}  ## host: peer id -> "steam:<id>" (F348: who a saved dwarf belongs to)
+var player_slots := {1: 0}  ## peer id -> player number (0 = host, positive = friend)
+var player_keys := {}  ## host: peer id -> saved Steam or direct-IP identity
 var player_faces := {}  ## (F737) peer id -> the face that friend picked (DwarfFace), as the host approved it
 var _monsters := true
 var _saving := true  ## off for robot test runs
@@ -57,7 +57,7 @@ var _jungle_kit := false  ## "-- jungle": start at the jungle gate with copper t
 var _robot_run := false
 ## Cave layout for brand-new worlds (F211). Saves and friends' games use the layout they were made with.
 var _new_layout := CaveMaker.LAYOUT_DEFAULT
-var _loaded := {}  ## the save we started from (friends' dwarfs are restored from it when they rejoin)  ## peer id -> player number (0 = host, 1-3 = friends)
+var _loaded := {}  ## the save we started from (friends' dwarfs are restored from it when they rejoin)
 
 
 func _ready() -> void:
@@ -772,10 +772,14 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}, new_r
 		CaveMaker.use_layout(dungeon_test_layout if dungeon_test else _new_layout)  # (the dungeon test: no caves, owner Nov 20)
 	print("Cave seed: ", seed, " (cave layout ", CaveMaker.layout, ")")
 	FreezeWatch.doing = "making the cave"
-	Look.start_preloading(["creatures"])  # F266/F417: creature looks read on helper threads, no freeze when one appears
-	# F337: the things digging drops too (your first swing froze 10-25 ms reading the stone's model from the drive)
-	for id in Mat.DROP_ITEM.values() + GlowPlacer.KINDS.values().map(func(k): return k.item) + ["rootwood", CaveLife.FIBER_DROP]:
-		Look.start_loading("items", id)
+	# Direct dungeon tests bypass the world loader. On macOS the bulk model
+	# requests can stall alongside synchronous scene loads. Use Look's normal
+	# on-demand path here and keep the renderer warmup before play.
+	if not (dungeon_test and OS.get_name() == "macOS"):
+		Look.start_preloading(["creatures"])  # F266/F417: creature looks read on helper threads, no freeze when one appears
+		# F337: the things digging drops too (your first swing froze 10-25 ms reading the stone's model from the drive)
+		for id in Mat.DROP_ITEM.values() + GlowPlacer.KINDS.values().map(func(k): return k.item) + ["rootwood", CaveLife.FIBER_DROP]:
+			Look.start_loading("items", id)
 	_make_environment()
 	FreezeWatch.doing = "making the cave: rock"
 	world = World.new()
@@ -972,7 +976,9 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}, new_r
 	FreezeWatch.doing = "setting up: the save and chests"
 	if not snap.is_empty():
 		authority.load_snapshot(snap)
-		if you.has("vitals"):
+		if you.has("progress"):
+			SaveGame.apply_player(authority.get_player(me), you)
+		elif you.has("vitals"):
 			authority.get_player(me).vitals.load_data(you.vitals)  # F1147: no free heal by rejoining
 	elif not save.is_empty():
 		_loaded = save
@@ -1175,7 +1181,7 @@ func player_name(peer_id: int) -> String:
 	return "Host" if n == 0 else ("Friend %d" % n if n > 0 else "Friend")
 
 
-## Host: the friend's Steam ID as "steam:<id>" ("" on a direct IP game: there friends keep going by join order).
+## Steam identity always comes from the host transport.
 func _peer_key(id: int) -> String:
 	var peer := multiplayer.multiplayer_peer
 	if peer and peer.has_method("get_steam64_from_peer_id"):  # (GodotSteam's peer; not yet tried with real accounts)
@@ -1185,26 +1191,36 @@ func _peer_key(id: int) -> String:
 	return ""
 
 
-## F348: a friend's slot: the one their dwarf was saved in (same Steam ID), else a free one no other friend's dwarf
-## waits in, else any free one.
+## F772: a stable direct-IP profile, independent of the order friends connect.
+## The host never accepts a Steam ID or a slot number from the client.
+static func _direct_profile() -> String:
+	const PATH := "user://direct_profile"
+	if FileAccess.file_exists(PATH):
+		var saved := FileAccess.get_file_as_string(PATH).strip_edges()
+		if saved.length() == 64 and saved.is_valid_hex_number(false):
+			return saved
+	var token := Crypto.new().generate_random_bytes(32).hex_encode()
+	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	if file:
+		file.store_string(token)
+		file.close()
+	return token
+
+
+## Slots are permanent save IDs, also used for bed ownership. The session
+## limits simultaneous players, not the number of friends a world remembers.
 func _slot_for(key: String) -> int:
 	var saved: Dictionary = _loaded.get("players", {})
 	var used := player_slots.values()
 	if key != "":
 		for slot in saved:
-			if str(saved[slot].get("key", "")) == key and not used.has(slot):
-				return slot
-	for n in range(1, Session.MAX_FRIENDS + 1):
-		if not used.has(n) and str(saved.get(n, {}).get("key", "")) == "":
-			return n
-	return _free_slot()
-
-
-func _free_slot() -> int:
-	for n in range(1, Session.MAX_FRIENDS + 1):
-		if not player_slots.values().has(n):
-			return n
-	return Session.MAX_FRIENDS + 1
+			if int(slot) > 0 and str(saved[slot].get("key", "")) == key:
+				return -1 if used.has(slot) else int(slot)
+	var n := 1
+	while used.has(n) or (saved.has(n) and not saved[n].is_empty() and
+			(not key.begins_with("direct:") or str(saved[n].get("key", "")) != "")):
+		n += 1
+	return n
 
 
 func _on_peer_connected(id: int) -> void:
@@ -1218,22 +1234,29 @@ func _on_peer_connected(id: int) -> void:
 
 ## Friend → host, as soon as they are connected: "this is the face I picked" (request; the host approves in _admit).
 func _send_hello() -> void:
-	_hello.rpc_id(1, DwarfFace.mine())
+	_hello.rpc_id(1, DwarfFace.mine(), _direct_profile() if not multiplayer.multiplayer_peer.has_method("get_steam64_from_peer_id") else "")
 
 
 @rpc("any_peer", "reliable")
-func _hello(face: String) -> void:
+func _hello(face: String, profile := "") -> void:
 	if multiplayer.is_server():
-		_admit(multiplayer.get_remote_sender_id(), face)
+		_admit(multiplayer.get_remote_sender_id(), face, profile)
 
 
 ## Host: let a friend in with their face (checked: only one of the 4 faces), and tell everyone.
-func _admit(id: int, face: String) -> void:
+func _admit(id: int, face: String, profile: String = "") -> void:
 	if player_slots.has(id) or world == null or not id in multiplayer.get_peers():
 		return  # already in (the hello came before the timer), or gone again
+	var key := _peer_key(id)
+	if key == "" and profile.length() == 64 and profile.is_valid_hex_number(false):
+		key = "direct:" + profile.sha256_text()
+	var slot := _slot_for(key)
+	if slot < 1 or (key != "" and player_keys.values().has(key)):
+		multiplayer.multiplayer_peer.disconnect_peer(id)
+		return
 	player_faces[id] = DwarfFace.valid(face)
-	player_keys[id] = _peer_key(id)
-	player_slots[id] = _slot_for(player_keys[id])
+	player_keys[id] = key
+	player_slots[id] = slot
 	var others := []
 	for d in players_root.get_children():
 		if d is Dwarf:  # dig sparkles live here too for a moment
@@ -1242,7 +1265,8 @@ func _admit(id: int, face: String) -> void:
 	var snap := authority.snapshot()
 	snap.layout = CaveMaker.layout  # the friend must make the same caves (F211)
 	if back.has("vitals"):  # F1147: welcome back with the health, food and spot you left with (not a free heal)
-		snap.you = {vitals = back.vitals, pos = back.get("pos", Vector3.INF)}
+		snap.you = back.duplicate(true)
+		snap.you.erase("key")
 	var pieces := pack_welcome([seed, snap, others, player_slots])
 	for i in pieces.size():  # all sent now, reliable + in order: later messages (digs, _player_joined) land after the last piece
 		_welcome_piece.rpc_id(id, i, pieces.size(), pieces[i])
@@ -1251,10 +1275,11 @@ func _admit(id: int, face: String) -> void:
 		pos = _spawn_spot(id)
 	var puppet := _spawn_dwarf(id, pos, false)
 	_player_joined.rpc(id, pos, player_slots, player_faces[id])
-	var friend := authority.add_player(id, puppet)
+	var friend := authority.add_player(id, puppet, back.is_empty())
 	if not back.is_empty():
 		# Welcome back: the bag, skills, lantern, bed (F727), health and food (F1147) you had last time.
 		SaveGame.apply_player(friend, back)
+		authority._send_inventory(id)
 		authority._progress_dirty[id] = true
 	if hud:
 		hud.show_toast("%s joined!" % player_name(id))
@@ -1355,6 +1380,7 @@ func _welcome(p_seed: int, snap: Dictionary, others: Array, slots: Dictionary) -
 	for o in others:
 		player_faces[o[0]] = DwarfFace.valid(String(o[2]) if o.size() > 2 else "happy")
 		_spawn_dwarf(o[0], o[1], false)
+	authority.scene_ready.rpc_id(1)
 
 
 ## Host → everyone: a friend arrived.
@@ -1498,8 +1524,10 @@ func _notification(what: int) -> void:
 		if Controls.captured():
 			Controls.set_captured(false)
 			_away = true
-		Input.action_release("run")
-		Input.action_release("dodge")
+		# The window can lose focus before controls are installed on startup.
+		for action in ["run", "dodge"]:
+			if InputMap.has_action(action):
+				Input.action_release(action)
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN and _away:
 		_away = false
 		if _ready_to_play and hud and not hud.is_paused() and not menu_wants_cursor():

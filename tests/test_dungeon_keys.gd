@@ -175,3 +175,36 @@ func test_the_exit_gate_opens_with_its_lever_and_closes_on_refill() -> void:
 	keys.tick()
 	check(not keys.gate_open("mossgate_hold"), "shut again after the refill")
 	_teardown()
+
+
+func test_departing_player_cannot_use_locks_or_stop_refill() -> void:
+	_setup()
+	var home := Quest.KING_HOME
+	keys.add_door(home, Vector3.ZERO)
+	keys.add_seal(home, Vector3.ZERO)
+	keys.add_gate(home, Vector3.ZERO)
+	ps.inventory.add(Quest.SEAL_ITEM, 1)
+	ps.inventory.add("key_foundry", 1)
+	auth.spawn_drop(Quest.KEY_ITEM, 1, Vector3.ZERO)
+	var drop_id: int = auth._drops.keys()[0]
+	player.free()  # actor despawned just before its peer record is removed
+	check(not auth.request_pickup(1, drop_id), "ignore late pickup request")
+	check(auth._drops.has(drop_id), "the key remains for another player")
+	check_eq(keys.request_unlock(1, home), "", "ignore late door request")
+	check_eq(keys.request_pull_lever(1, home), "", "ignore late lever request")
+	check_eq(keys.request_unseal(1, home, false), "", "ignore late seal request")
+	check_eq(ps.inventory.count_of(Quest.SEAL_ITEM), 1, "the seal stays in the bag")
+	auth.world_state.dungeon_gates = {cinderhold_foundry = 0.0}
+	auth.world_state.played = DungeonLoot.REFILL
+	keys.tick()
+	check(not keys.gate_open(home), "despawned player does not hold the gate open")
+	_teardown()
+
+
+func test_unknown_saved_key_does_not_block_other_key_returns() -> void:
+	_setup()
+	auth.world_state.dungeon_keys = {retired_key = 1.0, key_forge = 2.0}
+	auth.world_state.played = DungeonLoot.REFILL + 3.0
+	keys.tick()
+	check_eq(auth.world_state.dungeon_keys, {retired_key = 1.0}, "keep unknown save data while processing known keys")
+	_teardown()

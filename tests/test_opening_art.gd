@@ -74,19 +74,31 @@ func test_stone_inlay_is_local_and_keeps_camera_fading() -> void:
 	wall.free()
 
 
-func test_creature_paint_preserves_warnings_and_restores_surfaces() -> void:
+func test_creature_paint_preserves_eyes_and_restores_surfaces() -> void:
 	for kind in ["rock_beetle", "rock_snail", "cave_bat"]:
 		var m := Monster.new()
 		var data: Dictionary = Monsters.LIST[kind]
 		m.model = MonsterModel.build(data.shape, data.color, data.size, false, kind)
 		m.add_child(m.model)
 		var eyes = m.model.get_meta("eye_mat")
+		var painted := {}
+		var expected := {"rock_beetle": "beetle_shell", "rock_snail": "snail", "cave_bat": "bat"}
+		for part: MeshInstance3D in m.model.find_children("*", "MeshInstance3D", true, false):
+			for i in part.mesh.get_surface_count():
+				var mat := part.get_active_material(i) as ShaderMaterial
+				if mat and mat.shader.resource_path == "res://src/art/%s.gdshader" % expected[kind]:
+					check(mat.get_shader_parameter("paint") is Texture2D, kind+" has its painted texture")
+					painted[[part, i]] = mat
+		check(not painted.is_empty(), kind+" has its own creature shader")
 		m._cavern_detail(true)
-		check(m._cavern_skins.size() > 0, kind+" uses its own paint")
-		check(m.model.get_meta("eye_mat") == eyes, kind+" still has its eye warning")
+		for key in painted:
+			check(key[0].get_active_material(key[1]) == painted[key], kind+" keeps its own paint inside")
+		check(m.model.get_meta("eye_mat") == eyes, kind+" keeps its eyes")
 		for skin in m._cavern_skins:
 			check(skin.part.get_active_material(skin.index) == skin.paint, kind+" detail applied")
 		m._cavern_detail(false)
+		for key in painted:
+			check(key[0].get_active_material(key[1]) == painted[key], kind+" keeps its own paint outside")
 		for skin in m._cavern_skins:
 			check(skin.part.get_surface_override_material(skin.index) == skin.old, kind+" original surface restored")
 		m.free()

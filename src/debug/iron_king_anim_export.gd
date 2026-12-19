@@ -197,7 +197,7 @@ func _sample() -> Dictionary:
 					_rigid[id] = {name = "r%d_%s" % [_rigid.size(), mi.name], mesh = mi.mesh, mats = _mats(mi)}
 				fr.rigid[id] = inv * mi.global_transform
 				fr.vis[_rigid[id].name] = mi.is_visible_in_tree()
-	for l: OmniLight3D in [king._glow, king._shield_glow, king._body_glow]:
+	for l: OmniLight3D in [king._body_glow]:
 		var p: Vector3 = inv * l.global_position if l.is_inside_tree() else Vector3.ZERO
 		fr.lights.append([snappedf(l.light_energy, 0.01), snappedf(p.x, 0.001), snappedf(p.y, 0.001), snappedf(p.z, 0.001)])
 	return fr

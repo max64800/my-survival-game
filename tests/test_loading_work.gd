@@ -65,3 +65,41 @@ func test_fade_copy_respects_instance_materials() -> void:
 	var reference := CameraFade.see_mesh(DungeonBuild._own_mesh(mi), true)
 	check_eq(blue.surface_get_material(0), reference.surface_get_material(0), "whole override wins")
 	mi.free()
+
+
+func test_return_search_skips_unreachable_upper_ledge() -> void:
+	var walker := CaveWalk.new(null)
+	# Four metres up is too high to climb but low enough to drop back.
+	for x in range(-2, 6):
+		for z in range(-1, 2):
+			walker._cols[Vector2i(x, z)] = PackedFloat32Array()
+	for x in range(-1, 5):
+		walker._cols[Vector2i(x, 0)] = PackedFloat32Array([0.0 if x <= 0 else 4.0])
+	var start := Vector3i.ZERO
+	var forward := walker.walk(start, false)
+	var full := walker.walk(start, true)
+	var restricted := walker.walk(start, true, {}, false, forward)
+	check_eq(full.size(), 6, "the entire ledge can drop down")
+	check_eq(restricted.size(), 2, "the return search skips the one-way ledge")
+	for key in forward:
+		check_eq(restricted.has(key), full.has(key), "same round trips")
+
+
+func test_rejected_overlapping_shaft_restores_original_floor_samples() -> void:
+	var previous := CaveMaker.layout
+	CaveMaker.use_layout(CaveMaker.DUNGEON_ONLY)
+	var cave := CaveMaker.new(42)
+	var walker := CaveWalk.new(cave)
+	var center: Vector3 = cave.rooms[0].center
+	var cell := Vector2i(floori(center.x / CaveWalk.CELL), floori(center.z / CaveWalk.CELL))
+	var original := walker.floors(cell)
+	var before := cave.segments.size()
+	var pieces := [[center + Vector3.LEFT, center], [center, center + Vector3.RIGHT]]
+	# Force a rejection by asking for an exit below the whole world.
+	var exit := center + Vector3.RIGHT
+	exit.y = CaveMaker.Y_MIN - 10.0
+	check(not walker._try(pieces, center, exit), "impossible shaft rejected")
+	check_eq(cave.segments.size(), before, "both trial pieces removed")
+	check_eq(walker._cols.get(cell), original, "the floor is back without sampling again")
+	check_eq(CaveWalk.new(cave).floors(cell), original, "same as a fresh scan")
+	CaveMaker.use_layout(previous)

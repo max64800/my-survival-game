@@ -128,14 +128,14 @@ func _a_rune_caller_really_throws_and_the_bolt_is_amber() -> void:
 	if b != null:
 		check(b.color.r > b.color.b, "amber, not the Barrow's pale blue (%s)" % b.color)
 		b.queue_free()
-	# The wind-up glow sits at its hand (a skeleton: the handslot bone), not floating in its chest.
+	# The real bolt is visible only after release.
 	m.show_tell(0.5, atk.name)
 	await tree.process_frame
 	var glow: RuneBolt = null
 	for c in m.get_children():
 		if c is RuneBolt:
 			glow = c
-	check(glow != null, "a rune glows during the wind-up")
+	check(glow == null, "no preview rune gives away the timing")
 
 
 func test_the_bell_ringer_has_a_bell_strike() -> void:
@@ -243,12 +243,11 @@ func test_jump_over_the_ring() -> void:
 		check_eq((player as FakeDwarf).knocked, 0, "not knocked flat")
 		player.global_position = feet
 		check(not MonsterManager.ring_jumped(player, feet.y), "on the floor: it would catch you")
-		# F1234 (owner, Dec 8: "there's no wind up... I stand very close to him and it just goes off"): the wind-up
-		# lights at his feet and on him, not only far out on the floor.
+		# F351: the moving ring stays visible after the strike. No countdown light.
+		var lights := m.find_children("*", "OmniLight3D", true, false)
 		m.show_tell(0.6, "Bell Strike")
 		await tree.process_frame
-		var lights := m.get_children().filter(func(c: Node) -> bool: return c is OmniLight3D)
-		check(not lights.is_empty(), "a bronze glow swells on him while he winds up")
-		await tree.create_timer(0.9).timeout
-		check(lights.is_empty() or not is_instance_valid(lights[0]), "and goes when the bell rings")
+		check_eq(m.find_children("*", "OmniLight3D", true, false), lights, "no preview light at the start")
+		await tree.create_timer(0.4).timeout
+		check_eq(m.find_children("*", "OmniLight3D", true, false), lights, "no flash before impact")
 	_teardown()

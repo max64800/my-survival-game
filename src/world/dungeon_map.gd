@@ -1181,6 +1181,9 @@ static func _try(maker: CaveMaker, map: Dictionary, rm: Dictionary, turn: int, s
 			if maker._smooth_at(to_world(d, q)) > -0.4:
 				_side_open = true
 				return _no("side open")
+	# d.wlo/whi already include SHELL. Samples add 1 m plus 0.01 tolerance.
+	var pad := Vector3.ONE * 1.1
+	var near := maker.nearby_reservations(d.wlo - pad, d.whi + pad, 4.0)
 	# Every room (and its stone round it) in solid rock, inside Mossy, off built ground and away from the start.
 	for i in map.spaces.size():
 		var s: Array = map.spaces[i]
@@ -1196,7 +1199,7 @@ static func _try(maker: CaveMaker, map: Dictionary, rm: Dictionary, turn: int, s
 				while y <= mx.y + 0.01:
 					var w := to_world(d, Vector3(x, y, z))
 					if maker._smooth_at(w) > -0.5 or CaveMaker.biome_at(w) != "mossy" or maker._region_dist(w) < 4.0 \
-							or maker.is_reserved(w, 4.0) or maker._near_start(w):
+							or maker.reserved_in(w, 4.0, near[0], near[1], near[2]) or maker._near_start(w):
 						return _no("rock")
 					y += 3.0
 				z += 3.0

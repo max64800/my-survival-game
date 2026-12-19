@@ -297,8 +297,7 @@ func test_it_comes_back_behind_you_and_swings() -> void:
 	_teardown()
 
 
-## F851 / F743: every ghost swing shows the parry star on its mace head first.
-func test_every_ghost_swing_shows_the_star_first() -> void:
+func test_ghost_swing_plays_without_a_parry_star() -> void:
 	await _setup()
 	var m := _spawn("ghost_a", Vector3(4, 0, 0))
 	await tree.process_frame
@@ -308,15 +307,8 @@ func test_every_ghost_swing_shows_the_star_first() -> void:
 		_teardown()
 		return
 	rig.attack("mace_1", 0.85)
-	var star_at := -1.0
-	var t0 := Time.get_ticks_msec()
-	for i in 120:
-		await tree.process_frame
-		if rig.stars > 0:
-			star_at = (Time.get_ticks_msec() - t0) / 1000.0
-			break
-	check(star_at >= 0.0, "the star shows on its mace")
-	check(star_at < 0.85, "before the blow lands (%.2f s)" % star_at)
+	check(rig._busy > 0.85 and rig._busy_kind == "attack", "the real swing still plays")
+	check(not rig.has_method("_glint_later"), "no scheduled parry prompt")
 	_teardown()
 
 

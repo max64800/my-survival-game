@@ -153,7 +153,13 @@ static func plan(maker: CaveMaker, trees: Array = []) -> Array[Dictionary]:
 					continue
 				out.append({pos = Vector3(hit.x + dx, y - 0.015, hit.z + dz), spin = rng.randf() * TAU,
 					scale = rng.randf_range(1.1, 2.2), model = rng.randi() % MODELS.size(), up = Vector3.UP.lerp(n, 0.5).normalized()})
-	return out
+	# The cluster center passed the clearance check. Its scattered tufts
+	# can still spill over a protected edge. Filter after drawing them so
+	# the random sequence for the other patches stays stable.
+	return out.filter(func(t: Dictionary) -> bool:
+		var p: Vector3 = t.pos
+		return not (maker.is_reserved(p, 0.8) or maker.on_bridge(p, 0.4) or maker._in_column(p, 0.4)
+			or maker.on_trail(p, 0.3) or maker.in_mineshaft(p, 0.4)))
 
 
 # A single low-cost surface per plant. The three shapes share the same
