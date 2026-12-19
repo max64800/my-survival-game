@@ -18,6 +18,7 @@ var ghost := false  ## true = the see-through preview while placing
 var _ghost_mat: StandardMaterial3D
 var plan := false  ## a blueprint's blue plan piece (set before adding it)
 var look := Vector2i.ZERO  ## F1229: which of its versions shows (x; 0 = the first model) and y = 1: mirrored (Pieces.look_at)
+var torch_light: OmniLight3D
 var capped := false  ## spiral stairs (F780): another flight sits on top (no landing rail, the post stops at the top)
 static var _plan_mat: StandardMaterial3D
 static var _mats := {}
@@ -734,6 +735,12 @@ func _decor_extras(s: Vector3, has_model: bool) -> void:
 			Darkness.mark(l)
 			l.position = Vector3(0, s.y * 0.6, 0.25)
 			add_child(l)
+			if is_refillable_torch(piece):
+				torch_light = l
+
+
+static func is_refillable_torch(key: String) -> bool:
+	return key in ["wall_torch", "furn_wall_torch_iron"]
 
 
 func _cloth(size: Vector3, pos: Vector3, c: Color, glow: bool = false) -> void:

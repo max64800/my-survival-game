@@ -34,6 +34,7 @@ var crop := ""  ## what's planted ("" = empty)
 var crop_left := 0.0  ## seconds until it's ready (everyone counts down; the host decides)
 var _crop_node: Node3D
 var _label: Label3D
+var torch_light: OmniLight3D
 var _fire: OmniLight3D
 
 ## Station levels (building polish spec §3): a station is level 1, plus 1 for each DIFFERENT extra
@@ -476,6 +477,7 @@ func _build_look() -> void:
 			Darkness.mark(tl)
 			tl.position = Vector3.UP * 1.05
 			add_child(tl)
+			torch_light = tl
 			return  # no name tag floating over every torch
 		"twin_smelter":
 			for x in [-0.5, 0.5]:

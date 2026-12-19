@@ -121,7 +121,7 @@ func test_new_drops() -> void:
 ## 10 cave fiber.
 func test_a_bandage_heals_a_little() -> void:
 	var v := Vitals.new()
-	v.in_dark = true  # (no normal healing in the dark, so only the bandage counts)
+	v._since_damage = -60.0  # delay normal recovery so this test measures only the bandage
 	v.health = 20.0
 	check(v.consume("bandage"), "a bandage can be used")
 	check_near(v.health, 20.0, 0.01, "nothing at once")

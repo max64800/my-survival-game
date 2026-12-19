@@ -270,7 +270,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().create_timer(0.5).timeout.connect(func():
 			if _l_down == press and Input.is_action_pressed("stow_lantern"):
 				_l_down += 1  # held: refill, and the release no longer counts as a tap
-				auth.ask_refill())
+				var hit := aim_far(GameAuthority.REACH)
+				var target: Object = hit.get("collider")
+				var torch_key := ""
+				if target is PieceNode and target.torch_light:
+					torch_key = "p%d" % target.uid
+				elif target is Station and target.torch_light:
+					torch_key = "s%d" % target.station_id
+				auth.ask_refill(torch_key))
 	if event.is_action_released("stow_lantern") and _l_down % 2 == 1:
 		_l_down += 1
 		if ps and Lantern.has_lantern(ps):
@@ -439,7 +446,7 @@ func _physics_process(delta: float) -> void:
 			_winded = false
 		if _winded:
 			running = false
-	if running and body and not body.drain_stamina(RUN_STAMINA * (prog.run_stamina_mult() if prog else 1.0), delta):
+	if running and body and not body.drain_stamina(RUN_STAMINA * (prog.run_stamina_mult() if prog else 1.0) * body.action_stamina_scale, delta):
 		running = false  # out of breath
 	if dir.length() > 0.1:
 		_move_dir_buffer = dir

@@ -6,7 +6,8 @@ func test_wear_numbers() -> void:
 	check_eq(Durability.max_uses("pickaxe_stone"), 150, "stone tools last 150 uses")
 	check_eq(Durability.max_uses("axe_copper"), 300, "copper 300")
 	check(not Durability.wears("stone"), "rocks don't wear")
-	check(not Durability.wears("tunic_leather"), "clothes don't wear (yet)")
+	check(Durability.wears("tunic_leather"), "leather armor wears")
+	check_eq(Durability.max_uses("mail_copper"), 300, "copper armor uses normal copper durability")
 	check(not Durability.needs_repair(s), "a new pickaxe needs no repair")
 	var said := []
 	for i in 150:

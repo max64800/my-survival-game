@@ -174,7 +174,7 @@ func _process(delta: float) -> void:
 		if mine:
 			RenderingServer.global_shader_parameter_set("lantern_at", Vector4.ZERO)  # no lantern: no ore glints
 		return
-	var fuel := ps.fuel if ps else GameAuthority.MAX_FUEL
+	var fuel := ps.fuel if ps and auth.rules.light_fuel else GameAuthority.MAX_FUEL
 	var spot := spot_of(ps)
 	if spot != _spot:
 		place(spot)

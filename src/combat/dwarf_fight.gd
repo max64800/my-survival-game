@@ -182,6 +182,10 @@ func tool_blocks() -> bool:
 	return Items.kind(item()) in SHIELD_TOOLS
 
 
+func can_guard() -> bool:
+	return (weapon_mode() or tool_blocks()) and not is_crossbow() and stagger <= 0.0 and _dodge_t < 0.0
+
+
 func is_blocking() -> bool:
 	return (weapon_mode() or tool_blocks()) and not is_crossbow() and stagger <= 0.0 and _dodge_t < 0.0 and Input.is_action_pressed(block_action()) \
 		and Controls.captured()
@@ -401,7 +405,7 @@ func step(delta: float, playing: bool, move_dir: Vector3) -> float:
 	if not playing:
 		return 1.0
 	var blink: bool = _ps() != null and _ps().vitals.gear.get("shiftstep", 0.0) > 0.0
-	if (Input.is_action_just_pressed("dodge") or dwarf.bot_dodge) and _busy <= 0.0 and not dwarf.is_overloaded() and _ps() and _ps().vitals.use_stamina(Combat.DODGE_STAMINA * _ps().progress.dodge_stamina_mult() + (Combat.BLINK_STAMINA if blink else 0.0)):
+	if (Input.is_action_just_pressed("dodge") or dwarf.bot_dodge) and _busy <= 0.0 and not dwarf.is_overloaded() and _ps() and _ps().vitals.use_stamina(Combat.DODGE_STAMINA * _ps().progress.dodge_stamina_mult() + (Combat.BLINK_STAMINA if blink else 0.0), true):
 		dwarf.bot_dodge = false
 		_blink = blink
 		_committed_dash=false
@@ -476,7 +480,7 @@ func _shield_bash() -> void:
 	var wd: Dictionary = Combat.WEAPONS["shield"]
 	if _busy > 0.0 or ps == null or ps.vitals.stamina < 1.0:
 		return
-	ps.vitals.use_stamina(minf(wd.light_sta * ps.progress.attack_stamina_mult("shield"), ps.vitals.stamina))
+	ps.vitals.use_stamina(minf(wd.light_sta * ps.progress.attack_stamina_mult("shield"), ps.vitals.stamina), true)
 	var speed:=Motion.duration("shield",false,0,wd.light_speed)
 	_swing_length=speed
 	_busy = speed
@@ -529,13 +533,13 @@ func _attack(heavy: bool) -> void:
 	var cost: float = (wd.heavy_sta if heavy else wd.light_sta) * (1.0 - Gems.bonus(ps.inventory.get_slot(ps.hand_slot())).get("stamina", 0.0)) \
 		* ps.progress.attack_stamina_mult(weapon())
 	if heavy:
-		if not ps.vitals.use_stamina(cost):
+		if not ps.vitals.use_stamina(cost, true):
 			message.emit("Too tired for a heavy attack", Color(0.9, 0.9, 0.9))
 			return
 	else:
 		if ps.vitals.stamina < 1.0:
 			return
-		ps.vitals.use_stamina(minf(cost, ps.vitals.stamina))  # a light swing always happens
+		ps.vitals.use_stamina(minf(cost, ps.vitals.stamina), true)  # a light swing always happens
 	# Alternate independently of the damage combo, which may have an odd length.
 	if DwarfRig.iron_trial and clock>=_combo_until:_next_left=false
 	_combo_step = (_combo_step + 1) % Combat.combo_hits(weapon(), tier()) if clock < _combo_until else 0  # (stone: no finisher)
@@ -855,7 +859,7 @@ func _shoot(aimed: bool) -> void:
 	if ps == null or b == "":
 		message.emit("No bolts! Craft some at a Workbench.", Color(1.0, 0.6, 0.4))
 		return
-	ps.vitals.use_stamina(minf(Combat.WEAPONS.crossbow.light_sta, ps.vitals.stamina))
+	ps.vitals.use_stamina(minf(Combat.WEAPONS.crossbow.light_sta, ps.vitals.stamina), true)
 	loaded = false
 	Sfx.play("crossbow_shot", dwarf.global_position + Vector3.UP)
 	dwarf.model.react("shoot")

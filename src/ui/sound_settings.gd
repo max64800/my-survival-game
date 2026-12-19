@@ -17,6 +17,7 @@ static var camera_shake := 1.0  ## 0 = the camera never shakes, 1 = full (F695, 
 static var fov := 72.0  ## how wide the camera sees, in degrees (sprinting and the crossbow still change it from here)
 static var head_bob := true  ## the gentle up-and-down of the camera while walking
 static var brightness := 1.0  ## 0.6 = darker .. 1.6 = brighter (the whole picture)
+static var parry_cue := true
 static var subtitles := true  ## F760: words under the picture for voice lines, on by default
 static var subtitle_size := 1  ## F760: 0 small, 1 medium, 2 large (Subtitles.SIZES)
 static var ui_size := 1.0  ## F763: how big every menu, button and word is (1 .. UI_MAX); 1 keeps text at 12 px or more
@@ -37,6 +38,7 @@ static func load_and_apply(path: String = PATH) -> void:
 		fov = clampf(float(cfg.get_value("comfort", "fov", fov)), 60.0, 100.0)
 		head_bob = bool(cfg.get_value("comfort", "head_bob", head_bob))
 		brightness = clampf(float(cfg.get_value("comfort", "brightness", brightness)), 0.6, 1.6)
+		parry_cue = bool(cfg.get_value("comfort", "parry_cue", true))
 		subtitles = bool(cfg.get_value("comfort", "subtitles", subtitles))
 		subtitle_size = clampi(int(cfg.get_value("comfort", "subtitle_size", subtitle_size)), 0, 2)
 		ui_size = clampf(float(cfg.get_value("comfort", "ui_size", ui_size)), 1.0, UI_MAX)
@@ -145,6 +147,7 @@ static func save(path: String = PATH) -> void:
 	cfg.set_value("comfort", "fov", fov)
 	cfg.set_value("comfort", "head_bob", head_bob)
 	cfg.set_value("comfort", "brightness", brightness)
+	cfg.set_value("comfort", "parry_cue", parry_cue)
 	cfg.set_value("comfort", "subtitles", subtitles)
 	cfg.set_value("comfort", "subtitle_size", subtitle_size)
 	cfg.set_value("comfort", "ui_size", ui_size)

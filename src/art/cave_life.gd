@@ -78,7 +78,7 @@ func build(maker: CaveMaker, spots: Array[Dictionary], world: World = null, back
 	if not background:
 		_make_all(cached_plan(maker, spots))
 		return
-	var key := "%d:%d" % [maker.seed, maker.made_layout]
+	var key := maker.generation_key
 	if prefetched.has(key):  # already planned while the loading screen showed
 		var ready: Array[Dictionary] = prefetched[key]
 		prefetched.erase(key)

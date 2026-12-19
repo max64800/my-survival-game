@@ -205,9 +205,13 @@ const SHIELD_RANGED_SHARE := 0.1
 ## Returns {result: "parry"|"block"|"hit", damage, stamina, stun}.
 ## crushing: only a shield perfect parry counts as a parry.
 ## bonus: shield gem bonuses (block = extra reduction, block_stamina = cheaper blocks).
+static func parry_window(w: String, has_shield: bool) -> float:
+	return float(WEAPONS.shield.parry_ms if has_shield else WEAPONS.get(w, WEAPONS.fists).parry_ms) / 1000.0
+
+
 static func defend(hit: float, pressed_ago: float, holding: bool, w: String, has_shield: bool, tier: int, crushing: bool = false, bonus: Dictionary = {}) -> Dictionary:
-	var parry_ms: float = (WEAPONS.shield.parry_ms if has_shield else WEAPONS.get(w, WEAPONS.fists).parry_ms) * bonus.get("parry_mult", 1.0)
-	var in_window := pressed_ago >= 0.0 and pressed_ago * 1000.0 <= parry_ms
+	var window := parry_window(w, has_shield) * float(bonus.get("parry_mult", 1.0))
+	var in_window := pressed_ago >= 0.0 and pressed_ago <= window
 	if holding and in_window and (has_shield or not crushing):
 		return {result = "parry", damage = 0.0, stamina = PARRY_STAMINA_SHIELD if has_shield else PARRY_STAMINA,
 			stun = STUN_SHIELD_PARRY if has_shield else STUN_WEAPON_PARRY}

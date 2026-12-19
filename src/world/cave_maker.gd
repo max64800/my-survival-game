@@ -183,6 +183,9 @@ const TIN_POI_CLEAR := 7.0  ## and this far from a place's middle (camps, shrine
 const SOLID_FILL := -6.0  ## SDF value used for blocks that are all rock
 
 var seed: int
+var generation_key := ""
+var deposit_threshold_shift := 0.0
+var floor_slope_scale := 1.0
 var made_layout := LAYOUT_DEFAULT  ## the layout this cave was made with (fixed when it's made)
 var _zone1_only := false
 var _zone1_half := 0.0
@@ -270,14 +273,17 @@ const CHIP_AMP := 0.8  ## small chipped facets (m)
 const ROCKY_AMP := 2.8  ## how far sharp rock juts out or cuts in (meters)
 
 
-func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void:
+func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12, probe_variant: int = 0, rules := {}) -> void:
 	seed = p_seed
 	made_layout = layout
+	generation_key = WorldRules.plan_key(seed, made_layout, rules)
+	deposit_threshold_shift = [0.045, 0.0, -0.055][int(rules.get("deposits", 1))]
+	floor_slope_scale = [0.55, 1.0, 1.6][int(rules.get("terrain", 1))]
 	_zone1_only = not has_zone2(made_layout)
 	_zone1_half = BIOMES[0].half
-	variant = _probe_variant
+	variant = probe_variant
 	var remembered := false
-	if _probe_variant == 0 and made_layout >= ALL_DUNGEONS and made_layout < DUNGEON_ONLY:
+	if probe_variant == 0 and made_layout >= ALL_DUNGEONS and made_layout < DUNGEON_ONLY:
 		var mem := _variant_memory(big_caverns, small_rooms)
 		if mem != "" and FileAccess.file_exists(mem):
 			variant = int(FileAccess.get_file_as_string(mem))
@@ -358,10 +364,10 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 		_plan_dungeons()  # last, so nothing above moves
 		_tick("_plan_dungeons")
 	if made_layout >= ALL_DUNGEONS and made_layout < DUNGEON_ONLY:
-		if _probe_variant > 0:
+		if probe_variant > 0:
 			return  # (a variant being tried: _try_variants looks at its dungeons, then carries on with the best)
 		if dungeons.size() < DungeonMap.MAPS.size() and not remembered:
-			_try_variants(p_seed, big_caverns, small_rooms)
+			_try_variants(p_seed, big_caverns, small_rooms, rules)
 		var mem := _variant_memory(big_caverns, small_rooms)
 		if mem != "" and not remembered:
 			DirAccess.make_dir_recursive_absolute(SPOT_CACHE)
@@ -403,15 +409,12 @@ func _init(p_seed: int = 1, big_caverns: int = 3, small_rooms: int = 12) -> void
 ## on that variant's plan and carries on. Every computer takes the same steps, so friends get the same caves.
 const MAX_VARIANTS := 12
 var variant := 0  ## 0 = the world number's own caves; 1+ = laid out anew because a dungeon didn't fit
-static var _probe_variant := 0
 
 
-func _try_variants(p_seed: int, big_caverns: int, small_rooms: int) -> void:
+func _try_variants(p_seed: int, big_caverns: int, small_rooms: int, rules: Dictionary) -> void:
 	var best: CaveMaker = null
 	for v in range(1, MAX_VARIANTS + 1):
-		_probe_variant = v
-		var p := CaveMaker.new(p_seed, big_caverns, small_rooms)
-		_probe_variant = 0
+		var p := CaveMaker.new(p_seed, big_caverns, small_rooms, v, rules)
 		if best == null or _fit_score(p) > _fit_score(best):
 			best = p
 		if p.dungeons.size() == DungeonMap.MAPS.size() and p.ruin_taken.size() >= ruin_taken.size():
@@ -835,7 +838,7 @@ func _spot_cache_key() -> String:
 	var h := HashingContext.new()
 	h.start(HashingContext.HASH_MD5)
 	h.update(code.to_utf8_buffer())
-	h.update(("%d|%d|%d|%d" % [seed, made_layout, rooms.size(), segments.size()]).to_utf8_buffer())
+	h.update(("%s|%d|%d" % [generation_key, rooms.size(), segments.size()]).to_utf8_buffer())
 	if variant > 0:
 		h.update(("|v%d" % variant).to_utf8_buffer())  # (F1177: a variant never reads another one's spots)
 	return h.finish().hex_encode()
@@ -873,7 +876,7 @@ func _variant_memory(big_caverns: int, small_rooms: int) -> String:
 	var code := _code_print()
 	if code == "":
 		return ""
-	return "%s/variant_%s.txt" % [SPOT_CACHE, ("%s|%d|%d|%d|%d" % [code, seed, made_layout, big_caverns, small_rooms]).md5_text()]
+	return "%s/variant_%s.txt" % [SPOT_CACHE, ("%s|%s|%d|%d" % [code, generation_key, big_caverns, small_rooms]).md5_text()]
 
 
 static func _list_files(dir: String, ext: String, out: Array[String]) -> void:
@@ -3335,6 +3338,10 @@ func _sdf_with_v2(p: Vector3, room_ids: PackedInt32Array, seg_ids: PackedInt32Ar
 		var wear := 1.0
 		if made_layout >= 24 and _style != BLOCKS:
 			wear = lerpf(1.0, FLOOR_KEEP, _floor_wear(p, room_ids, seg_ids))
+		if floor_slope_scale != 1.0 and wear < 1.0 and scale > 0.8 and not _near_start(p) and not is_reserved(p, 2.0):
+			# Change natural walking floors. Paths, stairs and built sites keep their planned shape.
+			wear = clampf(wear + (floor_slope_scale - 1.0) * (1.0 - wear), 0.0, 1.0)
+			s += (floor_slope_scale - 1.0) * (1.0 - wear) * _wall_noise.get_noise_3dv(p) * 2.0
 		s += _wall_bumps(p, wear) * scale
 		if _style != BLOCKS and not _near_start(p):
 			s += _rock_detail(p) * minf(_floor_guard(p, room_ids), wear) * scale
@@ -4595,14 +4602,14 @@ static func _smin(a: float, b: float, k: float) -> float:
 
 ## Clay: soft orange patches in the lower parts of the cave (doc: "stream banks").
 func _is_clay(p: Vector3) -> bool:
-	return _dirt_noise.get_noise_3d(p.x * 0.6 + 500.0, p.y * 0.6, p.z * 0.6) < -0.32 and p.y < -8.0
+	return _dirt_noise.get_noise_3d(p.x * 0.6 + 500.0, p.y * 0.6, p.z * 0.6) < -0.32 - deposit_threshold_shift and p.y < -8.0
 
 
 ## Patches of the biome's soft rock: clay low in Mossy, amberrock bands anywhere in the Jungle.
 func _is_patch(p: Vector3, patch: int) -> bool:
 	if patch == Mat.CLAY:
 		return _is_clay(p)
-	return _dirt_noise.get_noise_3d(p.x * 0.6 + 500.0, p.y * 1.4, p.z * 0.6) < -0.3
+	return _dirt_noise.get_noise_3d(p.x * 0.6 + 500.0, p.y * 1.4, p.z * 0.6) < -0.3 - deposit_threshold_shift
 
 
 ## The Copper Deeps: of Mossy's rooms (0..count-1), the ones that are both far from where you start and
@@ -4645,14 +4652,14 @@ func _is_ore(p: Vector3i) -> bool:
 	if p.x < SLAB_X + SLAB_W * 0.5:
 		# Mossy Hollows: rich veins in the Copper Deeps (F115) ...
 		if in_deeps(Vector3(p)):
-			return n > DEEPS_THRESHOLD
+			return n > DEEPS_THRESHOLD + deposit_threshold_shift
 		# ... and (F1141, owner Dec 4: "I have absolutely no idea how copper looks") small patches in ordinary walls
 		# all over the zone, a little more often than tin, kept out of built places like tin (placement rule).
-		if n <= COPPER_THRESHOLD:
+		if n <= COPPER_THRESHOLD + deposit_threshold_shift:
 			return false
 		return not tin_kept_clear(cell * ORE_CELL + Vector3.ONE * (ORE_CELL * 0.5))
 	var depth_bonus := clampf((-p.y) / 64.0, 0.0, 1.0) * 0.08
-	return n + depth_bonus > ORE_THRESHOLD
+	return n + depth_bonus > ORE_THRESHOLD + deposit_threshold_shift
 
 
 ## Tin (F697): only in Mossy Hollows (Zone 1), decided on the same 2 m grid as copper, never where copper is, and
@@ -4662,7 +4669,7 @@ func _is_tin(p: Vector3i) -> bool:
 		return false
 	var cell := Vector3(floori(p.x / float(ORE_CELL)), floori(p.y / float(ORE_CELL)), floori(p.z / float(ORE_CELL)))
 	var mid := cell * ORE_CELL + Vector3.ONE * (ORE_CELL * 0.5)
-	if _tin_noise.get_noise_3dv(mid) <= TIN_THRESHOLD:
+	if _tin_noise.get_noise_3dv(mid) <= TIN_THRESHOLD + deposit_threshold_shift * 0.45:
 		return false
 	return not tin_kept_clear(mid)
 

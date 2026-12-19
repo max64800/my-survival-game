@@ -59,10 +59,10 @@ func tower_socket(pos: Vector3, yaw: float) -> bool:
 	return false
 
 
-func setup(seed: int) -> void:
-	var key := "%d:%d" % [seed, CaveMaker.layout]  # the same seed makes different caves in each layout (F211)
+func setup(seed: int, rules := {}) -> void:
+	var key := WorldRules.plan_key(seed, CaveMaker.layout, rules)
 	if not _planned.has(key):
-		_planned[key] = CaveMaker.new(seed)
+		_planned[key] = CaveMaker.new(seed, 3, 12, 0, rules)
 	maker = _planned[key]
 	terrain = VoxelTerrain.new()
 	terrain.name = "Terrain"

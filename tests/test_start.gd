@@ -128,7 +128,9 @@ func test_waking_with_nothing_and_the_lantern_rules() -> void:
 	ps.fuel = 100.0
 	check(not auth.request_refill(auth.local_peer_id()), "nothing to burn yet")
 	ps.inventory.add("rootwood", 1)
-	check(auth.request_refill(auth.local_peer_id()), "rootwood works as lantern fuel")
+	check(not auth.request_refill(auth.local_peer_id()), "the lantern requires a glow crystal")
+	ps.inventory.add("crystal_blue", 1)
+	check(auth.request_refill(auth.local_peer_id()), "a crystal refills the lantern")
 	check(ps.fuel > 100.0, "fuel went up")
 	auth.spawn_start_items()
 	await frames(2)

@@ -233,8 +233,11 @@ func _spawn_and_despawn() -> void:
 func _group_step(key: int, room: Dictionary, near: float, respawn: float, spawn: Callable, reach := SPAWN_NEAR) -> void:
 	var st: Dictionary = _rooms.get(key, {alive = [], cleared_at = -respawn})
 	_rooms[key] = st
+	var had: bool = not st.alive.is_empty()
 	st.alive = st.alive.filter(func(u): return _pending.has(u) or (monsters.has(u) and (monsters[u] as Monster).is_alive()))  # (only the living count: Mossgate's loot door, Nov 20; still on their way count too: F1102)
-	if st.alive.is_empty() and near < reach and _clock - st.cleared_at >= respawn:
+	if had and st.alive.is_empty():
+		st.cleared_at = _clock
+	if st.alive.is_empty() and near < reach and (st.cleared_at == -INF or _clock - st.cleared_at >= respawn):
 		if auth.world.is_ready_at(room.center, 4.0):
 			st.alive = spawn.call(room)
 			st.cleared_at = _clock
@@ -1578,6 +1581,36 @@ func _has_mask(ps: GameAuthority.PlayerState) -> bool:
 	return false
 
 
+func parry_cue_ready(me: GameAuthority.PlayerState) -> bool:
+	if _incoming.is_empty() or not (me.node is Dwarf) or me.vitals.is_dead():
+		return false
+	var dwarf := me.node as Dwarf
+	if dwarf.fight == null or not dwarf.fight.can_guard() or dwarf.fight.is_stunned():
+		return false
+	var defense := dwarf.defense_state()
+	if defense.holding or dwarf.is_invulnerable():
+		return false
+	var shield: bool = defense.shield
+	var window := Combat.parry_window(defense.weapon, shield) * me.progress.parry_mult(defense.weapon, shield)
+	if shield:
+		window *= 1.0 + float(Gems.bonus(Gems.shield_slot(me.inventory)).get("parry_window", 0.0))
+	for hit in _incoming:
+		var until := float(hit.at) - _clock
+		if until <= 0.0 or until > window or hit.get("wave", false) or hit.get("charge", false) or hit.get("ranged", false):
+			continue
+		var m: Monster = monsters.get(hit.uid)
+		if m == null or not m.is_alive() or m.stun.is_stunned():
+			continue
+		if hit.has("sweep_from") or hit.has("chain_from") or not _in_reach(m, dwarf, float(hit.reach)):
+			continue
+		var arc := float(hit.get("arc", 0.0))
+		if arc > 0.0 and not in_front(m, dwarf.global_position, arc):
+			continue
+		if (shield or not hit.crushing) and attack_named(m, String(hit.name)).get("parry", "") != "none":
+			return true
+	return false
+
+
 func _judge_incoming() -> void:
 	if _incoming.is_empty():
 		return
@@ -1616,6 +1649,7 @@ func _judge_incoming() -> void:
 			continue
 		var m: Monster = monsters.get(hit.uid)
 		var dwarf := me.node
+		var attack_damage := float(hit.damage) * auth.enemy_scale()
 		var result := {result = "miss", damage = 0.0, stun = 0.0}
 		var near := touched if (hit.has("sweep_from") or hit.has("chain_from")) else (m != null and _in_reach(m, dwarf, hit.reach))
 		if near and m and attack_named(m, String(hit.name)).get("duck", false) and dwarf.has_method("crouched") and dwarf.crouched():
@@ -1639,13 +1673,13 @@ func _judge_incoming() -> void:
 				else:
 					sb = sb.duplicate()
 				sb["parry_mult"] = me.progress.parry_mult(def.weapon, def.shield) * (1.0 + sb.get("parry_window", 0.0))  # Sword ★50, Shield ★100, Edge Quartz
-				result = Combat.defend(hit.damage, def.pressed_ago, def.holding, def.weapon, def.shield, def.tier, hit.crushing, sb)
+				result = Combat.defend(attack_damage, def.pressed_ago, def.holding, def.weapon, def.shield, def.tier, hit.crushing, sb)
 				if result.result == "parry" and m and String(attack_named(m, String(hit.name)).get("parry", "")) == "none":
 					# F1190 (owner, Dec 8: "I can still parry the beetle's red charge"): nothing parries it, not even a
 					# shield; holding guard only blocks it (roll out of the way instead).
-					result = Combat.defend(hit.damage, -1.0, true, def.weapon, def.shield, def.tier, true, sb)
+					result = Combat.defend(attack_damage, -1.0, true, def.weapon, def.shield, def.tier, true, sb)
 				if hit.get("wave", false):
-					result = {result = "hit", damage = hit.damage, stun = 0.0, stamina = 0.0}  # a bell's ring goes through any shield (F980)
+					result = {result = "hit", damage = attack_damage, stun = 0.0, stamina = 0.0}  # a bell's ring goes through any shield (F980)
 				if result.result == "hit" and dwarf.get("running") and me.progress.has_star("running", 75) and randf() < 0.2:
 					result = {result = "dodge", damage = 0.0, stun = 0.0, stamina = 0.0}  # Running ★75: they miss you on the run
 				var swinging: bool = dwarf.get("fight") != null and dwarf.fight._busy > 0.0
@@ -1654,7 +1688,7 @@ func _judge_incoming() -> void:
 				if result.result == "block" and def.shield and hit.get("shield_stops", false):
 					result.damage = 0.0  # spit: a shield stops it completely (owner, Nov 17)
 				elif result.result == "block" and def.shield and hit.get("ranged", false) and not hit.get("wave", false) and not hit.get("king", false):
-					result.damage = minf(result.damage, float(hit.damage) * Combat.SHIELD_RANGED_SHARE)  # F1105: thrown things barely hurt through a shield
+					result.damage = minf(result.damage, attack_damage * Combat.SHIELD_RANGED_SHARE)  # F1105: thrown things barely hurt through a shield
 				if result.result == "block":
 					ask_blocked(hit.uid)  # the host wears the shield (and a Blight gem poisons the attacker)
 				result.damage *= 1.0 - me.vitals.buff_total("guard_" + Monsters.food_guard(m.kind))  # meat of its kind (food plan)
@@ -1669,7 +1703,7 @@ func _judge_incoming() -> void:
 						else:
 							dwarf.shove(away.normalized() * hit.get("knock", 1.5))  # push away from attacker; charges use charge_shove below
 				if dwarf.get("fight") != null and result.result in ["hit", "block"]:  # your stun meter (owner, chat 15)
-					dwarf.fight.take_stun(result.damage * DwarfFight.STUN_PER_HIT if result.result == "hit" else float(hit.damage) * DwarfFight.STUN_PER_BLOCK)
+					dwarf.fight.take_stun(result.damage * DwarfFight.STUN_PER_HIT if result.result == "hit" else attack_damage * DwarfFight.STUN_PER_BLOCK)
 				if result.result == "hit" and result.damage > 0.0:
 					ask_hit_back(hit.uid, result.damage)  # Edge Quartz / Storm Topaz armor (the host checks)
 				# Poison/fire/frost buildup: all of it on a hit, none on a parry. Through a block: fire all of it,
@@ -1682,7 +1716,7 @@ func _judge_incoming() -> void:
 					if started != "":
 						result.ailment = started
 				if result.stamina > 0.0:
-					me.vitals.spend_stamina(result.stamina)  # (F1103: running dry leaves you Exhausted)
+					me.vitals.spend_stamina(result.stamina * me.vitals.action_stamina_scale)  # (F1103: running dry leaves you Exhausted)
 					if me.vitals.stamina <= 0.0 and result.result != "parry" and dwarf.has_method("guard_break"):
 						dwarf.guard_break()
 				if result.result == "hit" and hit.get("fling", false) and result.damage > 0.0:
@@ -2542,7 +2576,7 @@ func splash_burn_once(spots: Array, dmg: float, buildup: Dictionary) -> Array:
 		var p := node.global_position
 		for s: Vector3 in spots:
 			if Vector2(p.x - s.x, p.z - s.z).length() <= SPLASH_R and absf(p.y - s.y) < 0.7:  # (a jump over one is safe)
-				auth.hurt(pid, dmg, buildup)
+				auth.hurt(pid, dmg * auth.enemy_scale(), buildup)
 				burnt.append(pid)
 				break
 	if not burnt.is_empty():
@@ -2786,7 +2820,7 @@ func pour_burn_once(d: Dictionary, room: String, dmg: float, buildup: Dictionary
 	for pid in auth.players:
 		var node: Node3D = auth.players[pid].node
 		if node != null and is_instance_valid(node) and node.is_inside_tree() and pour_catches(d, room, node.global_position):
-			auth.hurt(pid, dmg, buildup)
+			auth.hurt(pid, dmg * auth.enemy_scale(), buildup)
 			burnt.append(pid)
 	if not burnt.is_empty():
 		print("MONSTERS: the molten pour burns %s" % [burnt])
@@ -3170,6 +3204,8 @@ func request_hit_back(uid: int, damage: float, peer: int) -> void:
 	if m == null or not m.is_alive() or ps == null:
 		return
 	var ab := Gems.armor_bonus(ps.inventory)
+	if damage > 0.0:
+		auth.wear_armor(ps)
 	var back := roundi(clampf(damage, 0.0, 100.0) * ab.get("thorns", 0.0))
 	var stun := float(m.data.get("stun", 50)) if randf() < ab.get("stun_back", 0.0) else 0.0  # a full stun meter
 	if back > 0 or stun > 0.0:
@@ -4092,6 +4128,6 @@ func king_ring_burn_once(at: Vector3) -> Array:
 			continue
 		var p := node.global_position
 		if Vector2(p.x - at.x, p.z - at.z).length() <= IronKingBrain.RING_RADIUS and absf(p.y - at.y) < 1.0:
-			auth.hurt(pid, IronKingBrain.RING_DPS * KING_BURN_EVERY, {})
+			auth.hurt(pid, IronKingBrain.RING_DPS * KING_BURN_EVERY * auth.enemy_scale(), {})
 			burnt.append(pid)
 	return burnt

@@ -27,11 +27,11 @@ static func mine() -> String:
 	return valid(String(cfg.get_value("dwarf", "face", "happy")))
 
 
-static func remember(f: String) -> void:
+static func remember(f: String) -> Error:
 	var cfg := ConfigFile.new()
 	cfg.load(_path())  # keep the other settings in the same file
 	cfg.set_value("dwarf", "face", valid(f))
-	cfg.save(_path())
+	return cfg.save(_path())
 
 
 ## The little head picture on the picker (made by tools/make_face_portraits: a game run that photographs each head).

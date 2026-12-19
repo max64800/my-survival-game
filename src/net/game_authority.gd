@@ -31,7 +31,7 @@ const STATION_SCRIPT := preload("res://src/world/station.gd")
 const STATION_REACH := 4.0
 const PROGRESS_SYNC_TIME := 0.5
 ## Fuel the R key uses, best first.
-const FUEL_ORDER := ["crystal_white", "crystal_amber", "crystal_violet", "crystal_blue", "crystal_green", "crystal_red", "rootwood", "mushroom_wood"]
+const FUEL_ORDER := ["crystal_white", "crystal_amber", "crystal_violet", "crystal_blue", "crystal_green", "crystal_red"]
 
 static var instance: GameAuthority
 
@@ -90,6 +90,12 @@ var loot_props: LootProps  ## lootable decor in dungeons and ruins (E: take its 
 var poi_field: PoiField
 ## What the whole world remembers (shared by every player): shrines emptied (and more keys added later:
 ## columns, learned, blueprints...). Old saves may still carry clues/bosses_dead/lairs_found: unused now.
+signal rules_changed
+var rules := WorldRules.DEFAULTS.duplicate()
+const TORCH_FUEL := 600.0
+var _torch_lights := {}
+var _torch_fuel := {}
+
 var world_state := {shrines = []}
 var _refill_timer := 0.0  ## counts down to the next dungeon-chest refill check
 var _next_station_id := 1
@@ -203,6 +209,8 @@ class PlayerState:
 		var armor := 0.0
 		for part in ["head", "chest", "legs", "feet"]:
 			var worn := inventory.get_slot(Inventory.equip_index(part))
+			if Durability.broken(worn):
+				continue
 			armor += int(Items.info(inventory.equipped(part)).get("armor", 0)) * (1.0 + Upgrades.bonus(worn))
 		return minf(0.6, armor * 0.02) + progress.armor_bonus()  # Stone Skin goes past the cap
 
@@ -296,10 +304,41 @@ func _rpc_my_vitals(d: Dictionary) -> void:
 		ps.vitals.load_data(d)
 
 
+func set_world_rules(requested: Dictionary) -> bool:
+	if not is_host():
+		return false
+	var next := WorldRules.read(rules.merged(requested, true))
+	for option in WorldRules.GENERATION:
+		next[option[0]] = rules[option[0]]
+	_ev_world_rules.rpc(next)
+	return true
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_world_rules(data: Dictionary) -> void:
+	var old_scale := enemy_scale()
+	rules = WorldRules.read(data)
+	if monsters and old_scale != enemy_scale():
+		for monster: Monster in monsters.monsters.values():
+			monster.hp *= enemy_scale() / old_scale
+			monster._update_label()
+	for key in _torch_fuel:
+		_ev_torch_fuel(key, _torch_fuel[key])
+	rules_changed.emit()
+
+
+func enemy_scale() -> float:
+	return WorldRules.ENEMY_SCALE[rules.difficulty]
+
+
+func spawn_gathered(item: String, count: int, at: Vector3) -> void:
+	spawn_drop(item, count * int(rules.gathering), at)
+
+
 func _process(delta: float) -> void:
 	for id in players:
 		var ps: PlayerState = players[id]
-		if ps.fuel > 0.0 and Lantern.has_lantern(ps) and not ps.lantern_stowed:  # no lantern yet / put away = nothing burning
+		if rules.light_fuel and ps.fuel > 0.0 and Lantern.has_lantern(ps) and not ps.lantern_stowed:  # no lantern yet / put away = nothing burning
 			ps.fuel = maxf(0.0, ps.fuel - delta)
 	var me := get_player(local_peer_id())
 	if me:
@@ -314,6 +353,8 @@ func _process(delta: float) -> void:
 		_track_safe_spots(delta)
 		_tick_homing()
 		_tick_regrow(delta)
+		if rules.light_fuel:
+			_tick_torches(delta)
 		world_state.played = float(world_state.get("played", 0.0)) + delta  # this world's play time (dungeon refills)
 		_refill_timer -= delta
 		if _refill_timer <= 0.0:
@@ -434,7 +475,7 @@ func request_hit_boulder(peer_id: int, id: int) -> void:
 	var out := (_chest(ps) - at).normalized()
 	var hits: int = boulder_hits.get(id, 0) + 1
 	var last := n * (LAST_HIT_BONUS if hits >= Boulders.HITS else 1)  # (F945: the hit that breaks it gives double)
-	spawn_drop("stone", last, at + out * 0.6 * float(r.scale) + Vector3.UP * 0.3)
+	spawn_gathered("stone", last, at + out * 0.6 * float(r.scale) + Vector3.UP * 0.3)
 	give_xp(peer_id, 1, "mining")
 	boulder_hits[id] = hits
 	if hits >= Boulders.HITS:
@@ -480,7 +521,7 @@ func request_hit_column(peer_id: int, cid: int) -> String:
 		_tell_feedback(peer_id, {state = "no_tool", point = at})
 		return "no_tool"
 	var out := (_chest(ps) - at).normalized()
-	spawn_drop("stone", 2 if pick else 1, at + out * (float(c.width) * 0.6 + 0.3) + Vector3.UP * 0.3)
+	spawn_gathered("stone", 2 if pick else 1, at + out * (float(c.width) * 0.6 + 0.3) + Vector3.UP * 0.3)
 	give_xp(peer_id, 1, "mining")
 	var hits: int = column_hits.get(cid, 0) + 1
 	column_hits[cid] = hits
@@ -488,7 +529,7 @@ func request_hit_column(peer_id: int, cid: int) -> String:
 		_tell_feedback(peer_id, {state = "hit", hits = hits, needed = c.hits, material = Mat.STONE, point = at, normal = out})
 		return "hit"
 	column_hits.erase(cid)
-	spawn_drop("stone", 3, at + out * 0.8)
+	spawn_gathered("stone", 3, at + out * 0.8)
 	var gone: Array = world_state.get("columns", []).duplicate()
 	gone.append(cid)
 	world_state.columns = gone
@@ -512,7 +553,7 @@ func smash_boulder(id: int, from: Vector3) -> bool:
 	boulder_hits.erase(id)
 	boulder_back[id] = Boulders.RESPAWN
 	# Everything mining it to the end would give (owner, Nov 20): 2 stone for each hit it still had left (the last one double, F945).
-	spawn_drop("stone", (left + LAST_HIT_BONUS - 1) * 2, at + out * 0.6 * float(r.scale) + Vector3.UP * 0.3)
+	spawn_gathered("stone", (left + LAST_HIT_BONUS - 1) * 2, at + out * 0.6 * float(r.scale) + Vector3.UP * 0.3)
 	_ev_boulder.rpc(id, true)
 	return true
 
@@ -530,7 +571,7 @@ func smash_column(cid: int, from: Vector3) -> bool:
 	# Everything mining it to the end would give (owner, Nov 20): 2 stone for each hit left, plus the last pile.
 	var left: int = int(c.hits) - int(column_hits.get(cid, 0))
 	column_hits.erase(cid)
-	spawn_drop("stone", left * 2 + 3, at + out * (float(c.width) * 0.6 + 0.3))
+	spawn_gathered("stone", left * 2 + 3, at + out * (float(c.width) * 0.6 + 0.3))
 	var gone: Array = world_state.get("columns", []).duplicate()
 	gone.append(cid)
 	world_state.columns = gone
@@ -617,7 +658,7 @@ func request_chop_pillar(peer_id: int, id: int) -> void:
 	if used + n >= most and ps.progress.has_star("woodcutting", 50):
 		wood += 1  # Woodcutting ★50: +1 wood per Root Tree
 	var drop_at := axis + out * float(p.width) * 0.18 + Vector3.UP * 0.4
-	spawn_drop("rootwood", wood, drop_at)
+	spawn_gathered("rootwood", wood, drop_at)
 	# Its moss and its heart (owner, Nov 19, after the bosses went): Tree Moss peels off the bark, and now and then a
 	# piece of Heartwood (the Copper Pickaxe needs one). A tree always gives one Heartwood when it cracks.
 	if randf() < TREE_MOSS_CHANCE:
@@ -668,7 +709,7 @@ func request_chop_grove(peer_id: int, id: int) -> void:
 	var out := Vector3(chest.x - axis.x, 0.0, chest.z - axis.z).normalized()
 	var wood := n * (2 if ps.progress.has_star("woodcutting", 100) and randf() < 0.15 else 1)  # ★100: double wood
 	wood += onyx_wood(ps)
-	spawn_drop("rootwood", wood, axis + out * 0.4 + Vector3.UP * 0.4)
+	spawn_gathered("rootwood", wood, axis + out * 0.4 + Vector3.UP * 0.4)
 	give_xp(peer_id, 3 * n, "woodcutting")
 	_ev_grove_used.rpc(id, used + n)
 	if used + n >= int(t.wood):
@@ -800,14 +841,14 @@ func request_break_hanging(peer_id: int, kind: String, id: String) -> void:
 			removed_strands.append(s)
 			strand_regrow[s] = REGROW_TIME
 		_ev_break_hanging.rpc("strand", ",".join(Array(bunch).map(func(x): return str(x))))
-		spawn_drop(CaveLife.FIBER_DROP, CaveLife.FIBER_PER_VINE, _chest(ps) + Vector3.UP * 0.3)
+		spawn_gathered(CaveLife.FIBER_DROP, CaveLife.FIBER_PER_VINE, _chest(ps) + Vector3.UP * 0.3)
 	elif kind == "hroot" and clutter:
 		var top := clutter.hroot_top(id)
 		if top == Vector3.INF or Vector2(top.x - _chest(ps).x, top.z - _chest(ps).z).length() > REACH + 2.0:
 			return
 		removed_hroots.append(id)
 		_ev_break_hanging.rpc("hroot", id)
-		spawn_drop("rootwood", 2 + onyx_wood(ps), _chest(ps) + Vector3.UP * 0.3)
+		spawn_gathered("rootwood", 2 + onyx_wood(ps), _chest(ps) + Vector3.UP * 0.3)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1288,6 +1329,7 @@ func _ev_remove_station(station_id: int) -> void:
 	if st:
 		Sfx.play("build", st.global_position)
 		stations.erase(station_id)
+		unregister_torch("s%d" % station_id)
 		st.queue_free()
 	if is_host():
 		bed_gone("s%d" % station_id)
@@ -1437,11 +1479,11 @@ func ask_pickup(drop_id: int) -> void:
 		_rpc_pickup.rpc_id(1, drop_id)
 
 
-func ask_refill() -> void:
+func ask_refill(torch_key := "") -> void:
 	if is_host():
-		request_refill(local_peer_id())
+		request_refill(local_peer_id(), torch_key)
 	else:
-		_rpc_refill.rpc_id(1)
+		_rpc_refill.rpc_id(1, torch_key)
 
 
 ## Gear upgrades (building polish spec §4): improve the item in `slot` at a station.
@@ -1576,9 +1618,14 @@ static func thrifty_skips(ps: PlayerState) -> bool:
 
 ## Host: one use of the item in slot `i` (a dig, a chop, a hit, a block). Tells the player at 10% left and when it
 ## breaks. The bag is sent to the player only every 10 uses (and at those moments), not on every swing.
+func wear_armor(ps: PlayerState) -> void:
+	for part in ["head", "chest", "legs", "feet"]:
+		wear_slot(ps, Inventory.equip_index(part))
+
+
 func wear_slot(ps: PlayerState, i: int) -> void:
 	var s := ps.inventory.get_slot(i)
-	if Durability.wears(s.get("id", "")) and thrifty_skips(ps):
+	if not Durability.wears(s.get("id", "")) or Durability.broken(s) or thrifty_skips(ps):
 		return
 	var what := Durability.wear(s)
 	var peer := _peer_of(ps)
@@ -1744,9 +1791,9 @@ func _rpc_pickup(drop_id: int) -> void:
 
 
 @rpc("any_peer", "reliable")
-func _rpc_refill() -> void:
+func _rpc_refill(torch_key: String) -> void:
 	if is_host():
-		request_refill(multiplayer.get_remote_sender_id())
+		request_refill(multiplayer.get_remote_sender_id(), torch_key)
 
 
 @rpc("any_peer", "reliable")
@@ -2054,7 +2101,7 @@ func _break_plant_at(ps: PlayerState, point: Vector3) -> Dictionary:
 			removed_plants.append(plant)
 			_ev_break_plant.rpc(plant)
 			# small roots give wood and grow back (owner, Nov 17: "I'm missing a ton of wood"); grass and ferns: fiber
-			spawn_drop("rootwood" if is_root else CaveLife.FIBER_DROP, 1 + onyx_wood(ps) if is_root else CaveLife.FIBER_PER_PLANT, at + Vector3.UP * 0.3)
+			spawn_gathered("rootwood" if is_root else CaveLife.FIBER_DROP, 1 + onyx_wood(ps) if is_root else CaveLife.FIBER_PER_PLANT, at + Vector3.UP * 0.3)
 			if is_root:
 				plant_regrow[plant] = REGROW_TIME * _root_regrow_mult(ps)
 			return {state = "done", hits = 1, needed = 1, point = at, kind = "rootwood" if is_root else "fiber"}
@@ -2347,7 +2394,7 @@ func request_harvest(peer_id: int, glow_id: int) -> Dictionary:
 		count *= 2  # Woodcutting ★100: double wood
 	if k.tool == "axe":
 		count += onyx_wood(ps)
-	spawn_drop(k.item, count, spot.pos + spot.normal * 0.6)
+	spawn_gathered(k.item, count, spot.pos + spot.normal * 0.6)
 	if k.has("extra"):
 		spawn_drop(k.extra, 1, spot.pos + spot.normal * 0.6 + Vector3.UP * 0.3)
 	if k.has("rare") and randf() < k.rare[1]:  # (a Bloomheart Core in a giant mushroom, owner Nov 19)
@@ -2579,6 +2626,7 @@ func request_farm(peer_id: int, station_id: int, seed_item: String = "") -> Stri
 		return ""
 	if st.crop_ripe():
 		var give: int = Station.CROPS[st.crop].give
+		give *= int(rules.gathering)
 		var left := ps.inventory.add(st.crop, give)
 		if left > 0:
 			spawn_drop(st.crop, left, st.global_position + Vector3.UP * 0.8)
@@ -3200,15 +3248,20 @@ func request_pickup(peer_id: int, drop_id: int) -> bool:
 	return true
 
 
-## Put one fuel item (a glow crystal, rootwood...) into the lantern.
+## Put one glow crystal into the lantern or the torch a player is aiming at.
 ## Always says why when it can't (feedback F12: it used to fail silently).
-func request_refill(peer_id: int) -> bool:
+func request_refill(peer_id: int, torch_key := "") -> bool:
 	var ps := get_player(peer_id)
 	if ps == null:
 		return false
 	var say := func(t: String) -> void:
 		if peer_id == local_peer_id():
 			hud_message.emit(t)
+	if not rules.light_fuel:
+		tell(peer_id, "Lights have unlimited fuel in this world.")
+		return false
+	if torch_key != "":
+		return _refill_torch(ps, peer_id, torch_key)
 	if not Lantern.has_lantern(ps):
 		say.call("You don't have a lantern yet. Make one in the bag (Tab).")
 		return false
@@ -3227,8 +3280,61 @@ func request_refill(peer_id: int) -> bool:
 			else:
 				lantern_refilled.emit(id, Items.fuel_seconds(id), ps.fuel)  # (F954: which crystal it used, on the left)
 			return true
-	say.call("Nothing to burn! Glow crystals (hit them with a pickaxe) or rootwood work.")
+	say.call("You need a glow crystal to refill your lantern.")
 	return false
+
+
+func register_torch(key: String, light: OmniLight3D) -> void:
+	_torch_lights[key] = light
+	_torch_fuel[key] = TORCH_FUEL
+
+
+func unregister_torch(key: String) -> void:
+	_torch_lights.erase(key)
+	_torch_fuel.erase(key)
+
+
+func _tick_torches(delta: float) -> void:
+	for key in _torch_fuel:
+		if _torch_fuel[key] > 0.0:
+			_torch_fuel[key] = maxf(0.0, float(_torch_fuel[key]) - delta)
+			if _torch_fuel[key] == 0.0:
+				_ev_torch_fuel.rpc(key, 0.0)
+
+
+func _refill_torch(ps: PlayerState, peer: int, key: String) -> bool:
+	var light: OmniLight3D = _torch_lights.get(key)
+	if not is_instance_valid(light):
+		return false
+	var eye := _chest(ps)
+	var target := light.global_position
+	if eye.distance_to(target) > REACH + 0.5:
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(eye, target, World.TERRAIN_LAYER | PieceNode.PIECE_LAYER | Station.STATION_LAYER)
+	var hit := light.get_world_3d().direct_space_state.intersect_ray(ray)
+	if not hit.is_empty() and hit.collider != light.get_parent():
+		return false
+	if _torch_fuel[key] >= TORCH_FUEL - 20.0:
+		tell(peer, "This torch is already full.")
+		return false
+	for item in FUEL_ORDER:
+		if not ps.inventory.remove(item, 1):
+			continue
+		var fuel := minf(TORCH_FUEL, float(_torch_fuel[key]) + Items.fuel_seconds(item))
+		_ev_torch_fuel.rpc(key, fuel)
+		tell(peer, "Refilled the torch with %s." % Items.display_name(item))
+		return true
+	tell(peer, "You need a glow crystal to refill this torch.")
+	return false
+
+
+@rpc("authority", "call_local", "reliable")
+func _ev_torch_fuel(key: String, fuel: float) -> void:
+	var light: OmniLight3D = _torch_lights.get(key)
+	if not is_instance_valid(light):
+		return
+	_torch_fuel[key] = fuel
+	light.visible = fuel > 0.0 or not rules.light_fuel
 
 
 ## The loose rocks and the little crystal lying in the starting room (host, new games only).
@@ -3282,7 +3388,7 @@ func _host_remove_glow(spot: Dictionary, mined := true) -> void:
 		return
 	_start_regrow(spot)
 	var k: Dictionary = GlowPlacer.KINDS[spot.kind]
-	spawn_drop(k.item, k.count[0], spot.pos + spot.normal * 0.5)
+	spawn_gathered(k.item, k.count[0], spot.pos + spot.normal * 0.5)
 
 
 ## Where a finished slow job (leather, ingots, a stew) waits: lying on top of the station that made it.
@@ -3597,6 +3703,8 @@ func _ev_place_station(station_id: int, kind: String, pos: Vector3, yaw: float) 
 	st.global_position = pos
 	st.rotation.y = yaw
 	stations[station_id] = st
+	if st.torch_light:
+		register_torch("s%d" % station_id, st.torch_light)
 	_next_station_id = maxi(_next_station_id, station_id + 1)
 
 
@@ -3835,7 +3943,7 @@ func snapshot() -> Dictionary:
 		for id in glow._spots:
 			if glow._spots[id].get("chops", 1) != GlowPlacer.KINDS[glow._spots[id].kind].get("chops", 1):
 				chops[id] = glow._spots[id].chops
-	return {boulder_hits = boulder_hits.duplicate(), boulder_back = boulder_back.duplicate(),
+	return {rules = rules.duplicate(), torch_fuel = _torch_fuel.duplicate(), boulder_hits = boulder_hits.duplicate(), boulder_back = boulder_back.duplicate(),
 		tree_regrow = tree_regrow.duplicate(),
 		strands = removed_strands.duplicate(), strand_regrow = strand_regrow.duplicate(), hroots = removed_hroots.duplicate(), pillar_chops = pillar_chops.duplicate(),
 		grove_chops = grove_chops.duplicate(), grove_regrow = grove_regrow.duplicate(),
@@ -3846,6 +3954,7 @@ func snapshot() -> Dictionary:
 
 
 func load_snapshot(snap: Dictionary) -> void:
+	_ev_world_rules(WorldRules.from_snapshot(snap))
 	for id in snap.glow:
 		removed_glow.append(id)
 		if glow:
@@ -3930,6 +4039,8 @@ func load_snapshot(snap: Dictionary) -> void:
 		storage.load_snapshot(snap.boxes)  # before build: build sites sort their plan by their chest
 	if snap.has("build"):
 		builder.load_snapshot(snap.build)
+	for key in snap.get("torch_fuel", {}):
+		_ev_torch_fuel(String(key), float(snap.torch_fuel[key]))
 	if snap.has("monsters"):
 		monsters.load_snapshot(snap.monsters)
 	if snap.has("state"):
@@ -3951,7 +4062,7 @@ func _pay_hit(ps: PlayerState, mat: int, pos: Vector3) -> void:
 	if item == "":
 		return
 	ps.leftovers[mat] = ps.leftovers.get(mat, 0) - int(Mat.VOXELS_PER_ITEM.get(mat, 3))
-	spawn_drop(item, 1, pos)
+	spawn_gathered(item, 1, pos)
 
 
 func _give_dig_drops(ps: PlayerState, counts: Dictionary, pos: Vector3) -> void:
@@ -3982,7 +4093,7 @@ func _give_dig_drops(ps: PlayerState, counts: Dictionary, pos: Vector3) -> void:
 		if n > 0 and not item.begins_with("crystal_") and randf() < Gems.armor_bonus(ps.inventory).get("double_ore", 0.0):
 			n *= 2  # Deep Onyx armor: double ore and stone
 		if n > 0:
-			spawn_drop(item, n, pos)
+			spawn_gathered(item, n, pos)
 
 
 ## Our dwarf's health hit zero.
@@ -4017,7 +4128,7 @@ func request_died(peer_id: int) -> void:
 	var grave := -1
 	# F1110 (owner, Dec 2: "anytime that I die in these dev dungeons, I want all of my equipment to be returned"):
 	# in a dungeon test world nothing goes in a grave.
-	var keep_all := world != null and world.maker != null and CaveMaker.DUNGEON_TESTS.has(world.maker.made_layout)
+	var keep_all := bool(rules.keep_items) or (world != null and world.maker != null and CaveMaker.DUNGEON_TESTS.has(world.maker.made_layout))
 	for i in ps.inventory.slots.size():
 		var s: Dictionary = ps.inventory.slots[i]
 		if keep_all or s.is_empty() or (i < Inventory.HOTBAR_SIZE and Items.stack_size(s.id) == 1) or ps.inventory.is_worn(i):
@@ -4141,6 +4252,8 @@ func hurt(peer_id: int, amount: float, buildup: Dictionary = {}) -> void:
 		_take_hurt(ps, amount, buildup)
 	else:
 		_rpc_hurt.rpc_id(peer_id, amount, buildup)
+	if amount > 0.0 and not buildup.get("pierce", false):
+		wear_armor(ps)
 
 
 @rpc("authority", "reliable")
@@ -4180,6 +4293,7 @@ func give_xp(peer_id: int, amount: int, skill: String = "") -> void:
 	var ps := get_player(peer_id)
 	if ps == null or amount <= 0:
 		return
+	amount *= int(rules.xp)
 	ps.progress.add_xp(amount, skill)
 	_progress_dirty[peer_id] = true
 	var share := amount * 0.10 * ps.progress.perk_rank("shared_lessons")
@@ -4481,7 +4595,8 @@ func _first_tower_point() -> void:
 	for pid in players:
 		var ps: PlayerState = players[pid]
 		if ps.progress.level == 1 and is_instance_valid(ps.node) and ps.node.global_position.distance_to(tower) < FIRST_TOWER_REACH:
-			give_xp(pid, Progression.xp_to_next(1) - ps.progress.xp)
+			ps.progress.add_xp(Progression.xp_to_next(1) - ps.progress.xp)
+			_progress_dirty[pid] = true
 
 
 func _peer_of(ps: PlayerState) -> int:
@@ -4502,6 +4617,7 @@ func _tick_vitals(ps: PlayerState, delta: float) -> void:
 			resting = true
 			break
 	var v := ps.vitals
+	v.action_stamina_scale = 0.65 if rules.relaxed_stamina else 1.0
 	if ps.node is CharacterBody3D and not v.is_dead():  # long falls hurt (Jumping ★100: never)
 		var body := ps.node as CharacterBody3D
 		var drop := ps.fall.step(body.global_position.y, body.is_on_floor(), body.velocity.y, delta)

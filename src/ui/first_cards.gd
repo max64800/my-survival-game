@@ -14,7 +14,7 @@ const SETTINGS := "user://settings.cfg"  ## the "Hints and cards" switch (same f
 const CARDS := {
 	"lantern": ["Lantern", "Lights your way. R refills it with fuel, L puts it away", "lantern"],
 	"stone": ["Stone", "Stone + rootwood make your first pickaxe (Tab)", "stone"],
-	"rootwood": ["Rootwood", "For planks, tools and a campfire. It burns in the lantern too", "rootwood"],
+	"rootwood": ["Rootwood", "For planks, tools and a campfire", "rootwood"],
 	"crystal": ["Glow crystal", "Lantern fuel: hold L to refill", "crystal_white"],
 	"pickaxe": ["Pickaxe", "Hold left click on rock and soft walls to dig", "pickaxe_stone"],
 	"clay": ["Clay", "For a smelter, a kiln and bricks", "clay"],

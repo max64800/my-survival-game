@@ -28,6 +28,63 @@ const MISSING := Color(1.0, 0.45, 0.4)  ## not enough of something
 static var _styles := {}
 static var _heading: Font
 static var _forge: ImageTexture  ## the panel picture, drawn once
+static var _menu_focus: StyleBoxFlat
+static var _menu_styles := {}
+
+
+static func menu_focus(control: Control) -> void:
+	if _menu_focus == null:
+		_menu_focus = StyleBoxFlat.new()
+		_menu_focus.draw_center = false
+		_menu_focus.border_color = AMBER
+		_menu_focus.set_border_width_all(2)
+		_menu_focus.set_corner_radius_all(3)
+	control.focus_mode = Control.FOCUS_ALL
+	control.add_theme_stylebox_override("focus", _menu_focus)
+
+
+static func menu_style(kind: String, pad := 12) -> StyleBoxFlat:
+	var key := "%s:%d" % [kind, pad]
+	if _menu_styles.has(key):
+		return _menu_styles[key]
+	var surface := StyleBoxFlat.new()
+	surface.set_content_margin_all(pad)
+	surface.set_corner_radius_all(5)
+	surface.set_border_width_all(1)
+	surface.bg_color = Color(0.075, 0.088, 0.095, 0.97)
+	surface.border_color = Color(0.20, 0.25, 0.26)
+	match kind:
+		"panel":
+			surface.bg_color = Color(0.04, 0.054, 0.061, 0.97)
+			surface.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
+			surface.shadow_size = 12
+		"hover":
+			surface.bg_color = Color(0.13, 0.15, 0.15)
+			surface.border_color = Color(0.44, 0.46, 0.43)
+		"active":
+			surface.bg_color = Color(0.17, 0.12, 0.087)
+			surface.border_color = EMBER
+			surface.border_width_left = 3
+		"primary", "primary_hover":
+			surface.bg_color = EMBER.lightened(0.10) if kind == "primary_hover" else EMBER
+			surface.border_color = surface.bg_color
+	_menu_styles[key] = surface
+	return surface
+
+
+static func menu_button(button: Button, font_size := 16, primary := false) -> Button:
+	button.add_theme_stylebox_override("normal", menu_style("primary" if primary else "card"))
+	button.add_theme_stylebox_override("hover", menu_style("primary_hover" if primary else "hover"))
+	button.add_theme_stylebox_override("pressed", menu_style("primary" if primary else "active"))
+	button.add_theme_stylebox_override("hover_pressed", menu_style("primary_hover" if primary else "active"))
+	button.add_theme_stylebox_override("disabled", menu_style("card"))
+	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		button.add_theme_color_override(key, DARK_TEXT if primary else TEXT)
+	button.add_theme_color_override("font_disabled_color", DIM)
+	button.add_theme_font_override("font", heading_font())
+	button.add_theme_font_size_override("font_size", font_size)
+	menu_focus(button)
+	return button
 
 
 ## Titles and buttons: Alegreya Sans Bold, the same family as all other text (project setting gui/theme/custom_font).

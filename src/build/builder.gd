@@ -403,6 +403,8 @@ func _ev_add_piece(uid: int, piece: String, family: String, pos: Vector3, rot: i
 	if auth and auth.world and not Pieces.leg_spots(piece, family).is_empty():
 		n.set_legs(Pieces.leg_drops(piece, family, pos, rot, auth.world.sdf_at))  # F162: legs down to the rock
 	nodes[uid] = n
+	if n.torch_light:
+		auth.register_torch("p%d" % uid, n.torch_light)
 	if piece == "stairs_spiral":
 		_recap_spirals(pos)
 	if piece == "ladder":
@@ -529,6 +531,7 @@ func _ev_remove_piece(uid: int) -> void:
 	ladders.erase(uid)
 	var n: Node = nodes.get(uid)
 	nodes.erase(uid)
+	auth.unregister_torch("p%d" % uid)
 	if n:
 		n.queue_free()
 	if not p.is_empty() and p.piece == "stairs_spiral":
@@ -1042,7 +1045,7 @@ func request_place_blueprint(peer_id: int, json: String, origin: Vector3, rot: i
 
 ## Everyone: reconstruct the same plan and progress from the shared blueprint.
 @rpc("authority", "call_local", "reliable")
-func _ev_site(box_id: int, json: String, origin: Vector3, rot: int, built: Array) -> void:
+func _ev_site(box_id: int, json: String, origin: Vector3, rot: int, built: Array, full_cost := false) -> void:
 	var r := Blueprint.from_json(json)
 	if not r.ok:
 		return
@@ -1051,7 +1054,7 @@ func _ev_site(box_id: int, json: String, origin: Vector3, rot: int, built: Array
 	var chest_pos: Vector3 = chest.node.global_position if not chest.is_empty() else origin
 	var plan := bp.world_pieces(origin, rot)
 	var is_ruin := String(chest.get("kind", "")) == "rebuild"
-	if is_ruin:
+	if is_ruin and not full_cost:
 		ruin_share_costs(plan, bp.name == BlueprintLibrary.NAMES["wooden_watchtower"])  # (before sorting: the same sums as the chest's menu, ruin_needs)
 	plan.sort_custom(func(a, b):
 		if absf(a.pos.y - b.pos.y) > 0.01:
@@ -1077,7 +1080,7 @@ func _ev_site(box_id: int, json: String, origin: Vector3, rot: int, built: Array
 	var fill: Array = ground.foot + ground.ring
 	fill.sort_custom(func(a, b): return a.distance_to(chest_pos) < b.distance_to(chest_pos))
 	sites[box_id] = {json = json, origin = origin, rot = rot, plan = plan, carve = carve, fill = fill, ghosts = ghost_root,
-		status = "Starting…", leftovers = {}, name = bp.name}
+		status = "Starting…", leftovers = {}, name = bp.name, full_cost = full_cost}
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1641,7 +1644,8 @@ func ruin_needs(key: String, r: Dictionary) -> Dictionary:
 	if bp == null:
 		return need
 	var plan := bp.world_pieces(r.origin, int(r.turn))
-	ruin_share_costs(plan, key == "wooden_watchtower")
+	if not auth.rules.full_rebuild_cost:
+		ruin_share_costs(plan, key == "wooden_watchtower")
 	for p in plan:
 		if _ruin_same_here(p):
 			continue
@@ -1703,7 +1707,7 @@ func ruin_chest_changed(box_id: int) -> void:
 	var bp := BlueprintLibrary.make(key)
 	if bp == null:
 		return
-	_ev_site.rpc(box_id, bp.to_json(), r.origin, int(r.turn), [])
+	_ev_site.rpc(box_id, bp.to_json(), r.origin, int(r.turn), [], bool(auth.rules.full_rebuild_cost))
 	var site: Dictionary = sites.get(box_id, {})
 	if site.is_empty():
 		return
@@ -1880,7 +1884,7 @@ func snapshot() -> Dictionary:
 		for i in st.plan.size():
 			if st.plan[i].built:
 				built.append(i)
-		site_list.append([box_id, st.json, st.origin, st.rot, built, st.get("ruin", "")])
+		site_list.append([box_id, st.json, st.origin, st.rot, built, st.get("ruin", ""), st.get("full_cost", false)])
 	var rubble_list := []
 	for rid in rubble:
 		var rb: Rubble = rubble[rid]
@@ -1903,7 +1907,7 @@ func load_snapshot(s: Dictionary) -> void:
 		touch_up_later()
 	_next_uid = s.get("next", _next_uid)
 	for st in s.get("sites", []):
-		_ev_site(st[0], st[1], st[2], st[3], st[4])
+		_ev_site(st[0], st[1], st[2], st[3], st[4], bool(st[6]) if st.size() > 6 else false)
 		if st.size() > 5 and String(st[5]) != "" and sites.has(st[0]):
 			sites[st[0]].ruin = String(st[5])  # (a ruin being rebuilt)
 			var r := Blueprint.from_json(st[1])

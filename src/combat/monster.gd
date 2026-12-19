@@ -396,7 +396,8 @@ func die_visual(statue := -1) -> void:
 
 
 func max_hp() -> float:
-	return Monsters.max_hp(kind, leader, variant, Monsters.party()) * float(tough.get("hp", 1.0))
+	var auth := GameAuthority.instance
+	return Monsters.max_hp(kind, leader, variant, Monsters.party()) * float(tough.get("hp", 1.0)) * (auth.enemy_scale() if auth else 1.0)
 
 
 ## Numbers for damage math.

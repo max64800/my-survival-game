@@ -46,7 +46,8 @@ var ailments := Ailments.new()  ## poison, burn, chill (only on the dwarf's own 
 var gear := {}  ## gems in the worn armor (Gems.armor_bonus), kept fresh by the PlayerState
 var progress: Progression = null  ## this dwarf's perks (set by PlayerState)
 var effects := {}  ## timed effects from active perks: name -> {left (seconds), and numbers like damage_taken}
-var in_dark := false  ## no light reaches you (Darkness): no healing, stamina costs 50% more (F293)
+var in_dark := false
+var action_stamina_scale := 1.0
 var friends_near := false  ## a friend within 10 m (Shoulder to Shoulder), set every frame on our computer
 var unbreakable_cd := 0.0  ## Unbreakable perk: seconds until it can save you again
 var second_wind_cd := 0.0  ## Running ★100: seconds until Second Wind works again
@@ -165,10 +166,10 @@ func tick(delta: float, resting: bool = false) -> void:
 		health = max_health()  # (and no starving, poison or bleeding down either)
 	if dot > 0.0:
 		health = maxf(0.0, health - dot)
-	if _since_damage >= HEALTH_REGEN_DELAY and not ailments.blocks_regen() and not in_dark:
+	if _since_damage >= HEALTH_REGEN_DELAY and not ailments.blocks_regen():
 		health += regen_per_second() * delta
 	if _since_stamina >= (EXHAUST_DELAY if exhausted else STAMINA_REGEN_DELAY):
-		stamina += STAMINA_REGEN * stamina_regen_mult() * delta
+		stamina += STAMINA_REGEN * stamina_regen_mult() * (0.65 if in_dark else 1.0) * delta
 	health = minf(health, max_health())
 	stamina = minf(stamina, max_stamina())
 	if exhausted and stamina >= max_stamina() * EXHAUST_UNTIL:
@@ -178,15 +179,15 @@ func tick(delta: float, resting: bool = false) -> void:
 # ---------------------------------------------------------------- actions
 
 ## Spends stamina for one action (a swing, a jump). False = too tired, don't do it.
-## In the dark it costs 50% more (it still happens if you have the normal cost).
 var practice_stamina := false
 
-func use_stamina(amount: float) -> bool:
+func use_stamina(amount: float, combat := false) -> bool:
+	amount *= action_stamina_scale if combat else 1.0
 	if practice_stamina:
 		return true
 	if stamina < amount:
 		return false
-	spend_stamina(amount * (Darkness.STAMINA_MULT if in_dark else 1.0))
+	spend_stamina(amount)
 	return true
 
 
@@ -206,7 +207,7 @@ func spend_stamina(amount: float) -> void:
 func drain_stamina(per_second: float, delta: float) -> bool:
 	if stamina <= 0.0:
 		return false
-	spend_stamina(per_second * delta * (Darkness.STAMINA_MULT if in_dark else 1.0))
+	spend_stamina(per_second * delta)
 	return true
 
 

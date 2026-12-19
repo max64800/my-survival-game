@@ -33,6 +33,7 @@ var _equip_title: Label
 var _gear_panel: PanelContainer  ## left of the bag: armour, lantern, backpack (owner F825)
 var _gear_names := {}  ## gear slot index -> the Label beside it ("Copper Helm" or "Head")
 const EQUIP_NAMES := ["Pick", "Lamp", "Weapon", "Shield", "Head", "Chest", "Legs", "Feet", "Pack"]
+var _parry_cue: Label
 var _lantern_out: PanelContainer  ## "Hold L to refill the lantern" while it's out (F870)
 var skill_popup: SkillPopup  ## a skill pops up for ~2 s when it grows (F870)
 var pickup_feed: PickupFeed  ## what you pick up pops up on the left: picture + amount (F885)
@@ -267,6 +268,15 @@ func _build() -> void:
 	root.add_child(fuel_box)
 	_fuel_label = _label(fuel_box, 15)  # only the crossbow's bolts now (F870: no lantern bar)
 	# F870 (owner, Nov 25): no lantern bar; one simple pop-up when the lantern runs out.
+	_parry_cue = UiKit.label(root, "Parry", 22, UiKit.AMBER)
+	_parry_cue.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_parry_cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_parry_cue.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_parry_cue.offset_left = -85.0
+	_parry_cue.offset_right = 85.0
+	_parry_cue.offset_top = 45.0
+	_parry_cue.add_theme_constant_override("outline_size", 6)
+	_parry_cue.hide()
 	_lantern_out = PanelContainer.new()
 	_lantern_out.name = "LanternOut"
 	# F939: the frame's corners reach 30 px in, so the text needs at least that much room or it sits on the border
@@ -1347,8 +1357,7 @@ func set_paused(on: bool) -> void:
 	(_pause.find_child("Sub", true, false) as Label).text = "Cave seed: %s  ·  Esc or click outside to keep digging" % seed_text
 
 
-## The Escape screen (F87, look F187): the Paused panel (Resume, Save, Invite Friends, Save & Quit to
-## Menu, Quit Game) with the Settings panel beside it, over the dimmed game.
+## Pause actions and a separate settings screen over the dimmed game.
 func _build_pause(root: Control) -> Control:
 	var bg := ColorRect.new()
 	bg.color = Color(0.02, 0.02, 0.04, 0.72)
@@ -1360,14 +1369,10 @@ func _build_pause(root: Control) -> Control:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg.add_child(center)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	center.add_child(row)
 	var paused := PanelContainer.new()
-	UiKit.panel(paused)
+	paused.add_theme_stylebox_override("panel", UiKit.menu_style("panel", 24))
 	paused.custom_minimum_size = Vector2(340, 0)
-	row.add_child(paused)
+	center.add_child(paused)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	paused.add_child(v)
@@ -1376,17 +1381,37 @@ func _build_pause(root: Control) -> Control:
 	box.name = "PauseButtons"
 	box.add_theme_constant_override("separation", 8)
 	v.add_child(box)
-	for b in [["resume", "Resume"], ["save", "Save"], ["invite", "Invite Friends"], ["menu", "Save & Quit to Menu"], ["quit", "Quit Game"]]:
+	var settings := SettingsPanel.new()
+	settings.in_world = true
+	settings.hide()
+	center.add_child(settings)
+	var fit := func():
+		var screen := get_viewport().get_visible_rect().size
+		settings.custom_minimum_size = Vector2(clampf(screen.x - 40.0, 330.0, 760.0), clampf(screen.y - 36.0, 335.0, 600.0))
+	get_viewport().size_changed.connect(fit)
+	fit.call()
+	var show_settings := func(on: bool):
+		settings.visible = on
+		paused.visible = not on
+	settings.back_requested.connect(show_settings.bind(false))
+	bg.visibility_changed.connect(func():
+		if not bg.visible:
+			show_settings.call(false))
+	for b in [["resume", "Resume"], ["settings", "Settings"], ["save", "Save"], ["invite", "Invite Friends"],
+			["menu", "Save & Quit to Menu"], ["quit", "Quit Game"]]:
 		var btn := Button.new()
 		btn.name = b[0]
 		btn.text = b[1]
 		btn.custom_minimum_size = Vector2(0, 46)
 		if b[0] == "resume":
-			UiKit.gold_button(btn, 19)
+			UiKit.menu_button(btn, 19, true)
 		else:
-			UiKit.dark_button(btn, 16)
+			UiKit.menu_button(btn, 16)
 		var what: String = b[0]
-		btn.pressed.connect(func(): pause_pressed.emit(what))
+		if what == "settings":
+			btn.pressed.connect(show_settings.bind(true))
+		else:
+			btn.pressed.connect(func(): pause_pressed.emit(what))
 		box.add_child(btn)
 	var ff := CheckButton.new()
 	ff.name = "FriendlyFire"
@@ -1401,7 +1426,6 @@ func _build_pause(root: Control) -> Control:
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub.custom_minimum_size = Vector2(290, 0)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	row.add_child(SettingsPanel.new())
 	return bg
 
 
@@ -1456,6 +1480,8 @@ func _update_reload_bar(delta: float = 0.0) -> void:
 func _process(delta: float) -> void:
 	var auth := GameAuthority.instance
 	var ps: GameAuthority.PlayerState = auth.get_player(peer_id) if auth else null
+	_parry_cue.visible = SoundSettings.parry_cue and ps != null and auth.monsters != null \
+		and Controls.captured() and auth.monsters.parry_cue_ready(ps)
 	_update_work_bar(auth)
 	_update_reload_bar(delta)
 	_update_bolt_wheel(ps)
@@ -1492,7 +1518,7 @@ func _process(delta: float) -> void:
 		var buffs := []  # (eaten foods show as pictures in _food_slots now, F426)
 		_food_slots.show_buffs(v)
 		if v.in_dark:
-			buffs.append("In the dark: no healing, tiring")  # F293
+			buffs.append("In the dark: slower stamina recovery")  # F293
 		if v.exhausted:
 			buffs.append("Exhausted: walk slower, hit weaker, stamina comes back slowly")  # F1103, F1300
 		if v.cozy_time > 0.0:
@@ -1522,7 +1548,7 @@ func _process(delta: float) -> void:
 		if craft.visible and craft.station:
 			craft._status.text = craft.station.busy_text()
 		var has_lantern := Lantern.has_lantern(ps)
-		_lantern_out.visible = has_lantern and ps.fuel <= 0.0  # F870: no bar, just this when it runs out
+		_lantern_out.visible = has_lantern and auth.rules.light_fuel and ps.fuel <= 0.0  # F870: no bar, just this when it runs out
 		_fuel_label.text = ""
 		_cards_wait -= delta
 		if _cards_wait <= 0.0:

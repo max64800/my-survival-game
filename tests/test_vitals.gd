@@ -59,24 +59,30 @@ func test_heals_one_health_every_five_seconds() -> void:
 	check_near(v.health, 56.0, 0.5, "30 s of healing = 6 health: 1 every 5 s (owner, Nov 19)")
 
 
-func test_no_healing_in_the_dark() -> void:
+func test_darkness_slows_stamina_recovery() -> void:
 	var v := Vitals.new()
-	v.take_damage(50)
+	var lit := Vitals.new()
 	v.in_dark = true
-	v.tick(60.0)
-	check_eq(v.health, 50.0, "no healing at all in the dark (F293)")
-	v.in_dark = false
-	v.tick(3.0)
-	check(v.health > 50.0, "heals again in the light")
+	v.take_damage(50)
+	v.use_stamina(50)
+	lit.use_stamina(50)
+	v.tick(1.0)
+	lit.tick(1.0)
+	check(v.stamina > 50.0 and v.stamina < lit.stamina, "stamina recovers more slowly in darkness")
+	v.tick(7.0)
+	check(v.health > 50.0, "darkness still allows healing")
 
 
-func test_stamina_costs_more_in_the_dark() -> void:
+func test_darkness_leaves_costs_to_the_stamina_setting() -> void:
 	var v := Vitals.new()
 	v.in_dark = true
 	check(v.use_stamina(20), "can still swing")
-	check_near(v.stamina, 70.0, 0.01, "a 20 swing costs 30 in the dark (F293)")
+	check_near(v.stamina, 80.0, 0.01, "a 20 stamina action still costs 20")
+	v.action_stamina_scale = 0.65
+	check(v.use_stamina(20, true), "can swing on relaxed stamina")
+	check_near(v.stamina, 67.0, 0.01, "relaxed reduces the combat cost")
 	v.drain_stamina(10.0, 1.0)
-	check_near(v.stamina, 55.0, 0.01, "running drains 50% faster too")
+	check_near(v.stamina, 57.0, 0.01, "unscaled drains keep their normal cost")
 
 
 func test_stamina_spend_and_regen() -> void:

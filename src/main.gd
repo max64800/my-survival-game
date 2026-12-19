@@ -428,7 +428,7 @@ func _ready() -> void:
 			if data.is_empty():
 				_with_loading(func(): start_game(seed), _plan_ahead_seed(seed), _new_layout)
 			else:
-				_with_loading(func(): start_game(data.seed, {}, data), int(data.seed), int(data.get("layout", 1)))
+				_with_loading(func(): start_game(data.seed, {}, data), int(data.seed), int(data.get("layout", 1)), WorldRules.from_snapshot(data.snap))
 		"host":
 			_with_loading(func():
 				start_game(seed)
@@ -464,7 +464,10 @@ func _show_menu() -> void:
 	_menu = load("res://src/ui/start_menu.gd").new()
 	add_child(_menu)
 	# Making a world takes a few seconds: a loading screen with a bar shows first (owner, Nov 16).
-	_menu.connect("play_alone", func(s: int, wname: String): _close_menu(); _with_loading(func(): _new_world(s, wname), s if s > 0 else seed, _new_layout))
+	_menu.connect("play_alone", func(s: int, wname: String):
+		var rules: Dictionary = _menu.world_rules()
+		_close_menu()
+		_with_loading(func(): _new_world(s, wname, rules), s if s > 0 else seed, _new_layout, rules))
 	_menu.connect("test_dungeon", func():
 		_close_menu()
 		dungeon_test_layout = CaveMaker.DUNGEON_ONLY
@@ -563,25 +566,27 @@ func _show_menu() -> void:
 		_with_loading(func():
 			_new_world(seed, "Ruin Test: %s" % RuinTests.of_key(key).get("name", key))
 			add_child(load("res://src/debug/ruin_test_start.gd").new()), seed, dungeon_test_layout))
-	_menu.connect("continue_game", func(data: Dictionary): _close_menu(); _with_loading(func(): start_game(data.seed, {}, data), int(data.seed), int(data.get("layout", 1))))
+	_menu.connect("continue_game", func(data: Dictionary): _close_menu(); _with_loading(func(): start_game(data.seed, {}, data), int(data.seed), int(data.get("layout", 1)), WorldRules.from_snapshot(data.snap)))
 	_menu.connect("host_world", func(data: Dictionary):
 		_close_menu()
 		_with_loading(func():
 			start_game(data.seed, {}, data)
-			session.host_direct(), int(data.seed), int(data.get("layout", 1))))  # (F1145: planned on a helper thread too)
+			session.host_direct(), int(data.seed), int(data.get("layout", 1)), WorldRules.from_snapshot(data.snap)))  # (F1145: planned on a helper thread too)
 	_menu.connect("host_direct", func(s: int, wname: String):
+		var rules: Dictionary = _menu.world_rules()
 		_close_menu()
 		_with_loading(func():
-			_new_world(s, wname)
-			session.host_direct(), s if s > 0 else seed, _new_layout))  # (F1145: planned on a helper thread too)
+			_new_world(s, wname, rules)
+			session.host_direct(), s if s > 0 else seed, _new_layout, rules))  # (F1145: planned on a helper thread too)
 	_menu.connect("quit_game", func(): get_tree().quit())
 	_menu.connect("join_direct", func(addr: String):
 		_menu.call("set_status", "Connecting to %s…" % addr)
 		session.join_direct(addr))
 	_menu.connect("host_steam", func(s: int, wname: String):
 		if session.host_steam():
+			var rules: Dictionary = _menu.world_rules()
 			_close_menu()
-			_new_world(s, wname))
+			_new_world(s, wname, rules))
 	session.status_changed.connect(func(t: String): if _menu: _menu.call("set_status", t))
 
 
@@ -589,7 +594,7 @@ func _show_menu() -> void:
 ## freezes the game for a moment while the cave is made). The in-game bar takes over after that.
 ## `seed_hint`/`layout_hint`: the world about to be made. Its cave, crystals and plants are then worked out by a helper
 ## while this screen shows and its bar moves (owner, Nov 18: the game froze for ~30 s at "making the cave").
-func _with_loading(job: Callable, seed_hint := 0, layout_hint := 0) -> void:
+func _with_loading(job: Callable, seed_hint := 0, layout_hint := 0, rules := {}) -> void:
 	_load_started_ms = Time.get_ticks_msec()
 	var layer := CanvasLayer.new()
 	layer.layer = 100
@@ -603,7 +608,7 @@ func _with_loading(job: Callable, seed_hint := 0, layout_hint := 0) -> void:
 		FreezeWatch.doing = "planning the cave (helper, screen moves)"
 		var th := Thread.new()
 		var models_ready := Semaphore.new()
-		if th.start(_prefetch.bind(seed_hint, layout_hint, models_ready)) == OK:
+		if th.start(_prefetch.bind(seed_hint, layout_hint, models_ready, rules)) == OK:
 			# Publish both arrays once. Only the main thread touches the renderer.
 			while th.is_alive() and not models_ready.try_wait():
 				await get_tree().process_frame
@@ -614,7 +619,7 @@ func _with_loading(job: Callable, seed_hint := 0, layout_hint := 0) -> void:
 				await get_tree().process_frame
 			th.wait_to_finish()
 		else:
-			_prefetch(seed_hint, layout_hint)
+			_prefetch(seed_hint, layout_hint, null, rules)
 			await _warm_held_models()
 	job.call()
 	held_models.clear()
@@ -629,14 +634,14 @@ func _plan_ahead_seed(sd: int) -> int:
 
 
 ## (helper thread) The slow planning for world `sd`, saved where start_game looks for it. (Static: a test times it.)
-static func _prefetch(sd: int, layout: int, models_ready: Semaphore = null) -> void:
-	var key := "%d:%d" % [sd, layout]
+static func _prefetch(sd: int, layout: int, models_ready: Semaphore = null, rules := {}) -> void:
+	var key := WorldRules.plan_key(sd, layout, rules)
 	var t := [Time.get_ticks_msec()]  # (an array: a lambda can't change a plain number it captured)
 	var took := func(what: String) -> void:  # F1146: the log says which plan is slow ("PLAN cave: 12.3 s")
 		print("PLAN %s: %.1f s" % [what, (Time.get_ticks_msec() - t[0]) / 1000.0])
 		t[0] = Time.get_ticks_msec()
 	if not World._planned.has(key):
-		World._planned[key] = CaveMaker.new(sd)
+		World._planned[key] = CaveMaker.new(sd, 3, 12, 0, rules)
 	var maker: CaveMaker = World._planned[key]
 	took.call("cave")
 	MineshaftField.plan(maker)  # F1146: the old mineshafts too (5.4 s on the Mac)
@@ -715,11 +720,11 @@ func _warm_held_models() -> void:
 
 
 ## A brand-new world: its own save file and name (F87).
-func _new_world(s: int, wname: String) -> void:
+func _new_world(s: int, wname: String, rules := {}) -> void:
 	var sd := s if s > 0 else seed
 	world_file = SaveGame.new_path(sd)
 	world_name = wname if wname != "" else "Cave %d" % sd
-	start_game(sd)
+	start_game(sd, {}, {}, rules)
 
 
 ## The Escape menu's buttons (F87).
@@ -755,7 +760,7 @@ func _close_menu() -> void:
 
 ## Builds the whole game. `snap` is the host's catch-up data when joining a friend;
 ## `save` is a save file's data when continuing.
-func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> void:
+func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}, new_rules := {}) -> void:
 	seed = p_seed
 	# Which cave layout (F211): a save keeps its own (saves from before layouts existed = 1, the old
 	# caves); a friend joining gets the host's; a new world gets CaveMaker.LAYOUT_DEFAULT.
@@ -776,7 +781,8 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	world = World.new()
 	world.name = "World"
 	add_child(world)
-	world.setup(seed)
+	var rules := WorldRules.read(new_rules) if snap.is_empty() and save.is_empty() else WorldRules.from_snapshot(save.snap if not save.is_empty() else snap)
+	world.setup(seed, rules)
 	FreezeWatch.doing = "making the cave: occluders"
 	var occluders := RockOccluders.new()  # F795: invisible boxes deep in thick rock, so hidden caves aren't drawn
 	occluders.name = "RockOccluders"
@@ -891,6 +897,7 @@ func start_game(p_seed: int, snap: Dictionary = {}, save: Dictionary = {}) -> vo
 	authority = GameAuthority.new()
 	authority.name = "Authority"
 	authority.world = world
+	authority.rules = rules
 	authority.glow = glow
 	authority.cave_life = cave_life
 	authority.curtains = _curtains

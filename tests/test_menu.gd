@@ -114,6 +114,10 @@ func test_escape_menu_buttons() -> void:
 			(box.get_node(b) as Button).pressed.emit()
 	check_eq(got, ["resume", "save", "menu", "quit"], "Resume, Save, main menu and Quit all work")
 	check(tree.paused, "alone in your world, the pause screen freezes the game (F239)")
+	(box.get_node("settings") as Button).pressed.emit()
+	var panel := hud.find_child("Tab_dwarf", true, false) as Button
+	check(panel != null and panel.is_visible_in_tree(), "Settings opens its own screen while paused")
+	check(not (box as Control).is_visible_in_tree(), "Pause actions are hidden while settings are open")
 	hud.set_paused(false)
 	check(not tree.paused, "closing it lets the game run again")
 	hud.queue_free()
@@ -238,20 +242,40 @@ func test_number_keys_mean_hotbar_slots() -> void:
 	check_eq(Hud.hotbar_key(KEY_A), -1, "letters don't count")
 
 
-## F763 (Steam Deck): at a bigger interface size the screen is narrower than the menu + Settings side by side, so
-## Settings goes under the menu (not off the edge); at the normal size they stay side by side.
-func test_settings_go_under_the_menu_on_a_narrow_screen() -> void:
+func test_menu_navigation_and_settings_fit_a_narrow_screen() -> void:
 	var menu: CanvasLayer = load("res://src/ui/start_menu.gd").new()
 	tree.root.add_child(menu)
 	await tree.process_frame
 	var page: BoxContainer = menu.get("_page")
 	var old := tree.root.content_scale_factor
-	tree.root.content_scale_factor = 1.0
+	tree.root.content_scale_factor = old * tree.root.get_visible_rect().size.x / 640.0
 	await tree.process_frame
-	var wide := tree.root.get_visible_rect().size.x >= 1280.0
-	check(page.vertical != wide, "side by side when the screen is wide enough, stacked when not")
-	tree.root.content_scale_factor = tree.root.get_visible_rect().size.x / 1000.0  # (now 1000 px wide: too narrow)
-	await tree.process_frame
-	check(page.vertical, "a narrow screen stacks Settings under the menu")
+	check(page.vertical, "a narrow screen stacks navigation above the current page")
+	(menu.find_child("Nav_settings", true, false) as Button).pressed.emit()
+	check(menu.get("_settings").visible, "Settings occupies the visible content page")
+	check(not menu.get("_screens").worlds.visible, "the worlds page leaves room for Settings")
 	tree.root.content_scale_factor = old
 	menu.queue_free()
+
+
+func test_dwarf_picker_saves_and_refreshes_in_both_menus() -> void:
+	var previous := DwarfFace.mine()
+	var menu: CanvasLayer = load("res://src/ui/start_menu.gd").new()
+	tree.root.add_child(menu)
+	(menu.find_child("Nav_dwarf", true, false) as Button).pressed.emit()
+	var first := menu.get("_screens").dwarf.find_child("Face_topknot", true, false) as Button
+	var picker := first.get_parent().get_parent() as DwarfPicker
+	first.pressed.emit()
+	check_eq(DwarfFace.mine(), "topknot", "clicking a portrait saves the selected dwarf")
+	check(picker.find_child("Face_topknot", true, false).button_pressed, "the new portrait is highlighted")
+	check(not picker.find_child("Face_happy", true, false).button_pressed, "the old portrait is cleared")
+	(menu.find_child("Nav_settings", true, false) as Button).pressed.emit()
+	var settings: SettingsPanel = menu.get("_settings")
+	settings.show_tab("dwarf")
+	var other := settings.find_child("Face_oldsly", true, false) as Button
+	other.pressed.emit()
+	check_eq(DwarfFace.mine(), "oldsly", "Settings can change the same saved choice")
+	(menu.find_child("Nav_dwarf", true, false) as Button).pressed.emit()
+	check(picker.find_child("Face_oldsly", true, false).button_pressed, "main menu refreshes when it opens again")
+	menu.queue_free()
+	DwarfFace.remember(previous)

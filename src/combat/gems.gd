@@ -186,7 +186,10 @@ static func armor_bonus(inv: Inventory) -> Dictionary:
 	if not inv.is_player:
 		return out
 	for s in ARMOR_SLOTS:
-		var b := bonus(inv.get_slot(Inventory.equip_index(s)))
+		var slot := inv.get_slot(Inventory.equip_index(s))
+		if Durability.broken(slot):
+			continue
+		var b := bonus(slot)
 		for k in b:
 			out[k] = out.get(k, 0.0) + b[k]
 	return out

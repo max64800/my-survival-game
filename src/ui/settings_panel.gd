@@ -4,41 +4,73 @@ extends PanelContainer
 ## computer (SoundSettings). Used by the start screen and the Escape menu. A Music slider sits under the main volume.
 ## F876 (owner, Nov 25: "like in normal games"): tabs along the top: Display, Audio, Controls, Gameplay.
 
-const TABS := [["display", "Display"], ["audio", "Audio"], ["controls", "Controls"], ["gameplay", "Gameplay"]]
+signal dwarf_changed(face: String)
+signal back_requested
+
+const TABS := [["display", "Display"], ["audio", "Audio"], ["controls", "Controls"],
+	["gameplay", "Gameplay"], ["dwarf", "Your Dwarf"]]
 var tab := "display"
-var _pages := {}  ## tab id -> its page
+var in_world := false
+var _pages := {}
 var _tab_buttons := {}
+var _scroll: ScrollContainer
+var _page_title: Label
 
 
 func _ready() -> void:
-	UiKit.panel(self)
-	custom_minimum_size = Vector2(620, 560)  # the same size on every tab (it doesn't jump when you switch)
+	add_theme_stylebox_override("panel", UiKit.menu_style("panel", 24))
+	custom_minimum_size = Vector2(0, 535)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 12)
+	box.add_theme_constant_override("separation", 14)
 	add_child(box)
-	UiKit.title(box, "Settings")
-	var bar := HBoxContainer.new()
+	var header := HBoxContainer.new()
+	box.add_child(header)
+	var title := UiKit.label(header, "Settings", 32, UiKit.AMBER)
+	title.add_theme_font_override("font", UiKit.heading_font())
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if in_world:
+		var back := UiKit.menu_button(Button.new(), 16)
+		back.text = "Back"
+		back.pressed.connect(func(): back_requested.emit())
+		header.add_child(back)
+	var bar := HFlowContainer.new()
 	bar.name = "Tabs"
-	bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	bar.add_theme_constant_override("separation", 8)
+	bar.add_theme_constant_override("h_separation", 6)
+	bar.add_theme_constant_override("v_separation", 6)
 	box.add_child(bar)
-	for t in TABS:
-		var b := UiKit.dark_button(Button.new(), 18)
-		b.name = "Tab_" + t[0]
+	var tabs := TABS.duplicate()
+	if in_world:
+		tabs.append(["world", "World"])
+	for t in tabs:
+		var key: String = t[0]
+		var b := UiKit.menu_button(Button.new(), 16)
+		b.name = "Tab_" + key
 		b.text = t[1]
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(140, 42)
-		b.pressed.connect(func(): show_tab(t[0]))
+		b.custom_minimum_size.y = 40
+		b.pressed.connect(show_tab.bind(key))
 		bar.add_child(b)
-		_tab_buttons[t[0]] = b
+		_tab_buttons[key] = b
 	UiKit.divider(box)
-	for t in TABS:
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(_scroll)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 14)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(body)
+	_page_title = UiKit.label(body, "", 22, UiKit.AMBER)
+	_page_title.add_theme_font_override("font", UiKit.heading_font())
+	for t in tabs:
 		var page := VBoxContainer.new()
 		page.name = "Page_" + t[0]
-		page.add_theme_constant_override("separation", 12)
-		page.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		box.add_child(page)
+		page.add_theme_constant_override("separation", 10)
+		body.add_child(page)
 		_pages[t[0]] = page
+	var picker := DwarfPicker.new()
+	picker.in_world = in_world
+	_pages.dwarf.add_child(picker)
+	picker.selected.connect(func(face: String): dwarf_changed.emit(face))
 	var v: VBoxContainer = _pages.audio
 	var sound := _row(v, "Sound")
 	sound.name = "SoundBox"
@@ -50,7 +82,7 @@ func _ready() -> void:
 	vol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vol.set_value_no_signal(SoundSettings.volume * 100.0)
 	vol.value_changed.connect(func(x: float): SoundSettings.set_volume(x / 100.0))
-	sound.add_child(vol)
+	_meter(sound, vol, "%")
 	var music := _row(v, "Music")
 	var mus := UiKit.slider(HSlider.new())
 	mus.name = "MusicVolume"
@@ -60,7 +92,7 @@ func _ready() -> void:
 	mus.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mus.set_value_no_signal(SoundSettings.music_volume * 100.0)
 	mus.value_changed.connect(func(x: float): SoundSettings.set_music_volume(x / 100.0))
-	music.add_child(mus)
+	_meter(music, mus, "%")
 	for e in [["Effects", "EffectsVolume", SoundSettings.effects_volume, SoundSettings.set_effects_volume],
 			["Voice", "VoiceVolume", SoundSettings.voice_volume, SoundSettings.set_voice_volume]]:  # F761
 		var sl := UiKit.slider(HSlider.new())
@@ -72,7 +104,7 @@ func _ready() -> void:
 		sl.set_value_no_signal(e[2] * 100.0)
 		var setter: Callable = e[3]
 		sl.value_changed.connect(func(x: float): setter.call(x / 100.0))
-		_row(v, e[0]).add_child(sl)
+		_meter(_row(v, e[0]), sl, "%")
 	var mute := CheckButton.new()
 	mute.name = "Mute"
 	mute.text = "Mute"
@@ -112,12 +144,34 @@ func _ready() -> void:
 	ms.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ms.set_value_no_signal(Controls.mouse_scale * 100.0)
 	ms.value_changed.connect(func(x: float): SoundSettings.set_mouse_scale(x / 100.0))
-	mouse.add_child(ms)
+	_meter(mouse, ms, "%")
 	UiKit.divider(v)
 	_build_controls(v)
 	v = _pages.gameplay
+	var parry := CheckButton.new()
+	parry.text = "Parry timing cue"
+	parry.set_pressed_no_signal(SoundSettings.parry_cue)
+	parry.toggled.connect(func(on: bool):
+		SoundSettings.parry_cue = on
+		SoundSettings.save())
+	v.add_child(parry)
+	if in_world and GameAuthority.instance:
+		var auth := GameAuthority.instance
+		var panel := WorldRulesPanel.new()
+		_pages.world.add_child(panel)
+		panel.setup(auth.rules, false, auth.is_host())
+		auth.rules_changed.connect(func(): panel.refresh(auth.rules))
+		if auth.is_host():
+			var apply := UiKit.menu_button(Button.new(), 16, true)
+			apply.text = "Apply World Settings"
+			apply.pressed.connect(func():
+				if auth.set_world_rules(panel.values()):
+					apply.text = "World Settings Applied")
+			_pages.world.add_child(apply)
+		else:
+			UiKit.label(_pages.world, "The world host can change these rules.", 15, UiKit.DIM)
 	# F762 Comfort (owner, Dec 2): for players who feel sick from moving cameras. Each player's own, on this computer.
-	UiKit.label(v, "Comfort", 20, UiKit.AMBER)
+	UiKit.label(v, "Camera comfort", 18, UiKit.AMBER)
 	var sliders := {}  # name -> [slider, how to read its saved value]
 	for e in [["View width", "Fov", 60, 100, 2, func(): return SoundSettings.fov, func(x: float): SoundSettings.set_fov(x)],
 			["Camera shake", "CameraShake", 0, 100, 10, func(): return SoundSettings.camera_shake * 100.0,  # (F695)
@@ -132,11 +186,12 @@ func _ready() -> void:
 		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sl.set_value_no_signal(e[5].call())
 		sl.value_changed.connect(e[6])
-		_row(v, e[0]).add_child(sl)
+		var destination: VBoxContainer = _pages.display if e[1] == "Brightness" else v
+		_meter(_row(destination, e[0]), sl, "°" if e[1] == "Fov" else "%")
 		sliders[e[1]] = [sl, e[5]]
 	var bob := CheckButton.new()
 	bob.name = "HeadBob"
-	bob.text = "Head bob (the camera dips a little with each step)"
+	bob.text = "Head bob"
 	bob.focus_mode = Control.FOCUS_NONE
 	bob.add_theme_color_override("font_color", UiKit.TEXT)
 	bob.set_pressed_no_signal(SoundSettings.head_bob)
@@ -151,7 +206,7 @@ func _ready() -> void:
 	hints.set_pressed_no_signal(FirstCards.hints_on)
 	hints.toggled.connect(func(on: bool): FirstCards.set_hints(on))
 	v.add_child(hints)
-	UiKit.label(v, "Hints and cards: a picture card the first time you meet something new (they are all kept in Notes, J)", 13, UiKit.DIM).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hints.tooltip_text = "Show a card when you meet something new. You can find past cards in your journal."
 	v = _pages.display
 	# Graphics (owner, Nov 19: run well on weak computers too): a preset, and the few things people change most.
 	var full := CheckButton.new()  # (owner, Dec 6: "only windowed")
@@ -162,7 +217,7 @@ func _ready() -> void:
 	full.set_pressed_no_signal(GraphicsSettings.fullscreen)
 	full.toggled.connect(func(on: bool): GraphicsSettings.set_fullscreen(on))
 	v.add_child(full)
-	var gfx := _row(v, "Graphics")
+	var gfx := _row(v, "Graphics preset")
 	var pick := OptionButton.new()
 	pick.name = "Preset"
 	pick.focus_mode = Control.FOCUS_NONE
@@ -177,8 +232,8 @@ func _ready() -> void:
 	sharp.max_value = 100
 	sharp.step = 5
 	sharp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sharp_row.add_child(sharp)
-	UiKit.label(sharp_row, "Lower = faster on weak computers (drawn smaller, then sharpened back up)", 12, UiKit.TEXT)
+	_meter(sharp_row, sharp, "%")
+	sharp.tooltip_text = "Lower this to improve performance."
 	var fog := CheckButton.new()
 	fog.name = "GlowingAir"
 	fog.text = "Glowing air (light in the fog)"
@@ -201,7 +256,7 @@ func _ready() -> void:
 	ui_size.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ui_size.set_value_no_signal(SoundSettings.ui_size * 100.0)
 	ui_size.value_changed.connect(func(x: float): SoundSettings.set_ui_size(x / 100.0))  # (works with a gamepad too)
-	ui_row.add_child(ui_size)
+	_meter(ui_row, ui_size, "%")
 	var show_gfx := func() -> void:
 		var i := GraphicsSettings.PRESETS.find(GraphicsSettings.preset)
 		pick.select(i if i >= 0 else GraphicsSettings.PRESETS.size())
@@ -233,18 +288,27 @@ func _ready() -> void:
 			hints.set_pressed_no_signal(FirstCards.hints_on)
 			show_subs.call()
 			ui_size.set_value_no_signal(SoundSettings.ui_size * 100.0)
+			parry.set_pressed_no_signal(SoundSettings.parry_cue)
 			show_gfx.call())
 	show_tab(tab)
 
 
 ## Shows one tab's page (F876).
 func show_tab(which: String) -> void:
+	if not _pages.has(which):
+		return
 	tab = which
+	_waiting = ""
+	_show_keys()
 	for k in _pages:
 		_pages[k].visible = k == which
 		var b: Button = _tab_buttons[k]
+		b.add_theme_stylebox_override("normal", UiKit.menu_style("active" if k == which else "card"))
 		b.add_theme_color_override("font_color", UiKit.AMBER if k == which else UiKit.DIM)
-		b.modulate = Color.WHITE if k == which else Color(0.78, 0.78, 0.78)
+	_page_title.text = {"display": "Screen and graphics", "audio": "Sound and subtitles",
+		"controls": "Mouse and key bindings", "gameplay": "Camera and assists",
+		"dwarf": "Choose your dwarf", "world": "World rules"}[which]
+	_scroll.scroll_vertical = 0
 
 
 ## F759: the key list. Click a key's button, then press the new key or mouse button (Esc = never mind).
@@ -258,43 +322,29 @@ func _build_controls(parent: Node) -> void:
 	var tip := UiKit.label(top, "Click a key, then press the new one. Hotbar 1-9 and Esc stay as they are.", 14, UiKit.DIM)
 	tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var reset := UiKit.dark_button(Button.new(), 16)
+	var reset := UiKit.menu_button(Button.new(), 16)
 	reset.name = "ResetKeys"
 	reset.text = "Reset to default"
-	reset.focus_mode = Control.FOCUS_NONE
 	reset.pressed.connect(func():
 		_waiting = ""
 		Controls.reset_keys()
 		_show_keys())
 	top.add_child(reset)
-	var scroll := ScrollContainer.new()  # (F876: big and easy to read; scrolls if the screen is small)
-	scroll.name = "ControlsList"
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	parent.add_child(scroll)
-	var grid := GridContainer.new()
-	grid.columns = 4  # two columns of key + what it does
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 5)
-	scroll.add_child(grid)
-	var list: Array = Controls.REMAP
-	var half := ceili(list.size() / 2.0)
-	for i in half:
-		for row in [list[i], list[i + half] if i + half < list.size() else []]:
-			if row.is_empty():
-				continue
-			var b := UiKit.dark_button(Button.new(), 16)
-			b.name = "Key_" + row[0]
-			b.focus_mode = Control.FOCUS_NONE
-			b.custom_minimum_size = Vector2(110, 30)
-			var action: String = row[0]
-			b.pressed.connect(func():
-				_waiting = action
-				_show_keys())
-			grid.add_child(b)
-			_key_buttons[action] = b
-			UiKit.label(grid, row[1], 15, UiKit.TEXT).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var list := VBoxContainer.new()
+	list.name = "ControlsList"
+	list.add_theme_constant_override("separation", 2)
+	parent.add_child(list)
+	for row in Controls.REMAP:
+		var target := _row(list, row[1])
+		var b := UiKit.menu_button(Button.new(), 16)
+		b.name = "Key_" + row[0]
+		b.custom_minimum_size = Vector2(110, 32)
+		var action: String = row[0]
+		b.pressed.connect(func():
+			_waiting = action
+			_show_keys())
+		target.add_child(b)
+		_key_buttons[action] = b
 	_show_keys()
 
 
@@ -305,7 +355,7 @@ func _show_keys() -> void:
 
 ## While a key button waits, the next key or mouse button press becomes its new key.
 func _input(event: InputEvent) -> void:
-	if _waiting == "" or not is_visible_in_tree() or not event.is_pressed() or event.is_echo():
+	if _waiting == "" or tab != "controls" or not is_visible_in_tree() or not event.is_pressed() or event.is_echo():
 		return
 	var code := Controls.code_of(event)
 	if code == 0:
@@ -317,9 +367,38 @@ func _input(event: InputEvent) -> void:
 	_show_keys()
 
 
-## A setting's name over its control.
+## One readable row, with the label on the left and its control on the right.
 func _row(parent: Node, text: String) -> VBoxContainer:
-	var r := VBoxContainer.new()
-	parent.add_child(r)
-	UiKit.label(r, text, 16, UiKit.AMBER)
-	return r
+	var surface := PanelContainer.new()
+	surface.add_theme_stylebox_override("panel", UiKit.menu_style("card", 8))
+	parent.add_child(surface)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	surface.add_child(row)
+	var label := UiKit.label(row, text, 16, UiKit.TEXT)
+	label.custom_minimum_size.x = 135
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.size_flags_stretch_ratio = 0.85
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var control := VBoxContainer.new()
+	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(control)
+	return control
+
+
+func _meter(parent: Node, slider: HSlider, suffix: String) -> void:
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 12)
+	parent.add_child(line)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiKit.menu_focus(slider)
+	line.add_child(slider)
+	var value := UiKit.label(line, "", 16, UiKit.AMBER)
+	value.custom_minimum_size.x = 46
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var update := func(): value.text = "%d%s" % [roundi(slider.value), suffix]
+	slider.value_changed.connect(func(_v: float): update.call())
+	visibility_changed.connect(update)
+	update.call()

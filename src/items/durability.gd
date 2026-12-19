@@ -1,7 +1,7 @@
 class_name Durability
 ## Tools and weapons wear out (Nov 20; Quick Fix repairs anywhere, Thrifty makes gear wear slower).
 ##  - Pickaxes, axes, weapons and shields. One "use" = a hit on rock, wood or a creature, or a blocked hit.
-##  - They last USES[tier] uses: stone 150, copper 300, silver 500. Clothes and armor don't wear (yet).
+##  - They last USES[tier] uses: stone 150, copper 300, silver 500. Protective armor wears when it takes a hit.
 ##  - At 0 the item is BROKEN, not lost: it does nothing (bare hands) until repaired.
 ##  - Repair at the station that upgrades it (Upgrades.station_for). Repairing is FREE (owner F568, Nov 21:
 ##    "repairing should cost nothing, like Valheim"); you only have to walk back to the bench.
@@ -13,10 +13,16 @@ const WARN := 0.1  ## "almost worn out" at 10% left
 
 
 static func wears(id: String) -> bool:
-	return Items.kind(id) in KINDS
+	return Items.kind(id) in KINDS or (Items.kind(id) == "wear" and int(Items.info(id).get("armor", 0)) > 0)
 
 
 static func max_uses(id: String) -> int:
+	if Items.kind(id) == "wear":
+		match Upgrades.material_for(id):
+			"silver_ingot":
+				return USES[2]
+			"copper_ingot", "bronze_ingot":
+				return USES[1]
 	return USES[clampi(Items.tier(id), 0, USES.size() - 1)]
 
 
