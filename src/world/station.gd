@@ -74,6 +74,20 @@ static func fire_under(pot: Node3D, stations: Array) -> Station:
 	return null
 
 
+## An oven upgrades the nearest campfire in range. Its recipes still run at that fire.
+static func fire_near_oven(oven: Station, stations: Array) -> Station:
+	var nearest: Station
+	var distance := EXTRA_RANGE
+	for st: Station in stations:
+		if st.kind != "campfire":
+			continue
+		var gap := st.global_position.distance_to(oven.global_position)
+		if gap <= distance and (nearest == null or gap < distance):
+			nearest = st
+			distance = gap
+	return nearest
+
+
 ## Which station a helper counts for ("" = it isn't a helper). "bellows" -> "anvil".
 static func helps_kind(item: String) -> String:
 	for k in EXTRAS:
@@ -116,6 +130,9 @@ func _extras_near() -> Dictionary:
 
 
 func _process(delta: float) -> void:
+	if kind == "campfire" and not jobs.is_empty() and not multiplayer.is_server():
+		# Guests show the active countdown. Only the host can finish a job or advance the queue.
+		jobs[0].left = maxf(float(jobs[0].left) - delta, 0.0)
 	if crop != "" and crop_left > 0.0:
 		crop_left = maxf(crop_left - delta, 0.0)
 	_label_timer -= delta

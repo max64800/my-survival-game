@@ -363,6 +363,9 @@ func scene_ready() -> void:
 			_pose_ready.rpc_id(other, sender)
 			_pose_ready.rpc_id(sender, other)
 	pose_peers[sender] = true
+	for st: Station in stations.values():
+		if st.kind == "campfire":
+			_ev_cooking_queue.rpc_id(sender, st.station_id, st.jobs)
 
 
 @rpc("authority", "reliable")
@@ -472,8 +475,9 @@ func _process(delta: float) -> void:
 			_quest_settle_owed()
 			if quest_auto and not Quest.started(world_state) and float(world_state.played) >= QUEST_AUTO_AFTER:
 				quest_start()
-		for st in stations.values():
-			for done in st.tick(delta):
+		for st: Station in stations.values():
+			var finished := st.tick(delta)
+			for done in finished:
 				var left: int = done[1]
 				if done[2] and storage:
 					left = AutoSmelt.store(st, storage, done[0], left)  # self-running furnaces fill a chest
@@ -483,6 +487,8 @@ func _process(delta: float) -> void:
 					var id := _next_drop_id
 					_next_drop_id += 1
 					_ev_spawn_drop.rpc(id, done[0], left, ready_spot(st), Vector3.ZERO)
+			if st.kind == "campfire" and not finished.is_empty():
+				_sync_cooking_queue(st)
 			if feed_now and storage and st.kind in AutoSmelt.KINDS:
 				AutoSmelt.feed(st, storage)
 			if st.tick_water(delta):
@@ -3207,6 +3213,8 @@ func request_craft(peer_id: int, recipe_id: String, station_id: int = 0) -> bool
 		return false
 	if st and st.level() < int(r.get("level", 1)):
 		return false  # needs a better-equipped station (F115)
+	if st and r.get("seconds", 0) > 0 and not st.can_queue():
+		return false
 	var pulled := _pull_for_craft(ps, recipe_id, st)
 	var fuel_item := ""
 	if r.get("fuel", 0) > 0:
@@ -3232,7 +3240,7 @@ func request_craft(peer_id: int, recipe_id: String, station_id: int = 0) -> bool
 				return false
 			extra_seconds += float(Recipes.get_recipe(sub).get("seconds", 0))
 	if r.get("seconds", 0) > 0 and st:
-		if not Crafting.missing(ps.inventory, recipe_id).is_empty() or not st.can_queue():
+		if not Crafting.missing(ps.inventory, recipe_id).is_empty():
 			return false
 		for item in r.inputs:
 			ps.inventory.remove(item, r.inputs[item])
@@ -3246,6 +3254,8 @@ func request_craft(peer_id: int, recipe_id: String, station_id: int = 0) -> bool
 			made *= 2  # Cooking ★50: now and then a double dish
 		st.queue_job(r.output, made, (r.seconds + extra_seconds) * (ps.progress.smelt_time_mult() if r.station == "smelter" else 1.0) \
 			* ps.progress.craft_time_mult(cooking))
+		if cooking:
+			_sync_cooking_queue(st)
 	else:
 		if not Crafting.craft(ps.inventory, recipe_id):
 			return false
@@ -3270,6 +3280,20 @@ func request_craft(peer_id: int, recipe_id: String, station_id: int = 0) -> bool
 	var xp := 10 if Items.stack_size(r.output) == 1 else (5 if skill == "cooking" else 1)
 	give_xp(peer_id, xp, skill)
 	return true
+
+
+func _sync_cooking_queue(st: Station) -> void:
+	var connected := multiplayer.get_peers()
+	for peer in pose_peers:
+		if connected.has(peer):
+			_ev_cooking_queue.rpc_id(peer, st.station_id, st.jobs)
+
+
+@rpc("authority", "reliable")
+func _ev_cooking_queue(station_id: int, jobs: Array) -> void:
+	var st: Station = stations.get(station_id)
+	if st and st.kind == "campfire":
+		st.jobs.assign(jobs)
 
 
 ## F888 (owner, Nov 25): what the bag is short of for this craft (and the in-between things auto-crafting makes
@@ -3500,6 +3524,16 @@ static func ready_spot(st: Station) -> Vector3:
 		var front := st.global_transform.basis.z * Vector3(1, 0, 1)
 		return st.global_position + front.normalized() * (Station.size_of(st.kind).z * 0.5 + 0.45) + Vector3.UP * 0.3
 	return st.global_position + Vector3.UP * (Station.size_of(st.kind).y + 0.15)
+
+
+## Finished recipes wait as ordinary pickups on top of the fire, including in older saves.
+func finished_cooking_at(st: Station) -> Dictionary:
+	var ready := {}
+	var spot := ready_spot(st)
+	for drop: Drop in _drops.values():
+		if drop.freeze and drop.global_position.is_equal_approx(spot):
+			ready[drop.item_id] = int(ready.get(drop.item_id, 0)) + drop.count
+	return ready
 
 
 ## Stations whose top is an open frame (what's made would sit inside it): their work waits in front instead.

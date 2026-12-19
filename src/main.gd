@@ -1752,6 +1752,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				hud.show_toast("Put the Cooking Pot on a campfire to cook stews.", 3.0)
 				return
 			st = fire
+		elif st and st.kind == "stone_oven":
+			var fire := Station.fire_near_oven(st, authority.stations.values())
+			if fire == null:
+				hud.show_toast("Place the Stone Oven near a campfire to unlock oven recipes.", 3.0)
+				return
+			if dwarf.global_position.distance_to(fire.global_position) > GameAuthority.STATION_REACH:
+				hud.show_toast("Open the campfire near this oven to cook.", 3.0)
+				return
+			st = fire
 		if st:
 			hud.open_station(st)
 			Controls.set_captured(false)
