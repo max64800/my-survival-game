@@ -268,6 +268,14 @@ func test_hand_made_models_fit_and_hold_together() -> void:
 	check(used_bad.is_empty(), "the game never uses a model that doesn't fit or has floating parts: %s" % [used_bad])
 
 
+func test_broken_watchtower_door_uses_its_grounded_halves() -> void:
+	var mesh := PieceNode.forged_mesh("door_broken", "cut_stone")
+	check(mesh != null, "the broken door uses its painted model")
+	if mesh != null:
+		check_eq(PieceMesh.islands(mesh).size(), 2, "both door halves remain separate")
+		check_eq(PieceNode.floating_parts("door_broken", mesh), 0, "both halves rest on the floor")
+
+
 # ---------------------------------------------------------------- taking a support out
 
 func test_removing_a_support() -> void:

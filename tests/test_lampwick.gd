@@ -274,10 +274,16 @@ func test_the_swinging_boulder_hits_and_can_be_shot_down() -> void:
 	var out := db.mine.ball_at(th, MineTraps.SWING_MAX)
 	check(Vector2(out.x - low.x, out.z - low.z).length() > 1.8, "it swings far along the walk")
 	var now := Time.get_unix_time_from_system()
-	var ball := db.mine.ball_at(th, MineTraps.swing_angle(now))
-	(r.player as Node3D).global_position = ball + Vector3.DOWN * 0.9
+	var ball := db.mine.ball_at(th, MineTraps.swing_angle_of(th, now))
+	var player: Node3D = r.player
 	var hp0: float = ps.vitals.health
-	db.mine.step(0.0)
+	# Draw and check the same swing pose for both cases. Move sideways across its swing plane.
+	var across: Vector3 = (th.xform as Transform3D).basis.x.normalized()
+	player.global_position = ball + Vector3.DOWN * 0.9 + across * (float(th.sw.hit) + 0.5)
+	db.mine._move_swing(th, now, r.auth)
+	check_eq(ps.vitals.health, hp0, "standing clear of the live swing: it misses")
+	player.global_position = ball + Vector3.DOWN * 0.9
+	db.mine._move_swing(th, now, r.auth)
 	check(ps.vitals.health < hp0, "standing where it swings: it hits you")
 	var shooter5: Node3D = GameAuthority.instance.get_player(1).node  # F755: a bolt needs its shooter within range
 	var was5 := shooter5.global_position

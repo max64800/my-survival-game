@@ -216,7 +216,7 @@ const LIST := {
 	"ruin_rubble": {name = "Rubble", group = "legacy", size = Vector3(1.6, 0.7, 1.6), units = 2, place = "free",
 		families = ["cut_stone", "clay_brick"], station = {"mason": 99}},
 	"door_broken": {name = "Broken Door", group = "legacy", size = Vector3(2.0, 0.3, 1.8), units = 1, place = "free",
-		families = ["cut_stone"], station = {"mason": 99}},
+		lies_in_parts = true, families = ["cut_stone"], station = {"mason": 99}},
 	# The Brewhall's wreckage (owner, Nov 20, F479; models: tools/asset_forge/builds/hearthbrick_v2_ruin.py, which also
 	# makes the brick ruin walls and rubble): its toppled chimney (cleared when the Brewhall is rebuilt) and a smashed
 	# barrel (rubble you hit to clear).
