@@ -1733,8 +1733,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if st and st.kind == "farm_plot":
 			# Ready: E picks it. Otherwise its menu opens: pick what to plant (F892, was: planted what you held).
 			if st.crop_ripe():
-				hud.show_toast("You pick the %s." % Items.display_name(st.crop), 2.0)
-				authority.ask_farm(st.station_id, "")
+				const CraftActivity := preload("res://src/ui/craft_activity.gd")
+				var plot := st
+				var crop := plot.crop
+				CraftActivity.begin(hud, "harvest", crop, "", func():
+					if is_instance_valid(plot) and plot.crop == crop and plot.crop_ripe():
+						authority.ask_harvest_plot(plot.station_id, crop))
 			else:
 				hud.open_farm(st)
 				Controls.set_captured(false)
@@ -1750,6 +1754,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			var fire := Station.fire_under(st, authority.stations.values())
 			if fire == null:
 				hud.show_toast("Put the Cooking Pot on a campfire to cook stews.", 3.0)
+				return
+			st = fire
+		elif st and st.kind == "stone_oven":
+			var fire := Station.fire_near_oven(st, authority.stations.values())
+			if fire == null:
+				hud.show_toast("Place the Stone Oven near a campfire to unlock oven recipes.", 3.0)
+				return
+			if dwarf.global_position.distance_to(fire.global_position) > GameAuthority.STATION_REACH:
+				hud.show_toast("Open the campfire near this oven to cook.", 3.0)
 				return
 			st = fire
 		if st:

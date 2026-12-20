@@ -3,11 +3,18 @@ extends PanelContainer
 ## The crafting list: by hand (shown next to the bag) or at a station (press E at it).
 ## Recipes you've unlocked appear; everyday ones you haven't found yet show as dark "?" shapes (F801). Missing ingredients show in red.
 
+const KitchenQueue := preload("res://src/ui/kitchen_queue.gd")
+const Activity := preload("res://src/ui/craft_activity.gd")
+const GemDragButton := preload("res://src/ui/gem_drag_button.gd")
+
 var peer_id := 1
 var station: Station = null  ## null = crafting by hand
 var _title: Label
 var _status: Label
 var _list: VBoxContainer
+var _kitchen: KitchenQueue
+var _kitchen_tick := 0.0
+var _queue_size := -1
 ## Making something takes a moment (owner, Nov 15, F92): a bar fills while the dwarf works.
 ## Walking away cancels it; nothing is used up until it's done.
 var _making := {}  ## {id, left, total, from (where you stood)}
@@ -66,6 +73,10 @@ func _ready() -> void:
 	fill.bg_color = Color(1.0, 0.75, 0.35)
 	_bar.add_theme_stylebox_override("fill", fill)
 	box.add_child(_bar)
+	_kitchen = KitchenQueue.new()
+	_kitchen.name = "KitchenQueue"
+	_kitchen.hide()
+	box.add_child(_kitchen)
 	_tabs = HFlowContainer.new()  # tabs wrap onto a second line instead of widening the panel
 	_tabs.add_theme_constant_override("h_separation", 4)
 	_tabs.add_theme_constant_override("v_separation", 4)
@@ -181,6 +192,9 @@ static func tab_of(recipe_id: String) -> String:
 
 func open_for(st: Station) -> void:
 	station = st
+	if st and st.kind == "campfire":
+		_tab = "Food"
+		_scroll.scroll_vertical = 0
 	reset_amount()
 	visible = true
 	refresh()
@@ -191,6 +205,13 @@ func refresh() -> void:
 	var ps: GameAuthority.PlayerState = auth.get_player(peer_id) if auth else null
 	if ps == null or not is_inside_tree():
 		return
+	var kitchen := is_instance_valid(station) and station.kind == "campfire"
+	_kitchen.visible = kitchen
+	_status.show()
+	if kitchen:
+		_update_kitchen()
+		_queue_size = station.jobs.size()
+	_bar.visible = not kitchen
 	var special := station != null and station.kind in ["rune_slab", "gem_bench"]
 	_detail.visible = not special
 	_tabs.visible = not special
@@ -204,8 +225,8 @@ func refresh() -> void:
 		_gem_bench(ps)
 		return
 	var where := Recipes.HAND if station == null else station.kind
-	_title.text = "Crafting" if station == null else Items.display_name(station.kind)
-	_status.text = station.busy_text() if station else ""
+	_title.text = "Campfire Kitchen" if kitchen else ("Crafting" if station == null else Items.display_name(station.kind))
+	_status.text = station.busy_text() if station and not kitchen else ""
 	if not _making.is_empty():
 		_status.text = "Making %s…" % Items.display_name(Recipes.get_recipe(_making.id).output)
 	if station and Station.EXTRAS.has(station.kind):
@@ -216,6 +237,7 @@ func refresh() -> void:
 			_status.text = "Put a Cooking Pot on the fire to reach level %d." % (station.level() + 1) if nxt == "cooking_pot" else "Place a %s within %d m to reach level %d." % [Items.display_name(nxt), int(Station.EXTRA_RANGE), station.level() + 1]
 	if station and station.kind in AutoSmelt.KINDS and _status.text == "":
 		_status.text = "Works by itself: put %s in a chest within 5 m." % 			("wood" if station.kind == "kiln" else "ore and coal")
+	_status.visible = not kitchen or not _status.text.is_empty()
 	var keep_scroll := _scroll.scroll_vertical  # the list stays where it was after you make something (F129)
 	UiKit.clear(_list)
 	UiKit.clear(_tabs)
@@ -226,10 +248,11 @@ func refresh() -> void:
 		ids = Recipes.for_station(Recipes.HAND) + ids  # anything you can make by hand, you can make here too (owner F174)
 	var shadows := {}  # F801: not found yet, shown dark with a "?". Ruin/dungeon/rune ones stay hidden (F637).
 	for id in ids:
+		var tab := "Food" if kitchen and Items.kind(Recipes.get_recipe(id).output) == "waterskin" else tab_of(id)
 		if Recipes.is_unlocked(id, ps.seen, auth.taught_recipes()):
-			by_tab[tab_of(id)] = by_tab.get(tab_of(id), []) + [id]
+			by_tab[tab] = by_tab.get(tab, []) + [id]
 		elif Recipes.LIST[id].unlock is Array:
-			shadows[tab_of(id)] = shadows.get(tab_of(id), []) + [id]
+			shadows[tab] = shadows.get(tab, []) + [id]
 	if not by_tab.has(_tab):
 		_tab = ""
 		for t in TABS:
@@ -250,11 +273,19 @@ func refresh() -> void:
 		var pick: String = t
 		tb.pressed.connect(func(): _tab = pick; _scroll.scroll_vertical = 0; refresh())
 		_tabs.add_child(tb)
+	if kitchen:
+		_tabs.visible = _tabs.get_child_count() > 1
 	var shown := 0
-	var cards := GridContainer.new()
-	cards.columns = CARD_COLUMNS
-	cards.add_theme_constant_override("h_separation", 6)
-	cards.add_theme_constant_override("v_separation", 6)
+	var cards: Container
+	if kitchen:
+		cards = VBoxContainer.new()
+		cards.add_theme_constant_override("separation", 4)
+	else:
+		var grid := GridContainer.new()
+		grid.columns = CARD_COLUMNS
+		grid.add_theme_constant_override("h_separation", 6)
+		grid.add_theme_constant_override("v_separation", 6)
+		cards = grid
 	_list.add_child(cards)
 	var tab_ids: Array = by_tab.get(_tab, [])
 	if not _picked in tab_ids:
@@ -262,15 +293,17 @@ func refresh() -> void:
 	var stock := stock_of(ps)  # your bag and the chests nearby (F888)
 	for id in tab_ids:
 		shown += 1
-		cards.add_child(_card(id, stock))
-	if not tab_ids.is_empty():  # a tab with nothing found yet stays hidden, so its picture can't give anything away
+		cards.add_child(_kitchen_recipe(id, stock) if kitchen else _card(id, stock))
+	if kitchen and not shadows.get(_tab, []).is_empty():
+		UiKit.label(cards, "Find more ingredients to discover recipes.", 13, UiKit.DIM)
+	elif not tab_ids.is_empty():  # a tab with nothing found yet stays hidden, so its picture can't give anything away
 		for id in shadows.get(_tab, []):
 			shown += 1
 			cards.add_child(_card(id, stock, true))
 	_show_detail(stock)
 	# The card area is only as tall as its cards, up to 3 rows (F247: no empty space under the icons).
 	var rows := ceili(maxi(shown, 1) / float(CARD_COLUMNS))
-	_scroll.custom_minimum_size.y = mini(rows, 3) * (CARD + 6) - 6
+	_scroll.custom_minimum_size.y = mini(maxi(shown, 1), 3) * 40 if kitchen else mini(rows, 3) * (CARD + 6) - 6
 	_scroll.set_deferred("scroll_vertical", keep_scroll)
 	if shown == 0:
 		var l := Label.new()
@@ -335,6 +368,18 @@ func start_making(recipe_id: String, count: int = -2) -> void:
 	if me_ps:
 		count = mini(count, maxi(can_make_count(recipe_id, stock_of(me_ps)), 1))
 	count = maxi(count, 1)
+	var recipe := Recipes.get_recipe(recipe_id)
+	if is_instance_valid(station) and station.kind == "campfire" and recipe.get("station") == "campfire":
+		var fire := station
+		var servings := mini(count, Station.MAX_QUEUE - fire.jobs.size())
+		if servings <= 0 or me_ps == null or not _ready_to_make(recipe_id, stock_of(me_ps)):
+			return
+		Activity.begin(self, Activity.cooking_kind(recipe.output), recipe.output, "", func():
+			if is_instance_valid(fire) and station == fire and GameAuthority.instance:
+				for i in servings:
+					GameAuthority.instance.ask_craft(recipe_id, fire.station_id)
+				_refresh_after_activity())
+		return
 	var one := craft_time(recipe_id) * (_prog().craft_time_mult(false) if _prog() else 1.0)  # Crafting: −3% per 10 levels
 	if one <= 0.0:
 		for i in count:
@@ -365,6 +410,27 @@ func _finish(recipe_id: String) -> void:
 	get_tree().create_timer(0.15).timeout.connect(refresh)
 
 
+func _refresh_after_activity() -> void:
+	if is_inside_tree():
+		get_tree().create_timer(0.15).timeout.connect(refresh)
+
+
+func _slot_activity(kind: String, slot: int, gem: String, action: Callable) -> void:
+	var auth := GameAuthority.instance
+	var ps := auth.get_player(peer_id) if auth else null
+	if ps == null or not is_instance_valid(station):
+		return
+	var original: Dictionary = ps.inventory.get_slot(slot).duplicate(true)
+	if original.is_empty():
+		return
+	var bench := station
+	Activity.begin(self, kind, original.id, gem, func():
+		if is_instance_valid(auth) and auth == GameAuthority.instance and is_instance_valid(bench) and station == bench:
+			if auth.get_player(peer_id) == ps and ps.inventory.get_slot(slot) == original:
+				action.call()
+			_refresh_after_activity())
+
+
 func _me() -> Node3D:
 	var auth := GameAuthority.instance
 	var ps: GameAuthority.PlayerState = auth.get_player(peer_id) if auth else null
@@ -372,8 +438,16 @@ func _me() -> Node3D:
 
 
 func _process(delta: float) -> void:
+	if visible and _kitchen.visible and is_instance_valid(station):
+		_kitchen_tick -= delta
+		if _kitchen_tick <= 0.0:
+			_kitchen_tick = 0.25
+			if _queue_size != station.jobs.size():
+				refresh()
+			else:
+				_update_kitchen()
 	if _making.is_empty():
-		if visible and station and not station.jobs.is_empty():
+		if visible and station and not _kitchen.visible and not station.jobs.is_empty():
 			_status.text = station.busy_text()  # (F955: the cooking count-down runs while the menu is open)
 		return
 	var me := _me()
@@ -398,6 +472,44 @@ func _process(delta: float) -> void:
 		reset_amount()  # F920: after a batch the amount goes back to ×1
 		for i in count:  # the whole amount at once (F555); the host checks each one, so a short bag just stops
 			_finish(id)
+
+
+func _update_kitchen() -> void:
+	var auth := GameAuthority.instance
+	_kitchen.show_status(station.jobs, auth.finished_cooking_at(station) if auth else {})
+
+
+func _kitchen_recipe(recipe_id: String, stock: Inventory) -> Button:
+	var recipe := Recipes.get_recipe(recipe_id)
+	var b := UiKit.dark_button(Button.new(), 15)
+	b.name = "KitchenRecipe_" + recipe_id
+	b.custom_minimum_size.y = 36
+	b.focus_mode = Control.FOCUS_NONE
+	b.text = Items.display_name(recipe.output)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	b.add_theme_constant_override("icon_max_width", 27)
+	b.icon = Items.icon(recipe.output)
+	b.add_theme_stylebox_override("normal", UiKit.style("slot_selected" if _picked == recipe_id else "card", 6, 10))
+	var status := "Can cook"
+	if station.level() < int(recipe.get("level", 1)):
+		status = "Needs " + Items.display_name(station.next_extra())
+	elif not _ready_to_make(recipe_id, stock):
+		status = "Missing ingredients"
+	var badge := UiKit.label(b, status, 13, UiKit.AMBER if status == "Can cook" else UiKit.DIM)
+	badge.name = "Availability"
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	badge.offset_right = -10
+	# Reserve room for the right-aligned availability label even on a long recipe name.
+	for look in ["normal", "pressed", "hover", "focus"]:
+		var style := b.get_theme_stylebox(look).duplicate() as StyleBox
+		style.content_margin_right = 145
+		b.add_theme_stylebox_override(look, style)
+	b.pressed.connect(func(): _picked = recipe_id; refresh())
+	return b
 
 
 func _prog() -> Progression:
@@ -524,8 +636,12 @@ func _upgrade_card(inv: Inventory, s: Dictionary, slot_index: int) -> PanelConta
 		b.disabled = not ok
 		b.custom_minimum_size = Vector2(110, 36)
 		b.pressed.connect(func():
-			GameAuthority.instance.ask_upgrade(slot_index, station.station_id)
-			get_tree().create_timer(0.15).timeout.connect(refresh))
+			if Items.kind(s.id) == "wear":
+				_slot_activity("armor", slot_index, "", func():
+					GameAuthority.instance.ask_upgrade(slot_index, station.station_id))
+			else:
+				GameAuthority.instance.ask_upgrade(slot_index, station.station_id)
+				_refresh_after_activity())
 		buttons.add_child(b)
 	return card
 
@@ -728,23 +844,42 @@ func _show_detail(inv: Inventory) -> void:
 		_detail_needs.add_child(Control.new())
 		UiKit.label(_detail_needs, "needs level %d" % int(r.level), 14, UiKit.MISSING)
 		_detail_needs.add_child(Control.new())
-	_craft_button.disabled = not _ready_to_make(_picked, inv) or not _making.is_empty()
+	var kitchen := _kitchen.visible
+	var full := kitchen and not station.can_queue()
+	_craft_button.text = "Queue full" if full else ("Cook" if kitchen else "Craft")
+	_craft_button.disabled = full or not _ready_to_make(_picked, inv) or not _making.is_empty()
 	if _picked != _amount_for:  # F920 (owner, Nov 27): a new pick starts at ×1 (6 maces were made by a left-over amount)
 		_amount_for = _picked
 		reset_amount()
-	_amount_slider.max_value = maxi(1, can_make_count(_picked, inv))  # the slider never goes past what you can make
+	var limit := can_make_count(_picked, inv)
+	if kitchen:
+		limit = mini(limit, Station.MAX_QUEUE - station.jobs.size())
+	_amount_slider.max_value = maxi(1, limit)  # the slider never goes past what you can make
 	_amount_slider.editable = _amount_slider.max_value > 1
 
 
 ## The Gem Bench (combat doc 4.4): every item with sockets, its gems, and the gems you carry.
 func _gem_bench(ps: GameAuthority.PlayerState) -> void:
 	_title.text = "Gem Bench"
-	_status.text = "Socketing is free. Taking a gem out costs %d gold. 3 of the same gem make 1 better one." % Gems.REMOVE_COST.gold_coin
+	_status.text = "Drag a gem onto compatible gear. Removing a gem costs %d gold." % Gems.REMOVE_COST.gold_coin
 	UiKit.clear(_list)
 	var carried := []
+	var gold := ps.inventory.count_of("gold_coin")
 	for s in ps.inventory.slots:
 		if not s.is_empty() and Gems.gem_of(s.id) != "" and not carried.has(Gems.gem_of(s.id)):
 			carried.append(Gems.gem_of(s.id))
+	if not carried.is_empty():
+		var tray := HFlowContainer.new()
+		_list.add_child(tray)
+		for gem: String in carried:
+			var token := GemDragButton.new()
+			UiKit.dark_button(token, 13)
+			token.gem = gem
+			token.text = "%s ×%d" % [Gems.full_name(gem), ps.inventory.count_of(Gems.item_id(gem))]
+			token.icon = Items.icon(Gems.item_id(gem))
+			token.add_theme_constant_override("icon_max_width", 22)
+			token.tooltip_text = Gems.describe(gem)
+			tray.add_child(token)
 	# Combining: every gem you hold 3 of.
 	for g in carried:
 		if not Gems.NORMAL.has(Gems.base_of(g)) or Gems.level_of(g) >= Gems.MAX_LEVEL:
@@ -754,11 +889,14 @@ func _gem_bench(ps: GameAuthority.PlayerState) -> void:
 		var b := Button.new()
 		b.text = "Combine 3 %s into 1 %s  (%d gold, you have %d gems)" % [Gems.full_name(g), Gems.full_name(next), Gems.COMBINE_GOLD[Gems.level_of(next)], have]
 		b.tooltip_text = Gems.describe(next)
-		b.disabled = have < 3
+		b.disabled = have < 3 or gold < int(Gems.COMBINE_GOLD[Gems.level_of(next)])
 		var gem: String = g
 		b.pressed.connect(func():
-			GameAuthority.instance.ask_combine(gem)
-			get_tree().create_timer(0.15).timeout.connect(refresh))
+			var bench := station
+			Activity.begin(self, "combine", Gems.item_id(gem), gem, func():
+				if is_instance_valid(bench) and station == bench and GameAuthority.instance:
+					GameAuthority.instance.ask_combine(gem)
+					_refresh_after_activity()))
 		_list.add_child(b)
 	# F1132: any 3 Rough gems make a Homing Stone (the kinds you have most of go first).
 	var home_gems := GameAuthority.homing_gems(ps.inventory)
@@ -785,10 +923,19 @@ func _gem_bench(ps: GameAuthority.PlayerState) -> void:
 			continue
 		any = true
 		var gems: Array = s.get("gems", [])
-		var l := Label.new()
+		var l := UiKit.dark_button(Button.new(), 15)
 		l.text = "%s  (%d of %d sockets used%s)" % [Items.display_name(s.id), gems.size(), holds,
 			", 1 is epic" if Gems.epic_socket_count(s.id) > 0 else ""]
-		l.add_theme_font_size_override("font_size", 16)
+		l.icon = Items.icon(s.id)
+		l.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.add_theme_constant_override("icon_max_width", 26)
+		var target := i
+		l.set_drag_forwarding(
+			func(_at: Vector2) -> Variant: return null,
+			func(_at: Vector2, data: Variant) -> bool:
+				return data is Dictionary and Gems.can_socket(ps.inventory.get_slot(target), data.get("bench_gem", "")),
+			func(_at: Vector2, data: Variant) -> void:
+				_open_socket(target, data.bench_gem))
 		_list.add_child(l)
 		var row := HBoxContainer.new()
 		_list.add_child(row)
@@ -796,11 +943,12 @@ func _gem_bench(ps: GameAuthority.PlayerState) -> void:
 			var b := Button.new()
 			b.text = "Take out %s" % Gems.full_name(gems[gi])
 			b.tooltip_text = Gems.describe(gems[gi])
+			b.disabled = gold < int(Gems.REMOVE_COST.gold_coin)
 			var slot_i := i
 			var idx := gi
 			b.pressed.connect(func():
-				GameAuthority.instance.ask_unsocket(slot_i, idx)
-				get_tree().create_timer(0.15).timeout.connect(refresh))
+				_slot_activity("remove", slot_i, gems[idx], func():
+					GameAuthority.instance.ask_unsocket(slot_i, idx)))
 			row.add_child(b)
 		if gems.size() < holds:
 			for g in carried:
@@ -812,14 +960,18 @@ func _gem_bench(ps: GameAuthority.PlayerState) -> void:
 				var slot_i := i
 				var gem: String = g
 				b.pressed.connect(func():
-					GameAuthority.instance.ask_socket(slot_i, gem)
-					get_tree().create_timer(0.15).timeout.connect(refresh))
+					_open_socket(slot_i, gem))
 				row.add_child(b)
 	if not any:
 		var l := Label.new()
 		l.text = "Copper and better weapons, shields, tools and armor have a gem socket. Stone and leather ones don't. Bronze armor also has an epic socket."
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD
 		_list.add_child(l)
+
+
+func _open_socket(slot: int, gem: String) -> void:
+	_slot_activity("socket", slot, gem, func():
+		GameAuthority.instance.ask_socket(slot, gem))
 
 
 ## The Rune Slab: carve runes you carry. Each colour helps one skill branch; a full set gives a big perk.

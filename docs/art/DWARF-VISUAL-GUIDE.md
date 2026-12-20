@@ -239,3 +239,5 @@ Check the underside of each spike and the inside edge beside the backplate from 
 ### December 18 gameplay integration
 
 The owner approved the rear shoulder fit, extended spear seat, distinct great axe sequence and reversed shovel hands for gameplay for now. Keep the same pose sources in the viewer and player. The normal player model uses DwarfCombatPose (dwarf_combat_pose.gd) for supported actions. Locomotion, reactions, unsupported wardrobe combinations, enemy rigs and the separate iron trial retain their earlier presentation. Check the seam with movement, guard, cape and lantern in a playable build. A still capture alone cannot approve that transition.
+
+December 20, craft close-ups. The owner wants hands to match the actual dwarves or to leave them out. Keep tools animated on their own until a convincing dwarf grip is ready. Match the backdrop detail and scale to the game gear. Keep the sword and mail prominent and give gems irregular cuts, chips and cracks.

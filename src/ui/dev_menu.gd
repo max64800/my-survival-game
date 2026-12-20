@@ -9,6 +9,19 @@ var mode: BuildMode
 var _list: VBoxContainer
 var _tools: HFlowContainer
 const FAST := 5.0  ## fast forward: the whole game runs this many times faster
+const CraftActivity := preload("res://src/ui/craft_activity.gd")
+const CRAFT_PREVIEWS := [
+	["roast", "Skewer and roast", "dish_glowcap_skewer", ""],
+	["stew", "Soup and stew", "dish_hearth_stew", ""],
+	["oven", "Pie and oven", "dish_jungle_pie", ""],
+	["brew", "Brew and tea", "drink_moss_ale", ""],
+	["socket", "Socket a gem", "sword_bronze", "ember"],
+	["remove", "Remove a gem", "helm_bronze", "ember"],
+	["combine", "Combine gems", "gem_keen", "keen"],
+	["armor", "Upgrade armor", "mail_bronze", ""],
+	["harvest", "Harvest a crop", "root_tuber", ""],
+]
+
 
 
 ## Dev tools exist only in debug builds (the exported game for players is a release build).
@@ -39,14 +52,61 @@ func _ready() -> void:
 	title.text = "Dev menu  ·  P to close"
 	title.add_theme_font_size_override("font_size", 20)
 	v.add_child(title)
-	var note := Label.new()
-	note.text = "Top: fast forward and teleport (Go: …). Below: pick a blueprint to preview and place it (no hammer needed): aim, Q / E to turn, left click to place.\nThen open its Builder's Chest (E) and press P: it fills with everything the building still needs."
-	v.add_child(note)
+	var tabs := TabContainer.new()
+	tabs.custom_minimum_size.x = 540
+	v.add_child(tabs)
+	var world_page := ScrollContainer.new()
+	world_page.name = "World and building"
+	world_page.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	world_page.custom_minimum_size.y = clampf(get_viewport_rect().size.y - 206.0, 200.0, 540.0)
+	tabs.add_child(world_page)
+	var world_tools := VBoxContainer.new()
+	world_tools.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	world_page.add_child(world_tools)
+	var note := UiKit.label(world_tools, "Jump to a place or pick a blueprint to preview. Aim, Q / E to turn, left click to place. Press P at its Builder's Chest to fill it.", 14)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tools = HFlowContainer.new()
-	_tools.custom_minimum_size.x = 520
-	v.add_child(_tools)
+	world_tools.add_child(_tools)
 	_list = VBoxContainer.new()
-	v.add_child(_list)
+	world_tools.add_child(_list)
+	if enabled():
+		var games := VBoxContainer.new()
+		games.name = "Minigames"
+		games.add_theme_constant_override("separation", 6)
+		tabs.add_child(games)
+		UiKit.label(games, "Playtest an activity with sample gear and ingredients.", 14)
+		var buttons := GridContainer.new()
+		buttons.columns = 3
+		buttons.add_theme_constant_override("h_separation", 7)
+		buttons.add_theme_constant_override("v_separation", 7)
+		games.add_child(buttons)
+		for spec: Array in CRAFT_PREVIEWS:
+			var button := UiKit.dark_button(Button.new(), 15)
+			button.name = "CraftPreview_" + spec[0]
+			button.text = spec[1]
+			var card := TextureRect.new()
+			card.texture = load("res://assets/ui/craft/card_%s.png" % spec[0])
+			card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			card.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			button.add_child(card)
+			card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 7)
+			card.offset_bottom = -31
+			button.custom_minimum_size.y = clampf((get_viewport_rect().size.y - 196.) / 3., 60., 116.)
+			for state in ["normal", "hover", "pressed", "hover_pressed"]:
+				var frame := button.get_theme_stylebox(state).duplicate() as StyleBox
+				frame.content_margin_top = button.custom_minimum_size.y - 29
+				button.add_theme_stylebox_override(state, frame)
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			button.pressed.connect(_open_craft_preview.bind(spec))
+			buttons.add_child(button)
+	tabs.tab_changed.connect(func(_tab: int): reset_size.call_deferred())
+
+
+func _open_craft_preview(spec: Array) -> void:
+	if not enabled() or not is_visible_in_tree():
+		return
+	CraftActivity.begin(self, spec[0], spec[2], spec[3], func(): pass)
 
 
 ## Every place worth jumping to: {name: where}. The start, your bed, and each place the world grew (CaveMaker's *_spot).
