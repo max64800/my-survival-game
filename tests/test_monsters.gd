@@ -304,6 +304,31 @@ func test_parry_stuns_the_monster() -> void:
 	_teardown()
 
 
+## F1393: the guard's direct heavy swing is parryable with a sword or shield.
+func test_guard_smash_can_be_parried_after_commit() -> void:
+	await _setup(false)
+	var guard := _spawn("kings_guard_1", Vector3(0.0, 0.0, 1.0))
+	var smash := MonsterManager.attack_named(guard, "Guard's Smash")
+	check_eq(smash.get("parry"), "any", "the heavy swing accepts either defense")
+	check(float(smash.get("commit", 0.0)) > 0.0, "the swing commits before impact")
+	check(float(smash.get("recovery_extra", 0.0)) > 0.0, "the player has time to counter")
+	var fake := player as FakeDwarf
+	for shield in [false, true]:
+		fake.defense = {holding = true, pressed_ago = 0.05, weapon = "sword", shield = shield, tier = 1}
+		fake.parried = false
+		guard.model.rotation.y = 0.0
+		auth.monsters._ev_tell(guard.uid, 1, 0.0, 21.0, 2.3, false, false, "Guard's Smash")
+		auth.monsters._judge_incoming()
+		check(fake.parried, "a timely parry catches the guard's direct blow (shield %s)" % shield)
+	var health := ps.vitals.health
+	fake.defense = {holding = false, pressed_ago = -1.0, weapon = "sword", shield = false, tier = 1}
+	player.global_position = guard.global_position + Vector3.BACK
+	auth.monsters._ev_tell(guard.uid, 1, 0.0, 21.0, 2.3, false, false, "Guard's Smash")
+	auth.monsters._judge_incoming()
+	check_eq(ps.vitals.health, health, "stepping behind the committed arc avoids the open hit")
+	_teardown()
+
+
 ## F1190 (owner, Dec 8: "I still can parry the beetle's red charge, which should not be possible"): nothing parries
 ## a beetle's charge, not even a shield right on time; the shield only blocks it (less damage).
 func test_beetle_charge_cant_be_parried() -> void:

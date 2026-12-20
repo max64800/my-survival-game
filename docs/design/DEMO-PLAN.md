@@ -1,78 +1,71 @@
-# Demo plan: Steam Next Fest (F311)
+# Steam demo readiness (F311)
 
-Written Dec 7, 2026. Owner's choices (Dec 7): demo = start + 3 dungeons; ends at the 3rd dungeon or after 90 minutes;
-co-op up to 4 on. Which fest: **not decided**: the owner wants 5,000 wishlists first (under 1,000 on Dec 7).
+Owner’s Dec 7 scope is the normal Zone 1 start, three dungeons, and co-op for up to four.
+The demo ends at Pell’s Dig or after 90 minutes per world. The owner’s event target is 5,000
+wishlists. The last recorded count was under 1,000 on Dec 7.
 
-## 1. Which fest (decide on Jan 5)
-- **February fest** (Feb 22 - Mar 1, 2027): sign up by **Jan 10**, demo checked by Steam by **Jan 18**.
-- **June fest** (2027): dates and sign-up deadline are on Steamworks; check them in January.
-- Wishlists were under 1,000 on Dec 7, so 5,000 by Jan 5 is unlikely. **Build the demo on the February timeline
-  anyway.** A finished demo is the best way to get wishlists, whichever fest we pick.
-- 👤 Jan 5: look at Steamworks > Wishlists. 5,000 or close → sign up for February. Far below → June; then think about
-  releasing the demo early to grow wishlists (check Steam's Next Fest rules on demos that are already out first).
+## Next Fest dates
 
-## 2. What the demo has
-| | In the demo | Locked |
-|---|---|---|
-| Zone | Zone 1: the starting caves and the caves round them | Zone 2 (already off for new worlds, F1152) |
-| Dungeons | **Moss Gate, Lamp Tunnel, Pell's Dig** (dungeons 1-3) | Dungeons 4-12: entrance sealed, sign "In the full game" |
-| Ruins | The ruins in the demo area (rebuild with the hammer) | none extra (ruins are not the end) |
-| Systems | digging, crafting, building, skills, map, rune shrines near the start | Kingdom Door quest past the demo dungeons |
-| Co-op | Steam friends, up to 4 (host's world) | |
-| Saves | a separate demo world folder | demo worlds do **not** carry into the full game (simpler, no old-save risk) |
+Steamworks confirmed that February 22–March 1, 2027 was canceled. The January signup and
+review dates in the old plan are obsolete. June is the next listed edition. Steam plans
+October 2027 after that. [February cancellation](https://partner.steamgames.com/doc/marketing/upcoming_events/nextfest/feb_2027)
+· [June schedule and eligibility](https://partner.steamgames.com/doc/marketing/upcoming_events/nextfest/june_2027)
 
-**The end:** whichever comes first:
-1. The 3rd dungeon (Pell's Dig) is beaten, or
-2. 90 minutes of play in that world (the host's clock; saved with the world).
-
-Then a "Thanks for playing! Wishlist Dwarves Never Fall" screen with a button that opens the Steam store page
-(Steam overlay). After it, the end-point case lets you keep exploring the demo area; the 90-minute case returns to
-the menu.
-
-## 3. What has to be built (Claude)
-1. **Demo switch:** a second export preset "Windows Demo" with the custom feature `demo`; the game checks
-   `OS.has_feature("demo")`. Steam gives a demo its **own App ID**: the game uses it when `demo` is on
-   (`src/net/session.gd: STEAM_APP_ID`).
-2. **Locked dungeons 4-12:** sealed doors + sign, only in the demo (`src/world/dungeon_list.gd` order).
-3. **End screen + 90-minute clock** (saved with the world, host decides, everyone sees it: co-op ready).
-4. **Smaller download:** the full build is 4.5 GB. The demo preset leaves out what the demo never loads (concept
-   pictures, dungeons 4-12 models if they're separate) → aim for under 3 GB.
-5. Export from a **clean commit** (a fresh copy of the repo), never from the shared folder: another chat's unsaved
-   work otherwise ends up inside the build (seen Dec 7).
-
-## 4. Fix first (from FEEDBACK.md, Dec 7)
-**Must fix (a new player would hit it in the first hour):**
-- Game can hard-crash during a dungeon fight ("Claude noticed", needs the owner's OK to fix)
-- F417 FPS still dips to 9-13 at times (said 4×)
-- F1146 loading freezes at its end; F309 loading takes ~215 s on the Mac
-- F1157 mini-boss beetle next to the start; F1152 check zone 2 / black void is gone in new worlds
-- F103 how to get a sword/shield; F108 where to dig after the first cavern
-- F347 friends can't join a big world over Steam; F348 rejoining friend gets someone else's dwarf/bag
-- F1177 only 6 of 12 dungeons appear (the demo needs dungeons 1-3 every time)
-
-**Should fix (very visible in the first hour):** F1151 copper/tin look (owner: top priority), F1153 + F1154 rune
-shrines, F1155 stairs hop, F1156 spider at the start, F1158 cut-off ledges, F1160 bat hit sound, F1170 map legend +
-arrow, F1129 Kingdom Door start, F1135 loading pictures, F280 sword swing squashes the head.
-
-**Not for the demo:** new features (F756: feature freeze for the demo build), zone 2, music/voice (F738, F739), the
-other 39 open ideas.
-
-## 5. Checklist
-👤 = owner, 🤖 = Claude. Each week ends with an owner play test.
-
-| When | What |
+| Milestone | Steamworks date for 2027 |
 |---|---|
-| **Dec 7-13** | 🤖 demo switch, locked dungeons 4-12, end screen + 90-min clock. 🤖 dungeon-fight crash (after OK), F1157, F1152 check. 👤 Steamworks: create the **demo app** (gives the demo App ID) |
-| **Dec 14-20** | 🤖 F417 FPS dips, F1146 + F309 loading, F103, F108, F1177. 🤖 robot run through dungeons 1-3 start to end |
-| **Dec 21-27** | 🤖👤 co-op: F347 + F348 tested with **2 PCs and 2 Steam accounts**. 🤖 "should fix" list |
-| **Dec 28 - Jan 3** | 👤 full demo play test: solo once, co-op once (with a friend). 🤖 fixes from it. 🤖 demo download size |
-| **Jan 4** | 👤 run the demo on a **second PC** (a weaker one if possible; finishes F757 and checks F308's minimum) |
-| **Jan 5** | 👤 **decide: February or June** (wishlists) |
-| **Jan 6-9** | 🤖 demo build from a clean commit, upload to Steam (SteamPipe). 👤 demo store page text + screenshots. 👤 if February: **sign up for Next Fest** (don't wait for the 10th) |
-| **Jan 10** | ⛔ Next Fest sign-up deadline |
-| **Jan 11-13** | 👤 send the demo to Steam for review (gives a few days in case they ask for changes) |
-| **Jan 18** | ⛔ demo must be checked by Steam |
-| Jan 19 - Feb 21 | trailer, press/streamer keys, small fixes only. Fest: Feb 22 - Mar 1, a quick patch ready during it |
+| Base-game registration closes | Apr 25 at 11:59 p.m. PDT (Apr 26 at 10:59 a.m. Dubai) |
+| Submit demo build and store materials for Press Preview | May 10 |
+| Submit all required items for the festival | May 24 |
+| Press Preview opens | Jun 3 at 10 a.m. PDT (9 p.m. Dubai) |
+| Next Fest | Jun 14–21, beginning and ending at 10 a.m. PDT (9 p.m. Dubai). Demo must be live by the start. |
 
-If June is chosen on Jan 5: keep the same order, aim the demo at late January anyway, and use the extra months for
-polish and the "should fix" list.
+May 10 and May 24 are submission dates. Leave time for review and a second submission if
+needed. Steam requires store review even when the demo uses the base game’s page. The
+base game must have a public store page, remain unreleased through the event, and can
+participate in only one edition. A demo can be released early under the published rules.
+Check the base game’s eligibility and registration badge in Steamworks when the owner
+makes the event decision. [Next Fest rules](https://partner.steamgames.com/doc/marketing/upcoming_events/nextfest)
+· [Demo release checklist](https://partner.steamgames.com/doc/store/application/demos)
+
+## What’s built
+
+| Area | Current behavior |
+|---|---|
+| Start | The same Zone 1 opening as the full game, with the starting cave, crafting, building, ruins and rune shrines. The Kingdom Door can start the quest, whose later steps require full-game dungeons. |
+| Dungeons | Moss Gate, Lamp Tunnel and Pell’s Dig are open. Later dungeons are marked “In the full game” and have entrance seals. |
+| Ending | Beating Pell’s boss brings up the wishlist screen and lets players keep exploring. Running out of time shows the wishlist screen and sends players back to the menu when they choose to leave. The link opens the full game’s Steam page. |
+| Clock | The host uses the world’s saved play time. The 90 minutes start once loading finishes. The host sends warnings near 10 and 1 minute left. A timed-out world shows the ending again on reload. |
+| Co-op | The demo uses its own Steam App ID. Up to three friends can join the host’s world. The host decides the ending and sends it to the group. The Steam join and reconnect changes from F347 and F348 are built and await a real Steam playtest. |
+| Saves | Demo worlds use `user://demo_saves`, with no transfer to the full game. Graphics and control settings share the usual profile. Test and robot runs use separate save folders. |
+| Windows build | The `Windows Demo` preset enables the demo feature. The demo App ID was recorded as linked to the base game on Dec 7. The preset excludes concept art. The actual package size and the current depot, build and review status still need confirmation. |
+
+## What to do first
+
+- [ ] Run one fresh demo world from the opening through Pell’s Dig. Check that all three
+  dungeons appear (F1177), that the early directions and recipes make sense (F103 and
+  F108), and that loading and combat feel steady (F309, F1146 and F417). Confirm the
+  seals hold and note any crashes with the seed and location.
+- [ ] Check both endings with isolated saves. Reload just below and above the time
+  limit. Check the cursor, wishlist link, “Keep exploring” and “Back to the menu.”
+  Use Godot 4.7.2 and hand over the shared process slot before starting.
+- [ ] Test a clean Windows release export on a second PC without Godot. Keep the
+  executable, data pack and required extension binaries together. Confirm the demo
+  package size and make sure both Voxel Tools and GodotSteam load.
+- [ ] Run the exported demo over Steam with two PCs and two accounts. Test invites,
+  joining a heavily dug world, reconnecting to the same dwarf and bag, and both
+  endings on host and client. Verify capacity for four before advertising it.
+- [ ] Before submission, prepare the demo depot and build, review the store materials
+  against the shipped content, and confirm the base game’s promises against its
+  launch scope (regions, ruins, gear tiers, runes, dodge and parry, bosses, raids,
+  darkness, rune memories, and four-player online co-op). The depot, upload, Steam
+  review, registration and release steps
+  require owner authorization.
+
+## Owner decisions
+
+- June or a later edition, based on the current wishlist count and the demo’s readiness.
+  Use June as the planning target and keep the 5,000-wishlist goal.
+- Whether to release the demo early for wishlists, aim for Press Preview, or debut at
+  the event.
+- Whether to use the base game’s page for the demo or prepare a separate demo page.
+  Measure the first export before deciding whether a smaller download needs art changes.

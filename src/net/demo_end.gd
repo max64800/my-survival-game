@@ -14,6 +14,8 @@ const WARN_AT := [10.0, 1.0]  ## minutes left when everyone gets a line on their
 
 var auth: GameAuthority
 var screen: CanvasLayer  ## the "Thanks for playing" screen, while it shows
+var play_started := false
+var _pending_reason := ""
 var _timer := 0.0
 
 
@@ -22,7 +24,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not auth.is_host() or ended():
+	if not play_started or not auth.is_host() or ended():
 		return
 	_timer -= delta
 	if _timer <= 0.0:
@@ -56,12 +58,27 @@ func tick() -> void:
 @rpc("authority", "call_local", "reliable")
 func _ev_end(reason: String) -> void:
 	auth.world_state.demo_end = reason
-	show_screen(reason)
+	if play_started:
+		show_screen(reason)
+	else:
+		_pending_reason = reason
+
+
+## Everyone: wait until the loading screen is gone before taking the cursor.
+func start_play() -> void:
+	play_started = true
+	if _pending_reason != "":
+		show_screen(_pending_reason)
+		_pending_reason = ""
+	else:
+		check_on_join()
+	if auth.is_host():
+		tick()
 
 
 ## Everyone: a friend joining a world whose demo has run out sees the screen too (called after the world arrives).
 func check_on_join() -> void:
-	if String(auth.world_state.get("demo_end", "")) == "time":
+	if play_started and String(auth.world_state.get("demo_end", "")) == "time":
 		show_screen("time")
 
 
@@ -127,7 +144,11 @@ func _on_leave(reason: String) -> void:
 	if reason == "beaten":
 		screen.queue_free()
 		screen = null
-		Controls.set_captured(true)
+		var game := get_tree().current_scene
+		if game != null and game.has_method("menu_wants_cursor"):
+			Controls.set_captured(not game.hud.is_paused() and not game.menu_wants_cursor())
+		else:
+			Controls.set_captured(true)
 		return
 	var main := get_tree().current_scene
 	if main != null and main.has_method("pause_action"):

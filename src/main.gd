@@ -644,7 +644,7 @@ static func _prefetch(sd: int, layout: int, models_ready: Semaphore = null, rule
 		World._planned[key] = CaveMaker.new(sd, 3, 12, 0, rules)
 	var maker: CaveMaker = World._planned[key]
 	took.call("cave")
-	MineshaftField.plan(maker)  # F1146: the old mineshafts too (5.4 s on the Mac)
+	var mineshafts := MineshaftField.plan(maker)  # F1146: keep the plan for the model warm-up below.
 	took.call("mineshafts")
 	# F1146: the dungeons' and mineshafts' models read from the drive here, with their see-through copies; building
 	# them did both while the loading screen was stuck (the ~28 s "making the cave" freeze on the Mac). Held until
@@ -652,7 +652,7 @@ static func _prefetch(sd: int, layout: int, models_ready: Semaphore = null, rule
 	var models := {MineshaftField.COLLAR: true, MineshaftField.RING: true, MineshaftField.LADDER: true}
 	for d in maker.dungeons:
 		models.merge(DungeonBuild.placements(d, DungeonBuild.load_plan(String(d.id))))
-	for run: Dictionary in MineshaftField.plan(maker).get("runs", []):
+	for run: Dictionary in mineshafts.get("runs", []):
 		models.merge(run)
 	# F1320: request files in parallel when the renderer supports it reliably.
 	# Concurrent imports can deadlock the macOS release renderer and initialize
@@ -1489,6 +1489,8 @@ func _process(delta: float) -> void:
 		t = Time.get_ticks_usec()
 		dwarf.set_physics_process(true)
 		hud.set_loading(false)
+		if authority.demo_end:
+			authority.demo_end.start_play()
 		if _load_started_ms >= 0:
 			print("LOAD request to controls: %d ms" % (Time.get_ticks_msec() - _load_started_ms))
 			_load_started_ms = -1
@@ -1538,9 +1540,15 @@ func _notification(what: int) -> void:
 			Controls.set_captured(true)
 
 
+func _demo_end_visible() -> bool:
+	return authority != null and authority.demo_end != null and authority.demo_end.screen != null
+
+
 ## A menu is open that you use with the mouse (bag, station, chest, build menu B, blueprint book, map, skills, dev).
 ## While one is, a click that misses its buttons or coming back from Alt+Tab never hides the cursor (F708, F633).
 func menu_wants_cursor() -> bool:
+	if _demo_end_visible():
+		return true
 	return hud.is_bag_open() or hud.is_build_menu_open() or hud.is_blueprints_open() or hud.is_map_open() 		or hud.is_skills_open() or hud.is_dev_menu_open() or (hud.box_panel != null and hud.box_panel.visible) 		or get_tree().get_nodes_in_group("cursor_menu").any(func(n): return n is CanvasItem and n.is_visible_in_tree())  # (F1313: the Monster Arena's F10 menu)
 
 
@@ -1567,7 +1575,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		take_screenshot()
 	if event.is_action_pressed("quicksave") and _ready_to_play:
 		save_now("Saved (F5)")
-	if not _ready_to_play:
+	if not _ready_to_play or _demo_end_visible():
 		return
 	if DevMenu.enabled() and event.is_action_pressed("dev_free_cam") and dwarf:
 		toggle_free_cam()

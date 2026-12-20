@@ -647,6 +647,9 @@ func test_ghosts_drift_out_of_each_other() -> void:
 		m.dungeon_room = "workers_hall"
 		m._mgr = mgr
 		g.append(m)
+	for shade: Monster in g:
+		check((shade.collision_mask & Monster.MONSTER_LAYER) == 0, "ghosts can pass each other in a narrow doorway")
+		check((shade.collision_mask & PieceNode.PIECE_LAYER) != 0, "ghosts still respect solid dungeon walls")
 	var a: Vector3 = g[0]._ghost_space()
 	var b: Vector3 = g[1]._ghost_space()
 	check(a.length() > 0.3 and b.length() > 0.3, "both feel a push (%.2f, %.2f)" % [a.length(), b.length()])

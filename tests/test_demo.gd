@@ -66,3 +66,26 @@ func test_demo_worlds_save_in_their_own_folder() -> void:
 	check(Demo.SAVE_FOLDER != SaveGame.FOLDER, "demo worlds never mix with the full game's")
 	check(is_equal_approx(Demo.time_left(0.0), 90.0 * 60.0), "a new demo world has 90 minutes")
 	check(Demo.time_left(99999.0) == 0.0, "the clock stops at zero")
+
+
+func test_the_demo_clock_waits_for_play_after_loading() -> void:
+	var previous_demo_mode := Demo._on
+	_demo(true)
+	var auth := GameAuthority.new()
+	tree.root.add_child(auth)
+	var ending := auth.demo_end
+	var last_second := Demo.MINUTES * 60.0 - 1.0
+	auth.world_state.played = last_second
+
+	auth._process(2.0)
+	ending._process(2.0)
+	check_eq(auth.world_state.played, last_second, "loading leaves the saved play time alone")
+	check(not ending.ended(), "loading does not spend the world's last second")
+
+	ending.start_play()
+	auth._process(1.0)
+	ending._process(1.0)
+	check_eq(auth.world_state.get("demo_end", ""), "time", "the host ends the demo after the last second of play")
+
+	auth.free()
+	Demo._on = previous_demo_mode

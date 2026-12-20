@@ -215,7 +215,7 @@ for side in (1, -1):
 			return hip + (knee - hip) * (hip[2] - z) / (hip[2] - knee[2])
 		return knee + (ankle - knee) * (knee[2] - z) / (knee[2] - ankle[2])
 	dirl = lambda a, side=side: np.array([side * math.cos(a), math.sin(a), 0.0])  # (a = 0: out to his side; -pi/2 front)
-	OPEN = 2.25  # (the inside of the thigh stays open: his legs nearly touch there)
+	OPEN = 1.42 if STUDDED else 2.25  # Studded guards end outside the thigh centreline.
 	top, bot = HEM + 0.03, knee[2] + 0.045
 	nl = 3 if top - bot > 0.13 else 2
 	step = (top - bot) / nl

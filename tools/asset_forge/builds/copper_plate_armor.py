@@ -797,14 +797,14 @@ for phic, zc, hw, hh, pt, off, dm in ((FRONT, 0.735, 0.26, 0.172, 0.03, 0.018, 0
 		PF, PF_ZC, PF_REF = PL, zc, ref
 log("cuirass")
 if STUDDED:  # (F736 round 3, picture A: two leather straps crossed over the chest, a copper buckle where they cross)
-	XZ, XA = PF_ZC + 0.005, 0.9  # (where they cross; their angle from straight up)
+	XZ, XA = PF_ZC - 0.008, 1.10  # (where they cross; their angle from straight up)
 	PFB = sheet_bvh(PF)
 
 	def strap_ray(a):
 		r0 = torso_ray(FRONT, XZ, PF_REF)
 		return lambda U, V: r0(U * math.cos(a) - V * math.sin(a), U * math.sin(a) + V * math.cos(a))
 	for a, o_ in ((XA, 0.006), (-XA, 0.014)):  # (the second lies 8 mm over the first: no shimmer where they cross)
-		plate("chest_plate", strap_ray(a), 0.026, 0.18, off=o_, border=0.003, step=0.001, dome=0.0, pexp=8,
+		plate("chest_plate", strap_ray(a), 0.034, 0.213, off=o_, border=0.003, step=0.001, dome=0.0, pexp=8,
 			target=PFB, rivets=(80, 100, 260, 280), riv_size=0.009, engrave=False, stiff=(1, 3), mid=3)  # (strap leather)
 	plate("chest_plate", strap_ray(0.0), 0.038, 0.038, off=0.024, border=0.01, step=0.0, pexp=8, hole=0.55,
 		target=PFB, rivets=(), engrave=False, mid=2)
@@ -1309,7 +1309,9 @@ if STUDDED:  # (F736 round 4, owner: padded cloth sleeves like picture A: the un
 	_qp = np.empty(len(_q.pixels), np.float32)
 	_q.pixels.foreach_get(_qp)
 	_qp = _qp.reshape(-1, 4)
-	_qp[:, :3] = _qp[:, :3].mean(1, keepdims=True) * np.array([1.05, 0.88, 0.6])
+	# Keep the painted quilting. Tint in linear RGB so the sRGB export stays warm.
+	_quilt_value = _qp[:, :3].mean(1, keepdims=True)
+	_qp[:, :3] = np.clip(_quilt_value * [1.70, 0.87, 0.37], 0.0, 1.0)
 	_q.pixels.foreach_set(_qp.ravel())
 	_q.filepath_raw = str(Path(tempfile.gettempdir()) / "studded_quilt_col.png")
 	_q.file_format = "PNG"

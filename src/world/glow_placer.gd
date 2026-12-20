@@ -126,11 +126,12 @@ static func _place(maker: CaveMaker) -> Array[Dictionary]:
 			var p: Vector3 = s.pos
 			if p.y > (t.bottom as Vector3).y - 1.0 and p.y < (t.top as Vector3).y + 1.0 and Vector2(p.x - t.top.x, p.z - t.top.z).length() < float(t.width) * (0.75 if s.kind == DRIP else 0.5):
 				s.hidden = true
+	var first_extra_root := spots.size()
 	_add_bridge_roots(maker, spots, taken)
 	_add_tunnel_roots(maker, spots, taken, trees)  # F566 (last: older ids stay the same)
-	for s in spots:  # (and none of those on the old dirt path either: F870, the placement rule)
-		if maker.on_trail(s.pos, 0.3):
-			s.hidden = true
+	for i in range(first_extra_root, spots.size()):  # Earlier spots already checked the trail.
+		if maker.on_trail(spots[i].pos, 0.3):
+			spots[i].hidden = true
 	for s in spots:  # how far a drip's drops fall to the floor (owner F654: they vanished halfway down)
 		if s.kind == DRIP:
 			s.fall = drip_fall(maker, s.pos)

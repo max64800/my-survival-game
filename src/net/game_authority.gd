@@ -461,7 +461,8 @@ func _process(delta: float) -> void:
 		_tick_regrow(delta)
 		if rules.light_fuel:
 			_tick_torches(delta)
-		world_state.played = float(world_state.get("played", 0.0)) + delta  # this world's play time (dungeon refills)
+		if demo_end == null or demo_end.play_started:  # demo loading does not spend play time
+			world_state.played = float(world_state.get("played", 0.0)) + delta  # this world's play time (dungeon refills)
 		_refill_timer -= delta
 		if _refill_timer <= 0.0:
 			_refill_timer = DungeonLoot.CHECK_EVERY
