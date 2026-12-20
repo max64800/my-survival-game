@@ -1,5 +1,0 @@
-## December 20 · Combined Mac and crafting verification
-
-Integrated the crafting changes through 70bcf756 and the two extra script IDs from 788a8a73 on published 27b54ef5. Ported the remaining 987aab72 changes. The published base already had the 2f6d9119 startup and new-world shrine fixes and the loading test update. Kept shared checkout edits separate. Restored missing extracted textures in the isolated Godot 4.7.2 import cache after the first harvest test hit a resource error.
-
-28 focused checks and the Metal eight-flow station smoke passed. Quick passed 1486 with 329 timed skips. Full passed 1798 of 1815, including carved shrines and old cave layout. All 16 prior Mac failures repeated. The sole extra failure put an old-world replacement Watchtower chest on the opposite side. It passed in quick, three isolated rechecks and all seven tower checks on both the combined build and a control with the same Mac changes before crafting. No reproducible integration regression. Watch chest placement on save reload. Shutdown reported 10 CanvasItem leaks. Live armor and combat, fresh exported FPS and Windows Steam co-op still need testing.
