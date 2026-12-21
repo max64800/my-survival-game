@@ -116,6 +116,10 @@ func _limit(side:String,grip:Basis,goal:Vector3) -> Vector3:
 
 func _fight() -> void:
 	var small:=kind in ["lost_miner","tunnel_rat"]
+	if kind in WORKS_BOSSES and strike!="":
+		_brace_palms()
+		if not spinning:
+			_lead_shoulder()
 	if kind=="smeltwarden" and strike!="":
 		_ladle()
 		return
@@ -140,8 +144,11 @@ func _fight() -> void:
 		var correction:=(.16-atan2(line.z,line.y))*brace
 		_turn("spine",Quaternion(Vector3.RIGHT,correction))
 		_turn("head",Quaternion(Vector3.RIGHT,-.6*correction))
-	if kind in ["forge_foreman","master_of_works","foreman","bell_ringer","shield_guard","vault_guard"] and strike!="":
-		_heavy_hammer()
+	if kind in ["shield_guard","vault_guard"] and strike!="":
+		_guard_pick()
+		return
+	if kind in WORKS_BOSSES and strike!="":
+		_boss_swing()
 		return
 	if small:
 		# Limit the imported clip's dive at the spine while the legs step.
@@ -269,7 +276,7 @@ func _impact_point() -> Vector3:
 	if kind=="lost_miner" and contacts.size()==2:return slot*contacts[1]
 	if contacts.size()==1:return slot*contacts[0]
 	if kind in ["prop_warden","halfhelm"]:return slot*contacts[0 if spinning else -1]
-	if kind in ["forge_foreman","master_of_works","foreman","bell_ringer","shield_guard","vault_guard"]:return slot*contacts[0 if spinning else -1]
+	if kind in ["forge_foreman","master_of_works","foreman","bell_ringer","shield_guard","vault_guard"]:return slot*contacts[-1]
 	for tip in contacts:
 		var p:=slot*tip
 		if p.z>point.z:point=p
@@ -301,152 +308,168 @@ func _align_blow() -> void:
 	var turn:=Quaternion(ray.normalized(),goal.normalized())
 	_turn("upperarm.r",Quaternion.IDENTITY.slerp(turn,u))
 
-# Foreman's sweep follows his turning shoulders, including the exit.
-# Bell-Ringer's imported socket is beyond the knuckles. Anchor the tool to
-# the closed hands before solving reach, independently of the hammer's roll.
-func _bell_grip(hand:Vector3,shaft:Vector3,tool:Basis) -> void:
-	var sk:=get_skeleton()
-	var across:=_pose("upperarm.r").origin.direction_to(_pose("upperarm.l").origin)
+# The carved fists are built around the rest hand slots. The original clips
+# also animate those slots, so using them uncorrected slides the handle inside
+# the right palm during a swing. Only these six bosses have this equipment.
+const WORKS_BOSSES := ["foreman","bell_ringer","forge_foreman","master_of_works","gearmaster","smeltwarden"]
+var turn_follow := false
+var turn_age := 0.0
+var slam_follow := false
+
+func _brace_palms() -> void:
+	var sk := get_skeleton()
 	for suffix in [".r",".l"]:
-		var slot:=sk.find_bone("handslot"+suffix)
-		var center:=_pose("hand"+suffix)*Vector3(-.008 if suffix==".r" else .008,.087,-.012)
-		var parent:=sk.get_bone_global_pose(sk.get_bone_parent(slot))
-		sk.set_bone_pose_position(slot,parent.affine_inverse()*center)
-	var right:=_pose("upperarm.r").origin
-	var left:=_pose("upperarm.l").origin
-	var r:=_arm_span(".r")-.018
-	var l:=_arm_span(".l")-.018
-	var spacing:=shaft*.21
+		var id := sk.find_bone("handslot"+suffix)
+		sk.set_bone_pose(id,sk.get_bone_rest(id))
+
+# Fit both grips to the reach of both arms before aiming. The rear hand stays
+# beside the right hip. Only the end of the tool needs to cross the target.
+func _fit_haft(hand:Vector3, shaft:Vector3, span:float) -> Vector3:
+	var right := _pose("upperarm.r").origin
+	var left := _pose("upperarm.l").origin
+	var r := _arm_span(".r")
+	var l := _arm_span(".l")
 	for i in 5:
-		hand=left+(hand+spacing-left).limit_length(l)-spacing
-		hand=right+(hand-right).limit_length(r)
-	_bell_arm(".r",hand,shaft,Vector3.DOWN-across*.55)
-	_turn("handslot.r",(tool*_pose("handslot.r").basis.inverse()).orthonormalized().get_rotation_quaternion())
-	var goal:=_pose("handslot.r").origin+spacing
-	_bell_arm(".l",goal,shaft,Vector3.DOWN+across*.64)
-	gap=goal.distance_to(_pose("handslot.l").origin)
+		hand = left + (hand + shaft*span - left).limit_length(l) - shaft*span
+		hand = right + (hand - right).limit_length(r)
+	return hand
 
-func _bell_arm(suffix:String,palm:Vector3,shaft:Vector3,pole:Vector3) -> void:
-	var start:=_pose("upperarm"+suffix).origin
-	var elbow:=_pose("lowerarm"+suffix).origin
-	var wrist:=_pose("wrist"+suffix).origin
-	var slot:=_pose("handslot"+suffix)
-	var a:=start.distance_to(elbow)
-	var b:=elbow.distance_to(wrist)+wrist.distance_to(slot.origin)
-	var d:=clampf(start.distance_to(palm),absf(a-b)+.005,a+b-.005)
-	var aim:=start.direction_to(palm)
-	var along:=(a*a+d*d-b*b)/(2.*d)
-	var bend:=pole.slide(aim).normalized()
-	var joint:=start+aim*along+bend*sqrt(maxf(0.,a*a-along*along))
-	var forward:=joint.direction_to(palm)
-	var local:=_pose("hand"+suffix).basis
-	var finger_axis:=local.x*(-1. if suffix==".r" else 1.)
-	var roll:=_frame(forward,shaft)*_frame(slot.origin-wrist,finger_axis).inverse()
-	_grasp(suffix,palm,(roll*slot.basis).orthonormalized(),1.,bend)
+# The source chop pulls the left shoulder behind the neck. Turn the
+# torso into the raised grip before solving the arms, keeping eyes ahead.
+func _lead_shoulder() -> void:
+	var casting := kind in ["gearmaster","smeltwarden"]
+	var load := smoothstep(.10,.45,progress)*(1.-smoothstep(.68,.99,progress))
+	if casting:
+		load = smoothstep(0.,.28,progress)*(1.-smoothstep(.17,.64,since))
+	if load <= 0.: return
+	var line := (_pose("upperarm.l").origin-_pose("upperarm.r").origin).slide(Vector3.UP)
+	var twist := line.signed_angle_to(Vector3(1.,0.,.23 if casting else .56),Vector3.UP)*load
+	_turn("chest",Quaternion(Vector3.UP,twist))
+	_turn("head",Quaternion(Vector3.UP,-twist))
 
-func _heavy_hammer() -> void:
-	var master:=kind=="master_of_works"
-	var pick:=kind in ["foreman","shield_guard","vault_guard"]
-	var bell:=kind=="bell_ringer"
+func _boss_swing() -> void:
+	var pick := kind == "foreman"
+	var master := kind == "master_of_works"
+	var span := .435 if pick else (.46 if master else .425)
+	var right := _pose("upperarm.r").origin
+	var left := _pose("upperarm.l").origin
+	var center := (right+left)*.5
+	var side := (left-right).slide(Vector3.UP).normalized()
+	var forward := side.cross(Vector3.UP)
+	var recover := smoothstep(.19,.76,since)
+	var lift := smoothstep(.045,.55,progress)*(1.-smoothstep(.62,1.,progress))
+	var drive := smoothstep(.60,1.,progress)*(1.-recover)
+	var finish := smoothstep(-.025,.24,since)*(1.-recover)
+	# Start angled across the hip with the forward hand above the rear hand.
+	var pitch := .31
+	var yaw := .75
+	var roll := -.40
+	var reach := .33
+	var height := -.29
+	var offset := -.35
+	var aim := 0.
+	var crossing := 0.
+	var floor_hit := 0.
+	if spinning:
+		# A follow-up is already moving at waist height. Keep its edge and
+		# speed across the seam instead of rewinding the wind-up for every hit.
+		var sweep := (1. if turn_follow else smoothstep(.02,.43,progress))*(1.-recover)
+		pitch = lerpf(pitch,-.095 if pick else -.13,sweep)
+		roll = lerpf(roll,-PI*.5,sweep)
+		yaw = lerpf(yaw,.38,sweep)
+		reach += .085*sweep
+		offset += .073*sweep
+		height -= .022*sweep
+		var sample := since
+		if turn_follow and turn_age < .25:
+			sample = turn_age
+		aim = 1.-smoothstep(.018,.19,absf(sample))
+		crossing = -sample*(11.5 if not turn_follow and sample<0. else 8.6)
+		# The shoulder line continues through the turn, even when the game
+		# restarts the leg clip a little before or after the crossing.
+		var line := Vector3.BACK.rotated(Vector3.UP,crossing)
+		forward = forward.rotated(Vector3.UP,forward.signed_angle_to(line,Vector3.UP)*aim)
+		side = Vector3.UP.cross(forward)
+	else:
+		# Pull beside the shoulder, then drive the head in a diagonal arc.
+		# Pitch through vertical without flipping the weapon around its shaft.
+		var front := smoothstep(.25,.76,progress)*(1.-recover)
+		# Chained slams start at the previous impact, not at the hip.
+		var rebound := 0.
+		if slam_follow and strike=="Rage Slams":
+			rebound = 1.-smoothstep(.01,.30,progress)
+			drive += rebound
+			front = maxf(front,rebound)
+			lift *= 1.-rebound
+		forward = forward.slerp(Vector3.BACK,front).normalized()
+		side = Vector3.UP.cross(forward)
+		pitch += 1.34*lift - (.06 if pick else .30)*drive - .27*finish
+		yaw -= .58*lift + .49*drive
+		roll += .44*lift + .34*drive
+		reach += .19*lift + .105*drive
+		height += .39*lift + (.21 if pick else .155)*drive - .13*finish
+		offset -= .035*lift
+		offset += .076*drive + .14*finish
+		if master and strike in ["Hammerfall","Rage Slams"]:
+			height += .08*lift - .16*finish
+			floor_hit = rebound + smoothstep(.78,1.,progress)*(1.-smoothstep(.21,.42,since))
+			roll *= 1.-floor_hit
+		aim = rebound + smoothstep(.73,.99,progress)*(1.-smoothstep(.015,.27,since))
+	var hand := center + side*offset + Vector3.UP*height + forward*reach
+	var ray := forward.rotated(Vector3.UP,yaw)
+	var shaft := ray*cos(pitch)+Vector3.UP*sin(pitch)
+	# The long sharpened pick point is local +X. For a right-to-left
+	# revolution its leading direction is -side. Roll the head, never the path.
+	var edge := (ray*sin(pitch)-Vector3.UP*cos(pitch))*cos(roll)+Vector3.UP.cross(ray)*sin(roll)
+	_aim_haft(hand,_frame(shaft,edge),side,span,aim,crossing,floor_hit)
+
+func _aim_haft(hand:Vector3, grip:Basis, side:Vector3, span:float, aim:float, crossing:=0., floor_hit:=0.) -> void:
+	if (aim > 0. or floor_hit > 0.) and not contacts.is_empty():
+		var initial := grip
+		var point := contacts[-1]
+		for i in 3:
+			var rear := _fit_haft(hand,grip.y,span)
+			var end := initial*point
+			grip = initial
+			if floor_hit > 0.:
+				# The shock ring starts on the floor. Tip the flat face down
+				# around the rear hand, leaving room for its lower rim.
+				var target := asin(clampf((.05-rear.y)/end.length(),-.98,.98))
+				var down := asin(clampf(end.normalized().y,-1.,1.))-target
+				grip = Basis(Vector3.UP.cross(end).normalized(),down*floor_hit)*initial
+				end = grip*point
+			var radius := maxf(.01,end.slide(Vector3.UP).length())
+			var lateral := rear.rotated(Vector3.UP,-crossing).x
+			var angle := asin(clampf(-lateral/radius,-.88,.88)) + crossing
+			var adjust := wrapf(angle-atan2(end.x,end.z),-PI,PI)
+			grip = Basis(Vector3.UP,adjust*aim)*grip
+	_skeleton_grip(hand,grip.y,grip,side,span)
+
+# The two non-boss guards still use their previously approved carry and chop.
+func _guard_pick() -> void:
 	var frame:=_pose("chest").basis*get_skeleton().get_bone_global_rest(chest).basis.inverse()
 	var f:Vector3=(frame*Vector3.BACK).slide(Vector3.UP).normalized()
-	var a:=Vector3.UP.cross(f)
 	var midpoint:=(_pose("upperarm.r").origin+_pose("upperarm.l").origin)*.5
 	var recover:=smoothstep(.25,.79,since)
 	var close:=smoothstep(.63,1.035,progress+maxf(0.,since))*(1.-recover)
 	var end:=smoothstep(-.10,.26,since)*(1.-recover)
 	var load:=smoothstep(.07,.57,progress)*(1.-close)*(1.-recover)
-	var pitch:=.40+1.49*load-.31*close-.30*end
-	var reach:=.34-.085*close
-	var lift:=-.22+.66*load-.06*close-.06*end
-	if bell and spinning:
-		# Follow the shoulder line continuously through the full revolution.
-		# Let the head carry past the torso before raising it back to guard.
-		var across:=_pose("upperarm.r").origin.direction_to(_pose("upperarm.l").origin)
-		var front:=across.cross(Vector3.UP).normalized()
-		# The clip can advance one display frame ahead of the study clock.
-		# Phase both hands together over the crossing, never the head alone.
-		if absf(since)<.135:
-			var path:=Vector3.BACK.rotated(Vector3.UP,.16-15.*since)
-			var phase:=front.signed_angle_to(path,Vector3.UP)
-			front=front.rotated(Vector3.UP,phase*(1.-smoothstep(.02,.135,absf(since))))
-			across=Vector3.UP.cross(front)
-		var sweep:=smoothstep(.21,.62,progress)*(1.-recover)
-		var carry:=smoothstep(.005,.19,since)*(1.-smoothstep(.21,.68,since))
-		var direction:=front.rotated(Vector3.UP,.19-.155*sweep-.28*carry)
-		var angle:=.40-.62*sweep
-		var line:=direction*cos(angle)+Vector3.UP*sin(angle)
-		var edge:=Vector3.UP.cross(direction)
-		var rear:=midpoint+front*(.43+.14*sweep)-across*(.16-.065*sweep)+Vector3.UP*(-.19+.034*sweep)
-		_bell_grip(rear,line,_frame(line,edge)*_frame(axis,Vector3.RIGHT).inverse())
-		return
-	if spinning:
-		var sweep:=smoothstep(.24,.63,progress)*(1.-recover)
-		pitch=.39-(.565 if master else .61)*sweep
-		reach=.29+.12*sweep
-		lift=-.19
-		f=f.rotated(Vector3.UP,-.34*sweep)
-		var lock:=smoothstep(-.17,-.045,since)*(1.-smoothstep(.04,.18,since))
-		var line:=Vector3.BACK.rotated(Vector3.UP,clampf((.215 if master else (-.091 if pick else .142))-10.*since,-1.55,1.92))
-		f=f.slerp(line,lock).normalized()
-		a=Vector3.UP.cross(f)
-	else:
-		f=f.slerp(Vector3.BACK,smoothstep(.35,.91,progress)*(1.-recover))
-		a=Vector3.UP.cross(f)
-	if pick:
-		lift-=.16*load
-		pitch+=(.291 if spinning else .36)*close
-		if not spinning:f=f.rotated(Vector3.UP,-.176*close)
-		reach+=.095
-	if (bell or pick) and not spinning:
-		pitch-=(.052 if pick else .044)*close
-	var shaft:=(f*cos(pitch)+Vector3.UP*sin(pitch)+a*(.13 if spinning else .13-(.214 if master else (.07 if bell else .104))*close)).normalized()
-	var cutting:=a if spinning else (a*(.06 if bell else .55)+f*sin(pitch)-Vector3.UP*cos(pitch)).normalized()
+	var pitch:=.40+1.49*load-.31*close-.30*end+.308*close
+	f=f.slerp(Vector3.BACK,smoothstep(.35,.91,progress)*(1.-recover))
+	var a:=Vector3.UP.cross(f)
+	f=f.rotated(Vector3.UP,-.176*close)
+	var shaft:=(f*cos(pitch)+Vector3.UP*sin(pitch)+a*(.13-.104*close)).normalized()
+	var cutting:=(a*.55+f*sin(pitch)-Vector3.UP*cos(pitch)).normalized()
 	var grip:=_frame(shaft,cutting)*_frame(axis,Vector3.RIGHT).inverse()
-	var hand:=midpoint+f*reach-a*.16+Vector3.UP*lift
-	if not spinning:hand+=a*.135*close+Vector3.UP*(.109 if master else .15)*close
-	if pick:
-		hand-=a*.24*load
-		if not spinning:hand.y+=(.11 if kind=="foreman" else .04)*close
+	var drive:=smoothstep(-.39,-.115,since)*(1.-smoothstep(.02,.3,since))
+	var carry:=smoothstep(.0,.29,since)*(1.-recover)
+	var hand:=midpoint+f*(.435-.085*close+.115*drive)+a*(-.16+.166*close-.24*load+.22*carry)
+	hand.y+=-.22+.50*load+.13*close-.06*end-.08*carry
+	_skeleton_grip(hand,shaft,grip,a,.24)
 
-	if master:
-		hand.y-=.03 if spinning else -.024
-		if strike=="Hammerfall" or strike=="Rage Slams":hand.y+=.13*load-.18*end
-	if bell or pick:
-		if spinning:
-			var front:=(frame*Vector3.BACK).slide(Vector3.UP).normalized()
-			var out:=Vector3.UP.cross(front)
-			var sweep:=smoothstep(.22,.68,progress)*(1.-recover)
-			hand=midpoint+front*(.46+.18*sweep)-out*.115+Vector3.UP*lift
-		if not spinning:
-			var drive:=smoothstep(-.39,-.115,since)*(1.-smoothstep(.02,.3,since))
-			hand+=f*.115*drive+a*(.031 if pick else -.012)*drive
-			var carry:=smoothstep(.0,.29,since)*(1.-recover)
-			hand+=a*.22*carry-Vector3.UP*.08*carry
-		if spinning and not contacts.is_empty() and absf(since)<.12:
-			# Lock only the crossing time. Angular speed stays nonzero at impact.
-			var edge:=grip*contacts[0]
-			var horizontal:=edge.slide(Vector3.UP)
-			var align:=asin(clampf(-hand.x/maxf(horizontal.length(),.01),-.88,.88))
-			var error:=wrapf(align-12.*since-atan2(edge.x,edge.z),-PI,PI)
-			var yaw:=Basis(Vector3.UP,error*(1.-smoothstep(.019,.12,absf(since))))
-			grip=yaw*grip
-			shaft=yaw*shaft
-		if bell:_bell_grip(hand,shaft,grip)
-		else:_skeleton_grip(hand,shaft,grip,a,.24)
-		return
-	_pair(hand,shaft,grip,_frame(shaft,a),a,.29 if master else .26)
-
-# Aim the palm from elbow to handle. Keep the head's roll on the tool socket.
 func _skeleton_grip(hand:Vector3,shaft:Vector3,tool:Basis,side:Vector3,span:float) -> void:
 	var across:=_pose("upperarm.r").origin.direction_to(_pose("upperarm.l").origin)
-	var right:=_pose("upperarm.r").origin
-	var left:=_pose("upperarm.l").origin
-	var r:=_arm_span(".r")
-	var l:=_arm_span(".l")
-	for i in 5:
-		hand=left+(hand+shaft*span-left).limit_length(l)-shaft*span
-		hand=right+(hand-right).limit_length(r)
+	hand = _fit_haft(hand,shaft,span)
 	_straight_grasp(".r",hand,shaft,Vector3.DOWN-across*.86,side)
 	_turn("handslot.r",(tool*_pose("handslot.r").basis.inverse()).orthonormalized().get_rotation_quaternion())
 	var goal:=_pose("handslot.r").origin+shaft*span
@@ -498,11 +521,11 @@ func _gear_staff() -> void:
 	var back:=smoothstep(.03,.5,progress)*(1.-smoothstep(.56,1.,progress))
 	var drop:=smoothstep(-.10,.23,since)*(1.-smoothstep(.24,.64,since))
 	var base:=(_pose("upperarm.r").origin+_pose("upperarm.l").origin)*.5
-	var hand:=base+Vector3(-.24-.11*back+.11*close,-.26+(.08 if fan else .31)*back+.04*close-.08*drop,.36-.045*back+.072*close)
+	var hand:=base+Vector3(-.355-.03*back+.075*close,-.26+(.08 if fan else .31)*back+.04*close-.08*drop,.36-.045*back+.072*close)
 	var pitch:=.61+(.13 if fan else .74)*back- (.76 if fan else (.65 if roll else .675))*close+(.24 if fan else (-.34 if roll else -.20))*drop
-	var axis_x:=lerpf(.22,-hand.x/length_hint-(.022 if roll else 0.),close)
+	var axis_x:=lerpf(.54,-hand.x/length_hint-(.022 if roll else 0.),close)
 	var shaft:=Vector3(axis_x,sin(pitch),cos(pitch)).normalized()
-	_pair(hand,shaft,_frame(shaft,Vector3(1,-.55,0)),_frame(shaft,Vector3.RIGHT),Vector3.RIGHT,.205)
+	_aim_haft(hand,_frame(shaft,Vector3(1,-.55,0)),Vector3.RIGHT,.40,close)
 
 func _ladle() -> void:
 	var pour:=strike=="Ladle Splash"
@@ -510,8 +533,8 @@ func _ladle() -> void:
 	var pull:=smoothstep(.08,.56,progress)*(1.-smoothstep(.59,.97,progress))
 	var follow:=smoothstep(-.12,.25,since)*(1.-smoothstep(.25,.69,since))
 	var base:=(_pose("upperarm.r").origin+_pose("upperarm.l").origin)*.5
-	var hand:=base+Vector3(-.22-.08*pull+.09*cast,-.3+.29*pull+.058*cast,.39-.09*pull+.035*cast)
+	var hand:=base+Vector3(-.36-.04*pull+.09*cast,-.3+.29*pull+.058*cast,.39-.09*pull+.035*cast)
 	var pitch:=.32+(.27 if pour else 1.05)*pull-.37*cast-.28*follow
-	var shaft:=Vector3(lerpf(.27,-hand.x/length_hint,cast),sin(pitch),cos(pitch)).normalized()
+	var shaft:=Vector3(lerpf(.55,-hand.x/length_hint,cast),sin(pitch),cos(pitch)).normalized()
 	var rim:=Vector3.UP.rotated(shaft,-1.13+(.91 if pour else .12)*follow)
-	_pair(hand,shaft,_frame(shaft,rim),_frame(shaft,Vector3.RIGHT),Vector3.RIGHT,.238)
+	_aim_haft(hand,_frame(shaft,rim),Vector3.RIGHT,.43,cast)

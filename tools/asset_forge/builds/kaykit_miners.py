@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import kit  # noqa: E402
 import glb_jpeg_clean  # noqa: E402  (Godot can't read Blender's JPEGs with their extra info blocks)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import works_regalia
 import skeleton_gear  # noqa: E402  (F1343: the miners' hand-built picks and beards)
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -1143,18 +1144,18 @@ def tool(kind):
 		# F1107 (owner, Dec 2): the Bone Rots poison you, so their blades wear a glowing green slime: smears on both faces,
 		# thick at the cutting edge, with drips running back down the blade (blobs sunk half into the iron: no flicker)
 		goo = glow_mat("poison_goo", (0.35, 0.95, 0.12), 2.2)
-		rng = random.Random(1107)
+		slime_rng = random.Random(1107)
 		for zf, s in ((0.0375, 1), (0.0025, -1)):
 			for k in range(7):  # the edge band
-				x = -0.12 + 0.04 * k + rng.uniform(-0.012, 0.012)
-				r = rng.uniform(0.022, 0.034)
-				bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=(x, 1.05 - rng.uniform(0, 0.03), zf + s * r * 0.15))
+				x = -0.12 + 0.04 * k + slime_rng.uniform(-0.012, 0.012)
+				r = slime_rng.uniform(0.022, 0.034)
+				bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=(x, 1.05 - slime_rng.uniform(0, 0.03), zf + s * r * 0.15))
 				o = bpy.context.active_object
 				o.scale = (r * 1.3, r, r * 0.45)
 				o.data.materials.append(goo)
 				bpy.ops.object.shade_smooth()
 			for x in (-0.08, 0.01, 0.09) if s > 0 else (-0.04, 0.06):  # drips: long thin runs with a fat drop at the end
-				ln = rng.uniform(0.09, 0.17)
+				ln = slime_rng.uniform(0.09, 0.17)
 				bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=(x, 1.03 - ln / 2, zf + s * 0.002))
 				o = bpy.context.active_object
 				o.scale = (0.011, ln / 2, 0.006)
@@ -1217,17 +1218,8 @@ def tool(kind):
 				e = d.to_track_quat("Z", "Y").to_euler()
 				kit.cylinder(0.011, d.length + 0.012, tuple(c), ir, rot=tuple(math.degrees(v) for v in e), verts=6, bevel=0.0)
 		kit.gem((0, top + 0.11, 0), (0.05, 0.075, 0.05), glow_mat("rune_glow", (1.0, 0.55, 0.15), 3.5), seed=7)
-	elif kind == "bell_hammer":  # the Bell-Ringer's: a long iron-bound handle, a great bronze maul head (its face leads the swing)
-		L, r = 1.3, 0.05
-		kit.cylinder(r, L, (0, L / 2 - 0.2, 0), wood, rot=(90, 0, 0), verts=7, bevel=0.006)
-		hy = L - 0.28
-		bz, bd = paint_mat("bronze_bell"), paint_mat("bronze_dark")
-		kit.cylinder(0.13, 0.36, (0, hy, 0), bz, rot=(0, 90, 0), verts=12, bevel=0.02)  # the head, across the swing
-		for x in (-0.19, 0.19):  # dark rims round both faces, a little wider (the faces wear bright)
-			kit.cylinder(0.142, 0.05, (x, hy, 0), bd, rot=(0, 90, 0), verts=12, bevel=0.012)
-		kit.ring(0.135, 0.014, (0, hy, 0), bd, rot=(0, 90, 0), seg=14)  # a band round its middle
-		for k in range(3):
-			kit.ring(r * 1.15, 0.012, (0, hy - 0.2 - k * 0.07, 0), ir, rot=(90, 0, 0), seg=10)
+	elif kind == "bell_hammer":
+		works_regalia.bell_maul(sys.modules[__name__], wood)
 	elif kind == "tongs":  # the Slag Thrower's: two long iron arms riveted near the grip, bent jaws gripping a glowing lump
 		L = 0.82
 		for s in (-1, 1):
@@ -1275,7 +1267,7 @@ def tool(kind):
 		for i in range(3):
 			kit.ring(r * 1.2, 0.013, (0, hy - 0.24 - i * 0.07, 0), ir, rot=(90, 0, 0), seg=10)
 		for sz in (-1, 1):  # a glowing seam across both broad sides of the head (bright before Hammerfall), sunk half in
-			kit.box((hw * 0.36, 0.025, 0.03), (0.0, hy, sz * (hh / 2 + 0.003)), glow_mat("glow_hammer", (1.0, 0.45, 0.1), 1.5), bevel=0.0, wobble=0.0)
+			kit.box((hw * 0.36, 0.025, 0.03), (0.0, hy, sz * (hh * .60 + 0.006)), glow_mat("glow_hammer", (1.0, 0.45, 0.1), 1.5), bevel=0.0, wobble=0.0)
 	elif kind == "cog_staff":  # the Gearmaster's: a tall dark staff, brass bands, an iron fork holding a brass cog whose hub glows
 		L, r = 1.6, 0.034
 		kit.cylinder(r, L, (0, L / 2 - 0.45, 0), wood, rot=(90, 0, 0), verts=7, bevel=0.005)
@@ -1318,7 +1310,9 @@ def tool(kind):
 		for p in bw.data.polygons:
 			p.use_smooth = False
 		kit.box((0.05, 0.07, 0.05), (-0.01, end + 0.01, 0), ir, bevel=0.008, wobble=0.003)  # the socket joining rod and bowl
-		kit.cylinder(R * 0.93, 0.022, (-R * 0.25, by, 0), glow_mat("glow_ladle", (1.0, 0.42, 0.08), 3.0), rot=(0, 90, 0), verts=12, bevel=0.004)  # molten metal
+		kit.cylinder(R * 0.81, 0.020, (-R * 0.20, by, 0), glow_mat("glow_ladle", (1.0, 0.42, 0.08), 3.0), rot=(0, 90, 0), verts=12, bevel=0.004)  # molten metal
+	if kind in ("master_hammer", "forge_hammer", "cog_staff", "ladle"):
+		works_regalia.haft_details(sys.modules[__name__], kind)
 	o = group(new_objs(before), "tool")
 	if kind in ("pickaxe", "big_pick", "boss_pick", "felling_axe", "war_axe"):  # owner, Nov 20 (F465): the point leads the swing (it hit with the flat side)
 		o.data.transform(Matrix.Rotation(math.radians(90), 4, "Y"))
@@ -2309,6 +2303,8 @@ def _old_body(arm, meshes, cfg, name):
 
 def build(name, look):
 	cfg = dict(CREATURES[name])
+	if name in works_regalia.OUTFITS:
+		works_regalia.configure(cfg, name, sys.modules[__name__])
 	over = cfg["looks"][look]
 	for k, v in over.items():
 		cfg[k] = {**cfg[k], **v} if isinstance(v, dict) else v

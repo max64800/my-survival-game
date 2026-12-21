@@ -1,0 +1,5 @@
+## Dec 21, 2026 — Publish F1362 and the two-handed boss review
+
+The owner requested a GitHub push. Compared the Mac and public branches. Local main had 76 commits absent by hash on GitHub, including unrelated planning notes. GitHub had seven newer integration commits. Published the complete boss changes from 0b3027c8 and 9ab00ee6 on top of 9eb6b490, preserving the newer startup, co-op, Watchtower, combat and crafting work. The 20 boss code, asset, test and viewer paths had identical bases on both sides. The shared feedback context had moved, so I applied only the new F1362 status under its ID. Kept the local drafts and unrelated journal history out of the public branch.
+
+Checked all six embedded GLBs against the recorded exports. Random base64 text in the generated HTML resembled a secret. Verified the decoded contents, metadata and UI separately with the project guard. The zip contains only the tested offline page and expands to an identical file. No new gameplay changes in this publishing step. The animation checks and quick-suite retests are recorded above.

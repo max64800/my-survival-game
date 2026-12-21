@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skeleton Bosses · Dwarves Never Fall</title>
+<style>
+@font-face{font-family:Cinzel;src:url(data:font/ttf;base64,FONT_DATA);font-weight:bold}
+:root{color-scheme:dark;--gold:#efbd72;--muted:#9eaab1;--border:#30383e;--slate:#171e23;--ink:#e9e8df;--serif:Cinzel,Georgia,serif}
+*{box-sizing:border-box}
+body{margin:0;background:#101418;color:var(--ink);font:14px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;height:100dvh;display:grid;grid-template-rows:64px 1fr;overflow:hidden}
+button,select,input{font:inherit;color:inherit;cursor:pointer;accent-color:var(--gold);touch-action:manipulation}
+button,select{border-radius:6px;border:1px solid var(--border);background:#1b2329;padding:8px 12px;font-weight:550;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;transition:background .14s,color .14s}
+button:hover,select:hover{background:#2a363e;color:white}
+button[aria-pressed=true]{border-color:#976e3c;color:#ffda9b;background:linear-gradient(112deg,#473421,#2c251f)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #9edfee;outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button svg{height:16px;width:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+h1,h2,p{margin:0}h1,h2,.brand{font-family:var(--serif);font-weight:bold}
+header,main,nav,.line,.brand,.transport,.playback,.views{display:flex;align-items:center;gap:8px}
+header{padding:0 24px;border-bottom:1px solid var(--border);background:#101519;gap:10px}
+.brand{font-size:18px;letter-spacing:.4px;gap:13px;color:#f1d09d}
+.brand svg{width:34px;height:38px}
+.divider{height:21px;border-left:1px solid #3c4346;margin:0 10px}
+header span{color:#aebbc2;font-size:14px}
+.fill{flex:1}
+main{min-height:0;align-items:stretch;gap:0}
+aside{width:clamp(234px,22vw,311px);background:linear-gradient(165deg,#192126,#11161b 70%);border-right:1px solid var(--border);padding:23px 17px;display:flex;flex-direction:column;overflow:auto}
+.kicker{font-size:11px;letter-spacing:1.8px;font-weight:700;text-transform:uppercase;color:var(--muted)}
+aside h1{font-size:clamp(18px,1.63vw,24px);margin:0 5px 18px}
+aside .kicker{margin:12px 5px}
+#roster{display:grid;gap:6px}
+#roster button{padding:6px;text-align:left;gap:12px;justify-content:flex-start;white-space:normal;min-height:60px;background:transparent;border:1px solid transparent;font-size:14px}
+#roster button:hover{background:#283139}
+#roster [aria-pressed=true]{background:linear-gradient(103deg,#483628,#292622);border-color:#88643c;color:#ffd497}
+#roster small{display:block;font-size:12px;margin-top:4px;color:#acb6bc;font-weight:400}
+#roster img{background:radial-gradient(ellipse at 50% 74%,#485154,#1d282d 80%);width:48px;height:48px;border-radius:5px;object-fit:cover;border:1px solid #ffffff17}
+#roster [aria-pressed=true] img{border-color:#dba56499;background:radial-gradient(#89613b,#382a21)}
+#roster .mini{border-top:1px solid var(--border);padding-top:17px;margin-top:9px}
+.hint{padding:20px 6px 0;color:var(--muted);font-size:12px;line-height:1.8}
+.hint b{color:#d5d9db;font-weight:600}
+article{position:relative;display:grid;grid-template-rows:1fr auto;flex:1;min-width:0}
+#stage{position:relative;min-width:0;min-height:0;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 51% 42%,#43545c 0%,#28373f 39%,#162129 69%,#0c1116 100%)}
+#stage canvas{position:absolute;inset:0;cursor:grab;touch-action:none;z-index:-1}
+#stage canvas:active{cursor:grabbing}
+#heading{position:absolute;left:3%;top:4%;pointer-events:none}
+#heading .kicker{color:var(--gold)}
+h2{font-size:clamp(21px,2.15vw,36px);text-shadow:0 2px 6px #0009;margin:4px 0}
+#state{color:#c0ccd0;font-size:13px;font-variant-numeric:tabular-nums}
+#tools{position:absolute;top:4%;right:3%;flex-wrap:wrap;justify-content:end}
+#tools button,.views button{background:#10181ed9;border-color:#54606977;font-size:13px;padding:8px 12px}
+#tools [aria-pressed=true],.views [aria-pressed=true]{color:#ffcd83;background:#3b3127;border-color:#9e7848}
+.views{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);gap:4px}
+#loading,#toast{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);padding:13px 20px;border-radius:6px;background:#131a1ffa;box-shadow:0 5px 18px #0005;z-index:3}
+#toast{top:auto;bottom:52px;white-space:nowrap}
+footer{background:linear-gradient(#192127,#101519);border-top:1px solid #44515b;padding:16px 3% 18px;min-width:0}
+#moves{gap:6px;flex-wrap:wrap}
+#moves .basic{background:transparent}
+#moves .basic[aria-pressed=true]{border-color:#b68748;color:#ffcc83}
+#moves .sep{height:22px;border-left:1px solid #414c53;margin:0 4px}
+.line{margin:16px 0 2px;gap:12px;font-size:12px}
+#phase{color:#e9c18c;margin-right:5px}
+#time{font:13px ui-monospace,monospace;color:#bac7cf}
+#track{position:relative;margin:0 7px;height:33px;display:flex;align-items:center}
+#seek{width:calc(100% + 14px);margin:0 -7px;appearance:none;height:6px;border-radius:3px;background:linear-gradient(to right,var(--gold) var(--pct,0%),#45515a var(--pct,0%))}
+#seek::-webkit-slider-thumb{appearance:none;background:#fff2d8;width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 3px #e8b86955,0 2px 4px #0006}
+#ticks button{position:absolute;border:0;border-radius:0;background:none;padding:0;top:1px;width:16px;height:14px;transform:translateX(-50%)}
+#ticks button:before{content:"";width:8px;height:8px;background:#ffb055;transform:rotate(45deg);box-shadow:0 0 0 2px #1c2228}
+#ticks button:hover:before{background:white}
+.transport,.playback{gap:6px}
+.transport{margin-top:5px}
+.transport button,.transport select{height:36px;padding:0 10px;font-size:13px}
+#play{background:#e8b56c;color:#1f1b16;border-color:#edbf79;min-width:96px;font-size:14px}
+#play:hover{background:#ffce85}
+#jump{color:#83d9dd;border-color:#386369}
+#hits{color:#f4c47d}
+#speed{padding-right:4px}
+#phone{display:none}
+@media(max-height:725px){body{grid-template-rows:50px 1fr}aside{padding:13px}aside h1{margin-bottom:8px}#roster img{width:38px;height:38px}#roster button{min-height:46px;padding:4px}#roster .mini{margin:4px 5px 1px;padding-top:10px}.hint{display:none}footer{padding:10px 2%}.line{margin:10px 0 0}.views{bottom:8px}}
+@media(max-width:1080px){#moves button,.views button,#tools button{font-size:12px;padding:7px 9px}.transport{gap:4px}.transport button{padding:0 7px}.transport .divider,header span,header .divider,#moves .sep{display:none}#play{min-width:74px}#moves{gap:4px}.transport select{padding:0 4px}}
+@media(max-width:920px){aside{display:none}#phone{display:block;max-width:235px}.brand{font-size:0;gap:0}header{padding:0 12px;gap:5px}footer{padding:12px}.views{gap:3px}}
+@media(max-width:640px){body{grid-template-rows:53px 1fr}.brand,#heading .kicker,#tools button span,#frameLabel,.transport .extra,header button span{display:none}header button{padding:9px}#phone{max-width:57vw}#moves{display:grid;grid-template-columns:repeat(4,1fr)}#moves button{padding:6px 3px;white-space:normal;font-size:11px}.views button{padding:7px 6px;font-size:11px}.transport{flex-wrap:wrap}#tools button{padding:8px}#play{font-size:0;gap:0;min-width:34px}.line{margin:9px 0 1px;gap:5px}#time{font-size:11px}#phase{font-size:11px;letter-spacing:1px}#jump,#hits{font-size:11px}#toast{font-size:12px}}
+</style></head>
+<body>
+<header inert>
+<div class="brand"><svg viewBox="0 0 40 44" fill="none" stroke="#e8b875" stroke-width="2.5" stroke-linejoin="round"><path d="M20 2 37 12 34 31 20 42 6 31 3 12Z" fill="#352a20"/><path d="m5 19 15-9 15 9M10 21l7 4v7l-6-4m19-7-7 4v7l6-4M20 11v9"/><path d="m16 18 4-3 4 3-4 5Z" fill="#edbd74" stroke="none"/></svg>Dwarves Never Fall</div>
+<div class="divider"></div><span>Animation review</span><select id="phone" aria-label="Choose boss"></select><div class="fill"></div>
+<button id="save" title="Save the animated 3D model"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Save model</span>.glb</button>
+<button id="copy" aria-label="Copy frame details" title="Copy boss, move, angle and frame"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H3v13h2"/></svg><span>Copy frame</span></button>
+</header>
+<main>
+<aside><h1>Skeleton Bosses</h1><div id="roster"></div><div class="fill"></div>
+<div class="hint"><b>Drag</b> to turn · <b>Scroll</b> to zoom<br><b>Space</b> to pause · <b>← →</b> to step<br><b>Copy frame</b> to share the timing</div></aside>
+<article inert>
+<section id="stage" aria-label="3D boss model">
+<div id="heading"><div class="kicker" id="name"></div><h2 id="move"></h2><p id="state"></p></div>
+<nav id="tools">
+<button id="arc" aria-label="Weapon path" title="Trace the weapon tip" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 17C6 3 18 2 20 12"/><circle cx="4" cy="17" r="2"/><circle cx="20" cy="12" r="2"/></svg><span>Weapon path</span></button>
+<button id="grips" aria-label="Hands" title="Follow both hands" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m0 6v6h6m6 0h6v-6m0-6V3h-6"/><circle cx="12" cy="12" r="4"/></svg><span>Hands</span></button>
+</nav>
+<nav class="views" id="views"><button>Front</button><button>Left</button><button>Right</button><button>Back</button><button>Top</button><button>Reset view</button></nav>
+<div id="loading" role="status">Loading the Pit Boss…</div><div hidden id="toast" role="status"></div>
+</section>
+<footer>
+<nav id="moves" aria-label="Moves"></nav>
+<div class="line"><strong id="phase" class="kicker"></strong><span id="frameLabel"></span><div class="fill"></div><span id="time"></span></div>
+<div id="track"><input id="seek" type="range" aria-label="Animation frame" min="0" step="1" value="0"><div id="ticks"></div></div>
+<div class="transport">
+<button id="prev" title="Previous frame (left arrow)" aria-label="Previous frame"><svg viewBox="0 0 24 24"><path d="M5 5v14m14 0L9 12l10-7Z"/></svg></button>
+<button id="play">Pause</button>
+<button id="next" title="Next frame (right arrow)" aria-label="Next frame"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7Z"/></svg></button>
+<button id="replay" title="Replay from start" aria-label="Replay from start"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"/></svg></button>
+<select id="speed" aria-label="Playback speed"><option value=".1">0.1×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
+<button id="loop" title="Loop this move" aria-pressed="true" aria-label="Loop"><svg viewBox="0 0 24 24"><path d="M4 12V9a3 3 0 0 1 3-3h13l-3-3m3 3-3 3M20 12v3a3 3 0 0 1-3 3H4l3 3m-3-3 3-3"/></svg><span class="extra">Loop</span></button>
+<div class="fill"></div><button id="jump" hidden title="Pause just before a sudden change during recovery">Check return</button><button id="hits">◆ Hit</button>
+</div>
+</footer></article></main>
+<!-- LICENSES -->
+<script id="data" type="application/json">BOSS_DATA</script>
+<script>/*APP*/</script></body></html>

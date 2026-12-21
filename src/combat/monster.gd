@@ -2046,7 +2046,7 @@ func show_tell(seconds: float, attack_name: String = "", aim: Node3D = null, aga
 			clip = relics.attack_clip(clip)
 			if not again:
 				playback = relics.playback_tell(clip, seconds)
-		relics.begin(attack_name, clip, seconds)
+		relics.begin(attack_name, clip, seconds, again or atk.has("whirl_speed"))
 	if rig:
 		rig.attack(clip, playback, String(atk.get("parry", "")) in ["shield", "none"],
 			atk.has("whirl_speed") or again)  # its own swing; the blow lands with the hit (a whirl's next turns: no new wind-up)

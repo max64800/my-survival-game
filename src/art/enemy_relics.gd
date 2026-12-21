@@ -202,7 +202,7 @@ func fit(actor:Node3D,id:String,d:Dictionary,rig:CreatureRig) -> void:
 			for tip in rig.tips:motion.axis+=tip
 			motion.length_hint=motion.axis.length()/maxi(1,rig.tips.size())
 			motion.axis=motion.axis.normalized() if not rig.tips.is_empty() else Vector3.UP
-			if id in ["foreman","shield_guard","vault_guard"]:motion.axis=Vector3.UP
+			if id in Motion.WORKS_BOSSES or id in ["shield_guard","vault_guard"]:motion.axis=Vector3.UP
 		elif id=="iron_king":
 			var head:=_socket(sk,"Head_even")
 			plume.append([_add(head,"nimbus2",Vector3(0,.233,-.241),Vector3(.99,1.18,1.)),0.])
@@ -397,6 +397,7 @@ func pose_attack(rig:CreatureRig,dt:float,title:String,clip:String,t:float,tell:
 		rig._busy=maxf(.00001,rig._busy-lead*dt)
 	if rig.shield and title in ["Shield Bash","Shield Charge"]:rig.shield.brace=maxf(hit,surge)
 	if motion:
+		motion.turn_age=t
 		motion.strike=title
 		motion.progress=wind
 		motion.since=t-tell
@@ -409,7 +410,10 @@ var duration:=1.
 var elapsed:=3.
 var hurt_time:=1.
 
-func begin(title:String,clip:String,tell:float) -> void:
+func begin(title:String,clip:String,tell:float,again:=false) -> void:
+	if motion:
+		motion.turn_follow = again and "Spin" in clip
+		motion.slam_follow = title=="Rage Slams" and move_name==title and absf(elapsed-duration)<.15
 	move_name=title
 	move_clip=clip
 	duration=maxf(.01,tell)
@@ -437,7 +441,8 @@ func live_step(actor:Node3D,rig:CreatureRig,dt:float,speed:float,flinch:float) -
 		var surge:=smoothstep(.22,.92,wind)*(1.-smoothstep(.06,.56,elapsed-duration))
 		pose_attack(rig,dt,move_name,move_clip,elapsed,duration,wind,hit,surge)
 		# Keep the two-handed grip between blows, even while chasing.
-		if move_name=="" and not interrupted and rig._busy<=0. and kind in ["bell_ringer","foreman","shield_guard","vault_guard","forge_foreman","master_of_works","gearmaster","smeltwarden","rune_elder"]:
+		var holding := rig._busy<=0. or (kind in Motion.WORKS_BOSSES and rig._busy_kind=="attack")
+		if move_name=="" and not interrupted and holding and (kind in Motion.WORKS_BOSSES or kind in ["shield_guard","vault_guard","rune_elder"]):
 			motion.strike="Guard"
 			motion.since=2.
 	elif spectral and rig is GhostRig:

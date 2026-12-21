@@ -105,3 +105,63 @@ func test_bestiary_viewer_loads() -> void:
 	check(viewer != null, "Bestiary scene loads")
 	var controls := load("res://src/debug/enemy_study.gd") as GDScript
 	check(controls != null and controls.can_instantiate(), "Bestiary controls compile")
+
+
+func test_pit_boss_leads_the_whirl_with_the_long_point() -> void:
+	# The pick is asymmetric. Measure both ends of the actual tool in the
+	# modified hand, independent of the combat code's choice of impact point.
+	var m := Monster.new()
+	m.setup(500, "foreman", false, Vector3.ZERO)
+	m.state = Monster.State.CHASE
+	tree.root.add_child(m)
+	m.set_process(false)
+	m.model.rotation.y = PI
+	m.rig.ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	var sk := m.rig.skel
+	var left := sk.find_bone("handslot.l")
+	var right := sk.find_bone("handslot.r")
+	var tips := m.rig.tips
+	check_eq(tips.size(), 2, "Pit Boss pick has a point and a poll")
+	var sharp := tips[0] if absf(tips[0].x)>absf(tips[1].x) else tips[1]
+	var blunt := tips[1] if sharp == tips[0] else tips[0]
+	var sample := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+	var capture := func():
+		var hand := sk.get_bone_global_pose(right)
+		sample[0] = hand*sharp
+		sample[1] = hand*blunt
+		sample[2] = hand.affine_inverse()*sk.get_bone_global_pose(left).origin
+	sk.skeleton_updated.connect(capture)
+	var attack: Dictionary = m.data.attacks[0]
+	var dt := 1./60.
+	var strikes := 0
+	var worst := 0.
+	var previous := Vector3.ZERO
+	var spread := 1.
+	var off := 0.
+	var deadline := 0
+	var f := -30
+	while not attack.is_empty() or f <= deadline + 114:
+		if f == deadline+1 and not attack.is_empty():
+			m.show_tell(attack.tell, "Pick Whirl", null, f>1)
+			deadline += roundi(attack.tell / dt)
+			attack = attack.get("follow", {})
+		m._process(dt)
+		m.rig.ap.advance(dt)
+		await tree.process_frame
+		var point: Vector3 = sample[0]
+		var grip: Vector3 = sample[2]
+		if f >= 0:
+			spread = minf(spread,grip.y)
+			off = maxf(off,Vector2(grip.x,grip.z).length())
+		if f > 0 and f == deadline:
+			strikes += 1
+			check((point-previous).dot(point-Vector3(sample[1])) > 0., "sharp edge leads hit %d" % strikes)
+			check(absf(point.x)<.15 and point.z>1., "point crosses in front on hit %d" % strikes)
+		if f > deadline + 36: worst = maxf(worst,point.distance_to(previous))
+		previous = point
+		f += 1
+	check_eq(strikes,5,"all five hits sampled")
+	check(spread>.39 and off<.025, "supporting hand stays up the shaft")
+	check(worst<.25, "no weapon snap when returning to guard")
+	sk.skeleton_updated.disconnect(capture)
+	m.free()

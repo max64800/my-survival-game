@@ -17,6 +17,7 @@ import random
 import bmesh
 import bpy
 import numpy as np
+import works_regalia
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
@@ -623,6 +624,7 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 	# F1362, the Vault Captain ("captain" outfit): the Foreman's big bones in a knight's old brass armour, dented and
 	# gone green: a breastplate, layered shoulder plates, arm guards, hip plates, shin guards and knee caps; a crested
 	# helmet with a nose guard and cheek guards; no lantern (axe and shield), no strap across the ribs, no pouch.
+	works = cfg.get("works")
 	capt = cfg.get("outfit") == "captain"
 	boss = cfg.get("outfit") in ("foreman", "captain")
 	BT = 1.5 if rat else 2.0 if boss else 1.8
@@ -669,6 +671,10 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 	brass = K.paint_mat("brass_dark")
 	iron, worn = G.iron_mats()
 	pb, pv = (K.paint_mat("brass_capt"), K.paint_mat("brass_verd")) if capt else (None, None)
+	if works:
+		pv, brass, cloth = (K.paint_mat(tag) for tag in works_regalia.OUTFITS[works][:3])
+		pb = K.paint_mat("brass_capt")
+
 	parts = []  # (object, bone name, or a function point -> {bone: weight})
 
 	def add(o, w):
@@ -1082,8 +1088,10 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 			[(0.045, 0.004), (0.047, 0.004), (0.04, 0.003)], po, strap, n=6, ex=3.5, tile=0.3), "hips")
 		add(dome("pouchstud", pc + po * 0.035, po, [(-0.002, 0.006), (0.003, 0.0055), (0.006, MIN_T)], worn, n=8), "hips")
 
-	if capt:
-		captain_tassets(add, Pts, Out, z_top, z_bot, skirt_w, pv, brass, worn)
+	if works:
+		works_regalia.apron(K, add, Pts, Out, skirt_w, works, pv, brass, cloth, strap)
+	if capt and works not in ("forge_foreman", "smeltwarden"):
+		captain_tassets(add, Pts, Out, z_top, z_bot, skirt_w, pv, brass, worn, 4 if works else 1)
 	# the strap across the ribs: over the left shoulder, under the right arm, round the back
 	if not rat and not capt:
 		a1 = _n(ch.X * 1.0 + ch.U * 0.8)
@@ -1111,7 +1119,7 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 		add(path_tube("strapbuckle", ring, [(0.004, 0.004)] * len(ring), bo, iron, n=6, closed=True), "chest")
 
 	if capt:  # the breastplate goes on before the cloak, so the cloak drapes over its sides
-		chest_front = min(chest_front, captain_cuirass(add, arm, ch, sp, parts, z_top, pv, pb, brass, worn, WX, WF) - 0.004)
+		chest_front = min(chest_front, captain_cuirass(add, arm, ch, sp, parts, z_top, pv, pb, brass, worn, WX, WF, works) - 0.004)
 	# the cloak: round the neck, over the shoulders, down the back to the hips, open in front, patched and ragged
 	cl_bvh = bvh_of([o for o, _ in parts if not o.name.startswith(("humerus", "forearm", "carpals", "finger", "thumb", "metacarpal", "wrap", "claw", "lantern", "bracer", "shoulderplate", "plate"))])  # (Foreman: his bracers pulled the cloak out to his wrists)
 	NJ, NI = 12, 25
@@ -1190,7 +1198,11 @@ def build(arm, meshes, cfg, kmod, name="lost_miner"):
 
 	if boss:
 		for side, sx in (("l", 1), ("r", -1)):
-			if capt:  # green-stained brass, no spike, two lames hanging under it
+			if works:
+				spike = works in ("bell_ringer", "master_of_works") or (works == "forge_foreman" and sx < 0)
+				lames = 2 if works in ("bell_ringer", "master_of_works") else int(sx < 0)
+				shoulder_plate(add, _v(arm.data.bones["upperarm." + side].head_local), side, sx, pv, brass, worn, BT, spike=spike, lames=lames, rim_clearance=.013 if works=="master_of_works" else .006)
+			elif capt:  # green-stained brass, no spike, two lames hanging under it
 				shoulder_plate(add, _v(arm.data.bones["upperarm." + side].head_local), side, sx, pv, brass, worn, BT, spike=False, lames=2)
 			else:
 				shoulder_plate(add, _v(arm.data.bones["upperarm." + side].head_local), side, sx, rust, iron, worn, BT)
@@ -1314,7 +1326,7 @@ def boss_belt(add, belt, Out, NI, iron, worn, brass):
 		add(dome("chainstaple", belt[i_] + Out[i_] * 0.004, tuple(Out[i_]), [(-0.004, 0.012), (0.004, 0.0115), (0.012, 0.008), (0.02, 0.0075), (0.024, MIN_T)], worn, n=8), "hips")
 
 
-def shoulder_plate(add, sh, side, sx, plate, iron, worn, BT, spike=True, lames=0):
+def shoulder_plate(add, sh, side, sx, plate, iron, worn, BT, spike=True, lames=0, rim_clearance=.006):
 	"""The Foreman's shoulder plate (F1362): a thick hammered iron bowl over the shoulder, hollow underneath (the player
 	looks up at him), an iron rim, rivets, a blunt spike on top. It rides half with the chest, half with the upper arm."""
 	A = _n(_v((sx * 0.62, 0.0, 0.78)))
@@ -1342,7 +1354,7 @@ def shoulder_plate(add, sh, side, sx, plate, iron, worn, BT, spike=True, lames=0
 	top = c + A * PROF[-1][0] * BT * 0.55
 	if spike:
 		add(G.lathe("platespike", [(-0.016, 0.042), (0.004, 0.046), (0.014, 0.032), (0.042, 0.016), (0.07, MIN_T)], top, tuple(A), [iron], n=8, ex=2.0, up=(0, 1, 0), tile=0.2, jit=0.001, seed=5 + sx), wf)
-	rim = [Pts[0][i] * 0.5 + Pts[1][i] * 0.5 + Out[0][i] * 0.006 for i in range(NI)]
+	rim = [Pts[0][i] * 0.5 + Pts[1][i] * 0.5 + Out[0][i] * rim_clearance for i in range(NI)]
 	add(path_tube("platerim", rim, [(0.0075, 0.012)] * NI, tuple(A), iron, n=6, ex=2.6, jit=0.0006, seed=9, tile=0.2, closed=True), wf)
 	for i in range(1, NI, 4):
 		q = Pts[2][i] + Out[2][i] * 0.011
@@ -1378,7 +1390,7 @@ def shoulder_plate(add, sh, side, sx, plate, iron, worn, BT, spike=True, lames=0
 			add(dome("platerivet", Pl[0][i] * 0.6 + Pl[1][i] * 0.4 + Ol[0][i] * 0.008, tuple(Ol[0][i]), [(-0.003, 0.007), (0.002, 0.0065), (0.005, 0.004), (0.006, MIN_T)], worn, n=8), wf)
 
 
-def captain_tassets(add, Pts, Out, z_top, z_bot, skirt_w, plate, rim, worn):
+def captain_tassets(add, Pts, Out, z_top, z_bot, skirt_w, plate, rim, worn, front=1):
 	"""The Vault Captain's hip plates (F1362): three brass strips over each front thigh, hanging from the belt over the
 	skirt, each lower one 1 cm further out (like roof tiles), riveted at the top. They ride with the skirt."""
 	NJ, NI = len(Pts), len(Pts[0])
@@ -1388,7 +1400,7 @@ def captain_tassets(add, Pts, Out, z_top, z_bot, skirt_w, plate, rim, worn):
 		j = min(int(f), NJ - 2)
 		w = f - j
 		return Pts[j][i] * (1 - w) + Pts[j + 1][i] * w
-	for cols in (range(1, 8), range(NI - 7, NI)):
+	for cols in (range(front, 8), range(NI - 7, NI - front + 1)):
 		cols = list(cols)
 		# how far out the skirt reaches there (the most of each column and its neighbours, over all the rows used)
 		far = {}
@@ -1413,7 +1425,7 @@ def captain_tassets(add, Pts, Out, z_top, z_bot, skirt_w, plate, rim, worn):
 				add(dome("plate_rivet", Pl[0][j] * 0.7 + Pl[1][j] * 0.3 + Ol[0][j] * 0.007, tuple(Ol[0][j]), [(-0.003, 0.006), (0.002, 0.0056), (0.0045, 0.0034), (0.0055, MIN_T)], worn, n=8), skirt_w)
 
 
-def captain_cuirass(add, arm, ch, sp, parts, z_top, plate, bright, rim, worn, WX, WF):
+def captain_cuirass(add, arm, ch, sp, parts, z_top, plate, bright, rim, worn, WX, WF, works=None):
 	"""The Vault Captain's breastplate (F1362): one hammered brass plate over the front of his ribs, from under the
 	collarbones down over the belt, narrow at the top (clear of the arms), wrapping round to his sides lower down,
 	a ridge down the middle, the bottom flaring out, rolled rims, rivets, dents. Returns its front (lowest y)."""
@@ -1464,6 +1476,8 @@ def captain_cuirass(add, arm, ch, sp, parts, z_top, plate, bright, rim, worn, WX
 	zs_ = sp.h[2]
 	w = lambda p: {"chest": smooth((p[2] - zs_) / max(zc - zs_, 0.01)), "spine": 1 - smooth((p[2] - zs_) / max(zc - zs_, 0.01))}
 	add(sheet("cuirass", Pts, Out, 0.009, plate), w)
+	if works:
+		works_regalia.gorget(add, Pts, Out, works, w, rim, worn)
 	# the ridge down the middle, the rolled rims round its edges, rivets down both sides and along the bottom
 	mid = NI // 2
 	add(path_tube("cuirass_ridge", [Pts[j][mid] + Out[j][mid] * 0.009 for j in range(1, NJ - 1)], [(0.006, 0.0045)] * (NJ - 2), (0, -1, 0), bright, n=6, ex=2.4, tile=0.3), w)
@@ -1909,7 +1923,9 @@ def helmet(skull, cfg, rust, brass, iron, worn, boss=False, horn=None, knight=No
 			e = min(1.0, i / 1.5, (len(cp) - 1 - i) / 1.5)
 			cr_.append(((0.016 + 0.014 * e + 0.006 * (i % 2)) , 0.0085) if not knight else (0.02 + 0.03 * e, 0.0095))
 		parts.append(path_tube("helm_crest", cp, cr_, (1, 0, 0), knight["bright"] if knight else iron, n=8, ex=3.2, jit=0.0008, seed=340, tile=0.3))
-		if knight:
+		if cfg.get("works"):
+			parts.extend(works_regalia.crown(cfg["works"], skull, dome_pt, cp, brass, dome_mat, worn))
+		elif knight:
 			knight_helm(parts, skull, dome_pt, cp, cr_, t0, rx0, ry0, bz, knight, brass, worn)
 		# the horns: out of an iron collar on each side, sweeping out and up, ridged, the tips chipped off blunt
 		for sx in (() if knight else (-1, 1)):

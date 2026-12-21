@@ -5,6 +5,7 @@ Rule: only things allowed in a game you sell (best: CC0).
 
 | What | Where it came from | License | Date added |
 |---|---|---|---|
+| Skeleton Bosses offline animation viewer | Existing game skeletons, equipment and Godot poses, [Three.js](https://threejs.org/) 0.186.1 and the project's Cinzel Bold | Three.js MIT and Cinzel OFL notices embedded in the HTML | 2026-12-21 |
 | Painted kitchen, jeweler’s bench and cave floor in `assets/ui/craft/` | Original OpenAI ImageGen backgrounds made for Dwarves Never Fall | Project assets | 2026-12-20 |
 | Craft work surfaces and tools in `assets/models/workshop/` | Built with the project Blender kit and existing painted textures. Activity cards in `assets/ui/craft/` are in-engine renders. | Project assets | 2026-12-20 |
 | Dwarves V3 comparison viewer. Revised sculpts use the game's four dwarf bodies and recorded movement. | `assets/characters/dwarf/` and the existing Quaternius animation sources credited below. Three.js license embedded in `Dwarves V3.html`. | Project art, CC0 animation sources, MIT viewer library | 2026-12-14 |
